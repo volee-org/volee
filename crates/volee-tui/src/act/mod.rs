@@ -1,7 +1,7 @@
 //! What the person does from the interface (stage 3): decide permissions and
 //! questions, read and act on finished work, open a diff or an editor, read
 //! the journal, tidy a worktree. State and keys only, no IO: what has to
-//! happen outside is an [`Effect`](crate::app::Effect).
+//! happen outside is an [`crate::app::Effect`].
 
 pub(crate) mod diff;
 pub(crate) mod draw;
