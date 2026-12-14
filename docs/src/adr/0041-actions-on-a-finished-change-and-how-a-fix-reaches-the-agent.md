@@ -65,7 +65,7 @@ seconds old:
    person, not reachable by others, or volee refuses to write to it.
 2. **A stopped session**: `claude --bg --resume <full session id> "<text>"`
    and **no other option** (any other option starts a copy of the session).
-   "Already running" is retried once after a second. The program is the
+   The program is the
    `claude.command` of `config.lua`, the same one the review runs.
    It runs **from the session's own directory**: Claude Code (seen on 2.1.346,
    not on 2.1.330) refuses with "Workspace not trusted" when the directory it
@@ -75,13 +75,16 @@ seconds old:
    diverge silently), and never keys typed into a terminal.
 
 A session that is not alive at send time is resumed (2). A session that is
-alive but whose socket is missing, stale or unsafe is **also resumed**: a
-session that still runs answers "already running" and nothing is copied, so the
-fallback is safe, and the person is not left with a "NOT delivered" for a
-session volee could reach. The journal says which path was used ("delivered
-(socket)" or "delivered (resume)"), and for a resume after an unusable socket
-it says why. A write that was made but not shown within the delay is **not**
-followed by a resume: the message may have arrived.
+alive is **never resumed**: when its socket is missing, stale or unsafe the
+answer is "NOT delivered", with why. Resuming a session Claude Code still holds
+does not fail: it exits 0 after starting a copy of it, which then works on the
+request in the same directory (seen on 2.1.346, also for about a second after
+`claude stop`, when the listing already shows no process). So volee waits two
+seconds before a resume, reads the id `claude` prints, and when it is not the
+session's own, stops that copy and tries again (three times at most); the
+answer names the copy. The journal says which path was used ("delivered
+(socket)" or "delivered (resume)"). A write that was made but not shown within
+the delay is not followed by a resume: the message may have arrived.
 
 **The framing is Claude Code's, and it has a limit.** A message that arrives on
 a live session's socket is shown to the model as "Another Claude session sent a

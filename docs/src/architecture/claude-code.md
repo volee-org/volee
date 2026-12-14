@@ -78,11 +78,13 @@ volee reads whether the session is alive again when the request is sent (a
 fresh `claude agents --json --all` and a check that the process exists). For a
 live session (a process id in the listing) one JSON line is written to its
 Unix socket `/tmp/cc-socks/<pid>.sock`; the socket must be owned by you and not
-reachable by others, or volee does not write to it and resumes the session
-instead (a session that still runs answers "already running"). For a stopped session it runs
+reachable by others, or volee does not write to it and says "NOT delivered": a
+live session is never resumed, since Claude Code would start a copy of it. For a
+stopped session it waits two seconds, then runs
 `claude --bg --resume <session id> "<text>"` from the session's own directory
 (Claude Code 2.1.346 refuses to resume from a directory it does not trust) and
-no other option, since any other option starts a copy. It never runs `claude --resume -p` on a session that
+no other option, since any other option starts a copy. When the id it prints is
+not the session's own, a copy was started: volee stops it and tries again. It never runs `claude --resume -p` on a session that
 is open. A write is not a delivery: volee confirms by the transcript or by the
 agent turning to `working`, else it says "NOT delivered". The socket's line
 schema is not documented by Claude Code; it is kept in one function

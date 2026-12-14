@@ -16,7 +16,11 @@
 //!   `claude --bg --resume <session id> "<text>"` and no other option: any
 //!   other option starts a copy. It is run from the session's own directory:
 //!   Claude Code refuses to resume from a directory it does not trust, and the
-//!   daemon's own is one. "Already running" is retried once.
+//!   daemon's own is one. Resuming a session Claude Code still holds does not
+//!   fail: it exits 0 after starting **a copy**, which the id it prints gives
+//!   away. That happens for about a second after `claude stop`, when the
+//!   listing already shows no process: volee waits a moment, and stops any
+//!   copy and tries again. A live session is never resumed.
 //! - **Never** `claude --resume -p` on a session that is open (the two
 //!   histories diverge silently) and never keys typed into a terminal.
 //!
@@ -93,11 +97,25 @@ impl Outcome {
     }
 }
 
+/// Why a resume did not reach the session.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ResumeFailure {
+    /// Claude Code still held the session and started a copy instead; this is
+    /// the copy's short id.
+    Copied(String),
+    /// The program failed, with what it said.
+    Failed(String),
+}
+
 /// Runs `claude --bg --resume`. A trait so that tests need no Claude Code.
 pub(crate) trait Resumer: Send + Sync {
     /// Resumes `session` in the background with `text`, from `cwd`, the
-    /// session's own directory. The error carries what the program said.
-    fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), String>;
+    /// session's own directory.
+    fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), ResumeFailure>;
+
+    /// Stops the background session with this short id: a copy volee started
+    /// by mistake. Its conversation is kept, nothing is deleted.
+    fn stop(&self, id: &str) -> Result<(), String>;
 
     /// Whether the session is alive, and its process id, read again now:
     /// the daemon's own view of the agents can be a few seconds old, and a
@@ -152,6 +170,21 @@ fn listed(listing: &str, session: &str) -> Listed {
         })
 }
 
+/// The short id of the copy `claude --bg --resume` started, when what it
+/// printed names another session than the one asked for
+/// (`backgrounded · <short id> · <name>`).
+fn copy_of(output: &str, session: &str) -> Option<String> {
+    let line = output
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("backgrounded"))?;
+    let id: String = line
+        .chars()
+        .skip_while(|c| !c.is_ascii_hexdigit())
+        .take_while(char::is_ascii_hexdigit)
+        .collect();
+    (!id.is_empty() && !session.starts_with(&id)).then_some(id)
+}
+
 /// The real program.
 #[derive(Clone, Debug)]
 pub(crate) struct ClaudeCli {
@@ -159,29 +192,45 @@ pub(crate) struct ClaudeCli {
 }
 
 impl Resumer for ClaudeCli {
-    fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), String> {
+    fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), ResumeFailure> {
         if !cwd.is_dir() {
-            return Err(format!(
+            return Err(ResumeFailure::Failed(format!(
                 "the session's directory {} no longer exists",
                 cwd.display()
-            ));
+            )));
         }
         let output = Command::new(&self.program)
             .current_dir(cwd)
             // Nothing else: another option makes `claude` start a copy.
             .args(["--bg", "--resume", session, text])
             .output()
+            .map_err(|error| {
+                ResumeFailure::Failed(format!("cannot run {}: {error}", self.program))
+            })?;
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if output.status.success() {
+            return copy_of(&stdout, session).map_or(Ok(()), |id| Err(ResumeFailure::Copied(id)));
+        }
+        Err(ResumeFailure::Failed(
+            format!(
+                "{} {}",
+                stdout.trim(),
+                String::from_utf8_lossy(&output.stderr).trim()
+            )
+            .trim()
+            .to_owned(),
+        ))
+    }
+
+    fn stop(&self, id: &str) -> Result<(), String> {
+        let output = Command::new(&self.program)
+            .args(["stop", id])
+            .output()
             .map_err(|error| format!("cannot run {}: {error}", self.program))?;
         if output.status.success() {
             return Ok(());
         }
-        Err(format!(
-            "{} {}",
-            String::from_utf8_lossy(&output.stdout).trim(),
-            String::from_utf8_lossy(&output.stderr).trim()
-        )
-        .trim()
-        .to_owned())
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
     }
 
     fn liveness(&self, subject: &Subject) -> (bool, Option<u32>) {
@@ -216,7 +265,9 @@ pub(crate) struct Timing {
     pub(crate) socket_dir: PathBuf,
     pub(crate) confirm_within: Duration,
     pub(crate) poll: Duration,
-    pub(crate) retry_after: Duration,
+    /// The wait before each resume: Claude Code still holds a session for a
+    /// moment after it left the listing.
+    pub(crate) settle: Duration,
 }
 
 impl Default for Timing {
@@ -225,7 +276,7 @@ impl Default for Timing {
             socket_dir: PathBuf::from(SOCKET_DIR),
             confirm_within: CONFIRM_WITHIN,
             poll: Duration::from_millis(250),
-            retry_after: Duration::from_secs(1),
+            settle: Duration::from_secs(2),
         }
     }
 }
@@ -285,12 +336,8 @@ fn socket_of(dir: &Path, pid: u32) -> Result<PathBuf, String> {
 /// it is asked until `timing.confirm_within` passes.
 ///
 /// Whether the session is alive is read again here (`Resumer::liveness`). A
-/// live session is written to on its socket; when it is not alive, or its
-/// socket cannot be used (missing, stale, not private), the session is
-/// resumed in the background instead. That is safe for a session that
-/// still runs: Claude Code answers "already running" and nothing is copied.
-/// A write that was made but not shown within the delay is *not* followed by
-/// a resume: the message may have arrived.
+/// live session is written to on its socket and never resumed: Claude Code
+/// would start a copy of it. A stopped one is resumed in the background.
 pub(crate) fn deliver(
     subject: &Subject,
     request: &str,
@@ -301,19 +348,17 @@ pub(crate) fn deliver(
 ) -> Outcome {
     let text = message_text(request, nonce);
     let (alive, pid) = resumer.liveness(subject);
-    let mut because = None;
-    if alive {
-        match pid {
-            Some(pid) => match by_socket(pid, &text, timing, confirmed) {
-                Ok(outcome) => return outcome,
-                Err(why) => because = Some(why),
-            },
-            None => {
-                because = Some("Claude Code lists no process id for the session".to_owned());
-            }
-        }
+    if !alive {
+        return by_resume(subject, &text, timing, resumer);
     }
-    by_resume(subject, &text, timing, resumer, because.as_deref())
+    let sent = pid
+        .ok_or_else(|| "Claude Code lists no process id for the session".to_owned())
+        .and_then(|pid| by_socket(pid, &text, timing, confirmed));
+    sent.unwrap_or_else(|why| {
+        Outcome::NotDelivered(format!(
+            "{why}. The session is still running, so it is not resumed: that would start a copy of it"
+        ))
+    })
 }
 
 /// `Err` when the socket cannot be used at all: the caller resumes instead.
@@ -353,39 +398,55 @@ fn by_socket(
     }
 }
 
-/// `because` is why a session that looked alive is resumed all the same.
-fn by_resume(
-    subject: &Subject,
-    text: &str,
-    timing: &Timing,
-    resumer: &dyn Resumer,
-    because: Option<&str>,
-) -> Outcome {
-    let resume = || resumer.resume(&subject.session_id, &subject.cwd, text);
-    let mut attempt = resume();
-    if let Err(said) = &attempt
-        && said.to_lowercase().contains("already running")
-    {
-        std::thread::sleep(timing.retry_after);
-        attempt = resume();
-    }
-    match attempt {
-        Ok(()) => Outcome::Delivered(
-            Via::Resume,
-            because.map_or_else(
-                || "The session was not running: it was resumed in the background with your message.".to_owned(),
-                |why| {
+/// How many times a resume that only made a copy is tried.
+const RESUME_ATTEMPTS: u32 = 3;
+
+fn by_resume(subject: &Subject, text: &str, timing: &Timing, resumer: &dyn Resumer) -> Outcome {
+    let mut copies = Vec::new();
+    for _ in 0..RESUME_ATTEMPTS {
+        std::thread::sleep(timing.settle);
+        match resumer.resume(&subject.session_id, &subject.cwd, text) {
+            Ok(()) => {
+                return Outcome::Delivered(
+                    Via::Resume,
                     format!(
-                        "The session's socket could not be used ({why}), so it was resumed in the background with your message."
-                    )
-                },
-            ),
-        ),
-        Err(said) => Outcome::NotDelivered(because.map_or_else(
-            || format!("`claude --bg --resume` failed: {said}"),
-            |why| format!("{why}; resuming the session instead failed too: {said}"),
-        )),
+                        "The session was not running: it was resumed in the background with your message.{}",
+                        said_copies(&copies)
+                    ),
+                );
+            }
+            Err(ResumeFailure::Copied(id)) => {
+                // Stopped at once: it has the request and works in the same
+                // directory.
+                let stopped = resumer.stop(&id);
+                tracing::warn!(copy = %id, ?stopped, "claude resumed a copy of the session");
+                copies.push(match stopped {
+                    Ok(()) => format!("{id} (stopped)"),
+                    Err(why) => format!("{id} (NOT stopped: {why}; run `claude stop {id}`)"),
+                });
+            }
+            Err(ResumeFailure::Failed(said)) => {
+                return Outcome::NotDelivered(format!(
+                    "`claude --bg --resume` failed: {said}{}",
+                    said_copies(&copies)
+                ));
+            }
+        }
     }
+    Outcome::NotDelivered(format!(
+        "Claude Code still holds the session and only started copies of it; try again in a moment.{}",
+        said_copies(&copies)
+    ))
+}
+
+fn said_copies(copies: &[String]) -> String {
+    if copies.is_empty() {
+        return String::new();
+    }
+    format!(
+        " Claude Code first started a copy of the session: {}.",
+        copies.join(", ")
+    )
 }
 
 #[cfg(test)]
@@ -401,28 +462,45 @@ mod tests {
             socket_dir: dir.to_path_buf(),
             confirm_within: Duration::from_millis(400),
             poll: Duration::from_millis(20),
-            retry_after: Duration::from_millis(10),
+            settle: Duration::from_millis(10),
         }
     }
 
     struct NoResume;
     impl Resumer for NoResume {
-        fn resume(&self, _: &str, _: &Path, _: &str) -> Result<(), String> {
+        fn resume(&self, _: &str, _: &Path, _: &str) -> Result<(), ResumeFailure> {
             panic!("a live session is never resumed");
+        }
+        fn stop(&self, _: &str) -> Result<(), String> {
+            panic!("nothing to stop");
         }
     }
 
     struct Script {
-        answers: Mutex<Vec<Result<(), String>>>,
+        answers: Mutex<Vec<Result<(), ResumeFailure>>>,
         calls: Mutex<Vec<(String, PathBuf, String)>>,
+        stopped: Mutex<Vec<String>>,
+    }
+    impl Script {
+        fn new(answers: Vec<Result<(), ResumeFailure>>) -> Self {
+            Self {
+                answers: Mutex::new(answers),
+                calls: Mutex::new(Vec::new()),
+                stopped: Mutex::new(Vec::new()),
+            }
+        }
     }
     impl Resumer for Script {
-        fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), String> {
+        fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), ResumeFailure> {
             self.calls
                 .lock()
                 .unwrap()
                 .push((session.into(), cwd.into(), text.into()));
             self.answers.lock().unwrap().remove(0)
+        }
+        fn stop(&self, id: &str) -> Result<(), String> {
+            self.stopped.lock().unwrap().push(id.into());
+            Ok(())
         }
     }
 
@@ -531,14 +609,11 @@ mod tests {
     }
 
     fn one_resume() -> Script {
-        Script {
-            answers: Mutex::new(vec![Ok(())]),
-            calls: Mutex::new(Vec::new()),
-        }
+        Script::new(vec![Ok(())])
     }
 
     #[test]
-    fn a_live_session_without_a_usable_socket_is_resumed_and_says_why() {
+    fn a_live_session_without_a_usable_socket_is_not_resumed_and_says_why() {
         let dir = tempfile::tempdir().unwrap();
         let subject = Subject {
             session_id: "s".into(),
@@ -546,28 +621,25 @@ mod tests {
             pid: Some(1),
             alive: true,
         };
-        let resumer = one_resume();
+        // NoResume panics if a resume is attempted.
         let outcome = deliver(
             &subject,
             "x",
             "n",
             &quick(dir.path()),
-            &resumer,
+            &NoResume,
             &mut || true,
         );
-        assert!(
-            matches!(outcome, Outcome::Delivered(Via::Resume, _)),
-            "{outcome:?}"
-        );
+        assert!(!outcome.delivered(), "{outcome:?}");
         assert!(
             outcome.message().contains("no socket"),
             "{}",
             outcome.message()
         );
-        assert_eq!(resumer.calls.lock().unwrap().len(), 1);
+        assert!(outcome.message().contains("still running"));
 
-        // A socket others can reach is refused too, and the session resumed.
-        let _lines = listen(dir.path(), 2);
+        // A socket others can reach is refused too.
+        let lines = listen(dir.path(), 2);
         std::fs::set_permissions(
             dir.path().join("2.sock"),
             std::fs::Permissions::from_mode(0o666),
@@ -577,52 +649,27 @@ mod tests {
             pid: Some(2),
             ..subject
         };
-        let resumer = one_resume();
-        let outcome = deliver(&loose, "x", "n", &quick(dir.path()), &resumer, &mut || true);
+        let outcome = deliver(&loose, "x", "n", &quick(dir.path()), &NoResume, &mut || {
+            true
+        });
         assert!(
             outcome.message().contains("reached by others"),
             "{}",
             outcome.message()
         );
-        assert!(outcome.delivered());
-    }
-
-    #[test]
-    fn a_resume_that_fails_after_an_unusable_socket_says_both() {
-        let dir = tempfile::tempdir().unwrap();
-        let subject = Subject {
-            session_id: "s".into(),
-            cwd: "/work/tree".into(),
-            pid: Some(1),
-            alive: true,
-        };
-        let resumer = Script {
-            answers: Mutex::new(vec![Err("no such session".into())]),
-            calls: Mutex::new(Vec::new()),
-        };
-        let outcome = deliver(
-            &subject,
-            "x",
-            "n",
-            &quick(dir.path()),
-            &resumer,
-            &mut || true,
-        );
         assert!(!outcome.delivered());
-        assert!(
-            outcome.message().contains("no socket"),
-            "{}",
-            outcome.message()
-        );
-        assert!(outcome.message().contains("no such session"));
+        assert!(lines.lock().unwrap().is_empty());
     }
 
     /// A resumer whose fresh reading says the session is gone, whatever the
     /// daemon's own (stale) view was.
     struct Stopped(Script);
     impl Resumer for Stopped {
-        fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), String> {
+        fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), ResumeFailure> {
             self.0.resume(session, cwd, text)
+        }
+        fn stop(&self, id: &str) -> Result<(), String> {
+            self.0.stop(id)
         }
         fn liveness(&self, _: &Subject) -> (bool, Option<u32>) {
             (false, None)
@@ -702,21 +749,21 @@ mod tests {
         assert!(!process_exists(u32::MAX - 1));
     }
 
-    #[test]
-    fn a_stopped_session_is_resumed_once_more_after_already_running() {
-        let dir = tempfile::tempdir().unwrap();
-        let resumer = Script {
-            answers: Mutex::new(vec![Err("session is already running".into()), Ok(())]),
-            calls: Mutex::new(Vec::new()),
-        };
-        let subject = Subject {
+    fn stopped_session() -> Subject {
+        Subject {
             session_id: "11111111-2222".into(),
             cwd: "/work/tree".into(),
             pid: None,
             alive: false,
-        };
+        }
+    }
+
+    #[test]
+    fn a_copy_is_stopped_and_the_resume_tried_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let resumer = Script::new(vec![Err(ResumeFailure::Copied("abcd0123".into())), Ok(())]);
         let outcome = deliver(
-            &subject,
+            &stopped_session(),
             "fix",
             "n",
             &quick(dir.path()),
@@ -727,11 +774,40 @@ mod tests {
             matches!(outcome, Outcome::Delivered(Via::Resume, _)),
             "{outcome:?}"
         );
+        assert!(outcome.message().contains("abcd0123 (stopped)"));
+        assert_eq!(*resumer.stopped.lock().unwrap(), ["abcd0123"]);
         let calls = resumer.calls.lock().unwrap();
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[0].0, "11111111-2222");
         assert_eq!(calls[0].1, Path::new("/work/tree"));
         assert!(calls[0].2.contains("fix"));
+    }
+
+    #[test]
+    fn copies_every_time_are_a_message_not_delivered() {
+        let dir = tempfile::tempdir().unwrap();
+        let copy = |id: &str| Err(ResumeFailure::Copied(id.into()));
+        let resumer = Script::new(vec![copy("a1"), copy("b2"), copy("c3")]);
+        let outcome = deliver(
+            &stopped_session(),
+            "fix",
+            "n",
+            &quick(dir.path()),
+            &resumer,
+            &mut || false,
+        );
+        assert!(!outcome.delivered(), "{outcome:?}");
+        assert_eq!(*resumer.stopped.lock().unwrap(), ["a1", "b2", "c3"]);
+    }
+
+    #[test]
+    fn a_printed_id_other_than_the_session_is_a_copy() {
+        let session = "f793c4e9-1111-2222-3333-444444444444";
+        let woke = "backgrounded \u{b7} f793c4e9 \u{b7} name\n  claude stop f793c4e9\n";
+        assert_eq!(copy_of(woke, session), None);
+        let copy = "backgrounded \u{b7} 1d47c2e4\n  claude attach 1d47c2e4\nnote: session f793c4e9 is already running in the background, so this started a copy as 1d47c2e4.\n";
+        assert_eq!(copy_of(copy, session), Some("1d47c2e4".into()));
+        assert_eq!(copy_of("", session), None);
     }
 
     #[test]
@@ -743,7 +819,10 @@ mod tests {
         }
         .resume("s", &gone, "fix")
         .unwrap_err();
-        assert!(said.contains("no longer exists"), "{said}");
+        assert!(
+            matches!(&said, ResumeFailure::Failed(why) if why.contains("no longer exists")),
+            "{said:?}"
+        );
     }
 
     #[cfg(unix)]
@@ -762,16 +841,16 @@ mod tests {
         .resume("s", &session_dir, "fix")
         .unwrap_err();
         let here = session_dir.canonicalize().unwrap();
-        assert_eq!(said, format!("{}\n--bg --resume s fix", here.display()));
+        assert_eq!(
+            said,
+            ResumeFailure::Failed(format!("{}\n--bg --resume s fix", here.display()))
+        );
     }
 
     #[test]
     fn a_resume_that_fails_says_so() {
         let dir = tempfile::tempdir().unwrap();
-        let resumer = Script {
-            answers: Mutex::new(vec![Err("no such session".into())]),
-            calls: Mutex::new(Vec::new()),
-        };
+        let resumer = Script::new(vec![Err(ResumeFailure::Failed("no such session".into()))]);
         let subject = Subject {
             session_id: "s".into(),
             cwd: "/work/tree".into(),
@@ -791,7 +870,7 @@ mod tests {
         assert_eq!(
             resumer.calls.lock().unwrap().len(),
             1,
-            "only 'already running' is retried"
+            "a failure is not retried"
         );
     }
 }
