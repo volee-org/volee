@@ -1,8 +1,8 @@
 //! Asking an agent for a fix (v2, step 9, ADR 0041): how the text reaches
 //! the session, and how volee knows it did.
 //!
-//! Measured on Claude Code 2.1.330, and kept in this one module because part
-//! of it is not documented:
+//! Measured on Claude Code 2.1.330 (and the resume again on 2.1.346), and
+//! kept in this one module because part of it is not documented:
 //!
 //! - **A live session** (interactive or background, with a pid in
 //!   `claude agents --json`) listens on `/tmp/cc-socks/<pid>.sock`, a Unix
@@ -14,7 +14,9 @@
 //!   it comes from the person, through volee.
 //! - **A stopped session** is resumed in the background with
 //!   `claude --bg --resume <session id> "<text>"` and no other option: any
-//!   other option starts a copy. "Already running" is retried once.
+//!   other option starts a copy. It is run from the session's own directory:
+//!   Claude Code refuses to resume from a directory it does not trust, and the
+//!   daemon's own is one. "Already running" is retried once.
 //! - **Never** `claude --resume -p` on a session that is open (the two
 //!   histories diverge silently) and never keys typed into a terminal.
 //!
@@ -42,6 +44,8 @@ pub(crate) const CONFIRM_WITHIN: Duration = Duration::from_secs(10);
 pub(crate) struct Subject {
     /// The full Claude Code session id.
     pub(crate) session_id: String,
+    /// Its working directory, where it is resumed from.
+    pub(crate) cwd: PathBuf,
     /// Its process id, when the listing gives one.
     pub(crate) pid: Option<u32>,
     /// Its process is alive.
@@ -91,9 +95,9 @@ impl Outcome {
 
 /// Runs `claude --bg --resume`. A trait so that tests need no Claude Code.
 pub(crate) trait Resumer: Send + Sync {
-    /// Resumes `session` in the background with `text`. The error carries
-    /// what the program said.
-    fn resume(&self, session: &str, text: &str) -> Result<(), String>;
+    /// Resumes `session` in the background with `text`, from `cwd`, the
+    /// session's own directory. The error carries what the program said.
+    fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), String>;
 
     /// Whether the session is alive, and its process id, read again now:
     /// the daemon's own view of the agents can be a few seconds old, and a
@@ -155,8 +159,15 @@ pub(crate) struct ClaudeCli {
 }
 
 impl Resumer for ClaudeCli {
-    fn resume(&self, session: &str, text: &str) -> Result<(), String> {
+    fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), String> {
+        if !cwd.is_dir() {
+            return Err(format!(
+                "the session's directory {} no longer exists",
+                cwd.display()
+            ));
+        }
         let output = Command::new(&self.program)
+            .current_dir(cwd)
             // Nothing else: another option makes `claude` start a copy.
             .args(["--bg", "--resume", session, text])
             .output()
@@ -302,13 +313,7 @@ pub(crate) fn deliver(
             }
         }
     }
-    by_resume(
-        &subject.session_id,
-        &text,
-        timing,
-        resumer,
-        because.as_deref(),
-    )
+    by_resume(subject, &text, timing, resumer, because.as_deref())
 }
 
 /// `Err` when the socket cannot be used at all: the caller resumes instead.
@@ -350,18 +355,19 @@ fn by_socket(
 
 /// `because` is why a session that looked alive is resumed all the same.
 fn by_resume(
-    session: &str,
+    subject: &Subject,
     text: &str,
     timing: &Timing,
     resumer: &dyn Resumer,
     because: Option<&str>,
 ) -> Outcome {
-    let mut attempt = resumer.resume(session, text);
+    let resume = || resumer.resume(&subject.session_id, &subject.cwd, text);
+    let mut attempt = resume();
     if let Err(said) = &attempt
         && said.to_lowercase().contains("already running")
     {
         std::thread::sleep(timing.retry_after);
-        attempt = resumer.resume(session, text);
+        attempt = resume();
     }
     match attempt {
         Ok(()) => Outcome::Delivered(
@@ -401,21 +407,21 @@ mod tests {
 
     struct NoResume;
     impl Resumer for NoResume {
-        fn resume(&self, _: &str, _: &str) -> Result<(), String> {
+        fn resume(&self, _: &str, _: &Path, _: &str) -> Result<(), String> {
             panic!("a live session is never resumed");
         }
     }
 
     struct Script {
         answers: Mutex<Vec<Result<(), String>>>,
-        calls: Mutex<Vec<(String, String)>>,
+        calls: Mutex<Vec<(String, PathBuf, String)>>,
     }
     impl Resumer for Script {
-        fn resume(&self, session: &str, text: &str) -> Result<(), String> {
+        fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), String> {
             self.calls
                 .lock()
                 .unwrap()
-                .push((session.into(), text.into()));
+                .push((session.into(), cwd.into(), text.into()));
             self.answers.lock().unwrap().remove(0)
         }
     }
@@ -472,6 +478,7 @@ mod tests {
         let lines = listen(dir.path(), 4242);
         let subject = Subject {
             session_id: "s".into(),
+            cwd: "/work/tree".into(),
             pid: Some(4242),
             alive: true,
         };
@@ -503,6 +510,7 @@ mod tests {
         let _lines = listen(dir.path(), 4243);
         let subject = Subject {
             session_id: "s".into(),
+            cwd: "/work/tree".into(),
             pid: Some(4243),
             alive: true,
         };
@@ -534,6 +542,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let subject = Subject {
             session_id: "s".into(),
+            cwd: "/work/tree".into(),
             pid: Some(1),
             alive: true,
         };
@@ -583,6 +592,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let subject = Subject {
             session_id: "s".into(),
+            cwd: "/work/tree".into(),
             pid: Some(1),
             alive: true,
         };
@@ -611,8 +621,8 @@ mod tests {
     /// daemon's own (stale) view was.
     struct Stopped(Script);
     impl Resumer for Stopped {
-        fn resume(&self, session: &str, text: &str) -> Result<(), String> {
-            self.0.resume(session, text)
+        fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), String> {
+            self.0.resume(session, cwd, text)
         }
         fn liveness(&self, _: &Subject) -> (bool, Option<u32>) {
             (false, None)
@@ -626,6 +636,7 @@ mod tests {
         let lines = listen(dir.path(), 4300);
         let subject = Subject {
             session_id: "s".into(),
+            cwd: "/work/tree".into(),
             pid: Some(4300),
             alive: true, // the daemon's cached view
         };
@@ -656,6 +667,7 @@ mod tests {
         let _lines = listen(dir.path(), 4301);
         let subject = Subject {
             session_id: "s".into(),
+            cwd: "/work/tree".into(),
             pid: Some(4301),
             alive: true,
         };
@@ -699,6 +711,7 @@ mod tests {
         };
         let subject = Subject {
             session_id: "11111111-2222".into(),
+            cwd: "/work/tree".into(),
             pid: None,
             alive: false,
         };
@@ -717,7 +730,39 @@ mod tests {
         let calls = resumer.calls.lock().unwrap();
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[0].0, "11111111-2222");
-        assert!(calls[0].1.contains("fix"));
+        assert_eq!(calls[0].1, Path::new("/work/tree"));
+        assert!(calls[0].2.contains("fix"));
+    }
+
+    #[test]
+    fn a_session_whose_directory_is_gone_is_not_resumed_and_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let gone = dir.path().join("removed");
+        let said = ClaudeCli {
+            program: "no-such-program".into(),
+        }
+        .resume("s", &gone, "fix")
+        .unwrap_err();
+        assert!(said.contains("no longer exists"), "{said}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_real_resume_runs_in_the_session_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let session_dir = dir.path().join("tree");
+        std::fs::create_dir(&session_dir).unwrap();
+        // Stands in for claude: fails, saying where it was run and with what.
+        let program = dir.path().join("claude");
+        std::fs::write(&program, "#!/bin/sh\npwd -P\necho \"$@\"\nexit 1\n").unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let said = ClaudeCli {
+            program: program.display().to_string(),
+        }
+        .resume("s", &session_dir, "fix")
+        .unwrap_err();
+        let here = session_dir.canonicalize().unwrap();
+        assert_eq!(said, format!("{}\n--bg --resume s fix", here.display()));
     }
 
     #[test]
@@ -729,6 +774,7 @@ mod tests {
         };
         let subject = Subject {
             session_id: "s".into(),
+            cwd: "/work/tree".into(),
             pid: None,
             alive: false,
         };

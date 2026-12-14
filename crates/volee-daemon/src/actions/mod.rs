@@ -333,6 +333,7 @@ impl Actions {
         );
         let subject = fix::Subject {
             session_id: agent.session_id.clone(),
+            cwd: agent.cwd.clone(),
             pid: agent.pid,
             alive: agent.alive,
         };

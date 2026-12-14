@@ -67,6 +67,10 @@ seconds old:
    and **no other option** (any other option starts a copy of the session).
    "Already running" is retried once after a second. The program is the
    `claude.command` of `config.lua`, the same one the review runs.
+   It runs **from the session's own directory**: Claude Code (seen on 2.1.346,
+   not on 2.1.330) refuses with "Workspace not trusted" when the directory it
+   is run from has not been trusted, and the daemon's own directory has not. A
+   session whose directory is gone is "NOT delivered", and the answer says so.
 3. **Never** `claude --resume -p` on a session that is open (the two histories
    diverge silently), and never keys typed into a terminal.
 
