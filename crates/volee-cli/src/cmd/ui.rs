@@ -20,7 +20,8 @@ pub(crate) fn run(no_open: bool) -> Result<()> {
     let port = settings_port(&paths);
     if let Err(why) = health(SocketAddr::from((Ipv4Addr::LOCALHOST, port))) {
         bail!(
-            "the daemon does not answer on 127.0.0.1:{port} ({why}). Start it with `volee daemon start`."
+            "the daemon does not answer on 127.0.0.1:{port} ({why}). Start it with `{} daemon start`.",
+            super::name()
         );
     }
     let token = hook_token::read_or_create(&paths.hook_token_file())

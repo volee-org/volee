@@ -159,7 +159,10 @@ pub(crate) async fn stop() -> Result<()> {
 pub(crate) async fn status() -> Result<()> {
     let paths = paths()?;
     let Ok(client) = Client::connect(&paths.socket).await else {
-        println!("The volee daemon is not running. Start it with `volee daemon start`.");
+        println!(
+            "The volee daemon is not running. Start it with `{} daemon start`.",
+            super::name()
+        );
         return Ok(());
     };
     let status = client

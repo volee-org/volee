@@ -163,8 +163,9 @@ fn report_environment(paths: &Paths) {
         println!("  ok       configuration {}", paths.config_file().display());
     } else {
         println!(
-            "  optional no configuration file, defaults are used. `volee config init` writes a \
+            "  optional no configuration file, defaults are used. `{} config init` writes a \
              commented example at {}",
+            super::name(),
             paths.config_file().display()
         );
     }
@@ -294,13 +295,14 @@ fn write(target: &Path, port: u16, holds: Holds, token: &str, user: bool) -> Res
     println!("  auth     Authorization: Bearer <token> (written in that file in clear)");
     println!("  timeout  {HOOK_TIMEOUT} s; a daemon that is down never blocks a session");
     println!(
-        "  held     PermissionRequest for up to {} s and AskUserQuestion for {} s, until you decide in the browser; then the terminal asks",
+        "  held     PermissionRequest for up to {} s and AskUserQuestion for {} s, until you decide in volee; then the terminal asks",
         holds.permission_timeout, holds.question_delay
     );
     if user {
         println!(
-            "  scope    every Claude Code session of this user. `volee doctor --user --remove` \
-             takes them out."
+            "  scope    every Claude Code session of this user. `{} doctor --user --remove` \
+             takes them out.",
+            super::name()
         );
     } else {
         println!(
@@ -523,9 +525,10 @@ fn report_daemon(port: u16) {
     match health(addr) {
         Ok(()) => println!("  daemon   hook server answers on 127.0.0.1:{port}"),
         Err(why) => println!(
-            "  daemon   not answering on 127.0.0.1:{port} ({why}). Start it with `volee daemon \
+            "  daemon   not answering on 127.0.0.1:{port} ({why}). Start it with `{} daemon \
              start`; until then Claude Code reports each hook as a non-blocking error and the \
-             session goes on."
+             session goes on.",
+            super::name()
         ),
     }
 }

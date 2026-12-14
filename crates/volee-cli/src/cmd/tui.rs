@@ -24,9 +24,7 @@ fn open() -> Result<()> {
         .context("cannot start the async runtime")?;
     drop(runtime.block_on(connect_or_start())?);
     drop(runtime);
-    // The `volee2` wrapper says its own name, so that the commands the
-    // interface suggests are the right ones.
-    let command = std::env::var("VOLEE_COMMAND").unwrap_or_else(|_| "volee".to_owned());
+    let command = super::name();
     volee_tui::run(&volee_tui::Options {
         socket: paths.socket.clone(),
         command,
