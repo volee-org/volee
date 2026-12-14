@@ -11,7 +11,8 @@ use ratatui::crossterm::event::{
     KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use ratatui::crossterm::execute;
-use volee_mux::{How, Multiplexer, Vars, Whereabouts};
+use volee_live::Update;
+use volee_mux::{How, Multiplexer, MuxError, Vars, Whereabouts};
 use volee_proto::blocking;
 use volee_proto::ui::{AgentPanes, PaneInfo, PaneParams};
 
@@ -59,23 +60,40 @@ fn whereabouts(info: &PaneInfo) -> Whereabouts {
     }
 }
 
-/// The pane to view, or what to tell instead.
+/// Why there is no pane to view.
+enum Not {
+    /// A multiplexer did not answer: the view says so and can try again.
+    Unreachable(String),
+    /// There is no view of this agent: what to tell instead.
+    Instead(Report),
+}
+
+/// The pane to view, or why not.
 fn target(
     name: &str,
     session: &str,
     info: &PaneInfo,
     adapters: &[Box<dyn Multiplexer>],
     env: &Vars,
-) -> Result<(volee_live::Target, &'static str), Report> {
-    let instead = |lines: Vec<String>| Report {
-        title: format!("view {name}"),
-        lines,
+) -> Result<(volee_live::Target, &'static str), Not> {
+    let instead = |lines: Vec<String>| {
+        Not::Instead(Report {
+            title: format!("view {name}"),
+            lines,
+        })
     };
     // Without a pane, or in one volee cannot read, today's answer: go there
     // (herdr), or say where the agent is.
     let go = || see::see(name, session, info, adapters, env, &see::terminal_of);
-    let (Some((adapter, found)), _) = volee_mux::locate(adapters, &whereabouts(info)) else {
-        return Err(go());
+    let (found, failures) = volee_mux::locate(adapters, &whereabouts(info));
+    let Some((adapter, found)) = found else {
+        let silent = failures
+            .iter()
+            .find(|why| matches!(why, MuxError::Program(_)));
+        return Err(silent.map_or_else(
+            || Not::Instead(go()),
+            |why| Not::Unreachable(why.to_string()),
+        ));
     };
     let (Some(multiplexer), Some(endpoint)) =
         (label(adapter.name()), adapter.endpoint(&found.pane))
@@ -84,7 +102,7 @@ fn target(
         report
             .lines
             .push(format!("volee has no live view in {} yet.", adapter.name()));
-        return Err(report);
+        return Err(Not::Instead(report));
     };
     if found.how == How::Directory {
         return Err(instead(vec![
@@ -120,9 +138,11 @@ pub(crate) fn open(
         let env = volee_mux::process_env();
         let adapters = volee_mux::detect(&home, &env);
         let found = ask(&socket, &session)
-            .map_err(|error| Report {
-                title: format!("view {name}"),
-                lines: vec![error],
+            .map_err(|error| {
+                Not::Instead(Report {
+                    title: format!("view {name}"),
+                    lines: vec![error],
+                })
             })
             .and_then(|info| target(&name, &session, &info, &adapters, &env));
         match found {
@@ -130,7 +150,8 @@ pub(crate) fn open(
                 said(Said::Found(multiplexer));
                 volee_live::run(inbox, &target, &mut |update| said(Said::Update(update)));
             }
-            Err(report) => said(Said::Instead(report)),
+            Err(Not::Unreachable(why)) => said(Said::Update(Update::Unreachable(why))),
+            Err(Not::Instead(report)) => said(Said::Instead(report)),
         }
     });
     handle

@@ -29,7 +29,12 @@ struct RexCli {
 impl RexRunner for RexCli {
     fn run(&self, args: &[String], input: &str) -> Result<String, String> {
         let mut command = Command::new(&self.bin);
-        command.arg("-S").arg(&self.server).args(args);
+        // Asked about a server that is gone, `rex` would start one.
+        command
+            .arg("-S")
+            .arg(&self.server)
+            .arg("--autostart=false")
+            .args(args);
         exec::run(command, input, TIMEOUT)
             .map_err(|why| format!("rex {}: {why}", args.first().map_or("", String::as_str)))
     }
