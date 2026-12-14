@@ -273,17 +273,21 @@ export function claudeRm(short) {
   return run("claude", ["rm", short], { timeout: 30_000 });
 }
 
-/** The sessions a run left: named journey-* and started inside the journeys' repository. Pure. */
+/**
+ * The sessions a run left: named journey-* and started inside the journeys' repository, or a background one
+ * of its throwaway worktrees whatever its name (a copy Claude Code made names itself). Pure.
+ */
 export function leftoverSessions(agents, sandbox = SANDBOX) {
   const roots = [sandbox];
   try {
     roots.push(fs.realpathSync(sandbox));
   } catch {}
-  return agents.filter(
-    (agent) =>
-      String(agent.name ?? "").startsWith("journey-") &&
-      roots.some((root) => agent.cwd === root || String(agent.cwd ?? "").startsWith(`${root}/`)),
-  );
+  return agents.filter((agent) => {
+    const cwd = String(agent.cwd ?? "");
+    if (!roots.some((root) => cwd === root || cwd.startsWith(`${root}/`))) return false;
+    if (String(agent.name ?? "").startsWith("journey-")) return true;
+    return agent.kind === "background" && roots.some((root) => cwd.startsWith(`${root}/.claude/worktrees/`));
+  });
 }
 /** Stops and removes every leftover session, whatever happened. Returns the ones that could not be removed. */
 export function sweepSessions() {

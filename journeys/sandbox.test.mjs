@@ -41,7 +41,7 @@ test("refuses to reset a directory it does not own", () => {
   assert.ok(fs.existsSync(path.join(dir, "precious.txt")));
 });
 
-test("leftover sessions are the journey-* ones started in the journeys repository", async () => {
+test("leftover sessions are the journeys' own, copies of a session included", async () => {
   const { leftoverSessions } = await import("./lib.mjs");
   const box = "/nonexistent/volee-journeys";
   const agents = [
@@ -49,8 +49,10 @@ test("leftover sessions are the journey-* ones started in the journeys repositor
     { id: "b", name: "journey-j05", cwd: "/Users/someone/other" },
     { id: "c", name: "my session", cwd: box },
     { id: "d", name: "journey-x", cwd: `${box}-other` },
+    { id: "e", name: "a-name-of-its-own", kind: "background", cwd: `${box}/.claude/worktrees/j08` },
+    { id: "f", name: "my session", kind: "interactive", cwd: `${box}/.claude/worktrees/j08` },
   ];
-  assert.deepEqual(leftoverSessions(agents, box).map((a) => a.id), ["a"]);
+  assert.deepEqual(leftoverSessions(agents, box).map((a) => a.id), ["a", "e"]);
 });
 
 test("resets an empty existing directory", () => {

@@ -41,7 +41,9 @@ a small model, and Chrome.
   back on `main` at the end.
 - **They clean up after themselves, also on failure.** At the end `run.mjs`
   closes the browser, stops and removes (`claude stop`, `claude rm`) every
-  session named `journey-*` started in the journeys repository, deletes the
+  session named `journey-*` started in the journeys repository and every
+  background session of its throwaway worktrees (a copy Claude Code makes of a
+  session names itself), deletes the
   throwaway worktrees and `journey/*` branches and puts the repository back on
   `main`. A session that cannot be removed is listed with the command to run.
 - **Workspace trust, once.** Claude Code asks whether it may trust a directory
