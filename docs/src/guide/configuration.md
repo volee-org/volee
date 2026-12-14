@@ -103,6 +103,12 @@ the number of reviewers come from the rules (`review.model`,
 from this table. A branch tip is reviewed once; see
 [ADR 0039](../adr/0039-the-pre-review-is-claude-codes-code-review-and-an-opinion.md).
 
+## `notifications`
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | The daemon shows a system notification (`osascript` on macOS, `notify-send` elsewhere) when an agent starts waiting for a permission or an answer and no terminal interface is open. |
+
 ## `claude`
 
 | Key | Default | Meaning |

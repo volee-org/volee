@@ -36,6 +36,10 @@ pub(crate) async fn run() -> Result<()> {
         forge: Some(Arc::new(GhCli::new())),
         settings: settings(&paths),
         ui: ui_files(),
+        notifier: settings(&paths)
+            .notifications
+            .enabled
+            .then(volee_daemon::Notifier::system),
         ..EvidenceSources::default()
     };
     let hook_server = hook_server(&paths)?;

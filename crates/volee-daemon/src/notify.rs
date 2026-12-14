@@ -1,0 +1,176 @@
+//! Telling the person that an agent waits, when no terminal interface is
+//! open: one system notification per new held request.
+//!
+//! The daemon has no notifier unless its caller gives one, so that a test
+//! never shows anything.
+
+use std::collections::HashSet;
+use std::process::{Command, Stdio};
+
+use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, UiAgent};
+
+/// The longest line of a notification.
+const BODY: usize = 120;
+
+/// The program that shows a notification.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Notifier {
+    program: &'static str,
+}
+
+impl Notifier {
+    /// The system's: `osascript` on macOS, `notify-send` elsewhere, found on
+    /// the daemon's `PATH`.
+    pub fn system() -> Self {
+        Self {
+            program: if cfg!(target_os = "macos") {
+                "osascript"
+            } else {
+                "notify-send"
+            },
+        }
+    }
+
+    /// The words that show `title` and `body`. The texts come from agents:
+    /// they are arguments, never part of a script.
+    fn argv(&self, title: &str, body: &str) -> Vec<String> {
+        let words: Vec<&str> = if self.program == "osascript" {
+            vec![
+                self.program,
+                "-e",
+                "on run argv",
+                "-e",
+                "display notification (item 1 of argv) with title (item 2 of argv)",
+                "-e",
+                "end run",
+                "--",
+                body,
+                title,
+            ]
+        } else {
+            vec![self.program, "--", title, body]
+        };
+        words.into_iter().map(str::to_owned).collect()
+    }
+
+    /// Shows one, without waiting for it. A machine without the program only
+    /// goes without notifications.
+    fn show(&self, title: &str, body: &str) {
+        let argv = self.argv(title, body);
+        let child = Command::new(&argv[0])
+            .args(&argv[1..])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        match child {
+            Ok(mut child) => {
+                // Reaped on a thread of its own: no zombie, no wait here.
+                std::thread::spawn(move || child.wait());
+            }
+            Err(error) => tracing::debug!(%error, "cannot show a notification"),
+        }
+    }
+}
+
+/// Which requests were already seen.
+#[derive(Debug, Default)]
+pub(crate) struct Told(HashSet<String>);
+
+impl Told {
+    /// The requests of `cards` that are new. All are remembered, so that one
+    /// seen while an interface was open is not told after it closed.
+    fn fresh<'a>(&mut self, cards: &'a [DecisionCard]) -> Vec<&'a DecisionCard> {
+        let fresh = cards
+            .iter()
+            .filter(|card| !self.0.contains(&card.id))
+            .collect();
+        self.0 = cards.iter().map(|card| card.id.clone()).collect();
+        fresh
+    }
+
+    /// Notifies the new requests of `snapshot`, unless somebody `watching`
+    /// has them on screen.
+    pub(crate) fn tell(&mut self, notifier: &Notifier, snapshot: &Snapshot, watching: bool) {
+        for card in self.fresh(&snapshot.decisions) {
+            if !watching {
+                let (title, body) = words(card, &snapshot.agents);
+                notifier.show(&title, &body);
+            }
+        }
+    }
+}
+
+fn words(card: &DecisionCard, agents: &[UiAgent]) -> (String, String) {
+    let name = agents
+        .iter()
+        .find(|agent| agent.session_id == card.session_id)
+        .and_then(|agent| agent.name.clone())
+        .unwrap_or_else(|| "an agent".to_owned());
+    let asks = match card.kind {
+        DecisionKind::Permission => "permission",
+        DecisionKind::Question => "question",
+    };
+    let line: String = card
+        .summary
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let body = if line.chars().count() > BODY {
+        format!("{}…", line.chars().take(BODY - 1).collect::<String>())
+    } else {
+        line
+    };
+    (format!("volee: {name} waits for a {asks}"), body)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+
+    use super::*;
+
+    fn card(id: &str, summary: &str) -> DecisionCard {
+        DecisionCard {
+            id: id.to_owned(),
+            kind: DecisionKind::Permission,
+            session_id: "s".to_owned(),
+            tool_name: "Bash".to_owned(),
+            summary: summary.to_owned(),
+            tool_input: Value::Null,
+            suggestions: Vec::new(),
+            questions: Value::Null,
+            created_at: 0,
+            expires_at: 0,
+        }
+    }
+
+    #[test]
+    fn a_request_is_new_once() {
+        let mut told = Told::default();
+        let one = [card("a", "ls")];
+        assert_eq!(told.fresh(&one).len(), 1);
+        assert_eq!(told.fresh(&one).len(), 0);
+        let two = [card("a", "ls"), card("b", "rm")];
+        assert_eq!(told.fresh(&two)[0].id, "b");
+    }
+
+    #[test]
+    fn the_words_of_an_agent_are_arguments_of_one_line() {
+        let (title, body) = words(&card("a", "echo \"x\"\ndo shell script"), &[]);
+        assert_eq!(title, "volee: an agent waits for a permission");
+        assert_eq!(body, "echo \"x\" do shell script");
+        let notifier = Notifier {
+            program: "osascript",
+        };
+        let argv = notifier.argv(&title, &body);
+        assert_eq!(argv[argv.len() - 3..], ["--", &body, &title]);
+        assert!(!argv[..argv.len() - 3].iter().any(|w| w.contains("echo")));
+    }
+
+    #[test]
+    fn a_long_line_is_cut() {
+        let (_, body) = words(&card("a", &"é".repeat(400)), &[]);
+        assert_eq!(body.chars().count(), BODY);
+    }
+}

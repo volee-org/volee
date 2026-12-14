@@ -29,6 +29,7 @@ use volee_store::Store;
 use crate::agents_view::Agents;
 use crate::decisions::Decisions;
 use crate::error::DaemonError;
+use crate::notify::{Notifier, Told};
 use crate::server::{Shared, response, send};
 use crate::transcript::{self, Meta};
 
@@ -76,6 +77,7 @@ pub(crate) fn start(
     decisions: Option<Arc<Decisions>>,
     database: Option<&Path>,
     files: UiFiles,
+    notifier: Option<Notifier>,
     stop: &watch::Receiver<bool>,
 ) -> Option<(Arc<Ui>, tokio::task::JoinHandle<()>)> {
     let agents = agents?;
@@ -99,6 +101,7 @@ pub(crate) fn start(
         Arc::clone(&sources),
         sender,
         seen_launches,
+        notifier,
         stop.clone(),
     ));
     Some((
@@ -129,6 +132,7 @@ async fn feed(
     sources: Arc<Sources>,
     sender: watch::Sender<Option<Arc<Snapshot>>>,
     records: watch::Receiver<u64>,
+    notifier: Option<Notifier>,
     mut stop: watch::Receiver<bool>,
 ) {
     let mut readings = Some(agents.subscribe());
@@ -137,6 +141,7 @@ async fn feed(
     let mut launched = Some(records);
     let mut revision = 0;
     let mut published = Snapshot::default();
+    let mut told = Told::default();
     loop {
         // Seen now: what changes while building wakes the loop again.
         for receiver in [&mut readings, &mut hooks, &mut held, &mut launched]
@@ -167,6 +172,11 @@ async fn feed(
                     snapshot.revision = revision;
                     published = snapshot.clone();
                     sender.send_replace(Some(Arc::new(snapshot)));
+                    if let Some(notifier) = &notifier {
+                        // One receiver is the daemon's own; the others are
+                        // interfaces.
+                        told.tell(notifier, &published, sender.receiver_count() > 1);
+                    }
                 }
             }
             Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),

@@ -191,6 +191,7 @@ impl Daemon {
             replay_spool(&shared, dir).await;
         }
         let ui_files = config.evidence.ui.clone();
+        let notifier = config.evidence.notifier.clone();
         let refresher = crate::evidence::spawn(&shared, config.evidence);
         let following = shared.agents.clone().map(|agents| {
             tokio::spawn(crate::agents_view::follow_listings(
@@ -224,6 +225,7 @@ impl Daemon {
                 .as_ref()
                 .map(|view| view.database.as_path()),
             ui_files,
+            notifier,
             &stop,
         );
         let feeding = ui.map(|(ui, task)| {

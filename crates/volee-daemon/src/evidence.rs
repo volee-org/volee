@@ -71,6 +71,9 @@ pub struct EvidenceSources {
     /// The files the terminal interface's snapshot reads beside the daemon's
     /// own (the default reads none).
     pub ui: crate::ui::UiFiles,
+    /// Shows a system notification for a new request when no terminal
+    /// interface is open (the default shows none).
+    pub notifier: Option<crate::notify::Notifier>,
 }
 
 impl EvidenceSources {
@@ -105,6 +108,7 @@ impl Default for EvidenceSources {
             forge_interval: Self::DEFAULT_FORGE_INTERVAL,
             fix: crate::actions::FixSources::default(),
             ui: crate::ui::UiFiles::default(),
+            notifier: None,
         }
     }
 }
@@ -113,6 +117,7 @@ impl std::fmt::Debug for EvidenceSources {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EvidenceSources")
             .field("fix", &self.fix)
+            .field("notifier", &self.notifier)
             .field("ui", &self.ui)
             .field("git", &self.git.is_some())
             .field("forge", &self.forge.is_some())

@@ -80,6 +80,8 @@ pub struct Config {
     pub review: Review,
     /// The Claude Code program volee runs itself (`review`, fix requests).
     pub claude: Claude,
+    /// System notifications when no terminal interface is open.
+    pub notifications: Notifications,
 }
 
 /// The AI pre-review of finished work: Claude Code's native `/code-review`,
@@ -126,6 +128,21 @@ impl Default for Claude {
         Self {
             command: "claude".to_owned(),
         }
+    }
+}
+
+/// System notifications from the daemon, for a request that arrives while no
+/// terminal interface is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Notifications {
+    /// Whether they are shown.
+    pub enabled: bool,
+}
+
+impl Default for Notifications {
+    fn default() -> Self {
+        Self { enabled: true }
     }
 }
 
@@ -461,6 +478,13 @@ mod tests {
             2
         );
         assert!(parse("return { agents = { poll_interval = 0 } }").is_err());
+    }
+
+    #[test]
+    fn notifications_are_on_until_turned_off() {
+        assert!(Config::default().notifications.enabled);
+        let off = parse("return { notifications = { enabled = false } }").unwrap();
+        assert!(!off.notifications.enabled);
     }
 
     #[test]

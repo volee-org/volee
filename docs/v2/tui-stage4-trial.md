@@ -18,7 +18,7 @@ herdr 0.8.2. Decision: [ADR 0043](../src/adr/0043-the-client-launches-agents-and
 - Everything launched was closed, its worktrees and branches removed, the
   daemon and the servers stopped.
 
-## Results: 18 of 18, one after a fix
+## Results: 20 of 20, one after a fix
 
 | # | What was checked | Result |
 |---|---|---|
@@ -40,6 +40,8 @@ herdr 0.8.2. Decision: [ADR 0043](../src/adr/0043-the-client-launches-agents-and
 | 16 | No multiplexer: a proposed command | pass: refused, the line printed to run by hand |
 | 17 | `volee launch lead` from a tmux pane | pass: new window, record `lead` |
 | 18 | A bad name, an unknown repository | pass: refused with one sentence, nothing opened |
+| 19 | A permission asked with no terminal interface open | pass: one notification, naming the agent |
+| 20 | The same with the interface open | pass: no notification, the request on screen |
 
 ## What the trial changed
 
@@ -81,9 +83,21 @@ not open (tests), and nothing in the interface asks them to close.
   recorded without its id.
 - Finding a pane by directory alone (a guess), and `split-window` for a tmux
   older than 3.7, are covered by tests only.
-- Writing to an agent from volee (question 4) and notifications from the
-  daemon (question 9) are not built.
+- Writing to an agent from volee (question 4) is not built: it goes through
+  the fix request, which stage 3 was building at the same time.
+- Notifications (question 9) were tried with a stand-in `osascript` first on
+  the daemon's `PATH`, which wrote its arguments to a file: that macOS shows
+  them was not looked at, nor `notify-send` on Linux.
 - Zellij has no adapter (stage 5).
+
+## Notifications
+
+The arguments the stand-in got (the texts of an agent are arguments, never
+part of the script):
+
+```text
+[-e][on run argv][-e][display notification (item 1 of argv) with title (item 2 of argv)][-e][end run][--][touch /tmp/trial/project/notify-one][volee: ntf1 waits for a permission]
+```
 
 ## Captures
 

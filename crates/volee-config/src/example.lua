@@ -41,6 +41,12 @@ return {
     -- command = "claude",
   },
 
+  notifications = {
+    -- A system notification when an agent waits for a permission or an
+    -- answer and no terminal interface is open.
+    -- enabled = true,
+  },
+
   hooks = {
     -- The port on 127.0.0.1 where the daemon receives Claude Code's hooks.
     -- `volee doctor` writes it into the hook settings: run it again after a
