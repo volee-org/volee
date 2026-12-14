@@ -1,0 +1,30 @@
+┏━ guide · finished work ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ shop-docs → main ━┓
+┃                                                                                                  ┃
+┃  SUMMARY                                                                                         ┃
+┃  Re╭─ Rex floating pane · nvim +1 src/guide/refunds.md ─────────────────────────────────────╮    ┃
+┃  ch│   1 # Refunds                                                                          │    ┃
+┃    │   2                                                                                    │    ┃
+┃  RI│   3 A customer asks for a refund from the order page. The amount is                    │    ┃
+┃    │   4 returned to the payment method used at checkout.                                   │    ┃
+┃  AI│   5                                                                                    │    ┃
+┃  No│   6 ## When a refund is refused                                                        │    ┃
+┃    │   ~                                                                                    │    ┃
+┃  LE│   ~                                                                                    │    ┃
+┃  ! │                                                                                        │    ┃
+┃    │                                                                                        │    ┃
+┃  FI│                                                                                        │    ┃
+┃    │                                                                                        │    ┃
+┃    │                                                                                        │    ┃
+┃    │                                                                                        │    ┃
+┃    │                                                                                        │    ┃
+┃    │                                                                                        │    ┃
+┃    │                                                                                        │    ┃
+┃    │                                                                                        │    ┃
+┃    │  NORMAL  src/guide/refunds.md                                       1:1                │    ┃
+┃────│ Your editor, in your multiplexer. volee sees the file change through git.              │────┃
+┃    ╰────────────────────────────────────────────────────────────────────────────────────────╯    ┃
+┃   d diff     r review again     f ask for a fix     m merge                                      ┃
+┃   e editor     ↵ see     esc back                                                                ┃
+┃                                                                                                  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  REVIEW    guide  low risk                                             d diff   m merge   esc back

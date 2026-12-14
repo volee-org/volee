@@ -1,0 +1,50 @@
+  COCKPIT    1 Tree    2 All    3 Messages   4 Journal   5 Worktrees                                                                                   large demo          · made-up data    
+ ○ nobody waits for you           leads 2  ·  missions 1  ·  workers 1  ·  subagents ○ 0  ·  solo agents  4  ·  outside  3  ·  PR 0
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE  · lead app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ MESSAGES ───────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃                                                                                                                  ┃│  ◉ WAITING  · 0  ─────────────────── │
+│▸ ◆ lead app           ⇄ 1  ⠴ │ ┃                                                                                                                  ┃│   nobody waits for you               │
+│  ◆ lead home               ○ │ ┃                                                                                                                  ┃│                                      │
+│                              │ ┃                                                                                                                  ┃│                                      │
+│ ▾ MISSIONS ───────────────── │ ┃                                                                                                                  ┃│                                      │
+│  ◆ Facturation demo        ⠴ │ ┃                                                                                                                  ┃│                                      │
+│                              │ ┃                                                                                                                  ┃│                                      │
+│ ▾ SOLO AGENTS  ───────────── │ ┃                                                                                                                  ┃│                                      │
+│  ● docs                    ⠴ │ ┃                                  ┏━ lead app · Opus 5.5 ━━━━━━━━━━━━━━━━━━ ⠴ ━┓                                  ┃│                                      │
+│  ● shop-web                ○ │ ┃                                 ▶┃ ⠴ reads your ask : factures, site, outilla ┃                                  ┃│                                      │
+│  ● shop-api-tests          ⠴ │ ┃                                  ┃ missions 1  workers 1  subagents 0         ┃                                  ┃│                                      │
+│  ● blog                    ○ │ ┃                                  ┃ ~/dev       · session main-session         ┃                                  ┃│                                      │
+│                              │ ┃                                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                  ┃│                                      │
+╰─────────────────────────── ▼ ╯ ┃                                                         ┊                                                        ┃│                                      │
+╭─ lead · lead app ──────────↕─╮ ┃                                    •┈┈┈┈•┈┈┈┈┈•┈┈┈┈┈•┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                    ┃│                                      │
+│ folder   ~/dev               │ ┃                                    •                                        ┊                                    ┃│                                      │
+│ session  main-session        ↔ ┃                   ╭───●●●                                 ╭┄ shop-front  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ? ┄╮                   ┃│                                      │
+│ model    Opus 5.5            │ ┃                                                           ┆ fix/store-map                    ┆                   ┃│                                      │
+│ stat     ⠴ working   · 2 s   │ ┃                                                           ┆ Opus 5.5                         ┆                   ┃│                                      │
+│ messages ⇄ 1 unread · M read │ ┃                                                           ┆                                  ┆                   ┃│                                      │
+│          1 sent in all       │ ┃                                                           ┆ ctx ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ ?    ┆                   ┃│                                      │
+│ missions 1 open              │ ┃                                                           ┆ ? session closed                 ┆                   ┃│                                      │
+│          ⠴ Facturation demo  │ ┃                                                           ┆                                  ┆                   ┃│                                      │
+│ workers  0 au travail · 0 e… │ ┃                                                           ┆  CLOSED  4 min        r restart  ┆                   ┃│                                      │
+│ waits yo personne            │ ┃                                                           ╰┄ ↓ j ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯                   ┃│                                      │
+│ ── to approve  ───────────── │ ┃                                                                                                                  ┃│                                      │
+│ shop-api-tests               │ ┃                                                                                                                  ┃│                                      │
+│ the trust pane waits         │ ┃                                                                                                                  ┃│                                      │
+│ for you                      │ ┃                                                                                                                  ┃│                                      │
+│ ── journal ───────────────── │ ┃                                                                                                                  ┃│                                      │
+│ 14:31 → you 11 PR prêtes à … │ ┃                                                                                                                  ┃│                                      │
+│ 14:32 ← you factures, site … │ ┃                                                                                                                  ┃│                                      │
+│ 14:32 → Facturation demo  l… │ ┃                                                                                                                  ┃│                                      │
+╰─ ? keys help    ─────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hidden · . show    ┛╰──────────────────────────────────────╯
+╭─ ▸ lead · lead app ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── session main-session ─╮
+│  RUNNING   working for      2 s   reads your ask : factures, site, outillag                                                                                                                │
+│  ↵ Open in its pane        v Open floating         m Write a message      f Queue             M Messages (⇄ 1 unread)    i Messages box                                             o menu │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ session journal    ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│   14:31:41  lead home          →  you                recap  : search rework  ready                                                                                                         │
+│   14:31:44  p-site             →  lead app           mission done  : 4 PR                                                                                                                  │
+│   14:31:46  lead app           →  you                11 PR to review                                                                                                                       │
+│   14:32:00  you                →  lead app           Facturation, refonte du site, notifs et doc                                                                                           │
+│ ▸ 14:32:02  lead app           →  Facturation demo   starts lead   Facturation demo                                   ▌ ? pour l'keys help    · Tab pour changer de zone · g pour sauter   │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE     ←→↑↓ hjkl  move      ↵  open in its pane        Échap  rail    .  4 hidden     Tab  buttons    o  menu    g  letters                                                ? aide · ×1.00

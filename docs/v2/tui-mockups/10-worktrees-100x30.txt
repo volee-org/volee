@@ -1,0 +1,30 @@
+  VOLEE     1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]                              rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ WORKTREES · 6 · 1 to tidy ━━━━━━━━━━━━━━━━━━━━━━━━━ 2 without agent ━┓
+│ ▾ LEADS ─────────────  │ ┃   REPOSITORY BRANCH              CHANGES                AGENT         ┃
+│▸  ◆ shop-lead        ● │ ┃                                                                       ┃
+│                        │ ┃   shop-api   feat/orders         1 file, +212 −18, ↑3   api-orders ◉  ┃
+│ ▾ MISSIONS ──────────  │ ┃   shop-web   feat/cart-totals    2 modified, ↑1         web-cart ●    ┃
+│   ◆ checkout-v2      ◉ │ ┃ ▸ shop-web   feat/coupon-banner  clean                  no agent      ┃
+│   ◆ docs-refresh     ◉ │ ┃   shop-docs  docs/guide          clean, ↑2              guide ✓       ┃
+│                        │ ┃   shop-docs  docs/api-ref        clean                  api-ref ◉     ┃
+│ ▾ ON THEIR OWN ──────  │ ┃   blog       draft/rust-tui      4 modified             no agent      ┃
+│   ● notes-cli        ○ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│ ▾ BACKGROUND ────────  │ ┃                                                                       ┃
+│   ◌ blog             ○ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ shop-web · feat/coupon-banner ────────────────────────────────────────────────────────────────╮
+│ path   ~/dev/shop-web/.claude/worktrees/coupon-banner                                            │
+│ base   main · PR #38 ✓ 6                                                                         │
+│ tidy   yes: merged (pull request #38), nothing unique left                                       │
+│ d diff    o shell here    c tidy: remove the worktree (the branch is kept)                       │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  WORKTREES    shop-web:feat/coupon-banner             d diff   o open   c tidy   / filter   ? help

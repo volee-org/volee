@@ -1,0 +1,30 @@
+  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · shop-lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────────────  │ ┃                                                                       ┃
+│   ◆ shop-lead        ● │ ┃   ◆ shop-lead                        lead     ● working        31%    ┃
+│                        │ ┃   ├─ ◆ checkout-v2                   mission  ● working        22%    ┃
+│ ▾ MISS┏━ see api-orders ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓48%    ┃
+│   ◆ ch┃                                                                                  ┃27%    ┃
+│   ◆ do┃  volee cannot bring this terminal to you: it is in no multiplexer.               ┃       ┃
+│       ┃                                                                                  ┃       ┃
+│ ▾ ON T┃  WHERE IT IS                                                                     ┃9%     ┃
+│   ● no┃    terminal   ttys004 (a Ghostty window)                                         ┃14%    ┃
+│       ┃    directory  ~/dev/shop-api/.claude/worktrees/orders                            ┃35%    ┃
+│ ▾ BACK┃    process    48213                                                              ┃       ┃
+│   ◌ bl┃                                                                                  ┃       ┃
+│       ┃  To have it here: press ← at its empty prompt. The conversation moves to         ┃       ┃
+│       ┃  the background and volee can attach to it.                                      ┃       ┃
+│       ┃                                                                                  ┃       ┃
+│       ┃   c copy the directory     esc close                                             ┃       ┃
+╰─ ? key┃                                                                                  ┃━━━━━━━┛
+╭─ ▸ wor┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛59min ─╮
+│ Bash  cargo sqlx migrate run --database-url "$DATABASE_URL"                                      │
+│       Apply the new orders migration to the local database                                       │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                   │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  SEE    api-orders                                                                       esc close

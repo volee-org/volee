@@ -1,0 +1,30 @@
+  VOLEE     1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━┓
+│ ▾ LEADS ─────────────  │ ┃   NAME             STATE        SINCE   REPOSITORY  CTX   CHANGES     ┃
+│   ◆ shop-lead        ● │ ┃                                                                       ┃
+│                        │ ┃ ▸ ◉ api-orders     permission   <1 m    shop-api    48%   +212 −18    ┃
+│ ▾ MISSIONS ──────────  │ ┃   ◉ api-ref        question     3 min   shop-docs   35%   no commit   ┃
+│   ◆ checkout-v2      ◉ │ ┃   ✓ guide          finished     9 min   shop-docs   14%   +180 −77    ┃
+│   ◆ docs-refresh     ◉ │ ┃   ● web-cart       working      6 min   shop-web    27%   +96 −40     ┃
+│                        │ ┃   ● checkout-v2    working      18 min  ~/dev       22%               ┃
+│ ▾ ON THEIR OWN ──────  │ ┃   ● shop-lead      working      12 min  ~/dev       31%               ┃
+│   ● notes-cli        ○ │ ┃   ◉ docs-refresh   1 waits      3 min   ~/dev       9%                ┃
+│                        │ ┃   ○ blog           idle         2 h     blog        6%                ┃
+│ ▾ BACKGROUND ────────  │ ┃                                                                       ┃
+│   ◌ blog             ○ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · waits for a permission ──────────────────────────────────── held 59min ─╮
+│ Bash  cargo sqlx migrate run --database-url "$DATABASE_URL"                                      │
+│       Apply the new orders migration to the local database                                       │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                   │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL    api-orders                                      ↵ see   o open   / filter   + new   ? help

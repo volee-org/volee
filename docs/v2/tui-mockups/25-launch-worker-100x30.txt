@@ -1,0 +1,30 @@
+  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · shop-lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────────────  │ ┃                                                                       ┃
+│   ◆┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓    ┃
+│    ┃                                                                                        ┃    ┃
+│ ▾ M┃  [worker]   mission    lead                                                            ┃    ┃
+│   ◆┃                                                                                        ┃    ┃
+│   ◆┃  ▸ repository  ‹ shop-web ›                                                            ┃    ┃
+│    ┃    name        cart-empty-state▏                                                       ┃    ┃
+│ ▾ O┃    task        Show a useful empty state when the cart has no line.                    ┃    ┃
+│   ●┃    under       ‹ checkout-v2 ›                                                         ┃    ┃
+│    ┃    base        main (fetched before the worktree is made)                              ┃    ┃
+│ ▾ B┃    model       ‹ Sonnet 5.5 ›   effort ‹ medium ›                                      ┃    ┃
+│   ◌┃                                                                                        ┃    ┃
+│    ┃  WILL RUN  in a new Rex tab of "mission checkout-v2"                                   ┃    ┃
+│    ┃    claude -w cart-empty-state --name cart-empty-state --model sonnet …                 ┃    ┃
+│    ┃                                                                                        ┃    ┃
+│    ┃   tab next field     ←→ change     ↵ launch     esc cancel                             ┃    ┃
+╰─ ? ┃                                                                                        ┃━━━━┛
+╭─ ▸ ┃                                                                                        ┃in ─╮
+│ Bas┃                                                                                        ┃    │
+│    ┃                                                                                        ┃    │
+│    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                   │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NEW    worker                                                   tab field   ↵ launch   esc cancel

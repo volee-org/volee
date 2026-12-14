@@ -1,0 +1,30 @@
+  VOLEE     1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ MESSAGES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 wait · 1 to read ━┓
+│ ▾ LEADS ─────────────  │ ┃ ◉ WAITING FOR YOU · 2 ─────────────────────────────────────────────── ┃
+│   ◆ shop-lead        ● │ ┃ ▸ api-orders  permission · <1 m · shop-api:feat/orders                ┃
+│                        │ ┃     Bash: cargo sqlx migrate run --database-url "$DATABASE_URL"       ┃
+│ ▾ MISSIONS ──────────  │ ┃   api-ref  question · 3 min · shop-docs:docs/api-ref                  ┃
+│   ◆ checkout-v2      ◉ │ ┃     Which pagination should the reference document?                   ┃
+│   ◆ docs-refresh     ◉ │ ┃                                                                       ┃
+│                        │ ┃ ✓ TO READ · 1 ─────────────────────────────────────────────────────── ┃
+│ ▾ ON THEIR OWN ──────  │ ┃   guide  finished · 9 min · +180 −77 · low risk · no finding          ┃
+│   ● notes-cli        ○ │ ┃     Rewrote the getting started guide around the checkout flow.       ┃
+│                        │ ┃                                                                       ┃
+│ ▾ BACKGROUND ────────  │ ┃ ⇄ THREADS · 3 ─────────────────────────────────────────────────────── ┃
+│   ◌ blog             ○ │ ┃   checkout-v2 ⇄ web-cart    14:02  web totals need the order API      ┃
+│                        │ ┃   shop-lead ⇄ docs-refresh  13:51  guide and API reference only       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · waits for a permission ──────────────────────────────────── held 59min ─╮
+│ Bash  cargo sqlx migrate run --database-url "$DATABASE_URL"                                      │
+│       Apply the new orders migration to the local database                                       │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                   │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  MESSAGES    api-orders  permission                     ↵ see   o open   / filter   + new   ? help

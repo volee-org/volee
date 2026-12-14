@@ -1,0 +1,50 @@
+  COCKPIT    1 Tree    2 All    3 Messages   4 Journal   5 Worktrees                                                                                   large demo          · made-up data    
+ ○ nobody waits for you           leads 2  ·  missions 2  ·  workers 1  ·  subagents ○ 0  ·  solo agents  4  ·  outside  3  ·  PR 0
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ MESSAGES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ──────────────────── │ ┃  ◉ WAITING  · 0  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ┃
+│▸ ◆ lead app           ⇄ 1  ⠹ │ ┃   nobody waits for you                                                                                                                                    ┃
+│  ◆ lead home          ⇄ 1  ⠹ │ ┃                                                                                                                                                           ┃
+│                              │ ┃  ⇄ THRD · lead app · 1  ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ┃
+│ ▾ MISSIONS ───────────────── │ ┃   NO MISSION                                                                                                                                              ┃
+│  ◆ Facturation demo        ⠹ │ ┃   you                                                                                                                                       ⇄ 1 unread  1 ┃
+│  ◆ Site redesign           ⠹ │ ┃     ← Facturation, refonte du site, notifs et doc                                                                                                         ┃
+│  ◆ Search rework           ⠹ │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│ ▾ SOLO AGENTS  ───────────── │ ┃                                                                                                                                                           ┃
+│  ● docs                    ⠹ │ ┃                                                                                                                                                           ┃
+│  ● shop-web                ○ │ ┃                                                                                                                                                           ┃
+│  ● shop-api-tests          ⠹ │ ┃                                                                                                                                                           ┃
+│  ● blog                    ○ │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│ ▾ OUTSIDE  · bg   ────────── │ ┃                                                                                                                                                           ┃
+│  ◌ shop-agent-messagi…     ⠹ │ ┃                                                                                                                                                           ┃
+│  ◌ tech watch              ⠹ │ ┃                                                                                                                                                           ┃
+│  ◌ session workspace w…    ✓ │ ┃                                                                                                                                                           ┃
+╰─────────────────────────── ▼ ╯ ┃                                                                                                                                                           ┃
+╭─ lead · lead app ──────────↕─↔ ┃                                                                                                                                                           ┃
+│ folder   ~/dev               │ ┃                                                                                                                                                           ┃
+│ session  main-session        │ ┃                                                                                                                                                           ┃
+│ model    Opus 5.5            │ ┃                                                                                                                                                           ┃
+│ stat     ⠹ working   · 6 s   │ ┃                                                                                                                                                           ┃
+│ messages ⇄ 1 unread · M read │ ┃                                                                                                                                                           ┃
+│          1 sent in all       │ ┃                                                                                                                                                           ┃
+│ missions 2 open              │ ┃                                                                                                                                                           ┃
+│          ⠹ Facturation demo  │ ┃                                                                                                                                                           ┃
+│          ⠹ Site redesign     │ ┃                                                                                                                                                           ┃
+│ workers  0 au travail · 0 e… │ ┃                                                                                                                                                           ┃
+│ waits yo personne            │ ┃                                                                                                                                                           ┃
+│ ── to approve  ───────────── │ ┃                                                                                                                                                           ┃
+│ shop-api-tests               │ ┃                                                                                                                                                           ┃
+│ the trust pane waits         │ ┃                                                                                                                                                           ┃
+│ for you                      │ ┃                                                                                                                                                           ┃
+│ ── journal ───────────────── │ ┃                                                                                                                                                           ┃
+│ 14:32 ← you factures, site … │ ┃                                                                                                                                                           ┃
+│ 14:32 → Facturation demo  l… │ ┃                                                                                                                                                           ┃
+│ 14:32 → Site redesign     l… │ ┃                                                                                                                                                           ┃
+╰─ ? keys help    ─────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ lead · lead app ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── session main-session ─╮
+│  RUNNING   working for      6 s   reads your ask : factures, site, outillag                                                                                                                │
+│  ↵ Open in its pane        v Open floating         m Write a message      f Queue             M Messages (⇄ 1 unread)    i Messages box                                             o menu │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  MESSAGES    ↑↓ j k  line     ↵  open in its pane        Échap  rail    .  5 hidden     Tab  buttons    g  letters                                                            ? aide · ×1.00

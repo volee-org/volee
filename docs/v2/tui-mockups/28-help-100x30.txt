@@ -1,0 +1,30 @@
+  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+─────────┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? or esc closes ━┓─────────
+╭─ RAIL ─┃                                                                                ┃━━━━━━━━┓
+│ ▾ LEADS┃  EVERYWHERE                                                                    ┃        ┃
+│   ◆ sho┃    ↑↓←→ hjkl   move                                                            ┃ 31%    ┃
+│        ┃    ↵           see: go to the agent's real terminal                            ┃ 22%    ┃
+│ ▾ MISSI┃    o           open: the request, the finished work, the mission               ┃ 48%    ┃
+│   ◆ che┃    1-5         Tree, All, Messages, Journal, Worktrees                         ┃ 27%    ┃
+│   ◆ doc┃    tab  esc .  next zone, back, show hidden                                    ┃        ┃
+│        ┃    /           filter                                                          ┃        ┃
+│ ▾ ON TH┃    +           new worker, mission or lead                                     ┃ 9%     ┃
+│   ● not┃    q           quit (the daemon keeps running)                                 ┃ 14%    ┃
+│        ┃                                                                                ┃ 35%    ┃
+│ ▾ BACKG┃  ON A REQUEST                                                                  ┃        ┃
+│   ◌ blo┃    y a n       allow once, allow always, deny                                  ┃        ┃
+│        ┃    1-9 space ↵ choose, tick, send                                              ┃        ┃
+│        ┃    t           answer in the terminal instead                                  ┃        ┃
+│        ┃                                                                                ┃        ┃
+│        ┃  ON FINISHED WORK                                                              ┃        ┃
+╰─ ? keys┃    d r f       diff, review, ask for a fix                                     ┃━━━━━━━━┛
+╭─ ▸ work┃    m e         merge (asks first), open in editor                              ┃ 59min ─╮
+│ Bash  c┃                                                                                ┃        │
+│       A┃  The bar at the bottom shows the keys that work right now.                     ┃        │
+│        ┃                                                                                ┃        │
+│ shop-ap┃                                                                                ┃        │
+│ y allow┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛        │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL    help                                                                            ? close

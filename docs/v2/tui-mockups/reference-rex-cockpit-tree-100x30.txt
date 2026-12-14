@@ -1,0 +1,30 @@
+  COCKPIT    1 Tree    2 All    3 Messages   4 Journal   5 Worktrees     large demo          · don…
+ ○ nobody waits for you     leads 2  ·  missions 1  ·  workers 1  ·  subagents ○ 0  ·  solo agents 
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE  · lead app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃            ┏━ lead app · Opus 5.5 ━━━━━━━━━━━━━━━━━━ ⠴ ━┓             ┃
+│▸ ◆ lead app     ⇄ 1  ⠴ │ ┃           ▶┃ ⠴ reads your ask : factures, site, outilla ┃             ┃
+│  ◆ lead home         ○ │ ┃            ┃ missions 1  workers 1  subagents 0         ┃             ┃
+│                        │ ┃            ┃ ~/dev       · session main-session         ┃             ┃
+│ ▾ MISSIONS ─────────── │ ┃            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛             ┃
+│  ◆ Facturation Q…    ⠴ │ ┃                  •┈┈┈┈┈•┈┈┈┈┈•┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•               ┃
+│                        │ ┃ ╭──●●●                                  ╭┄ shop-front  ┄┄┄┄┄┄┄┄┄ ? ┄╮ ┃
+│ ▾ SOLO AGENTS  ─────── ↔ ┃                                         ┆ fix/store-map             ┆ ┃
+│  ● docs              ⠴ │ ┃                                         ┆ Opus 5.5                  ┆ ┃
+│  ● shop-web          ○ │ ┃                                         ┆                           ┆ ┃
+│  ● shop-api-te…      ⠴ │ ┃                                         ┆ ctx ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ ?    ┆ ┃
+│  ● blog              ○ │ ┃                                         ┆ ? session closed          ┆ ┃
+│                        │ ┃                                         ┆                           ┆ ┃
+│ ▾ OUTSIDE  · bg   ──── │ ┃                                         ┆  CLOSED  4 m…  r restart  ┆ ┃
+│  ◌ shop-agent-m…     ⠴ │ ┃                                         ╰┄ ↓ j ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯ ┃
+╰─ ? keys help    ──── ▼ ╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hidden · . show    ┛
+╭─ ▸ lead · lead app ─────────────────────────────────────────────────────── session main-session ─╮
+│  RUNNING   working for      2 s   reads your ask : factures, site, outillag                      │
+│  ↵ Open in its pane        v Open floating         m Write a message                      o menu │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ session journal    ─────────────────────────────────────────────────────────────────────────────╮
+│   14:31:46  lead app     →  you          11 PR to review        ▌ ? pour l'keys help    · Tab p… │
+│   14:32:00  you          →  lead app     Facturation, refonte du site, notifs et doc             │
+│ ▸ 14:32:02  lead app     →  Facturation… starts lead   Facturation demo                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE     ←→↑↓ hjkl  move      ↵  open in its pane        Échap  rail               ? aide · ×1.00

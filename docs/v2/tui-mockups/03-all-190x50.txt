@@ -1,0 +1,50 @@
+  VOLEE     1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ◉ 2 wait for you           leads 1  ·  missions 2  ·  workers 4  ·  subagents 2                ·  on their own 1  ·  background 1  ·  PR 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━┓
+│ ▾ LEADS ───────────────────  │ ┃   NAME                ROLE        STATE        SINCE    REPOSITORY    BRANCH             MODEL        CTX    CHANGES      WHERE                           ┃
+│   ◆ shop-lead              ● │ ┃                                                                                                                                                           ┃
+│                              │ ┃ ▸ ◉ api-orders        worker      permission   <1 m     shop-api      feat/orders        Sonnet 5.5   48%    +212 −18     rex: shop › checkout-v2         ┃
+│ ▾ MISSIONS ────────────────  │ ┃   ◉ api-ref           worker      question     3 min    shop-docs     docs/api-ref       Sonnet 5.5   35%    no commit    rex: shop › docs-refresh        ┃
+│   ◆ checkout-v2            ◉ │ ┃   ✓ guide             worker      finished     9 min    shop-docs     docs/guide         Haiku 5.5    14%    +180 −77     rex: shop › docs-refresh        ┃
+│   ◆ docs-refresh           ◉ │ ┃   ● web-cart          worker      working      6 min    shop-web      feat/cart-totals   Sonnet 5.5   27%    +96 −40      rex: shop › checkout-v2         ┃
+│                              │ ┃   ● checkout-v2       mission     working      18 min   ~/dev                            Sonnet 5.5   22%                 rex: shop › checkout-v2         ┃
+│ ▾ ON THEIR OWN ────────────  │ ┃   ● shop-lead         lead        working      12 min   ~/dev                            Opus 5.5     31%                 rex: shop › leads               ┃
+│   ● notes-cli              ○ │ ┃   ◉ docs-refresh      mission     1 waits      3 min    ~/dev                            Sonnet 5.5   9%                  rex: shop › docs-refresh        ┃
+│                              │ ┃   ○ blog              on its own  idle         2 h      blog          main               Haiku 5.5    6%                  background                      ┃
+│ ▾ BACKGROUND ──────────────  │ ┃                                                                                                                                                           ┃
+│   ◌ blog                   ○ │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
+╭─ worker · api-orders ────────╮ ┃                                                                                                                                                           ┃
+│ repo     shop-api            │ ┃                                                                                                                                                           ┃
+│ branch   feat/orders         │ ┃                                                                                                                                                           ┃
+│ model    Sonnet 5.5          │ ┃                                                                                                                                                           ┃
+│ ctx      48 %                │ ┃                                                                                                                                                           ┃
+│ state    ◉ permission        │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│ mission  checkout-v2         │ ┃                                                                                                                                                           ┃
+│ changes  +212 −18 ↑3         │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · waits for a permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── held 59min ─╮
+│ Bash  cargo sqlx migrate run --database-url "$DATABASE_URL"                                                                                                                                │
+│       Apply the new orders migration to the local database                                                                                                                                 │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                                                                                                             │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL    api-orders  shop-api:feat/orders                                                                                                          ↵ see   o open   / filter   + new   ? help

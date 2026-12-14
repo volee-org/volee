@@ -1,0 +1,30 @@
+  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ daemon unreachable since 14:12 · shown: the last picture · reconnecting
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · shop-lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────────────  │ ┃                                                                       ┃
+│   ◆ shop-lead        ● │ ┃   ◆ shop-lead                        lead     ● working        31%    ┃
+│                        │ ┃   ├─ ◆ checkout-v2                   mission  ● working        22%    ┃
+│ ▾ MISSIONS ──────────  │ ┃ ▸ │  ├─ ● api-orders                 worker   ◉ permission     48%    ┃
+│   ◆ checkout-v2      ◉ │ ┃   │  ╰─ ● web-cart                   worker   ● working        27%    ┃
+│   ◆ docs-refresh     ◉ │ ┃   │     ├─ ◇ Explore: cart totals             ● 2 min                 ┃
+│                        │ ┃   │     ╰─ ◇ run-tests: web                   ✓ <1 m                  ┃
+│ ▾ ON THEIR OWN ──────  │ ┃   ╰─ ◆ docs-refresh                  mission  ◉ 1 waits        9%     ┃
+│   ● notes-cli        ○ │ ┃      ├─ ● guide                      worker   ✓ finished       14%    ┃
+│                        │ ┃      ╰─ ● api-ref                    worker   ◉ question       35%    ┃
+│ ▾ BACKGROUND ────────  │ ┃                                                                       ┃
+│   ◌ blog             ○ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · waits for a permission ──────────────────────────────────── held 59min ─╮
+│ Bash  cargo sqlx migrate run --database-url "$DATABASE_URL"                                      │
+│       Apply the new orders migration to the local database                                       │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                   │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  OFFLINE    decisions are disabled; agents keep asking in their own terminal                q quit

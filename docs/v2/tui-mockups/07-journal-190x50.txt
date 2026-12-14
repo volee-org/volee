@@ -1,0 +1,50 @@
+  VOLEE     1 Tree   2 All   3 Messages  [4 Journal]  5 Worktrees                                                                                                             daemon ok · rex
+ ◉ 2 wait for you           leads 1  ·  missions 2  ·  workers 4  ·  subagents 2                ·  on their own 1  ·  background 1  ·  PR 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ JOURNAL · today ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ newest at the bottom ━┓
+│ ▾ LEADS ───────────────────  │ ┃   TIME   FROM           TO             WHAT                                                                                                               ┃
+│   ◆ shop-lead              ● │ ┃                                                                                                                                                           ┃
+│                              │ ┃   13:40  checkout-v2    api-orders     message   add the migration before the handler                                                                     ┃
+│ ▾ MISSIONS ────────────────  │ ┃   13:42  checkout-v2    web-cart       launched  shop-web · feat/cart-totals                                                                              ┃
+│   ◆ checkout-v2            ◉ │ ┃   13:51  shop-lead      docs-refresh   message   scope: guide and API reference only                                                                      ┃
+│   ◆ docs-refresh           ◉ │ ┃   13:52  docs-refresh   guide          launched  shop-docs · docs/guide                                                                                   ┃
+│                              │ ┃   13:52  docs-refresh   api-ref        launched  shop-docs · docs/api-ref                                                                                 ┃
+│ ▾ ON THEIR OWN ────────────  │ ┃   13:55  you            web-cart       allowed   Bash: npm test (once)                                                                                    ┃
+│   ● notes-cli              ○ │ ┃   13:58  rules          coupon-banner  merged    automatic: low risk, docs only · tip 4f1a9c2 is in main                                                  ┃
+│                              │ ┃   14:02  web-cart       checkout-v2    message   web totals need the order API, waiting for api-orders                                                    ┃
+│ ▾ BACKGROUND ──────────────  │ ┃   14:04  you            api-ref        answered  Audience: API consumers                                                                                  ┃
+│   ◌ blog                   ○ │ ┃   14:06  guide          docs-refresh   finished  2 commits · +180 −77                                                                                     ┃
+│                              │ ┃   14:07  volee          guide          reviewed  /code-review low · no finding                                                                            ┃
+│                              │ ┃   14:10  api-ref        you            asks      Which pagination should the reference document?                                                          ┃
+│                              │ ┃ ▸ 14:12  api-orders     you            asks      Bash: cargo sqlx migrate run                                                                             ┃
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
+╭─ worker · api-orders ────────╮ ┃                                                                                                                                                           ┃
+│ repo     shop-api            │ ┃                                                                                                                                                           ┃
+│ branch   feat/orders         │ ┃                                                                                                                                                           ┃
+│ model    Sonnet 5.5          │ ┃                                                                                                                                                           ┃
+│ ctx      48 %                │ ┃                                                                                                                                                           ┃
+│ state    ◉ permission        │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│ mission  checkout-v2         │ ┃                                                                                                                                                           ┃
+│ changes  +212 −18 ↑3         │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ 14:12 · api-orders asks ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Bash: cargo sqlx migrate run                                                                                                                                                               │
+│ ↵ See its terminal    o Open the request    / Filter                                                                                                                                       │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  JOURNAL    14:12  api-orders asks                                                                                                                        ↵ see   o open   / filter   ? help

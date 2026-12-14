@@ -1,0 +1,30 @@
+  VOLEE     1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ All agents · 7 · 4 AIs ──────────────────────────────────────── several AIs, not in the stages ─╮
+│  NAME             AI         STATE        SINCE   REPOSITORY    CTX    SEEN THROUGH              │
+│                                                                                                  │
+│  ◉ api-orders     claude     permission   <1 m    shop-api      48%    hooks                     │
+│▸ ◉ cart-api       codex      permission   2 min   shop-web      ?      hooks                     │
+│  ✓ guide          claude     finished     9 min   shop-docs     14%    hooks                     │
+│  ● web-cart       claude     working      6 min   shop-web      27%    hooks                     │
+│  ● search         opencode   working      4 min   shop-api      19%    server                    │
+│  ● fixtures       gemini     working      1 min   blog          ?      hooks                     │
+│  ○ notes          codex      ?            ?       blog          ?      process only              │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│  ? means volee cannot know it, never a guess.                                                    │
+│  notes: a Codex process found in a repository without volee's hooks.                             │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL    cart-api  codex  shop-web                    ↵ see   o open   / filter   + new   ? help

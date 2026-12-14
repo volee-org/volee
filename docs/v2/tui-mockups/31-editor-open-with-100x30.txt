@@ -1,0 +1,30 @@
+┏━ guide · finished work ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ shop-docs → main ━┓
+┃                                                                                                  ┃
+┃  SUMMARY                                                                                         ┃
+┃  Rewrote the getting started guide around the checkout flow. Three pages                         ┃
+┃  changed, one added, links checked. The screenshots were not retaken.                            ┃
+┃                                                                                                  ┃
+┃  RISK  LOW   docs only · 257 lines · no sensitive path                                           ┃
+┃       ┏━ open in editor ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓       ┃
+┃  AI RE┃                                                                                  ┃       ┃
+┃  No fi┃  src/guide/refunds.md  line 1 · first change of the file                         ┃       ┃
+┃       ┃                                                                                  ┃       ┃
+┃  LEFT ┃  ▸ 1  nvim       floating pane in your multiplexer                               ┃       ┃
+┃  ! scr┃    2  vscode     its own window                                                  ┃       ┃
+┃       ┃    3  webstorm   its own window                                                  ┃       ┃
+┃  FILES┃                                                                                  ┃       ┃
+┃    M  ┃   ↵ file at this line     E the whole worktree     esc cancel                    ┃       ┃
+┃    A  ┃                                                                                  ┃       ┃
+┃    … 2┃  The list is `editors` in your config.lua. With one editor, no question.         ┃       ┃
+┃       ┃                                                                                  ┃       ┃
+┃       ┃                                                                                  ┃       ┃
+┃       ┃                                                                                  ┃       ┃
+┃       ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛       ┃
+┃                                                                                                  ┃
+┃──────────────────────────────────────────────────────────────────────────────────────────────────┃
+┃                                                                                                  ┃
+┃   d diff     r review again     f ask for a fix     m merge                                      ┃
+┃   e editor     ↵ see     esc back                                                                ┃
+┃                                                                                                  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  OPEN    guide  src/guide/refunds.md:1                                   ↵ file   E worktree   esc

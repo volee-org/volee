@@ -1,0 +1,30 @@
+┏━ guide · finished work ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ shop-docs → main ━┓
+┃                                                                                                  ┃
+┃  SUMMARY                                                                                         ┃
+┃  Rewrote the getting started guide around the checkout flow. Three pages                         ┃
+┃  changed, one added, links checked. The screenshots were not retaken.                            ┃
+┃                                                                                                  ┃
+┃  RISK  LOW   docs only · 257 lines · no sensitive path                                           ┃
+┃                                                                                                  ┃
+┃  AI ┏━ ask guide for a fix ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ┃
+┃  No ┃                                                                                      ┃     ┃
+┃     ┃  Sent as your own request, to the session itself, never typed into its terminal.     ┃     ┃
+┃  LEF┃                                                                                      ┃     ┃
+┃  ! s┃  ╭──────────────────────────────────────────────────────────────────────────────╮    ┃     ┃
+┃     ┃  │ Retake the two cart screenshots before we merge.▏                            │    ┃     ┃
+┃  FIL┃  │                                                                              │    ┃     ┃
+┃    M┃  ╰──────────────────────────────────────────────────────────────────────────────╯    ┃     ┃
+┃    A┃                                                                                      ┃     ┃
+┃    …┃   ↵ send     ^e write it in your editor     esc cancel                               ┃     ┃
+┃     ┃                                                                                      ┃     ┃
+┃     ┃                                                                                      ┃     ┃
+┃     ┃                                                                                      ┃     ┃
+┃     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     ┃
+┃                                                                                                  ┃
+┃──────────────────────────────────────────────────────────────────────────────────────────────────┃
+┃                                                                                                  ┃
+┃   d diff     r review again     f ask for a fix     m merge                                      ┃
+┃   e editor     ↵ see     esc back                                                                ┃
+┃                                                                                                  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  INSERT    guide  fix request                                                  ↵ send   esc cancel

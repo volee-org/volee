@@ -1,0 +1,30 @@
+  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · shop-lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────────────  │ ┃                                                                       ┃
+│   ◆ shop-lead        ● │ ┃   ◆ shop-lead                        lead     ● working        31%    ┃
+│  ┏━ api-ref asks a question ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ timer paused while you type ━┓  ┃
+│ ▾┃                                                                                            ┃  ┃
+│  ┃  shop-docs · docs/api-ref · worker of docs-refresh                                         ┃  ┃
+│  ┃                                                                                            ┃  ┃
+│  ┃  PAGINATION                                                                                ┃  ┃
+│ ▾┃  Which pagination should the reference document?                                           ┃  ┃
+│  ┃                                                                                            ┃  ┃
+│  ┃  YOUR ANSWER                                                                               ┃  ┃
+│ ▾┃  ╭────────────────────────────────────────────────────────────────────────────────────╮    ┃  ┃
+│  ┃  │ Cursor only, and add a short note on how to migrate from offset.▏                  │    ┃  ┃
+│  ┃  ╰────────────────────────────────────────────────────────────────────────────────────╯    ┃  ┃
+│  ┃                                                                                            ┃  ┃
+│  ┃   ↵ send     esc back to the choices                                                       ┃  ┃
+│  ┃                                                                                            ┃  ┃
+╰─ ┃                                                                                            ┃━━┛
+╭─ ┃                                                                                            ┃ ─╮
+│ B┃                                                                                            ┃  │
+│  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                   │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  INSERT    api-ref  free answer                                                  ↵ send   esc back
