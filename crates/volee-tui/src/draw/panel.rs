@@ -9,7 +9,7 @@ use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use super::{Frame, boxed, changes, color, percent, place_of, put, role, since};
 use crate::act;
-use crate::app::{App, Status};
+use crate::app::{App, Status, View};
 use crate::theme::{self, fg};
 
 /// What the selection waits for or does, one entry per line, and how each
@@ -56,7 +56,10 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 }
             }
         }
+        // The lists keep their own keys: nothing is decided from them.
+        let listed = matches!(app.view, View::Journal | View::Worktrees);
         let keys = match held.kind {
+            _ if listed => "1 Tree, or 3 Messages, to decide",
             DecisionKind::Permission => {
                 "y allow once  a always  n deny  r reason  t terminal  o whole"
             }

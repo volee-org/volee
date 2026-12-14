@@ -675,7 +675,15 @@ impl App {
         let finished = self.finished_selection().is_some();
         let session = agent.session_id.clone();
         let effect = match c {
-            'd' => match agent.base.clone() {
+            // On the work screen, the base the work was read against.
+            'd' => match self
+                .act
+                .work
+                .as_ref()
+                .filter(|w| w.session_id == session && self.mode_work().is_some())
+                .and_then(|w| w.base.clone())
+                .or_else(|| agent.base.clone())
+            {
                 Some(base) => Some(Effect::Open(Open::Diff {
                     dir: agent.cwd.clone(),
                     base,

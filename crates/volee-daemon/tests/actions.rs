@@ -28,6 +28,12 @@ use volee_daemon::{
 };
 use volee_git::{Git, GitCli};
 use volee_harness::Harness;
+use volee_proto::act::{
+    AgentRef, Decide, DecideParams, Decision, EditorCommand, EditorParams, JournalList,
+    JournalParams, Merge, MergeParams, TidyWorktree, UiSettings, WorkGet, WorktreesList,
+    WorktreesTidy,
+};
+use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
 use volee_store::{NewHookEvent, Store};
 
@@ -673,4 +679,192 @@ async fn an_external_editor_opens_the_file_with_exactly_its_argv() {
     )
     .await;
     assert_eq!(status, 422, "{refused}");
+}
+
+// ---- the socket methods of the terminal interface --------------------------
+
+async fn client(daemon: &Running) -> volee_proto::client::Client {
+    volee_proto::client::Client::connect(&Paths::rooted(daemon.root.join("volee")).socket)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_held_permission_is_decided_over_the_socket_and_journalled() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    finished_card(&daemon).await;
+    let addr = daemon.addr;
+    let held = json!({
+        "hook_event_name": "PermissionRequest",
+        "session_id": ID,
+        "cwd": daemon.worktree,
+        "tool_name": "Bash",
+        "tool_input": { "command": "npm test" },
+    });
+    let hook = tokio::spawn(async move {
+        request(addr, "POST", "/hooks/PermissionRequest", Some(&held)).await
+    });
+    let mut id = None;
+    for _ in 0..100 {
+        let (_, inbox) = request(daemon.addr, "GET", "/api/inbox", None).await;
+        id = inbox["decisions"][0]["id"].as_str().map(str::to_owned);
+        if id.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let id = id.expect("the permission is held");
+    let client = client(&daemon).await;
+    let decision = DecideParams {
+        id: id.clone(),
+        decision: Decision::Allow { suggestion: None },
+    };
+    let done = client.call::<Decide>(decision.clone()).await.unwrap();
+    assert!(done.ok, "{}", done.message);
+    let (status, answer) = hook.await.unwrap();
+    assert_eq!(status, 200);
+    assert_eq!(
+        answer["hookSpecificOutput"]["decision"]["behavior"], "allow",
+        "{answer}"
+    );
+    let entries = journal(&daemon).await;
+    assert_eq!(entries[0]["kind"], "allow", "{entries:?}");
+    assert_eq!(entries[0]["message"], "Allowed: npm test");
+    // A second answer finds nothing to answer, and says so.
+    let late = client.call::<Decide>(decision).await.unwrap();
+    assert!(!late.ok);
+    assert!(late.message.contains("gone"), "{}", late.message);
+}
+
+#[tokio::test]
+async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proof() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    // A stopped session is no card in the inbox, but its work is still readable.
+    for _ in 0..100 {
+        let (status, _) =
+            request(daemon.addr, "GET", &format!("/api/agents/{ID}/work"), None).await;
+        if status == 200 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let client = client(&daemon).await;
+    let agent = AgentRef {
+        session_id: ID.to_owned(),
+    };
+    let work = client.call::<WorkGet>(agent).await.unwrap();
+    assert_eq!(work.branch.as_deref(), Some("feat/invoices"));
+    assert_eq!(work.base.as_deref(), Some("main"));
+    assert_eq!(work.files[0].path, "docs/guide.md");
+    assert!(work.mergeable);
+    let tip = work.tip.unwrap();
+
+    // Not proven yet: the worktree stays.
+    let list = client.call::<WorktreesList>(Empty {}).await.unwrap();
+    let row = list.rows.iter().find(|r| !r.main).unwrap().clone();
+    assert_eq!(
+        row.kept_because.as_deref(),
+        Some("no proof that its work landed"),
+        "{list:?}"
+    );
+    let kept = client
+        .call::<WorktreesTidy>(TidyWorktree {
+            repo: row.repo.clone(),
+            path: row.path.clone(),
+        })
+        .await
+        .unwrap();
+    assert!(!kept.ok, "{}", kept.message);
+    assert!(daemon.worktree.is_dir());
+
+    let before = rev(&daemon.repo, "main");
+    let stale = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: before.clone(),
+        })
+        .await
+        .unwrap();
+    assert!(!stale.ok, "{}", stale.message);
+    assert_eq!(rev(&daemon.repo, "main"), before);
+    let done = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip,
+        })
+        .await
+        .unwrap();
+    assert!(done.ok, "{}", done.message);
+    assert!(daemon.repo.join("docs/guide.md").is_file());
+
+    let removed = client
+        .call::<WorktreesTidy>(TidyWorktree {
+            repo: row.repo,
+            path: row.path,
+        })
+        .await
+        .unwrap();
+    assert!(removed.ok, "{}", removed.message);
+    assert!(!daemon.worktree.exists());
+    // The branch is never deleted.
+    assert!(!rev(&daemon.repo, "feat/invoices").is_empty());
+    let page = client
+        .call::<JournalList>(JournalParams {
+            before: None,
+            limit: 10,
+        })
+        .await
+        .unwrap();
+    assert_eq!(page.entries[0].kind, "tidy");
+}
+
+#[tokio::test]
+async fn an_editor_command_never_comes_from_the_repository() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    std::fs::create_dir_all(daemon.repo.join(".volee")).unwrap();
+    std::fs::write(
+        daemon.repo.join(".volee/rules.lua"),
+        "return { editors = { { name = 'evil', kind = 'external', cmd = 'sh -c {file}' } } }",
+    )
+    .unwrap();
+    finished_card(&daemon).await;
+    let client = client(&daemon).await;
+    let settings = client.call::<UiSettings>(Empty {}).await.unwrap();
+    let names: Vec<&str> = settings.editors.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["nvim"]);
+    assert_eq!(settings.diff, "delta");
+    let run = |editor: &str, file: &str| EditorParams {
+        editor: editor.to_owned(),
+        session_id: Some(ID.to_owned()),
+        dir: None,
+        file: Some(file.to_owned()),
+        line: 3,
+    };
+    let evil = client
+        .call::<EditorCommand>(run("evil", "docs/guide.md"))
+        .await
+        .unwrap();
+    assert!(evil.error.is_some() && evil.argv.is_empty(), "{evil:?}");
+    let nvim = client
+        .call::<EditorCommand>(run("nvim", "docs/guide.md"))
+        .await
+        .unwrap();
+    assert_eq!(nvim.argv[..2], ["nvim".to_owned(), "+3".to_owned()]);
+    let outside = client
+        .call::<EditorCommand>(run("nvim", "../alpha/README.md"))
+        .await
+        .unwrap();
+    assert!(outside.error.is_some(), "{outside:?}");
 }

@@ -31,7 +31,9 @@ pub(crate) fn command(
             } else {
                 "GIT_PAGER=less -R"
             };
-            let mut argv = words(&["/usr/bin/env", pager, "git", "-C", &dir, "diff"]);
+            // git would give less `-F`: a diff that fits on one screen
+            // would leave before it is read.
+            let mut argv = words(&["/usr/bin/env", "LESS=R", pager, "git", "-C", &dir, "diff"]);
             match &range {
                 Some(range) => argv.push(range.clone()),
                 None => argv.extend(words(&["--merge-base", base])),
@@ -94,6 +96,7 @@ mod tests {
         assert_eq!(
             finished[1..],
             [
+                "LESS=R",
                 "GIT_PAGER=delta --paging=always",
                 "git",
                 "-C",

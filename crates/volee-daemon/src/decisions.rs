@@ -429,6 +429,10 @@ pub(crate) fn summarize(tool: &str, input: &Value) -> String {
         "Glob" | "Grep" => text("pattern"),
         "WebFetch" => text("url"),
         "WebSearch" => text("query"),
+        "AskUserQuestion" => input
+            .pointer("/questions/0/question")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         _ => None,
     };
     let line = line.unwrap_or_else(|| {
@@ -579,6 +583,12 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
         panic!("the card never appeared");
+    }
+
+    #[test]
+    fn a_question_is_summed_up_by_what_it_asks() {
+        let input = serde_json::json!({ "questions": [{ "question": "Which format?" }] });
+        assert_eq!(summarize("AskUserQuestion", &input), "Which format?");
     }
 
     #[tokio::test]

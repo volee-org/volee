@@ -435,8 +435,9 @@ pub(crate) async fn review_request(
         let retry = reviews
             .current(&target)
             .is_some_and(|review| review.status == "failed");
+        // A queued review says so itself: its status is "running".
         let said = match reviews.request(&handle, &target, retry) {
-            Requested::Queued => "review asked",
+            Requested::Queued => return review_view(&web, Some(&target), None),
             Requested::Exists => "this tip has a review already",
             Requested::Skipped => "the rules skip the review of this change (0 reviewers)",
             Requested::Disabled => "reviews are switched off (review.enabled in config.lua)",
