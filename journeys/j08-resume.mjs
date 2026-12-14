@@ -40,7 +40,12 @@ export default async function resume(journey, ctx) {
   journey.check("proof in git: the resumed agent made a second commit", committed, `commits: ${agent.commits()}`);
   const notes = L.git(agent.dir, "show", "HEAD:docs/notes.md").split("\n").filter(Boolean);
   journey.check("proof in git: docs/notes.md ends with the requested line", notes[notes.length - 1] === "resumed", notes.join("|"));
-  const same = L.claudeAgents().filter((a) => a.sessionId === agent.sessionId);
-  journey.check("proof by Claude Code: the same session id came back once, with a new process, no copy was started", same.length === 1 && same[0].pid !== before.pid, JSON.stringify(same.map((a) => [a.sessionId.slice(0, 8), a.pid])));
+  // Every background session of the worktree: a copy has its own id there. A stopped entry has no pid at
+  // all, which must not pass for "a new process".
+  const inTree = L.claudeAgents().filter((a) => a.cwd === L.fs.realpathSync(agent.dir) && a.kind === "background");
+  const same = inTree.filter((a) => a.sessionId === agent.sessionId);
+  const described = JSON.stringify(inTree.map((a) => [a.sessionId.slice(0, 8), a.pid ?? null]));
+  journey.check("proof by Claude Code: the same session id came back once, with a new process", same.length === 1 && !!same[0].pid && same[0].pid !== before.pid, described);
+  journey.check("proof by Claude Code: no copy of the session was started in the worktree", inTree.every((a) => a.sessionId === agent.sessionId), described);
   journey.check("proof in the transcript: the message is in the original session's own transcript", JSON.stringify(agent.transcript()).includes("volee message"));
 }
