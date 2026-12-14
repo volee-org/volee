@@ -1,6 +1,10 @@
 //! The view on screen: a header, the pane, a bottom line that says where the
 //! keys go. A pane larger than the room is cut around its cursor, keeping the
 //! bottom; a smaller one is framed. The pane itself is never resized.
+//!
+//! A pane taller than the room folds its runs of blank rows into one line
+//! first (the rule of ADR 0028): Claude Code pins its prompt to the bottom of
+//! a tall pane, and the bottom alone would show none of its reply.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -72,13 +76,80 @@ fn symbol(cell: &Cell) -> &str {
     }
 }
 
-/// Writes the pane from `from` into `area`.
-fn pane(buffer: &mut Buffer, frame: &Frame, area: Rect, from: (u16, u16)) {
-    for y in 0..area.height.min(frame.rows.saturating_sub(from.1)) {
-        let cells = frame.row(from.1 + y);
-        let shown = area.width.min(frame.columns.saturating_sub(from.0));
+/// A line of the view: a row of the pane, or a run of blank ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Line {
+    Row(u16),
+    Blank { first: u16, rows: u16 },
+}
+
+impl Line {
+    fn first(self) -> u16 {
+        match self {
+            Self::Row(row) | Self::Blank { first: row, .. } => row,
+        }
+    }
+}
+
+/// Fewer blank rows than this are shown as they are.
+const FOLD: u16 = 3;
+
+fn blank(frame: &Frame, row: u16) -> bool {
+    frame.row(row).iter().all(|c| {
+        matches!(c.text.as_str(), "" | " ")
+            && c.style.bg == volee_live::Color::Default
+            && !c.style.inverse
+    })
+}
+
+/// The pane's rows as lines, runs of blank ones folded when they do not all
+/// fit in `height`. The cursor's row is never folded.
+fn lines(frame: &Frame, height: u16) -> Vec<Line> {
+    if frame.rows <= height {
+        return (0..frame.rows).map(Line::Row).collect();
+    }
+    let cursor = frame.cursor.map(|c| c.1);
+    let empty = |row: u16| Some(row) != cursor && blank(frame, row);
+    let mut lines = Vec::new();
+    let mut row = 0;
+    while row < frame.rows {
+        let run = (row..frame.rows).take_while(|r| empty(*r)).count();
+        let run = u16::try_from(run).unwrap_or(0);
+        if run >= FOLD {
+            lines.push(Line::Blank {
+                first: row,
+                rows: run,
+            });
+            row += run;
+        } else {
+            lines.extend((row..=row + run.min(frame.rows - row - 1)).map(Line::Row));
+            row += run + 1;
+        }
+    }
+    lines
+}
+
+/// Writes `lines` of the pane, from its column `from`, into `area`.
+fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u16) {
+    for (line, y) in lines.iter().zip(0..area.height) {
+        let cells = match *line {
+            Line::Row(row) => frame.row(row),
+            Line::Blank { rows, .. } => {
+                let text = format!("⋯ {rows} blank rows ⋯");
+                put(
+                    buffer,
+                    area.x,
+                    area.y + y,
+                    area.width,
+                    &text,
+                    fg(theme::DIM),
+                );
+                continue;
+            }
+        };
+        let shown = area.width.min(frame.columns.saturating_sub(from));
         for x in 0..shown {
-            let at = usize::from(from.0 + x);
+            let at = usize::from(from + x);
             let cell = &cells[at];
             let target = &mut buffer[(area.x + x, area.y + y)];
             // The second half of a wide character: nothing is written there,
@@ -93,7 +164,7 @@ fn pane(buffer: &mut Buffer, frame: &Frame, area: Rect, from: (u16, u16)) {
                 .set_style(style_of(cell));
         }
         // Something is beyond the right edge.
-        let beyond = usize::from(from.0 + area.width);
+        let beyond = usize::from(from + area.width);
         if cells
             .get(beyond..)
             .is_some_and(|rest| rest.iter().any(|c| !matches!(c.text.as_str(), "" | " ")))
@@ -291,7 +362,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     if let Some(frame) = &view.frame {
         let (columns, rows) = (frame.columns, frame.rows);
         let framed = columns + 2 <= body.width && rows + 2 <= body.height;
-        let (room, from) = if framed {
+        let (room, from, lines) = if framed {
             let outer = Rect::new(
                 body.x + (body.width - columns - 2) / 2,
                 body.y + (body.height - rows - 2) / 2,
@@ -311,24 +382,33 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
                     fg(theme::DIM),
                 );
             }
-            (Rect::new(outer.x + 1, outer.y + 1, columns, rows), (0, 0))
+            let room = Rect::new(outer.x + 1, outer.y + 1, columns, rows);
+            (room, 0, lines(frame, rows))
         } else {
+            let mut lines = lines(frame, body.height);
+            let total = u16::try_from(lines.len()).unwrap_or(u16::MAX);
             let room = Rect::new(
                 body.x,
                 body.y,
                 columns.min(body.width),
-                rows.min(body.height),
+                total.min(body.height),
             );
-            let from = (
-                from_the_start(columns, room.width, frame.cursor.map(|c| c.0)),
-                from_the_end(rows, room.height, frame.cursor.map(|c| c.1)),
-            );
+            let cursor = frame.cursor.and_then(|(_, y)| {
+                let at = lines.iter().position(|line| *line == Line::Row(y))?;
+                u16::try_from(at).ok()
+            });
+            let from = from_the_start(columns, room.width, frame.cursor.map(|c| c.0));
+            let top = usize::from(from_the_end(total, room.height, cursor));
+            lines = lines.split_off(top);
+            let below = lines.split_off(usize::from(room.height).min(lines.len()));
+            let above = lines.first().map_or(0, |line| line.first());
             let cut: Vec<String> = [
-                (from.1 > 0).then(|| format!("↑{}", from.1)),
-                (from.0 > 0).then(|| format!("←{}", from.0)),
-                (columns - from.0 > room.width)
-                    .then(|| format!("→{}", columns - from.0 - room.width)),
-                (rows - from.1 > room.height).then(|| format!("↓{}", rows - from.1 - room.height)),
+                (above > 0).then(|| format!("↑{above}")),
+                (from > 0).then(|| format!("←{from}")),
+                (columns - from > room.width).then(|| format!("→{}", columns - from - room.width)),
+                below
+                    .first()
+                    .map(|line| format!("↓{}", rows - line.first())),
             ]
             .into_iter()
             .flatten()
@@ -338,19 +418,20 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             } else {
                 format!("{columns}x{rows} · cut {}", cut.join(" "))
             };
-            (room, from)
+            (room, from, lines)
         };
-        pane(buffer, frame, room, from);
+        pane(buffer, frame, &lines, room, from);
+        view.cursor = frame.cursor.filter(|_| view.typing()).and_then(|(x, y)| {
+            let x = x.checked_sub(from).filter(|x| *x < room.width)?;
+            let y = lines.iter().position(|line| *line == Line::Row(y))?;
+            Some((room.x + x, room.y + u16::try_from(y).ok()?))
+        });
         view.placed = Placed {
             at: (room.x, room.y),
-            from,
-            size: (room.width, room.height),
+            column: from,
+            rows: lines.iter().map(|line| line.first()).collect(),
+            width: room.width,
         };
-        view.cursor = frame.cursor.filter(|_| view.typing()).and_then(|(x, y)| {
-            let x = x.checked_sub(from.0).filter(|x| *x < room.width)?;
-            let y = y.checked_sub(from.1).filter(|y| *y < room.height)?;
-            Some((room.x + x, room.y + y))
-        });
         if matches!(view.phase, Phase::Left(_) | Phase::Gone(_)) {
             "last screen".clone_into(&mut info);
         }
@@ -375,6 +456,36 @@ mod tests {
         assert_eq!(from_the_start(200, 100, Some(32)), 0);
         assert_eq!(from_the_start(200, 100, Some(150)), 52);
         assert_eq!(from_the_start(200, 100, Some(199)), 100);
+    }
+
+    #[test]
+    fn blank_rows_fold_only_when_the_pane_does_not_fit() {
+        let cell = |text: &str| Cell {
+            text: text.to_owned(),
+            ..Cell::default()
+        };
+        let frame = Frame {
+            columns: 1,
+            rows: 9,
+            cells: ["a", " ", " ", " ", "b", " ", " ", " ", " "]
+                .map(cell)
+                .to_vec(),
+            cursor: Some((0, 7)),
+        };
+        let blank = |first, rows| Line::Blank { first, rows };
+        assert_eq!(
+            lines(&frame, 5),
+            vec![
+                Line::Row(0),
+                blank(1, 3),
+                Line::Row(4),
+                Line::Row(5),
+                Line::Row(6),
+                Line::Row(7),
+                Line::Row(8),
+            ]
+        );
+        assert_eq!(lines(&frame, 9).len(), 9);
     }
 
     #[test]

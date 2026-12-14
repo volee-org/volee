@@ -31,14 +31,16 @@ pub(crate) enum Phase {
 }
 
 /// How the last drawing placed the pane, for the wheel.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Placed {
     /// The screen cell of the first pane cell shown.
     pub(crate) at: (u16, u16),
-    /// The first pane cell shown.
-    pub(crate) from: (u16, u16),
-    /// How many are shown.
-    pub(crate) size: (u16, u16),
+    /// The first pane column shown.
+    pub(crate) column: u16,
+    /// The pane row of each line shown; a folded run has its first.
+    pub(crate) rows: Vec<u16>,
+    /// How many columns are shown.
+    pub(crate) width: u16,
 }
 
 /// The view that is open.
@@ -207,13 +209,18 @@ impl App {
             MouseEventKind::ScrollDown => false,
             _ => return None,
         };
-        let Placed { at, from, size } = view.placed;
-        let column = mouse.column.checked_sub(at.0).filter(|c| *c < size.0)?;
-        let row = mouse.row.checked_sub(at.1).filter(|r| *r < size.1)?;
+        let Placed {
+            at,
+            column: first,
+            rows,
+            width,
+        } = &view.placed;
+        let column = mouse.column.checked_sub(at.0).filter(|c| c < width)?;
+        let row = *rows.get(usize::from(mouse.row.checked_sub(at.1)?))?;
         Some(Effect::Relay(Input::Wheel {
             up,
-            column: column + from.0,
-            row: row + from.1,
+            column: column + first,
+            row,
         }))
     }
 
