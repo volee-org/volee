@@ -130,6 +130,15 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX journal_tip ON journal (repo, tip, kind);
     ",
+    // 7: the sessions volee launched (lead, mission, worker), until closed.
+    "
+    CREATE TABLE launch_records (
+        id        TEXT    PRIMARY KEY,
+        body      TEXT    NOT NULL,
+        opened_at INTEGER NOT NULL,
+        closed_at INTEGER
+    );
+    ",
 ];
 
 /// The newest schema version this build understands.

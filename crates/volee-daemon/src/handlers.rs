@@ -23,6 +23,7 @@ use volee_proto::methods::{
     SendParams, Sent, Shutdown, SinceParams, Status, StatusInfo, StatusParams, Summarize, Tidy,
     ViewAgents, ViewParams, WaitParams, WaitReply,
 };
+use volee_proto::records::{RecordsClose, RecordsPut};
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::ui::AgentPanes;
 
@@ -78,6 +79,12 @@ pub(crate) async fn dispatch(
             respond(missions::close(shared, parse::<CloseMission>(params)?).await)
         }
         AgentPanes::NAME => respond(crate::ui::panes(shared, parse::<AgentPanes>(params)?).await),
+        RecordsPut::NAME => {
+            respond(crate::ui::put_record(shared, parse::<RecordsPut>(params)?).await)
+        }
+        RecordsClose::NAME => {
+            respond(crate::ui::close_record(shared, parse::<RecordsClose>(params)?).await)
+        }
         other => Err(RpcError::new(
             rpc::METHOD_NOT_FOUND,
             format!("unknown method `{other}`"),

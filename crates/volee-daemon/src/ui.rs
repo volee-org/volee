@@ -7,6 +7,7 @@
 
 mod hooks;
 mod lab;
+mod records;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -16,7 +17,8 @@ use std::time::{Duration, SystemTime};
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 use volee_core::state::AgentState;
-use volee_proto::methods::{AgentCard, AgentsView, Method};
+use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
+use volee_proto::records::{CloseParams, LaunchRecord};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
     AgentPanes, Changes, DecisionCard, PaneInfo, PaneParams, Snapshot, UI_SNAPSHOT, UiAgent,
@@ -49,6 +51,8 @@ pub struct UiFiles {
 pub(crate) struct Ui {
     latest: watch::Receiver<Option<Arc<Snapshot>>>,
     sources: Arc<Sources>,
+    /// Grows when a launch record changes.
+    launched: watch::Sender<u64>,
 }
 
 /// Where a snapshot comes from, besides the view and the held requests.
@@ -88,14 +92,23 @@ pub(crate) fn start(
         transcripts: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
+    let (launched, seen_launches) = watch::channel(0);
     let task = tokio::spawn(feed(
         agents,
         decisions,
         Arc::clone(&sources),
         sender,
+        seen_launches,
         stop.clone(),
     ));
-    Some((Arc::new(Ui { latest, sources }), task))
+    Some((
+        Arc::new(Ui {
+            latest,
+            sources,
+            launched,
+        }),
+        task,
+    ))
 }
 
 /// Waits for the next tick of an optional counter.
@@ -115,16 +128,21 @@ async fn feed(
     decisions: Option<Arc<Decisions>>,
     sources: Arc<Sources>,
     sender: watch::Sender<Option<Arc<Snapshot>>>,
+    records: watch::Receiver<u64>,
     mut stop: watch::Receiver<bool>,
 ) {
     let mut readings = Some(agents.subscribe());
     let mut hooks = Some(agents.subscribe_hooks());
     let mut held = decisions.as_ref().map(|decisions| decisions.subscribe());
+    let mut launched = Some(records);
     let mut revision = 0;
     let mut published = Snapshot::default();
     loop {
         // Seen now: what changes while building wakes the loop again.
-        for receiver in [&mut readings, &mut hooks, &mut held].into_iter().flatten() {
+        for receiver in [&mut readings, &mut hooks, &mut held, &mut launched]
+            .into_iter()
+            .flatten()
+        {
             receiver.borrow_and_update();
         }
         let view = match agents.peek() {
@@ -157,6 +175,7 @@ async fn feed(
             () = changed(&mut readings) => {}
             () = changed(&mut hooks) => {}
             () = changed(&mut held) => {}
+            () = changed(&mut launched) => {}
             _ = stop.changed() => return,
         }
         tokio::time::sleep(SETTLE).await;
@@ -239,6 +258,51 @@ pub(crate) async fn panes(
     })
 }
 
+/// `records.put`: remembers a launch and tells the interfaces.
+pub(crate) async fn put_record(
+    shared: &Arc<Shared>,
+    record: LaunchRecord,
+) -> Result<Empty, DaemonError> {
+    let body = serde_json::to_string(&record)
+        .map_err(|error| DaemonError::Unavailable(error.to_string()))?;
+    write_records(shared, move |store, now| {
+        store.put_launch(&record.id, &body, now)
+    })
+    .await
+}
+
+/// `records.close`: the session of that launch is on its own again.
+pub(crate) async fn close_record(
+    shared: &Arc<Shared>,
+    params: CloseParams,
+) -> Result<Empty, DaemonError> {
+    write_records(shared, move |store, now| {
+        store.close_launch(&params.id, now).map(|_| ())
+    })
+    .await
+}
+
+async fn write_records(
+    shared: &Arc<Shared>,
+    write: impl FnOnce(&Store, i64) -> Result<(), volee_store::StoreError> + Send + 'static,
+) -> Result<Empty, DaemonError> {
+    let unavailable =
+        || DaemonError::Unavailable("this daemon keeps no record of launches".to_owned());
+    let ui = shared.ui.get().ok_or_else(unavailable)?;
+    let sources = Arc::clone(&ui.sources);
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    tokio::task::spawn_blocking(move || {
+        let store = sources.store().ok_or_else(unavailable)?;
+        write(&store, now).map_err(|error| DaemonError::Unavailable(error.to_string()))
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))??;
+    ui.launched.send_modify(|count| *count += 1);
+    Ok(Empty {})
+}
+
 impl Sources {
     fn store(&self) -> Option<std::sync::MutexGuard<'_, Store>> {
         self.store
@@ -264,6 +328,14 @@ impl Sources {
                 self.pane_variables(session).remove("REX_BLOCK")
             });
         }
+        let launches: Vec<LaunchRecord> = self
+            .store()
+            .and_then(|store| store.open_launches().ok())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|body| serde_json::from_str(body).ok())
+            .collect();
+        records::link(&launches, &mut agents);
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
             if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {

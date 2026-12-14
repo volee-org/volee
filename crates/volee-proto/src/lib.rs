@@ -13,6 +13,7 @@
 //! - [`replica`]: the daemon's events as a gap-free feed, and a registry
 //!   kept up to date from it.
 //! - [`ui`]: the snapshot an interface draws, and where an agent runs.
+//! - [`records`]: what volee remembers of the sessions it launched.
 //! - [`blocking`]: a minimal synchronous client for hook commands, which must
 //!   start and answer in milliseconds.
 
@@ -20,6 +21,7 @@ pub mod blocking;
 pub mod client;
 pub mod methods;
 pub mod paths;
+pub mod records;
 pub mod replica;
 pub mod rpc;
 pub mod ui;

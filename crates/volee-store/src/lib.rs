@@ -16,6 +16,7 @@ mod actions;
 mod branches;
 mod error;
 mod hooks;
+mod launches;
 mod migrations;
 mod reviews;
 mod risk;
