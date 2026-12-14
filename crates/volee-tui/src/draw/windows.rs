@@ -119,7 +119,10 @@ fn help(buffer: &mut Buffer, area: Rect) {
             "  ↑↓←→ hjkl   move (along the links)   g G  first, last",
             text,
         ),
-        ("  ↵            see: go to the agent's real terminal", text),
+        (
+            "  ↵  p         view the agent here; p: view in Rex or tmux",
+            text,
+        ),
         (
             "  o            open: everything volee knows of the agent",
             text,

@@ -18,7 +18,7 @@ fn held_keys(view: View, kind: DecisionKind) -> &'static str {
         // The lists keep their own keys: nothing is decided from them.
         _ if matches!(view, View::Journal | View::Worktrees) => "1 Tree, or 3 Messages, to decide",
         DecisionKind::Permission => "y allow once  a always  n deny  r reason  t terminal  o whole",
-        DecisionKind::Question => "o answer here, or ↵ and answer in its terminal",
+        DecisionKind::Question => "o answer here, or ↵ and answer in its view",
     }
 }
 
@@ -202,16 +202,24 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         &whose(agent),
         fg(theme::DIM),
     );
+    // "view in Rex" only where it applies.
+    let there = app.there().map(|there| format!("p view in {there}"));
+    let keys = if status == Status::Finished {
+        let mut keys = vec!["d diff", "o read the work", "f ask for a fix", "↵ view"];
+        keys.extend(there.as_deref());
+        keys.join("   ")
+    } else {
+        let mut keys = vec!["↵ View"];
+        keys.extend(there.as_deref());
+        keys.extend(["o Open its card", "/ Filter"]);
+        keys.join("    ")
+    };
     put(
         buffer,
         inside.x + 1,
         inside.bottom() - 1,
         width,
-        if status == Status::Finished {
-            "d diff   o read the work   f ask for a fix   ↵ see"
-        } else {
-            "↵ See its terminal    o Open its card    / Filter"
-        },
+        &keys,
         fg(theme::LAVENDER),
     );
     held

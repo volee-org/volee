@@ -2,7 +2,8 @@
 //!
 //! An adapter only **locates, focuses and opens panes of its own**. It never
 //! reads a screen and never types into an agent (volee observes, it does not
-//! own terminals). The client runs it, with its own environment: the daemon
+//! own terminals). The live view does both, only while it is open: that is
+//! `volee-live` (ADR 0045), which an adapter only tells how to connect. The client runs it, with its own environment: the daemon
 //! only says where an agent is (the web interface is the exception until it
 //! is removed, ADR 0036).
 //!
@@ -96,6 +97,23 @@ pub enum Run {
     Now,
 }
 
+/// How to talk to a multiplexer's server, for the live view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Endpoint {
+    /// Rex's API, on its Unix socket.
+    Rex {
+        /// The socket file.
+        socket: PathBuf,
+    },
+    /// A tmux server, through its control mode.
+    Tmux {
+        /// The `tmux` program.
+        program: PathBuf,
+        /// The server's socket; empty for the default one.
+        socket: String,
+    },
+}
+
 /// Why an adapter could not do what was asked. Shown to the person as it is.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MuxError {
@@ -147,6 +165,18 @@ pub trait Multiplexer: Send + Sync + Debug {
     fn attach_argv(&self, pane: &Pane) -> Option<Vec<String>> {
         let _ = pane;
         None
+    }
+    /// How the live view reaches the server of `pane`; `None` when this
+    /// multiplexer has no live view.
+    fn endpoint(&self, pane: &Pane) -> Option<Endpoint> {
+        let _ = pane;
+        None
+    }
+    /// Whether a client with these variables is on the server that holds
+    /// `pane`, so that showing the pane brings it in front of that client.
+    fn serves(&self, pane: &Pane, env: &Vars) -> bool {
+        let _ = pane;
+        self.current(env)
     }
     /// Whether the pane is still there.
     fn exists(&self, pane: &Pane) -> Result<bool, MuxError> {
@@ -212,6 +242,20 @@ pub fn current<'a>(
         .iter()
         .find(|adapter| adapter.current(env) && adapter.available())
         .map(AsRef::as_ref)
+}
+
+/// Whether "view in Rex" or "view in tmux" applies: the pane was found for
+/// sure, and the client with `env` sits innermost in that same multiplexer
+/// and server.
+pub fn reachable(
+    adapters: &[Box<dyn Multiplexer>],
+    env: &Vars,
+    owner: &dyn Multiplexer,
+    found: &Found,
+) -> bool {
+    found.how != How::Directory
+        && current(adapters, env)
+            .is_some_and(|here| here.name() == owner.name() && owner.serves(&found.pane, env))
 }
 
 /// `name` as an executable file on the `PATH` of `env`.

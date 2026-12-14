@@ -19,7 +19,7 @@ expression: screen(&mut app)
 │ ▾┃  Run the order tests                                                                       ┃  ┃
 │  ┃                                                                                            ┃  ┃
 │  ┃  y allow once   a allow always   n deny   r deny with a reason                             ┃  ┃
-│  ┃  t answer in its terminal   ↵ see the agent   esc later                                    ┃  ┃
+│  ┃  t answer in its terminal   ↵ view the agent   esc later                                   ┃  ┃
 │  ┃  The terminal shows its own dialog too: the first answer wins.                             ┃  ┃
 ╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
@@ -29,6 +29,6 @@ expression: screen(&mut app)
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │
-│ ↵ See its terminal    o Open its card    / Filter                                                │
+│ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   DECIDE   api-orders                                                           esc later   ? help

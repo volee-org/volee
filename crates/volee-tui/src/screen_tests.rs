@@ -156,7 +156,9 @@ fn a_click_selects_and_enter_sees() {
         modifiers: KeyModifiers::NONE,
     });
     assert_eq!(app.selected.as_deref(), Some(id.as_str()));
-    assert_eq!(press(&mut app, &[KeyCode::Enter]), Some(Effect::See(id)));
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), Some(Effect::View(id)));
+    // The view takes every key; ctrl+space leaves it.
+    app.key(KeyEvent::new(KeyCode::Char(' '), KeyModifiers::CONTROL));
     app.lost();
     assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
 }

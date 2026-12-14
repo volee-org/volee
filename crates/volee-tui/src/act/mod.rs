@@ -556,6 +556,9 @@ impl App {
 
     /// Text pasted: it goes where text is typed, and is never a key.
     pub fn paste(&mut self, pasted: &str) -> Option<Effect> {
+        if self.live.is_some() {
+            return self.live_paste(pasted);
+        }
         let clean: String = pasted.replace("\r\n", "\n").replace('\r', "\n");
         if self.filtering {
             self.filter.push_str(clean.trim_end_matches('\n'));
@@ -835,7 +838,11 @@ impl App {
                     KeyCode::Enter => {
                         let session = self.request().map(|c| c.session_id.clone());
                         self.close();
-                        session.map(Effect::See)
+                        session.and_then(|session| self.view_agent(session))
+                    }
+                    KeyCode::Char('p') if self.there().is_some() => {
+                        self.close();
+                        self.go_there()
                     }
                     _ => None,
                 });
@@ -862,7 +869,7 @@ impl App {
                     }
                     return Some(None);
                 }
-                KeyCode::Enter => return Some(Some(Effect::See(session))),
+                KeyCode::Enter => return Some(self.view_agent(session)),
                 KeyCode::Char(c) if !offline => {
                     if let Some(effect) = self.work_key(c) {
                         return Some(effect);

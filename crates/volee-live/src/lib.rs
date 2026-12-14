@@ -1,0 +1,163 @@
+//! The live view of an agent's pane (ADR 0045): read the pane's screen and
+//! relay keys to it, **only while the view is open**, and only in a pane
+//! found for sure.
+//!
+//! The pane stays where it is: nothing is stopped, moved or resized. A view
+//! is one thread ([`run`]) that holds a connection to the multiplexer, reads
+//! the screen when the multiplexer says it changed, and passes keys on while
+//! the agent is the program in front of the pane's terminal.
+
+mod presence;
+mod rex;
+mod screen;
+mod tmux;
+mod worker;
+
+use std::sync::mpsc::{self, Receiver, Sender};
+
+use volee_mux::{Endpoint, Pane};
+
+pub use screen::{Cell, Color, Frame, Style};
+
+/// The pane to view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Target {
+    /// How to reach the multiplexer.
+    pub endpoint: Endpoint,
+    /// The agent's pane, found by variable or process, never guessed.
+    pub pane: Pane,
+    /// The agent's process: keys are relayed only while it is in front.
+    pub agent_pid: u32,
+}
+
+/// A key, without its release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Code {
+    /// A character, as the keyboard layout produced it.
+    Char(char),
+    /// Enter.
+    Enter,
+    /// Escape.
+    Esc,
+    /// Backspace.
+    Backspace,
+    /// Tab.
+    Tab,
+    /// Arrow up.
+    Up,
+    /// Arrow down.
+    Down,
+    /// Arrow left.
+    Left,
+    /// Arrow right.
+    Right,
+    /// Home.
+    Home,
+    /// End.
+    End,
+    /// Page up.
+    PageUp,
+    /// Page down.
+    PageDown,
+    /// Delete.
+    Delete,
+    /// Insert.
+    Insert,
+    /// A function key, 1 to 12.
+    F(u8),
+}
+
+/// A key and its modifiers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Key {
+    /// The key.
+    pub code: Code,
+    /// Shift, meaningful for keys that are not characters.
+    pub shift: bool,
+    /// Control.
+    pub ctrl: bool,
+    /// Alt, or Option.
+    pub alt: bool,
+}
+
+/// What goes to the pane.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Input {
+    /// A key press.
+    Key(Key),
+    /// A pasted text, sent as one paste.
+    Paste(String),
+    /// A turn of the wheel at a cell of the pane, from 0. Dropped when the
+    /// program in the pane does not read the mouse.
+    Wheel {
+        /// Away from the person.
+        up: bool,
+        /// The column.
+        column: u16,
+        /// The row.
+        row: u16,
+    },
+}
+
+/// What a view says while it runs. After anything but a frame, it has ended
+/// and relays nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Update {
+    /// The screen, when it differs from the last one said.
+    Frame(Box<Frame>),
+    /// The agent is no longer the program in front of the pane; why.
+    Left(String),
+    /// The pane is no longer there; what the multiplexer said.
+    Gone(String),
+    /// The multiplexer does not answer; what happened.
+    Unreachable(String),
+}
+
+/// The sending end of a view: keys, and the view's life. Dropping it closes
+/// the view.
+#[derive(Debug)]
+pub struct Handle(Sender<worker::Message>);
+
+impl Handle {
+    /// Queues an input. Before the pane is reached it waits; after the view
+    /// ended it goes nowhere.
+    pub fn send(&self, input: Input) {
+        let _ = self.0.send(worker::Message::Input(input));
+    }
+}
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        let _ = self.0.send(worker::Message::Stop);
+    }
+}
+
+/// The receiving end of a view, for [`run`].
+#[derive(Debug)]
+pub struct Inbox {
+    sender: Sender<worker::Message>,
+    receiver: Receiver<worker::Message>,
+}
+
+/// The two ends of a new view. Keys sent before [`run`] starts are kept.
+pub fn channel() -> (Handle, Inbox) {
+    let (sender, receiver) = mpsc::channel();
+    (Handle(sender.clone()), Inbox { sender, receiver })
+}
+
+/// Views `target` until the handle is dropped or the pane is lost. Blocks:
+/// give it a thread.
+pub fn run(inbox: Inbox, target: &Target, emit: &mut dyn FnMut(Update)) {
+    let Inbox { sender, receiver } = inbox;
+    let connected = match &target.endpoint {
+        Endpoint::Rex { socket } => rex::connect(socket, &target.pane, sender),
+        Endpoint::Tmux { program, socket } => tmux::connect(program, socket, &target.pane, sender),
+    };
+    match connected {
+        Ok(mut backend) => {
+            let presence = presence::Ps::new(target.agent_pid);
+            worker::serve(backend.as_mut(), &presence, &receiver, emit);
+        }
+        Err(fault) => emit(fault.into()),
+    }
+}

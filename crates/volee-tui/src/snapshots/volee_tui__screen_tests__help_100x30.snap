@@ -11,7 +11,7 @@ expression: "screen(&mut app, 100, 30)"
 │              ┃                                                                    ┃ng       38%  ┃
 │ ▾ MISSIONS ──┃  EVERYWHERE                                                        ┃ts       38%  ┃
 │   ◆ auth-refa┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃ssion    38%  ┃
-│   ◆ checkout-┃    ↵            see: go to the agent's real terminal               ┃    ● 2 min   ┃
+│   ◆ checkout-┃    ↵  p         view the agent here; p: view in Rex or tmux        ┃    ● 2 min   ┃
 │              ┃    o            open: everything volee knows of the agent          ┃    ✓ 3 min   ┃
 │ ▾ ON THEIR OW┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃hed      38%  ┃
 │   ○ try-ratat┃    tab esc      next zone, rail    ← →  fold its section           ┃ng       22%  ┃
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │
-│ ↵ See its terminal    o Open its card    / Filter                                                │
+│ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   api-orders                                                                      esc close

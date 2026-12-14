@@ -205,7 +205,7 @@ fn permission(app: &mut App, buffer: &mut Buffer, area: Rect, card: &DecisionCar
             fg(theme::LAVENDER),
         ),
         (
-            "t answer in its terminal   ↵ see the agent   esc later".to_owned(),
+            "t answer in its terminal   ↵ view the agent   esc later".to_owned(),
             fg(theme::LAVENDER),
         ),
         (
@@ -633,7 +633,7 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
         );
     }
     let keys = busy.map_or(
-        "d diff  r review  f fix  m merge  e/E edit  R risk  ↵ see  esc",
+        "d diff  r review  f fix  m merge  e/E edit  R risk  ↵ view  esc",
         |busy| busy,
     );
     put(
@@ -786,7 +786,7 @@ fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
         inside.x + 2,
         inside.bottom() - 1,
         width,
-        "o open: decide, or read the work   ↵ see the agent",
+        "o open: decide, or read the work   ↵ view the agent",
         fg(theme::LAVENDER),
     );
     app.hits.extend(hits);

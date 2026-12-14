@@ -14,6 +14,7 @@
 //! for how the crates fit together.
 
 pub mod agent;
+pub mod chord;
 pub mod delivery;
 pub mod event;
 pub mod finished;

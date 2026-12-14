@@ -43,6 +43,10 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
         );
         return;
     }
+    if app.live.is_some() {
+        crate::live::draw::draw(app, buffer);
+        return;
+    }
     top(app, buffer, area);
     let status_y = area.bottom() - 1;
     let body = Rect::new(area.x, area.y + 3, area.width, area.height - 4);
@@ -362,7 +366,7 @@ fn rail_and_side(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
-fn color(status: Status) -> ratatui::style::Color {
+pub(crate) fn color(status: Status) -> ratatui::style::Color {
     match status {
         Status::Permission
         | Status::Question
@@ -810,9 +814,10 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
             keys.push(format!(". {hidden} hidden"));
         }
         if !app.snapshot.agents.is_empty() {
-            keys.push("↵ see".to_owned());
+            keys.push("↵ view".to_owned());
+            keys.extend(app.there().map(|there| format!("p view in {there}")));
             keys.push("o open".to_owned());
-            if area.width >= 90 {
+            if area.width >= if app.there().is_some() { 110 } else { 90 } {
                 keys.push("/ filter".to_owned());
             }
         }

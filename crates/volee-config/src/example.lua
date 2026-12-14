@@ -46,6 +46,12 @@ return {
     -- answer and no terminal interface is open.
     -- enabled = true,
   },
+  -- The live view of an agent (Enter in the terminal interface).
+  -- view = {
+  --   back = "ctrl+space",   -- the key that leaves it: ctrl+<key>, alt+<key>
+  --                          -- or f1 to f12
+  -- },
+
   -- The diff tool of the terminal interface: "delta" (default), "lazygit",
   -- "nvim" (needs diffview.nvim) or your own command line with {base},
   -- {branch} and {dir}.

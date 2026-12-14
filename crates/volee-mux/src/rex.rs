@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::exec::{self, TIMEOUT};
 use crate::owned::Owned;
 use crate::shell;
-use crate::{Found, How, Multiplexer, MuxError, Pane, Run, Shown, Vars, Whereabouts};
+use crate::{Endpoint, Found, How, Multiplexer, MuxError, Pane, Run, Shown, Vars, Whereabouts};
 
 /// Runs the Rex command line. A trait so that tests need no Rex.
 pub trait RexRunner: Send + Sync + Debug {
@@ -250,6 +250,10 @@ impl Multiplexer for Rex {
 
     fn current(&self, env: &Vars) -> bool {
         env.contains_key("REX_BLOCK")
+    }
+
+    fn endpoint(&self, _pane: &Pane) -> Option<Endpoint> {
+        self.socket.clone().map(|socket| Endpoint::Rex { socket })
     }
 
     fn locate(&self, whereabouts: &Whereabouts) -> Result<Option<Found>, MuxError> {

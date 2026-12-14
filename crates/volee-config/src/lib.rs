@@ -88,6 +88,17 @@ pub struct Config {
     /// The diff tool: `delta` (default), `lazygit`, `nvim` (Diffview) or a
     /// command line with `{base}`, `{branch}` and `{dir}`.
     pub diff: Option<String>,
+    /// The live view of an agent in the terminal interface.
+    pub view: LiveViewSettings,
+}
+
+/// The live view of an agent (`view = { back = "ctrl+space" }`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LiveViewSettings {
+    /// The key that leaves the view: `ctrl+<key>`, `alt+<key>` or `f1` to
+    /// `f12`. `ctrl+space` when unset.
+    pub back: Option<String>,
 }
 
 /// Where an editor runs.
@@ -451,6 +462,10 @@ impl Config {
                 .validate()
                 .map_err(|error| invalid(format!("editors: {error}")))?;
             }
+        }
+        if let Some(back) = &self.view.back {
+            back.parse::<volee_core::chord::Chord>()
+                .map_err(|error| invalid(format!("view.back: {error}")))?;
         }
         if self.review.timeout == 0 || self.review.concurrency == 0 {
             return Err(invalid(

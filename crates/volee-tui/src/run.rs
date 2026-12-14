@@ -31,7 +31,7 @@ use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe
 use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::launch::{self, Setup};
-use crate::{act, draw, see};
+use crate::{act, draw, live, see};
 
 /// How often the loop wakes to move the ages, which are in minutes: one may
 /// lag by this much. Nothing is written when none of them moved, and each
@@ -66,6 +66,10 @@ enum Message {
     Refused(String),
     Saw(Report),
     Reply(Box<Reply>),
+    /// From the view opened with this number.
+    Live(u64, live::Said),
+    /// Whether this session can be gone to, and in what.
+    There(String, Option<&'static str>),
 }
 
 /// A program that takes this terminal: the interface steps aside for it.
@@ -127,7 +131,20 @@ pub fn run(options: &Options) -> Result<(), RunError> {
     call(&Call::Journal, &options.socket, &sender);
     fetch_settings(&options.socket, &sender);
 
+    // The view that is open, numbered so that a closed one is not heard.
+    let mut view: Option<volee_live::Handle> = None;
+    let mut views = 0u64;
+    let mut apart = false;
+    // "view in Rex/tmux" is asked about the selection, only where it can apply.
+    let locator = matches!(app.inside, Some("rex" | "tmux")).then(|| {
+        let feed = sender.clone();
+        live::io::locator(&options.socket, &home, move |session, there| {
+            let _ = feed.send(Message::There(session, there));
+        })
+    });
+    let mut looked_at: Option<String> = None;
     let mut on_screen: Option<Buffer> = None;
+    let mut cursor: Option<(u16, u16)> = None;
     let mut pending = first;
     let mut here_queue: Option<Here> = None;
     let mut refreshed = now();
@@ -139,10 +156,7 @@ pub fn run(options: &Options) -> Result<(), RunError> {
             let effect = match message {
                 Message::Input(Event::Key(key)) => app.key(key),
                 Message::Input(Event::Paste(text)) => app.paste(&text),
-                Message::Input(Event::Mouse(mouse)) => {
-                    app.mouse(mouse);
-                    None
-                }
+                Message::Input(Event::Mouse(mouse)) => app.mouse(mouse),
                 Message::Input(Event::Resize(..)) => {
                     on_screen = None;
                     None
@@ -173,6 +187,16 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                     }));
                     None
                 }
+                Message::Live(number, said) => {
+                    if number == views {
+                        app.live_said(said);
+                    }
+                    None
+                }
+                Message::There(session, there) => {
+                    app.there = there.map(|there| (session, there));
+                    None
+                }
                 Message::Saw(report) => {
                     app.overlay = Some(Overlay::Told(report));
                     None
@@ -183,12 +207,44 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                 Some(Effect::See(session)) => {
                     go(&app, session, &options.socket, &home, &sender);
                 }
+                Some(Effect::View(session)) => {
+                    let name = app
+                        .live
+                        .as_ref()
+                        .map(|view| view.name.clone())
+                        .unwrap_or_default();
+                    views += 1;
+                    let (number, feed) = (views, sender.clone());
+                    view = Some(live::io::open(
+                        &options.socket,
+                        &home,
+                        session,
+                        name,
+                        move |said| {
+                            let _ = feed.send(Message::Live(number, said));
+                        },
+                    ));
+                }
+                Some(Effect::Relay(input)) => {
+                    if let Some(view) = &view {
+                        view.send(input);
+                    }
+                }
                 Some(Effect::Launch(request)) => start(&app, *request, &home, &sender),
                 Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
                 Some(Effect::Open(open)) => {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }
                 None => {}
+            }
+            // A view that was left closes: its connection, and what it asked
+            // of the terminal.
+            if app.live.is_none() && view.take().is_some() {
+                looked_at = None;
+            }
+            if apart != app.live.is_some() {
+                apart = !apart;
+                live::io::tell_keys_apart(apart);
             }
             // A program that takes the terminal does so before the keyboard
             // is read again.
@@ -238,10 +294,20 @@ pub fn run(options: &Options) -> Result<(), RunError> {
             Ok(size) => size,
             Err(error) => break Err(error.into()),
         };
+        if let Some(locator) = &locator
+            && app.live.is_none()
+            && looked_at != app.selected
+        {
+            looked_at.clone_from(&app.selected);
+            if let Some(session) = &app.selected {
+                let _ = locator.send(session.clone());
+            }
+        }
         let mut next = Buffer::empty(Rect::new(0, 0, size.width, size.height));
         draw::draw(&mut app, &mut next);
+        let at = app.live.as_ref().and_then(|view| view.cursor);
         // Nothing is written while nothing changes.
-        if on_screen.as_ref() != Some(&next) {
+        if on_screen.as_ref() != Some(&next) || cursor != at {
             if let Err(error) = terminal.draw(|frame| {
                 let area = frame.area().intersection(next.area);
                 for y in area.y..area.bottom() {
@@ -249,10 +315,15 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                         frame.buffer_mut()[(x, y)] = next[(x, y)].clone();
                     }
                 }
+                // The terminal's own cursor where the pane has its own.
+                if let Some(at) = at {
+                    frame.set_cursor_position(at);
+                }
             }) {
                 break Err(error.into());
             }
             on_screen = Some(next);
+            cursor = at;
         }
         let wait = if app.reviewing() {
             Duration::from_secs(2)
@@ -265,6 +336,10 @@ pub fn run(options: &Options) -> Result<(), RunError> {
             Err(RecvTimeoutError::Disconnected) => break Ok(()),
         };
     };
+    if apart {
+        live::io::tell_keys_apart(false);
+    }
+    drop(view);
     if mouse {
         release();
     }

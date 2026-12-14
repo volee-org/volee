@@ -1,0 +1,272 @@
+//! The loop of a view, the same for every multiplexer: read when told that
+//! the screen changed, at most thirty times a second, and relay keys while
+//! the agent is there.
+
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
+
+use crate::presence::{self, Processes};
+use crate::screen::Frame;
+use crate::{Input, Update};
+
+/// The shortest time between two reads: thirty a second.
+const GAP: Duration = Duration::from_millis(33);
+/// A read that costs much (a long scrollback) is spaced further: the pause
+/// is this many times its duration.
+const BUSY: u32 = 4;
+/// A presence check this recent is trusted for a key.
+const FRESH_FOR_A_KEY: Duration = Duration::from_millis(100);
+/// And this recent for a frame. An older one is renewed, and a frame shown on
+/// a trusted check is confirmed once this time has passed.
+const FRESH_FOR_A_FRAME: Duration = Duration::from_millis(300);
+/// How often a silent view answers what its server asks (pings).
+const IDLE: Duration = Duration::from_secs(1);
+
+pub(crate) enum Message {
+    Input(Input),
+    /// The multiplexer says the screen changed.
+    Changed,
+    /// The multiplexer's stream ended.
+    Lost(Fault),
+    Stop,
+}
+
+/// Why a view ends.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum Fault {
+    #[error("{0}")]
+    Gone(String),
+    #[error("{0}")]
+    Unreachable(String),
+}
+
+impl From<Fault> for Update {
+    fn from(fault: Fault) -> Self {
+        match fault {
+            Fault::Gone(why) => Self::Gone(why),
+            Fault::Unreachable(why) => Self::Unreachable(why),
+        }
+    }
+}
+
+/// A connection to the pane.
+pub(crate) trait Backend {
+    /// The terminal device of the pane, or `None` when it cannot be told.
+    fn tty(&mut self, processes: &dyn Processes) -> Result<Option<String>, Fault>;
+    fn read(&mut self) -> Result<Frame, Fault>;
+    fn send(&mut self, input: &Input) -> Result<(), Fault>;
+    /// Called now and then while nothing happens.
+    fn idle(&mut self) -> Result<(), Fault> {
+        Ok(())
+    }
+}
+
+pub(crate) fn serve(
+    backend: &mut dyn Backend,
+    processes: &dyn Processes,
+    receiver: &Receiver<Message>,
+    emit: &mut dyn FnMut(Update),
+) {
+    if let Err(end) = view(backend, processes, receiver, emit) {
+        emit(end);
+    }
+}
+
+fn view(
+    backend: &mut dyn Backend,
+    processes: &dyn Processes,
+    receiver: &Receiver<Message>,
+    emit: &mut dyn FnMut(Update),
+) -> Result<(), Update> {
+    let tty = backend
+        .tty(processes)?
+        .ok_or_else(|| Update::Left("volee cannot tell which terminal this pane is.".to_owned()))?;
+    let check = |checked: &mut Option<Instant>, fresh: Duration| {
+        if checked.is_some_and(|at| at.elapsed() < fresh) {
+            return Ok(false);
+        }
+        if let Some(why) = presence::absence(processes.agent().as_ref(), &tty) {
+            return Err(Update::Left(why.to_owned()));
+        }
+        *checked = Some(Instant::now());
+        Ok(true)
+    };
+    // Nothing of a pane is read before the agent is seen in it.
+    let mut checked = None;
+    check(&mut checked, FRESH_FOR_A_FRAME)?;
+    let mut shown: Option<Frame> = None;
+    let mut changed = true;
+    let mut next_read = Instant::now();
+    // When to make sure the agent is still there after a frame.
+    let mut confirm: Option<Instant> = None;
+    loop {
+        let now = Instant::now();
+        if confirm.is_some_and(|at| at <= now) {
+            confirm = None;
+            check(&mut checked, Duration::ZERO)?;
+        }
+        if changed && next_read <= now {
+            changed = false;
+            let frame = backend.read()?;
+            let took = now.elapsed();
+            next_read = now + GAP.max(took * BUSY);
+            if shown.as_ref() != Some(&frame) {
+                if !check(&mut checked, FRESH_FOR_A_FRAME)? {
+                    confirm = Some(Instant::now() + FRESH_FOR_A_FRAME);
+                }
+                emit(Update::Frame(Box::new(frame.clone())));
+                shown = Some(frame);
+            }
+        }
+        let now = Instant::now();
+        let wait = [
+            changed.then(|| next_read.saturating_duration_since(now)),
+            confirm.map(|at| at.saturating_duration_since(now)),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(IDLE);
+        match receiver.recv_timeout(wait) {
+            Ok(Message::Input(input)) => {
+                check(&mut checked, FRESH_FOR_A_KEY)?;
+                backend.send(&input)?;
+            }
+            Ok(Message::Changed) => changed = true,
+            Ok(Message::Lost(fault)) => return Err(fault.into()),
+            Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            Err(RecvTimeoutError::Timeout) => backend.idle()?,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::sync::mpsc;
+
+    use super::*;
+    use crate::presence::Process;
+    use crate::{Code, Key};
+
+    struct Pane {
+        reads: u32,
+        sent: Vec<Input>,
+    }
+
+    impl Backend for Pane {
+        fn tty(&mut self, _: &dyn Processes) -> Result<Option<String>, Fault> {
+            Ok(Some("ttys001".into()))
+        }
+        fn read(&mut self) -> Result<Frame, Fault> {
+            self.reads += 1;
+            Ok(Frame {
+                columns: u16::try_from(self.reads).unwrap_or(0),
+                ..Frame::default()
+            })
+        }
+        fn send(&mut self, input: &Input) -> Result<(), Fault> {
+            self.sent.push(input.clone());
+            Ok(())
+        }
+    }
+
+    /// Answers each question from a list, then keeps the last answer.
+    struct Agent(RefCell<Vec<bool>>);
+
+    impl Processes for Agent {
+        fn agent(&self) -> Option<Process> {
+            let mut answers = self.0.borrow_mut();
+            let there = if answers.len() > 1 {
+                answers.remove(0)
+            } else {
+                answers[0]
+            };
+            there.then(|| Process {
+                group: 1,
+                foreground: 1,
+                tty: "ttys001".into(),
+            })
+        }
+        fn tty_of(&self, _: u32) -> Option<String> {
+            None
+        }
+    }
+
+    fn key(c: char) -> Input {
+        Input::Key(Key {
+            code: Code::Char(c),
+            shift: false,
+            ctrl: false,
+            alt: false,
+        })
+    }
+
+    fn drive(there: Vec<bool>, messages: Vec<Message>) -> (Pane, Vec<Update>) {
+        let (sender, receiver) = mpsc::channel();
+        for message in messages {
+            sender.send(message).expect("open");
+        }
+        drop(sender);
+        let mut pane = Pane {
+            reads: 0,
+            sent: Vec::new(),
+        };
+        let mut said = Vec::new();
+        serve(
+            &mut pane,
+            &Agent(RefCell::new(there)),
+            &receiver,
+            &mut |u| {
+                said.push(u);
+            },
+        );
+        (pane, said)
+    }
+
+    #[test]
+    fn keys_queued_before_the_pane_is_reached_go_in_order() {
+        let (pane, said) = drive(
+            vec![true],
+            vec![Message::Input(key('a')), Message::Input(key('b'))],
+        );
+        assert_eq!(pane.sent, [key('a'), key('b')]);
+        assert!(matches!(said[..], [Update::Frame(_)]));
+    }
+
+    #[test]
+    fn nothing_is_read_or_typed_in_a_pane_the_agent_is_not_in() {
+        let (pane, said) = drive(vec![false], vec![Message::Input(key('a'))]);
+        assert_eq!((pane.reads, pane.sent.len()), (0, 0));
+        assert!(matches!(said[..], [Update::Left(_)]));
+    }
+
+    #[test]
+    fn a_key_after_the_agent_left_reaches_nobody() {
+        let (sender, receiver) = mpsc::channel();
+        let feed = std::thread::spawn(move || {
+            std::thread::sleep(FRESH_FOR_A_KEY * 2);
+            let _ = sender.send(Message::Input(key('a')));
+        });
+        let mut pane = Pane {
+            reads: 0,
+            sent: Vec::new(),
+        };
+        let mut said = Vec::new();
+        // There when the view opens, gone when the key is typed.
+        let agent = Agent(RefCell::new(vec![true, false]));
+        serve(&mut pane, &agent, &receiver, &mut |u| said.push(u));
+        feed.join().expect("fed");
+        assert_eq!(pane.sent, []);
+        assert!(matches!(said[..], [Update::Frame(_), Update::Left(_)]));
+    }
+
+    #[test]
+    fn a_lost_stream_ends_the_view() {
+        let lost = Message::Lost(Fault::Gone("block closed".into()));
+        let (_, said) = drive(vec![true], vec![lost, Message::Input(key('a'))]);
+        assert!(
+            matches!(&said[..], [Update::Frame(_), Update::Gone(why)] if why == "block closed")
+        );
+    }
+}

@@ -16,7 +16,9 @@ use crate::exec::{self, TIMEOUT};
 use crate::owned::Owned;
 use crate::process::{Processes, Ps, lineage};
 use crate::shell;
-use crate::{Found, How, Multiplexer, MuxError, Pane, Run, Shown, Vars, Whereabouts, find_program};
+use crate::{
+    Endpoint, Found, How, Multiplexer, MuxError, Pane, Run, Shown, Vars, Whereabouts, find_program,
+};
 
 /// The columns of `list-panes`, the path last.
 const PANES: &str = "#{pane_id}\t#{pane_pid}\t#{session_name}\t#{window_index}\t#{window_name}\t#{pane_floating_flag}\t#{pane_current_path}";
@@ -29,12 +31,20 @@ pub trait TmuxRunner: Send + Sync + Debug {
     /// Runs `tmux <args>` on the server of `socket`; an empty socket is the
     /// default one.
     fn run(&self, socket: &str, args: &[String]) -> Result<String, String>;
+    /// The program it runs, when it runs one.
+    fn program(&self) -> Option<PathBuf> {
+        None
+    }
 }
 
 #[derive(Debug)]
 struct TmuxCli(PathBuf);
 
 impl TmuxRunner for TmuxCli {
+    fn program(&self) -> Option<PathBuf> {
+        Some(self.0.clone())
+    }
+
     fn run(&self, socket: &str, args: &[String]) -> Result<String, String> {
         let mut command = Command::new(&self.0);
         command.arg("-u");
@@ -272,6 +282,17 @@ impl Multiplexer for Tmux {
 
     fn current(&self, env: &Vars) -> bool {
         env.contains_key("TMUX") && env.contains_key("TMUX_PANE")
+    }
+
+    fn endpoint(&self, pane: &Pane) -> Option<Endpoint> {
+        self.runner.program().map(|program| Endpoint::Tmux {
+            program,
+            socket: pane.server.clone(),
+        })
+    }
+
+    fn serves(&self, pane: &Pane, env: &Vars) -> bool {
+        self.current(env) && socket_of(env).is_some_and(|ours| same_socket(&ours, &pane.server))
     }
 
     fn locate(&self, whereabouts: &Whereabouts) -> Result<Option<Found>, MuxError> {

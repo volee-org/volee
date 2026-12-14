@@ -20,7 +20,7 @@ expression: screen(&mut app)
 │   ● nightly-deps     ● │ ┃  ▸ A docs/orders.md  +40 −0                                           ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│                        │ ┃  d diff  r review  f fix  m merge  e/E edit  R risk  ↵ see  esc       ┃
+│                        │ ┃  d diff  r review  f fix  m merge  e/E edit  R risk  ↵ view  esc      ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
 │ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
@@ -29,6 +29,6 @@ expression: screen(&mut app)
 │                                                                                                  │
 │                                                                                                  │
 │ shop-docs · docs/orders · worker of checkout-v2                                                  │
-│ d diff   o read the work   f ask for a fix   ↵ see                                               │
+│ d diff   o read the work   f ask for a fix   ↵ view                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   REVIEW   docs-api                                                     esc back   ? help   q quit

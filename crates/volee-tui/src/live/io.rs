@@ -1,0 +1,169 @@
+//! What the view does outside: find the agent's pane, read and type through
+//! `volee-live`, and tell whether "view in Rex/tmux" applies. All off the
+//! interface's loop.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Sender};
+use std::thread;
+use std::time::Duration;
+
+use ratatui::crossterm::event::{
+    KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+};
+use ratatui::crossterm::execute;
+use volee_mux::{How, Multiplexer, Vars, Whereabouts};
+use volee_proto::blocking;
+use volee_proto::ui::{AgentPanes, PaneInfo, PaneParams};
+
+use super::Said;
+use crate::app::Report;
+use crate::see;
+
+/// The adapter's name, as the interface writes it.
+fn label(name: &str) -> Option<&'static str> {
+    match name {
+        "rex" => Some("Rex"),
+        "tmux" => Some("tmux"),
+        _ => None,
+    }
+}
+
+/// Asks the terminal to tell `shift+enter` and the like from `enter` while a
+/// view is open. A terminal that cannot ignores it.
+pub(crate) fn tell_keys_apart(on: bool) {
+    let mut out = std::io::stdout();
+    let _ = if on {
+        execute!(
+            out,
+            PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
+        )
+    } else {
+        execute!(out, PopKeyboardEnhancementFlags)
+    };
+}
+
+fn ask(socket: &Path, session: &str) -> Result<PaneInfo, String> {
+    let params = PaneParams {
+        session_id: session.to_owned(),
+    };
+    blocking::call::<AgentPanes>(socket, params, Duration::from_secs(5))
+        .map_err(|error| error.to_string())
+}
+
+fn whereabouts(info: &PaneInfo) -> Whereabouts {
+    Whereabouts {
+        pid: info.pid,
+        parent_pid: info.parent_pid,
+        cwd: info.cwd.clone(),
+        env: info.env.clone(),
+    }
+}
+
+/// The pane to view, or what to tell instead.
+fn target(
+    name: &str,
+    session: &str,
+    info: &PaneInfo,
+    adapters: &[Box<dyn Multiplexer>],
+    env: &Vars,
+) -> Result<(volee_live::Target, &'static str), Report> {
+    let instead = |lines: Vec<String>| Report {
+        title: format!("view {name}"),
+        lines,
+    };
+    // Without a pane, or in one volee cannot read, today's answer: go there
+    // (herdr), or say where the agent is.
+    let go = || see::see(name, session, info, adapters, env, &see::terminal_of);
+    let (Some((adapter, found)), _) = volee_mux::locate(adapters, &whereabouts(info)) else {
+        return Err(go());
+    };
+    let (Some(multiplexer), Some(endpoint)) =
+        (label(adapter.name()), adapter.endpoint(&found.pane))
+    else {
+        let mut report = go();
+        report
+            .lines
+            .push(format!("volee has no live view in {} yet.", adapter.name()));
+        return Err(report);
+    };
+    if found.how == How::Directory {
+        return Err(instead(vec![
+            format!("volee only guesses the {multiplexer} pane of {name}: the one in its"),
+            "directory. It neither reads nor types in a pane it is not sure of.".to_owned(),
+        ]));
+    }
+    let Some(agent_pid) = info.pid else {
+        return Err(instead(vec![format!(
+            "Claude Code names no process for {name}: volee could not tell that it is still there."
+        )]));
+    };
+    let target = volee_live::Target {
+        endpoint,
+        pane: found.pane,
+        agent_pid,
+    };
+    Ok((target, multiplexer))
+}
+
+/// Starts the view of `session`: its handle takes keys at once, and `said`
+/// hears what happens, until the handle is dropped.
+pub(crate) fn open(
+    socket: &Path,
+    home: &Path,
+    session: String,
+    name: String,
+    said: impl Fn(Said) + Send + 'static,
+) -> volee_live::Handle {
+    let (handle, inbox) = volee_live::channel();
+    let (socket, home): (PathBuf, PathBuf) = (socket.to_owned(), home.to_owned());
+    thread::spawn(move || {
+        let env = volee_mux::process_env();
+        let adapters = volee_mux::detect(&home, &env);
+        let found = ask(&socket, &session)
+            .map_err(|error| Report {
+                title: format!("view {name}"),
+                lines: vec![error],
+            })
+            .and_then(|info| target(&name, &session, &info, &adapters, &env));
+        match found {
+            Ok((target, multiplexer)) => {
+                said(Said::Found(multiplexer));
+                volee_live::run(inbox, &target, &mut |update| said(Said::Update(update)));
+            }
+            Err(report) => said(Said::Instead(report)),
+        }
+    });
+    handle
+}
+
+/// How long the selection must rest before its pane is looked for.
+const REST: Duration = Duration::from_millis(150);
+
+/// Answers, for the agent selected last, whether it can be gone to in the
+/// multiplexer volee runs in. It sleeps until asked.
+pub(crate) fn locator(
+    socket: &Path,
+    home: &Path,
+    said: impl Fn(String, Option<&'static str>) + Send + 'static,
+) -> Sender<String> {
+    let (asks, asked) = mpsc::channel::<String>();
+    let (socket, home): (PathBuf, PathBuf) = (socket.to_owned(), home.to_owned());
+    thread::spawn(move || {
+        while let Ok(mut session) = asked.recv() {
+            while let Ok(newer) = asked.recv_timeout(REST) {
+                session = newer;
+            }
+            let env = volee_mux::process_env();
+            let adapters = volee_mux::detect(&home, &env);
+            let there = ask(&socket, &session).ok().and_then(|info| {
+                let (found, _) = volee_mux::locate(&adapters, &whereabouts(&info));
+                let (adapter, found) = found?;
+                volee_mux::reachable(&adapters, &env, adapter, &found)
+                    .then(|| label(adapter.name()))
+                    .flatten()
+            });
+            said(session, there);
+        }
+    });
+    asks
+}

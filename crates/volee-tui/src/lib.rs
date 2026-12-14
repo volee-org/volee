@@ -1,10 +1,11 @@
 //! The terminal interface of volee: a client of the daemon that shows every
-//! agent, what needs the person, and takes them to the agent's real
-//! terminal. It reads no screen and types into no agent.
+//! agent and what needs the person. It reads an agent's screen and types into
+//! it only in the live view, while that view is open (ADR 0045).
 //!
 //! - [`app`]: the state and what keys and clicks do to it, without any IO.
 //! - [`draw`]: the screen as a function of that state.
 //! - [`see`]: finding an agent's terminal and saying where it is.
+//! - `live`: the live view of an agent inside volee.
 //! - [`launch`]: starting a worker, a mission or a lead, proposing a command.
 //! - [`run()`]: the terminal, the daemon connection and the loop.
 //!
@@ -17,6 +18,7 @@ pub mod act;
 pub mod app;
 pub mod draw;
 pub mod launch;
+mod live;
 mod run;
 pub mod see;
 mod theme;

@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-web · feat/checkout · worker of checkout-v2                                                 │
-│ ↵ See its terminal    o Open its card    / Filter                                                │
+│ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   web-checkout                                                                    esc close

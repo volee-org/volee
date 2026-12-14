@@ -18,6 +18,7 @@ thiserror.workspace = true
 tracing.workspace = true
 unicode-width.workspace = true
 volee-core.workspace = true
+volee-live.workspace = true
 volee-mux.workspace = true
 volee-proto.workspace = true
 

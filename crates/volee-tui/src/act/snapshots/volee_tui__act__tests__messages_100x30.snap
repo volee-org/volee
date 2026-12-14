@@ -20,7 +20,7 @@ expression: screen(&mut app)
 │   ● nightly-deps     ● │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│                        │ ┃  o open: decide, or read the work   ↵ see the agent                   ┃
+│                        │ ┃  o open: decide, or read the work   ↵ view the agent                  ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
@@ -29,6 +29,6 @@ expression: screen(&mut app)
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │
-│ ↵ See its terminal    o Open its card    / Filter                                                │
+│ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  MESSAGES   api-orders           . 2 hidden   ↵ see   o open   / filter   + new   ? help   q quit
+  MESSAGES   api-orders          . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

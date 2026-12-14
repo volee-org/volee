@@ -2,7 +2,7 @@
 //!
 //! The client does this, with its own environment: it knows which
 //! multiplexer it sits in and can move the person's view. Nothing is typed
-//! into the agent and no screen is read.
+//! into the agent and no screen is read: that is the live view, in `live`.
 
 use std::process::Command;
 use std::time::Duration;

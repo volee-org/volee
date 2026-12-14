@@ -211,6 +211,10 @@ pub enum Effect {
     Quit,
     /// Go to this session's terminal.
     See(String),
+    /// Show this session's pane inside volee.
+    View(String),
+    /// Send this to the pane viewed.
+    Relay(volee_live::Input),
     /// Start this agent.
     Launch(Box<launch::Request>),
     /// Ask the daemon.
@@ -245,6 +249,11 @@ pub struct App {
     pub folded: BTreeSet<Section>,
     /// The window over the screen.
     pub overlay: Option<Overlay>,
+    /// The live view of an agent, over everything.
+    pub(crate) live: Option<crate::live::LiveView>,
+    /// The session that can be gone to in the multiplexer volee runs in, and
+    /// that multiplexer.
+    pub(crate) there: Option<(String, &'static str)>,
     /// The multiplexer volee runs in, for the top bar.
     pub inside: Option<&'static str>,
     /// How this program is called, for the commands it suggests.
@@ -625,16 +634,12 @@ impl App {
         }
     }
 
-    fn see(&mut self) -> Option<Effect> {
-        if matches!(self.connection, Connection::Offline(_)) {
-            self.overlay = Some(Overlay::Told(Report {
-                title: "see".to_owned(),
-                lines: vec!["The daemon is unreachable: it says where agents are.".to_owned()],
-            }));
+    /// `p`: go to the agent in the multiplexer, only where that applies.
+    pub(crate) fn go_there(&self) -> Option<Effect> {
+        if matches!(self.connection, Connection::Offline(_)) || self.there().is_none() {
             return None;
         }
-        let id = self.selected_agent()?.session_id.clone();
-        Some(Effect::See(id))
+        self.selected.clone().map(Effect::See)
     }
 
     /// Where a launched agent goes.
@@ -704,6 +709,9 @@ impl App {
     pub fn key(&mut self, key: KeyEvent) -> Option<Effect> {
         if key.kind == KeyEventKind::Release {
             return None;
+        }
+        if self.live.is_some() {
+            return self.live_key(key);
         }
         let effect = self.press(key);
         self.arm();
@@ -804,14 +812,22 @@ impl App {
                     self.zone = Zone::Rail;
                 }
             }
-            KeyCode::Enter => return self.see(),
+            KeyCode::Enter => {
+                let id = self.selected_agent()?.session_id.clone();
+                return self.view_agent(id);
+            }
+            KeyCode::Char('p') => return self.go_there(),
             _ => {}
         }
         None
     }
 
-    /// A click selects, the wheel moves.
-    pub fn mouse(&mut self, mouse: MouseEvent) {
+    /// A click selects, the wheel moves; in the view, the wheel goes to the
+    /// agent.
+    pub fn mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
+        if self.live.is_some() {
+            return self.live_mouse(mouse);
+        }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 let at = Position::new(mouse.column, mouse.row);
@@ -824,5 +840,6 @@ impl App {
             _ => {}
         }
         self.arm();
+        None
     }
 }

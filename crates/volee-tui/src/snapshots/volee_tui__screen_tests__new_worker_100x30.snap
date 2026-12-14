@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │   ┃  tab next field   ←→ change   ↵ launch   esc cancel                                      ┃   │
 │   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │
-│ ↵ See its terminal    o Open its card    / Filter                                                │
+│ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   NEW   api-orders                                                                       esc close
