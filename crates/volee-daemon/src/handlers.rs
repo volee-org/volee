@@ -16,6 +16,7 @@ use volee_core::time::Timestamp;
 use volee_core::{Agent, AgentId, Event, EventKind, Registry};
 use volee_harness::hooks::{HookPayload, HookSignal, SessionSource, interpret, stop_block_output};
 use volee_proto::PROTOCOL_VERSION;
+use volee_proto::act;
 use volee_proto::methods::{
     AbortMission, AgentParams, AgentsView, CloseMission, ContextParams, CreateMission, Diff, Empty,
     EventBatch, EventsSince, Forget, HookIngest, HookParams, HookReply, HookWait, MarkRead,
@@ -27,6 +28,7 @@ use volee_proto::records::{RecordsClose, RecordsPut};
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::ui::AgentPanes;
 
+use crate::acts;
 use crate::control;
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -84,6 +86,35 @@ pub(crate) async fn dispatch(
         }
         RecordsClose::NAME => {
             respond(crate::ui::close_record(shared, parse::<RecordsClose>(params)?).await)
+        }
+        act::Decide::NAME => respond(acts::decide(shared, parse::<act::Decide>(params)?).await),
+        act::Extend::NAME => respond(acts::extend(shared, &parse::<act::Extend>(params)?)),
+        act::WorkGet::NAME => respond(acts::work(shared, parse::<act::WorkGet>(params)?).await),
+        act::SetRisk::NAME => respond(acts::set_risk(shared, parse::<act::SetRisk>(params)?).await),
+        act::ReviewGet::NAME => {
+            respond(acts::review_get(shared, parse::<act::ReviewGet>(params)?).await)
+        }
+        act::ReviewRequest::NAME => {
+            respond(acts::review_request(shared, parse::<act::ReviewRequest>(params)?).await)
+        }
+        act::Merge::NAME => respond(acts::merge(shared, parse::<act::Merge>(params)?).await),
+        act::Fix::NAME => respond(acts::fix(shared, parse::<act::Fix>(params)?).await),
+        act::EditorCommand::NAME => {
+            respond(acts::editor_command(shared, parse::<act::EditorCommand>(params)?).await)
+        }
+        act::UiSettings::NAME => {
+            parse::<act::UiSettings>(params)?;
+            respond(acts::settings(shared).await)
+        }
+        act::JournalList::NAME => {
+            respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)
+        }
+        act::WorktreesList::NAME => {
+            parse::<act::WorktreesList>(params)?;
+            respond(acts::worktrees(shared).await)
+        }
+        act::WorktreesTidy::NAME => {
+            respond(acts::tidy(shared, parse::<act::WorktreesTidy>(params)?).await)
         }
         other => Err(RpcError::new(
             rpc::METHOD_NOT_FOUND,
@@ -197,7 +228,10 @@ pub(super) fn require_agent(state: &State, agent: AgentId) -> Result<(), DaemonE
     }
 }
 
-async fn send_message(shared: &Arc<Shared>, params: SendParams) -> Result<Sent, DaemonError> {
+pub(crate) async fn send_message(
+    shared: &Arc<Shared>,
+    params: SendParams,
+) -> Result<Sent, DaemonError> {
     if params.to.is_empty() {
         return Err(DaemonError::InvalidParams(
             "a message needs at least one recipient".into(),

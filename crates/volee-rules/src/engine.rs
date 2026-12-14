@@ -21,7 +21,7 @@ pub const REPO_RULES_PATH: &str = ".volee/rules.lua";
 /// The name of the personal rules file inside volee's config directory.
 pub const PERSONAL_RULES_FILE: &str = "rules.lua";
 
-const REPO_CHUNK: &str = "volee-repo";
+pub(crate) const REPO_CHUNK: &str = "volee-repo";
 const PERSONAL_CHUNK: &str = "volee-personal";
 
 /// A rules file's text and the name shown in errors (normally its path).

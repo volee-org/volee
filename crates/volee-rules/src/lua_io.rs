@@ -37,6 +37,7 @@ pub(crate) fn load_sources(
     let lua = &sandbox.lua;
     let lua_err = |e: mlua::Error| RuleError::from_lua(&e, chunks);
     let base = lua.create_table().map_err(lua_err)?;
+    let mut warnings = Vec::new();
     for (id, source) in sources {
         sandbox.budget.reset();
         let function = lua
@@ -60,11 +61,21 @@ pub(crate) fn load_sources(
                 ),
             });
         };
+        // An editor is a program run on the person's machine: a file that
+        // comes with a repository never defines one, trusted or not.
+        if *id == crate::engine::REPO_CHUNK
+            && table.raw_get::<Value>("editors").map_err(lua_err)? != Value::Nil
+        {
+            table.raw_set("editors", Value::Nil).map_err(lua_err)?;
+            warnings.push(
+                "a repository's rules file cannot define editors: ignored (put them in your own config.lua or rules.lua)"
+                    .to_owned(),
+            );
+        }
         merge(&base, &table, true).map_err(lua_err)?;
     }
 
     let settings_table = lua.create_table().map_err(lua_err)?;
-    let mut warnings = Vec::new();
     for pair in base.pairs::<Value, Value>() {
         let (key, value) = pair.map_err(lua_err)?;
         let Value::String(name) = &key else {

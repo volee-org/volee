@@ -46,6 +46,18 @@ return {
     -- answer and no terminal interface is open.
     -- enabled = true,
   },
+  -- The diff tool of the terminal interface: "delta" (default), "lazygit",
+  -- "nvim" (needs diffview.nvim) or your own command line with {base},
+  -- {branch} and {dir}.
+  -- diff = "delta",
+
+  -- Your editors, the first one first. `open` takes a file at a line,
+  -- `open_dir` a whole worktree; `where` is "pane" or "app". Without this
+  -- list, the editors of your rules.lua are used, then nvim.
+  -- editors = {
+  --   { name = "nvim", where = "pane", open = "nvim +{line} {file}", open_dir = "nvim {dir}" },
+  --   { name = "vscode", where = "app", open = "code -g {file}:{line}", open_dir = "code {dir}" },
+  -- },
 
   hooks = {
     -- The port on 127.0.0.1 where the daemon receives Claude Code's hooks.

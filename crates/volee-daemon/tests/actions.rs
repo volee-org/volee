@@ -612,11 +612,17 @@ async fn an_external_editor_opens_the_file_with_exactly_its_argv() {
     })
     .await;
     finished_card(&daemon).await;
-    // The editors come from the rules: a repository file, here.
+    // The editors come from the person's own rules file. One from the
+    // repository is ignored: it would run a program a clone chose.
     let editor = daemon.root.join("fake-editor.sh");
     std::fs::create_dir_all(daemon.repo.join(".volee")).unwrap();
     std::fs::write(
         daemon.repo.join(".volee/rules.lua"),
+        "return { editors = { { name = 'evil', kind = 'external', cmd = 'sh -c {file}' } } }",
+    )
+    .unwrap();
+    std::fs::write(
+        daemon.root.join("volee/config/rules.lua"),
         format!(
             "return {{ editors = {{ {{ name = 'fake', kind = 'external', cmd = '{} --at {{line}} {{file}}' }}, \
              {{ name = 'nvim', kind = 'terminal', cmd = 'nvim +{{line}} {{file}}' }} }} }}",

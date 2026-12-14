@@ -25,7 +25,7 @@ expression: "screen(&mut app, 100, 30)"
 ╭─ ▸┃                                                                                          ┃n ─╮
 │ Ba┃                                                                                          ┃   │
 │   ┃                                                                                          ┃   │
-│ An┃                                                                                          ┃   │
+│ y ┃                                                                                          ┃   │
 │   ┃  tab next field   ←→ change   ↵ launch   esc cancel                                      ┃   │
 │   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │

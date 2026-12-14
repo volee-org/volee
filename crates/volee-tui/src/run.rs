@@ -5,22 +5,33 @@
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture, Event};
+use ratatui::crossterm::event::{
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    Event,
+};
 use ratatui::crossterm::execute;
 use ratatui::layout::Rect;
+use volee_mux::{How, MuxError, Run, Whereabouts};
+use volee_proto::act::{
+    Acted, AgentRef, Decide, DecideParams, EditorCommand, EditorParams, Extend, Fix, FixParams,
+    IdParams, JournalList, JournalParams, Merge, MergeParams, ReviewRequest, RiskParams, RunIn,
+    SetRisk, TidyWorktree, UiSettings, WorkGet, WorktreesList, WorktreesTidy,
+};
 use volee_proto::blocking;
 use volee_proto::methods::{Empty, Method};
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
+use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::launch::{self, Setup};
-use crate::{draw, see};
+use crate::{act, draw, see};
 
 /// How often the loop wakes to move the ages, which are in minutes: one may
 /// lag by this much. Nothing is written when none of them moved, and each
@@ -54,6 +65,22 @@ enum Message {
     Lost,
     Refused(String),
     Saw(Report),
+    Reply(Box<Reply>),
+}
+
+/// A program that takes this terminal: the interface steps aside for it.
+struct Here {
+    argv: Vec<String>,
+    cwd: PathBuf,
+}
+
+/// The terminal, with the mouse and pastes reported.
+fn capture() -> bool {
+    execute!(io::stdout(), EnableMouseCapture, EnableBracketedPaste).is_ok()
+}
+
+fn release() {
+    let _ = execute!(io::stdout(), DisableMouseCapture, DisableBracketedPaste);
 }
 
 fn now() -> i64 {
@@ -63,6 +90,7 @@ fn now() -> i64 {
 }
 
 /// Runs the interface until the person quits.
+#[allow(clippy::too_many_lines)] // One loop, read from top to bottom.
 pub fn run(options: &Options) -> Result<(), RunError> {
     let (sender, receiver) = mpsc::channel();
     let env = volee_mux::process_env();
@@ -84,25 +112,54 @@ pub fn run(options: &Options) -> Result<(), RunError> {
     let first = receiver.recv_timeout(Duration::from_millis(300)).ok();
 
     let mut terminal = ratatui::try_init()?;
-    let mouse = execute!(io::stdout(), EnableMouseCapture).is_ok();
+    let mouse = capture();
     let input = sender.clone();
+    // The keyboard is read again only once the last key is handled: a
+    // program started here then has the keys to itself.
+    let (go_on, wait) = mpsc::channel::<()>();
     thread::spawn(move || {
         while let Ok(event) = event::read() {
-            if input.send(Message::Input(event)).is_err() {
+            if input.send(Message::Input(event)).is_err() || wait.recv().is_err() {
                 break;
             }
         }
     });
+    call(&Call::Journal, &options.socket, &sender);
+    fetch_settings(&options.socket, &sender);
 
     let mut on_screen: Option<Buffer> = None;
     let mut pending = first;
-    let result = loop {
+    let mut here_queue: Option<Here> = None;
+    let mut refreshed = now();
+    let result = 'interface: loop {
         app.now = now();
-        let mut quit = false;
         for message in pending.into_iter().chain(receiver.try_iter()) {
-            match message {
-                Message::Snapshot(snapshot) => app.take(*snapshot),
-                Message::Lost => app.lost(),
+            app.now = now();
+            let typed = matches!(message, Message::Input(_));
+            let effect = match message {
+                Message::Input(Event::Key(key)) => app.key(key),
+                Message::Input(Event::Paste(text)) => app.paste(&text),
+                Message::Input(Event::Mouse(mouse)) => {
+                    app.mouse(mouse);
+                    None
+                }
+                Message::Input(Event::Resize(..)) => {
+                    on_screen = None;
+                    None
+                }
+                Message::Input(_) => None,
+                Message::Snapshot(snapshot) => {
+                    app.take(*snapshot);
+                    if app.act.settings.editors.is_empty() {
+                        fetch_settings(&options.socket, &sender);
+                    }
+                    None
+                }
+                Message::Reply(reply) => app.reply(*reply),
+                Message::Lost => {
+                    app.lost();
+                    None
+                }
                 Message::Refused(why) => {
                     app.overlay = Some(Overlay::Told(Report {
                         title: "the daemon".to_owned(),
@@ -114,23 +171,68 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                             ),
                         ],
                     }));
+                    None
                 }
-                Message::Saw(report) => app.overlay = Some(Overlay::Told(report)),
-                Message::Input(Event::Key(key)) => match app.key(key) {
-                    Some(Effect::Quit) => quit = true,
-                    Some(Effect::See(session)) => {
-                        go(&app, session, &options.socket, &home, &sender);
-                    }
-                    Some(Effect::Launch(request)) => start(&app, *request, &home, &sender),
-                    None => {}
-                },
-                Message::Input(Event::Mouse(mouse)) => app.mouse(mouse),
-                Message::Input(Event::Resize(..)) => on_screen = None,
-                Message::Input(_) => {}
+                Message::Saw(report) => {
+                    app.overlay = Some(Overlay::Told(report));
+                    None
+                }
+            };
+            match effect {
+                Some(Effect::Quit) => break 'interface Ok(()),
+                Some(Effect::See(session)) => {
+                    go(&app, session, &options.socket, &home, &sender);
+                }
+                Some(Effect::Launch(request)) => start(&app, *request, &home, &sender),
+                Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
+                Some(Effect::Open(open)) => {
+                    here_queue = open_program(&mut app, &open, &options.socket, &home);
+                }
+                None => {}
+            }
+            // A program that takes the terminal does so before the keyboard
+            // is read again.
+            if let Some(here) = here_queue.take() {
+                if mouse {
+                    release();
+                }
+                ratatui::restore();
+                let ran = Command::new(&here.argv[0])
+                    .args(&here.argv[1..])
+                    .current_dir(&here.cwd)
+                    .status();
+                terminal = match ratatui::try_init() {
+                    Ok(terminal) => terminal,
+                    Err(error) => break 'interface Err(error.into()),
+                };
+                if mouse {
+                    capture();
+                }
+                on_screen = None;
+                if let Err(error) = ran {
+                    told(
+                        &mut app,
+                        &here.argv[0],
+                        &format!("could not start: {error}"),
+                    );
+                }
+            }
+            if typed {
+                let _ = go_on.send(());
             }
         }
-        if quit {
-            break Ok(());
+        // What is on screen is read again now and then: more often while a
+        // review runs.
+        let every = if app.reviewing() {
+            2_000
+        } else {
+            i64::try_from(TICK.as_millis()).unwrap_or(30_000)
+        };
+        if app.now - refreshed >= every {
+            refreshed = app.now;
+            if let Some(Effect::Call(asked)) = app.refresh() {
+                call(&asked, &options.socket, &sender);
+            }
         }
         let size = match terminal.size() {
             Ok(size) => size,
@@ -152,17 +254,219 @@ pub fn run(options: &Options) -> Result<(), RunError> {
             }
             on_screen = Some(next);
         }
-        pending = match receiver.recv_timeout(TICK) {
+        let wait = if app.reviewing() {
+            Duration::from_secs(2)
+        } else {
+            app.pace_ms().map_or(TICK, Duration::from_millis)
+        };
+        pending = match receiver.recv_timeout(wait) {
             Ok(message) => Some(message),
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => break Ok(()),
         };
     };
     if mouse {
-        let _ = execute!(io::stdout(), DisableMouseCapture);
+        release();
     }
     ratatui::restore();
     result
+}
+
+fn told(app: &mut App, title: &str, line: &str) {
+    app.overlay = Some(Overlay::Told(Report {
+        title: title.to_owned(),
+        lines: vec![line.to_owned()],
+    }));
+}
+
+fn fetch_settings(socket: &Path, sender: &Sender<Message>) {
+    let (socket, sender) = (socket.to_owned(), sender.clone());
+    thread::spawn(move || {
+        if let Ok(settings) =
+            blocking::call::<UiSettings>(&socket, Empty {}, Duration::from_secs(5))
+        {
+            let _ = sender.send(Message::Reply(Box::new(Reply::Settings(settings))));
+        }
+    });
+}
+
+/// Asks the daemon, off the loop.
+fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
+    let (asked, socket, sender) = (asked.clone(), socket.to_owned(), sender.clone());
+    thread::spawn(move || {
+        let quick = Duration::from_secs(10);
+        // A merge asks the forge, a fix request may resume a session.
+        let slow = Duration::from_secs(180);
+        let acted = |title, result: Result<_, blocking::BlockingError>| {
+            result.map(|acted| Reply::Acted { title, acted })
+        };
+        let session = |session_id| AgentRef { session_id };
+        let reply = match asked {
+            Call::Decide(id, decision) => acted(
+                "decision",
+                blocking::call::<Decide>(&socket, DecideParams { id, decision }, quick),
+            ),
+            Call::Extend(id) => {
+                // A hold that cannot be extended runs out and says so.
+                let _ = blocking::call::<Extend>(&socket, IdParams { id }, quick);
+                return;
+            }
+            Call::Work(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
+                .map(|work| Reply::Work(Box::new(work))),
+            Call::Review(id) => {
+                blocking::call::<ReviewRequest>(&socket, session(id.clone()), quick)
+                    .map(|review| Reply::Review(id, review))
+            }
+            Call::Merge(session_id, tip) => acted(
+                "merge",
+                blocking::call::<Merge>(&socket, MergeParams { session_id, tip }, slow),
+            ),
+            Call::Fix(session_id, text) => acted(
+                "fix request",
+                blocking::call::<Fix>(&socket, FixParams { session_id, text }, slow),
+            ),
+            Call::Risk(session_id, level) => acted(
+                "risk",
+                blocking::call::<SetRisk>(&socket, RiskParams { session_id, level }, quick),
+            )
+            .map(|reply| match reply {
+                Reply::Acted { title, acted } if acted.ok => Reply::Acted {
+                    title,
+                    acted: Acted {
+                        ok: true,
+                        message: String::new(),
+                    },
+                },
+                other => other,
+            }),
+            Call::Journal => blocking::call::<JournalList>(
+                &socket,
+                JournalParams {
+                    before: None,
+                    limit: 200,
+                },
+                quick,
+            )
+            .map(|page| Reply::Journal(page.entries)),
+            Call::Worktrees => {
+                blocking::call::<WorktreesList>(&socket, Empty {}, slow).map(Reply::Worktrees)
+            }
+            Call::Tidy(repo, path) => acted(
+                "tidy",
+                blocking::call::<WorktreesTidy>(&socket, TidyWorktree { repo, path }, slow),
+            ),
+        };
+        let reply = reply.unwrap_or_else(|error| Reply::Failed(error.to_string()));
+        let _ = sender.send(Message::Reply(Box::new(reply)));
+    });
+}
+
+/// The diff tool as configured, split into words.
+fn diff_tool(app: &App) -> Vec<String> {
+    app.act
+        .settings
+        .diff
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect()
+}
+
+fn on_path(program: &str) -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
+}
+
+/// Opens an editor or the diff tool: in a floating pane beside volee's own,
+/// or in this terminal (returned, for the loop to step aside); a graphical
+/// editor as an application.
+fn open_program(app: &mut App, open: &Open, socket: &Path, home: &Path) -> Option<Here> {
+    let (argv, cwd, place) = match open {
+        Open::Diff { dir, base, branch } => {
+            let built = act::diff::command(
+                &diff_tool(app),
+                dir,
+                base,
+                branch.as_deref(),
+                on_path("delta"),
+            );
+            match built {
+                Ok(argv) => (argv, dir.clone(), RunIn::Pane),
+                Err(why) => {
+                    told(app, "diff", &why);
+                    return None;
+                }
+            }
+        }
+        Open::Editor(params) => {
+            let params: EditorParams = params.clone();
+            match blocking::call::<EditorCommand>(socket, params, Duration::from_secs(5)) {
+                Ok(run) => match run.error {
+                    Some(why) => {
+                        told(app, "editor", &why);
+                        return None;
+                    }
+                    None => (run.argv, run.cwd, run.run_in),
+                },
+                Err(error) => {
+                    told(app, "editor", &error.to_string());
+                    return None;
+                }
+            }
+        }
+    };
+    let program = argv.first()?.clone();
+    if place == RunIn::App {
+        let spawned = Command::new(&program)
+            .args(&argv[1..])
+            .current_dir(&cwd)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        match spawned {
+            // Waited for, so that it leaves no zombie.
+            Ok(mut child) => {
+                thread::spawn(move || child.wait());
+                told(app, &program, "Opened.");
+            }
+            Err(error) => told(app, &program, &format!("could not start: {error}")),
+        }
+        return None;
+    }
+    match float(home, &cwd, &argv) {
+        Ok(true) => None,
+        Ok(false) => Some(Here { argv, cwd }),
+        Err(why) => {
+            told(app, &program, &why);
+            None
+        }
+    }
+}
+
+/// A floating pane beside volee's own; `false` when volee runs in no
+/// multiplexer that can do it.
+fn float(home: &Path, cwd: &Path, argv: &[String]) -> Result<bool, String> {
+    let env = volee_mux::process_env();
+    let adapters = volee_mux::detect(home, &env);
+    let Some(adapter) = volee_mux::current(&adapters, &env) else {
+        return Ok(false);
+    };
+    let own = Whereabouts {
+        pid: Some(std::process::id()),
+        parent_pid: None,
+        cwd: std::env::current_dir().unwrap_or_default(),
+        env,
+    };
+    let pane = match adapter.locate(&own) {
+        // A pane only guessed from the directory may be someone else's.
+        Ok(Some(found)) if found.how != How::Directory => found.pane,
+        _ => return Ok(false),
+    };
+    match adapter.float(&pane, cwd, argv, Run::Now) {
+        Ok(_) => Ok(true),
+        Err(MuxError::Unsupported(_)) => Ok(false),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 /// `see`, off the loop: the daemon says where the agent is, then the

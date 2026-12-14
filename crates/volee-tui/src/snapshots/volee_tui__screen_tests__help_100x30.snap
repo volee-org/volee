@@ -6,26 +6,26 @@ expression: "screen(&mut app, 100, 30)"
  ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ─────┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓              ┃
-│   ◆ lead-shop┃                                                                    ┃ts       38%  ┃
-│              ┃  EVERYWHERE                                                        ┃ng       38%  ┃
-│ ▾ MISSIONS ──┃    ↑↓←→ hjkl   move (in the Tree, along the links)                 ┃ts       38%  ┃
-│   ◆ auth-refa┃    g G          first, last                                        ┃ssion    38%  ┃
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ts       38%  ┃
+│              ┃                                                                    ┃ng       38%  ┃
+│ ▾ MISSIONS ──┃  EVERYWHERE                                                        ┃ts       38%  ┃
+│   ◆ auth-refa┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃ssion    38%  ┃
 │   ◆ checkout-┃    ↵            see: go to the agent's real terminal               ┃    ● 2 min   ┃
 │              ┃    o            open: everything volee knows of the agent          ┃    ✓ 3 min   ┃
 │ ▾ ON THEIR OW┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃hed      38%  ┃
-│   ○ try-ratat┃    tab esc      next zone, back to the rail                        ┃ng       22%  ┃
-│              ┃    .            show or hide what ended                            ┃              ┃
-│ ▾ BACKGROUND ┃    +            new worker, mission or lead                        ┃              ┃
-│   ● nightly-d┃    /            filter by name, repository, branch                 ┃              ┃
-│              ┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
-│              ┃                                                                    ┃              ┃
-│              ┃  RAIL                                                              ┃              ┃
-╰─ ? keys ─────┃    ← →          fold, unfold the section                           ┃en · . show ━━┛
-╭─ ▸ worker · a┃                                                                    ┃───── 12 min ─╮
-│ Bash  pytest ┃  Permissions and questions are answered in the agent's terminal    ┃              │
-│       Run the┃  or on the web page. The bar at the bottom shows the keys that     ┃              │
-│ Answer in its┃  work right now.                                  esc closes       ┃              │
+│   ○ try-ratat┃    tab esc      next zone, rail    ← →  fold its section           ┃ng       22%  ┃
+│              ┃    . / +        show what ended, filter, new agent                 ┃              ┃
+│ ▾ BACKGROUND ┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
+│   ● nightly-d┃  A PERMISSION OR A QUESTION                                        ┃              ┃
+│              ┃    o            read the whole of it, answer it                    ┃              ┃
+│              ┃    y a n        allow once, always, deny                           ┃              ┃
+│              ┃    r t          deny with a reason, leave it to the terminal       ┃              ┃
+╰─ ? keys ─────┃  FINISHED WORK                                                     ┃en · . show ━━┛
+╭─ ▸ worker · a┃    o d r        read it, open the diff, ask for a review           ┃───── 12 min ─╮
+│ Bash  pytest ┃    f m R        ask for a fix, merge, set the risk                 ┃              │
+│       Run the┃    e E          editor: the file, the worktree                     ┃              │
+│ y allow once ┃  No key decides in the first half second.         esc closes       ┃              │
 │              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │

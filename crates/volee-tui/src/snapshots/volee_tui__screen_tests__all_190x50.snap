@@ -46,7 +46,7 @@ expression: "screen(&mut app, width, height)"
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                                                                                                               │
 │       Run the order tests                                                                                                                                                                  │
-│ Answer in its terminal (↵ see) or on the web page.                                                                                                                                         │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                                                                              │
 │                                                                                                                                                                                            │
 │ shop-api · feat/orders · worker of checkout-v2                                                                                                                                             │
 │ ↵ See its terminal    o Open its card    / Filter                                                                                                                                          │

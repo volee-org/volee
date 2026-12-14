@@ -88,6 +88,9 @@ pub(crate) struct Shared {
     /// The snapshot the terminal interface reads, set before the first
     /// connection when there is an agents view.
     pub(crate) ui: std::sync::OnceLock<Arc<crate::ui::Ui>>,
+    /// What the web routes and the socket's actions share, set when the hook
+    /// server starts.
+    pub(crate) web: std::sync::OnceLock<crate::web::Web>,
     /// The connections that joined for agents of other harnesses (ADR 0014).
     pub(crate) presence: crate::join::Presence,
     /// Requests to read an agent's delivery evidence again now.
@@ -182,6 +185,7 @@ impl Daemon {
             paths: config.paths,
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
+            web: std::sync::OnceLock::new(),
             presence: crate::join::Presence::default(),
             checks: crate::evidence::Checks::default(),
             forge: std::sync::Mutex::new(None),
@@ -218,6 +222,7 @@ impl Daemon {
             .as_ref()
             .map(|hooks| crate::decisions::Decisions::new(hooks.hold));
         let ui = crate::ui::start(
+            &shared,
             shared.agents.clone(),
             decisions.clone(),
             config
@@ -395,6 +400,9 @@ async fn start_hook_server(
             }
             Err(error) => tracing::warn!(%error, "the actions on finished changes are unavailable"),
         }
+    }
+    if let Some(web) = &web {
+        let _ = shared.web.set(web.clone());
     }
     Ok((
         Some(tokio::spawn(async move {

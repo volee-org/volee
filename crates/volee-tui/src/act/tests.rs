@@ -1,0 +1,473 @@
+//! What keys decide, and what they refuse to decide.
+
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use serde_json::json;
+use volee_proto::act::{
+    Acted, ChangedFile, Decision, Finding, ReviewView, Risk, WorkView, WorktreeList, WorktreeRow,
+};
+use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
+
+use super::{Call, GUARD_MS, Mode, Open, Reply};
+use crate::app::{App, Effect};
+use crate::draw::draw;
+use crate::fixture::{NOW, snapshot};
+
+fn screen(app: &mut App) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 100, 30));
+    draw(app, &mut buffer);
+    (0..30)
+        .map(|y| {
+            let line: String = (0..100).map(|x| buffer[(x, y)].symbol()).collect();
+            line.trim_end().to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// An interface that has shown `snapshot` long enough to act.
+fn app_with(snapshot: Snapshot) -> App {
+    let mut app = App::new("volee2");
+    app.now = NOW;
+    app.take(snapshot);
+    screen(&mut app);
+    app.now += GUARD_MS;
+    app
+}
+
+fn app() -> App {
+    app_with(snapshot())
+}
+
+fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
+    let effect = app.key(KeyEvent::new(code, KeyModifiers::NONE));
+    screen(app);
+    effect
+}
+
+fn keys(app: &mut App, typed: &str) -> Option<Effect> {
+    typed.chars().fold(None, |_, c| key(app, KeyCode::Char(c)))
+}
+
+#[allow(clippy::unnecessary_wraps)] // Compared with what a key returns.
+fn decided(decision: Decision) -> Option<Effect> {
+    Some(Effect::Call(Call::Decide("d1".to_owned(), decision)))
+}
+
+fn allow() -> Option<Effect> {
+    decided(Decision::Allow { suggestion: None })
+}
+
+#[test]
+fn no_key_decides_in_the_first_half_second() {
+    let mut app = App::new("volee2");
+    app.now = NOW;
+    app.take(snapshot());
+    screen(&mut app);
+    app.now += GUARD_MS - 1;
+    for typed in ["y", "a", "n", "t"] {
+        assert_eq!(keys(&mut app, typed), None, "{typed}");
+    }
+    app.now += 1;
+    assert_eq!(keys(&mut app, "y"), allow());
+}
+
+#[test]
+fn the_half_second_starts_again_for_another_request() {
+    let mut app = app();
+    let mut next = snapshot();
+    next.decisions[0].id = "d2".to_owned();
+    app.take(next);
+    screen(&mut app);
+    assert_eq!(keys(&mut app, "y"), None);
+    app.now += GUARD_MS;
+    assert_eq!(
+        keys(&mut app, "y"),
+        Some(Effect::Call(Call::Decide(
+            "d2".to_owned(),
+            Decision::Allow { suggestion: None }
+        )))
+    );
+}
+
+#[test]
+fn deny_and_leave_to_the_terminal() {
+    assert_eq!(
+        keys(&mut app(), "n"),
+        decided(Decision::Deny { message: None })
+    );
+    assert_eq!(keys(&mut app(), "t"), decided(Decision::Terminal));
+}
+
+#[test]
+fn a_reason_is_typed_then_sent_with_the_denial() {
+    let mut app = app();
+    assert_eq!(keys(&mut app, "rrun it with -x, yaq"), None);
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        decided(Decision::Deny {
+            message: Some("run it with -x, yaq".to_owned())
+        })
+    );
+}
+
+#[test]
+fn a_command_that_is_not_whole_on_screen_opens_first() {
+    let mut long = snapshot();
+    let command = (1..80)
+        .map(|n| format!("echo line {n}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    long.decisions[0].tool_input = json!({ "command": command });
+    let mut app = app_with(long);
+    // The panel cuts it: the first `y` only opens the window.
+    assert_eq!(keys(&mut app, "y"), None);
+    assert_eq!(app.act.mode, Mode::Request("d1".to_owned()));
+    // Its end is not in sight yet.
+    assert_eq!(keys(&mut app, "y"), None);
+    for _ in 0..90 {
+        key(&mut app, KeyCode::Char('j'));
+    }
+    assert!(screen(&mut app).contains("echo line 79"));
+    assert_eq!(keys(&mut app, "y"), allow());
+}
+
+#[test]
+fn a_line_wider_than_the_panel_is_not_read_yet() {
+    let mut wide = snapshot();
+    let command = format!("echo {} && rm -r build", "x".repeat(150));
+    wide.decisions[0].tool_input = json!({ "command": command });
+    let mut app = app_with(wide);
+    assert_eq!(keys(&mut app, "y"), None);
+    assert!(screen(&mut app).contains("rm -r build"));
+    assert_eq!(keys(&mut app, "y"), allow());
+}
+
+#[test]
+fn hidden_characters_are_written_out() {
+    let mut odd = snapshot();
+    odd.decisions[0].tool_input = json!({ "command": "ls \u{202e}txt.sh\u{1b}[2K" });
+    let mut app = app_with(odd);
+    let shown = screen(&mut app);
+    assert!(shown.contains("\\u{202e}"), "{shown}");
+    assert!(shown.contains("\\x1b[2K"), "{shown}");
+}
+
+#[test]
+fn a_paste_is_text_never_a_key() {
+    let mut app = app();
+    assert_eq!(app.paste("y"), None);
+    keys(&mut app, "r");
+    assert_eq!(app.paste("because\r\nof this"), None);
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        decided(Decision::Deny {
+            message: Some("because\nof this".to_owned())
+        })
+    );
+}
+
+#[test]
+fn a_paste_into_the_launch_dialog_is_typed_and_never_launches() {
+    let mut app = app();
+    keys(&mut app, "+");
+    assert_eq!(app.paste("pasted-name\nmore\n"), None);
+    let shown = screen(&mut app);
+    assert!(shown.contains("pasted-name-more"), "{shown}");
+}
+
+#[test]
+fn a_request_that_goes_away_closes_its_window() {
+    let mut app = app();
+    keys(&mut app, "o");
+    let mut gone = snapshot();
+    gone.decisions.clear();
+    app.take(gone);
+    assert_eq!(app.act.mode, Mode::None);
+    assert!(screen(&mut app).contains("This request is gone"));
+    // And the keys that decided it do nothing.
+    assert_eq!(keys(&mut app, "y"), None);
+}
+
+fn question(questions: serde_json::Value) -> Snapshot {
+    let mut snapshot = snapshot();
+    snapshot.decisions = vec![DecisionCard {
+        kind: DecisionKind::Question,
+        tool_name: "AskUserQuestion".to_owned(),
+        summary: "Which one?".to_owned(),
+        tool_input: serde_json::Value::Null,
+        questions,
+        ..snapshot.decisions[0].clone()
+    }];
+    snapshot
+}
+
+fn asking(multi: bool) -> serde_json::Value {
+    json!({
+        "question": "Which format?",
+        "header": "Format",
+        "multiSelect": multi,
+        "options": [
+            { "label": "JSON", "description": "as the rest" },
+            { "label": "CSV" }
+        ]
+    })
+}
+
+fn answers(pairs: &[(&str, &str)]) -> Option<Effect> {
+    decided(Decision::Answer {
+        answers: pairs
+            .iter()
+            .map(|(q, a)| ((*q).to_owned(), (*a).to_owned()))
+            .collect(),
+    })
+}
+
+#[test]
+fn one_choice_answers() {
+    let mut app = app_with(question(json!([asking(false)])));
+    keys(&mut app, "o");
+    keys(&mut app, "j");
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        answers(&[("Which format?", "CSV")])
+    );
+}
+
+#[test]
+fn several_choices_are_ticked_then_sent() {
+    let mut app = app_with(question(json!([asking(true)])));
+    keys(&mut app, "o");
+    // Nothing ticked: nothing is sent.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    keys(&mut app, " j ");
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        answers(&[("Which format?", "JSON, CSV")])
+    );
+}
+
+#[test]
+fn another_answer_is_typed_and_asks_for_more_time() {
+    let mut app = app_with(question(json!([asking(false)])));
+    keys(&mut app, "o3");
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        Some(Effect::Call(Call::Extend("d1".to_owned())))
+    );
+    assert_eq!(keys(&mut app, "XML, yaq"), None);
+    app.now += 30_000;
+    assert_eq!(
+        keys(&mut app, "!"),
+        Some(Effect::Call(Call::Extend("d1".to_owned())))
+    );
+    assert!(screen(&mut app).contains("XML, yaq!▏"));
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        answers(&[("Which format?", "XML, yaq!")])
+    );
+}
+
+#[test]
+fn several_questions_are_steps() {
+    let mut second = asking(false);
+    second["question"] = json!("And the name?");
+    let mut app = app_with(question(json!([asking(false), second])));
+    keys(&mut app, "o");
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(screen(&mut app).contains("QUESTION 2 of 2"));
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        answers(&[("Which format?", "JSON"), ("And the name?", "JSON")])
+    );
+}
+
+#[test]
+fn a_question_of_no_listed_agent_waits_in_messages() {
+    let mut snapshot = question(json!([asking(false)]));
+    snapshot.decisions[0].id = "msg:1".to_owned();
+    snapshot.decisions[0].session_id = "ask:1".to_owned();
+    snapshot.decisions[0].asked_by = Some("reviewer".to_owned());
+    snapshot.decisions[0].expires_at = 0;
+    let mut app = app_with(snapshot);
+    keys(&mut app, "3");
+    app.selected = Some("ask:1".to_owned());
+    app.arm();
+    assert!(screen(&mut app).contains("reviewer"));
+    keys(&mut app, "o");
+    app.now += GUARD_MS;
+    let shown = screen(&mut app);
+    assert!(shown.contains("it waits for your answer"), "{shown}");
+    // It has no terminal to leave it to.
+    assert_eq!(keys(&mut app, "t"), None);
+    assert!(matches!(
+        key(&mut app, KeyCode::Enter),
+        Some(Effect::Call(Call::Decide(id, _))) if id == "msg:1"
+    ));
+}
+
+fn work() -> WorkView {
+    WorkView {
+        session_id: "docs-api".to_owned(),
+        branch: Some("docs/orders".to_owned()),
+        base: Some("main".to_owned()),
+        tip: Some("b07d3e81c2".to_owned()),
+        summary: "The orders endpoints are documented.".to_owned(),
+        files: vec![ChangedFile {
+            path: "docs/orders.md".to_owned(),
+            status: "A".to_owned(),
+            insertions: 40,
+            deletions: 0,
+        }],
+        tests: "no test run seen".to_owned(),
+        risk: Some(Risk {
+            level: "low".to_owned(),
+            reasons: vec!["documentation only".to_owned()],
+            computed: "low".to_owned(),
+            overridden: false,
+        }),
+        review: ReviewView {
+            status: "done".to_owned(),
+            model: Some("haiku".to_owned()),
+            findings: vec![Finding {
+                file: "docs/orders.md".to_owned(),
+                line: Some(12),
+                severity: Some("minor".to_owned()),
+                summary: "a link is broken".to_owned(),
+            }],
+            message: None,
+        },
+        pull_request: Some(12),
+        mergeable: true,
+        ..WorkView::default()
+    }
+}
+
+fn reading() -> App {
+    let mut app = app();
+    app.selected = Some("docs-api".to_owned());
+    assert_eq!(
+        keys(&mut app, "o"),
+        Some(Effect::Call(Call::Work("docs-api".to_owned())))
+    );
+    app.reply(Reply::Work(Box::new(work())));
+    screen(&mut app);
+    app
+}
+
+#[test]
+fn finished_work_is_read_then_merged_at_the_tip_that_was_read() {
+    let mut app = reading();
+    insta::assert_snapshot!("work_100x30", screen(&mut app));
+    assert_eq!(keys(&mut app, "m"), None);
+    insta::assert_snapshot!("merge_100x30", screen(&mut app));
+    // Only `y` merges.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert_eq!(
+        keys(&mut app, "y"),
+        Some(Effect::Call(Call::Merge(
+            "docs-api".to_owned(),
+            "b07d3e81c2".to_owned()
+        )))
+    );
+    // What it says comes back to the screen, and the work is read again.
+    let again = app.reply(Reply::Acted {
+        title: "merge",
+        acted: Acted {
+            ok: false,
+            message: "Not merged, nothing changed: checks fail".to_owned(),
+        },
+    });
+    assert_eq!(again, Some(Effect::Call(Call::Work("docs-api".to_owned()))));
+    assert!(screen(&mut app).contains("checks fail"));
+}
+
+#[test]
+fn merge_from_the_list_reads_the_work_first() {
+    let mut app = app();
+    app.selected = Some("docs-api".to_owned());
+    assert_eq!(
+        keys(&mut app, "m"),
+        Some(Effect::Call(Call::Work("docs-api".to_owned())))
+    );
+}
+
+#[test]
+fn a_fix_request_is_typed_and_sent() {
+    let mut app = reading();
+    keys(&mut app, "ffix the link");
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        Some(Effect::Call(Call::Fix(
+            "docs-api".to_owned(),
+            "fix the link".to_owned()
+        )))
+    );
+}
+
+#[test]
+fn the_diff_and_the_editors_are_asked_for() {
+    let mut app = reading();
+    assert!(matches!(
+        keys(&mut app, "d"),
+        Some(Effect::Open(Open::Diff { base, branch: Some(branch), .. }))
+            if base == "main" && branch == "docs/orders"
+    ));
+    app.act.settings.editors = vec![volee_proto::act::EditorInfo {
+        name: "nvim".to_owned(),
+        run_in: volee_proto::act::RunIn::Pane,
+    }];
+    // On the work screen `e` opens the file, at the line the review named.
+    assert!(matches!(
+        keys(&mut app, "e"),
+        Some(Effect::Open(Open::Editor(p)))
+            if p.file.as_deref() == Some("docs/orders.md") && p.line == 12
+    ));
+}
+
+#[test]
+fn a_worktree_goes_only_with_proof_and_a_yes() {
+    let mut app = app();
+    keys(&mut app, "5");
+    let row = |branch: &str, kept: Option<&str>| WorktreeRow {
+        repo: "/w/shop".into(),
+        repo_name: "shop".to_owned(),
+        path: format!("/w/shop-{branch}").into(),
+        branch: Some(branch.to_owned()),
+        base: Some("main".to_owned()),
+        delivered: kept.is_none().then(|| "merged into main".to_owned()),
+        kept_because: kept.map(str::to_owned),
+        ..WorktreeRow::default()
+    };
+    app.reply(Reply::Worktrees(WorktreeList {
+        rows: vec![row("busy", Some("uncommitted changes")), row("done", None)],
+        errors: vec![],
+    }));
+    screen(&mut app);
+    assert_eq!(keys(&mut app, "c"), None);
+    assert!(screen(&mut app).contains("Not removed: uncommitted changes."));
+    key(&mut app, KeyCode::Esc);
+    keys(&mut app, "jc");
+    insta::assert_snapshot!("tidy_100x30", screen(&mut app));
+    assert_eq!(
+        keys(&mut app, "y"),
+        Some(Effect::Call(Call::Tidy(
+            "/w/shop".into(),
+            "/w/shop-done".into()
+        )))
+    );
+}
+
+#[test]
+fn the_request_windows() {
+    let mut app = app();
+    keys(&mut app, "o");
+    insta::assert_snapshot!("permission_100x30", screen(&mut app));
+    let mut app = app_with(question(json!([asking(true)])));
+    keys(&mut app, "o");
+    insta::assert_snapshot!("question_100x30", screen(&mut app));
+    let mut app = app_with(snapshot());
+    keys(&mut app, "3");
+    insta::assert_snapshot!("messages_100x30", screen(&mut app));
+}

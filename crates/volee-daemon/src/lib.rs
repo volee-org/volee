@@ -9,6 +9,7 @@
 //! Start it with [`Daemon::run`]; build its dependencies with [`Config`].
 
 mod actions;
+mod acts;
 mod agents_view;
 mod assess;
 mod clock;

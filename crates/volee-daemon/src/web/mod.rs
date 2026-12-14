@@ -50,16 +50,16 @@ use terminal::{Target, Terminal};
 /// What the web routes need besides the token.
 #[derive(Clone, Debug)]
 pub(crate) struct Web {
-    agents: Arc<Agents>,
+    pub(crate) agents: Arc<Agents>,
     terminal: Option<Arc<dyn Terminal>>,
-    decisions: Arc<Decisions>,
-    reviews: Option<Arc<Reviews>>,
+    pub(crate) decisions: Arc<Decisions>,
+    pub(crate) reviews: Option<Arc<Reviews>>,
     /// The risk of changes, from the rules, with the person's overrides.
-    assessments: Option<Arc<Assessments>>,
+    pub(crate) assessments: Option<Arc<Assessments>>,
     /// Claude Code's projects directory, where transcripts live.
-    projects: Option<std::path::PathBuf>,
+    pub(crate) projects: Option<std::path::PathBuf>,
     /// Merge, fix, comments and editors.
-    actions: Option<Arc<crate::actions::Actions>>,
+    pub(crate) actions: Option<Arc<crate::actions::Actions>>,
 }
 
 impl Web {

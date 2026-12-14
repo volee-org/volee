@@ -9,7 +9,13 @@ use crate::app::{App, Overlay};
 use crate::theme::{self, bold, fg};
 
 /// A centred window, cleared, `width` by `height` at most.
-fn window(buffer: &mut Buffer, area: Rect, width: u16, height: u16, title: &str) -> Rect {
+pub(crate) fn window(
+    buffer: &mut Buffer,
+    area: Rect,
+    width: u16,
+    height: u16,
+    title: &str,
+) -> Rect {
     let width = width.min(area.width.saturating_sub(2));
     let height = height.min(area.height.saturating_sub(2));
     let at = Rect::new(
@@ -27,7 +33,7 @@ fn window(buffer: &mut Buffer, area: Rect, width: u16, height: u16, title: &str)
 }
 
 /// `text` cut into lines of `width` columns, at spaces where possible.
-fn wrap(text: &str, width: usize) -> Vec<String> {
+pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = Vec::new();
     for paragraph in text.lines() {
         let mut line = String::new();
@@ -109,8 +115,10 @@ fn help(buffer: &mut Buffer, area: Rect) {
     let lines: Vec<(String, ratatui::style::Style)> = [
         ("", text),
         ("EVERYWHERE", head),
-        ("  ↑↓←→ hjkl   move (in the Tree, along the links)", text),
-        ("  g G          first, last", text),
+        (
+            "  ↑↓←→ hjkl   move (along the links)   g G  first, last",
+            text,
+        ),
         ("  ↵            see: go to the agent's real terminal", text),
         (
             "  o            open: everything volee knows of the agent",
@@ -120,25 +128,28 @@ fn help(buffer: &mut Buffer, area: Rect) {
             "  1-5          Tree, All, Messages, Journal, Worktrees",
             text,
         ),
-        ("  tab esc      next zone, back to the rail", text),
-        ("  .            show or hide what ended", text),
-        ("  +            new worker, mission or lead", text),
-        ("  /            filter by name, repository, branch", text),
+        (
+            "  tab esc      next zone, rail    ← →  fold its section",
+            text,
+        ),
+        ("  . / +        show what ended, filter, new agent", text),
         ("  q  ctrl+c    quit (the daemon keeps running)", text),
-        ("", text),
-        ("RAIL", head),
-        ("  ← →          fold, unfold the section", text),
-        ("", text),
+        ("A PERMISSION OR A QUESTION", head),
+        ("  o            read the whole of it, answer it", text),
+        ("  y a n        allow once, always, deny", text),
         (
-            "Permissions and questions are answered in the agent's terminal",
-            fg(theme::DIM),
+            "  r t          deny with a reason, leave it to the terminal",
+            text,
         ),
+        ("FINISHED WORK", head),
         (
-            "or on the web page. The bar at the bottom shows the keys that",
-            fg(theme::DIM),
+            "  o d r        read it, open the diff, ask for a review",
+            text,
         ),
+        ("  f m R        ask for a fix, merge, set the risk", text),
+        ("  e E          editor: the file, the worktree", text),
         (
-            "work right now.                                  esc closes",
+            "No key decides in the first half second.         esc closes",
             fg(theme::DIM),
         ),
     ]

@@ -145,6 +145,14 @@ impl Actions {
         self.changed();
     }
 
+    /// Adds an entry the person's own decision or tidying made.
+    pub(crate) fn note(&self, entry: &NewJournalEntry<'_>) {
+        if let Err(error) = self.lock().journal_add(entry) {
+            tracing::warn!(%error, "cannot write the journal");
+        }
+        self.changed();
+    }
+
     /// The latest entries of the journal, newest first.
     pub(crate) fn journal(&self, limit: u32) -> Vec<JournalEntry> {
         self.lock().journal(limit).unwrap_or_default()

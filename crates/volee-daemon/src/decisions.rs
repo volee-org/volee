@@ -23,13 +23,13 @@
 //! treats it like a failed hook and asks in the terminal. Nothing is lost,
 //! nothing is decided.
 
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{oneshot, watch};
+use tokio::time::Instant;
+use volee_proto::act::{QUESTION_EXTENSION_SECS, QUESTION_STEP_SECS};
 
 /// How long each kind of request is held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +46,7 @@ impl Default for HoldSettings {
     }
 }
 
+pub(crate) use volee_proto::act::Decision;
 pub(crate) use volee_proto::ui::{DecisionCard, DecisionKind, Suggestion};
 
 /// What a hook handler asks to hold.
@@ -60,20 +61,6 @@ pub(crate) struct Held {
     /// How long a question is held, from the rules of the agent's repository
     /// (`held_question_timeout`); the rules' default when they cannot say.
     pub(crate) delay: Option<Duration>,
-}
-
-/// What the person chose, as the interface posts it.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case")]
-pub(crate) enum Decision {
-    /// Allow a permission, optionally with one of the suggested rules.
-    Allow { suggestion: Option<usize> },
-    /// Refuse a permission or a question, with a reason the model sees.
-    Deny { message: Option<String> },
-    /// Answer a question: the answer to each question, by its text.
-    Answer { answers: BTreeMap<String, String> },
-    /// Let the terminal ask.
-    Terminal,
 }
 
 /// Why a decision was not applied.
@@ -96,6 +83,9 @@ enum Outcome {
 
 struct Pending {
     card: DecisionCard,
+    /// When the hold ends, and the latest it can be extended to.
+    until: Instant,
+    latest: Instant,
     raw_suggestions: Vec<Value>,
     reply: oneshot::Sender<Outcome>,
 }
@@ -193,21 +183,73 @@ impl Decisions {
             tool_input: held.tool_input,
             created_at: now,
             expires_at: now.saturating_add(i64::try_from(limit.as_millis()).unwrap_or(i64::MAX)),
+            asked_by: None,
+        };
+        let until = Instant::now() + limit;
+        let latest = match held.kind {
+            DecisionKind::Permission => until,
+            DecisionKind::Question => until + Duration::from_secs(QUESTION_EXTENSION_SECS),
         };
         self.lock().push(Pending {
             card,
+            until,
+            latest,
             raw_suggestions: held.suggestions,
             reply,
         });
         self.changed();
-        let _guard = Guard {
+        let guard = Guard {
             decisions: Arc::clone(self),
             id,
         };
-        match tokio::time::timeout(limit, answer).await {
-            Ok(Ok(Outcome::Answer(body))) => Some(body),
-            _ => None,
+        let mut answer = answer;
+        loop {
+            // Gone from the list: decided or settled, the outcome is on its way.
+            let until = self.until(&guard.id);
+            let outcome = match until {
+                Some(until) => match tokio::time::timeout_at(until, &mut answer).await {
+                    Ok(outcome) => outcome,
+                    // Extended while waiting: wait again.
+                    Err(_) if self.until(&guard.id).is_some_and(|new| new > until) => continue,
+                    Err(_) => return None,
+                },
+                None => (&mut answer).await,
+            };
+            return match outcome {
+                Ok(Outcome::Answer(body)) => Some(body),
+                _ => None,
+            };
         }
+    }
+
+    fn until(&self, id: &str) -> Option<Instant> {
+        self.lock()
+            .iter()
+            .find(|p| p.card.id == id)
+            .map(|p| p.until)
+    }
+
+    /// Keeps a held question waiting while the person types; the new end, in
+    /// milliseconds since the Unix epoch. `None` when the card is gone or is
+    /// a permission.
+    pub(crate) fn extend(&self, id: &str) -> Option<i64> {
+        let expires_at = {
+            let mut pending = self.lock();
+            let held = pending
+                .iter_mut()
+                .find(|p| p.card.id == id && p.card.kind == DecisionKind::Question)?;
+            let now = Instant::now();
+            let wanted = (now + Duration::from_secs(QUESTION_STEP_SECS)).min(held.latest);
+            if wanted <= held.until {
+                return Some(held.card.expires_at);
+            }
+            let added = i64::try_from((wanted - held.until).as_millis()).unwrap_or(0);
+            held.until = wanted;
+            held.card.expires_at = held.card.expires_at.saturating_add(added);
+            held.card.expires_at
+        };
+        self.changed();
+        Some(expires_at)
     }
 
     /// Applies the person's decision to the card `id`.
@@ -480,6 +522,8 @@ fn now_millis() -> i64 {
 mod tests {
     // In tests, a failed unwrap is a failed test with a clear location.
     #![allow(clippy::unwrap_used)]
+
+    use std::collections::BTreeMap;
 
     use super::*;
 
@@ -815,5 +859,54 @@ mod tests {
         );
         assert_eq!(summarize("Mystery", &json!({ "n": 1 })), "{\"n\":1}");
         assert!(summarize("Bash", &json!({ "command": "x".repeat(500) })).ends_with('…'));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_extended_question_waits_longer_and_a_permission_is_never_extended() {
+        let decisions = Decisions::new(settings(1_000));
+        let mut held = question("s1");
+        held.delay = Some(Duration::from_secs(60));
+        let waiting = tokio::spawn({
+            let decisions = Arc::clone(&decisions);
+            async move { decisions.hold(held).await }
+        });
+        tokio::task::yield_now().await;
+        let card = decisions.cards()[0].clone();
+        tokio::time::advance(Duration::from_secs(50)).await;
+        let later = decisions.extend(&card.id).unwrap();
+        assert_eq!(later - card.expires_at, 110_000);
+        tokio::time::advance(Duration::from_secs(100)).await;
+        assert!(!waiting.is_finished(), "still held after the first delay");
+        tokio::time::advance(Duration::from_secs(30)).await;
+        assert_eq!(waiting.await.unwrap(), None, "then the terminal asks");
+        assert_eq!(decisions.cards().len(), 0);
+        assert_eq!(decisions.extend(&card.id), None, "gone");
+
+        let allowed = tokio::spawn({
+            let decisions = Arc::clone(&decisions);
+            async move { decisions.hold(permission("s1", "ls")).await }
+        });
+        tokio::task::yield_now().await;
+        let card = decisions.cards()[0].clone();
+        assert_eq!(decisions.extend(&card.id), None);
+        allowed.abort();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_extension_stops_at_the_hooks_own_limit() {
+        let decisions = Decisions::new(settings(1_000));
+        let mut held = question("s1");
+        held.delay = Some(Duration::from_secs(60));
+        let waiting = tokio::spawn({
+            let decisions = Arc::clone(&decisions);
+            async move { decisions.hold(held).await }
+        });
+        tokio::task::yield_now().await;
+        let card = decisions.cards()[0].clone();
+        for _ in 0..20 {
+            tokio::time::advance(Duration::from_secs(50)).await;
+            decisions.extend(&card.id);
+        }
+        assert_eq!(waiting.await.unwrap(), None);
     }
 }

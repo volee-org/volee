@@ -11,6 +11,9 @@
 //! The loop is asleep until a key, a resize or a snapshot arrives, and writes
 //! to the terminal only when the screen differs from the one before.
 
+// A key is `None` (not one of these), or taken, with or without an effect.
+#[allow(clippy::option_option, clippy::single_match_else)]
+pub mod act;
 pub mod app;
 pub mod draw;
 pub mod launch;

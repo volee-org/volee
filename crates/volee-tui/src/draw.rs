@@ -4,7 +4,7 @@
 
 mod cards;
 mod panel;
-mod windows;
+pub(crate) mod windows;
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -12,6 +12,7 @@ use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Place, UiAgent};
 
+use crate::act;
 use crate::app::{App, Connection, Section, Status, View, Zone};
 use crate::theme::{self, badge, bold, fg};
 
@@ -30,6 +31,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     let area = buffer.area;
     app.width = area.width;
     app.hits.clear();
+    app.act.whole = None;
     if area.width < 30 || area.height < 10 {
         put(
             buffer,
@@ -44,7 +46,8 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     top(app, buffer, area);
     let status_y = area.bottom() - 1;
     let body = Rect::new(area.x, area.y + 3, area.width, area.height - 4);
-    if app.snapshot.agents.is_empty() && app.connection != Connection::Connecting {
+    let asked = !app.snapshot.decisions.is_empty();
+    if app.snapshot.agents.is_empty() && !asked && app.connection != Connection::Connecting {
         windows::first_run(app, buffer, body);
     } else if app.connection == Connection::Connecting {
         put(
@@ -59,6 +62,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
         main(app, buffer, body);
     }
     status(app, buffer, Rect::new(area.x, status_y, area.width, 1));
+    act::draw::overlay(app, buffer, area);
     if app.overlay.is_some() {
         windows::overlay(app, buffer, area);
     }
@@ -79,18 +83,23 @@ fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
             upper.height,
         );
         rail_and_side(app, buffer, left);
-        if app.view == View::Tree && body.width >= WIDE {
+        if app.view == View::Tree && body.width >= WIDE && !act::draw::takes_view(app) {
             let column = Rect::new(view.right() - COLUMN, view.y, COLUMN, view.height);
             view.width -= COLUMN;
             columns(app, buffer, column);
         }
     }
-    match app.view {
-        View::Tree => cards::tree(app, buffer, view),
-        View::All => all(app, buffer, view),
-        other => later(app, buffer, view, other),
+    if act::draw::takes_view(app) {
+        act::draw::view(app, buffer, view);
+    } else if app.view == View::All {
+        all(app, buffer, view);
+    } else {
+        cards::tree(app, buffer, view);
     }
-    panel::action(app, buffer, lower);
+    // The whole request is in the panel: the keys may decide from here.
+    if let Some(id) = panel::action(app, buffer, lower) {
+        app.act.whole = Some(id);
+    }
 }
 
 fn panel_height(body: u16) -> u16 {
@@ -760,37 +769,17 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
     }
 }
 
-fn later(app: &App, buffer: &mut Buffer, area: Rect, view: View) {
-    let frame = if app.zone == Zone::View {
-        Frame::Focused
-    } else {
-        Frame::Plain
-    };
-    let inside = boxed(buffer, area, &view.name().to_uppercase(), frame);
-    let lines = [
-        format!("{} arrives with stage 3 of this interface.", view.name()),
-        format!("Until then, the web page shows it: `{} ui`.", app.command),
-        "1 Tree   2 All".to_owned(),
-    ];
-    for (index, line) in lines.iter().enumerate() {
-        put(
-            buffer,
-            inside.x + 2,
-            inside.y + 1 + u16::try_from(index).unwrap_or(0),
-            inside.width.saturating_sub(4),
-            line,
-            fg(theme::DIM),
-        );
-    }
-}
-
 fn status(app: &App, buffer: &mut Buffer, area: Rect) {
+    let acting = act::draw::status(app).filter(|_| app.overlay.is_none());
     let (mode, mode_color) = match (&app.connection, &app.overlay) {
         (Connection::Offline(_), _) => ("OFFLINE".to_owned(), theme::RED),
         (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW),
         (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW),
         _ if app.filtering => ("FILTER".to_owned(), theme::YELLOW),
-        _ => (app.view.name().to_uppercase(), theme::LAVENDER),
+        _ => acting.map_or_else(
+            || (app.view.name().to_uppercase(), theme::LAVENDER),
+            |(mode, color, _)| (mode.to_owned(), color),
+        ),
     };
     let mut x = put(
         buffer,
@@ -809,7 +798,9 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     };
     x = put(buffer, x, area.y, area.width / 3, &subject, fg(theme::TEXT)) + 2;
     let mut keys: Vec<String> = Vec::new();
-    if app.overlay.is_some() {
+    if let Some((_, _, hint)) = acting {
+        keys.push(hint.to_owned());
+    } else if app.overlay.is_some() {
         keys.push("esc close".to_owned());
     } else if app.filtering {
         keys.push("↵ keep   esc clear".to_owned());

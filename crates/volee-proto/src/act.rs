@@ -1,0 +1,458 @@
+//! What a user interface does through the daemon: decide held requests, read
+//! and act on finished work, open an editor, list the journal and the
+//! worktrees. The web interface does the same over HTTP, through the same
+//! code of the daemon.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use crate::methods::{Empty, Method};
+
+macro_rules! method {
+    ($(#[$meta:meta])* $name:ident, $wire:literal, $params:ty, $output:ty) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy)]
+        pub struct $name;
+
+        impl Method for $name {
+            const NAME: &'static str = $wire;
+            type Params = $params;
+            type Output = $output;
+        }
+    };
+}
+
+method!(
+    /// Applies what the person chose on a held request or a question.
+    Decide,
+    "decisions.decide",
+    DecideParams,
+    Acted
+);
+method!(
+    /// Keeps a held question waiting while the person types.
+    Extend,
+    "decisions.extend",
+    IdParams,
+    Extended
+);
+method!(
+    /// An agent's finished work, in layers.
+    WorkGet,
+    "work.get",
+    AgentRef,
+    WorkView
+);
+method!(
+    /// Raises or lowers the risk of the branch tip by hand.
+    SetRisk,
+    "work.set_risk",
+    RiskParams,
+    Acted
+);
+method!(
+    /// The AI pre-review of the branch tip, an opinion.
+    ReviewGet,
+    "review.get",
+    AgentRef,
+    ReviewView
+);
+method!(
+    /// Asks for the AI pre-review now.
+    ReviewRequest,
+    "review.request",
+    AgentRef,
+    ReviewView
+);
+method!(
+    /// Merges the finished work, if the branch is still at `tip`.
+    Merge,
+    "work.merge",
+    MergeParams,
+    Acted
+);
+method!(
+    /// Sends a fix request to the agent, never typing into its terminal.
+    Fix,
+    "work.fix",
+    FixParams,
+    Acted
+);
+method!(
+    /// The words that open an editor; the client runs them.
+    EditorCommand,
+    "editor.command",
+    EditorParams,
+    EditorRun
+);
+method!(
+    /// The person's editors and diff tool.
+    UiSettings,
+    "ui.settings",
+    Empty,
+    Settings
+);
+method!(
+    /// What was done on finished changes, newest first.
+    JournalList,
+    "journal.list",
+    JournalParams,
+    JournalPage
+);
+method!(
+    /// Every worktree of the repositories the daemon knows.
+    WorktreesList,
+    "worktrees.list",
+    Empty,
+    WorktreeList
+);
+method!(
+    /// Removes a linked worktree whose work is delivered. Keeps the branch.
+    WorktreesTidy,
+    "worktrees.tidy",
+    TidyWorktree,
+    Acted
+);
+
+/// How long past its delay a held question may be kept while the person
+/// types. `volee doctor` gives the hook that much more time than the delay.
+pub const QUESTION_EXTENSION_SECS: u64 = 600;
+
+/// How much one [`Extend`] gives, from now.
+pub const QUESTION_STEP_SECS: u64 = 120;
+
+/// What the person chose. The JSON is also what the web interface posts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum Decision {
+    /// Allow a permission, optionally with one of the suggested rules.
+    Allow {
+        /// The position of the suggested rule.
+        suggestion: Option<usize>,
+    },
+    /// Refuse a permission or a question, with a reason the model sees.
+    Deny {
+        /// The reason.
+        message: Option<String>,
+    },
+    /// Answer a question: the answer to each question, by its text.
+    Answer {
+        /// Question text to answer.
+        answers: BTreeMap<String, String>,
+    },
+    /// Let the terminal ask.
+    Terminal,
+}
+
+/// Parameters of [`Decide`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecideParams {
+    /// The card's id.
+    pub id: String,
+    /// What was chosen.
+    pub decision: Decision,
+}
+
+/// A held request or question, by its id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IdParams {
+    /// The card's id.
+    pub id: String,
+}
+
+/// The new end of a hold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Extended {
+    /// In milliseconds since the Unix epoch; `None` when the card is gone.
+    pub expires_at: Option<i64>,
+}
+
+/// Whether an action worked, and what to tell the person.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Acted {
+    /// It worked.
+    pub ok: bool,
+    /// One or two sentences.
+    pub message: String,
+}
+
+/// An agent, by its Claude Code session id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentRef {
+    /// The session id.
+    pub session_id: String,
+}
+
+/// Parameters of [`SetRisk`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RiskParams {
+    /// The session id.
+    pub session_id: String,
+    /// `low`, `medium`, `high`, or `None` to take the choice back.
+    pub level: Option<String>,
+}
+
+/// Parameters of [`Merge`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MergeParams {
+    /// The session id.
+    pub session_id: String,
+    /// The tip the person read; a branch that moved since is not merged.
+    pub tip: String,
+}
+
+/// Parameters of [`Fix`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixParams {
+    /// The session id.
+    pub session_id: String,
+    /// What to ask.
+    pub text: String,
+}
+
+/// The risk of a change, from the rules or set by hand.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Risk {
+    /// `low`, `medium` or `high`.
+    pub level: String,
+    /// Why.
+    pub reasons: Vec<String>,
+    /// What the rules computed.
+    pub computed: String,
+    /// The person set `level` by hand.
+    pub overridden: bool,
+}
+
+/// The review of a branch tip: an opinion, never a gate.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewView {
+    /// `none`, `pending`, `running`, `done`, `failed` or `disabled`.
+    pub status: String,
+    /// The model asked.
+    pub model: Option<String>,
+    /// What it found.
+    pub findings: Vec<Finding>,
+    /// Why it failed, or what was said when asking.
+    pub message: Option<String>,
+}
+
+/// One thing the review found.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Finding {
+    /// The file.
+    pub file: String,
+    /// The line, when it has one.
+    pub line: Option<u32>,
+    /// How serious it says it is.
+    pub severity: Option<String>,
+    /// What is wrong.
+    pub summary: String,
+}
+
+/// A file of the change.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChangedFile {
+    /// Its path in the worktree.
+    pub path: String,
+    /// `A`, `M`, `D` or `R`.
+    pub status: String,
+    /// Lines added.
+    pub insertions: u32,
+    /// Lines removed.
+    pub deletions: u32,
+}
+
+/// An agent's finished work.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkView {
+    /// The session.
+    pub session_id: String,
+    /// The branch.
+    pub branch: Option<String>,
+    /// Where it goes.
+    pub base: Option<String>,
+    /// The commit the screen shows, which a merge must still find.
+    pub tip: Option<String>,
+    /// The assistant's final words, or the commit subject.
+    pub summary: String,
+    /// Its plan, one line per step, with the state it claims.
+    pub plan: Vec<String>,
+    /// What was left open.
+    pub open_points: Vec<String>,
+    /// The commits, `sha subject`.
+    pub commits: Vec<String>,
+    /// The files.
+    pub files: Vec<ChangedFile>,
+    /// Whether tests ran, in words.
+    pub tests: String,
+    /// The risk, when the rules could say.
+    pub risk: Option<Risk>,
+    /// The review of this tip.
+    pub review: ReviewView,
+    /// The pull request's number.
+    pub pull_request: Option<u64>,
+    /// Why there is no diff, when there is none.
+    pub diff_error: Option<String>,
+    /// The work can be merged now: finished, and the agent not working.
+    pub mergeable: bool,
+}
+
+/// Parameters of [`EditorCommand`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EditorParams {
+    /// The editor's name.
+    pub editor: String,
+    /// The agent whose worktree it is about.
+    pub session_id: Option<String>,
+    /// Or a worktree, when no agent is in it.
+    pub dir: Option<PathBuf>,
+    /// The file, relative to the worktree; `None` opens the worktree.
+    pub file: Option<String>,
+    /// The line, from 1.
+    pub line: u32,
+}
+
+/// Where a command runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RunIn {
+    /// A terminal program: a floating pane, else this terminal.
+    Pane,
+    /// An application: run and forget.
+    App,
+}
+
+/// What to run to open an editor.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EditorRun {
+    /// The program and its arguments; empty when it could not be resolved.
+    pub argv: Vec<String>,
+    /// Where it runs.
+    pub cwd: PathBuf,
+    /// In a pane or as an application.
+    pub run_in: RunIn,
+    /// Why it cannot run.
+    pub error: Option<String>,
+}
+
+/// An editor the person set.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EditorInfo {
+    /// Its name.
+    pub name: String,
+    /// Where it runs.
+    pub run_in: RunIn,
+}
+
+/// What the client needs of the configuration.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    /// The person's editors, the first one first.
+    pub editors: Vec<EditorInfo>,
+    /// `delta`, `lazygit`, `nvim` or a command line.
+    pub diff: String,
+}
+
+/// Parameters of [`JournalList`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JournalParams {
+    /// Only entries older than this id.
+    pub before: Option<i64>,
+    /// How many at most.
+    pub limit: u32,
+}
+
+/// One entry of the journal.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JournalLine {
+    /// Its id, growing.
+    pub id: i64,
+    /// When, in milliseconds since the Unix epoch.
+    pub at: i64,
+    /// The repository's main checkout.
+    pub repo: String,
+    /// The branch.
+    pub branch: String,
+    /// `allow`, `deny`, `answer`, `merge`, `fix`, `editor`, `tidy`...
+    pub kind: String,
+    /// Whether it worked.
+    pub ok: bool,
+    /// Done by a rule, not by the person.
+    pub automatic: bool,
+    /// What happened.
+    pub message: String,
+}
+
+/// The result of [`JournalList`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JournalPage {
+    /// Newest first.
+    pub entries: Vec<JournalLine>,
+}
+
+/// One worktree.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorktreeRow {
+    /// The repository's main checkout.
+    pub repo: PathBuf,
+    /// The repository's name.
+    pub repo_name: String,
+    /// The worktree.
+    pub path: PathBuf,
+    /// Its branch; `None` when detached.
+    pub branch: Option<String>,
+    /// The branch it is compared with.
+    pub base: Option<String>,
+    /// The main checkout, never removed.
+    pub main: bool,
+    /// Commits the base does not have.
+    pub ahead: u32,
+    /// Uncommitted or untracked changes.
+    pub dirty: bool,
+    /// The pull request's number.
+    pub pull_request: Option<u64>,
+    /// Names of the live agents in it.
+    pub agents: Vec<String>,
+    /// Why its work counts as delivered, when it does.
+    pub delivered: Option<String>,
+    /// Why it cannot be tidied, when it cannot.
+    pub kept_because: Option<String>,
+}
+
+/// The result of [`WorktreesList`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorktreeList {
+    /// The worktrees, the main checkout of each repository first.
+    pub rows: Vec<WorktreeRow>,
+    /// Repositories that could not be read.
+    pub errors: Vec<String>,
+}
+
+/// Parameters of [`WorktreesTidy`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TidyWorktree {
+    /// The repository's main checkout.
+    pub repo: PathBuf,
+    /// The worktree to remove.
+    pub path: PathBuf,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_decision_keeps_the_json_of_the_web_interface() {
+        let allow: Decision = serde_json::from_str(r#"{"action":"allow","suggestion":0}"#).unwrap();
+        assert_eq!(
+            allow,
+            Decision::Allow {
+                suggestion: Some(0)
+            }
+        );
+        let terminal = serde_json::to_string(&Decision::Terminal).unwrap();
+        assert_eq!(terminal, r#"{"action":"terminal"}"#);
+    }
+}

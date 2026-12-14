@@ -5,30 +5,30 @@ expression: "screen(&mut app, 100, 30)"
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
  ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RA┏━ api-orders ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━┓
-│ ▾ L┃                                                                                        ┃    ┃
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
+│    ┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓8%  ┃
+│ ▾ M┃                                                                                        ┃8%  ┃
 │   ◆┃  role       worker                                                                     ┃8%  ┃
-│    ┃  state      ◉ permission 12 min                                                        ┃8%  ┃
-│ ▾ M┃  mission    checkout-v2                                                                ┃8%  ┃
-│   ◆┃  repo       shop-api                                                                   ┃8%  ┃
-│   ◆┃  branch     feat/orders                                                                ┃n   ┃
-│    ┃  base       main                                                                       ┃n   ┃
-│ ▾ O┃  changes    +212 −18 ↑3                                                                ┃8%  ┃
-│   ○┃  model      Opus 5.5                                                                   ┃2%  ┃
-│    ┃  ctx        38%                                                                        ┃    ┃
-│ ▾ B┃  directory  /work/shop-api                                                             ┃    ┃
-│   ●┃  process    48000                                                                      ┃    ┃
-│    ┃  session    api-orders                                                                 ┃    ┃
-│    ┃                                                                                        ┃    ┃
-│    ┃  Bash  pytest tests/orders -q                                                          ┃    ┃
-╰─ ? ┃  Run the order tests                                                                   ┃w ━━┛
-╭─ ▸ ┃  Answer in its terminal (↵ see) or on the web page.                                    ┃in ─╮
-│ Bas┃                                                                                        ┃    │
-│    ┃  SUBAGENTS                                                                             ┃    │
-│ Ans┃  ◇ ✓ Explore old search                                                                ┃    │
-│    ┃  ◇ ✓ run tests pytest orders                                                           ┃    │
-│    ┃  ◇ ● Explore cart totals                                                               ┃    │
-│ sho┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
+│   ◆┃  state      ● working 3 min                                                            ┃n   ┃
+│    ┃  mission    checkout-v2                                                                ┃n   ┃
+│ ▾ O┃  repo       shop-web                                                                   ┃8%  ┃
+│   ○┃  branch     feat/checkout                                                              ┃2%  ┃
+│    ┃  base       main                                                                       ┃    ┃
+│ ▾ B┃  changes    +96 −4 ↑1                                                                  ┃    ┃
+│   ●┃  model      Opus 5.5                                                                   ┃    ┃
+│    ┃  ctx        22%                                                                        ┃    ┃
+│    ┃  directory  /work/shop-web                                                             ┃    ┃
+│    ┃  process    48000                                                                      ┃    ┃
+╰─ ? ┃  session    web-checkout                                                               ┃w ━━┛
+╭─ ▸ ┃                                                                                        ┃in ─╮
+│ Edi┃  Edit: src/cart/CartPage.tsx                                                           ┃    │
+│    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-web · feat/checkout · worker of checkout-v2                                                 │
 │ ↵ See its terminal    o Open its card    / Filter                                                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   api-orders                                                                      esc close
+  TREE   web-checkout                                                                    esc close

@@ -69,8 +69,9 @@ impl Default for Holds {
 }
 
 /// Seconds added to a held question's delay in the hook's timeout, so that
-/// the daemon always hands the question back before Claude Code gives up.
-const QUESTION_MARGIN: u64 = 15;
+/// the daemon always hands the question back before Claude Code gives up,
+/// even after the person's typing extended the hold.
+const QUESTION_MARGIN: u64 = 15 + volee_proto::act::QUESTION_EXTENSION_SECS;
 
 /// What `volee doctor` was asked.
 #[derive(Debug)]

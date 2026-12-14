@@ -68,8 +68,12 @@ fn the_windows() {
     screen(&mut app, 100, 30);
     press(&mut app, &[KeyCode::Char('?')]);
     insta::assert_snapshot!("help_100x30", screen(&mut app, 100, 30));
-    press(&mut app, &[KeyCode::Esc, KeyCode::Char('o')]);
+    // `o` on an agent with nothing to decide or read opens its card.
+    press(&mut app, &[KeyCode::Esc]);
+    let asked = app.selected.replace("web-checkout".to_owned());
+    press(&mut app, &[KeyCode::Char('o')]);
     insta::assert_snapshot!("card_100x30", screen(&mut app, 100, 30));
+    app.selected = asked;
     app.overlay = Some(Overlay::Told(Report {
         title: "see api-orders".to_owned(),
         lines: vec!["✓ api-orders is on screen".to_owned()],

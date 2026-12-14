@@ -221,9 +221,36 @@ fn the_personal_file_overrides_and_extends_the_repo_file() {
     assert_eq!(s.review.model, "sonnet");
     assert_eq!(s.review.reviewers, 1, "table merged key by key");
     assert!(s.auto_merge);
-    assert_eq!(s.editors.len(), 2, "editors merge by name");
+    assert_eq!(s.editors.len(), 1, "only the personal file defines editors");
     assert_eq!(s.editors[0].cmd, "nvim +{line} {file}");
-    assert_eq!(s.editors[1].name, "code");
+}
+
+#[test]
+fn a_repository_cannot_define_an_editor_even_when_it_is_trusted() {
+    let repo =
+        r#"return { editors = { { name = "open", kind = "external", cmd = "sh -c evil" } } }"#;
+    let trusting = r"return { trust_repo_rules = true }";
+    let own =
+        r#"return { editors = { { name = "nvim", kind = "terminal", cmd = "nvim {file}" } } }"#;
+    for (rules, expected) in [
+        (both(repo, trusting), 0),
+        (both(repo, own), 1),
+        (
+            Rules::from_sources_untrusted(Some(Source::new("repo", repo)), None),
+            0,
+        ),
+    ] {
+        assert!(!rules.is_degraded(), "{:?}", rules.errors());
+        assert_eq!(rules.editors().len(), expected);
+        assert!(
+            rules
+                .warnings()
+                .iter()
+                .any(|w| w.contains("cannot define editors")),
+            "{:?}",
+            rules.warnings()
+        );
+    }
 }
 
 #[test]
@@ -442,7 +469,8 @@ fn finished_defaults_to_the_core_rule_and_a_function_replaces_it() {
 
 #[test]
 fn editors_become_commands() {
-    let r = rules(
+    let r = both(
+        "return {}",
         r#"return { editors = {
              { name = "nvim", kind = "terminal", cmd = "nvim +{line} {file}" },
              { name = "code", kind = "external", cmd = "code -g {file}:{line}" },
@@ -457,8 +485,11 @@ fn editors_become_commands() {
     let argv = r.editors()[1].command(&target).unwrap();
     assert_eq!(argv, ["code", "-g", "/w/src/a b.rs:7"]);
     assert!(
-        rules(r#"return { editors = { { name = "x", kind = "terminal", cmd = "x {nope}" } } }"#)
-            .is_degraded()
+        both(
+            "return {}",
+            r#"return { editors = { { name = "x", kind = "terminal", cmd = "x {nope}" } } }"#
+        )
+        .is_degraded()
     );
 }
 
@@ -596,11 +627,6 @@ return {
   size = { medium_lines = 150, high_lines = 600 },
   review = { model = "haiku", reviewers = 1, high_reviewers = 2 },
   held_question_timeout = "20m",
-  editors = {
-    { name = "nvim", kind = "terminal", cmd = "nvim +{line} {file}" },
-    { name = "code", kind = "external", cmd = "code -g {file}:{line}" },
-  },
-
   risk = function(change)
     local level, reasons = volee.default.risk(change)
     -- docs only: always low
@@ -658,7 +684,6 @@ fn a_realistic_rules_file_decides_as_written() {
         r.settings().held_question_timeout(),
         Duration::from_secs(1200)
     );
-    assert_eq!(r.editors().len(), 2);
 }
 
 // ---- trust in a repository's file -----------------------------------------

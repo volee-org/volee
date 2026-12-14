@@ -4,9 +4,11 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use serde_json::Value;
+use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use super::{Frame, boxed, changes, color, percent, place_of, put, role, since};
+use crate::act;
 use crate::app::{App, Status};
 use crate::theme::{self, fg};
 
@@ -54,10 +56,13 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 }
             }
         }
-        lines.push((
-            "Answer in its terminal (↵ see) or on the web page.".to_owned(),
-            theme::DIM,
-        ));
+        let keys = match held.kind {
+            DecisionKind::Permission => {
+                "y allow once  a always  n deny  r reason  t terminal  o whole"
+            }
+            DecisionKind::Question => "o answer here, or ↵ and answer in its terminal",
+        };
+        lines.push((keys.to_owned(), theme::LAVENDER));
         return lines;
     }
     match status {
@@ -123,10 +128,11 @@ fn whose(agent: &UiAgent) -> String {
     parts.join(" · ")
 }
 
-pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) {
+/// The panel; returns the id of a permission whose whole text it shows.
+pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<String> {
     let Some(agent) = app.selected_agent() else {
         boxed(buffer, area, "", Frame::Plain);
-        return;
+        return None;
     };
     let status = app.status(agent);
     let title = format!(
@@ -142,7 +148,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) {
     };
     let inside = boxed(buffer, area, &title, frame);
     if inside.height < 2 {
-        return;
+        return None;
     }
     let age = since(app, agent);
     if !age.is_empty() && area.width > 50 {
@@ -159,8 +165,22 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) {
     }
     let width = inside.width.saturating_sub(2);
     let mut lines = about(app, agent);
+    for (line, _) in &mut lines {
+        *line = act::draw::honest(line);
+    }
     // The last two lines say whose it is and what to press.
     let room = usize::from(inside.height.saturating_sub(2));
+    // Cut lines count as not read.
+    let whole = lines.len() <= room
+        && lines
+            .iter()
+            .all(|(line, _)| line.width() <= usize::from(width));
+    let held = app
+        .decision(&agent.session_id)
+        .filter(|held| whole && held.kind == DecisionKind::Permission)
+        // A tool with more than one field is read in its window.
+        .filter(|held| held.tool_input.get("command").is_some())
+        .map(|held| held.id.clone());
     if lines.len() > room {
         lines.truncate(room.saturating_sub(1));
         lines.push(("… (o opens the whole of it)".to_owned(), theme::DIM));
@@ -182,9 +202,14 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) {
         inside.x + 1,
         inside.bottom() - 1,
         width,
-        "↵ See its terminal    o Open its card    / Filter",
+        if status == Status::Finished {
+            "d diff   o read the work   f ask for a fix   ↵ see"
+        } else {
+            "↵ See its terminal    o Open its card    / Filter"
+        },
         fg(theme::LAVENDER),
     );
+    held
 }
 
 pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {

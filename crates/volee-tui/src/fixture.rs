@@ -166,6 +166,7 @@ pub(crate) fn snapshot() -> Snapshot {
             questions: serde_json::Value::Null,
             created_at: minutes(12),
             expires_at: NOW + 600_000,
+            asked_by: None,
         }],
     }
 }

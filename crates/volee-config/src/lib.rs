@@ -82,6 +82,41 @@ pub struct Config {
     pub claude: Claude,
     /// System notifications when no terminal interface is open.
     pub notifications: Notifications,
+    /// The person's editors, the first one first. When empty, the editors of
+    /// the personal `rules.lua` are used, then `nvim`.
+    pub editors: Vec<EditorEntry>,
+    /// The diff tool: `delta` (default), `lazygit`, `nvim` (Diffview) or a
+    /// command line with `{base}`, `{branch}` and `{dir}`.
+    pub diff: Option<String>,
+}
+
+/// Where an editor runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum EditorPlace {
+    /// A terminal program: a floating pane, else the terminal volee runs in.
+    #[default]
+    Pane,
+    /// An application with its own window.
+    App,
+}
+
+/// One editor: `{ name = "nvim", where = "pane", open = "nvim +{line} {file}" }`.
+/// The command is split into words before `{file}`, `{line}`, `{dir}` and
+/// `{repo}` are filled: no shell reads a path.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditorEntry {
+    /// The name shown when volee asks which editor.
+    pub name: String,
+    /// In a pane or as an application.
+    #[serde(default, rename = "where")]
+    pub place: EditorPlace,
+    /// Opens a file at a line.
+    pub open: String,
+    /// Opens a whole worktree; the program of `open` with `{dir}` when unset.
+    #[serde(default)]
+    pub open_dir: Option<String>,
 }
 
 /// The AI pre-review of finished work: Claude Code's native `/code-review`,
@@ -405,6 +440,17 @@ impl Config {
             return Err(invalid(
                 "hooks.permission_timeout must be at least 1 second".to_owned(),
             ));
+        }
+        for editor in &self.editors {
+            for cmd in std::iter::once(&editor.open).chain(&editor.open_dir) {
+                volee_rules::Editor {
+                    name: editor.name.clone(),
+                    kind: volee_rules::EditorKind::Terminal,
+                    cmd: cmd.clone(),
+                }
+                .validate()
+                .map_err(|error| invalid(format!("editors: {error}")))?;
+            }
         }
         if self.review.timeout == 0 || self.review.concurrency == 0 {
             return Err(invalid(

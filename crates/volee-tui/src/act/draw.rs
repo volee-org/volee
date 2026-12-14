@@ -1,0 +1,966 @@
+//! The screens of stage 3: the request window, the finished work, the small
+//! windows that confirm, and the Messages, Journal and Worktrees views.
+
+// Each screen is written from top to bottom, in one function.
+#![allow(clippy::too_many_lines, clippy::single_match_else)]
+
+use std::fmt::Write as _;
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Style};
+use serde_json::Value;
+use volee_proto::ui::{DecisionCard, DecisionKind};
+
+use super::{Mode, asked};
+use crate::app::{App, View, Zone};
+use crate::draw::windows::{window, wrap};
+use crate::draw::{Frame, age, boxed, changes, place_of, put, role};
+use crate::theme::{self, bold, fg};
+
+type Line = (String, Style);
+
+/// Text that came from an agent, as it really is: a character that would
+/// hide or reorder what is read is written out.
+pub(crate) fn honest(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '\n' => out.push('\n'),
+            '\t' => out.push_str("    "),
+            '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{2069}'
+            | '\u{feff}' => {
+                let _ = write!(out, "\\u{{{:04x}}}", u32::from(c));
+            }
+            c if c.is_control() => {
+                let _ = write!(out, "\\x{:02x}", u32::from(c));
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn wrapped(lines: &mut Vec<Line>, text: &str, width: usize, style: Style) {
+    for paragraph in honest(text).lines() {
+        // Indentation says something in a command: it stays.
+        let rest = paragraph.trim_start_matches(' ');
+        let indent = " ".repeat((paragraph.len() - rest.len()).min(width / 2));
+        let cut = wrap(rest, width.saturating_sub(indent.len()));
+        if cut.is_empty() {
+            lines.push((String::new(), style));
+        }
+        lines.extend(
+            cut.into_iter()
+                .map(|line| (format!("{indent}{line}"), style)),
+        );
+    }
+}
+
+fn blank(lines: &mut Vec<Line>) {
+    lines.push((String::new(), fg(theme::TEXT)));
+}
+
+fn title_line(lines: &mut Vec<Line>, title: &str) {
+    lines.push((title.to_owned(), bold(theme::MAUVE)));
+}
+
+/// Writes `lines` from the line `from`, two columns in.
+fn write_from(buffer: &mut Buffer, inside: Rect, lines: &[Line], from: usize, rows: u16) {
+    for (row, (line, style)) in lines.iter().skip(from).take(usize::from(rows)).enumerate() {
+        let y = inside.y + u16::try_from(row).unwrap_or(0);
+        put(
+            buffer,
+            inside.x + 2,
+            y,
+            inside.width.saturating_sub(4),
+            line,
+            *style,
+        );
+    }
+}
+
+/// `m:ss` left of a held question.
+fn countdown(millis: i64) -> String {
+    let seconds = millis.max(0) / 1000;
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+/// What a request asks to do, every field of it.
+fn request_text(card: &DecisionCard) -> String {
+    if let Some(command) = card.tool_input.get("command").and_then(Value::as_str) {
+        return command.to_owned();
+    }
+    match card.tool_input.as_object() {
+        Some(fields) if !fields.is_empty() => fields
+            .iter()
+            .filter(|(key, _)| key.as_str() != "description")
+            .map(|(key, value)| match value {
+                Value::String(text) => format!("{key}: {text}"),
+                other => format!("{key}: {other}"),
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => card.summary.clone(),
+    }
+}
+
+/// Whose the request is: its name, and the line under the title.
+fn whose(app: &App, card: &DecisionCard) -> (String, String) {
+    match app.agent(&card.session_id) {
+        Some(agent) => {
+            let mut parts = vec![place_of(agent)];
+            parts.extend(agent.branch.clone());
+            parts.push(role(agent).to_owned());
+            parts.extend(agent.mission.clone().map(|m| format!("of {m}")));
+            (App::name(agent), parts.join(" · "))
+        }
+        None => (
+            card.asked_by
+                .clone()
+                .unwrap_or_else(|| card.session_id.chars().take(8).collect()),
+            String::new(),
+        ),
+    }
+}
+
+/// A window of `lines` with `footer` always in sight under them. Returns
+/// whether the last line is on screen.
+fn framed(
+    buffer: &mut Buffer,
+    area: Rect,
+    title: &str,
+    lines: &[Line],
+    footer: &[Line],
+    from: usize,
+) -> (bool, usize) {
+    let width = area.width.saturating_sub(6).min(96);
+    let height = u16::try_from(lines.len() + footer.len() + 3).unwrap_or(u16::MAX);
+    let inside = window(buffer, area, width, height, title);
+    let footer_rows = u16::try_from(footer.len()).unwrap_or(0);
+    let rows = inside.height.saturating_sub(footer_rows + 1);
+    let max = lines.len().saturating_sub(usize::from(rows));
+    let from = from.min(max);
+    write_from(buffer, inside, lines, from, rows);
+    if from < max {
+        let more = format!("↓ {} more lines (j)", max - from);
+        put(
+            buffer,
+            inside.x + 2,
+            inside.y + rows,
+            inside.width.saturating_sub(4),
+            &more,
+            bold(theme::YELLOW),
+        );
+    }
+    let under = Rect::new(
+        inside.x,
+        inside.bottom().saturating_sub(footer_rows),
+        inside.width,
+        footer_rows.min(inside.height),
+    );
+    write_from(buffer, under, footer, 0, footer_rows);
+    (from >= max && rows > 0, from)
+}
+
+fn text_width(area: Rect) -> usize {
+    usize::from(area.width.saturating_sub(6).min(96).saturating_sub(6))
+}
+
+fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
+    let shown = format!("{text}▏");
+    for line in shown.split('\n') {
+        // The end of a long line is what is being typed: it wraps.
+        let chars: Vec<char> = honest(line).chars().collect();
+        for piece in chars.chunks(width.max(3) - 2) {
+            lines.push((
+                format!("│ {}", piece.iter().collect::<String>()),
+                fg(theme::TEXT),
+            ));
+        }
+    }
+}
+
+fn permission(app: &mut App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
+    let width = text_width(area);
+    let (name, under) = whose(app, card);
+    let mut lines = Vec::new();
+    wrapped(&mut lines, &under, width, fg(theme::DIM));
+    blank(&mut lines);
+    title_line(&mut lines, &card.tool_name.to_uppercase());
+    wrapped(&mut lines, &request_text(card), width, fg(theme::TEXT));
+    if let Some(why) = card.tool_input.get("description").and_then(Value::as_str) {
+        wrapped(&mut lines, why, width, fg(theme::DIM));
+    }
+    if let Some(first) = card.suggestions.first() {
+        blank(&mut lines);
+        title_line(&mut lines, "IF YOU ALLOW ALWAYS");
+        wrapped(&mut lines, &first.label, width, fg(theme::TEXT));
+    }
+    let footer = [
+        (
+            "y allow once   a allow always   n deny   r deny with a reason".to_owned(),
+            fg(theme::LAVENDER),
+        ),
+        (
+            "t answer in its terminal   ↵ see the agent   esc later".to_owned(),
+            fg(theme::LAVENDER),
+        ),
+        (
+            "The terminal shows its own dialog too: the first answer wins.".to_owned(),
+            fg(theme::DIM),
+        ),
+    ];
+    let what = if card.tool_name == "Bash" {
+        "wants to run a command".to_owned()
+    } else {
+        format!("wants to use {}", card.tool_name)
+    };
+    let left = (card.expires_at - app.now).max(0);
+    let title = format!("{name} {what} · held {}", age(left));
+    let from = usize::from(app.act.scroll);
+    let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
+    app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
+    app.act.whole = whole.then(|| card.id.clone());
+}
+
+fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
+    let width = text_width(area);
+    let (name, under) = whose(app, card);
+    let Some(form) = app.act.form.as_ref() else {
+        return;
+    };
+    let questions = asked(card);
+    let Some(current) = questions.get(form.step) else {
+        return;
+    };
+    let mut lines = Vec::new();
+    wrapped(&mut lines, &under, width, fg(theme::DIM));
+    blank(&mut lines);
+    if questions.len() > 1 {
+        title_line(
+            &mut lines,
+            &format!(
+                "QUESTION {} of {} {}",
+                form.step + 1,
+                questions.len(),
+                current.header
+            ),
+        );
+    }
+    wrapped(&mut lines, &current.question, width, fg(theme::TEXT));
+    blank(&mut lines);
+    let mut cursor_line = 0;
+    for (at, (label, description)) in current.options.iter().enumerate() {
+        let here = form.cursor == at && form.typing.is_none();
+        if here {
+            cursor_line = lines.len();
+        }
+        let mark = if here { "▸" } else { " " };
+        let tick = match (current.multi, form.ticked.contains(&at)) {
+            (false, _) => "",
+            (true, true) => "[x] ",
+            (true, false) => "[ ] ",
+        };
+        let style = if here {
+            bold(theme::LAVENDER)
+        } else {
+            fg(theme::TEXT)
+        };
+        wrapped(
+            &mut lines,
+            &format!("{mark} {} {tick}{label}", at + 1),
+            width,
+            style,
+        );
+        if !description.is_empty() {
+            wrapped(
+                &mut lines,
+                &format!("    {description}"),
+                width,
+                fg(theme::DIM),
+            );
+        }
+    }
+    let other = current.options.len();
+    match &form.typing {
+        Some(text) => {
+            title_line(&mut lines, "YOUR ANSWER");
+            typed_box(&mut lines, text, width);
+            cursor_line = lines.len().saturating_sub(1);
+        }
+        None => {
+            let here = form.cursor == other;
+            if here {
+                cursor_line = lines.len();
+            }
+            let style = if here {
+                bold(theme::LAVENDER)
+            } else {
+                fg(theme::TEXT)
+            };
+            let mark = if here { "▸" } else { " " };
+            lines.push((format!("{mark} {} Other answer…", other + 1), style));
+        }
+    }
+    let keys = match (&form.typing, current.multi, card.expires_at > 0) {
+        (Some(_), _, _) => "↵ send   ^u clear   esc back to the choices",
+        (None, true, true) => "space tick   ↵ send   t answer in its terminal   esc later",
+        (None, true, false) => "space tick   ↵ send   esc later",
+        (None, false, true) => "↵ choose   1-9 move   t answer in its terminal   esc later",
+        (None, false, false) => "↵ choose   1-9 move   esc later",
+    };
+    let footer = [(keys.to_owned(), fg(theme::LAVENDER))];
+    let title = if card.expires_at > 0 {
+        format!(
+            "{name} asks · the terminal asks in {}",
+            countdown(card.expires_at - app.now)
+        )
+    } else {
+        format!("{name} asks · it waits for your answer")
+    };
+    // Keep what the cursor is on in sight.
+    let height = usize::from(area.height.saturating_sub(2));
+    let rows = height.saturating_sub(footer.len() + 3);
+    let from = (cursor_line + 2).saturating_sub(rows);
+    framed(buffer, area, &title, &lines, &footer, from);
+}
+
+fn small(buffer: &mut Buffer, area: Rect, title: &str, lines: &[Line], footer: &str) {
+    let footer = [(footer.to_owned(), fg(theme::LAVENDER))];
+    // The end of a long text is what is being typed.
+    let rows = usize::from(area.height.saturating_sub(2)).saturating_sub(footer.len() + 3);
+    let from = lines.len().saturating_sub(rows);
+    framed(buffer, area, title, lines, &footer, from);
+}
+
+/// The window over the screen, when this module has one open.
+pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    let width = text_width(area);
+    match app.act.mode.clone() {
+        Mode::None | Mode::Work(_) => {}
+        Mode::Request(_) => {
+            let Some(card) = app.request().cloned() else {
+                return;
+            };
+            match card.kind {
+                DecisionKind::Permission => permission(app, buffer, area, &card),
+                DecisionKind::Question => question(app, buffer, area, &card),
+            }
+        }
+        Mode::Reason { text, .. } => {
+            let mut lines = Vec::new();
+            wrapped(
+                &mut lines,
+                "Claude reads this as the reason of your refusal.",
+                width,
+                fg(theme::DIM),
+            );
+            typed_box(&mut lines, &text, width);
+            small(
+                buffer,
+                area,
+                "deny with a reason",
+                &lines,
+                "↵ deny   ^u clear   esc back",
+            );
+        }
+        Mode::Merge { session, tip } => {
+            let Some(work) = app.act.work.as_ref() else {
+                return;
+            };
+            let branch = work.branch.clone().unwrap_or_default();
+            let base = work.base.clone().unwrap_or_default();
+            let how = work.pull_request.map_or_else(
+                || "a merge commit on this machine".to_owned(),
+                |n| format!("pull request #{n}"),
+            );
+            let mut lines = Vec::new();
+            let mut first = format!("{how} · tip {}", &tip[..tip.len().min(7)]);
+            if let Some(risk) = &work.risk {
+                let _ = write!(first, " · risk {}", risk.level);
+            }
+            wrapped(&mut lines, &first, width, fg(theme::TEXT));
+            let findings = work.review.findings.len();
+            if findings > 0 {
+                wrapped(
+                    &mut lines,
+                    &format!("The review found {findings} thing(s). It is an opinion, not a gate."),
+                    width,
+                    fg(theme::YELLOW),
+                );
+            }
+            blank(&mut lines);
+            wrapped(
+                &mut lines,
+                "No branch is deleted. The journal records the result.",
+                width,
+                fg(theme::DIM),
+            );
+            let name = app.agent(&session).map(App::name).unwrap_or_default();
+            let title = format!("merge {branch} into {base}? ({name})");
+            small(buffer, area, &title, &lines, "y merge   esc cancel");
+        }
+        Mode::Fix { session, text } => {
+            let name = app.agent(&session).map(App::name).unwrap_or_default();
+            let mut lines = Vec::new();
+            wrapped(
+                &mut lines,
+                "Sent as your own request, to the session itself, never typed into its terminal.",
+                width,
+                fg(theme::DIM),
+            );
+            typed_box(&mut lines, &text, width);
+            small(
+                buffer,
+                area,
+                &format!("ask {name} for a fix"),
+                &lines,
+                "↵ send   ^u clear   esc cancel",
+            );
+        }
+        Mode::Tidy { path, branch, .. } => {
+            let mut lines = Vec::new();
+            wrapped(
+                &mut lines,
+                &path.display().to_string(),
+                width,
+                fg(theme::TEXT),
+            );
+            wrapped(
+                &mut lines,
+                &format!(
+                    "Its work landed. The branch {branch} is kept; the daemon checks again first."
+                ),
+                width,
+                fg(theme::DIM),
+            );
+            small(
+                buffer,
+                area,
+                "remove this worktree?",
+                &lines,
+                "y remove   esc cancel",
+            );
+        }
+        Mode::Editors(_) => {
+            let lines: Vec<Line> = app
+                .act
+                .settings
+                .editors
+                .iter()
+                .take(9)
+                .enumerate()
+                .map(|(at, editor)| (format!("{}  {}", at + 1, editor.name), fg(theme::TEXT)))
+                .collect();
+            small(buffer, area, "open with", &lines, "1-9 open   esc cancel");
+        }
+    }
+}
+
+/// Whether this module draws the view area.
+pub(crate) fn takes_view(app: &App) -> bool {
+    matches!(
+        app.act.mode,
+        Mode::Work(_) | Mode::Merge { .. } | Mode::Fix { .. }
+    ) || matches!(app.view, View::Messages | View::Journal | View::Worktrees)
+}
+
+fn frame_of(app: &App) -> Frame {
+    if app.zone == Zone::View {
+        Frame::Focused
+    } else {
+        Frame::Plain
+    }
+}
+
+/// The view area.
+pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    match &app.act.mode {
+        Mode::Work(session) | Mode::Merge { session, .. } | Mode::Fix { session, .. } => {
+            let session = session.clone();
+            work(app, buffer, area, &session);
+        }
+        _ => match app.view {
+            View::Messages => messages(app, buffer, area),
+            View::Journal => journal(app, buffer, area),
+            View::Worktrees => worktrees(app, buffer, area),
+            View::Tree | View::All => {}
+        },
+    }
+}
+
+fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
+    let name = app
+        .agent(session)
+        .map_or_else(|| session.chars().take(8).collect(), App::name);
+    let loaded = app.act.work.as_ref().filter(|w| w.session_id == session);
+    let title = loaded.map_or_else(
+        || format!("▸ finished · {name}"),
+        |w| {
+            format!(
+                "▸ finished · {name} · {} → {}",
+                w.branch.clone().unwrap_or_default(),
+                w.base.clone().unwrap_or_default()
+            )
+        },
+    );
+    let inside = boxed(buffer, area, &title, Frame::Focused);
+    if inside.height < 3 {
+        return;
+    }
+    let width = usize::from(inside.width.saturating_sub(4));
+    let Some(work) = loaded else {
+        put(
+            buffer,
+            inside.x + 2,
+            inside.y + 1,
+            inside.width.saturating_sub(4),
+            "reading what was done…",
+            fg(theme::DIM),
+        );
+        return;
+    };
+    let mut lines = Vec::new();
+    title_line(&mut lines, "SUMMARY");
+    wrapped(&mut lines, &work.summary, width, fg(theme::TEXT));
+    blank(&mut lines);
+    match &work.risk {
+        Some(risk) => {
+            let color = match risk.level.as_str() {
+                "high" => theme::RED,
+                "medium" => theme::YELLOW,
+                _ => theme::GREEN,
+            };
+            let by = if risk.overridden {
+                format!(" (set by you, the rules said {})", risk.computed)
+            } else {
+                String::new()
+            };
+            lines.push((
+                format!("RISK {}{by}", risk.level.to_uppercase()),
+                bold(color),
+            ));
+            for reason in &risk.reasons {
+                wrapped(&mut lines, &format!("· {reason}"), width, fg(theme::TEXT));
+            }
+        }
+        None => title_line(&mut lines, "RISK unknown"),
+    }
+    blank(&mut lines);
+    title_line(&mut lines, "AI REVIEW · an opinion, never a gate");
+    review(&mut lines, work, width);
+    if !work.open_points.is_empty() {
+        blank(&mut lines);
+        title_line(&mut lines, "LEFT OPEN");
+        for point in &work.open_points {
+            wrapped(&mut lines, &format!("· {point}"), width, fg(theme::PEACH));
+        }
+    }
+    blank(&mut lines);
+    let (added, removed) = work
+        .files
+        .iter()
+        .fold((0, 0), |(a, r), f| (a + f.insertions, r + f.deletions));
+    title_line(
+        &mut lines,
+        &format!(
+            "FILES {} · +{added} −{removed} · {}",
+            work.files.len(),
+            work.tests
+        ),
+    );
+    if let Some(error) = &work.diff_error {
+        wrapped(&mut lines, error, width, fg(theme::RED));
+    }
+    let mut cursor_line = 0;
+    for (at, file) in work.files.iter().enumerate() {
+        let here = at == app.act.cursor;
+        if here {
+            cursor_line = lines.len();
+        }
+        let mark = if here { "▸" } else { " " };
+        let style = if here {
+            bold(theme::LAVENDER)
+        } else {
+            fg(theme::TEXT)
+        };
+        lines.push((
+            format!(
+                "{mark} {} {}  +{} −{}",
+                file.status,
+                honest(&file.path),
+                file.insertions,
+                file.deletions
+            ),
+            style,
+        ));
+    }
+    if !work.commits.is_empty() {
+        blank(&mut lines);
+        title_line(&mut lines, "COMMITS");
+        for commit in &work.commits {
+            wrapped(&mut lines, commit, width, fg(theme::DIM));
+        }
+    }
+    if !work.plan.is_empty() {
+        blank(&mut lines);
+        title_line(&mut lines, "PLAN");
+        for step in &work.plan {
+            wrapped(&mut lines, step, width, fg(theme::DIM));
+        }
+    }
+    let busy = app.act.busy;
+    let rows = inside.height.saturating_sub(2);
+    let max = lines.len().saturating_sub(usize::from(rows));
+    let follow = if app.act.cursor == 0 {
+        0
+    } else {
+        (cursor_line + 1).saturating_sub(usize::from(rows))
+    };
+    let from = (follow + usize::from(app.act.scroll)).min(max);
+    write_from(buffer, inside, &lines, from, rows);
+    if from < max {
+        put(
+            buffer,
+            inside.x + 2,
+            inside.y + rows,
+            inside.width.saturating_sub(4),
+            &format!("↓ {} more lines (j)", max - from),
+            fg(theme::DIM),
+        );
+    }
+    let keys = busy.map_or(
+        "d diff  r review  f fix  m merge  e/E edit  R risk  ↵ see  esc",
+        |busy| busy,
+    );
+    put(
+        buffer,
+        inside.x + 2,
+        inside.bottom() - 1,
+        inside.width.saturating_sub(4),
+        keys,
+        fg(theme::LAVENDER),
+    );
+}
+
+fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize) {
+    let review = &work.review;
+    let said = match review.status.as_str() {
+        "none" => "not asked yet (r asks)",
+        "disabled" => "switched off (review.enabled in config.lua)",
+        "pending" | "running" => "running…",
+        "skipped" => "skipped by the rules",
+        "failed" => "failed (r asks again)",
+        "done" if review.findings.is_empty() => "found nothing",
+        other => other,
+    };
+    let model = review
+        .model
+        .as_ref()
+        .map_or_else(String::new, |m| format!(" · {m}"));
+    wrapped(lines, &format!("{said}{model}"), width, fg(theme::TEXT));
+    if let Some(message) = &review.message {
+        wrapped(lines, message, width, fg(theme::DIM));
+    }
+    for finding in &review.findings {
+        let at = finding
+            .line
+            .map_or_else(String::new, |line| format!(":{line}"));
+        let severity = finding.severity.as_deref().unwrap_or("note");
+        wrapped(
+            lines,
+            &format!("{severity}  {}{at}  {}", finding.file, finding.summary),
+            width,
+            fg(theme::YELLOW),
+        );
+    }
+}
+
+fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    let inside = boxed(buffer, area, "MESSAGES", frame_of(app));
+    if inside.height < 3 {
+        return;
+    }
+    let width = inside.width.saturating_sub(4);
+    let ids = app.messages();
+    if ids.is_empty() {
+        put(
+            buffer,
+            inside.x + 2,
+            inside.y + 1,
+            width,
+            "Nothing waits for you, nothing to read.",
+            fg(theme::DIM),
+        );
+        return;
+    }
+    // Heading or message, then what a click on it selects.
+    let mut rows: Vec<(String, Color, Option<String>)> = Vec::new();
+    let mut reading = false;
+    let finished: Vec<String> = app
+        .column()
+        .1
+        .iter()
+        .map(|a| a.session_id.clone())
+        .collect();
+    let waiting = ids.len() - finished.len();
+    rows.push((format!("◉ WAITING FOR YOU · {waiting}"), theme::RED, None));
+    for id in &ids {
+        if !reading && finished.contains(id) {
+            reading = true;
+            rows.push((String::new(), theme::DIM, None));
+            rows.push((
+                format!("✓ TO READ · {}", finished.len()),
+                theme::GREEN,
+                None,
+            ));
+        }
+        let card = app.decision(id);
+        let (name, what, place, since) = match app.agent(id) {
+            Some(agent) => {
+                let what = match card {
+                    Some(card) => card.summary.clone(),
+                    None if reading => changes(agent),
+                    None => agent.waiting_for.clone().unwrap_or_default(),
+                };
+                (
+                    App::name(agent),
+                    what,
+                    place_of(agent),
+                    agent.since.map(|at| age(app.now - at)).unwrap_or_default(),
+                )
+            }
+            None => match card {
+                Some(card) => (
+                    card.asked_by.clone().unwrap_or_default(),
+                    card.summary.clone(),
+                    String::new(),
+                    age(app.now - card.created_at),
+                ),
+                None => continue,
+            },
+        };
+        let line = format!("{name:<18.18} {since:<7} {place:<14.14} {}", honest(&what));
+        rows.push((line, theme::TEXT, Some(id.clone())));
+    }
+    let visible = usize::from(inside.height - 2);
+    let at = rows
+        .iter()
+        .position(|row| row.2.is_some() && row.2 == app.selected)
+        .unwrap_or(0);
+    let skip = (at + 1).saturating_sub(visible);
+    let mut hits = Vec::new();
+    for (row, (text, color, id)) in rows.iter().skip(skip).take(visible).enumerate() {
+        let y = inside.y + u16::try_from(row).unwrap_or(0);
+        match id {
+            None => {
+                put(buffer, inside.x + 1, y, width, text, bold(*color));
+            }
+            Some(id) => {
+                let selected = Some(id) == app.selected.as_ref();
+                if selected {
+                    put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
+                }
+                let style = if selected {
+                    bold(theme::LAVENDER)
+                } else {
+                    fg(*color)
+                };
+                put(
+                    buffer,
+                    inside.x + 3,
+                    y,
+                    width.saturating_sub(2),
+                    text,
+                    style,
+                );
+                hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
+            }
+        }
+    }
+    put(
+        buffer,
+        inside.x + 2,
+        inside.bottom() - 1,
+        width,
+        "o open: decide, or read the work   ↵ see the agent",
+        fg(theme::LAVENDER),
+    );
+    app.hits.extend(hits);
+}
+
+fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
+    let inside = boxed(buffer, area, "JOURNAL", frame_of(app));
+    if inside.height < 5 {
+        return;
+    }
+    let width = inside.width.saturating_sub(4);
+    let entries = &app.act.journal;
+    if entries.is_empty() {
+        put(
+            buffer,
+            inside.x + 2,
+            inside.y + 1,
+            width,
+            "Nothing was done yet.",
+            fg(theme::DIM),
+        );
+        return;
+    }
+    // The last three lines say the whole of the selected entry.
+    let visible = usize::from(inside.height - 4);
+    let cursor = app.act.cursor.min(entries.len() - 1);
+    let skip = (cursor + 1).saturating_sub(visible);
+    for (row, entry) in entries.iter().skip(skip).take(visible).enumerate() {
+        let y = inside.y + u16::try_from(row).unwrap_or(0);
+        let selected = skip + row == cursor;
+        let repo = entry.repo.rsplit('/').next().unwrap_or_default();
+        let auto = if entry.automatic { " auto" } else { "" };
+        let line = format!(
+            "{} {:<7} {:<8.8}{auto} {repo:<12.12} {:<18.18} {}",
+            if entry.ok { "✓" } else { "✗" },
+            age(app.now - entry.at),
+            entry.kind,
+            entry.branch,
+            honest(&entry.message).replace('\n', " ")
+        );
+        let style = match (selected, entry.ok) {
+            (true, _) => bold(theme::LAVENDER),
+            (false, true) => fg(theme::TEXT),
+            (false, false) => fg(theme::RED),
+        };
+        if selected {
+            put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
+        }
+        put(buffer, inside.x + 2, y, width, &line, style);
+    }
+    let mut whole = Vec::new();
+    wrapped(
+        &mut whole,
+        &entries[cursor].message,
+        usize::from(width),
+        fg(theme::DIM),
+    );
+    let under = Rect::new(inside.x, inside.bottom() - 3, inside.width, 3);
+    write_from(buffer, under, &whole, 0, 3);
+}
+
+fn worktrees(app: &App, buffer: &mut Buffer, area: Rect) {
+    let inside = boxed(buffer, area, "WORKTREES", frame_of(app));
+    if inside.height < 5 {
+        return;
+    }
+    let width = inside.width.saturating_sub(4);
+    let list = &app.act.worktrees;
+    if list.rows.is_empty() {
+        let said = if app.act.worktrees_read {
+            list.errors
+                .first()
+                .map_or("No repository is known yet.", String::as_str)
+        } else {
+            "reading the worktrees…"
+        };
+        put(
+            buffer,
+            inside.x + 2,
+            inside.y + 1,
+            width,
+            said,
+            fg(theme::DIM),
+        );
+        return;
+    }
+    let mut rows: Vec<(Line, Option<usize>)> = Vec::new();
+    let mut repo = None;
+    for (at, row) in list.rows.iter().enumerate() {
+        if repo != Some(&row.repo) {
+            repo = Some(&row.repo);
+            rows.push(((honest(&row.repo_name), bold(theme::MAUVE)), None));
+        }
+        let mut state = String::new();
+        if row.ahead > 0 {
+            let _ = write!(state, "↑{} ", row.ahead);
+        }
+        if row.dirty {
+            state.push_str("dirty ");
+        }
+        if let Some(number) = row.pull_request {
+            let _ = write!(state, "PR #{number} ");
+        }
+        let (said, color) = match (&row.kept_because, &row.delivered) {
+            (None, Some(proof)) => (format!("can go: {proof}"), theme::GREEN),
+            (Some(why), _) => (why.clone(), theme::DIM),
+            (None, None) => (String::new(), theme::DIM),
+        };
+        let branch = row
+            .branch
+            .clone()
+            .unwrap_or_else(|| "(detached)".to_owned());
+        let selected = at == app.act.cursor;
+        let style = if selected {
+            bold(theme::LAVENDER)
+        } else {
+            fg(color)
+        };
+        let mark = if selected { "▸" } else { " " };
+        rows.push((
+            (
+                format!("{mark} {:<24.24} {state:<12} {}", branch, honest(&said)),
+                style,
+            ),
+            Some(at),
+        ));
+    }
+    let visible = usize::from(inside.height - 3);
+    let cursor = rows
+        .iter()
+        .position(|row| row.1 == Some(app.act.cursor))
+        .unwrap_or(0);
+    let skip = (cursor + 1).saturating_sub(visible);
+    for (y, ((line, style), _)) in rows.iter().skip(skip).take(visible).enumerate() {
+        let y = inside.y + u16::try_from(y).unwrap_or(0);
+        put(buffer, inside.x + 1, y, width + 1, line, *style);
+    }
+    if let Some(row) = app.worktree() {
+        put(
+            buffer,
+            inside.x + 2,
+            inside.bottom() - 2,
+            width,
+            &row.path.display().to_string(),
+            fg(theme::DIM),
+        );
+    }
+    let keys = app
+        .act
+        .busy
+        .unwrap_or("d diff   e editor   c remove (only with proof, the branch stays)");
+    put(
+        buffer,
+        inside.x + 2,
+        inside.bottom() - 1,
+        width,
+        keys,
+        fg(theme::LAVENDER),
+    );
+}
+
+/// The mode, its color and its keys for the status line.
+pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
+    let typing = app.act.form.as_ref().is_some_and(|f| f.typing.is_some());
+    Some(match &app.act.mode {
+        Mode::None => return None,
+        Mode::Request(_) if typing => ("INSERT", theme::YELLOW, "↵ send   esc back"),
+        Mode::Request(_) => match app.request().map(|c| c.kind) {
+            Some(DecisionKind::Question) => ("ANSWER", theme::RED, "esc later   ? help"),
+            _ => ("DECIDE", theme::RED, "esc later   ? help"),
+        },
+        Mode::Reason { .. } | Mode::Fix { .. } => ("INSERT", theme::YELLOW, "↵ send   esc back"),
+        Mode::Work(_) => ("REVIEW", theme::GREEN, "esc back   ? help   q quit"),
+        Mode::Merge { .. } | Mode::Tidy { .. } => ("CONFIRM", theme::YELLOW, "y yes   esc no"),
+        Mode::Editors(_) => ("OPEN", theme::LAVENDER, "esc cancel"),
+    })
+}

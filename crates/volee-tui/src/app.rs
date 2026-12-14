@@ -10,6 +10,7 @@ use ratatui::layout::{Position, Rect};
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
+use crate::act::{Act, Call, Open};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
 
 /// One of the five views.
@@ -20,11 +21,11 @@ pub enum View {
     Tree,
     /// One line per agent, the most urgent first.
     All,
-    /// Stage 3.
+    /// What waits for the person, then what is to read.
     Messages,
-    /// Stage 3.
+    /// What was done, newest first.
     Journal,
-    /// Stage 3.
+    /// The worktrees of the known repositories.
     Worktrees,
 }
 
@@ -212,6 +213,10 @@ pub enum Effect {
     See(String),
     /// Start this agent.
     Launch(Box<launch::Request>),
+    /// Ask the daemon.
+    Call(Call),
+    /// Open an editor or the diff tool.
+    Open(Open),
 }
 
 /// Where a click selects an agent, filled by the last drawing.
@@ -254,6 +259,8 @@ pub struct App {
     pub(crate) outline: bool,
     /// Where clicks select, as last drawn.
     pub(crate) hits: Hits,
+    /// What is being decided, read or tidied.
+    pub(crate) act: Act,
 }
 
 /// How long an ended subagent stays on screen.
@@ -272,9 +279,23 @@ impl App {
     pub fn take(&mut self, snapshot: Snapshot) {
         self.snapshot = snapshot;
         self.connection = Connection::Online;
-        if self.selected_agent().is_none() {
-            self.selected = self.urgent().first().map(|a| a.session_id.clone());
+        let asked = self
+            .selected
+            .as_deref()
+            .is_some_and(|id| self.decision(id).is_some());
+        if self.selected_agent().is_none() && !asked {
+            self.selected = self
+                .urgent()
+                .first()
+                .map(|a| a.session_id.clone())
+                .or_else(|| {
+                    self.snapshot
+                        .decisions
+                        .first()
+                        .map(|d| d.session_id.clone())
+                });
         }
+        self.settle();
     }
 
     /// The daemon went away.
@@ -484,6 +505,7 @@ impl App {
             }
             _ => match self.view {
                 View::All => ids(self.urgent()),
+                View::Messages => self.messages(),
                 View::Tree => crate::tree::rows(self)
                     .iter()
                     .filter_map(|row| row.id.clone())
@@ -651,7 +673,7 @@ impl App {
         Form::new(repos, parents, repo.as_deref())
     }
 
-    fn form_key(&mut self, key: KeyCode) -> Option<Effect> {
+    pub(crate) fn form_key(&mut self, key: KeyCode) -> Option<Effect> {
         let place = self.launches_in();
         let Some(Overlay::New(form)) = &mut self.overlay else {
             return None;
@@ -683,8 +705,18 @@ impl App {
         if key.kind == KeyEventKind::Release {
             return None;
         }
-        if key.modifiers.contains(KeyModifiers::CONTROL) {
-            return (key.code == KeyCode::Char('c')).then_some(Effect::Quit);
+        let effect = self.press(key);
+        self.arm();
+        effect
+    }
+
+    fn press(&mut self, key: KeyEvent) -> Option<Effect> {
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
+        if control && key.code == KeyCode::Char('c') {
+            return Some(Effect::Quit);
+        }
+        if control && (self.filtering || self.overlay.is_some()) {
+            return None;
         }
         if self.filtering {
             match key.code {
@@ -727,6 +759,12 @@ impl App {
             }
             return None;
         }
+        if let Some(effect) = self.act_key(key) {
+            return effect;
+        }
+        if control {
+            return None;
+        }
         match key.code {
             KeyCode::Char('q') => return Some(Effect::Quit),
             KeyCode::Char('?') => self.overlay = Some(Overlay::Help),
@@ -742,9 +780,10 @@ impl App {
             }
             KeyCode::Char(c @ '1'..='5') => {
                 self.view = View::ALL[usize::from(c as u8 - b'1')];
-                if self.zone == Zone::Column {
+                if self.zone == Zone::Column || matches!(c, '3'..='5') {
                     self.zone = Zone::View;
                 }
+                return self.entered();
             }
             KeyCode::Up | KeyCode::Char('k') => self.arrow(KeyCode::Up),
             KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),
@@ -784,5 +823,6 @@ impl App {
             MouseEventKind::ScrollDown => self.step(1),
             _ => {}
         }
+        self.arm();
     }
 }

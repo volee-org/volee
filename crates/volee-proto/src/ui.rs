@@ -243,8 +243,13 @@ pub struct DecisionCard {
     pub questions: Value,
     /// When the request arrived, in milliseconds since the Unix epoch.
     pub created_at: i64,
-    /// When the hold ends and the terminal takes over.
+    /// When the hold ends and the terminal takes over; 0 for a question
+    /// that waits as long as it takes.
     pub expires_at: i64,
+    /// Who asked through volee's `ask_human`, when the request is not a hook
+    /// of a Claude Code session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_by: Option<String>,
 }
 
 #[cfg(test)]

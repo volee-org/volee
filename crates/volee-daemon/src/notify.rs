@@ -132,6 +132,7 @@ mod tests {
 
     fn card(id: &str, summary: &str) -> DecisionCard {
         DecisionCard {
+            asked_by: None,
             id: id.to_owned(),
             kind: DecisionKind::Permission,
             session_id: "s".to_owned(),
