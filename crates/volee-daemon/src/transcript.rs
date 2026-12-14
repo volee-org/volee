@@ -31,7 +31,7 @@
 )]
 
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -187,6 +187,112 @@ pub(crate) fn locate(projects: &Path, cwd: &Path, session: &str) -> Option<PathB
         .filter_map(Result::ok)
         .map(|entry| entry.path().join(&file))
         .find(|path| path.is_file())
+}
+
+/// The model and the used context of a session, from its last reply.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Meta {
+    /// The model's short name, such as `Opus 5.5`.
+    pub(crate) model: String,
+    /// The share of the context window the last reply used, 0 to 100.
+    pub(crate) context_percent: u8,
+}
+
+/// How much of the end of a transcript is read for [`meta`]: a reply is a
+/// few kilobytes, a tool result can be much larger.
+const META_TAILS: [u64; 2] = [128 * 1024, 4 * 1024 * 1024];
+
+/// The model and context of the session at `path`, when its last replies can
+/// be read.
+pub(crate) fn meta(path: &Path) -> Option<Meta> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let size = file.metadata().ok()?.len();
+    for tail in META_TAILS {
+        file.seek(SeekFrom::Start(size.saturating_sub(tail))).ok()?;
+        let mut bytes = Vec::new();
+        (&mut file).take(tail).read_to_end(&mut bytes).ok()?;
+        if let Some(meta) = meta_of(&bytes) {
+            return Some(meta);
+        }
+        if tail >= size {
+            break;
+        }
+    }
+    None
+}
+
+/// The last reply of the main thread that says its usage. A tail may start in
+/// the middle of a line, which then does not parse.
+fn meta_of(tail: &[u8]) -> Option<Meta> {
+    tail.split(|byte| *byte == b'\n').rev().find_map(|line| {
+        let value: Value = serde_json::from_slice(line).ok()?;
+        if value.get("type").and_then(Value::as_str) != Some("assistant")
+            || value.get("isSidechain").and_then(Value::as_bool) == Some(true)
+        {
+            return None;
+        }
+        let message = value.get("message")?;
+        // `<synthetic>` is not a reply of a model.
+        let model = message.get("model").and_then(Value::as_str)?;
+        if model.starts_with('<') {
+            return None;
+        }
+        let usage = message.get("usage")?;
+        let tokens: u64 = [
+            "input_tokens",
+            "cache_read_input_tokens",
+            "cache_creation_input_tokens",
+        ]
+        .iter()
+        .filter_map(|key| usage.get(*key).and_then(Value::as_u64))
+        .sum();
+        (tokens > 0).then(|| Meta {
+            model: model_label(model),
+            context_percent: context_percent(tokens, model),
+        })
+    })
+}
+
+/// `claude-opus-5-5` is `Opus 5.5`; an id of another shape is shown without
+/// its `claude-` prefix.
+pub(crate) fn model_label(id: &str) -> String {
+    let bare = id.strip_prefix("claude-").unwrap_or(id);
+    let bare = bare.strip_suffix("[1m]").unwrap_or(bare);
+    let mut parts = bare.split('-');
+    let name = parts.next().unwrap_or_default();
+    // A date (`20250805`) is not a version number.
+    let numbers: Vec<&str> = parts
+        .take_while(|part| part.len() <= 2 && part.chars().all(|c| c.is_ascii_digit()))
+        .collect();
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) if !numbers.is_empty() => format!(
+            "{}{} {}",
+            first.to_ascii_uppercase(),
+            chars.as_str(),
+            numbers.join(".")
+        ),
+        _ => bare.to_owned(),
+    }
+}
+
+/// An estimate: the window is not written in the transcript. 1 M from the
+/// fifth family of models on, and whenever more than 200 k are already in
+/// use; 200 k before.
+fn context_percent(tokens: u64, model: &str) -> u8 {
+    const SHORT: u64 = 200_000;
+    const LONG: u64 = 1_000_000;
+    let major = model
+        .strip_prefix("claude-")
+        .and_then(|rest| rest.split('-').nth(1))
+        .and_then(|n| n.parse::<u32>().ok())
+        .unwrap_or(0);
+    let window = if model.contains("[1m]") || tokens > SHORT || major >= 5 {
+        LONG
+    } else {
+        SHORT
+    };
+    u8::try_from(((tokens * 100 + window / 2) / window).min(100)).unwrap_or(100)
 }
 
 /// Reads the transcript at `path`. `since` is the moment the branch left its
@@ -866,6 +972,35 @@ mod tests {
     use super::*;
 
     const REAL: &str = include_str!("../tests/fixtures/haiku-two-tasks.jsonl");
+
+    #[test]
+    fn the_model_and_context_come_from_the_last_main_reply() {
+        let reply = |model: &str, tokens: u64, side: bool| {
+            format!(
+                r#"{{"type":"assistant","isSidechain":{side},"message":{{"model":"{model}","usage":{{"input_tokens":{tokens},"cache_read_input_tokens":0}}}}}}"#
+            )
+        };
+        let tail = [
+            "cut in the middle of a li".to_owned(),
+            reply("claude-haiku-4-5-20251001", 50_000, false),
+            reply("claude-opus-5-5", 1, true),
+            reply("<synthetic>", 9, false),
+            r#"{"type":"user"}"#.to_owned(),
+        ]
+        .join("\n");
+        assert_eq!(
+            meta_of(tail.as_bytes()),
+            Some(Meta {
+                model: "Haiku 4.5".into(),
+                context_percent: 25
+            })
+        );
+        assert_eq!(model_label("claude-opus-5-5"), "Opus 5.5");
+        assert_eq!(model_label("claude-opus-4-1-20250805"), "Opus 4.1");
+        assert_eq!(model_label("gpt-x"), "gpt-x");
+        assert_eq!(context_percent(310_000, "claude-opus-5-5"), 31);
+        assert_eq!(context_percent(250_000, "claude-sonnet-4-5"), 25);
+    }
 
     #[test]
     fn project_directory_names_follow_claude_code() {

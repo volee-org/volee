@@ -24,6 +24,7 @@ use volee_proto::methods::{
     ViewAgents, ViewParams, WaitParams, WaitReply,
 };
 use volee_proto::rpc::{self, RpcError};
+use volee_proto::ui::AgentPanes;
 
 use crate::control;
 use crate::error::DaemonError;
@@ -76,6 +77,7 @@ pub(crate) async fn dispatch(
         CloseMission::NAME => {
             respond(missions::close(shared, parse::<CloseMission>(params)?).await)
         }
+        AgentPanes::NAME => respond(crate::ui::panes(shared, parse::<AgentPanes>(params)?).await),
         other => Err(RpcError::new(
             rpc::METHOD_NOT_FOUND,
             format!("unknown method `{other}`"),

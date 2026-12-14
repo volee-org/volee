@@ -8,6 +8,7 @@
 //! not volee's; running the command again replaces volee's entries, so it is
 //! safe to repeat, and `--remove` takes them out.
 
+use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
@@ -392,12 +393,26 @@ fn is_volee_hook(hook: &Value) -> bool {
 fn hook_for(event: &str, port: u16, holds: Holds, token: &str) -> Value {
     let url = format!("http://127.0.0.1:{port}/hooks/{event}");
     if event == "SessionStart" {
+        // Where this session's terminal is, for `see` (read by the shell the
+        // hook runs in; curl leaves out a header whose value is empty).
+        let pane =
+            volee_proto::ui::PANE_VARIABLES
+                .iter()
+                .fold(String::new(), |mut headers, variable| {
+                    // Writing to a `String` cannot fail.
+                    let _ = write!(
+                        headers,
+                        "--header \"{}: ${{{variable}:-}}\" ",
+                        volee_proto::ui::pane_header(variable)
+                    );
+                    headers
+                });
         return json!({
             "type": "command",
             "command": format!(
                 "curl --silent --show-error --max-time {HOOK_TIMEOUT} --output /dev/null \
                  --request POST --header 'Content-Type: application/json' \
-                 --header 'Authorization: Bearer {token}' --data-binary @- {url} \
+                 --header 'Authorization: Bearer {token}' {pane}--data-binary @- {url} \
                  2>/dev/null || true"
             ),
             "timeout": HOOK_TIMEOUT + 2,

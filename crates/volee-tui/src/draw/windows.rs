@@ -1,0 +1,258 @@
+//! The windows over the screen: help, the card of an agent, the rail on a
+//! narrow screen, where an agent is, and the first run.
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+
+use super::{Frame, boxed, changes, panel, percent, place_of, put, rail, role, since};
+use crate::app::{App, Overlay};
+use crate::theme::{self, bold, fg};
+
+/// A centred window, cleared, `width` by `height` at most.
+fn window(buffer: &mut Buffer, area: Rect, width: u16, height: u16, title: &str) -> Rect {
+    let width = width.min(area.width.saturating_sub(2));
+    let height = height.min(area.height.saturating_sub(2));
+    let at = Rect::new(
+        area.x + (area.width - width) / 2,
+        area.y + (area.height - height) / 2,
+        width,
+        height,
+    );
+    for y in at.y..at.bottom() {
+        for x in at.x..at.right() {
+            buffer[(x, y)].reset();
+        }
+    }
+    boxed(buffer, at, title, Frame::Focused)
+}
+
+/// `text` cut into lines of `width` columns, at spaces where possible.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split(' ') {
+            let mut word = word.to_owned();
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+                lines.push(std::mem::take(&mut line));
+            }
+            while word.chars().count() > width && width > 0 {
+                let head: String = word.chars().take(width).collect();
+                word = word.chars().skip(width).collect();
+                lines.push(head);
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(&word);
+        }
+        lines.push(line);
+    }
+    lines
+}
+
+fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, ratatui::style::Style)]) {
+    for (index, (line, style)) in lines.iter().enumerate() {
+        let y = inside.y + u16::try_from(index).unwrap_or(u16::MAX - inside.y);
+        if y >= inside.bottom() {
+            return;
+        }
+        put(
+            buffer,
+            inside.x + 2,
+            y,
+            inside.width.saturating_sub(4),
+            line,
+            *style,
+        );
+    }
+}
+
+pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    match app.overlay.clone() {
+        Some(Overlay::Help) => help(buffer, area),
+        Some(Overlay::Card) => card(app, buffer, area),
+        Some(Overlay::Rail) => {
+            let width = 34.min(area.width);
+            let at = Rect::new(area.x, area.y + 3, width, area.height.saturating_sub(4));
+            for y in at.y..at.bottom() {
+                for x in at.x..at.right() {
+                    buffer[(x, y)].reset();
+                }
+            }
+            rail(app, buffer, at);
+        }
+        Some(Overlay::Told(report)) => {
+            let width: u16 = 90;
+            let text = usize::from(width.min(area.width.saturating_sub(2)).saturating_sub(6));
+            let mut lines = vec![(String::new(), fg(theme::TEXT))];
+            for line in &report.lines {
+                lines.extend(wrap(line, text).into_iter().map(|l| (l, fg(theme::TEXT))));
+            }
+            lines.push((String::new(), fg(theme::TEXT)));
+            lines.push(("esc close".to_owned(), fg(theme::DIM)));
+            let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
+            let inside = window(buffer, area, width, height, &report.title);
+            write(buffer, inside, &lines);
+        }
+        None => {}
+    }
+}
+
+fn help(buffer: &mut Buffer, area: Rect) {
+    let head = bold(theme::MAUVE);
+    let text = fg(theme::TEXT);
+    let lines: Vec<(String, ratatui::style::Style)> = [
+        ("", text),
+        ("EVERYWHERE", head),
+        ("  ↑↓←→ hjkl   move (in the Tree, along the links)", text),
+        ("  g G          first, last", text),
+        ("  ↵            see: go to the agent's real terminal", text),
+        (
+            "  o            open: everything volee knows of the agent",
+            text,
+        ),
+        (
+            "  1-5          Tree, All, Messages, Journal, Worktrees",
+            text,
+        ),
+        ("  tab esc      next zone, back to the rail", text),
+        ("  .            show or hide what ended", text),
+        ("  /            filter by name, repository, branch", text),
+        ("  q  ctrl+c    quit (the daemon keeps running)", text),
+        ("", text),
+        ("RAIL", head),
+        ("  ← →          fold, unfold the section", text),
+        ("", text),
+        (
+            "Permissions and questions are answered in the agent's terminal",
+            fg(theme::DIM),
+        ),
+        (
+            "or on the web page. The bar at the bottom shows the keys that",
+            fg(theme::DIM),
+        ),
+        (
+            "work right now.                                  esc closes",
+            fg(theme::DIM),
+        ),
+    ]
+    .into_iter()
+    .map(|(line, style)| (line.to_owned(), style))
+    .collect();
+    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
+    let inside = window(buffer, area, 70, height, "keys");
+    write(buffer, inside, &lines);
+}
+
+fn card(app: &App, buffer: &mut Buffer, area: Rect) {
+    let Some(agent) = app.selected_agent() else {
+        return;
+    };
+    let width = area.width.saturating_sub(10).min(110);
+    let text = usize::from(width.saturating_sub(6));
+    let status = app.status(agent);
+    let fields = [
+        ("role", role(agent).to_owned()),
+        (
+            "state",
+            format!(
+                "{} {} {}",
+                status.glyph(),
+                status.words(),
+                since(app, agent)
+            ),
+        ),
+        ("mission", agent.mission.clone().unwrap_or_default()),
+        ("repo", place_of(agent)),
+        ("branch", agent.branch.clone().unwrap_or_default()),
+        ("base", agent.base.clone().unwrap_or_default()),
+        ("changes", changes(agent)),
+        (
+            "model",
+            agent.model.clone().unwrap_or_else(|| "?".to_owned()),
+        ),
+        ("ctx", percent(agent)),
+        ("directory", agent.cwd.display().to_string()),
+        (
+            "process",
+            agent.pid.map(|p| p.to_string()).unwrap_or_default(),
+        ),
+        ("session", agent.session_id.clone()),
+    ];
+    let mut lines = vec![(String::new(), fg(theme::TEXT))];
+    for (key, value) in fields {
+        if !value.is_empty() {
+            for (index, part) in wrap(&value, text.saturating_sub(11))
+                .into_iter()
+                .enumerate()
+            {
+                let key = if index == 0 { key } else { "" };
+                lines.push((format!("{key:<10} {part}"), fg(theme::TEXT)));
+            }
+        }
+    }
+    lines.push((String::new(), fg(theme::TEXT)));
+    for (line, color) in panel::about(app, agent) {
+        lines.extend(wrap(&line, text).into_iter().map(|l| (l, fg(color))));
+    }
+    if let Some(objective) = &agent.objective {
+        lines.push((String::new(), fg(theme::TEXT)));
+        lines.extend(
+            wrap(objective, text)
+                .into_iter()
+                .map(|l| (l, fg(theme::DIM))),
+        );
+    }
+    if !agent.subagents.is_empty() {
+        lines.push((String::new(), fg(theme::TEXT)));
+        lines.push(("SUBAGENTS".to_owned(), bold(theme::MAUVE)));
+        for subagent in agent.subagents.iter().rev() {
+            let state = if subagent.ended_at.is_some() {
+                "✓"
+            } else {
+                "●"
+            };
+            let task = subagent.task.clone().unwrap_or_default();
+            lines.push((
+                format!("◇ {state} {} {task}", subagent.kind),
+                fg(theme::TEXT),
+            ));
+        }
+    }
+    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
+    let inside = window(buffer, area, width, height, &App::name(agent));
+    write(buffer, inside, &lines);
+}
+
+pub(super) fn first_run(app: &App, buffer: &mut Buffer, body: Rect) {
+    let listing = app.snapshot.error.is_none() && app.snapshot.updated_at.is_none();
+    let (title, lines) = if listing {
+        (
+            "starting",
+            vec!["The daemon is reading Claude Code's sessions…".to_owned()],
+        )
+    } else {
+        (
+            "no agent yet",
+            vec![
+                "The daemon runs. No Claude Code session is open on this machine.".to_owned(),
+                String::new(),
+                "To get requests here, a repository needs volee's hooks:".to_owned(),
+                format!("  {} doctor --project <repository>", app.command),
+                String::new(),
+                "Without hooks, agents are listed but their permissions, questions".to_owned(),
+                "and subagents stay in their terminal.".to_owned(),
+                String::new(),
+                "? keys    q quit".to_owned(),
+            ],
+        )
+    };
+    let lines: Vec<_> = std::iter::once(String::new())
+        .chain(lines)
+        .map(|line| (line, fg(theme::TEXT)))
+        .collect();
+    let height = u16::try_from(lines.len() + 3).unwrap_or(u16::MAX);
+    let inside = window(buffer, body, 80, height, title);
+    write(buffer, inside, &lines);
+}

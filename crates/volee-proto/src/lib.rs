@@ -12,6 +12,7 @@
 //!   server.
 //! - [`replica`]: the daemon's events as a gap-free feed, and a registry
 //!   kept up to date from it.
+//! - [`ui`]: the snapshot an interface draws, and where an agent runs.
 //! - [`blocking`]: a minimal synchronous client for hook commands, which must
 //!   start and answer in milliseconds.
 
@@ -21,6 +22,7 @@ pub mod methods;
 pub mod paths;
 pub mod replica;
 pub mod rpc;
+pub mod ui;
 
 /// The protocol version. A client and a daemon with different versions
 /// refuse to talk to each other with a clear message.

@@ -70,7 +70,7 @@ impl Web {
             tracing::warn!("this volee was built without the web interface (see ui/)");
         }
         let terminal = std::env::var_os("HOME").and_then(|home| {
-            terminal::Rex::detect(std::path::Path::new(&home), &|name| {
+            volee_mux::rex::Rex::detect(std::path::Path::new(&home), &|name| {
                 std::env::var(name).ok()
             })
         });

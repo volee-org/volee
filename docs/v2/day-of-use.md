@@ -88,7 +88,7 @@ rm -rf ~/.local/volee-v2                                    # binary, wrapper, v
 That is all: v2 never used 0.18's files, and it launches nothing, so no worktree or
 branch is left behind.
 
-## The 0.18 database is already at schema 6: Jeff decides
+## The 0.18 database was found at schema 6: repaired on 2026-11-23
 
 On 2026-11-23 the real `~/.local/state/volee/volee.db` was found at **schema version 6,
 with v2's tables in it** (all empty: `hook_events`, `journal`, `reviews`,
@@ -101,21 +101,12 @@ directory once, with nothing written to it: a command or a test run without
 `VOLEE_STATE_DIR`, not a daemon (no hook event was stored, and `logs/daemon.log` is
 0.18's, last written 2026-11-21).
 
-Consequence: **volee 0.18 cannot open that file**, so its daemon will not start, and
-there is no `volee.sock` in the directory now. Nothing was changed there by this work
-(besides the harmless `-shm`/`-wal` that one read-only look created).
+While it was at version 6, volee 0.18 could not open the file, so its daemon would
+not start.
 
-**Proposed repair, not done: Jeff decides.** Checked on a copy: setting the schema
-version back to 1 makes 0.18 open the database again (`volee daemon status` lists
-its agents and its events, `volee ls` lists the agents); the extra tables stay,
-empty and ignored.
-
-```sh
-# 0.18's daemon must not be running (it is not, there is no socket)
-cp ~/.local/state/volee/volee.db ~/.local/state/volee/volee.db.before-v2-schema
-sqlite3 ~/.local/state/volee/volee.db "PRAGMA user_version=1;"
-~/.local/bin/volee daemon status          # or `volee ls`: starts the 0.18 daemon again
-```
-
-A restore from `volee.db.before-0.16.0` would be worse: it is older than the 0.18 events.
-After that, v2 refuses this file (schema 1) and `volee doctor` says so; use `volee2`.
+**Repaired on 2026-11-23**, with Jeff's agreement: the schema version was set back
+to 1, after a copy of the file was kept at
+`~/.local/state/volee/volee.db.before-v2-repair`. The extra tables stay, empty and
+ignored by 0.18. A restore from `volee.db.before-0.16.0` would have been worse: it
+is older than the 0.18 events. v2 refuses this file (schema 1) and `volee doctor`
+says so; use `volee2`.

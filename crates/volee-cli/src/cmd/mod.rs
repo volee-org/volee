@@ -15,4 +15,5 @@ pub(crate) mod mission;
 pub(crate) mod msg;
 pub(crate) mod summary;
 pub(crate) mod tidy;
+pub(crate) mod tui;
 pub(crate) mod ui;

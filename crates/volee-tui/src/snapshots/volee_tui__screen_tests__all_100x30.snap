@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ────────────── │ ┃    NAME              STATE        SINCE   REPOSITORY      CTX   CHANGES
+│   ◆ lead-shop        ◉ │ ┃                                                                       ┃
+│                        │ ┃▸ ◉ api-orders        permission   12 min  shop-api        38%   +212 …┃
+│ ▾ MISSIONS ─────────── │ ┃  ✓ docs-api          finished     26 min  shop-docs       38%   +40 −…┃
+│   ◆ auth-refactor    ● │ ┃  ● web-checkout      working      3 min   shop-web        22%   +96 −…┃
+│   ◆ checkout-v2      ◉ │ ┃  ● auth-refactor     working      7 min   shop-api        38%         ┃
+│                        │ ┃  ● nightly-deps      working      1 h     shop            38%         ┃
+│ ▾ ON THEIR OWN ─────── │ ┃  ◉ checkout-v2       1 waits      12 min  shop            38%         ┃
+│   ○ try-ratatui      ○ │ ┃  ◉ lead-shop         1 waits      41 min  shop            38%         ┃
+│                        │ ┃  ○ try-ratatui       idle         52 min  sandbox         ?           ┃
+│ ▾ BACKGROUND ───────── │ ┃                                                                       ┃
+│   ● nightly-deps     ● │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ Answer in its terminal (↵ see) or on the web page.                                               │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ ↵ See its terminal    o Open its card    / Filter                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL   api-orders                        . 2 hidden   ↵ see   o open   / filter   ? help   q quit

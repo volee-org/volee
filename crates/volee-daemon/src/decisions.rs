@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{oneshot, watch};
 
@@ -46,41 +46,7 @@ impl Default for HoldSettings {
     }
 }
 
-/// What a held request asks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum DecisionKind {
-    /// A tool wants permission.
-    Permission,
-    /// The agent asks the person to choose or write.
-    Question,
-}
-
-/// A permission rule Claude Code suggests ("always allow ...").
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct Suggestion {
-    pub(crate) index: usize,
-    pub(crate) label: String,
-}
-
-/// A held request as the interface shows it.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub(crate) struct DecisionCard {
-    pub(crate) id: String,
-    pub(crate) kind: DecisionKind,
-    pub(crate) session_id: String,
-    pub(crate) tool_name: String,
-    /// One line that says what is asked (the command, the file).
-    pub(crate) summary: String,
-    pub(crate) tool_input: Value,
-    pub(crate) suggestions: Vec<Suggestion>,
-    /// For a question, the questions as the agent wrote them.
-    pub(crate) questions: Value,
-    /// When the request arrived, in milliseconds since the Unix epoch.
-    pub(crate) created_at: i64,
-    /// When the hold ends and the terminal takes over.
-    pub(crate) expires_at: i64,
-}
+pub(crate) use volee_proto::ui::{DecisionCard, DecisionKind, Suggestion};
 
 /// What a hook handler asks to hold.
 #[derive(Clone, Debug)]

@@ -1,0 +1,709 @@
+//! The state of the interface and what a key or a click does to it. No IO:
+//! what has to happen outside is returned as an [`Effect`].
+
+use std::collections::BTreeSet;
+
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::{Position, Rect};
+use volee_core::state::{AgentState, InputRequest};
+use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
+
+/// One of the five views.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum View {
+    /// Lead, missions, workers, subagents.
+    #[default]
+    Tree,
+    /// One line per agent, the most urgent first.
+    All,
+    /// Stage 3.
+    Messages,
+    /// Stage 3.
+    Journal,
+    /// Stage 3.
+    Worktrees,
+}
+
+impl View {
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Tree,
+        Self::All,
+        Self::Messages,
+        Self::Journal,
+        Self::Worktrees,
+    ];
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Tree => "Tree",
+            Self::All => "All",
+            Self::Messages => "Messages",
+            Self::Journal => "Journal",
+            Self::Worktrees => "Worktrees",
+        }
+    }
+}
+
+/// The part of the screen the arrows move in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Zone {
+    /// The list on the left.
+    Rail,
+    /// The view itself.
+    #[default]
+    View,
+    /// The column of what waits, beside the Tree on a wide screen.
+    Column,
+}
+
+/// A section of the rail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Section {
+    /// Leads.
+    Leads,
+    /// Mission coordinators.
+    Missions,
+    /// Sessions in a terminal that nobody launched.
+    Own,
+    /// Sessions in Claude Code's background that nobody launched.
+    Background,
+}
+
+impl Section {
+    pub(crate) const ALL: [Self; 4] = [Self::Leads, Self::Missions, Self::Own, Self::Background];
+
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Self::Leads => "LEADS",
+            Self::Missions => "MISSIONS",
+            Self::Own => "ON THEIR OWN",
+            Self::Background => "BACKGROUND",
+        }
+    }
+
+    pub(crate) fn of(agent: &UiAgent) -> Option<Self> {
+        match agent.place {
+            Place::Lead => Some(Self::Leads),
+            Place::Mission => Some(Self::Missions),
+            Place::Worker => None,
+            Place::Own if agent.background => Some(Self::Background),
+            Place::Own => Some(Self::Own),
+        }
+    }
+}
+
+/// What an agent is doing, as the interface says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// A tool waits for permission.
+    Permission,
+    /// It asked a question.
+    Question,
+    /// Something else in its terminal waits for the person.
+    Waiting,
+    /// It stopped and left commits to read.
+    Finished,
+    /// Running a turn.
+    Working,
+    /// Idle itself, while this many agents under it wait.
+    Waits(usize),
+    /// Alive, nothing to do.
+    Idle,
+    /// Ended with an error.
+    Failed,
+    /// Its process ended.
+    Gone,
+}
+
+impl Status {
+    /// Whether it needs the person now.
+    pub(crate) fn waits_for_you(self) -> bool {
+        matches!(self, Self::Permission | Self::Question | Self::Waiting)
+    }
+
+    pub(crate) fn words(self) -> String {
+        match self {
+            Self::Permission => "permission".to_owned(),
+            Self::Question => "question".to_owned(),
+            Self::Waiting => "waits for you".to_owned(),
+            Self::Finished => "finished".to_owned(),
+            Self::Working => "working".to_owned(),
+            Self::Waits(1) => "1 waits".to_owned(),
+            Self::Waits(n) => format!("{n} wait"),
+            Self::Idle => "idle".to_owned(),
+            Self::Failed => "failed".to_owned(),
+            Self::Gone => "gone".to_owned(),
+        }
+    }
+
+    pub(crate) fn glyph(self) -> &'static str {
+        match self {
+            Self::Permission | Self::Question | Self::Waiting | Self::Waits(_) => "◉",
+            Self::Finished => "✓",
+            Self::Working => "●",
+            Self::Idle => "○",
+            Self::Failed => "✗",
+            Self::Gone => "◌",
+        }
+    }
+
+    /// The order of "most urgent first".
+    fn rank(self) -> u8 {
+        match self {
+            Self::Permission => 0,
+            Self::Question => 1,
+            Self::Waiting => 2,
+            Self::Failed => 3,
+            Self::Finished => 4,
+            Self::Working => 5,
+            Self::Waits(_) => 6,
+            Self::Idle => 7,
+            Self::Gone => 8,
+        }
+    }
+}
+
+/// Whether the daemon answers.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Connection {
+    /// No snapshot yet.
+    #[default]
+    Connecting,
+    /// Snapshots arrive.
+    Online,
+    /// The connection was lost at this time; the last picture stays.
+    Offline(i64),
+}
+
+/// A small window over the screen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Overlay {
+    /// The keys.
+    Help,
+    /// Everything volee knows of the selection.
+    Card,
+    /// The rail, on a screen too narrow to keep it.
+    Rail,
+    /// Where the agent is.
+    Told(Report),
+}
+
+/// What `see` found, to tell the person.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Report {
+    /// The window's title.
+    pub title: String,
+    /// Its lines.
+    pub lines: Vec<String>,
+}
+
+/// What happens outside the state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Effect {
+    /// Leave.
+    Quit,
+    /// Go to this session's terminal.
+    See(String),
+}
+
+/// Where a click selects an agent, filled by the last drawing.
+pub(crate) type Hits = Vec<(Rect, String)>;
+
+/// The whole state of the interface.
+#[derive(Clone, Debug, Default)]
+pub struct App {
+    /// The last snapshot.
+    pub snapshot: Snapshot,
+    /// Whether the daemon answers.
+    pub connection: Connection,
+    /// The view on screen.
+    pub view: View,
+    /// Where the arrows move.
+    pub zone: Zone,
+    /// The selected session. It never moves by itself.
+    pub selected: Option<String>,
+    /// Whether ended sessions and old subagents are shown.
+    pub show_hidden: bool,
+    /// The filter typed after `/`.
+    pub filter: String,
+    /// Whether keys go to the filter.
+    pub filtering: bool,
+    /// Sections of the rail that are folded.
+    pub folded: BTreeSet<Section>,
+    /// The window over the screen.
+    pub overlay: Option<Overlay>,
+    /// The multiplexer volee runs in, for the top bar.
+    pub inside: Option<&'static str>,
+    /// How this program is called, for the commands it suggests.
+    pub command: String,
+    /// The time, in milliseconds since the Unix epoch.
+    pub now: i64,
+    /// The width of the last drawing.
+    pub(crate) width: u16,
+    /// Whether the last drawing showed the Tree as an outline.
+    pub(crate) outline: bool,
+    /// Where clicks select, as last drawn.
+    pub(crate) hits: Hits,
+}
+
+/// How long an ended subagent stays on screen.
+pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
+
+impl App {
+    /// A new interface, called `command` by the person.
+    pub fn new(command: &str) -> Self {
+        Self {
+            command: command.to_owned(),
+            ..Self::default()
+        }
+    }
+
+    /// Takes a new snapshot; the first one selects what is most urgent.
+    pub fn take(&mut self, snapshot: Snapshot) {
+        self.snapshot = snapshot;
+        self.connection = Connection::Online;
+        if self.selected_agent().is_none() {
+            self.selected = self.urgent().first().map(|a| a.session_id.clone());
+        }
+    }
+
+    /// The daemon went away.
+    pub fn lost(&mut self) {
+        if self.connection == Connection::Online {
+            self.connection = Connection::Offline(self.now);
+        }
+    }
+
+    pub(crate) fn agent(&self, session: &str) -> Option<&UiAgent> {
+        self.snapshot
+            .agents
+            .iter()
+            .find(|a| a.session_id == session)
+    }
+
+    pub(crate) fn selected_agent(&self) -> Option<&UiAgent> {
+        self.agent(self.selected.as_deref()?)
+    }
+
+    pub(crate) fn decision(&self, session: &str) -> Option<&DecisionCard> {
+        self.snapshot
+            .decisions
+            .iter()
+            .find(|d| d.session_id == session)
+    }
+
+    fn own_status(&self, agent: &UiAgent) -> Status {
+        if let Some(held) = self.decision(&agent.session_id) {
+            return match held.kind {
+                DecisionKind::Permission => Status::Permission,
+                DecisionKind::Question => Status::Question,
+            };
+        }
+        if !agent.alive {
+            return Status::Gone;
+        }
+        match &agent.state {
+            Some(AgentState::NeedsInput { request }) => match request {
+                InputRequest::Permission { .. } => Status::Permission,
+                InputRequest::Question => Status::Question,
+                InputRequest::Dialog | InputRequest::Other { .. } => Status::Waiting,
+            },
+            Some(AgentState::Working | AgentState::Launching) => Status::Working,
+            Some(AgentState::Failed) => Status::Failed,
+            Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
+            _ if agent.finished => Status::Finished,
+            _ => Status::Idle,
+        }
+    }
+
+    /// The agents under `session`, at any depth.
+    pub(crate) fn under(&self, session: &str) -> Vec<&UiAgent> {
+        let mut found: Vec<&UiAgent> = Vec::new();
+        let mut parents = vec![session.to_owned()];
+        while let Some(parent) = parents.pop() {
+            for agent in &self.snapshot.agents {
+                if agent.parent.as_deref() == Some(&parent)
+                    && !found.iter().any(|f| f.session_id == agent.session_id)
+                {
+                    parents.push(agent.session_id.clone());
+                    found.push(agent);
+                }
+            }
+        }
+        found
+    }
+
+    pub(crate) fn status(&self, agent: &UiAgent) -> Status {
+        let own = self.own_status(agent);
+        if matches!(own, Status::Idle | Status::Finished) {
+            let waiting = self
+                .under(&agent.session_id)
+                .iter()
+                .filter(|a| self.own_status(a).waits_for_you())
+                .count();
+            if waiting > 0 {
+                return Status::Waits(waiting);
+            }
+        }
+        own
+    }
+
+    /// Whether the agent or one under it needs the person, for the rail.
+    pub(crate) fn calls(&self, agent: &UiAgent) -> bool {
+        self.status(agent).waits_for_you()
+            || self
+                .under(&agent.session_id)
+                .iter()
+                .any(|a| self.own_status(a).waits_for_you())
+    }
+
+    pub(crate) fn name(agent: &UiAgent) -> String {
+        agent
+            .name
+            .clone()
+            .unwrap_or_else(|| agent.session_id.chars().take(8).collect())
+    }
+
+    fn matches(&self, agent: &UiAgent) -> bool {
+        let wanted = self.filter.to_lowercase();
+        wanted.is_empty()
+            || [
+                Some(Self::name(agent)),
+                agent.repo.clone(),
+                agent.branch.clone(),
+            ]
+            .into_iter()
+            .flatten()
+            .any(|text| text.to_lowercase().contains(&wanted))
+    }
+
+    /// Whether the agent is listed now.
+    pub(crate) fn shown(&self, agent: &UiAgent) -> bool {
+        (self.show_hidden || self.own_status(agent) != Status::Gone) && self.matches(agent)
+    }
+
+    /// How many agents and subagents `.` would add.
+    pub(crate) fn hidden(&self) -> usize {
+        if self.show_hidden {
+            return 0;
+        }
+        self.snapshot
+            .agents
+            .iter()
+            .map(|agent| {
+                usize::from(self.own_status(agent) == Status::Gone) + agent.subagents.len()
+                    - crate::tree::subagents(self, agent).len()
+            })
+            .sum()
+    }
+
+    /// The listed agents, the most urgent first, then the one that has been
+    /// so the longest among those that wait, else the newest change.
+    pub(crate) fn urgent(&self) -> Vec<&UiAgent> {
+        let mut agents: Vec<&UiAgent> = self
+            .snapshot
+            .agents
+            .iter()
+            .filter(|a| self.shown(a))
+            .collect();
+        agents.sort_by_key(|agent| {
+            let status = self.status(agent);
+            let since = agent.since.unwrap_or(0);
+            let order = if status.waits_for_you() {
+                since
+            } else {
+                -since
+            };
+            (
+                status.rank(),
+                order,
+                Self::name(agent),
+                agent.session_id.clone(),
+            )
+        });
+        agents
+    }
+
+    /// The listed agents of a section of the rail, by name.
+    pub(crate) fn section(&self, section: Section) -> Vec<&UiAgent> {
+        let mut agents: Vec<&UiAgent> = self
+            .snapshot
+            .agents
+            .iter()
+            .filter(|a| Section::of(a) == Some(section) && self.shown(a))
+            .collect();
+        agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
+        agents
+    }
+
+    /// What the column beside the Tree lists: what waits for you, then what
+    /// is finished and unread.
+    pub(crate) fn column(&self) -> (Vec<&UiAgent>, Vec<&UiAgent>) {
+        let urgent = self.urgent();
+        (
+            urgent
+                .iter()
+                .copied()
+                .filter(|a| self.status(a).waits_for_you())
+                .collect(),
+            urgent
+                .iter()
+                .copied()
+                .filter(|a| self.own_status(a) == Status::Finished)
+                .collect(),
+        )
+    }
+
+    fn rail_ids(&self) -> Vec<String> {
+        Section::ALL
+            .iter()
+            .filter(|s| !self.folded.contains(s))
+            .flat_map(|s| self.section(*s))
+            .map(|a| a.session_id.clone())
+            .collect()
+    }
+
+    /// The ids the arrows walk in the zone that has them.
+    fn walked(&self) -> Vec<String> {
+        let ids = |agents: Vec<&UiAgent>| agents.iter().map(|a| a.session_id.clone()).collect();
+        match (&self.overlay, self.zone) {
+            (Some(Overlay::Rail), _) | (_, Zone::Rail) => self.rail_ids(),
+            (_, Zone::Column) => {
+                let (waiting, finished) = self.column();
+                ids(waiting.into_iter().chain(finished).collect())
+            }
+            _ => match self.view {
+                View::All => ids(self.urgent()),
+                View::Tree => crate::tree::rows(self)
+                    .iter()
+                    .filter_map(|row| row.id.clone())
+                    .collect(),
+                _ => Vec::new(),
+            },
+        }
+    }
+
+    fn step(&mut self, by: isize) {
+        let ids = self.walked();
+        let Some(last) = ids.len().checked_sub(1) else {
+            return;
+        };
+        let at = ids.iter().position(|id| Some(id) == self.selected.as_ref());
+        let next = at.map_or(0, |at| at.saturating_add_signed(by).min(last));
+        self.selected = Some(ids[next].clone());
+    }
+
+    fn jump(&mut self, to_last: bool) {
+        let ids = self.walked();
+        let found = if to_last { ids.last() } else { ids.first() };
+        if let Some(id) = found {
+            self.selected = Some(id.clone());
+        }
+    }
+
+    /// Arrows in the Tree drawn as cards follow the links.
+    fn link_step(&mut self, key: KeyCode) {
+        let rows = crate::tree::rows(self);
+        let Some(at) = rows.iter().position(|r| r.id == self.selected) else {
+            self.jump(false);
+            return;
+        };
+        let depth = rows[at].depth;
+        let same = |row: &&crate::tree::Row| row.depth == depth && row.id.is_some();
+        let next = match key {
+            KeyCode::Up => rows[..at]
+                .iter()
+                .rev()
+                .find(|r| r.depth < depth && r.id.is_some()),
+            KeyCode::Down => rows[at + 1..]
+                .iter()
+                .take_while(|r| r.depth > depth)
+                .find(|r| r.depth == depth + 1 && r.id.is_some()),
+            KeyCode::Left => rows[..at].iter().rev().find(same),
+            KeyCode::Right => rows[at + 1..].iter().find(same),
+            _ => None,
+        };
+        if let Some(row) = next {
+            self.selected.clone_from(&row.id);
+        }
+    }
+
+    fn arrow(&mut self, key: KeyCode) {
+        let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
+        let tree = self.view == View::Tree && self.zone == Zone::View && !on_rail;
+        if tree && !self.outline {
+            self.link_step(key);
+            return;
+        }
+        match key {
+            KeyCode::Up => self.step(-1),
+            KeyCode::Down => self.step(1),
+            KeyCode::Left | KeyCode::Right if on_rail => {
+                let section = self.selected_agent().and_then(Section::of);
+                if key == KeyCode::Left {
+                    self.folded.extend(section);
+                } else if let Some(section) = section {
+                    self.folded.remove(&section);
+                }
+            }
+            KeyCode::Left if tree => {
+                if let Some(parent) = self.selected_agent().and_then(|a| a.parent.clone()) {
+                    self.selected = Some(parent);
+                }
+            }
+            KeyCode::Right if tree => {
+                let child = self.selected.as_ref().and_then(|id| {
+                    crate::tree::rows(self)
+                        .iter()
+                        .filter_map(|r| r.id.clone())
+                        .find(|child| self.agent(child).and_then(|a| a.parent.as_ref()) == Some(id))
+                });
+                if child.is_some() {
+                    self.selected = child;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn zones(&self) -> Vec<Zone> {
+        let mut zones = Vec::new();
+        if self.width >= crate::draw::NARROW {
+            zones.push(Zone::Rail);
+        }
+        zones.push(Zone::View);
+        if self.view == View::Tree && self.width >= crate::draw::WIDE {
+            zones.push(Zone::Column);
+        }
+        zones
+    }
+
+    fn next_zone(&mut self, by: isize) {
+        let zones = self.zones();
+        let at = zones.iter().position(|z| *z == self.zone).unwrap_or(0);
+        let len = zones.len().cast_signed();
+        let next = (at.cast_signed() + by).rem_euclid(len).cast_unsigned();
+        self.zone = zones[next];
+        if !self
+            .walked()
+            .iter()
+            .any(|id| Some(id) == self.selected.as_ref())
+        {
+            self.jump(false);
+        }
+    }
+
+    fn see(&mut self) -> Option<Effect> {
+        if matches!(self.connection, Connection::Offline(_)) {
+            self.overlay = Some(Overlay::Told(Report {
+                title: "see".to_owned(),
+                lines: vec!["The daemon is unreachable: it says where agents are.".to_owned()],
+            }));
+            return None;
+        }
+        let id = self.selected_agent()?.session_id.clone();
+        Some(Effect::See(id))
+    }
+
+    /// A key press.
+    pub fn key(&mut self, key: KeyEvent) -> Option<Effect> {
+        if key.kind == KeyEventKind::Release {
+            return None;
+        }
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            return (key.code == KeyCode::Char('c')).then_some(Effect::Quit);
+        }
+        if self.filtering {
+            match key.code {
+                KeyCode::Enter => self.filtering = false,
+                KeyCode::Esc => {
+                    self.filtering = false;
+                    self.filter.clear();
+                }
+                KeyCode::Backspace => {
+                    self.filter.pop();
+                }
+                KeyCode::Char(c) => self.filter.push(c),
+                _ => {}
+            }
+            // What is typed keeps a listed agent selected.
+            if self.selected_agent().is_none_or(|a| !self.shown(a)) {
+                let first = self.urgent().first().map(|a| a.session_id.clone());
+                if first.is_some() {
+                    self.selected = first;
+                }
+            }
+            return None;
+        }
+        if let Some(overlay) = &self.overlay {
+            let rail = *overlay == Overlay::Rail;
+            match key.code {
+                KeyCode::Esc => self.overlay = None,
+                KeyCode::Char('q') => return Some(Effect::Quit),
+                KeyCode::Up | KeyCode::Char('k') if rail => self.arrow(KeyCode::Up),
+                KeyCode::Down | KeyCode::Char('j') if rail => self.arrow(KeyCode::Down),
+                KeyCode::Left | KeyCode::Char('h') if rail => self.arrow(KeyCode::Left),
+                KeyCode::Right | KeyCode::Char('l') if rail => self.arrow(KeyCode::Right),
+                KeyCode::Enter if rail => self.overlay = None,
+                // Any other key closes a window that only says something.
+                _ if !rail => self.overlay = None,
+                _ => {}
+            }
+            return None;
+        }
+        match key.code {
+            KeyCode::Char('q') => return Some(Effect::Quit),
+            KeyCode::Char('?') => self.overlay = Some(Overlay::Help),
+            KeyCode::Char('o') => {
+                if self.selected_agent().is_some() {
+                    self.overlay = Some(Overlay::Card);
+                }
+            }
+            KeyCode::Char(c @ '1'..='5') => {
+                self.view = View::ALL[usize::from(c as u8 - b'1')];
+                if self.zone == Zone::Column {
+                    self.zone = Zone::View;
+                }
+            }
+            KeyCode::Up | KeyCode::Char('k') => self.arrow(KeyCode::Up),
+            KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),
+            KeyCode::Left | KeyCode::Char('h') => self.arrow(KeyCode::Left),
+            KeyCode::Right | KeyCode::Char('l') => self.arrow(KeyCode::Right),
+            KeyCode::Char('g') => self.jump(false),
+            KeyCode::Char('G') => self.jump(true),
+            KeyCode::Tab => self.next_zone(1),
+            KeyCode::BackTab => self.next_zone(-1),
+            KeyCode::Char('.') => self.show_hidden = !self.show_hidden,
+            KeyCode::Char('/') => self.filtering = true,
+            KeyCode::Esc => {
+                if !self.filter.is_empty() {
+                    self.filter.clear();
+                } else if self.width < crate::draw::NARROW {
+                    self.overlay = Some(Overlay::Rail);
+                } else {
+                    self.zone = Zone::Rail;
+                }
+            }
+            KeyCode::Enter => return self.see(),
+            _ => {}
+        }
+        None
+    }
+
+    /// A click selects, the wheel moves.
+    pub fn mouse(&mut self, mouse: MouseEvent) {
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                let at = Position::new(mouse.column, mouse.row);
+                if let Some((_, id)) = self.hits.iter().rev().find(|(r, _)| r.contains(at)) {
+                    self.selected = Some(id.clone());
+                }
+            }
+            MouseEventKind::ScrollUp => self.step(-1),
+            MouseEventKind::ScrollDown => self.step(1),
+            _ => {}
+        }
+    }
+}

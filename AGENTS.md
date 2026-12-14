@@ -28,6 +28,8 @@ before contradicting one.
 | `crates/volee-store` | SQLite: hook events, journal, comments, reviews, caches |
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
+| `crates/volee-tui` | The terminal interface (ratatui), a client of the daemon: state, drawing, `see` |
+| `crates/volee-mux` | The terminal multiplexer adapters (Rex for now): find a pane, show it, float a command |
 | `crates/volee-core`, `volee-proto`, `volee-mcp` | The 0.x domain model, socket protocol and MCP server, being reduced (`ask_human` stays) |
 | `crates/volee-cli` | The `volee` binary: argument parsing and wiring only |
 | `ui/` | The web interface: Svelte 5, TypeScript, Vite, npm. Built into `ui/dist`, which the daemon embeds. |

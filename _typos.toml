@@ -13,6 +13,8 @@ extend-exclude = [
     "ui/dist/",
     "crates/*/tests/fixtures/",
     "**/snapshots/*.snap",
+    # Terminal captures: color codes split the words.
+    "*.ansi",
 ]
 
 [default.extend-words]

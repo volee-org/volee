@@ -35,6 +35,7 @@ pub(crate) async fn run() -> Result<()> {
         // not looked up and `volee daemon status` says why.
         forge: Some(Arc::new(GhCli::new())),
         settings: settings(&paths),
+        ui: ui_files(),
         ..EvidenceSources::default()
     };
     let hook_server = hook_server(&paths)?;
@@ -57,6 +58,25 @@ pub(crate) async fn run() -> Result<()> {
     Daemon::run(config)
         .await
         .context("the daemon stopped with an error")
+}
+
+/// Claude Code's transcripts, and the registry of rex-cockpit, read only, for
+/// the lead and mission links until volee launches agents itself
+/// (`VOLEE_LAB_REGISTRY` names another file, or none when empty).
+fn ui_files() -> volee_daemon::UiFiles {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let projects = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| home.as_ref().map(|home| home.join(".claude")))
+        .map(|dir| dir.join("projects"));
+    let lab_registry = match std::env::var_os("VOLEE_LAB_REGISTRY") {
+        Some(path) => Some(PathBuf::from(path)).filter(|path| !path.as_os_str().is_empty()),
+        None => home.map(|home| home.join(".local/state/rex-cockpit/agents.json")),
+    };
+    volee_daemon::UiFiles {
+        projects,
+        lab_registry,
+    }
 }
 
 /// Where the daemon receives Claude Code's `http` hooks: the configured port

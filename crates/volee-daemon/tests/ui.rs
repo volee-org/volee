@@ -1,0 +1,228 @@
+//! The terminal interface's side of the daemon: `ui.subscribe` and
+//! `agents.panes` over the real socket, with a fake Claude Code, real hook
+//! requests and a transcript in a temporary directory.
+
+// In tests, a failed unwrap is a failed test with a clear location.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use common::FakeHarness;
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpStream, UnixListener};
+use tokio::sync::mpsc::UnboundedReceiver;
+use volee_core::harness::SessionKey;
+use volee_core::reconcile::ListedSession;
+use volee_core::state::AgentState;
+use volee_daemon::{
+    AgentsViewConfig, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig, ManualClock,
+    MemoryLog, UiFiles,
+};
+use volee_harness::Harness;
+use volee_proto::client::Client;
+use volee_proto::methods::Empty;
+use volee_proto::paths::Paths;
+use volee_proto::rpc::Notification;
+use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiSubscribe};
+
+const TOKEN: &str = "ui-test-token";
+
+async fn post(addr: SocketAddr, event: &str, headers: &str, body: &Value) {
+    let body = body.to_string();
+    let request = format!(
+        "POST /hooks/{event} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {TOKEN}\r\n{headers}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+}
+
+/// The next snapshot for which `wanted` answers, within a few seconds.
+async fn until(
+    updates: &mut UnboundedReceiver<Notification>,
+    wanted: impl Fn(&Snapshot) -> bool,
+) -> Snapshot {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let notification = updates.recv().await.unwrap();
+            let snapshot: Snapshot = serde_json::from_value(notification.params).unwrap();
+            if wanted(&snapshot) {
+                return snapshot;
+            }
+        }
+    })
+    .await
+    .expect("no such snapshot")
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn an_interface_follows_the_agents_and_asks_where_one_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+
+    let work = root.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let encoded: String = work
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let project = root.join("projects").join(encoded);
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("s-worker.jsonl"),
+        r#"{"type":"assistant","isSidechain":false,"message":{"model":"claude-haiku-4-5","usage":{"input_tokens":20000}}}
+"#,
+    )
+    .unwrap();
+    let registry = root.join("agents.json");
+    std::fs::write(
+        &registry,
+        json!({
+            "leads": {"block:L": {"claude_session": "s-lead"}},
+            "workers": {"block:W": {"claude_session": "gone", "lead_block": "block:L"}},
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let listed = |id: &str, name: &str, state: AgentState| ListedSession {
+        alive: true,
+        pid: Some(4242),
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), &work, state)
+    };
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![
+        listed("s-lead", "lead", AgentState::Idle),
+        listed("s-worker", "api", AgentState::Working),
+    ]);
+
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        log: Box::new(MemoryLog::with(vec![])),
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        spool: None,
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            refresh_interval: Duration::from_secs(3_600),
+            ui: UiFiles {
+                projects: Some(root.join("projects")),
+                lab_registry: Some(registry),
+            },
+            ..EvidenceSources::default()
+        },
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(10),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..100 {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    assert_eq!(first.error, None);
+    let worker = first.agents.iter().find(|a| a.session_id == "s-worker");
+    let worker = worker.expect("the listed session");
+    assert_eq!(worker.name.as_deref(), Some("api"));
+    assert_eq!(worker.model.as_deref(), Some("Haiku 4.5"));
+    assert_eq!(worker.context_percent, Some(10));
+    let lead = first.agents.iter().find(|a| a.session_id == "s-lead");
+    assert_eq!(lead.unwrap().place, Place::Lead);
+
+    // A session start says where the terminal is; a subagent appears and ends.
+    post(
+        addr,
+        "SessionStart",
+        "x-volee-rex-block: block:W\r\nx-volee-ppid: 4000\r\nx-volee-tmux-pane: \r\n",
+        &json!({"hook_event_name": "SessionStart", "session_id": "s-worker"}),
+    )
+    .await;
+    let linked = until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-worker" && a.place == Place::Worker)
+    })
+    .await;
+    assert!(
+        linked
+            .agents
+            .iter()
+            .any(|a| a.parent.as_deref() == Some("s-lead"))
+    );
+
+    let subagent = |event: &str| {
+        json!({"hook_event_name": event, "session_id": "s-worker",
+               "agent_id": "sub1", "agent_type": "Explore"})
+    };
+    post(addr, "SubagentStart", "", &subagent("SubagentStart")).await;
+    let started = |s: &Snapshot| s.agents.iter().flat_map(|a| &a.subagents).count() == 1;
+    until(&mut updates, started).await;
+    post(addr, "SubagentStop", "", &subagent("SubagentStop")).await;
+    until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .flat_map(|a| &a.subagents)
+            .any(|s| s.ended_at.is_some())
+    })
+    .await;
+
+    // Nothing is sent while nothing changes.
+    while updates.try_recv().is_ok() {}
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert!(updates.try_recv().is_err(), "a snapshot without a change");
+
+    let pane = client
+        .call::<AgentPanes>(PaneParams {
+            session_id: "s-worker".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(pane.pid, Some(4242));
+    assert_eq!(pane.parent_pid, Some(4000));
+    assert_eq!(pane.cwd, work);
+    assert_eq!(pane.env.len(), 1, "{:?}", pane.env);
+    assert_eq!(pane.env["REX_BLOCK"], "block:W");
+    assert!(
+        client
+            .call::<AgentPanes>(PaneParams {
+                session_id: "nobody".into()
+            })
+            .await
+            .is_err()
+    );
+}

@@ -23,8 +23,9 @@ use volee_core::mission::MissionKind;
 #[derive(Debug, Parser)]
 #[command(name = "volee", version = volee_core::VERSION, about, long_about = None)]
 struct Cli {
+    /// Without one, the terminal interface opens.
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -315,7 +316,10 @@ impl From<Kind> for MessageKind {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    match cli.command {
+    let Some(command) = cli.command else {
+        return cmd::tui::run();
+    };
+    match command {
         // Hooks run dozens of times per turn: no async runtime, no logging setup.
         Command::Hook {
             event,
@@ -479,9 +483,9 @@ mod tests {
         let cli = Cli::try_parse_from(["volee", "completions", "fish"]).unwrap();
         assert!(matches!(
             cli.command,
-            Command::Completions {
+            Some(Command::Completions {
                 shell: clap_complete::Shell::Fish
-            }
+            })
         ));
         let mut script = Vec::new();
         super::completions(clap_complete::Shell::Fish, &mut script).unwrap();
@@ -492,11 +496,15 @@ mod tests {
     }
 
     fn parse(args: &[&str]) -> Command {
-        Cli::try_parse_from(args).unwrap().command
+        Cli::try_parse_from(args).unwrap().command.unwrap()
     }
 
     #[test]
     fn agent_commands_take_an_agent_as_people_type_it() {
+        assert!(
+            Cli::try_parse_from(["volee"]).unwrap().command.is_none(),
+            "no subcommand opens the interface"
+        );
         assert!(matches!(
             parse(&["volee", "diff", "alpha"]),
             Command::Diff { agent, full: false } if agent == "alpha"

@@ -1,5 +1,26 @@
 # The interface
 
+## In the terminal
+
+`volee` with no subcommand opens the terminal interface, and starts the daemon
+when none runs. It shows every Claude Code session of the machine: the **Tree**
+(leads, missions, workers, subagents) and **All** (one line per agent, the most
+urgent first), with each one's state, branch, changes, model and context.
+
+It reads no screen and types into no agent. `↵` goes to the agent's real
+terminal (in Rex for now), or says where it is. Permissions and questions are
+shown there and answered in the agent's terminal or in the web page described
+below. `?` lists the keys, and the bar at the bottom shows those that work
+right now.
+
+The Messages, Journal and Worktrees views are not built yet. Until volee
+launches agents itself, the lead and mission links are read from the registry
+of rex-cockpit (`~/.local/state/rex-cockpit/agents.json`, read only;
+`VOLEE_LAB_REGISTRY` names another file, or none when empty). The model and the
+context are estimates read from the session's transcript. Sessions started
+before volee's hooks were written again (`volee doctor`) do not say which pane
+they are in: `↵` then finds them by process or directory.
+
 `volee ui` opens the inbox in your browser. It is a page served by the daemon
 on the loopback interface only, so it needs the daemon to run, and it updates
 live through a server-sent event stream: a card appears within about a second

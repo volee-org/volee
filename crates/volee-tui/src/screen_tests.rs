@@ -1,0 +1,227 @@
+//! What the screen shows at the three sizes of the design, and what keys do.
+
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::Rect;
+use volee_proto::ui::Snapshot;
+
+use crate::app::{App, Effect, Overlay, Report, View};
+use crate::draw::draw;
+use crate::fixture::{NOW, snapshot};
+
+fn app() -> App {
+    let mut app = App::new("volee2");
+    app.now = NOW;
+    app.inside = Some("rex");
+    app.take(snapshot());
+    app
+}
+
+fn screen(app: &mut App, width: u16, height: u16) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    draw(app, &mut buffer);
+    (0..height)
+        .map(|y| {
+            let line: String = (0..width).map(|x| buffer[(x, y)].symbol()).collect();
+            line.trim_end().to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
+    keys.iter().fold(None, |_, key| {
+        app.key(KeyEvent::new(*key, KeyModifiers::NONE))
+    })
+}
+
+const SIZES: [(u16, u16); 3] = [(190, 50), (100, 30), (80, 24)];
+
+#[test]
+fn tree_at_the_three_sizes() {
+    for (width, height) in SIZES {
+        insta::assert_snapshot!(
+            format!("tree_{width}x{height}"),
+            screen(&mut app(), width, height)
+        );
+    }
+}
+
+#[test]
+fn all_at_the_three_sizes() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        screen(&mut app, width, height);
+        press(&mut app, &[KeyCode::Char('2')]);
+        insta::assert_snapshot!(
+            format!("all_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
+}
+
+#[test]
+fn the_windows() {
+    let mut app = app();
+    screen(&mut app, 100, 30);
+    press(&mut app, &[KeyCode::Char('?')]);
+    insta::assert_snapshot!("help_100x30", screen(&mut app, 100, 30));
+    press(&mut app, &[KeyCode::Esc, KeyCode::Char('o')]);
+    insta::assert_snapshot!("card_100x30", screen(&mut app, 100, 30));
+    app.overlay = Some(Overlay::Told(Report {
+        title: "see api-orders".to_owned(),
+        lines: vec!["✓ api-orders is on screen".to_owned()],
+    }));
+    insta::assert_snapshot!("see_80x24", screen(&mut app, 80, 24));
+    app.overlay = None;
+    screen(&mut app, 80, 24);
+    press(&mut app, &[KeyCode::Esc]);
+    insta::assert_snapshot!("rail_80x24", screen(&mut app, 80, 24));
+}
+
+#[test]
+fn first_run_and_offline() {
+    let mut app = App::new("volee2");
+    app.now = NOW;
+    app.take(Snapshot {
+        revision: 1,
+        updated_at: Some(NOW),
+        ..Snapshot::default()
+    });
+    insta::assert_snapshot!("first_run_100x30", screen(&mut app, 100, 30));
+
+    let mut app = self::app();
+    app.lost();
+    app.now = NOW + 120_000;
+    insta::assert_snapshot!("offline_100x30", screen(&mut app, 100, 30));
+}
+
+#[test]
+fn it_opens_on_what_is_most_urgent_and_the_selection_never_moves_by_itself() {
+    let mut app = app();
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+    let mut later = snapshot();
+    later.decisions.clear();
+    later.agents.reverse();
+    app.take(later);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+    let mut gone = snapshot();
+    gone.agents.retain(|a| a.session_id != "api-orders");
+    gone.decisions.clear();
+    app.take(gone);
+    assert_ne!(app.selected.as_deref(), Some("api-orders"));
+    assert!(app.selected.is_some());
+}
+
+#[test]
+fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
+    let mut app = app();
+    screen(&mut app, 190, 50);
+    press(&mut app, &[KeyCode::Up]);
+    assert_eq!(app.selected.as_deref(), Some("checkout-v2"));
+    press(&mut app, &[KeyCode::Up]);
+    assert_eq!(app.selected.as_deref(), Some("lead-shop"));
+    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
+    assert_eq!(app.selected.as_deref(), Some("checkout-v2"));
+    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
+    assert_eq!(app.selected.as_deref(), Some("docs-api"));
+    press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"), "the column");
+    press(&mut app, &[KeyCode::Char('G')]);
+    assert_eq!(app.selected.as_deref(), Some("docs-api"), "what is to read");
+    press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
+    assert_eq!(app.selected.as_deref(), Some("lead-shop"), "the rail");
+}
+
+#[test]
+fn a_click_selects_and_enter_sees() {
+    let mut app = app();
+    screen(&mut app, 190, 50);
+    let (rect, id) = app
+        .hits
+        .iter()
+        .find(|(_, id)| id == "web-checkout")
+        .cloned()
+        .expect("a card");
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: rect.x + 1,
+        row: rect.y + 1,
+        modifiers: KeyModifiers::NONE,
+    });
+    assert_eq!(app.selected.as_deref(), Some(id.as_str()));
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), Some(Effect::See(id)));
+    app.lost();
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+}
+
+#[test]
+fn a_card_shows_the_running_subagents_before_the_ended_ones() {
+    let mut snapshot = snapshot();
+    let api = snapshot
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "api-orders")
+        .expect("in the fixture");
+    let ended = api.subagents[1].clone();
+    api.subagents = vec![ended; 8];
+    let mut running = api.subagents[0].clone();
+    running.ended_at = None;
+    running.task = Some("newest".to_owned());
+    api.subagents.push(running);
+    let mut app = app();
+    app.take(snapshot);
+    let drawn = screen(&mut app, 190, 50);
+    assert!(
+        drawn.contains("◇ newest") && !drawn.contains("more"),
+        "{drawn}"
+    );
+}
+
+#[test]
+fn filter_hidden_and_quit() {
+    let mut app = app();
+    screen(&mut app, 190, 50);
+    assert_eq!(app.hidden(), 2, "an ended session and an old subagent");
+    press(&mut app, &[KeyCode::Char('.')]);
+    assert_eq!(app.hidden(), 0);
+    press(
+        &mut app,
+        &[KeyCode::Char('.'), KeyCode::Char('2'), KeyCode::Char('/')],
+    );
+    press(
+        &mut app,
+        &[
+            KeyCode::Char('w'),
+            KeyCode::Char('e'),
+            KeyCode::Char('b'),
+            KeyCode::Enter,
+        ],
+    );
+    assert_eq!(app.view, View::All);
+    assert_eq!(app.selected.as_deref(), Some("web-checkout"));
+    press(&mut app, &[KeyCode::Char('/'), KeyCode::Char('q')]);
+    assert_eq!(app.filter, "webq", "q is typed, not obeyed");
+    press(&mut app, &[KeyCode::Esc]);
+    assert_eq!(press(&mut app, &[KeyCode::Char('q')]), Some(Effect::Quit));
+}
+
+#[test]
+fn names_from_agents_cannot_write_control_characters_or_break_a_small_screen() {
+    let mut snapshot = snapshot();
+    for agent in &mut snapshot.agents {
+        agent.name = Some("x\u{1b}[31m 日本語のとても長い名前".to_owned());
+    }
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(snapshot);
+    for (width, height) in [(20, 5), (30, 10), (60, 15), (100, 16), (150, 12), (300, 80)] {
+        for key in ['1', '2', '3', '?', 'q', 'o'] {
+            press(&mut app, &[KeyCode::Char(key)]);
+            assert!(!screen(&mut app, width, height).contains('\u{1b}'));
+        }
+        press(&mut app, &[KeyCode::Esc]);
+    }
+}

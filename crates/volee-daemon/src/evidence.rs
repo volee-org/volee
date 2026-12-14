@@ -68,6 +68,9 @@ pub struct EvidenceSources {
     /// Where fix requests are delivered and confirmed (the default is the
     /// real Claude Code).
     pub fix: crate::actions::FixSources,
+    /// The files the terminal interface's snapshot reads beside the daemon's
+    /// own (the default reads none).
+    pub ui: crate::ui::UiFiles,
 }
 
 impl EvidenceSources {
@@ -101,6 +104,7 @@ impl Default for EvidenceSources {
             fetch_interval: Self::DEFAULT_FETCH_INTERVAL,
             forge_interval: Self::DEFAULT_FORGE_INTERVAL,
             fix: crate::actions::FixSources::default(),
+            ui: crate::ui::UiFiles::default(),
         }
     }
 }
@@ -109,6 +113,7 @@ impl std::fmt::Debug for EvidenceSources {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EvidenceSources")
             .field("fix", &self.fix)
+            .field("ui", &self.ui)
             .field("git", &self.git.is_some())
             .field("forge", &self.forge.is_some())
             .field("repos", &self.settings.repos.len())

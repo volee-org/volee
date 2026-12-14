@@ -91,6 +91,39 @@ impl Store {
         })?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
+
+    /// The newest `limit` events of `session_id` whose name is one of
+    /// `events` and whose payload contains `containing`, oldest first.
+    pub fn hook_events_named(
+        &self,
+        session_id: &str,
+        events: &[&str],
+        containing: &str,
+        limit: u32,
+    ) -> Result<Vec<HookEvent>, StoreError> {
+        let names = vec!["?"; events.len()].join(", ");
+        let mut statement = self.connection.prepare_cached(&format!(
+            "SELECT seq, received_at, event, session_id, cwd, payload FROM ( \
+                 SELECT * FROM hook_events \
+                 WHERE session_id = ? AND instr(payload, ?) > 0 AND event IN ({names}) \
+                 ORDER BY seq DESC LIMIT {limit} \
+             ) ORDER BY seq ASC"
+        ))?;
+        let values = [session_id, containing]
+            .into_iter()
+            .chain(events.iter().copied());
+        let rows = statement.query_map(rusqlite::params_from_iter(values), |row| {
+            Ok(HookEvent {
+                seq: row.get(0)?,
+                received_at: row.get(1)?,
+                event: row.get(2)?,
+                session_id: row.get(3)?,
+                cwd: row.get(4)?,
+                payload: row.get(5)?,
+            })
+        })?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    }
 }
 
 #[cfg(test)]
@@ -105,6 +138,32 @@ mod tests {
             cwd: Some("/work/alpha".into()),
             payload: format!("{{\"hook_event_name\":\"{name}\"}}"),
         }
+    }
+
+    #[test]
+    fn named_events_of_one_session_are_read_newest_first_within_the_limit() {
+        let store = Store::open_in_memory().unwrap();
+        for (name, session, at) in [
+            ("SubagentStart", "s1", 1),
+            ("PreToolUse", "s1", 2),
+            ("SubagentStart", "s2", 3),
+            ("SubagentStop", "s1", 4),
+        ] {
+            store
+                .append_hook_event(&event(name, Some(session), at))
+                .unwrap();
+        }
+        let read = |containing, limit| {
+            store
+                .hook_events_named("s1", &["SubagentStart", "SubagentStop"], containing, limit)
+                .unwrap()
+                .into_iter()
+                .map(|e| e.event)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(read("", 10), ["SubagentStart", "SubagentStop"]);
+        assert_eq!(read("", 1), ["SubagentStop"]);
+        assert_eq!(read("Stop", 10), ["SubagentStop"]);
     }
 
     #[test]

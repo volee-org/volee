@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  background 1
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ──────────────────── │ ┃    NAME                           ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE               ┃
+│   ◆ lead-shop              ◉ │ ┃                                                                                                                                                           ┃
+│                              │ ┃▸ ◉ api-orders                     worker     permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3    checkout-v2         ┃
+│ ▾ MISSIONS ───────────────── │ ┃  ✓ docs-api                       worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1      checkout-v2         ┃
+│   ◆ auth-refactor          ● │ ┃  ● web-checkout                   worker     working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1      checkout-v2         ┃
+│   ◆ checkout-v2            ◉ │ ┃  ● auth-refactor                  mission    working      7 min   shop-api        main                Opus 5.5   38%                                      ┃
+│                              │ ┃  ● nightly-deps                   on its own working      1 h     shop            deps                Opus 5.5   38%                  background          ┃
+│ ▾ ON THEIR OWN ───────────── │ ┃  ◉ checkout-v2                    mission    1 waits      12 min  shop            main                Opus 5.5   38%                  checkout-v2         ┃
+│   ○ try-ratatui            ○ │ ┃  ◉ lead-shop                      lead       1 waits      41 min  shop            main                Opus 5.5   38%                                      ┃
+│                              │ ┃  ○ try-ratatui                    on its own idle         52 min  sandbox         main                           ?                                        ┃
+│ ▾ BACKGROUND ─────────────── │ ┃                                                                                                                                                           ┃
+│   ● nightly-deps           ● │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
+╭─ worker · api-orders ────────╮ ┃                                                                                                                                                           ┃
+│ repo     shop-api            │ ┃                                                                                                                                                           ┃
+│ branch   feat/orders         │ ┃                                                                                                                                                           ┃
+│ model    Opus 5.5            │ ┃                                                                                                                                                           ┃
+│ ctx      38%                 │ ┃                                                                                                                                                           ┃
+│ state    ◉ permission 12 min │ ┃                                                                                                                                                           ┃
+│ mission  checkout-v2         │ ┃                                                                                                                                                           ┃
+│ changes  +212 −18 ↑3         │ ┃                                                                                                                                                           ┃
+│ where    a terminal          │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│ ◇ cart totals                │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                                                                                                               │
+│       Run the order tests                                                                                                                                                                  │
+│ Answer in its terminal (↵ see) or on the web page.                                                                                                                                         │
+│                                                                                                                                                                                            │
+│ shop-api · feat/orders · worker of checkout-v2                                                                                                                                             │
+│ ↵ See its terminal    o Open its card    / Filter                                                                                                                                          │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL   api-orders                                                                                                                  . 2 hidden   ↵ see   o open   / filter   ? help   q quit

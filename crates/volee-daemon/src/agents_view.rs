@@ -114,6 +114,8 @@ pub(crate) struct Agents {
     revision: watch::Sender<u64>,
     /// Asks the poller to read now, because a hook event just arrived.
     nudge: Notify,
+    /// Counts the hook events that arrived.
+    hooked: watch::Sender<u64>,
     /// The last reading, readable at any time: a reading can take seconds
     /// (the listing and git), and whoever only wants the last one must not
     /// wait for it.
@@ -167,6 +169,7 @@ impl Agents {
             inner: tokio::sync::Mutex::default(),
             revision: watch::channel(0).0,
             nudge: Notify::new(),
+            hooked: watch::channel(0).0,
             published: Mutex::new(None),
             listings: watch::channel(None).0,
         }
@@ -183,9 +186,16 @@ impl Agents {
         self.revision.subscribe()
     }
 
+    /// A receiver that wakes at each hook event: what a hook says (a
+    /// subagent, the tool in progress) shows before the next reading.
+    pub(crate) fn subscribe_hooks(&self) -> watch::Receiver<u64> {
+        self.hooked.subscribe()
+    }
+
     /// Asks the poller for a reading as soon as it can (hook events often
     /// mean that a session just changed state).
     pub(crate) fn nudge(&self) {
+        self.hooked.send_modify(|count| *count += 1);
         self.nudge.notify_one();
     }
 

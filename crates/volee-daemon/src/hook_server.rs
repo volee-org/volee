@@ -147,9 +147,12 @@ async fn hook(
     let Ok(payload) = std::str::from_utf8(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let Some(event) = describe(&path_event, payload) else {
+    let Some(mut event) = describe(&path_event, payload) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    if event.event == "SessionStart" {
+        add_pane_variables(&mut event.payload, &headers);
+    }
     let store = Arc::clone(&shared.store);
     let name = event.event.clone();
     let stored = tokio::task::spawn_blocking(move || {
@@ -208,6 +211,28 @@ async fn hook(
             .unwrap_or_default(),
     };
     answer(decisions.hold(held).await)
+}
+
+/// Puts the pane variables the `SessionStart` command sends as headers into
+/// the stored payload, under `volee_pane`.
+fn add_pane_variables(payload: &mut String, headers: &HeaderMap) {
+    let found: serde_json::Map<String, serde_json::Value> = volee_proto::ui::PANE_VARIABLES
+        .iter()
+        .filter_map(|variable| {
+            let value = headers
+                .get(volee_proto::ui::pane_header(variable))?
+                .to_str()
+                .ok()?;
+            (!value.is_empty()).then(|| ((*variable).to_owned(), value.into()))
+        })
+        .collect();
+    if found.is_empty() {
+        return;
+    }
+    if let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(payload) {
+        fields.insert("volee_pane".to_owned(), found.into());
+        *payload = serde_json::Value::Object(fields).to_string();
+    }
 }
 
 /// The `PreToolUse` of `AskUserQuestion`, held for an answer. It is not

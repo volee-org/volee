@@ -1,0 +1,171 @@
+//! A machine at work, for the screen tests: a lead, two missions, their
+//! workers, subagents, sessions on their own and one that ended.
+
+use volee_core::state::{AgentState, InputRequest};
+use volee_proto::ui::{Changes, DecisionCard, DecisionKind, Place, Snapshot, Subagent, UiAgent};
+
+pub(crate) const NOW: i64 = 1_800_000_000_000;
+
+fn minutes(n: i64) -> i64 {
+    NOW - n * 60_000
+}
+
+fn agent(
+    id: &str,
+    place: Place,
+    parent: Option<&str>,
+    repo: &str,
+    branch: &str,
+    state: AgentState,
+    since: i64,
+) -> UiAgent {
+    UiAgent {
+        session_id: id.to_owned(),
+        name: Some(id.to_owned()),
+        place,
+        parent: parent.map(str::to_owned),
+        state: Some(state),
+        since: Some(minutes(since)),
+        alive: true,
+        pid: Some(48_000),
+        cwd: format!("/work/{repo}").into(),
+        repo: Some(repo.to_owned()),
+        branch: Some(branch.to_owned()),
+        base: Some("main".to_owned()),
+        model: Some("Opus 5.5".to_owned()),
+        context_percent: Some(38),
+        ..UiAgent::default()
+    }
+}
+
+fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
+    Changes {
+        ahead,
+        files,
+        insertions,
+        deletions,
+        dirty: false,
+        merged: false,
+        pull_request: None,
+    }
+}
+
+fn subagent(id: &str, kind: &str, task: &str, started: i64, ended: Option<i64>) -> Subagent {
+    Subagent {
+        id: id.to_owned(),
+        kind: kind.to_owned(),
+        task: Some(task.to_owned()),
+        started_at: minutes(started),
+        ended_at: ended.map(minutes),
+    }
+}
+
+#[allow(clippy::too_many_lines)] // One machine, described agent by agent.
+pub(crate) fn snapshot() -> Snapshot {
+    use AgentState::{Done, Idle, Stopped, Working};
+    let permission = AgentState::NeedsInput {
+        request: InputRequest::Permission {
+            tool: Some("Bash".to_owned()),
+        },
+    };
+    let lead = agent("lead-shop", Place::Lead, None, "shop", "main", Idle, 41);
+    let mut mission = agent(
+        "checkout-v2",
+        Place::Mission,
+        Some("lead-shop"),
+        "shop",
+        "main",
+        Idle,
+        12,
+    );
+    mission.mission = Some("checkout-v2".to_owned());
+    mission.objective = Some("Sell more than one thing per cart".to_owned());
+    let mut api = agent(
+        "api-orders",
+        Place::Worker,
+        Some("checkout-v2"),
+        "shop-api",
+        "feat/orders",
+        permission,
+        12,
+    );
+    api.mission = Some("checkout-v2".to_owned());
+    api.changes = Some(changes(7, 212, 18, 3));
+    api.subagents = vec![
+        subagent("a1", "Explore", "cart totals", 2, None),
+        subagent("a2", "run tests", "pytest orders", 9, Some(3)),
+        subagent("a3", "Explore", "old search", 90, Some(60)),
+    ];
+    let mut web = agent(
+        "web-checkout",
+        Place::Worker,
+        Some("checkout-v2"),
+        "shop-web",
+        "feat/checkout",
+        Working,
+        3,
+    );
+    web.mission = Some("checkout-v2".to_owned());
+    web.changes = Some(changes(3, 96, 4, 1));
+    web.doing = Some("Edit: src/cart/CartPage.tsx".to_owned());
+    web.context_percent = Some(22);
+    let mut docs = agent(
+        "docs-api",
+        Place::Worker,
+        Some("checkout-v2"),
+        "shop-docs",
+        "docs/orders",
+        Done,
+        26,
+    );
+    docs.mission = Some("checkout-v2".to_owned());
+    docs.finished = true;
+    docs.changes = Some(changes(2, 40, 0, 1));
+    docs.model = Some("Haiku 4.5".to_owned());
+    let auth = agent(
+        "auth-refactor",
+        Place::Mission,
+        Some("lead-shop"),
+        "shop-api",
+        "main",
+        Working,
+        7,
+    );
+    let mut solo = agent("try-ratatui", Place::Own, None, "sandbox", "main", Idle, 52);
+    solo.changes = None;
+    solo.context_percent = None;
+    solo.model = None;
+    let mut background = agent(
+        "nightly-deps",
+        Place::Own,
+        None,
+        "shop",
+        "deps",
+        Working,
+        66,
+    );
+    background.background = true;
+    let mut ended = agent("old-fix", Place::Own, None, "shop", "fix/old", Stopped, 600);
+    ended.alive = false;
+    Snapshot {
+        revision: 1,
+        updated_at: Some(NOW),
+        error: None,
+        agents: vec![lead, mission, api, web, docs, auth, solo, background, ended],
+        decisions: vec![DecisionCard {
+            id: "d1".to_owned(),
+            kind: DecisionKind::Permission,
+            session_id: "api-orders".to_owned(),
+            tool_name: "Bash".to_owned(),
+            summary: "Bash: pytest tests/orders -q".to_owned(),
+            tool_input: serde_json::json!({
+                "command": "pytest tests/orders -q",
+                "description": "Run the order tests"
+            }),
+            suggestions: Vec::new(),
+            questions: serde_json::Value::Null,
+            created_at: minutes(12),
+            expires_at: NOW + 600_000,
+        }],
+    }
+}

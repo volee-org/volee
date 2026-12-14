@@ -1,0 +1,28 @@
+[package]
+name = "volee-tui"
+description = "The terminal interface of volee: which agent needs you, and where it is."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories = ["command-line-interface", "development-tools"]
+
+[dependencies]
+ratatui.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+unicode-width.workspace = true
+volee-core.workspace = true
+volee-mux.workspace = true
+volee-proto.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+
+[lints]
+workspace = true

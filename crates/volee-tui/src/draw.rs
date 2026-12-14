@@ -1,0 +1,841 @@
+//! The screen, as a function of the state. Everything is written straight
+//! into a buffer, so that the loop can compare it with the one on the
+//! terminal and write nothing when they are equal.
+
+mod cards;
+mod panel;
+mod windows;
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::style::Style;
+use unicode_width::UnicodeWidthStr;
+use volee_proto::ui::{Place, UiAgent};
+
+use crate::app::{App, Connection, Section, Status, View, Zone};
+use crate::theme::{self, badge, bold, fg};
+
+/// Under this many columns the rail opens over the view.
+pub(crate) const NARROW: u16 = 100;
+/// From this many columns on, the rail is wider and the Tree has a column of
+/// what waits beside it.
+pub(crate) const WIDE: u16 = 150;
+/// From this many columns of view on, the Tree is drawn as cards.
+pub(crate) const CARDS: u16 = 100;
+/// The width of the column of what waits.
+const COLUMN: u16 = 38;
+
+/// Draws the whole screen.
+pub fn draw(app: &mut App, buffer: &mut Buffer) {
+    let area = buffer.area;
+    app.width = area.width;
+    app.hits.clear();
+    if area.width < 30 || area.height < 10 {
+        put(
+            buffer,
+            area.x,
+            area.y,
+            area.width,
+            "volee: too small",
+            fg(theme::TEXT),
+        );
+        return;
+    }
+    top(app, buffer, area);
+    let status_y = area.bottom() - 1;
+    let body = Rect::new(area.x, area.y + 3, area.width, area.height - 4);
+    if app.snapshot.agents.is_empty() && app.connection != Connection::Connecting {
+        windows::first_run(app, buffer, body);
+    } else if app.connection == Connection::Connecting {
+        put(
+            buffer,
+            3,
+            body.y + 1,
+            body.width.saturating_sub(3),
+            "waiting for the daemon…",
+            fg(theme::DIM),
+        );
+    } else {
+        main(app, buffer, body);
+    }
+    status(app, buffer, Rect::new(area.x, status_y, area.width, 1));
+    if app.overlay.is_some() {
+        windows::overlay(app, buffer, area);
+    }
+}
+
+fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
+    let panel_height = panel_height(body.height);
+    let upper = Rect::new(body.x, body.y, body.width, body.height - panel_height);
+    let lower = Rect::new(body.x, upper.bottom(), body.width, panel_height);
+    let mut view = upper;
+    if body.width >= NARROW {
+        let width = if body.width >= WIDE { 32 } else { 26 };
+        let left = Rect::new(upper.x, upper.y, width, upper.height);
+        view = Rect::new(
+            left.right() + 1,
+            upper.y,
+            upper.width - width - 1,
+            upper.height,
+        );
+        rail_and_side(app, buffer, left);
+        if app.view == View::Tree && body.width >= WIDE {
+            let column = Rect::new(view.right() - COLUMN, view.y, COLUMN, view.height);
+            view.width -= COLUMN;
+            columns(app, buffer, column);
+        }
+    }
+    match app.view {
+        View::Tree => cards::tree(app, buffer, view),
+        View::All => all(app, buffer, view),
+        other => later(app, buffer, view, other),
+    }
+    panel::action(app, buffer, lower);
+}
+
+fn panel_height(body: u16) -> u16 {
+    match body {
+        0..=14 => 5,
+        15..=21 => 7,
+        22..=35 => 9,
+        _ => 8,
+    }
+}
+
+/// Writes `text` from `x`, cut with an ellipsis to `width` columns; returns
+/// the column after it.
+pub(crate) fn put(
+    buffer: &mut Buffer,
+    x: u16,
+    y: u16,
+    width: u16,
+    text: &str,
+    style: Style,
+) -> u16 {
+    let area = buffer.area;
+    if width == 0 || y >= area.bottom() || x >= area.right() {
+        return x;
+    }
+    let width = width.min(area.right() - x);
+    let fitted = fit(text, usize::from(width));
+    buffer.set_stringn(x, y, &fitted, usize::from(width), style);
+    x + u16::try_from(fitted.width()).unwrap_or(width).min(width)
+}
+
+/// `text` on one line of at most `width` columns, without control characters:
+/// names and commands come from agents.
+pub(crate) fn fit(text: &str, width: usize) -> String {
+    let clean: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    if clean.width() <= width {
+        return clean;
+    }
+    let mut cut = String::new();
+    let mut used = 0;
+    for c in clean.chars() {
+        let w = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+        if used + w + 1 > width {
+            break;
+        }
+        used += w;
+        cut.push(c);
+    }
+    cut.push('…');
+    cut
+}
+
+/// How a frame is drawn: thick and lavender around what the arrows move in.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Frame {
+    Focused,
+    Plain,
+    Waiting,
+}
+
+/// A box with a title in its top edge; returns the inside.
+pub(crate) fn boxed(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) -> Rect {
+    if area.width < 2 || area.height < 2 {
+        return Rect::new(area.x, area.y, 0, 0);
+    }
+    let (glyphs, style) = match frame {
+        Frame::Focused => (["┏", "┓", "┗", "┛", "━", "┃"], fg(theme::LAVENDER)),
+        Frame::Plain => (["╭", "╮", "╰", "╯", "─", "│"], fg(theme::FAINT)),
+        Frame::Waiting => (["╭", "╮", "╰", "╯", "─", "│"], fg(theme::RED)),
+    };
+    let [tl, tr, bl, br, h, v] = glyphs;
+    let right = area.right() - 1;
+    let bottom = area.bottom() - 1;
+    for x in area.x + 1..right {
+        buffer[(x, area.y)].set_symbol(h).set_style(style);
+        buffer[(x, bottom)].set_symbol(h).set_style(style);
+    }
+    for y in area.y + 1..bottom {
+        buffer[(area.x, y)].set_symbol(v).set_style(style);
+        buffer[(right, y)].set_symbol(v).set_style(style);
+    }
+    buffer[(area.x, area.y)].set_symbol(tl).set_style(style);
+    buffer[(right, area.y)].set_symbol(tr).set_style(style);
+    buffer[(area.x, bottom)].set_symbol(bl).set_style(style);
+    buffer[(right, bottom)].set_symbol(br).set_style(style);
+    if !title.is_empty() && area.width > 6 {
+        let title_style = if frame == Frame::Plain {
+            bold(theme::MAUVE)
+        } else {
+            style.add_modifier(ratatui::style::Modifier::BOLD)
+        };
+        put(
+            buffer,
+            area.x + 2,
+            area.y,
+            area.width - 4,
+            &format!(" {title} "),
+            title_style,
+        );
+    }
+    Rect::new(area.x + 1, area.y + 1, area.width - 2, area.height - 2)
+}
+
+fn top(app: &App, buffer: &mut Buffer, area: Rect) {
+    let width = area.width;
+    let mut x = put(buffer, area.x + 2, area.y, 7, "VOLEE", bold(theme::MAUVE)) + 3;
+    for (index, view) in View::ALL.iter().enumerate() {
+        let label = format!("{} {}", index + 1, view.name());
+        let (label, style) = if *view == app.view {
+            (format!("[{label}]"), bold(theme::LAVENDER))
+        } else {
+            (format!(" {label} "), fg(theme::DIM))
+        };
+        x = put(buffer, x, area.y, width.saturating_sub(x), &label, style) + 1;
+    }
+    let mut right = match &app.connection {
+        Connection::Online => vec!["daemon ok".to_owned()],
+        Connection::Connecting => vec!["connecting".to_owned()],
+        Connection::Offline(_) => vec!["daemon unreachable".to_owned()],
+    };
+    if width < NARROW + 10 {
+        right.clear();
+    }
+    right.extend(app.inside.map(str::to_owned));
+    let right = right.join(" · ");
+    let at = width.saturating_sub(u16::try_from(right.width()).unwrap_or(0) + 2);
+    if at > x {
+        put(buffer, at, area.y, width - at, &right, fg(theme::DIM));
+    }
+    counters(app, buffer, Rect::new(area.x, area.y + 1, width, 1));
+    for x in area.x..area.right() {
+        buffer[(x, area.y + 2)]
+            .set_symbol("─")
+            .set_style(fg(theme::FAINT));
+    }
+}
+
+fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
+    match &app.connection {
+        Connection::Offline(since) => {
+            let text = format!(
+                "daemon unreachable since {} ago · shown: the last picture · reconnecting",
+                age(app.now - since)
+            );
+            put(
+                buffer,
+                area.x + 1,
+                area.y,
+                area.width - 1,
+                &text,
+                bold(theme::RED),
+            );
+            return;
+        }
+        Connection::Connecting => return,
+        Connection::Online => {}
+    }
+    if let Some(error) = &app.snapshot.error {
+        put(
+            buffer,
+            area.x + 1,
+            area.y,
+            area.width - 1,
+            error,
+            fg(theme::PEACH),
+        );
+        return;
+    }
+    let agents: Vec<&UiAgent> = app.snapshot.agents.iter().filter(|a| a.alive).collect();
+    let waiting = agents
+        .iter()
+        .filter(|a| app.status(a).waits_for_you())
+        .count();
+    let mut x = area.x + 1;
+    x = if waiting == 0 {
+        put(
+            buffer,
+            x,
+            area.y,
+            area.width,
+            "✓ nothing waits for you",
+            fg(theme::GREEN),
+        )
+    } else {
+        let verb = if waiting == 1 { "waits" } else { "wait" };
+        put(
+            buffer,
+            x,
+            area.y,
+            area.width,
+            &format!("◉ {waiting} {verb} for you"),
+            bold(theme::RED),
+        )
+    };
+    let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
+    let subagents = agents
+        .iter()
+        .flat_map(|a| &a.subagents)
+        .filter(|s| s.ended_at.is_none())
+        .count();
+    let own = |background: bool| {
+        agents
+            .iter()
+            .filter(|a| a.place == Place::Own && a.background == background)
+            .count()
+    };
+    let pull_requests = agents
+        .iter()
+        .filter(|a| a.changes.is_some_and(|c| c.pull_request.is_some()))
+        .count();
+    let parts: Vec<String> = [
+        ("leads", place(Place::Lead)),
+        ("missions", place(Place::Mission)),
+        ("workers", place(Place::Worker)),
+        ("subagents", subagents),
+        ("on their own", own(false)),
+        ("background", own(true)),
+        ("PR", pull_requests),
+    ]
+    .into_iter()
+    .filter(|(_, n)| *n > 0)
+    .map(|(name, n)| format!("{name} {n}"))
+    .collect();
+    put(
+        buffer,
+        x + 5,
+        area.y,
+        area.right().saturating_sub(x + 5),
+        &parts.join("  ·  "),
+        fg(theme::DIM),
+    );
+}
+
+/// The rail, and on a wide screen the panel of the selection under it.
+fn rail_and_side(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    let entries: usize = Section::ALL
+        .iter()
+        .map(|s| app.section(*s).len())
+        .filter(|n| *n > 0)
+        .map(|n| n + 2)
+        .sum();
+    let side = app.width >= WIDE && area.height >= 26;
+    let height = if side {
+        u16::try_from(entries + 3)
+            .unwrap_or(u16::MAX)
+            .clamp(12, area.height - 14)
+    } else {
+        area.height
+    };
+    rail(app, buffer, Rect::new(area.x, area.y, area.width, height));
+    if side {
+        panel::side(
+            app,
+            buffer,
+            Rect::new(area.x, area.y + height, area.width, area.height - height),
+        );
+    }
+}
+
+fn color(status: Status) -> ratatui::style::Color {
+    match status {
+        Status::Permission
+        | Status::Question
+        | Status::Waiting
+        | Status::Waits(_)
+        | Status::Failed => theme::RED,
+        Status::Finished => theme::GREEN,
+        Status::Working => theme::BLUE,
+        Status::Idle | Status::Gone => theme::DIM,
+    }
+}
+
+// One row per kind of line, read from top to bottom.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    let focused = app.zone == Zone::Rail || app.overlay == Some(crate::app::Overlay::Rail);
+    let frame = if focused {
+        Frame::Focused
+    } else {
+        Frame::Plain
+    };
+    let inside = boxed(buffer, area, "RAIL", frame);
+    if inside.width < 4 {
+        return;
+    }
+    put(
+        buffer,
+        area.x + 2,
+        area.bottom() - 1,
+        area.width - 4,
+        " ? keys ",
+        fg(theme::DIM),
+    );
+    // Which line the selection is on, to scroll to it.
+    let mut lines: Vec<Line> = Vec::new();
+    for section in Section::ALL {
+        let agents = app.section(section);
+        if agents.is_empty() {
+            continue;
+        }
+        if !lines.is_empty() {
+            lines.push(Line::Blank);
+        }
+        let folded = app.folded.contains(&section);
+        lines.push(Line::Head(section, folded, agents.len()));
+        if !folded {
+            lines.extend(agents.iter().map(|a| Line::Agent(a.session_id.clone())));
+        }
+    }
+    let at = lines
+        .iter()
+        .position(|l| matches!(l, Line::Agent(id) if Some(id) == app.selected.as_ref()))
+        .unwrap_or(0);
+    let skip = (at + 1).saturating_sub(usize::from(inside.height));
+    let mut hits = Vec::new();
+    for (row, line) in lines
+        .iter()
+        .skip(skip)
+        .take(usize::from(inside.height))
+        .enumerate()
+    {
+        let y = inside.y + u16::try_from(row).unwrap_or(0);
+        match line {
+            Line::Blank => {}
+            Line::Head(section, folded, count) => {
+                let mark = if *folded { "▸" } else { "▾" };
+                let mut text = format!("{mark} {}", section.title());
+                if *folded {
+                    text = format!("{text} {count}");
+                }
+                let x = put(
+                    buffer,
+                    inside.x + 1,
+                    y,
+                    inside.width - 1,
+                    &text,
+                    bold(theme::MAUVE),
+                );
+                for x in x + 1..inside.right().saturating_sub(1) {
+                    buffer[(x, y)].set_symbol("─").set_style(fg(theme::FAINT));
+                }
+            }
+            Line::Agent(id) => {
+                let Some(agent) = app.agent(id) else {
+                    continue;
+                };
+                let selected = Some(id) == app.selected.as_ref();
+                let status = app.status(agent);
+                let lead = matches!(agent.place, Place::Lead | Place::Mission);
+                let mark = if lead { "◆" } else { status.glyph() };
+                if selected {
+                    put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
+                }
+                let name_style = if selected {
+                    bold(theme::LAVENDER)
+                } else {
+                    fg(theme::TEXT)
+                };
+                put(
+                    buffer,
+                    inside.x + 3,
+                    y,
+                    1,
+                    mark,
+                    fg(if lead { theme::MAUVE } else { color(status) }),
+                );
+                put(
+                    buffer,
+                    inside.x + 5,
+                    y,
+                    inside.width.saturating_sub(8),
+                    &App::name(agent),
+                    name_style,
+                );
+                let (badge, badge_color) = if app.calls(agent) {
+                    ("◉", theme::RED)
+                } else {
+                    (
+                        if status == Status::Working {
+                            "●"
+                        } else {
+                            "○"
+                        },
+                        color(status),
+                    )
+                };
+                put(buffer, inside.right() - 2, y, 1, badge, fg(badge_color));
+                hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
+            }
+        }
+    }
+    app.hits.extend(hits);
+}
+
+enum Line {
+    Blank,
+    Head(Section, bool, usize),
+    Agent(String),
+}
+
+/// The column beside the Tree: what waits for you, and what to read.
+fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    let frame = if app.zone == Zone::Column {
+        Frame::Focused
+    } else {
+        Frame::Plain
+    };
+    let inside = boxed(buffer, area, "FOR YOU", frame);
+    let (waiting, finished) = app.column();
+    let width = inside.width.saturating_sub(2);
+    let mut y = inside.y;
+    let mut hits = Vec::new();
+    let groups = [
+        ("◉ WAITING FOR YOU", theme::RED, waiting),
+        ("✓ TO READ", theme::GREEN, finished),
+    ];
+    for (title, title_color, agents) in groups {
+        if y >= inside.bottom() {
+            break;
+        }
+        put(
+            buffer,
+            inside.x + 1,
+            y,
+            width,
+            &format!("{title} · {}", agents.len()),
+            bold(title_color),
+        );
+        y += 1;
+        for agent in agents {
+            if y + 1 >= inside.bottom() {
+                break;
+            }
+            let selected =
+                app.zone == Zone::Column && app.selected.as_ref() == Some(&agent.session_id);
+            let style = if selected {
+                bold(theme::LAVENDER)
+            } else {
+                fg(theme::TEXT)
+            };
+            let status = app.status(agent);
+            put(buffer, inside.x + 1, y, 14, &App::name(agent), style);
+            put(
+                buffer,
+                inside.x + 16,
+                y,
+                13,
+                &status.words(),
+                fg(color(status)),
+            );
+            let since = agent.since.map(|at| age(app.now - at)).unwrap_or_default();
+            put(buffer, inside.x + 29, y, 7, &since, fg(theme::DIM));
+            let detail = if status.waits_for_you() {
+                app.decision(&agent.session_id)
+                    .map(|d| d.summary.clone())
+                    .or_else(|| agent.doing.clone())
+                    .or_else(|| agent.waiting_for.clone())
+                    .unwrap_or_default()
+            } else {
+                changes(agent)
+            };
+            put(
+                buffer,
+                inside.x + 3,
+                y + 1,
+                width.saturating_sub(2),
+                &detail,
+                fg(theme::DIM),
+            );
+            hits.push((
+                Rect::new(inside.x, y, inside.width, 2),
+                agent.session_id.clone(),
+            ));
+            y += 2;
+        }
+        y += 1;
+    }
+    app.hits.extend(hits);
+}
+
+/// `+212 −18 ↑3`, `no commit`, or nothing outside a repository.
+pub(crate) fn changes(agent: &UiAgent) -> String {
+    let Some(changes) = agent.changes else {
+        return String::new();
+    };
+    if changes.files == 0 && changes.ahead == 0 {
+        return if changes.dirty {
+            "dirty".to_owned()
+        } else {
+            "no commit".to_owned()
+        };
+    }
+    let mut text = format!("+{} −{}", changes.insertions, changes.deletions);
+    if changes.ahead > 0 {
+        text = format!("{text} ↑{}", changes.ahead);
+    }
+    if changes.dirty {
+        text.push_str(" dirty");
+    }
+    text
+}
+
+/// An age in minutes, hours or days: the only times shown.
+pub(crate) fn age(millis: i64) -> String {
+    let minutes = millis.max(0) / 60_000;
+    match minutes {
+        0 => "<1 m".to_owned(),
+        1..=59 => format!("{minutes} min"),
+        60..=1439 => format!("{} h", minutes / 60),
+        _ => format!("{} d", minutes / 1440),
+    }
+}
+
+pub(crate) fn since(app: &App, agent: &UiAgent) -> String {
+    agent.since.map(|at| age(app.now - at)).unwrap_or_default()
+}
+
+pub(crate) fn percent(agent: &UiAgent) -> String {
+    agent
+        .context_percent
+        .map_or_else(|| "?".to_owned(), |p| format!("{p}%"))
+}
+
+/// One line per agent, the most urgent first.
+#[allow(clippy::too_many_lines)] // One table, read from top to bottom.
+fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    let frame = if app.zone == Zone::View {
+        Frame::Focused
+    } else {
+        Frame::Plain
+    };
+    let count = app.urgent().len();
+    let inside = boxed(buffer, area, &format!("ALL · {count}"), frame);
+    if area.width > 40 {
+        put(
+            buffer,
+            area.right() - 22,
+            area.y,
+            20,
+            " most urgent first ",
+            fg(theme::DIM),
+        );
+    }
+    if inside.height < 3 {
+        return;
+    }
+    let room = inside.width.saturating_sub(4);
+    // Columns in the order shown; the optional ones are dropped first.
+    let mut columns: Vec<(&str, u16, bool)> = vec![
+        ("NAME", 18, true),
+        ("ROLE", 11, false),
+        ("STATE", 13, true),
+        ("SINCE", 8, true),
+        ("REPOSITORY", 16, true),
+        ("BRANCH", 20, false),
+        ("MODEL", 11, false),
+        ("CTX", 6, true),
+        ("CHANGES", 15, true),
+        ("WHERE", 20, false),
+    ];
+    let order = ["WHERE", "ROLE", "BRANCH", "MODEL"];
+    let width = |c: &[(&str, u16, bool)]| c.iter().map(|c| c.1).sum::<u16>();
+    for name in order {
+        if width(&columns) <= room {
+            break;
+        }
+        columns.retain(|c| c.0 != name);
+    }
+    if width(&columns) < room {
+        // What is left goes to the name.
+        columns[0].1 += (room - width(&columns)).min(14);
+    }
+    let mut x = inside.x + 4;
+    for (title, w, _) in &columns {
+        put(buffer, x, inside.y, *w, title, bold(theme::MAUVE));
+        x = x.saturating_add(*w);
+    }
+    let agents = app.urgent();
+    let visible = usize::from(inside.height - 2);
+    let at = agents
+        .iter()
+        .position(|a| Some(&a.session_id) == app.selected.as_ref())
+        .unwrap_or(0);
+    let skip = (at + 1).saturating_sub(visible);
+    let mut hits = Vec::new();
+    for (row, agent) in agents.iter().skip(skip).take(visible).enumerate() {
+        let y = inside.y + 2 + u16::try_from(row).unwrap_or(0);
+        let selected = Some(&agent.session_id) == app.selected.as_ref();
+        let status = app.status(agent);
+        if selected {
+            put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
+        }
+        put(
+            buffer,
+            inside.x + 2,
+            y,
+            1,
+            status.glyph(),
+            fg(color(status)),
+        );
+        let mut x = inside.x + 4;
+        for (title, w, _) in &columns {
+            let (text, style) = match *title {
+                "NAME" => (
+                    App::name(agent),
+                    if selected {
+                        bold(theme::LAVENDER)
+                    } else {
+                        fg(theme::TEXT)
+                    },
+                ),
+                "ROLE" => (role(agent).to_owned(), fg(theme::DIM)),
+                "STATE" => (status.words(), fg(color(status))),
+                "SINCE" => (since(app, agent), fg(theme::DIM)),
+                "REPOSITORY" => (place_of(agent), fg(theme::TEXT)),
+                "BRANCH" => (agent.branch.clone().unwrap_or_default(), fg(theme::TEXT)),
+                "MODEL" => (agent.model.clone().unwrap_or_default(), fg(theme::DIM)),
+                "CTX" => (percent(agent), fg(theme::DIM)),
+                "CHANGES" => (changes(agent), fg(theme::TEXT)),
+                _ => (
+                    if agent.background {
+                        "background".to_owned()
+                    } else {
+                        agent.mission.clone().unwrap_or_default()
+                    },
+                    fg(theme::DIM),
+                ),
+            };
+            put(
+                buffer,
+                x,
+                y,
+                w.saturating_sub(1).min(inside.right().saturating_sub(x)),
+                &text,
+                style,
+            );
+            x = x.saturating_add(*w);
+        }
+        hits.push((
+            Rect::new(inside.x, y, inside.width, 1),
+            agent.session_id.clone(),
+        ));
+    }
+    app.hits.extend(hits);
+}
+
+/// The repository, or the directory of a session outside any.
+pub(crate) fn place_of(agent: &UiAgent) -> String {
+    agent.repo.clone().unwrap_or_else(|| {
+        agent
+            .cwd
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    })
+}
+
+pub(crate) fn role(agent: &UiAgent) -> &'static str {
+    match agent.place {
+        Place::Lead => "lead",
+        Place::Mission => "mission",
+        Place::Worker => "worker",
+        Place::Own => "on its own",
+    }
+}
+
+fn later(app: &App, buffer: &mut Buffer, area: Rect, view: View) {
+    let frame = if app.zone == Zone::View {
+        Frame::Focused
+    } else {
+        Frame::Plain
+    };
+    let inside = boxed(buffer, area, &view.name().to_uppercase(), frame);
+    let lines = [
+        format!("{} arrives with stage 3 of this interface.", view.name()),
+        format!("Until then, the web page shows it: `{} ui`.", app.command),
+        "1 Tree   2 All".to_owned(),
+    ];
+    for (index, line) in lines.iter().enumerate() {
+        put(
+            buffer,
+            inside.x + 2,
+            inside.y + 1 + u16::try_from(index).unwrap_or(0),
+            inside.width.saturating_sub(4),
+            line,
+            fg(theme::DIM),
+        );
+    }
+}
+
+fn status(app: &App, buffer: &mut Buffer, area: Rect) {
+    let (mode, mode_color) = match (&app.connection, &app.overlay) {
+        (Connection::Offline(_), _) => ("OFFLINE".to_owned(), theme::RED),
+        (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW),
+        _ if app.filtering => ("FILTER".to_owned(), theme::YELLOW),
+        _ => (app.view.name().to_uppercase(), theme::LAVENDER),
+    };
+    let mut x = put(
+        buffer,
+        area.x + 1,
+        area.y,
+        12,
+        &format!(" {mode} "),
+        badge(mode_color),
+    ) + 2;
+    let subject = if app.filtering || !app.filter.is_empty() {
+        format!("/{}{}", app.filter, if app.filtering { "▏" } else { "" })
+    } else if app.snapshot.agents.is_empty() {
+        "no agent".to_owned()
+    } else {
+        app.selected_agent().map(App::name).unwrap_or_default()
+    };
+    x = put(buffer, x, area.y, area.width / 3, &subject, fg(theme::TEXT)) + 2;
+    let mut keys: Vec<String> = Vec::new();
+    if app.overlay.is_some() {
+        keys.push("esc close".to_owned());
+    } else if app.filtering {
+        keys.push("↵ keep   esc clear".to_owned());
+    } else {
+        let hidden = app.hidden();
+        if hidden > 0 {
+            keys.push(format!(". {hidden} hidden"));
+        }
+        if !app.snapshot.agents.is_empty() {
+            keys.push("↵ see".to_owned());
+            keys.push("o open".to_owned());
+            if area.width >= 90 {
+                keys.push("/ filter".to_owned());
+            }
+        }
+        keys.push("? help".to_owned());
+        keys.push("q quit".to_owned());
+    }
+    let keys = keys.join("   ");
+    let width = u16::try_from(keys.width()).unwrap_or(0);
+    let at = area.right().saturating_sub(width + 2).max(x);
+    put(
+        buffer,
+        at,
+        area.y,
+        area.right().saturating_sub(at),
+        &keys,
+        fg(theme::DIM),
+    );
+}

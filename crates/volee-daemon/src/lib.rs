@@ -30,6 +30,7 @@ mod state;
 mod support;
 mod tidy;
 mod transcript;
+mod ui;
 mod web;
 mod work;
 
@@ -43,3 +44,4 @@ pub use hook_server::HookServerConfig;
 pub use log::{EventLog, LogError, MemoryLog};
 pub use server::{Config, Daemon};
 pub use sqlite::SqliteLog;
+pub use ui::UiFiles;

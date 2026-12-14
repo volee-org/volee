@@ -21,6 +21,7 @@ use volee_proto::methods::{
 };
 use volee_proto::paths::Paths;
 use volee_proto::rpc::{self, Id, Notification, Outcome, Request, Response, RpcError, Version2};
+use volee_proto::ui::UiSubscribe;
 
 use crate::clock::Clock;
 use crate::error::DaemonError;
@@ -84,6 +85,9 @@ pub(crate) struct Shared {
     pub(crate) paths: Paths,
     /// The agents view, when configured and Claude Code is available.
     pub(crate) agents: Option<Arc<crate::agents_view::Agents>>,
+    /// The snapshot the terminal interface reads, set before the first
+    /// connection when there is an agents view.
+    pub(crate) ui: std::sync::OnceLock<Arc<crate::ui::Ui>>,
     /// The connections that joined for agents of other harnesses (ADR 0014).
     pub(crate) presence: crate::join::Presence,
     /// Requests to read an agent's delivery evidence again now.
@@ -177,6 +181,7 @@ impl Daemon {
             fix: config.evidence.fix.clone(),
             paths: config.paths,
             agents: agents.clone(),
+            ui: std::sync::OnceLock::new(),
             presence: crate::join::Presence::default(),
             checks: crate::evidence::Checks::default(),
             forge: std::sync::Mutex::new(None),
@@ -185,6 +190,7 @@ impl Daemon {
         if let Some(dir) = config.spool {
             replay_spool(&shared, dir).await;
         }
+        let ui_files = config.evidence.ui.clone();
         let refresher = crate::evidence::spawn(&shared, config.evidence);
         let following = shared.agents.clone().map(|agents| {
             tokio::spawn(crate::agents_view::follow_listings(
@@ -206,8 +212,27 @@ impl Daemon {
                     stop.clone(),
                 ))
             });
+        let decisions = config
+            .hook_server
+            .as_ref()
+            .map(|hooks| crate::decisions::Decisions::new(hooks.hold));
+        let ui = crate::ui::start(
+            shared.agents.clone(),
+            decisions.clone(),
+            config
+                .agents_view
+                .as_ref()
+                .map(|view| view.database.as_path()),
+            ui_files,
+            &stop,
+        );
+        let feeding = ui.map(|(ui, task)| {
+            let _ = shared.ui.set(ui);
+            task
+        });
         let (hooks, merging) = start_hook_server(
             config.hook_server,
+            decisions,
             shared.agents.clone(),
             reviews,
             Arc::clone(&rules),
@@ -237,6 +262,7 @@ impl Daemon {
         connections.abort_all();
         for task in [
             refresher,
+            feeding,
             Some(files),
             hooks,
             merging,
@@ -283,6 +309,7 @@ fn open_reviews(
 /// already in use stops the daemon with a message instead of failing later.
 async fn start_hook_server(
     config: Option<crate::hook_server::HookServerConfig>,
+    decisions: Option<Arc<crate::decisions::Decisions>>,
     agents: Option<Arc<crate::agents_view::Agents>>,
     reviews: Option<Arc<crate::review::Reviews>>,
     rules: Arc<crate::rules::RulesService>,
@@ -304,7 +331,7 @@ async fn start_hook_server(
     })?;
     tracing::info!(addr = ?listener.local_addr().ok(), "hook server ready");
     // The web interface shares the listener, when there are agents to show.
-    let decisions = crate::decisions::Decisions::new(hook_config.hold);
+    let decisions = decisions.unwrap_or_else(|| crate::decisions::Decisions::new(hook_config.hold));
     let assessments = match crate::assess::Assessments::open(rules, &hook_config.database) {
         Ok(assessments) => Some(Arc::new(assessments)),
         Err(error) => {
@@ -575,6 +602,14 @@ async fn serve_connection(stream: UnixStream, shared: Arc<Shared>) {
             subscribe(&shared, request, &outgoing, &mut tasks).await;
             continue;
         }
+        if request.method == UiSubscribe::NAME {
+            tasks.spawn(crate::ui::subscribe(
+                shared.ui.get().cloned(),
+                request,
+                outgoing.clone(),
+            ));
+            continue;
+        }
         if request.method == Join::NAME {
             joined.extend(join(&shared, request, &outgoing).await);
             continue;
@@ -678,7 +713,7 @@ async fn subscribe(
     });
 }
 
-fn response(id: Option<Id>, result: Result<Value, RpcError>) -> Response {
+pub(crate) fn response(id: Option<Id>, result: Result<Value, RpcError>) -> Response {
     Response {
         jsonrpc: Version2,
         id,
@@ -698,7 +733,10 @@ fn notification(event: &SeqEvent) -> Notification {
 }
 
 /// Queues one JSON line; returns `false` when the connection is gone.
-fn send<T: serde::Serialize>(outgoing: &mpsc::UnboundedSender<String>, message: &T) -> bool {
+pub(crate) fn send<T: serde::Serialize>(
+    outgoing: &mpsc::UnboundedSender<String>,
+    message: &T,
+) -> bool {
     match serde_json::to_string(message) {
         Ok(mut line) => {
             line.push('\n');

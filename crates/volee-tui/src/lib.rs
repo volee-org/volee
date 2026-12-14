@@ -1,0 +1,25 @@
+//! The terminal interface of volee: a client of the daemon that shows every
+//! agent, what needs the person, and takes them to the agent's real
+//! terminal. It reads no screen and types into no agent.
+//!
+//! - [`app`]: the state and what keys and clicks do to it, without any IO.
+//! - [`draw`]: the screen as a function of that state.
+//! - [`see`]: finding an agent's terminal and saying where it is.
+//! - [`run()`]: the terminal, the daemon connection and the loop.
+//!
+//! The loop is asleep until a key, a resize or a snapshot arrives, and writes
+//! to the terminal only when the screen differs from the one before.
+
+pub mod app;
+pub mod draw;
+mod run;
+pub mod see;
+mod theme;
+mod tree;
+
+#[cfg(test)]
+mod fixture;
+#[cfg(test)]
+mod screen_tests;
+
+pub use run::{Options, RunError, run};
