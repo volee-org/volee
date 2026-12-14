@@ -8,14 +8,22 @@ when none runs. It shows every Claude Code session of the machine: the **Tree**
 urgent first), with each one's state, branch, changes, model and context.
 
 It reads no screen and types into no agent. `↵` goes to the agent's real
-terminal (in Rex for now), or says where it is. Permissions and questions are
+terminal (in Rex, tmux or herdr), or says where it is. Permissions and questions are
 shown there and answered in the agent's terminal or in the web page described
 below. `?` lists the keys, and the bar at the bottom shows those that work
 right now.
 
-The Messages, Journal and Worktrees views are not built yet. Until volee
-launches agents itself, the lead and mission links are read from the registry
-of rex-cockpit (`~/.local/state/rex-cockpit/agents.json`, read only;
+`+` starts a **worker** (one task in one repository, in a worktree of its
+own), a **mission** (an objective over several repositories, led by a
+coordinator that launches workers) or a **lead**. The dialog shows the command
+before `↵` runs it. It opens in a new tab of the multiplexer volee runs in
+(Rex, tmux, herdr), or without one as a Claude Code background session. The
+repositories offered are those of `config.lua`. See
+[`volee launch`](cli.md#launching) for the same from a shell.
+
+The Messages, Journal and Worktrees views are not built yet. For what volee did
+not launch, the lead and mission links are read from the registry of
+rex-cockpit (`~/.local/state/rex-cockpit/agents.json`, read only;
 `VOLEE_LAB_REGISTRY` names another file, or none when empty). The model and the
 context are estimates read from the session's transcript. Sessions started
 before volee's hooks were written again (`volee doctor`) do not say which pane

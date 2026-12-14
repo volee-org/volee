@@ -44,6 +44,29 @@ volee ui              # open the inbox in the browser
 volee ui --no-open    # only print the link (it carries the access token)
 ```
 
+## Launching
+
+```sh
+volee launch worker <repository> <name> "<task>" [--mission M] [--model haiku] [--effort low]
+volee launch mission <name> "<objective>" --repo <repository> [--repo ...] [--worker-model sonnet]
+volee launch lead <name> ["<first task>"] [--repo <repository>]
+```
+
+A `<repository>` is a name from `config.lua` (or, read only, from the list of
+rex-cockpit) or a directory. The session opens in a new tab of the multiplexer
+the command runs in (Rex, tmux, herdr), else in Claude Code's background
+(`claude attach <id>`). A lead and a coordinator are told to use these
+commands, so what they launch lands beside them. Claude Code asks to trust a
+directory it never worked in: answer it in the new tab.
+
+```sh
+volee propose -- git push -u origin my-branch
+```
+
+types the command at the prompt of a shell in a pane beside the caller (a
+floating pane in Rex and tmux, a split in herdr) and **does not run it**. The
+pane does not take the keyboard: go to it and press Enter.
+
 ## What volee sees
 
 ```sh
