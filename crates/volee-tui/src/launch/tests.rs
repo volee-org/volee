@@ -1,0 +1,180 @@
+use super::*;
+
+fn setup() -> Setup {
+    Setup {
+        program: "/opt/v 2/volee".into(),
+        claude: "/usr/local/bin/claude".into(),
+        settings: Some("/state/launch-settings.json".into()),
+        briefs: "/state/briefs".into(),
+        repos: vec![
+            Repo {
+                name: "api".into(),
+                path: "/code/api".into(),
+            },
+            Repo {
+                name: "web".into(),
+                path: "/code/web".into(),
+            },
+        ],
+        socket: "/state/volee.sock".into(),
+        env: [
+            ("PATH", "/usr/bin"),
+            ("VOLEE_STATE_DIR", "/state"),
+            ("VOLEE_COMMAND", "volee2"),
+            ("HOME", "/home/me"),
+            ("ANTHROPIC_API_KEY", "secret"),
+            ("TMUX", "/tmp/t,1,0"),
+            ("CLAUDECODE", "1"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into(),
+    }
+}
+
+fn worker() -> Request {
+    Request {
+        kind: Kind::Worker,
+        name: "cart".into(),
+        task: "  Show an empty state; then stop.  ".into(),
+        repos: vec![setup().repos[0].clone()],
+        mission: Some("refunds".into()),
+        parent: Some("lead-session".into()),
+        model: Some("haiku".into()),
+        effort: Some("low".into()),
+        ..Request::default()
+    }
+}
+
+fn words(words: &[&str]) -> Vec<String> {
+    words.iter().map(|w| (*w).to_owned()).collect()
+}
+
+#[test]
+fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
+    let plan = plan(&worker(), &setup(), "id-1", Where::Tab("tmux")).unwrap();
+    assert_eq!(plan.cwd, PathBuf::from("/code/api"));
+    assert_eq!(
+        plan.argv,
+        words(&[
+            "/usr/local/bin/claude",
+            "-w",
+            "cart",
+            "--name",
+            "cart",
+            "--session-id",
+            "id-1",
+            "--model",
+            "haiku",
+            "--effort",
+            "low",
+            "--settings",
+            "/state/launch-settings.json",
+            "--",
+            "Show an empty state; then stop.",
+        ])
+    );
+    // Only what the agent needs to reach the same daemon: no key, no
+    // multiplexer variable of the client.
+    let tab = plan.tab_argv();
+    assert_eq!(
+        tab[..4],
+        words(&[
+            "/usr/bin/env",
+            "PATH=/usr/bin",
+            "VOLEE_COMMAND=volee2",
+            "VOLEE_STATE_DIR=/state",
+        ])
+    );
+    assert_eq!(tab[4..], plan.argv[..]);
+    assert_eq!(plan.brief, None);
+    assert_eq!(plan.fetch, Some("/code/api".into()));
+    assert_eq!(plan.record.kind, Place::Worker);
+    assert_eq!(plan.record.session_id.as_deref(), Some("id-1"));
+    assert_eq!(plan.record.mission.as_deref(), Some("refunds"));
+    assert_eq!(plan.record.parent.as_deref(), Some("lead-session"));
+}
+
+#[test]
+fn without_a_multiplexer_no_session_id_is_asked_for() {
+    let plan = plan(&worker(), &setup(), "id-1", Where::Background).unwrap();
+    assert!(!plan.argv.contains(&"--session-id".to_owned()));
+    assert_eq!(plan.record.session_id, None);
+}
+
+#[test]
+fn a_mission_gets_its_brief_its_directories_and_no_editing_tools() {
+    let request = Request {
+        kind: Kind::Mission,
+        name: "refunds".into(),
+        task: "A customer can ask for a refund.".into(),
+        repos: setup().repos,
+        worker_model: Some("haiku".into()),
+        ..Request::default()
+    };
+    let plan = plan(&request, &setup(), "id-2", Where::Tab("rex")).unwrap();
+    let (path, text) = plan.brief.clone().unwrap();
+    assert_eq!(path, PathBuf::from("/state/briefs/refunds-id-2.md"));
+    assert!(text.contains("A customer can ask for a refund."));
+    assert!(
+        text.contains("'/opt/v 2/volee' launch worker <repository> <name> \"<task>\" --mission refunds --model haiku\n"),
+        "{text}"
+    );
+    assert_eq!(plan.cwd, PathBuf::from("/code/api"));
+    let from = plan
+        .argv
+        .iter()
+        .position(|w| w == "--append-system-prompt-file")
+        .unwrap();
+    assert_eq!(
+        plan.argv[from..],
+        words(&[
+            "--append-system-prompt-file",
+            "/state/briefs/refunds-id-2.md",
+            "--add-dir=/code/web",
+            "--disallowedTools=Edit,Write,NotebookEdit",
+            "--",
+            "A customer can ask for a refund.",
+        ])
+    );
+    assert_eq!(plan.record.mission.as_deref(), Some("refunds"));
+    assert_eq!(
+        plan.record.objective.as_deref(),
+        Some("A customer can ask for a refund.")
+    );
+    assert_eq!(plan.fetch, None);
+}
+
+#[test]
+fn a_lead_may_start_without_a_task() {
+    let request = Request {
+        kind: Kind::Lead,
+        name: "boss".into(),
+        repos: vec![setup().repos[1].clone()],
+        ..Request::default()
+    };
+    let plan = plan(&request, &setup(), "id-3", Where::Tab("herdr")).unwrap();
+    assert!(!plan.argv.contains(&"--".to_owned()));
+    assert!(!plan.argv.contains(&"-w".to_owned()));
+    assert!(plan.brief.unwrap().1.contains("- api: /code/api"));
+}
+
+#[test]
+fn a_bad_name_no_repository_or_no_task_is_refused() {
+    let refused = |change: fn(&mut Request)| {
+        let mut request = worker();
+        change(&mut request);
+        plan(&request, &setup(), "i", Where::Background).unwrap_err()
+    };
+    assert!(refused(|r| r.name = "--dangerously-skip-permissions".into()).contains("a name"));
+    assert!(refused(|r| r.name = "a b".into()).contains("a name"));
+    assert!(refused(|r| r.repos.clear()).contains("repository"));
+    assert!(refused(|r| r.task = " ".into()).contains("task"));
+}
+
+#[test]
+fn a_task_that_looks_like_a_flag_stays_the_prompt() {
+    let mut request = worker();
+    request.task = "--help".into();
+    let plan = plan(&request, &setup(), "i", Where::Background).unwrap();
+    assert_eq!(plan.argv[plan.argv.len() - 2..], words(&["--", "--help"]));
+}

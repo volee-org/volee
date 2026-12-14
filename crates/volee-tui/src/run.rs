@@ -19,6 +19,7 @@ use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
 use crate::app::{App, Effect, Overlay, Report};
+use crate::launch::{self, Setup};
 use crate::{draw, see};
 
 /// How often the loop wakes to move the ages, which are in minutes: one may
@@ -35,6 +36,8 @@ pub struct Options {
     pub socket: PathBuf,
     /// How the person calls this program.
     pub command: String,
+    /// What launching needs; the socket and the variables are filled here.
+    pub launching: Setup,
 }
 
 /// Why the interface stopped on its own.
@@ -65,10 +68,13 @@ pub fn run(options: &Options) -> Result<(), RunError> {
     let env = volee_mux::process_env();
     let home = PathBuf::from(env.get("HOME").cloned().unwrap_or_default());
     let mut app = App::new(&options.command);
-    app.inside = volee_mux::detect(&home, &env)
-        .iter()
-        .find(|adapter| adapter.current(&env))
-        .map(|adapter| adapter.name());
+    let adapters = volee_mux::detect(&home, &env);
+    app.inside = volee_mux::current(&adapters, &env).map(volee_mux::Multiplexer::name);
+    app.launching = Setup {
+        socket: options.socket.clone(),
+        env: env.clone(),
+        ..options.launching.clone()
+    };
 
     // Connected before the terminal is taken, so that the first frame drawn
     // is nearly always the full one.
@@ -115,6 +121,7 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                     Some(Effect::See(session)) => {
                         go(&app, session, &options.socket, &home, &sender);
                     }
+                    Some(Effect::Launch(request)) => start(&app, *request, &home, &sender),
                     None => {}
                 },
                 Message::Input(Event::Mouse(mouse)) => app.mouse(mouse),
@@ -171,12 +178,30 @@ fn go(app: &App, session: String, socket: &Path, home: &Path, sender: &Sender<Me
         };
         let report = match blocking::call::<AgentPanes>(&socket, params, Duration::from_secs(5)) {
             Ok(info) => {
-                let adapters = volee_mux::detect(&home, &volee_mux::process_env());
-                see::see(&name, &session, &info, &adapters, &see::terminal_of)
+                let env = volee_mux::process_env();
+                let adapters = volee_mux::detect(&home, &env);
+                see::see(&name, &session, &info, &adapters, &env, &see::terminal_of)
             }
             Err(error) => Report {
                 title: format!("see {name}"),
                 lines: vec![error.to_string()],
+            },
+        };
+        let _ = sender.send(Message::Saw(report));
+    });
+}
+
+/// A launch, off the loop: it talks to the multiplexer, git and the daemon.
+fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Message>) {
+    let (setup, place) = (app.launching.clone(), app.launches_in());
+    let (home, sender) = (home.to_owned(), sender.clone());
+    thread::spawn(move || {
+        let adapters = volee_mux::detect(&home, &setup.env);
+        let report = match launch::plan(&request, &setup, &launch::new_session_id(), place) {
+            Ok(plan) => launch::launch(&plan, &setup, &adapters).report,
+            Err(why) => Report {
+                title: format!("new {}", request.kind.word()),
+                lines: vec![why],
             },
         };
         let _ = sender.send(Message::Saw(report));

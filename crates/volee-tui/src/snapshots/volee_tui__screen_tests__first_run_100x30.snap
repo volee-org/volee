@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
 
 
 
-  TREE   no agent                                                                  ? help   q quit
+  TREE   no agent                                                          + new   ? help   q quit

@@ -7,6 +7,7 @@ pub(crate) mod daemon;
 pub(crate) mod doctor;
 pub(crate) mod events;
 pub(crate) mod hook;
+pub(crate) mod launch;
 
 pub(crate) mod login;
 pub(crate) mod ls;

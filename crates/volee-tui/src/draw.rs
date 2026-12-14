@@ -788,6 +788,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     let (mode, mode_color) = match (&app.connection, &app.overlay) {
         (Connection::Offline(_), _) => ("OFFLINE".to_owned(), theme::RED),
         (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW),
+        (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW),
         _ if app.filtering => ("FILTER".to_owned(), theme::YELLOW),
         _ => (app.view.name().to_uppercase(), theme::LAVENDER),
     };
@@ -824,6 +825,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
                 keys.push("/ filter".to_owned());
             }
         }
+        keys.push("+ new".to_owned());
         keys.push("? help".to_owned());
         keys.push("q quit".to_owned());
     }

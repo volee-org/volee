@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, 80, 24)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓…
+─┃  ▸  worker   [mission]   lead                                              ┃─
+┏┃                                                                            ┃┓
+┃┃    name                                                                    ┃┃
+┃┃    objective                                                               ┃┃
+┃┃    under        ‹ nobody ›                                                 ┃┃
+┃┃    repositories [x] api  [ ] web                                           ┃┃
+┃┃    coordinator  ‹ sonnet ›                                                 ┃┃
+┃┃    effort       ‹ medium ›                                                 ┃┃
+┃┃    its workers  ‹ sonnet ›                                                 ┃┃
+┃┃    their effort ‹ medium ›                                                 ┃┃
+┃┃                                                                            ┃┃
+┃┃  WILL RUN  no multiplexer here: a Claude background session                ┃┃
+┃┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with…  ┃┃
+┗┃                                                                            ┃┛
+╭┃                                                                            ┃╮
+│┃                                                                            ┃│
+│┃                                                                            ┃│
+│┃                                                                            ┃│
+│┃                                                                            ┃│
+│┃  tab next field   ←→ change   ↵ launch   esc cancel                        ┃│
+╰┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╯
+  NEW   api-orders                                                   esc close

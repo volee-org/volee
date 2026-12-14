@@ -253,6 +253,20 @@ fn settings(paths: &Paths) -> (u16, Holds) {
     )
 }
 
+/// The hooks file volee gives, with `--settings`, to the sessions it
+/// launches: a new worktree has not got the repository's local settings. It
+/// lives in volee's own state directory and touches no file of the person.
+pub(crate) fn launch_settings(paths: &Paths) -> Result<PathBuf> {
+    let (port, mut holds) = settings(paths);
+    let rules = volee_rules::Rules::load(None, Some(&paths.config_dir));
+    holds.question_delay = rules.settings().held_question_timeout().as_secs();
+    let token = hook_token::read_or_create(&paths.hook_token_file())
+        .with_context(|| format!("cannot create {}", paths.hook_token_file().display()))?;
+    let target = paths.state_dir.join("launch-settings.json");
+    save(&target, &with_hooks(json!({}), port, holds, &token)?)?;
+    Ok(target)
+}
+
 fn settings_file(options: &Options) -> Result<PathBuf> {
     if options.user {
         let home = std::env::var_os("HOME").context("HOME is not set")?;

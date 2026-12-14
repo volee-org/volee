@@ -7,18 +7,19 @@
 use std::process::Command;
 use std::time::Duration;
 
-use volee_mux::{How, Multiplexer, Shown, Whereabouts};
+use volee_mux::{How, Multiplexer, Pane, Run, Shown, Vars, Whereabouts};
 use volee_proto::ui::PaneInfo;
 
 use crate::app::Report;
 
-/// Shows the pane of the agent called `name`, or says where it is. `terminal`
-/// names the terminal device of a process.
+/// Shows the pane of the agent called `name`, or says where it is. `env` is
+/// the client's own and `terminal` names the terminal device of a process.
 pub fn see(
     name: &str,
     session: &str,
     info: &PaneInfo,
     adapters: &[Box<dyn Multiplexer>],
+    env: &Vars,
     terminal: &dyn Fn(u32) -> Option<String>,
 ) -> Report {
     let whereabouts = Whereabouts {
@@ -28,16 +29,8 @@ pub fn see(
         env: info.env.clone(),
     };
     let title = format!("see {name}");
-    let mut failures = Vec::new();
-    for adapter in adapters.iter().filter(|a| a.available()) {
-        let found = match adapter.locate(&whereabouts) {
-            Ok(Some(found)) => found,
-            Ok(None) => continue,
-            Err(error) => {
-                failures.push(error.to_string());
-                continue;
-            }
-        };
+    let (found, failures) = volee_mux::locate(adapters, &whereabouts);
+    if let Some((adapter, found)) = found {
         let multiplexer = match adapter.name() {
             "rex" => "Rex",
             other => other,
@@ -53,13 +46,24 @@ pub fn see(
                 format!("✓ {name} is on screen"),
                 format!("{multiplexer} · session {session} › its pane{guessed}"),
             ],
+            Ok(Shown::PaneOnly(why)) if adapter.name() != "rex" => vec![
+                format!("Pane focused in {multiplexer}{guessed}."),
+                format!("({why})"),
+            ],
             Ok(Shown::PaneOnly(why)) => vec![
                 format!("Pane focused, but {multiplexer} did not switch sessions{guessed}."),
                 format!("({why})"),
                 format!("Open the session \"{session}\" to see it."),
             ],
             Ok(Shown::AttachWith(command)) => {
-                vec!["Attach to it with:".to_owned(), format!("  {command}")]
+                // In another multiplexer that can float: attached beside.
+                match beside(adapters, env, adapter, &found.pane) {
+                    Some(here) => vec![
+                        format!("{name} is in {multiplexer}, which no terminal was showing."),
+                        format!("Opened here, in a floating {here} pane."),
+                    ],
+                    None => vec!["Attach to it with:".to_owned(), format!("  {command}")],
+                }
             }
             Err(error) => vec![
                 format!("volee found its pane in the {multiplexer} session \"{session}\""),
@@ -71,6 +75,38 @@ pub fn see(
     let mut lines = whereabouts_in_words(session, info, terminal);
     lines.extend(failures.into_iter().map(|why| format!("({why})")));
     Report { title, lines }
+}
+
+/// Runs the command that attaches to `pane`'s session in a floating pane of
+/// the multiplexer volee runs in, when that is another one.
+fn beside(
+    adapters: &[Box<dyn Multiplexer>],
+    env: &Vars,
+    owner: &dyn Multiplexer,
+    pane: &Pane,
+) -> Option<&'static str> {
+    let here = volee_mux::current(adapters, env)?;
+    if here.name() == owner.name() {
+        return None;
+    }
+    let argv = owner.attach_argv(pane)?;
+    let cwd = std::env::current_dir().ok()?;
+    let own = Whereabouts {
+        pid: Some(std::process::id()),
+        parent_pid: None,
+        cwd: cwd.clone(),
+        env: env.clone(),
+    };
+    let found = here.locate(&own).ok()??;
+    if found.how == How::Directory {
+        return None;
+    }
+    here.float(&found.pane, &cwd, &argv, Run::Now).ok()?;
+    Some(if here.name() == "rex" {
+        "Rex"
+    } else {
+        here.name()
+    })
 }
 
 /// Where an agent is when no adapter can show it.
@@ -87,7 +123,7 @@ fn whereabouts_in_words(
             .and_then(|tmux| tmux.split(',').next())
             .unwrap_or_default();
         return vec![
-            format!("It runs in tmux, pane {pane}. volee cannot switch tmux yet."),
+            format!("It runs in tmux, pane {pane}. volee did not find that pane."),
             "To go there:".to_owned(),
             format!(
                 "  tmux -S {socket} attach \\; select-window -t {pane} \\; select-pane -t {pane}"
@@ -105,7 +141,7 @@ fn whereabouts_in_words(
     }
     if let Some(pane) = variable("HERDR_PANE_ID") {
         return vec![
-            format!("It runs in herdr, pane {pane}. volee cannot switch herdr yet."),
+            format!("It runs in herdr, pane {pane}. volee did not find that pane."),
             directory,
         ];
     }
@@ -182,7 +218,7 @@ mod tests {
             _near: &Pane,
             _cwd: &Path,
             _argv: &[String],
-            _run: volee_mux::Run,
+            _run: Run,
         ) -> Result<Pane, MuxError> {
             Err(MuxError::Unsupported("rex"))
         }
@@ -190,9 +226,14 @@ mod tests {
 
     fn report(fake: Fake, info: &PaneInfo) -> String {
         let adapters: Vec<Box<dyn Multiplexer>> = vec![Box::new(fake)];
-        see("api", "7c31e0b2-aaaa", info, &adapters, &|_| {
-            Some("ttys004".into())
-        })
+        see(
+            "api",
+            "7c31e0b2-aaaa",
+            info,
+            &adapters,
+            &Vars::new(),
+            &|_| Some("ttys004".into()),
+        )
         .lines
         .join("\n")
     }

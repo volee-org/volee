@@ -10,6 +10,8 @@ use ratatui::layout::{Position, Rect};
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
+use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
+
 /// One of the five views.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum View {
@@ -188,6 +190,8 @@ pub enum Overlay {
     Rail,
     /// Where the agent is.
     Told(Report),
+    /// The dialog that launches a worker, a mission or a lead.
+    New(Box<Form>),
 }
 
 /// What `see` found, to tell the person.
@@ -206,6 +210,8 @@ pub enum Effect {
     Quit,
     /// Go to this session's terminal.
     See(String),
+    /// Start this agent.
+    Launch(Box<launch::Request>),
 }
 
 /// Where a click selects an agent, filled by the last drawing.
@@ -240,6 +246,8 @@ pub struct App {
     pub command: String,
     /// The time, in milliseconds since the Unix epoch.
     pub now: i64,
+    /// What launching needs.
+    pub launching: Setup,
     /// The width of the last drawing.
     pub(crate) width: u16,
     /// Whether the last drawing showed the Tree as an outline.
@@ -607,6 +615,69 @@ impl App {
         Some(Effect::See(id))
     }
 
+    /// Where a launched agent goes.
+    pub(crate) fn launches_in(&self) -> Where {
+        self.inside.map_or(Where::Background, Where::Tab)
+    }
+
+    /// The dialog of `+`, on the selection's repository.
+    fn new_form(&self) -> Form {
+        let mut repos: Vec<Repo> = self.launching.repos.clone();
+        // Without a configured repository, the directories of the agents'
+        // own checkouts are offered.
+        if repos.is_empty() {
+            for agent in &self.snapshot.agents {
+                let repo = Repo::at(&agent.cwd);
+                if agent.repo.as_ref() == Some(&repo.name) && !repos.contains(&repo) {
+                    repos.push(repo);
+                }
+            }
+        }
+        let of = |place: Place| {
+            self.snapshot
+                .agents
+                .iter()
+                .filter(move |a| a.place == place && a.alive)
+        };
+        let parents = Parents {
+            missions: of(Place::Mission)
+                .filter_map(|a| Some((a.mission.clone()?, a.session_id.clone())))
+                .collect(),
+            leads: of(Place::Lead)
+                .map(|a| (Self::name(a), a.session_id.clone()))
+                .collect(),
+        };
+        let repo = self.selected_agent().and_then(|a| a.repo.clone());
+        Form::new(repos, parents, repo.as_deref())
+    }
+
+    fn form_key(&mut self, key: KeyCode) -> Option<Effect> {
+        let place = self.launches_in();
+        let Some(Overlay::New(form)) = &mut self.overlay else {
+            return None;
+        };
+        match form.key(key) {
+            FormKey::Filling => None,
+            FormKey::Cancel => {
+                self.overlay = None;
+                None
+            }
+            FormKey::Launch => {
+                let request = form.request();
+                // What would be refused stays in the dialog.
+                if let Err(why) = launch::plan(&request, &self.launching, "…", place) {
+                    form.refuse(why);
+                    return None;
+                }
+                self.overlay = Some(Overlay::Told(Report {
+                    title: format!("new {}", request.kind.word()),
+                    lines: vec![format!("Starting {}…", request.name)],
+                }));
+                Some(Effect::Launch(Box::new(request)))
+            }
+        }
+    }
+
     /// A key press.
     pub fn key(&mut self, key: KeyEvent) -> Option<Effect> {
         if key.kind == KeyEventKind::Release {
@@ -637,6 +708,9 @@ impl App {
             }
             return None;
         }
+        if matches!(self.overlay, Some(Overlay::New(_))) {
+            return self.form_key(key.code);
+        }
         if let Some(overlay) = &self.overlay {
             let rail = *overlay == Overlay::Rail;
             match key.code {
@@ -656,6 +730,11 @@ impl App {
         match key.code {
             KeyCode::Char('q') => return Some(Effect::Quit),
             KeyCode::Char('?') => self.overlay = Some(Overlay::Help),
+            KeyCode::Char('+') => {
+                if matches!(self.connection, Connection::Online) {
+                    self.overlay = Some(Overlay::New(Box::new(self.new_form())));
+                }
+            }
             KeyCode::Char('o') => {
                 if self.selected_agent().is_some() {
                     self.overlay = Some(Overlay::Card);

@@ -25,4 +25,4 @@ expression: "screen(&mut app(), width, height)"
 │ shop-api · feat/orders · worker of checkout-v2                               │
 │ ↵ See its terminal    o Open its card    / Filter                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  TREE   api-orders              . 2 hidden   ↵ see   o open   ? help   q quit
+  TREE   api-orders      . 2 hidden   ↵ see   o open   + new   ? help   q quit

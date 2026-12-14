@@ -5,6 +5,7 @@
 //! - [`app`]: the state and what keys and clicks do to it, without any IO.
 //! - [`draw`]: the screen as a function of that state.
 //! - [`see`]: finding an agent's terminal and saying where it is.
+//! - [`launch`]: starting a worker, a mission or a lead, proposing a command.
 //! - [`run()`]: the terminal, the daemon connection and the loop.
 //!
 //! The loop is asleep until a key, a resize or a snapshot arrives, and writes
@@ -12,6 +13,7 @@
 
 pub mod app;
 pub mod draw;
+pub mod launch;
 mod run;
 pub mod see;
 mod theme;

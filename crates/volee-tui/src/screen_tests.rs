@@ -180,6 +180,56 @@ fn a_card_shows_the_running_subagents_before_the_ended_ones() {
     );
 }
 
+fn launching() -> crate::launch::Setup {
+    crate::launch::Setup {
+        claude: "claude".to_owned(),
+        repos: ["api", "web"]
+            .map(|name| crate::launch::Repo::at(std::path::Path::new("/code").join(name).as_path()))
+            .to_vec(),
+        ..crate::launch::Setup::default()
+    }
+}
+
+#[test]
+fn plus_opens_the_dialog_and_enter_asks_for_the_launch() {
+    let mut app = app();
+    app.launching = launching();
+    screen(&mut app, 100, 30);
+    press(&mut app, &[KeyCode::Char('+')]);
+    insta::assert_snapshot!("new_worker_100x30", screen(&mut app, 100, 30));
+    // Nothing typed: the dialog stays and says why.
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    assert!(screen(&mut app, 100, 30).contains("a name is up to 40"));
+    for c in "cart".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "q: show it".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    let Some(Effect::Launch(request)) = press(&mut app, &[KeyCode::Enter]) else {
+        panic!("Enter launches");
+    };
+    assert_eq!(request.name, "cart");
+    assert_eq!(request.task, "q: show it", "q is typed, not obeyed");
+    assert!(screen(&mut app, 100, 30).contains("Starting cart…"));
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(app.overlay.is_none());
+}
+
+#[test]
+fn a_mission_on_a_small_screen() {
+    let mut app = app();
+    app.launching = launching();
+    app.inside = None;
+    screen(&mut app, 80, 24);
+    press(
+        &mut app,
+        &[KeyCode::Char('+'), KeyCode::Up, KeyCode::Up, KeyCode::Right],
+    );
+    insta::assert_snapshot!("new_mission_80x24", screen(&mut app, 80, 24));
+}
+
 #[test]
 fn filter_hidden_and_quit() {
     let mut app = app();
@@ -218,7 +268,7 @@ fn names_from_agents_cannot_write_control_characters_or_break_a_small_screen() {
     app.now = NOW;
     app.take(snapshot);
     for (width, height) in [(20, 5), (30, 10), (60, 15), (100, 16), (150, 12), (300, 80)] {
-        for key in ['1', '2', '3', '?', 'q', 'o'] {
+        for key in ['1', '2', '3', '?', 'q', 'o', '+'] {
             press(&mut app, &[KeyCode::Char(key)]);
             assert!(!screen(&mut app, width, height).contains('\u{1b}'));
         }

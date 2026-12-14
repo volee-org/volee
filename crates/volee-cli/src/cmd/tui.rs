@@ -28,8 +28,9 @@ fn open() -> Result<()> {
     // interface suggests are the right ones.
     let command = std::env::var("VOLEE_COMMAND").unwrap_or_else(|_| "volee".to_owned());
     volee_tui::run(&volee_tui::Options {
-        socket: paths.socket,
+        socket: paths.socket.clone(),
         command,
+        launching: super::launch::setup(&paths)?,
     })?;
     Ok(())
 }

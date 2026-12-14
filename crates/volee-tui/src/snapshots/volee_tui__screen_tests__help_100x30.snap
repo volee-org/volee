@@ -6,17 +6,17 @@ expression: "screen(&mut app, 100, 30)"
  ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ts       38%  ┃
-│              ┃                                                                    ┃ng       38%  ┃
-│ ▾ MISSIONS ──┃  EVERYWHERE                                                        ┃ts       38%  ┃
-│   ◆ auth-refa┃    ↑↓←→ hjkl   move (in the Tree, along the links)                 ┃ssion    38%  ┃
-│   ◆ checkout-┃    g G          first, last                                        ┃    ● 2 min   ┃
-│              ┃    ↵            see: go to the agent's real terminal               ┃    ✓ 3 min   ┃
-│ ▾ ON THEIR OW┃    o            open: everything volee knows of the agent          ┃hed      38%  ┃
-│   ○ try-ratat┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃ng       22%  ┃
-│              ┃    tab esc      next zone, back to the rail                        ┃              ┃
-│ ▾ BACKGROUND ┃    .            show or hide what ended                            ┃              ┃
+│ ▾ LEADS ─────┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓              ┃
+│   ◆ lead-shop┃                                                                    ┃ts       38%  ┃
+│              ┃  EVERYWHERE                                                        ┃ng       38%  ┃
+│ ▾ MISSIONS ──┃    ↑↓←→ hjkl   move (in the Tree, along the links)                 ┃ts       38%  ┃
+│   ◆ auth-refa┃    g G          first, last                                        ┃ssion    38%  ┃
+│   ◆ checkout-┃    ↵            see: go to the agent's real terminal               ┃    ● 2 min   ┃
+│              ┃    o            open: everything volee knows of the agent          ┃    ✓ 3 min   ┃
+│ ▾ ON THEIR OW┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃hed      38%  ┃
+│   ○ try-ratat┃    tab esc      next zone, back to the rail                        ┃ng       22%  ┃
+│              ┃    .            show or hide what ended                            ┃              ┃
+│ ▾ BACKGROUND ┃    +            new worker, mission or lead                        ┃              ┃
 │   ● nightly-d┃    /            filter by name, repository, branch                 ┃              ┃
 │              ┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
 │              ┃                                                                    ┃              ┃

@@ -154,6 +154,17 @@ enum Command {
         /// The shell.
         shell: clap_complete::Shell,
     },
+    /// Start a worker, a mission or a lead: in a new tab of the multiplexer
+    /// this runs in, else in Claude Code's background.
+    #[command(subcommand)]
+    Launch(LaunchCommand),
+    /// Open a command in a pane beside this one, typed at a shell's prompt
+    /// and not run: the person presses Enter.
+    Propose {
+        /// The command: one quoted line, or its words after `--`.
+        #[arg(required = true, trailing_var_arg = true)]
+        command: Vec<String>,
+    },
     /// Called by the hooks of agents volee launched. Not for people.
     #[command(hide = true)]
     Hook {
@@ -166,6 +177,120 @@ enum Command {
         #[arg(long, default_value_t = 3_600)]
         timeout: u64,
     },
+}
+
+#[derive(Debug, Subcommand)]
+enum LaunchCommand {
+    /// One task in one repository, in a worktree of its own.
+    Worker {
+        /// A repository of the configuration, or a directory.
+        repository: String,
+        /// The session's name and its worktree's.
+        name: String,
+        /// What it is asked to do.
+        task: String,
+        /// The mission it works for.
+        #[arg(long)]
+        mission: Option<String>,
+        /// Claude Code's `--model`.
+        #[arg(long)]
+        model: Option<String>,
+        /// Claude Code's `--effort`.
+        #[arg(long)]
+        effort: Option<String>,
+    },
+    /// An objective over several repositories, led by a coordinator.
+    Mission {
+        name: String,
+        objective: String,
+        /// A repository of the configuration, or a directory; repeatable.
+        #[arg(long = "repo", value_name = "REPOSITORY", required = true)]
+        repos: Vec<String>,
+        /// The coordinator's model.
+        #[arg(long)]
+        model: Option<String>,
+        #[arg(long)]
+        effort: Option<String>,
+        /// The model of the workers it launches.
+        #[arg(long)]
+        worker_model: Option<String>,
+        #[arg(long)]
+        worker_effort: Option<String>,
+    },
+    /// The agent that hands out the work.
+    Lead {
+        name: String,
+        /// What it starts with, if anything.
+        task: Option<String>,
+        /// Where it runs: a repository or a directory; this one when absent.
+        #[arg(long = "repo", value_name = "REPOSITORY")]
+        repo: Option<String>,
+        #[arg(long)]
+        model: Option<String>,
+        #[arg(long)]
+        effort: Option<String>,
+    },
+}
+
+impl From<LaunchCommand> for cmd::launch::Asked {
+    fn from(command: LaunchCommand) -> Self {
+        use volee_tui::launch::Kind;
+        let asked = |kind, name, task| Self {
+            kind,
+            name,
+            task,
+            repos: Vec::new(),
+            mission: None,
+            model: None,
+            effort: None,
+            worker_model: None,
+            worker_effort: None,
+        };
+        match command {
+            LaunchCommand::Worker {
+                repository,
+                name,
+                task,
+                mission,
+                model,
+                effort,
+            } => Self {
+                repos: vec![repository],
+                mission,
+                model,
+                effort,
+                ..asked(Kind::Worker, name, task)
+            },
+            LaunchCommand::Mission {
+                name,
+                objective,
+                repos,
+                model,
+                effort,
+                worker_model,
+                worker_effort,
+            } => Self {
+                repos,
+                model,
+                effort,
+                worker_model,
+                worker_effort,
+                ..asked(Kind::Mission, name, objective)
+            },
+            LaunchCommand::Lead {
+                name,
+                task,
+                repo,
+                model,
+                effort,
+            } => Self {
+                repos: repo.into_iter().collect(),
+                model,
+                effort,
+                ..asked(Kind::Lead, name, task.unwrap_or_default())
+            },
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -346,6 +471,8 @@ fn main() -> ExitCode {
             json,
         } => report(cmd::events::run(session, limit, json)),
         Command::Ui { no_open } => report(cmd::ui::run(no_open)),
+        Command::Launch(command) => cmd::launch::run(command.into()),
+        Command::Propose { command } => cmd::launch::propose(&command),
         command => async_main(command),
     }
 }
@@ -411,6 +538,8 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Config(_)
             | Command::Doctor { .. }
             | Command::Ui { .. }
+            | Command::Launch(_)
+            | Command::Propose { .. }
             | Command::Events { .. } => {
                 unreachable!("these commands run without the async runtime")
             }

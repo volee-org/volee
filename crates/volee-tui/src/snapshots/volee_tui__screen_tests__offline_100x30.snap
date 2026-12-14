@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
 │ shop-api · feat/orders · worker of checkout-v2                                                   │
 │ ↵ See its terminal    o Open its card    / Filter                                                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  OFFLINE   api-orders                    . 2 hidden   ↵ see   o open   / filter   ? help   q quit
+  OFFLINE   api-orders            . 2 hidden   ↵ see   o open   / filter   + new   ? help   q quit

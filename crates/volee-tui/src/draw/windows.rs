@@ -82,6 +82,10 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             }
             rail(app, buffer, at);
         }
+        Some(Overlay::New(form)) => {
+            let place = app.launches_in();
+            crate::launch::draw(&form, &app.launching, place, buffer, area);
+        }
         Some(Overlay::Told(report)) => {
             let width: u16 = 90;
             let text = usize::from(width.min(area.width.saturating_sub(2)).saturating_sub(6));
@@ -118,6 +122,7 @@ fn help(buffer: &mut Buffer, area: Rect) {
         ),
         ("  tab esc      next zone, back to the rail", text),
         ("  .            show or hide what ended", text),
+        ("  +            new worker, mission or lead", text),
         ("  /            filter by name, repository, branch", text),
         ("  q  ctrl+c    quit (the daemon keeps running)", text),
         ("", text),
