@@ -124,7 +124,10 @@ pub enum Status {
 impl Status {
     /// Whether it needs the person now.
     pub(crate) fn waits_for_you(self) -> bool {
-        matches!(self, Self::Permission | Self::Question | Self::Waiting)
+        matches!(
+            self,
+            Self::Permission | Self::Question | Self::Waiting | Self::Failed
+        )
     }
 
     pub(crate) fn words(self) -> String {

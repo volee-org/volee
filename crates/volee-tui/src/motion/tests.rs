@@ -148,7 +148,11 @@ fn the_next_frame_falls_on_the_next_step() {
 
 #[test]
 fn what_waits_for_you_pulses() {
-    let mut app = app(true, snapshot());
+    // The finished work of docs-api arrives as the test starts looking.
+    let mut before = snapshot();
+    before.agents[4].finished = false;
+    let mut app = app(true, before);
+    app.take(snapshot());
     let shades: Vec<String> = [0, 250, 500, 750]
         .into_iter()
         .map(|ms| {
@@ -163,17 +167,69 @@ fn what_waits_for_you_pulses() {
     insta::assert_snapshot!("pulse_shades", shades.join("\n"));
 }
 
+/// The quiet fixture, the work of docs-api finished or not.
+fn docs(finished: bool) -> Snapshot {
+    let mut snapshot = quiet();
+    snapshot.agents[4].finished = finished;
+    snapshot
+}
+
 #[test]
-fn finished_work_stops_calling_once_opened() {
-    let mut still = quiet();
-    still.agents[4].finished = true;
-    let mut app = app(true, still);
+fn arriving_work_pulses_a_few_seconds_then_keeps_a_still_mark() {
+    let mut app = app(true, docs(false));
+    app.take(docs(true));
+    // Its comet goes up to the parent, then the pulse goes on alone.
+    let arriving = frame_of(&mut app, NOW + 2_000 + 250);
+    assert_ne!(corner(&arriving, "docs-api"), theme::GREEN);
+    assert_eq!(app.motion.wanted.get(), STEADY_FPS);
+
+    let after = frame_of(&mut app, NOW + ARRIVAL_MS);
+    assert_eq!(corner(&after, "docs-api"), theme::GREEN);
+    assert_eq!(app.frame(), None);
+    // A later snapshot does not bring it back.
+    app.take(docs(true));
+    let later = frame_of(&mut app, NOW + ARRIVAL_MS + 60_000);
+    assert_eq!(corner(&later, "docs-api"), corner(&after, "docs-api"));
+    assert_eq!(app.frame(), None);
+}
+
+#[test]
+fn work_already_finished_is_marked_without_a_frame_until_opened() {
+    let mut app = app(true, docs(true));
     app.selected = Some("docs-api".to_owned());
-    frame_of(&mut app, NOW);
-    assert_eq!(app.frame(), Some(84));
+    let unread = frame_of(&mut app, NOW);
+    // The selected card keeps its call colour.
+    assert_eq!(corner(&unread, "docs-api"), theme::GREEN);
+    assert_eq!(app.frame(), None);
     app.key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE));
     app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-    frame_of(&mut app, NOW + 100);
+    let read = frame_of(&mut app, NOW + 100);
+    assert_ne!(corner(&read, "docs-api"), theme::GREEN);
+    assert_eq!(app.frame(), None);
+}
+
+#[test]
+fn an_agent_stopped_on_an_error_pulses_until_it_goes_on() {
+    let failed = |state| {
+        let mut snapshot = quiet();
+        snapshot.agents[4].state = Some(state);
+        snapshot
+    };
+    let mut app = app(true, failed(AgentState::Failed));
+    let shades: Vec<String> = [0, 500, 3_600_000, 3_600_500]
+        .into_iter()
+        .map(|ms| {
+            let buffer = frame_of(&mut app, NOW + ms);
+            assert!(app.frame().is_some(), "at {ms}");
+            assert!(text(&buffer).contains("1 waits for you"), "at {ms}");
+            hex(corner(&buffer, "docs-api"))
+        })
+        .collect();
+    assert_eq!(shades, ["#8e6c84", "#f38ba8", "#8e6c84", "#f38ba8"]);
+
+    // Its next turn clears it.
+    app.take(failed(AgentState::Idle));
+    frame_of(&mut app, NOW + 3_601_000);
     assert_eq!(app.frame(), None);
 }
 

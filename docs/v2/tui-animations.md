@@ -28,7 +28,8 @@ either: the picture it keeps is no longer live.
 | A new card unfolds | its link grows from the parent (900 ms, bright head), then its border draws itself clockwise (700 ms) | Tree drawn as cards. A session on its own has no link: its border draws at once |
 | A message travels | a comet `●•·` crosses the links in 1.2 s, through the common ancestor | Tree drawn as cards |
 | What waits for you pulses | the border of the card breathes in six shades, 1 s; the header count and the rail mark too | cards, header, rail, outline, All |
-| Finished work to read pulses | green, 2 s, until the person opens it (`o`) | same |
+| An agent stopped on an error pulses | red, as what waits for you, until it goes on (below) | same |
+| Finished work to read | pulses green for 4 s when it arrives, then keeps a still green mark until opened (`o`) | same |
 | A working agent | braille spinner (12 steps a second), dots running down its link, an activity curve (one column a second), its running subagents blink | spinner everywhere, the rest on cards |
 
 The colour of a comet says what is sent: red, an agent starts waiting for you
@@ -37,8 +38,22 @@ with commits; red, it failed; grey, its turn ended; blue, it used
 `SendMessage`.
 
 Differences from rex-cockpit: the colours are volee's (red waits, green is
-done, blue works); finished work pulses here, and stops once opened; there are
-no toasts, counters easing to their value or key flashes.
+done, blue works); finished work pulses here when it arrives; an error breathes
+at the same pace as a question (rex-cockpit's is quicker); there are no toasts,
+counters easing to their value or key flashes.
+
+## An agent in error
+
+It is stopped and needs you: it counts in "waits for you", says `failed` and
+pulses red. volee knows it from two places: a background session that
+`claude agents` lists as failed, and, for any session, the `StopFailure` hook
+(an API error: overloaded, rate limit, unknown model, sign-in) when nothing
+happened since. The `volee doctor` hooks already post it; its kind is shown as
+the agent's detail.
+
+It clears when the agent goes on: your next prompt, a turn that ends well, a
+tool call, a restart of the session, or the session ending. Looking at it
+(`o`, the live view) does not clear it: it is still stopped.
 
 To draw real messages, the daemon now adds to each agent of the snapshot the
 last five `SendMessage` calls it saw in its hooks: to whom and when, never the
@@ -94,9 +109,25 @@ written while nothing changes) holds in a and e. In c, fewer than 12 redraws a
 second are written because two neighbouring steps of the pulse can share a
 shade.
 
-One point to weigh: finished work stays "to read" until it is opened in this
-interface, so a branch left unread keeps the clock running (the cost of case c)
-even when every agent is at rest. Opening it, or `animations = false`, stops it.
+Until it was changed (below), finished work unread pulsed for as long as it was
+not opened and kept the clock running, at the cost of case c. Jeff asked for a
+pulse on arrival only.
+
+### Finished work unread, and an agent in error
+
+Same kind of isolated daemons (one per case), one haiku agent each, the
+interface in a private tmux server at 190x50, the output of its pane counted.
+
+| Case | Duration | CPU | Redraws |
+| --- | --- | --- | --- |
+| Finished work arriving (a worker commits and stops) | 6 s | 0.03 s | 18 |
+| c'. That work, unread, after the pulse | 60 s | 0.00 s | 0 |
+| f. An agent stopped on an error (`--model` that does not exist) | 60 s | 0.63 s | 651 (10.9 a second) |
+
+Seen: the card of the unread work kept one green; the card of the agent in
+error went through the shades of red, with `failed` and
+`error: model_not_found` under "waiting for you". Clearing the error by a next
+turn is covered by tests, not tried for real.
 
 ### With the live view open
 
@@ -134,7 +165,5 @@ and two workers were launched with `volee launch` (1544 distinct screens).
 
 - Nothing pauses the clock when the terminal pane is hidden: the interface does
   not ask to be told.
-- A failed agent does not pulse (rex-cockpit's does): the request listed what
-  waits for the person.
 - The answered comet was not caught in the real trial (nobody answered); it is
   covered by a snapshot test.

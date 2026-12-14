@@ -30,6 +30,8 @@ pub(crate) const EDGE_MS: i64 = 900;
 pub(crate) const REVEAL_MS: i64 = 700;
 /// How long a message takes to travel.
 pub(crate) const PACKET_MS: i64 = 1_200;
+/// How long finished work pulses when it arrives; it then keeps a still mark.
+const ARRIVAL_MS: i64 = 4_000;
 /// The columns of the activity curve of a card.
 const SPARK: usize = 21;
 /// A message older than this is not replayed when it is first seen.
@@ -93,6 +95,8 @@ pub(crate) struct Motion {
     /// When each new session appeared.
     born: HashMap<String, i64>,
     pub(crate) packets: Vec<Packet>,
+    /// When finished work arrived, while it still pulses.
+    arrived: HashMap<String, i64>,
     /// Finished work the person opened: it stops calling.
     read: HashSet<String>,
     /// One column a second per working agent: whether it did something new.
@@ -162,7 +166,8 @@ impl App {
     }
 
     /// The color that calls the person to `agent`, when it does: red while it
-    /// waits, green while its finished work is unread.
+    /// waits or is stopped on an error, green while its finished work is
+    /// unread, pulsing only when it has just arrived.
     pub(crate) fn call_of(&self, agent: &UiAgent, status: Status) -> Option<Color> {
         if status.waits_for_you() {
             Some(self.pulse(theme::RED, 1_000))
@@ -170,7 +175,16 @@ impl App {
             && self.animates()
             && !self.motion.read.contains(&agent.session_id)
         {
-            Some(self.pulse(theme::GREEN, 2_000))
+            let arriving = self
+                .motion
+                .arrived
+                .get(&agent.session_id)
+                .is_some_and(|at| self.now - at < ARRIVAL_MS);
+            Some(if arriving {
+                self.pulse(theme::GREEN, 2_000)
+            } else {
+                theme::GREEN
+            })
         } else {
             None
         }
@@ -240,16 +254,24 @@ impl App {
             if started && previous.is_none() {
                 self.motion.born.insert(session.clone(), now);
             }
+            // Work already finished when the interface starts did not arrive.
+            if started
+                && status == Status::Finished
+                && previous.is_none_or(|p| p.status != Status::Finished)
+            {
+                self.motion.arrived.insert(session.clone(), now);
+            }
             if let (Some(previous), Some(parent)) = (previous, parent) {
                 let was = previous.status;
-                if status.waits_for_you() && !was.waits_for_you() {
+                if status == Status::Failed && was != Status::Failed {
+                    say(session, parent, Said::Failed);
+                } else if status.waits_for_you() && !was.waits_for_you() {
                     say(session, parent, Said::Asks);
                 } else if was.waits_for_you() && status == Status::Working {
                     say(parent, session, Said::Answered);
                 } else if status != was {
                     match status {
                         Status::Finished => say(session, parent, Said::Finished),
-                        Status::Failed => say(session, parent, Said::Failed),
                         Status::Idle if was == Status::Working => {
                             say(session, parent, Said::Rested);
                         }
@@ -287,6 +309,7 @@ impl App {
         self.motion.started = true;
         self.motion.packets.retain(|p| now - p.at < PACKET_MS);
         self.motion.packets.extend(packets);
+        self.motion.arrived.retain(|_, at| now - *at < ARRIVAL_MS);
         self.motion
             .born
             .retain(|_, born| now - *born < EDGE_MS + REVEAL_MS);

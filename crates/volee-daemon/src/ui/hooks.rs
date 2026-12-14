@@ -13,6 +13,9 @@ const WINDOW: u32 = 200;
 const TOOLS: u32 = 20;
 /// How many of the newest messages sent are kept.
 const SENDS: u32 = 5;
+/// How many of the newest turn events are read to find a failed turn: more
+/// than one, since a subagent's are passed over.
+const TURNS: u32 = 10;
 /// The longest line kept of a tool call or a task.
 const LINE: usize = 160;
 
@@ -24,6 +27,16 @@ pub(super) struct Seen {
     pub(super) model: Option<String>,
     pub(super) prompted_at: Option<i64>,
     pub(super) sent: Vec<Sent>,
+    /// The turn that ended in an error, while nothing happened since.
+    pub(super) failed: Option<Failure>,
+}
+
+/// A turn Claude Code ended with `StopFailure`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Failure {
+    /// What Claude Code calls the error, such as `overloaded`.
+    pub(super) kind: Option<String>,
+    pub(super) at: i64,
 }
 
 pub(super) fn read(store: &Store, session: &str) -> Seen {
@@ -57,10 +70,37 @@ pub(super) fn read(store: &Store, session: &str) -> Seen {
     };
     let tools = named(&["PreToolUse"], "", TOOLS);
     let sends = named(&["PreToolUse"], "\"tool_name\":\"SendMessage\"", SENDS);
+    let turns = named(
+        &[
+            "SessionStart",
+            "SessionEnd",
+            "UserPromptSubmit",
+            "Stop",
+            "StopFailure",
+        ],
+        "",
+        TURNS,
+    );
     Seen {
         sent: sent(&sends),
+        failed: failure(&turns, &tools),
         ..reduce(&life, &tasks, &tools)
     }
+}
+
+/// The failure the session is stopped on: its newest turn event is a
+/// `StopFailure` and no tool ran after it. A new prompt, another turn or a
+/// restart clears it. `turns` and `tools` are oldest first.
+fn failure(turns: &[HookEvent], tools: &[HookEvent]) -> Option<Failure> {
+    let main = |event: &&HookEvent| payload(event).get("agent_id").is_none();
+    let last = turns.iter().rev().find(main)?;
+    if last.event != "StopFailure" || tools.iter().filter(main).any(|tool| tool.seq > last.seq) {
+        return None;
+    }
+    Some(Failure {
+        kind: text(&payload(last), "error").map(line),
+        at: last.received_at,
+    })
 }
 
 fn sent(sends: &[HookEvent]) -> Vec<Sent> {
@@ -247,6 +287,36 @@ mod tests {
                 ("b", Some("run tests"), None)
             ]
         );
+    }
+
+    #[test]
+    fn a_failed_turn_holds_until_something_else_happens() {
+        let failed = |seq| event(seq, "StopFailure", &json!({"error":"overloaded"}));
+        let tool = |seq, payload| event(seq, "PreToolUse", &payload);
+        let found = failure(&[event(1, "UserPromptSubmit", &json!({})), failed(2)], &[]);
+        assert_eq!(
+            found,
+            Some(Failure {
+                kind: Some("overloaded".to_owned()),
+                at: 2000
+            })
+        );
+        // A tool before it, or one of a subagent after it, changes nothing.
+        let around = [
+            tool(1, json!({"tool_name":"Bash"})),
+            tool(3, json!({"tool_name":"Read","agent_id":"a"})),
+        ];
+        assert!(failure(&[failed(2)], &around).is_some());
+        // A new prompt, a turn that ends well, a restart or a tool clear it.
+        for after in ["UserPromptSubmit", "Stop", "SessionStart", "SessionEnd"] {
+            let turns = [failed(1), event(2, after, &json!({}))];
+            assert_eq!(failure(&turns, &[]), None, "{after}");
+        }
+        let after = [tool(3, json!({"tool_name":"Bash"}))];
+        assert_eq!(failure(&[failed(2)], &after), None);
+        // A subagent's failed turn is not the session's.
+        let subagents = event(1, "StopFailure", &json!({"agent_id":"a"}));
+        assert_eq!(failure(&[subagents], &[]), None);
     }
 
     #[test]

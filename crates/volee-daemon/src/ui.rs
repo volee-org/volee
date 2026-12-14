@@ -424,12 +424,25 @@ impl Sources {
                 subagent.ended_at.get_or_insert(subagent.started_at);
             }
         }
+        // Claude Code lists a session whose turn failed as idle: only the hook
+        // says it stopped on an error.
+        let failed = seen
+            .failed
+            .filter(|_| card.alive && matches!(card.state, AgentState::Idle | AgentState::Done));
+        let (state, waiting_for, since) = match failed {
+            Some(failed) => (
+                AgentState::Failed,
+                failed.kind.map(|kind| format!("error: {kind}")),
+                Some(failed.at),
+            ),
+            None => (card.state.clone(), card.waiting_for.clone(), since),
+        };
         let repo = card.repo.as_ref();
         UiAgent {
             session_id: card.session_id.clone(),
             name: card.name.clone(),
-            state: Some(card.state.clone()),
-            waiting_for: card.waiting_for.clone(),
+            state: Some(state),
+            waiting_for,
             // Without a hook that says since when, no age is shown: how old
             // the session is would read as how long it has been idle.
             since,
