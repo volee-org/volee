@@ -123,7 +123,10 @@ pub trait Multiplexer: Send + Sync + Debug {
     fn locate(&self, whereabouts: &Whereabouts) -> Result<Option<Found>, MuxError>;
     /// Focuses a pane and brings it to the person.
     fn show(&self, pane: &Pane) -> Result<Shown, MuxError>;
-    /// Runs `argv` in `cwd` in a new floating pane next to `near`.
+    /// Runs `argv` in `cwd` in a new floating pane next to `near`. A
+    /// [`Run::Typed`] command does not take the keyboard: it may open at any
+    /// moment, and the Enter of somebody typing elsewhere would run it. A
+    /// [`Run::Now`] one was just asked for, and gets the focus.
     fn float(&self, near: &Pane, cwd: &Path, argv: &[String], run: Run) -> Result<Pane, MuxError> {
         let _ = (near, cwd, argv, run);
         Err(MuxError::Unsupported(self.name()))

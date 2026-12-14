@@ -328,7 +328,7 @@ impl Multiplexer for Rex {
         let layer = serde_json::json!({
             "window_id": window,
             "bounds": [0.05, 0.08, 0.9, 0.84],
-            "focus": true,
+            "focus": matches!(run, Run::Now),
             "layout": { "block": {
                 "flavor": "com.superlogical.terminal.shell",
                 "label": label,
@@ -344,7 +344,9 @@ impl Multiplexer for Rex {
             .and_then(|a| a.pointer("/block_ids/0")?.as_str().map(str::to_owned))
             .unwrap_or_default();
         // Best effort: bring the session to the person, as `show` does.
-        let _ = self.show_session(near);
+        if run == Run::Now {
+            let _ = self.show_session(near);
+        }
         let pane = Pane {
             server: String::new(),
             session: near.session.clone(),
@@ -728,6 +730,17 @@ mod tests {
         ];
         rex.float(&near, Path::new("/w"), &words, Run::Typed)
             .unwrap();
+        let calls_so_far = fake.calls.lock().unwrap().clone();
+        assert!(
+            calls_so_far.iter().all(|call| !call.starts_with("focus ")),
+            "a proposal does not bring anybody"
+        );
+        assert!(
+            calls_so_far
+                .iter()
+                .any(|call| call.contains(r#""focus":false"#)),
+            "{calls_so_far:?}"
+        );
         let calls = fake.calls.lock().unwrap();
         let (_, input) = calls
             .iter()

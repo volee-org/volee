@@ -222,7 +222,13 @@ impl Tmux {
     }
 
     /// A floating pane where tmux has them (3.7), else a split below.
-    fn new_pane(&self, near: &Pane, cwd: &str, command: &[String]) -> Result<Pane, MuxError> {
+    fn new_pane(
+        &self,
+        near: &Pane,
+        cwd: &str,
+        command: &[String],
+        focused: bool,
+    ) -> Result<Pane, MuxError> {
         let args = |verb: &str| {
             let mut args = vec![
                 verb.to_owned(),
@@ -234,6 +240,9 @@ impl Tmux {
                 "-c".to_owned(),
                 literal(cwd),
             ];
+            if !focused {
+                args.push("-d".to_owned());
+            }
             if !command.is_empty() {
                 args.push("--".to_owned());
                 args.extend(command.iter().cloned());
@@ -377,7 +386,7 @@ impl Multiplexer for Tmux {
         match run {
             Run::Typed => {
                 let line = shell::line(argv)?;
-                let pane = self.new_pane(near, &cwd, &[])?;
+                let pane = self.new_pane(near, &cwd, &[], false)?;
                 self.call(
                     &pane.server,
                     &["send-keys", "-t", &pane.id, "-l", "--", &literal(&line)],
@@ -395,7 +404,7 @@ impl Multiplexer for Tmux {
                     full.push(format!("PATH={path}"));
                 }
                 full.extend(argv.iter().cloned());
-                self.new_pane(near, &cwd, &command_of(&full))
+                self.new_pane(near, &cwd, &command_of(&full), true)
             }
         }
     }

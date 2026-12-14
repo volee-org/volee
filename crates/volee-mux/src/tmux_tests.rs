@@ -205,7 +205,8 @@ fn a_typed_command_is_sent_literally_and_never_with_a_line_break() {
             "-t",
             "%0",
             "-c",
-            "/work"
+            "/work",
+            "-d"
         ])
     );
     assert_eq!(
@@ -240,6 +241,10 @@ fn a_command_run_at_once_keeps_its_arguments_and_an_old_tmux_splits() {
     )
     .unwrap();
     let split = &calls(&fake, "split-window")[0];
+    assert!(
+        !split.contains(&"-d".to_owned()),
+        "a pane the person asked for gets the keyboard"
+    );
     assert_eq!(
         split[split.len() - 6..],
         words(&[

@@ -351,7 +351,10 @@ impl Multiplexer for Herdr {
                 "down",
                 "--cwd",
                 &cwd,
-                "--focus",
+                match run {
+                    Run::Typed => "--no-focus",
+                    Run::Now => "--focus",
+                },
             ],
         )?;
         let pane = self.opened(&near.server, &answer, "/result/pane")?;

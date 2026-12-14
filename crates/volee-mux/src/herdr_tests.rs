@@ -200,7 +200,7 @@ fn there_is_no_float_a_split_gets_the_typed_or_quoted_line() {
             "down",
             "--cwd",
             "/work tree",
-            "--focus"
+            "--no-focus"
         ])
     );
     assert_eq!(
