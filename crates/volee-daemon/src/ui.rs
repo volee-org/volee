@@ -146,6 +146,8 @@ async fn questions(shared: &Shared) -> Vec<DecisionCard> {
         .collect()
 }
 
+// Each argument is one thing that wakes the loop or feeds the snapshot.
+#[allow(clippy::too_many_arguments)]
 async fn feed(
     shared: Arc<Shared>,
     agents: Arc<Agents>,

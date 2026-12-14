@@ -815,7 +815,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
     assert!(removed.ok, "{}", removed.message);
     assert!(!daemon.worktree.exists());
     // The branch is never deleted.
-    assert!(!rev(&daemon.repo, "feat/invoices").is_empty());
+    assert_ne!(rev(&daemon.repo, "feat/invoices"), "");
     let page = client
         .call::<JournalList>(JournalParams {
             before: None,

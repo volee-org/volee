@@ -12,6 +12,16 @@ use crate::act;
 use crate::app::{App, Status, View};
 use crate::theme::{self, fg};
 
+/// The keys that answer a held request from the panel.
+fn held_keys(view: View, kind: DecisionKind) -> &'static str {
+    match kind {
+        // The lists keep their own keys: nothing is decided from them.
+        _ if matches!(view, View::Journal | View::Worktrees) => "1 Tree, or 3 Messages, to decide",
+        DecisionKind::Permission => "y allow once  a always  n deny  r reason  t terminal  o whole",
+        DecisionKind::Question => "o answer here, or ↵ and answer in its terminal",
+    }
+}
+
 /// What the selection waits for or does, one entry per line, and how each
 /// line is painted.
 pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
@@ -56,15 +66,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 }
             }
         }
-        // The lists keep their own keys: nothing is decided from them.
-        let listed = matches!(app.view, View::Journal | View::Worktrees);
-        let keys = match held.kind {
-            _ if listed => "1 Tree, or 3 Messages, to decide",
-            DecisionKind::Permission => {
-                "y allow once  a always  n deny  r reason  t terminal  o whole"
-            }
-            DecisionKind::Question => "o answer here, or ↵ and answer in its terminal",
-        };
+        let keys = held_keys(app.view, held.kind);
         lines.push((keys.to_owned(), theme::LAVENDER));
         return lines;
     }
