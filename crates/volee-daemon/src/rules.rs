@@ -292,10 +292,16 @@ impl RulesService {
 
     fn stamp(&self, root: Option<&Path>) -> Stamp {
         let stamp = stamp_of(root, &self.config_dir);
-        self.known
+        let seen = self
+            .known
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(root.map(Path::to_path_buf), stamp);
+        // Whoever asks first after a change tells the others: the poller
+        // compares with what was last seen and would not.
+        if seen.is_some_and(|seen| seen != stamp) {
+            self.notify();
+        }
         stamp
     }
 
@@ -527,6 +533,22 @@ mod tests {
             service.look(),
             "the personal file counts for every repository"
         );
+    }
+
+    #[test]
+    fn a_change_first_seen_by_an_evaluation_still_reaches_the_subscribers() {
+        let (repo, config) = dirs();
+        let rules_file = repo.path().join(".volee/rules.lua");
+        write(&rules_file, "return {}");
+        let service = RulesService::new(config.path().to_path_buf());
+        service.evaluate(repo.path(), "t", &change("a.rs"));
+        let mut changes = service.subscribe();
+        service.evaluate(repo.path(), "t", &change("a.rs"));
+        assert!(!changes.has_changed().unwrap(), "nothing changed");
+        write(&rules_file, "return { auto_merge = true }");
+        service.evaluate(repo.path(), "t", &change("a.rs"));
+        assert!(changes.has_changed().unwrap());
+        changes.borrow_and_update();
     }
 
     #[test]
