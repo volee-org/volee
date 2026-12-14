@@ -107,6 +107,19 @@ impl Rex {
             .map_err(|error| MuxError::Program(format!("rex answered with bad JSON: {error}")))
     }
 
+    /// Whether the pane this client runs in belongs to `session`.
+    fn holds_own_pane(&self, session: &str) -> bool {
+        let Some(own) = self.block.as_deref() else {
+            return false;
+        };
+        self.json(&["block", "ls", "-s", session, "--json"])
+            .is_ok_and(|listed| {
+                array(&listed, "blocks")
+                    .iter()
+                    .any(|block| text(block, "block_id").as_deref() == Some(own))
+            })
+    }
+
     /// Every terminal pane of every session.
     fn panes(&self) -> Result<Vec<Pane>, MuxError> {
         let sessions = self.json(&["ls", "--json"])?;
@@ -288,6 +301,8 @@ impl Multiplexer for Rex {
         self.call(&["focus", "-s", &pane.session, &pane.id], "")?;
         Ok(match self.show_session(pane) {
             Ok(()) => Shown::OnScreen,
+            // In the client's own session, focusing was enough to see it.
+            Err(_) if self.holds_own_pane(&pane.session) => Shown::OnScreen,
             Err(why) => Shown::PaneOnly(why.to_string()),
         })
     }
@@ -608,6 +623,20 @@ mod tests {
                 .unwrap()
                 .contains(&"focus -s S1 B2".to_owned())
         );
+    }
+
+    #[test]
+    fn a_pane_of_the_clients_own_session_is_on_screen_once_focused() {
+        let fake = base()
+            .on("focus -s S1 B2", "")
+            .failing("client ls --json", "no clients")
+            .on("block ls -s S1 --json", r#"{"blocks":[{"block_id":"B1"}]}"#);
+        let fake = std::sync::Arc::new(fake);
+        let rex = Rex::with_runner(Box::new(Shared(std::sync::Arc::clone(&fake)))).inside("B1");
+        let mut whereabouts = at(Some(5), "/a");
+        whereabouts.env.insert("REX_BLOCK".into(), "B2".into());
+        let (_, shown) = open(&rex, &whereabouts).unwrap().unwrap();
+        assert_eq!(shown, Shown::OnScreen);
     }
 
     #[test]
