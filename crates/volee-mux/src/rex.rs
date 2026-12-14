@@ -8,6 +8,8 @@ use std::process::Command;
 use serde_json::Value;
 
 use crate::exec::{self, TIMEOUT};
+use crate::owned::Owned;
+use crate::shell;
 use crate::{Found, How, Multiplexer, MuxError, Pane, Run, Shown, Vars, Whereabouts};
 
 /// Runs the Rex command line. A trait so that tests need no Rex.
@@ -43,6 +45,9 @@ pub struct Rex {
     bin: Option<PathBuf>,
     /// The server address, to tell whether a pane variable is about it.
     server: Option<String>,
+    /// The pane volee runs in, for the tabs it opens beside it.
+    block: Option<String>,
+    owned: Owned,
 }
 
 impl Rex {
@@ -67,6 +72,8 @@ impl Rex {
             socket: Some(socket),
             bin: Some(bin),
             server: Some(server),
+            block: env("REX_BLOCK"),
+            owned: Owned::default(),
         })
     }
 
@@ -77,7 +84,16 @@ impl Rex {
             socket: None,
             bin: None,
             server: None,
+            block: None,
+            owned: Owned::default(),
         }
+    }
+
+    /// The same adapter, for a client that runs in the pane `block`.
+    #[must_use]
+    pub fn inside(mut self, block: &str) -> Self {
+        self.block = Some(block.to_owned());
+        self
     }
 
     fn call(&self, args: &[&str], input: &str) -> Result<String, MuxError> {
@@ -114,6 +130,7 @@ impl Rex {
                             continue;
                         };
                         panes.push(Pane {
+                            server: String::new(),
                             session: session_id.clone(),
                             session_label: label.clone(),
                             window: window_id.clone(),
@@ -153,6 +170,25 @@ impl Rex {
             }
         }
         (pids, cwds)
+    }
+
+    /// The process Rex started in a pane.
+    fn shell_of(&self, pane: &Pane) -> Option<u32> {
+        let process = self
+            .json(&[
+                "block",
+                "call",
+                "-s",
+                &pane.session,
+                "-b",
+                &pane.id,
+                "process",
+            ])
+            .ok()?;
+        process
+            .pointer("/child/pid")
+            .and_then(Value::as_u64)
+            .and_then(|pid| u32::try_from(pid).ok())
     }
 
     /// Asks a connected Rex app to show the pane's session. Rex only does it
@@ -260,10 +296,11 @@ impl Multiplexer for Rex {
         if argv.is_empty() {
             return Err(MuxError::Program("nothing to run".to_owned()));
         }
-        // Typing a command without running it comes with launching (stage 4).
-        if run == Run::Typed {
-            return Err(MuxError::Unsupported("Rex"));
-        }
+        // Refused before anything opens: a line break would run it.
+        let typed = match run {
+            Run::Typed => Some(shell::line(argv)?),
+            Run::Now => None,
+        };
         let inspected =
             self.json(&["block", "inspect", "-s", &near.session, &near.id, "--json"])?;
         let window = inspected
@@ -271,39 +308,133 @@ impl Multiplexer for Rex {
             .and_then(Value::as_str)
             .ok_or_else(|| MuxError::Program("Rex did not say the window of the pane".to_owned()))?
             .to_owned();
-        // `env PATH=...` first: the Rex server's own PATH has neither Homebrew
-        // nor the person's tools.
-        let mut command = vec![
-            "/usr/bin/env".to_owned(),
-            format!(
-                "PATH={}",
-                std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".to_owned())
-            ),
-        ];
-        command.extend(argv.iter().cloned());
+        let cwd = cwd.to_string_lossy();
+        // Typed: the person's shell, with the line at its prompt. Run: the
+        // program itself, `env PATH=...` first since the Rex server's own
+        // PATH has neither Homebrew nor the person's tools.
+        let (label, options) = if let Some(line) = typed {
+            (
+                format!("run: {line}"),
+                serde_json::json!({ "cwd": cwd, "initial_input": line }),
+            )
+        } else {
+            let mut command = vec!["/usr/bin/env".to_owned(), path_variable()];
+            command.extend(argv.iter().cloned());
+            (
+                format!("edit {}", argv.last().map_or("", String::as_str)),
+                serde_json::json!({ "cwd": cwd, "command": command }),
+            )
+        };
         let layer = serde_json::json!({
             "window_id": window,
             "bounds": [0.05, 0.08, 0.9, 0.84],
             "focus": true,
             "layout": { "block": {
                 "flavor": "com.superlogical.terminal.shell",
-                "label": format!("edit {}", argv.last().map_or("", String::as_str)),
-                "options": { "cwd": cwd.to_string_lossy(), "command": command },
+                "label": label,
+                "options": options,
             } },
         });
-        self.call(
+        let answer = self.call(
             &["api", "call", "-s", &near.session, "session.new_layer", "-"],
             &layer.to_string(),
         )?;
+        let id = serde_json::from_str::<Value>(&answer)
+            .ok()
+            .and_then(|a| a.pointer("/block_ids/0")?.as_str().map(str::to_owned))
+            .unwrap_or_default();
         // Best effort: bring the session to the person, as `show` does.
         let _ = self.show_session(near);
-        Ok(Pane {
+        let pane = Pane {
+            server: String::new(),
             session: near.session.clone(),
             session_label: near.session_label.clone(),
             window,
-            id: String::new(),
-        })
+            id,
+        };
+        if !pane.id.is_empty() {
+            self.owned.add(&pane, self.shell_of(&pane));
+        }
+        Ok(pane)
     }
+
+    fn open_tab(
+        &self,
+        group: &str,
+        name: &str,
+        cwd: &Path,
+        argv: &[String],
+    ) -> Result<Pane, MuxError> {
+        if argv.is_empty() {
+            return Err(MuxError::Program("nothing to run".to_owned()));
+        }
+        let panes = self.panes()?;
+        // `group` is a session's name; empty, the session volee runs in.
+        let near = panes
+            .iter()
+            .find(|pane| {
+                if group.is_empty() {
+                    Some(&pane.id) == self.block.as_ref()
+                } else {
+                    pane.session_label == group
+                }
+            })
+            .ok_or_else(|| {
+                MuxError::Program(if group.is_empty() {
+                    "volee is not in a Rex pane".to_owned()
+                } else {
+                    format!("no Rex session {group}")
+                })
+            })?;
+        let cwd = cwd.to_string_lossy();
+        let mut words = vec![
+            "window",
+            "new",
+            "-s",
+            &near.session,
+            "--cwd",
+            &cwd,
+            "--focus=false",
+            "--json",
+            name,
+            "--",
+        ];
+        words.extend(argv.iter().map(String::as_str));
+        let answer = self.json(&words)?;
+        let (Some(window), Some(id)) = (
+            text(&answer, "window_id"),
+            answer.pointer("/block_ids/0").and_then(Value::as_str),
+        ) else {
+            return Err(MuxError::Program("Rex did not say the new pane".to_owned()));
+        };
+        let pane = Pane {
+            server: String::new(),
+            session: near.session.clone(),
+            session_label: near.session_label.clone(),
+            window,
+            id: id.to_owned(),
+        };
+        self.owned.add(&pane, self.shell_of(&pane));
+        Ok(pane)
+    }
+
+    fn exists(&self, pane: &Pane) -> Result<bool, MuxError> {
+        Ok(self.panes()?.iter().any(|p| p.id == pane.id))
+    }
+
+    fn close(&self, pane: &Pane) -> Result<(), MuxError> {
+        self.owned.check(pane, self.shell_of(pane))?;
+        self.call(&["block", "close", "-s", &pane.session, &pane.id], "")
+            .map(|_| ())
+    }
+}
+
+/// `PATH=...` of this process, for a program the Rex server starts.
+fn path_variable() -> String {
+    format!(
+        "PATH={}",
+        std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".to_owned())
+    )
 }
 
 fn is_terminal(block: &Value) -> bool {
@@ -540,6 +671,7 @@ mod tests {
         );
         let (rex, fake) = rex(fake);
         let near = Pane {
+            server: String::new(),
             session: "S1".into(),
             session_label: "Work".into(),
             window: "W1".into(),
@@ -574,6 +706,70 @@ mod tests {
             command[4], "/work/tree/a b.rs",
             "a path with a space stays one argument"
         );
+    }
+
+    #[test]
+    fn a_typed_command_waits_at_the_prompt_of_a_shell() {
+        let fake = base().on(
+            "block inspect -s S1 B1 --json",
+            r#"{"block":{"window_id":"W1"}}"#,
+        );
+        let (rex, fake) = rex(fake);
+        let near = Pane {
+            session: "S1".into(),
+            id: "B1".into(),
+            ..Pane::default()
+        };
+        let words = [
+            "git".to_owned(),
+            "commit".to_owned(),
+            "-m".to_owned(),
+            "a b".to_owned(),
+        ];
+        rex.float(&near, Path::new("/w"), &words, Run::Typed)
+            .unwrap();
+        let calls = fake.calls.lock().unwrap();
+        let (_, input) = calls
+            .iter()
+            .find_map(|call| call.split_once("<<"))
+            .expect("the layer is created");
+        let layer: Value = serde_json::from_str(input).unwrap();
+        let options = &layer["layout"]["block"]["options"];
+        assert_eq!(options["initial_input"], "git commit -m 'a b'");
+        assert!(options.get("command").is_none(), "nothing is run");
+    }
+
+    #[test]
+    fn a_tab_opens_in_the_session_volee_runs_in_and_only_it_can_be_closed() {
+        let answer = r#"{"window_id":"W2","block_ids":["B9"],"revision":2}"#;
+        let fake = base()
+            .on(
+                "window new -s S1 --cwd /w --focus=false --json worker -- claude x",
+                answer,
+            )
+            .on("block call -s S1 -b B9 process", r#"{"child":{"pid":42}}"#)
+            .on("block close -s S1 B9", "");
+        let fake = std::sync::Arc::new(fake);
+        let rex = Rex::with_runner(Box::new(Shared(std::sync::Arc::clone(&fake)))).inside("B2");
+        let words = ["claude".to_owned(), "x".to_owned()];
+        let pane = rex.open_tab("", "worker", Path::new("/w"), &words).unwrap();
+        assert_eq!((pane.id.as_str(), pane.window.as_str()), ("B9", "W2"));
+        let other = Pane {
+            session: "S1".into(),
+            id: "B1".into(),
+            ..Pane::default()
+        };
+        assert!(rex.close(&other).is_err());
+        rex.close(&pane).unwrap();
+        let closed: Vec<String> = fake
+            .calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|c| c.starts_with("block close"))
+            .cloned()
+            .collect();
+        assert_eq!(closed, ["block close -s S1 B9"]);
     }
 
     #[test]

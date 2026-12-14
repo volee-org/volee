@@ -7,10 +7,17 @@
 //! is removed, ADR 0036).
 //!
 //! Programs are run with an argument list, never through a shell, and every
-//! call has a timeout. Today there is one adapter, [`rex::Rex`].
+//! call has a timeout. The adapters are [`tmux::Tmux`], [`herdr::Herdr`] and
+//! [`rex::Rex`]. They also open panes and tabs of their own (launching agents,
+//! proposing a command), and close nothing they did not open.
 
 pub mod exec;
+pub mod herdr;
+mod owned;
+pub mod process;
 pub mod rex;
+pub mod shell;
+pub mod tmux;
 
 use std::collections::BTreeMap;
 use std::fmt::Debug;
@@ -35,6 +42,9 @@ pub struct Whereabouts {
 /// One pane of a multiplexer.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pane {
+    /// The server that holds it, when a multiplexer has several: its socket.
+    /// Empty for the default one.
+    pub server: String,
     /// The session that holds it.
     pub session: String,
     /// The session's name, for people.
@@ -129,15 +139,83 @@ pub trait Multiplexer: Send + Sync + Debug {
         let _ = (group, name, cwd, argv);
         Err(MuxError::Unsupported(self.name()))
     }
+    /// The command that attaches a terminal to the session of `pane`, when
+    /// running it in another pane brings it to the person.
+    fn attach_argv(&self, pane: &Pane) -> Option<Vec<String>> {
+        let _ = pane;
+        None
+    }
+    /// Whether the pane is still there.
+    fn exists(&self, pane: &Pane) -> Result<bool, MuxError> {
+        let _ = pane;
+        Err(MuxError::Unsupported(self.name()))
+    }
+    /// Closes a pane this adapter opened itself; any other is refused.
+    fn close(&self, pane: &Pane) -> Result<(), MuxError> {
+        let _ = pane;
+        Err(MuxError::Unsupported(self.name()))
+    }
 }
 
-/// The adapters this machine has, for a client with the variables `env`.
+/// The adapters this machine has, for a client with the variables `env`. The
+/// order is from the innermost likely multiplexer to the outermost: a tmux or
+/// a herdr runs inside a terminal, and Rex is the terminal.
 pub fn detect(home: &Path, env: &Vars) -> Vec<Box<dyn Multiplexer>> {
     let mut found: Vec<Box<dyn Multiplexer>> = Vec::new();
+    if let Some(tmux) = tmux::Tmux::detect(env) {
+        found.push(Box::new(tmux));
+    }
+    if let Some(herdr) = herdr::Herdr::detect(home, env) {
+        found.push(Box::new(herdr));
+    }
     if let Some(rex) = rex::Rex::detect(home, &|name| env.get(name).cloned()) {
         found.push(Box::new(rex));
     }
     found
+}
+
+/// Looks for the pane of an agent in every adapter and keeps the surest: one
+/// found by variable or process beats a guess by directory, and among equals
+/// the first adapter wins. Failures are returned beside it.
+pub fn locate<'a>(
+    adapters: &'a [Box<dyn Multiplexer>],
+    whereabouts: &Whereabouts,
+) -> (Option<(&'a dyn Multiplexer, Found)>, Vec<MuxError>) {
+    let mut guess = None;
+    let mut failures = Vec::new();
+    for adapter in adapters.iter().filter(|a| a.available()) {
+        match adapter.locate(whereabouts) {
+            Ok(Some(found)) if found.how != How::Directory => {
+                return (Some((adapter.as_ref(), found)), failures);
+            }
+            Ok(Some(found)) => {
+                if guess.is_none() {
+                    guess = Some((adapter.as_ref(), found));
+                }
+            }
+            Ok(None) => {}
+            Err(error) => failures.push(error),
+        }
+    }
+    (guess, failures)
+}
+
+/// The adapter of the multiplexer a client with `env` sits in, the innermost.
+pub fn current<'a>(
+    adapters: &'a [Box<dyn Multiplexer>],
+    env: &Vars,
+) -> Option<&'a dyn Multiplexer> {
+    adapters
+        .iter()
+        .find(|adapter| adapter.current(env) && adapter.available())
+        .map(AsRef::as_ref)
+}
+
+/// `name` as an executable file on the `PATH` of `env`.
+pub fn find_program(name: &str, env: &Vars) -> Option<PathBuf> {
+    std::env::split_paths(env.get("PATH")?)
+        .map(|dir| dir.join(name))
+        .find(|path| path.is_file())
 }
 
 /// The variables of this process.
