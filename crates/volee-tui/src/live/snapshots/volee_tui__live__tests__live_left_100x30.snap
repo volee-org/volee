@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-━━ ◉ permission  api-orders · shop-api · feat/orders · Rex ━━━━━━━━━━━━━━━━━━━━━━━━━━ last screen ━━
+━━ ◌ left  api-orders · shop-api · feat/orders · Rex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ last screen ━━
 
          ╭────────────────────────────────────────────────────────────────────────────────╮
          │line 0 ─────────────────────────────────────────────────────────────────────────│
