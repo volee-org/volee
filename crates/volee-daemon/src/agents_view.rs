@@ -249,17 +249,16 @@ impl Agents {
         }
         inner.failing = false;
         self.listings.send_replace(Some(Arc::new(listing.clone())));
+        // git can take seconds over many sessions: the first reading shows
+        // who is there at once, and what git says when it is read.
+        if inner.read_count == 0 && self.sources.git.is_some() {
+            self.show_listing(&listing).await;
+        }
         let sources = Arc::clone(&self.sources);
         let memory = std::mem::take(&mut inner.memory);
         let built = tokio::task::spawn_blocking(move || {
             let mut memory = memory;
-            // The daemon's own review sessions are not agents.
-            let cards: Vec<AgentCard> = listing
-                .sessions
-                .iter()
-                .filter(|session| !crate::review::is_review_session(session.name.as_deref()))
-                .map(|session| card(session, &sources, &mut memory))
-                .collect();
+            let cards = cards(&listing, &sources, &mut memory);
             // A directory no session is in any more costs nothing to forget.
             memory
                 .facts
@@ -285,6 +284,34 @@ impl Agents {
                 inner.read_count += 1;
             }
             Err(error) => self.fail(inner, format!("reading the agents failed: {error}")),
+        }
+    }
+
+    /// Publishes the sessions as listed, with nothing read from git. Only
+    /// for whoever takes the last reading: a request for the agents still
+    /// waits for the whole one.
+    async fn show_listing(&self, listing: &Listing) {
+        let listing = listing.clone();
+        let without_git = Sources {
+            git: None,
+            forge: None,
+            store: self.sources.store.clone(),
+            forge_usable: OnceLock::new(),
+            rules: None,
+        };
+        let built = tokio::task::spawn_blocking(move || {
+            let mut cards = cards(&listing, &without_git, &mut Memory::default());
+            sort(&mut cards);
+            cards
+        })
+        .await;
+        if let Ok(agents) = built {
+            self.publish(&AgentsView {
+                updated_at: Some(now()),
+                error: None,
+                agents,
+            });
+            self.revision.send_modify(|revision| *revision += 1);
         }
     }
 
@@ -394,6 +421,16 @@ fn now() -> Timestamp {
             i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
         });
     Timestamp::from_millis(millis)
+}
+
+/// The cards of a listing. The daemon's own review sessions are not agents.
+fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<AgentCard> {
+    listing
+        .sessions
+        .iter()
+        .filter(|session| !crate::review::is_review_session(session.name.as_deref()))
+        .map(|session| card(session, sources, memory))
+        .collect()
 }
 
 /// The card of one session.

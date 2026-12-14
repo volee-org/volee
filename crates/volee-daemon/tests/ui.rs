@@ -227,3 +227,63 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
             .is_err()
     );
 }
+
+/// git can take seconds over many sessions, and a daemon that just started
+/// has read none of it yet: the interface gets the sessions first.
+#[tokio::test]
+async fn the_first_snapshot_does_not_wait_for_git() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let repo = root.join("alpha");
+    common::repository(&repo);
+    let slow_git = root.join("slow-git");
+    std::fs::write(&slow_git, "#!/bin/sh\nsleep 0.1\nexec git \"$@\"\n").unwrap();
+    std::fs::set_permissions(&slow_git, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![ListedSession {
+        alive: true,
+        name: Some("api".to_owned()),
+        ..ListedSession::new(SessionKey::claude("s-api"), &repo, AgentState::Idle)
+    }]);
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let socket = paths.socket.clone();
+    let git = volee_git::GitCli::with_program(&slow_git)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1");
+    let config = Config {
+        paths,
+        log: Box::new(MemoryLog::with(vec![])),
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        spool: None,
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            git: Some(Arc::new(git)),
+            refresh_interval: Duration::from_secs(3_600),
+            ..EvidenceSources::default()
+        },
+        hook_server: None,
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_secs(3_600),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    assert_eq!(first.agents.len(), 1, "{first:?}");
+    assert_eq!(first.agents[0].name.as_deref(), Some("api"));
+    assert_eq!(first.agents[0].repo, None, "git was not read yet");
+
+    let read = until(&mut updates, |s| s.agents.iter().any(|a| a.repo.is_some())).await;
+    assert_eq!(read.agents[0].repo.as_deref(), Some("alpha"));
+    assert_eq!(read.agents[0].branch.as_deref(), Some("main"));
+}

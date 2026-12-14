@@ -147,6 +147,21 @@ async fn questions(shared: &Shared) -> Vec<DecisionCard> {
 }
 
 // Each argument is one thing that wakes the loop or feeds the snapshot.
+/// The last reading of the agents. Before the first one is over, the listing
+/// is published before git is read, and that is worth showing.
+async fn current(agents: &Agents, readings: &mut Option<watch::Receiver<u64>>) -> AgentsView {
+    if let Some(view) = agents.peek() {
+        return view;
+    }
+    tokio::select! {
+        () = changed(readings) => match agents.peek() {
+            Some(view) => view,
+            None => agents.latest().await,
+        },
+        view = agents.latest() => view,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn feed(
     shared: Arc<Shared>,
@@ -175,10 +190,7 @@ async fn feed(
         {
             receiver.borrow_and_update();
         }
-        let view = match agents.peek() {
-            Some(view) => view,
-            None => agents.latest().await,
-        };
+        let view = current(&agents, &mut readings).await;
         let mut cards = decisions
             .as_ref()
             .map(|decisions| decisions.cards())
