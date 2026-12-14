@@ -161,6 +161,7 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
     assert_eq!(worker.name.as_deref(), Some("api"));
     assert_eq!(worker.model.as_deref(), Some("Haiku 4.5"));
     assert_eq!(worker.context_percent, Some(10));
+    assert_eq!(worker.since, None, "no hook said since when");
     let lead = first.agents.iter().find(|a| a.session_id == "s-lead");
     assert_eq!(lead.unwrap().place, Place::Lead);
 

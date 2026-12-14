@@ -307,7 +307,9 @@ impl Sources {
             name: card.name.clone(),
             state: Some(card.state.clone()),
             waiting_for: card.waiting_for.clone(),
-            since: since.or_else(|| card.started_at.map(volee_core::time::Timestamp::as_millis)),
+            // Without a hook that says since when, no age is shown: how old
+            // the session is would read as how long it has been idle.
+            since,
             background: card.background,
             alive: card.alive,
             pid: card.pid,
