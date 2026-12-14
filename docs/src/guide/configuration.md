@@ -130,6 +130,20 @@ its own window. Commands are split into words before the placeholders are
 filled: no shell reads a path or a branch name. Without `editors`, those of your
 personal `rules.lua` are used, then `nvim`.
 
+## `view`
+
+The live view of the terminal interface (`Enter` on an agent).
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `back` | `"ctrl+space"` | The key that leaves the view; every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`, for when the system takes the default. |
+
+```lua
+return {
+  view = { back = "ctrl+]" },
+}
+```
+
 ## `claude`
 
 | Key | Default | Meaning |

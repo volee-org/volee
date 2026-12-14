@@ -12,7 +12,9 @@ transcripts, git), puts what needs a decision in an inbox in the browser
 (permissions, questions, finished work read in layers), and does the actions
 (merge, fix request, editor). Rules and configuration are Lua. The daemon never
 starts an agent, holds a terminal or types into one; the client starts one only
-when the person, or a lead they started, asks (ADR 0043). This is v2, on the `v2` branch;
+when the person, or a lead they started, asks (ADR 0043). The one exception to
+typing and reading screens is the live view of the terminal interface (ADR
+0045). This is v2, on the `v2` branch;
 `main` still holds the old 0.x tool until v2 is merged.
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, `docs/v2/framing.md` for why, and the
@@ -30,6 +32,7 @@ before contradicting one.
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
 | `crates/volee-tui` | The terminal interface (ratatui), a client of the daemon: state, drawing, `see` |
+| `crates/volee-live` | The live view of one pane (Rex, tmux): reads its screen and relays keys while it is open (ADR 0045) |
 | `crates/volee-mux` | The terminal multiplexer adapters (Rex, tmux, herdr): find a pane, show it, float a command, open a tab |
 | `crates/volee-core`, `volee-proto`, `volee-mcp` | The 0.x domain model, socket protocol and MCP server, being reduced (`ask_human` stays) |
 | `crates/volee-cli` | The `volee` binary: argument parsing and wiring only |
@@ -83,7 +86,10 @@ and a stub page otherwise. A release build sets `VOLEE_REQUIRE_UI=1`.
   started asks, and it types nothing into a session once it runs (ADR 0043). A
   proposed command is typed in a pane of its own, not run, without the
   keyboard. A decision goes back to Claude Code through a hook response; the only
-  message volee sends is a fix request the person asked for (ADR 0041).
+  message volee sends is a fix request the person asked for (ADR 0041). The
+  terminal interface's live view is the exception (ADR 0045): while it is open,
+  and only in a pane found for sure, it reads that screen and relays the
+  person's keys.
 - Never edit the user's own configuration files (for example
   `~/.claude/settings.json` or `~/.claude.json`) on your own. `volee doctor`
   writes the hook entries into the one file the person names, and only when run;

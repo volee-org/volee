@@ -298,6 +298,11 @@ It cannot tell:
 
 ## Questions for Jeff
 
+*Decided since (2026-12-14): `↵` always views inside volee, `p` goes to the
+pane where that applies, `ctrl+space` comes back ([ADR 0045](../src/adr/0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md),
+[trial](live-view-trial.md)). Mockups 45 to 48 now draw the decision; the
+versions this section refers to are in git history.*
+
 1. **How is the choice offered when the agent is in your multiplexer?**
    - a. Two keys: `Enter` goes to its pane, `v` views it here; both written in
      the panel before pressing (mockup 45). Elsewhere `Enter` views it (48).

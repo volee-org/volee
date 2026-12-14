@@ -1,6 +1,6 @@
 # 0043. The client launches agents and proposes commands
 
-- Status: Accepted
+- Status: Accepted (typing into a running session: amended by [0045](0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md))
 - Date: 2026-12-14
 
 ## Context
@@ -24,6 +24,9 @@ A second need comes from the lab: a command an agent must not run by itself
   herdr), running `claude` with its task as the first prompt; without a
   multiplexer, a Claude Code background session (`claude --bg`). Nothing is
   typed into a session once it runs.
+  *(Superseded in part by
+  [0045](0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md):
+  the keys the person types in the live view reach the session's pane.)*
 - volee's hooks go with it through `--settings`, in a file in volee's state
   directory, since a new worktree has not got the repository's local
   settings. No file of the person is edited.

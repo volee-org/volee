@@ -23,7 +23,9 @@ cards: finished work, a question, a permission.
 - **Observe, never own.** volee does not start agents, hold their terminals
   or type into them. Claude Code tells volee what happens, through its own
   hooks. Where a decision has to go back to a session, it goes through a hook
-  response, never through a terminal.
+  response, never through a terminal. The one exception is the live view of
+  the terminal interface, where the person types into an agent's pane
+  ([ADR 0045](../adr/0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md)).
 - **Never get in the way.** A session must not depend on volee being up. Every
   hook has a short timeout, and an unreachable daemon is a non-blocking error
   for Claude Code (see [When the daemon is down](#when-the-daemon-is-down)).
@@ -411,5 +413,6 @@ are gone.
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
 | `crates/volee-core`, `volee-proto` | The 0.x domain model and the socket protocol |
 | `crates/volee-mcp` | The MCP server (`ask_human` and the 0.x messaging tools) |
+| `crates/volee-live` | The live view of one pane in the terminal interface (ADR 0045) |
 | `crates/volee-cli` | The `volee` command |
 | `ui/` | The Svelte app, embedded into the daemon at build time |

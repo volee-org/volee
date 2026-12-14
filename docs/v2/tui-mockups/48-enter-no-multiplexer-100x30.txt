@@ -24,7 +24,7 @@
 │       Apply the new orders migration to the local database                                       │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │
-│ y allow  a always  n deny  t terminal   ↵ view here (volee is in no multiplexer)                 │
+│ y allow  a always  n deny  t terminal   ↵ view                                                   │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE    api-orders                       ↵ view here   o open   / filter   + new   ? help
+  TREE    api-orders                       ↵ view   o open   / filter   + new   ? help

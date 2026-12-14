@@ -24,7 +24,7 @@
 │       Apply the new orders migration to the local database                                       │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │
-│ y allow  a always  n deny  t terminal   ↵ go to its pane (Rex)   v view here                     │
+│ y allow  a always  n deny  t terminal   ↵ view   p view in Rex                                   │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE    api-orders                       ↵ go to pane   v view here   o open   + new   ? help
+  TREE    api-orders                       ↵ view   p view in Rex   o open   + new   ? help

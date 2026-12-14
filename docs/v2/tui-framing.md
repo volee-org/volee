@@ -42,6 +42,9 @@ few keys, and takes you to its terminal when you want more.
 
 **Not goals.** volee is not a multiplexer, not an editor, not a diff viewer
 and not a terminal emulator. It never reads a terminal's screen.
+*(Superseded by [ADR 0045](../src/adr/0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md):
+the live view shows one agent's pane and relays keys to it while it is open.
+`Enter` opens that view; `p` goes to the pane in Rex or tmux.)*
 
 | What | Target | How it is measured |
 | --- | --- | --- |
@@ -224,7 +227,9 @@ The complaint about 0.18 was too many shortcuts: no leader key, no chord.
 | --- | --- | --- | --- |
 | Everywhere | arrows, `hjkl` | move (in the Tree: by the links) | 2 |
 | | `g` `G` | first, last | 2 |
-| | `Enter` | see: go to the agent's terminal | 2 |
+| | `Enter` | view: the agent's screen inside volee, keys go to it (ADR 0045) | after 4 |
+| | `p` | go to the pane in Rex or tmux, where volee runs in it too | after 4 |
+| In the view | `Ctrl+Space` | back to the tree (`view.back`); every other key goes to the agent | after 4 |
 | | `o` | open the card of the selection | 2 |
 | | `1` to `5` | views | 2 |
 | | `Tab`, `Shift+Tab` | next zone: rail, view, column | 2 |
@@ -369,6 +374,9 @@ run. That pane is a shell of yours, not an agent's terminal.
 (`AGENTS.md`). With launching, the rule becomes: the daemon never starts one
 nor types into one; the client starts one only when you, or a lead you
 started, ask. It needs an ADR at stage 4.
+*(Superseded in part by
+[ADR 0045](../src/adr/0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md):
+the keys typed in the live view reach the agent.)*
 
 ### Without a multiplexer (mockups 23, 24)
 

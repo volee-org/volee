@@ -38,7 +38,8 @@ hooks already.
 | Key | Does |
 | --- | --- |
 | `↑↓←→` `hjkl`, `1`-`5`, `/` | move; Tree, All, Messages, Journal, Worktrees; filter |
-| `↵` | go to the agent's real terminal |
+| `↵` | view the agent inside volee2: what you type goes to it; `ctrl+space` comes back |
+| `p` | go to its pane in Rex or tmux (offered when volee2 runs there too) |
 | `o` | open the card: the whole request, or the finished work |
 | `y` `a` `n` `r` `t` | permission: allow, always, deny, deny with a reason, leave to the terminal |
 | `space`, `↵` | a multiple-choice question: tick, send |
@@ -59,10 +60,11 @@ hooks already.
 - Claude Code runs in **auto mode** on this machine, so permission requests are rare:
   `ask` rules and the dialogs auto mode keeps. Questions and finished work show as usual.
 - For a few seconds after the daemon starts, agents have no repository or branch yet.
-- `↵` to an agent in **another** Rex session focuses its pane but does not switch to
+- `p` to an agent in **another** Rex session focuses its pane but does not switch to
   that session unless Rex's Remote Control is on; volee2 says which one to open.
 - A repository Claude Code never worked in asks to trust it in the new tab.
-- No Zellij adapter. Writing to an agent is only the fix request (`f`).
+- No Zellij adapter. The view (`↵`) is for Rex and tmux panes; in herdr `↵` goes to the pane.
+- In tmux, `Shift+Enter` reaches the agent from the view only with `set -g extended-keys on`.
 - Notifications were checked with a stand-in for `osascript`, never seen on screen.
 
 ## Stop, update, remove

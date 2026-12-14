@@ -1,4 +1,4 @@
-  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               tmux
  ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · shop-lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -7,14 +7,14 @@
 │                        │ ┃   ├─ ◆ checkout-v2                   mission  ● working        22%    ┃
 │ ▾ MISSIONS ──────────  │ ┃ ▸ │  ├─ ● api-orders                 worker   ◉ permission     48%    ┃
 │   ◆ checkout-v2      ◉ │ ┃   │  ╰─ ● web-cart                   worker   ● working        27%    ┃
-│   ◆ docs-┏━ api-orders is in Rex, and so are you ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓          ┃
-│          ┃                                                                            ┃          ┃
-│ ▾ ON THEI┃  ↵  go to its pane      session shop › tab "mission checkout-v2"           ┃   9%     ┃
-│   ● notes┃  v  view it here        ctrl+space comes back                              ┃   14%    ┃
-│          ┃                                                                            ┃   35%    ┃
-│ ▾ BACKGRO┃  esc  stay on the tree      (config.lua: enter = "go" | "view" | "ask")    ┃          ┃
-│   ◌ blog ┃                                                                            ┃          ┃
-│          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛          ┃
+│   ◆ docs-refresh     ◉ │ ┃   │     ├─ ◇ Explore: cart totals             ● 2 min                 ┃
+│                        │ ┃   │     ╰─ ◇ run-tests: web                   ✓ <1 m                  ┃
+│ ▾ ON THEIR OWN ──────  │ ┃   ╰─ ◆ docs-refresh                  mission  ◉ 1 waits        9%     ┃
+│   ● notes-cli        ○ │ ┃      ├─ ● guide                      worker   ✓ finished       14%    ┃
+│                        │ ┃      ╰─ ● api-ref                    worker   ◉ question       35%    ┃
+│ ▾ BACKGROUND ────────  │ ┃                                                                       ┃
+│   ◌ blog             ○ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
@@ -24,7 +24,7 @@
 │       Apply the new orders migration to the local database                                       │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │
-│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                   │
+│ y allow  a always  n deny  t terminal   ↵ view   p view in tmux                                  │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE    api-orders                                   ↵ go   v view here   esc nothing
+  TREE    api-orders                       ↵ view   p view in tmux   o open   + new   ? help
