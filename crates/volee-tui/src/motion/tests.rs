@@ -9,6 +9,7 @@ use volee_core::state::AgentState;
 use volee_proto::ui::{Sent, Snapshot};
 
 use super::*;
+use crate::app::Effect;
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
 
@@ -265,4 +266,33 @@ fn the_activity_of_a_working_agent_adds_a_column_a_second() {
     }
     assert_eq!(app.activity("web-checkout").trim_start(), "▃▃█");
     assert_eq!(app.activity("docs-api"), "");
+}
+
+#[test]
+fn the_live_view_stops_the_clock_of_the_hidden_tree() {
+    let mut app = app(true, snapshot());
+    app.selected = Some("api-orders".to_owned());
+    frame_of(&mut app, NOW);
+    assert!(app.frame().is_some());
+
+    let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+    assert!(matches!(app.key(enter), Some(Effect::View(_))));
+    // While the agents behind go on, and write to each other.
+    let mut next = snapshot();
+    next.agents[3].sent = vec![Sent {
+        to: "docs-api".to_owned(),
+        at: NOW + 100,
+    }];
+    app.now = NOW + 100;
+    app.take(next);
+    for at in [NOW + 100, NOW + 600, NOW + 1_100] {
+        frame_of(&mut app, at);
+        assert_eq!(app.frame(), None, "at {at}");
+    }
+
+    let back = KeyEvent::new(KeyCode::Char(' '), KeyModifiers::CONTROL);
+    assert_eq!(app.key(back), None);
+    frame_of(&mut app, NOW + 5_000);
+    assert!(app.frame().is_some());
+    assert_eq!(app.motion.wanted.get(), STEADY_FPS);
 }

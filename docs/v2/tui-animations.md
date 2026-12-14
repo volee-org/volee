@@ -60,6 +60,8 @@ for nothing, so the loop wakes every 30 s for the ages, as before.
 
 Only what is on screen counts: an agent that works while the Journal of a narrow
 terminal is shown moves nothing, and costs nothing.
+So the live view of an agent (ADR 0045) stops the clock of the tree it hides:
+the view redraws on its own events, and the animations resume when it closes.
 
 Phases are computed from the time the interface already holds, so a frame at a
 given instant is always the same; `crates/volee-tui/src/motion/tests.rs` keeps
