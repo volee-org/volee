@@ -4,7 +4,7 @@
 //! multiplexer it sits in, else as a Claude Code background session. A
 //! [`Plan`] is the whole launch as values (program words, directory,
 //! environment, record), so that the person sees it before it runs and a
-//! test can read it. [`run`] performs it.
+//! test can read it. [`launch()`] performs it.
 
 mod form;
 mod run;
