@@ -98,6 +98,22 @@ One point to weigh: finished work stays "to read" until it is opened in this
 interface, so a branch left unread keeps the clock running (the cost of case c)
 even when every agent is at rest. Opening it, or `animations = false`, stops it.
 
+### With the live view open
+
+Checked after the rebase on the live view, same kind of isolated daemon, one
+haiku agent and the interface in a private tmux server, 190x50; the output of
+the pane of the interface was counted.
+
+| What is on screen | Duration | CPU | Redraws |
+| --- | --- | --- | --- |
+| Tree, the agent waits for a permission (pulse) | 10 s | 0.12 s | 108 |
+| Live view of that agent | 60 s | 0.35 s | 98 |
+| Live view of the agent, at rest | 60 s | 0.01 s | 0 |
+| Back on the tree, the agent still waits | 10 s | 0.12 s | 109 |
+
+The 98 redraws are the pane's own: Claude Code blinks the mark of the pending
+tool call (32 screen changes counted in 20 s on the pane itself).
+
 ## Seen for real
 
 A private tmux server (`tmux -L volee-anim-test`, clean environment), the
