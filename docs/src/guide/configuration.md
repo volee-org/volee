@@ -109,6 +109,27 @@ from this table. A branch tip is reviewed once; see
 | --- | --- | --- |
 | `enabled` | `true` | The daemon shows a system notification (`osascript` on macOS, `notify-send` elsewhere) when an agent starts waiting for a permission or an answer and no terminal interface is open. |
 
+## `editors` and `diff`
+
+Both are optional and used by the terminal interface.
+
+```lua
+return {
+  diff = "delta",  -- "delta", "lazygit", "nvim", or a command line
+  editors = {
+    { name = "nvim", where = "pane", open = "nvim +{line} {file}", open_dir = "nvim {dir}" },
+    { name = "vscode", where = "app", open = "code -g {file}:{line}", open_dir = "code {dir}" },
+  },
+}
+```
+
+`delta` falls back to `less` when it is not installed; `nvim` needs
+`diffview.nvim`. A command line of your own receives `{base}`, `{branch}` and
+`{dir}`. An editor with `where = "pane"` is a terminal program; `"app"` opens
+its own window. Commands are split into words before the placeholders are
+filled: no shell reads a path or a branch name. Without `editors`, those of your
+personal `rules.lua` are used, then `nvim`.
+
 ## `claude`
 
 | Key | Default | Meaning |

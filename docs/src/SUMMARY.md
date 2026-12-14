@@ -67,6 +67,7 @@
   - [0041. Actions on a finished change](adr/0041-actions-on-a-finished-change-and-how-a-fix-reaches-the-agent.md)
   - [0042. A terminal interface client of the daemon](adr/0042-a-terminal-interface-that-is-a-client-of-the-daemon.md)
   - [0043. The client launches agents](adr/0043-the-client-launches-agents-and-proposes-commands.md)
+  - [0044. Decisions in the terminal interface](adr/0044-decisions-in-the-terminal-interface.md)
   - [Template](adr/template.md)
 
 # Project

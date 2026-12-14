@@ -146,6 +146,10 @@ the main checkout, which must be clean. See
 
 ### Editors
 
+Editors are commands, so they come only from your **personal** `rules.lua` (or
+`config.lua`): `editors` in a repository's `.volee/rules.lua` is ignored with a
+warning, even in a trusted repository.
+
 `editors` feed the "Open in ..." buttons on a file header and on a diff line
 (click a line number). A `terminal` editor opens in a floating pane of the
 agent's Rex session (and is hidden when Rex is not there); an `external` one
@@ -177,8 +181,8 @@ without it (your own rules alone). Then:
   never lower what your own rules say;
 - `auto_merge` is your own rules' answer: a repository can never turn
   automatic merging on, whatever its file says (the card says so);
-- everything else it sets (layers, review, editors, the held question delay)
-  applies.
+- `editors` is ignored: an editor is a command run on your machine;
+- everything else it sets (layers, review, the held question delay) applies.
 
 You opt in from your own file, which a repository cannot write:
 

@@ -8,10 +8,8 @@ when none runs. It shows every Claude Code session of the machine: the **Tree**
 urgent first), with each one's state, branch, changes, model and context.
 
 It reads no screen and types into no agent. `↵` goes to the agent's real
-terminal (in Rex, tmux or herdr), or says where it is. Permissions and questions are
-shown there and answered in the agent's terminal or in the web page described
-below. `?` lists the keys, and the bar at the bottom shows those that work
-right now.
+terminal (in Rex, tmux or herdr), or says where it is. `?` lists the keys, and
+the bar at the bottom shows those that work right now.
 
 `+` starts a **worker** (one task in one repository, in a worktree of its
 own), a **mission** (an objective over several repositories, led by a
@@ -21,13 +19,61 @@ before `↵` runs it. It opens in a new tab of the multiplexer volee runs in
 repositories offered are those of `config.lua`. See
 [`volee launch`](cli.md#launching) for the same from a shell.
 
-The Messages, Journal and Worktrees views are not built yet. For what volee did
-not launch, the lead and mission links are read from the registry of
+For what volee did not launch, the lead and mission links are read from the registry of
 rex-cockpit (`~/.local/state/rex-cockpit/agents.json`, read only;
 `VOLEE_LAB_REGISTRY` names another file, or none when empty). The model and the
 context are estimates read from the session's transcript. Sessions started
 before volee's hooks were written again (`volee doctor`) do not say which pane
 they are in: `↵` then finds them by process or directory.
+
+### Deciding from the terminal
+
+A held permission or question of the selected agent is shown in the panel.
+`o` opens the whole of it. **No key decides during the first half second** a
+request is under the cursor, so a key already on its way answers nothing.
+
+| Key | On a permission |
+| --- | --- |
+| `y` | Allow once. When the command is not whole on screen, the first `y` only opens it |
+| `a` | Allow, with the first rule Claude Code suggests |
+| `n` | Deny |
+| `r` | Deny, with a reason the model reads |
+| `t` | Leave it to the agent's terminal |
+
+On a question, the arrows or `1` to `9` choose, `space` ticks when several
+answers are allowed, `↵` sends, and the last line, **Other answer**, takes free
+text. While you type, the hold is extended; when it runs out, the question goes
+back to the agent's terminal. `t` sends it there at once. Questions an agent
+asks with volee's `ask_human` tool appear among them and wait without limit.
+
+### Finished work
+
+`o` on a finished agent opens the work screen: what was done, the risk with its
+reasons, the AI review, the files and commits.
+
+| Key | Effect |
+| --- | --- |
+| `d` | The diff, in `delta` (default), `lazygit`, Diffview or your own command |
+| `r` | Ask for the AI review |
+| `f` | Write a fix request. It is relayed to the agent over its session's channel, never typed into its terminal |
+| `m` then `y` | Merge, by the same rules as the web page, and only the commit you read |
+| `R` | Set the risk by hand |
+| `e` / `E` | Open the selected file / the whole worktree in your editor |
+
+A terminal editor and the diff tool open in a floating pane beside volee when
+it runs in a multiplexer that can, else in volee's own terminal, which comes
+back when you quit them. The editors and the diff tool are set in
+[`config.lua`](configuration.md#editors-and-diff).
+
+### Messages, Journal, Worktrees
+
+**Messages** (`3`) lists what waits for you, then the finished work to read.
+**Journal** (`4`) lists what was decided and done. **Worktrees** (`5`) lists
+the worktrees of your repositories: `c` removes one, only when its work is
+proven to have landed, its tree is clean and no agent is in it. The branch is
+always kept.
+
+## In the browser
 
 `volee ui` opens the inbox in your browser. It is a page served by the daemon
 on the loopback interface only, so it needs the daemon to run, and it updates
