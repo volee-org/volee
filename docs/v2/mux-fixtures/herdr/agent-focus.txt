@@ -1,0 +1,1 @@
+{"id":"cli:agent:focus","result":{"agent":{"agent":"claude","agent_status":"idle","cwd":"/tmp/volee-probe/beta","focused":true,"foreground_cwd":"/tmp/volee-probe/beta","pane_id":"w1:p3","revision":0,"state_change_seq":1,"tab_id":"w1:t1","terminal_id":"term_6628ff62ca0233","workspace_id":"w1"},"type":"agent_info"}}

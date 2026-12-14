@@ -1,0 +1,1 @@
+{"id":"probe","result":{"type":"pane_info","pane":{"pane_id":"w4:p2","terminal_id":"term_6628ffa6cb9488","workspace_id":"w4","tab_id":"w4:t1","focused":true,"cwd":"/tmp/volee-probe/beta","foreground_cwd":"/tmp/volee-probe/beta","agent_status":"unknown","scroll":{"offset_from_bottom":0,"max_offset_from_bottom":0,"viewport_rows":37},"revision":0}}}

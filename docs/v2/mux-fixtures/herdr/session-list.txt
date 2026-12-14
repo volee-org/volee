@@ -1,0 +1,1 @@
+{"sessions":[{"default":true,"name":"default","running":false,"session_dir":"~/.config/herdr","socket_path":"~/.config/herdr/herdr.sock"},{"default":false,"name":"volee-probe","running":true,"session_dir":"~/.config/herdr/sessions/volee-probe","socket_path":"~/.config/herdr/sessions/volee-probe/herdr.sock"}]}

@@ -332,17 +332,19 @@ Nested multiplexers: the pane whose process is the nearest ancestor wins;
 
 ### The commands, and what is verified
 
-"Run today" means executed on 2026-12-14 on a throwaway tmux server.
+"**verified**" for tmux and herdr means run on 2026-12-14 on throwaway
+servers: exact commands, outputs and pitfalls in
+[mux-verification.md](mux-verification.md).
 
 | | Rex | tmux 3.8 | herdr 0.8.2 | Zellij (not installed) |
 | --- | --- | --- | --- | --- |
-| List panes | `rex ls --format json`, `block.process.get` | `list-panes -a -F '#{pane_id} #{pane_pid} #{pane_current_path} #{session_name}:#{window_index}'` | `herdr pane list`, `pane process-info` | `zellij --session S action list-panes --json` |
-| By process id | **verified** (lab, daemon) | **run today** | **not run** | **no process id** (docs) |
-| By variable | `REX_BLOCK`, **verified** (no `REX_SESSION` since build 2181) | `TMUX_PANE`, **run today** | `HERDR_PANE_ID` (its skill), **not run** | `ZELLIJ_PANE_ID` (docs); `ZELLIJ_SESSION_NAME` not in the pages read |
-| Show | `rex focus <block>`; `session.select` through the app, needs Remote Control (**verified**) | `switch-client -c <client> -t <pane>` then `select-window`, `select-pane`: **run today** from outside, a real attached client moved | `agent focus`, `tab focus`; `pane focus` is directional only. **Not run**; whether an attached client follows is unknown | `action focus-pane-id` (name to verify), `switch-session` moves only the calling client |
-| Floating, typed | `session.new_layer` with `initial_input` (**verified**, lab) | `new-pane -d -P -F '#{pane_id}'` then `send-keys -l`, **run today**. Older tmux has no `new-pane`: `split-window` (first version **unverified**) | no floating pane in `--help`: `pane split` then `pane send-text` (no Enter). **Not run** | `action new-pane --floating`, `write-chars --pane-id` (docs) |
-| Floating, run | same with the command as the block's | `new-pane ... -- argv` | `pane run` (**not run**) | `new-pane --floating -- argv` |
-| Tab | `rex` window in the project's session (**verified**, lab) | `new-window -d -P -F '#{pane_id}' -t <session> -n <name> -c <cwd>`, **run today** | `tab create --cwd --label` (**not run**) | `action new-tab --cwd --name -- cmd` (docs) |
+| List panes | `rex ls --format json`, `block.process.get` | `-u list-panes -a -F` with tabs, path last (**verified**) | `herdr pane list`, `pane process-info --pane` (**verified**; `pane list` has no pid) | `zellij --session S action list-panes --json` |
+| By process id | **verified** (lab, daemon) | **verified** (`pane_pid`) | **verified** (`shell_pid`) | **no process id** (docs) |
+| By variable | `REX_BLOCK`, **verified** (no `REX_SESSION` since build 2181) | `TMUX_PANE`, socket in `TMUX` (**verified**) | `HERDR_PANE_ID` with `HERDR_SOCKET_PATH` (**verified**) | `ZELLIJ_PANE_ID` (docs); `ZELLIJ_SESSION_NAME` not in the pages read |
+| Show | `rex focus <block>`; `session.select` through the app, needs Remote Control (**verified**) | `switch-client [-c <client>] -t <pane>` alone (**verified**, attached clients moved) | socket method `pane.focus` (**verified**, client follows); CLI has only `tab focus`, `agent focus` (**verified**), no `pane focus <id>`. Attached clients cannot be listed | `action focus-pane-id` (name to verify), `switch-session` moves only the calling client |
+| Floating, typed | `session.new_layer` with `initial_input` (**verified**, lab) | `new-pane -P -F '#{pane_id}'` then `send-keys -l` (**verified**; 3.7 or later, else `split-window`, also run) | **no floating pane**: `pane split` then `pane send-text` (**verified**) | `action new-pane --floating`, `write-chars --pane-id` (docs) |
+| Floating, run | same with the command as the block's | `new-pane ... -- argv` (**verified**; two arguments at least, escape a final `;`) | `pane split` then `pane run`, a shell line that volee must quote (**verified**) | `new-pane --floating -- argv` |
+| Tab | `rex` window in the project's session (**verified**, lab) | `new-window -d -P -F '#{pane_id}' -t <session id>: -n <name> -c <cwd>` (**verified**) | `tab create --cwd --label` (**verified**) | `action new-tab --cwd --name -- cmd` (docs) |
 
 With several tmux clients, `show` moves the one volee runs in; outside tmux,
 the most recently active one; with none, it answers `AttachWith("tmux attach

@@ -1,0 +1,2 @@
+/dev/ttys018 proj 0 %0 1797220220 attached,focused,UTF-8
+/dev/ttys019 other 0 %1 1797220221 attached,focused,UTF-8

@@ -1,0 +1,1 @@
+switch-client (switchc) [-ElnprZ] [-c target-client] [-t target-session] [-T key-table] [-O order]
