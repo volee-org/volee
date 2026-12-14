@@ -48,6 +48,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0040](0040-a-finished-change-is-read-in-layers.md) | A finished change is read in layers, from git first and the transcript second | Accepted |
 | [0041](0041-actions-on-a-finished-change-and-how-a-fix-reaches-the-agent.md) | Actions on a finished change, and how a fix request reaches the agent | Accepted |
 | [0042](0042-a-terminal-interface-that-is-a-client-of-the-daemon.md) | A terminal interface that is a client of the daemon | Accepted |
+| [0043](0043-the-client-launches-agents-and-proposes-commands.md) | The client launches agents and proposes commands (amends 0042) | Accepted |
 
 ## Not built yet
 

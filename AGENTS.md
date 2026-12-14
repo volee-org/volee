@@ -10,8 +10,9 @@ A control tower for Claude Code agents, written in Rust with a web interface.
 It observes Claude Code (hooks over `http`, `claude agents --json`,
 transcripts, git), puts what needs a decision in an inbox in the browser
 (permissions, questions, finished work read in layers), and does the actions
-(merge, fix request, editor). Rules and configuration are Lua. It never starts
-an agent, holds a terminal or types into one. This is v2, on the `v2` branch;
+(merge, fix request, editor). Rules and configuration are Lua. The daemon never
+starts an agent, holds a terminal or types into one; the client starts one only
+when the person, or a lead they started, asks (ADR 0043). This is v2, on the `v2` branch;
 `main` still holds the old 0.x tool until v2 is merged.
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, `docs/v2/framing.md` for why, and the
@@ -29,7 +30,7 @@ before contradicting one.
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
 | `crates/volee-tui` | The terminal interface (ratatui), a client of the daemon: state, drawing, `see` |
-| `crates/volee-mux` | The terminal multiplexer adapters (Rex for now): find a pane, show it, float a command |
+| `crates/volee-mux` | The terminal multiplexer adapters (Rex, tmux, herdr): find a pane, show it, float a command, open a tab |
 | `crates/volee-core`, `volee-proto`, `volee-mcp` | The 0.x domain model, socket protocol and MCP server, being reduced (`ask_human` stays) |
 | `crates/volee-cli` | The `volee` binary: argument parsing and wiring only |
 | `ui/` | The web interface: Svelte 5, TypeScript, Vite, npm. Built into `ui/dist`, which the daemon embeds. |
@@ -77,8 +78,11 @@ and a stub page otherwise. A release build sets `VOLEE_REQUIRE_UI=1`.
   Transcripts are the one exception, read only by
   `crates/volee-daemon/src/transcript.rs`, which skips what it does not
   understand and degrades to hooks and git (ADR 0040).
-- Observe, never own: no code starts an agent, holds a terminal or types into
-  one. A decision goes back to Claude Code through a hook response; the only
+- Observe, never own: the daemon never starts an agent, holds a terminal or
+  types into one. Only the client starts one, when the person or a lead they
+  started asks, and it types nothing into a session once it runs (ADR 0043). A
+  proposed command is typed in a pane of its own, not run, without the
+  keyboard. A decision goes back to Claude Code through a hook response; the only
   message volee sends is a fix request the person asked for (ADR 0041).
 - Never edit the user's own configuration files (for example
   `~/.claude/settings.json` or `~/.claude.json`) on your own. `volee doctor`
