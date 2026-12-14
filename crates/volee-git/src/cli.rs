@@ -1153,6 +1153,14 @@ impl Git for GitCli {
             // The default branch is what the others are made from.
             return Ok(None);
         }
+        // All of it is in the default branch: it landed there, or has
+        // nothing of its own yet. The nearest branch would be a sibling.
+        if let Some(default) = default.as_deref()
+            && let Some(head) = self.commit_of(repo, &format!("refs/heads/{default}"))?
+            && self.count_commits(repo, &tip, Some(&head))? == 0
+        {
+            return Ok(Some(guess(default.to_owned(), BaseSource::Default)));
+        }
         if let Some(base) = self.nearest_branch(repo, branch, &tip, default.as_deref())? {
             return Ok(Some(guess(base, BaseSource::Nearest)));
         }

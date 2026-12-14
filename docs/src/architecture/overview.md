@@ -217,9 +217,10 @@ turn's `Stop`, and counting it made a finished agent look busy.
 The base branch is the one the agent's branch was created from, when that
 can be known, taken from the first of these that names an existing branch: the
 branch it tracks (`branch.<name>.merge`), the branch its reflog says it was
-"Created from", the nearest local branch (fewest commits the branch has and
-the candidate lacks, then the reverse, the default branch winning a tie).
-Otherwise it is the repository's default branch (`origin/HEAD`, else `main`,
+"Created from", the default branch when it already holds all of the branch
+(merged there, or nothing of its own yet), the nearest local branch (fewest
+commits the branch has and the candidate lacks, then the reverse, the default
+branch winning a tie). Otherwise it is the repository's default branch (`origin/HEAD`, else `main`,
 `master` or `develop`). `volee agents` shows it as `from <base>`, with a `?`
 when it is only the nearest branch or the default one. A merge is recognized in two ways:
 

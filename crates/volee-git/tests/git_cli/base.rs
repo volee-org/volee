@@ -139,6 +139,27 @@ fn a_branch_that_contains_the_branch_is_never_its_base() {
 }
 
 #[test]
+fn a_merged_branch_keeps_the_default_branch_as_its_base_beside_a_sibling() {
+    let sandbox = Sandbox::new();
+    let repo = sandbox.repo("volee");
+    // Two agents' branches made from the same commit; one has its commit
+    // merged into `main`.
+    sandbox.git(&repo, &["branch", "sibling", "HEAD"]);
+    sandbox.git(&repo, &["switch", "--quiet", "-c", "feat"]);
+    sandbox.commit(&repo, "feat.rs", "feat\n", "Add feat");
+    sandbox.git(&repo, &["switch", "--quiet", "main"]);
+    sandbox.git(&repo, &["merge", "--quiet", "--no-ff", "--no-edit", "feat"]);
+    assert_eq!(
+        sandbox.cli().base_of(&repo, "feat").unwrap(),
+        guess("main", BaseSource::Default)
+    );
+    assert_eq!(
+        sandbox.cli().base_of(&repo, "sibling").unwrap(),
+        guess("main", BaseSource::Default)
+    );
+}
+
+#[test]
 fn a_branch_that_does_not_exist_falls_back_to_the_default() {
     let sandbox = Sandbox::new();
     let repo = sandbox.repo("volee");

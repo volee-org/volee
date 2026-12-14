@@ -283,12 +283,14 @@ pub trait Git: Send + Sync {
     ///    (`branch.<name>.merge`), when that is another branch.
     /// 2. [`BaseSource::Reflog`]: the branch the reflog says it was "Created
     ///    from".
-    /// 3. [`BaseSource::Nearest`]: the local branch the branch is closest to:
+    /// 3. [`BaseSource::Default`], when the default branch already holds all
+    ///    of the branch: it was merged there, or has no commit of its own.
+    /// 4. [`BaseSource::Nearest`]: the local branch the branch is closest to:
     ///    the fewest commits that the branch has and the candidate lacks,
     ///    then the fewest that the candidate has and the branch lacks, the
     ///    default branch winning a tie. A branch that contains the branch
     ///    (more commits, none of the branch's missing) is never chosen.
-    /// 4. [`BaseSource::Default`]: the [default branch](Git::default_branch).
+    /// 5. [`BaseSource::Default`]: the [default branch](Git::default_branch).
     ///
     /// `None` when nothing is known (no branch of that name and no default),
     /// and for the default branch itself, which has no base.
