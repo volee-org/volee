@@ -59,13 +59,31 @@ return {
   --   { name = "vscode", where = "app", open = "code -g {file}:{line}", open_dir = "code {dir}" },
   -- },
 
+  -- What `d` opens on a change: "delta" (default), "lazygit" (uncommitted
+  -- changes only), "nvim" (Diffview) or a command line with {base},
+  -- {branch} and {dir}.
+  -- diff = "nvim",
+
+  -- Your editors for `e` (the file) and `E` (the worktree), the first one
+  -- first. `where` is "pane" (a terminal program) or "app" (its own window).
+  -- editors = {
+  --   { name = "nvim", where = "pane", open = "nvim +{line} {file}", open_dir = "nvim {dir}" },
+  --   { name = "WebStorm", where = "app", open = "open -a WebStorm {file}", open_dir = "open -a WebStorm {dir}" },
+  -- },
+
+  notifications = {
+    -- A system notification when an agent waits for a permission or an
+    -- answer and no volee interface is open.
+    -- enabled = false,
+  },
+
   hooks = {
     -- The port on 127.0.0.1 where the daemon receives Claude Code's hooks.
     -- `volee doctor` writes it into the hook settings: run it again after a
     -- change.
     -- port = 47835,
 
-    -- Seconds a permission request waits for your decision in the browser.
+    -- Seconds a permission request waits for your decision in volee.
     -- permission_timeout = 3600,
   },
 }
