@@ -519,7 +519,7 @@ Each line needs Jeff's explicit go. Nothing is removed by this note.
 | Daemon HTTP API and event stream, `web/assets.rs`, the stub page, the embedding in `build.rs`, `volee ui`, `VOLEE_REQUIRE_UI` | stage 5 | the hook server stays |
 | `web/inbox.rs` and `web/terminal.rs` | stages 2 to 4 | moved, not lost |
 | Playwright journeys | stage 5 | each replaced by a TUI journey as its stage lands |
-| `work/diagram.rs` and the Mermaid layer | stage 5 | a terminal cannot draw it |
+| `work/diagram.rs` and the Mermaid layer | stage 5 | a terminal cannot draw it. **Reopened by section 15** (question 12): hold the removal of `diagram.rs` until answered |
 | ADR 0036 | stage 5 | marked superseded, kept |
 | Web pages and screenshots of the documentation | stage 5 | rewritten around the TUI |
 | `volee-host`, `volee-term`, the 0.x TUI, the wall, typing into agents | with the merge of `v2` into `main` | already absent from `v2`; still on `main` and installed as 0.18 |
@@ -601,7 +601,7 @@ those stages, and wait for Jeff.
    by typing; it amends ADR 0041.
 5. **Line comments and the change diagram.** Recommendation: no screen for
    them in the TUI; keep what is stored. The fix request and your editor
-   replace them.
+   replace them. (The diagram half is asked again as question 12.)
 6. **Install Zellij** at stage 5 to verify its adapter? Recommendation: yes,
    then.
 7. **Other AIs.** When, and which first? Recommendation: after stage 5,
@@ -617,3 +617,165 @@ those stages, and wait for Jeff.
 11. **The repository `editors` problem** (section 9): fix it on `v2` now?
     Recommendation: yes, at stage 3 at the latest: ignore `editors` from a
     repository file.
+12. **Drawing things in the terminal** (section 15): how should volee show
+    the change diagram and the other drawings? A: text only, drawn by volee.
+    B: text drawn by volee, plus one key that opens the picture outside.
+    C: pictures inside the terminal where it can, text elsewhere.
+    Recommendation: B.
+
+## 15. In the long run
+
+Jeff, the same day (2026-12-14): using volee should be much like using
+rex-cockpit, except that volee shows the Claude sessions whether volee
+launched them or not, attaches them to a lead or not, and takes you to the
+right multiplexer for one that is open elsewhere. He also wants to inspect
+easily the diff of what an agent does, and to see on screen "the algorithm of
+what is implemented or not". Asked what that means, he chose three things and
+added a fourth: (a) a drawing of the coded logic, (b) the progress of the
+plan, (c) what is missing against the request, (d) the algorithm of the
+modified code, optional, when the task is worth it.
+
+**Nothing in this section is part of stages 1 to 4**, and it changes nothing in
+their build. It comes after them.
+
+### Every session, attached or not (mockup 38)
+
+- Every session volee observes is shown, whoever launched it. Those without a
+  lead stay `ON THEIR OWN` or `BACKGROUND` (section 5); that already holds in
+  the stages.
+- Later: attach a session to a lead or a mission, or leave it alone, as the
+  lab's `a` (adopt) does. It writes a record in volee and touches nothing
+  else; detaching removes it. Telling the session who it now reports to is a
+  box you tick, sent like a fix request (ADR 0041), never typed.
+- **Key: `A`, not the lab's `a`.** In volee `a` answers "allow always"
+  (section 6): one letter must not both file a session and grant a permission.
+
+### Going there (mockups 20 to 24 and 37)
+
+"At the same place" means the same machine and, when possible, the same
+multiplexer. A case is taken in this order:
+
+| The agent | `Enter` does | volee says |
+| --- | --- | --- |
+| in a pane of the multiplexer volee runs in | shows that pane (section 8) | where it went, and how to come back |
+| in a tmux session that **no terminal is showing**, volee in Rex | opens `tmux attach -t <pane>` in a floating pane beside volee, instead of looking for a window that does not exist | "notes-cli is in tmux session notes, which no terminal was showing. Opened here." |
+| in a tmux session another terminal shows, volee in Rex | nothing by itself: a second client would resize the first | where it is shown; `Enter` again opens it beside anyway |
+| in Rex, volee elsewhere | `rex focus` and the app, when Remote Control allows it | the session and pane, or that it could not switch the app (mockup 21) |
+| in another multiplexer with an attach command (Zellij, herdr), shown nowhere | the same "opened beside" as tmux | the same sentence; **not verified** for these two |
+| in Claude's background | `claude attach <id>`, beside or in this terminal | that it is a background session (mockup 23) |
+| in a terminal of no multiplexer | nothing | terminal, directory, process id, and the `←` hint (section 8, mockup 24) |
+| on another machine | nothing: the daemon only hears the agents of its own machine, so it is not listed at all | nothing; another machine is not studied |
+
+Run today on a throwaway tmux 3.8 server, without Rex: `tmux attach -t %<pane>`
+also selects the pane's window; the window takes the size of the new client
+and **keeps it after detaching**, `ignore-size` or not, when it is the only
+client. So the agent's screen is left at the floating pane's size until
+another client attaches. A non-default tmux socket comes from the `TMUX`
+variable of section 8. The Rex floating pane running it was **not run** here
+(the call itself is the lab's).
+
+This changes one answer of section 8: with no client, `show` returned a
+command to copy (`AttachWith`); it becomes a pane beside, when the
+multiplexer volee runs in can float one.
+
+### The diff
+
+`d` on any agent, working or finished, opens its changes. While it works, the
+useful diff includes what is not committed: `git diff --merge-base <base>`
+(tracked files; untracked ones are listed by name, volee never stages
+anything). Finished work keeps `base...branch`, which is what a merge takes.
+
+The tool is a setting (section 9, stage 3), with three names volee knows and
+your own command line as the fourth:
+
+| `diff =` | Runs | Limit |
+| --- | --- | --- |
+| `"delta"` (default) | the `git diff` above, through `delta` | read only, one long page |
+| `"lazygit"` | `lazygit -p {dir}` | opens on the uncommitted changes: it takes no range (`lazygit --help`, 0.66.2); comparing with the base is its `W` menu (from its docs) |
+| `"nvim"` | `nvim -c "DiffviewOpen {base}"` in the worktree | needs diffview.nvim (installed here; not run for this note) |
+
+### Looking inside an agent (mockups 34 to 36)
+
+One key, `v`, opens a card with four tabs: plan, request, diagram, algorithm.
+These are the most graphical screens, so the ones a terminal serves worst.
+
+| | Where the data comes from | Cost | Computed |
+| --- | --- | --- | --- |
+| (b) plan progress | transcript: `TaskCreate`/`TaskUpdate`, `TodoWrite`, else the plan of `ExitPlanMode`, else numbered steps of a prompt (`transcript.rs` already reads all four) | a read of the transcript | when the card opens, and at each task hook while it is open |
+| (c) missing against the request | the task (launch record of stage 4, else the prompts the person typed) against the diff | one AI call; its size is mostly the diff's | on demand only (`r`), kept until the branch moves |
+| (a) change diagram | the diff, through `work/diagram.rs`, which exists | no model; milliseconds | when the card opens |
+| (d) algorithm of the change | the diff and the changed functions | one AI call, the largest of the four | on demand only, never by itself |
+
+What the sources cannot give:
+
+- **Plan marks are the agent's own claims.** A step marked done is not a
+  checked step; the card says so.
+- A plan from plan mode or a prompt has no per-step state: the steps are
+  listed without marks.
+- Today the transcript is read from the last prompt, or from the prompt before
+  the first commit. A live plan needs the whole session, or tasks created
+  earlier are lost.
+- The first prompt is not always the task. The card shows the text it judged
+  against.
+- (c) and (d) are **opinions**, shown like the review (ADR 0039): model, date,
+  commit judged, never a gate.
+- (a) knows only imports the change **added**: relative ones in JavaScript and
+  TypeScript, and `mod x;` in Rust. A `use` path, an existing import or a call
+  draws no arrow, so a Rust change is often a set of boxes with few links.
+  "How they chain" is partial until that grows.
+
+(d), when asked, is numbered pseudo-code, which a terminal draws well:
+
+```text
+create_order(cart)
+  1  cart empty?            yes: refuse           (new)
+  2  price each line                              (changed: rounding)
+  3  total > credit limit?  yes: hold for review  (new)
+  4  save the order, publish "order.created"
+```
+
+### Drawing it in a terminal
+
+| Option | For | Against |
+| --- | --- | --- |
+| **Lists and trees in ratatui** (box characters) | every terminal and multiplexer, snapshot tests, no dependency | lists and trees, not graphs |
+| **A text flowchart drawn by volee** from the same nodes and edges | works everywhere, selectable boxes, keeps the targets of section 2 | a layout to write; crossings; past about 15 boxes or 100 columns it must fall back to a grouped list |
+| A text flowchart by a library or tool | less layout code | Rust crates that draw Mermaid as text (`mermaid-text`, `figurehead`, `mmdflux`: from their pages, not run, maturity not judged); `mermaid-ascii` and `graph-easy` are not installed, and `graph-easy` is Perl with its own input language |
+| **A picture inside the terminal** | the real diagram | needs a renderer (`mmdc` 11.12.0 is installed here: 1.1 s for a two-box SVG, and it brings Node and a headless browser) and a graphics protocol all the way through (below); no snapshot tests of what you see |
+| **A picture opened outside** (browser, Preview, or nvim in a floating pane) | full quality, any terminal, little code | you leave the screen; needs `mmdc`, or a Markdown file for a viewer that draws Mermaid (`markdown-preview.nvim` in a browser; `snacks.nvim` images in nvim, which needs `mmdc` and kitty graphics, from its docs) |
+
+Pictures inside the terminal, per link of the chain. "Here" means looked at on
+Jeff's machine; no image was displayed in any of them.
+
+| | What passes | How known |
+| --- | --- | --- |
+| Rex | kitty graphics; no Sixel, no iTerm2 images | a third-party directory (Terminal Trove); the server binary mentions kitty graphics |
+| Ghostty | kitty graphics; no Sixel | from docs |
+| iTerm2 | its own inline images | from docs |
+| tmux 3.8 | Sixel, if the outer terminal has it (Rex and Ghostty do not); kitty only through `allow-passthrough`, **off by default**, with Unicode placeholders | `sixel_support=1` and `allow-passthrough off` run here; the rest from docs |
+| herdr 0.8.2 | kitty graphics, **experimental and off by default** (`kitty_graphics = false`) | read in the binary's configuration text, not run |
+| Zellij 0.45 | kitty graphics and Sixel; **no Unicode placeholders**, which some ratatui image renderers need | from docs, not installed |
+
+So an inline picture would work in a bare Rex or Ghostty window, and depend on
+a setting or fail in the multiplexers, which is where volee lives.
+
+**About section 11.** It plans to drop `work/diagram.rs` at stage 5 because a
+terminal cannot draw it. What a terminal cannot draw is *Mermaid*; the facts
+behind it (files, groups, added imports) draw well as text. The proposal is to
+keep `diagram.rs`, have it give nodes and edges, draw those in the TUI, and
+write Mermaid only for the picture opened outside. The web rendering still
+goes with `ui/`. This reopens a line of this note, so it is in question 12.
+
+### Recommendation
+
+| Item | Recommendation |
+| --- | --- |
+| All sessions, attach to a lead | yes, first after stage 4; `A`, a record only |
+| Going there | yes; "opened beside" for tmux first, others once run for real |
+| Diff tool | the three names and a free command line; `delta` stays the default |
+| (b) plan progress | a list in ratatui. Cheapest, do it first |
+| (c) missing against the request | a list in ratatui, an AI opinion on demand |
+| (a) change diagram | text flowchart drawn by volee, grouped list when too big, `O` for the picture outside. No inline pictures |
+| (d) algorithm | numbered pseudo-code on demand, last, and only if (c) proves useful |
+
+The rendering choice is Jeff's: question 12 above.

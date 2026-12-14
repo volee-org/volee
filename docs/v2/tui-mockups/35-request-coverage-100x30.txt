@@ -1,0 +1,30 @@
+┏━ api-orders · inside ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ shop-api · finished ━┓
+┃                                                                                                  ┃
+┃    plan     [request]     diagram      algorithm       ←→ switch                                 ┃
+┃                                                                                                  ┃
+┃  AGAINST THE REQUEST   an opinion, never a gate · Haiku · asked 2 min ago · at 3f9c1a2           ┃
+┃                                                                                                  ┃
+┃  ASKED  given at launch                                                                          ┃
+┃  Add an orders endpoint: create, list by customer, reject an empty cart,                         ┃
+┃  and document it.                                                                                ┃
+┃                                                                                                  ┃
+┃    ✓  create an order                  src/orders/create.rs                                      ┃
+┃    ✓  list orders by customer          src/orders/list.rs                                        ┃
+┃    ~  reject an empty cart             rejected on create, not on update                         ┃
+┃    ✗  document the endpoint            no documentation file changed                             ┃
+┃                                                                                                  ┃
+┃  NOT ASKED, ALSO CHANGED                                                                         ┃
+┃    +  renamed a column of the orders table      migrations/0007_orders.sql                       ┃
+┃                                                                                                  ┃
+┃  2 covered · 1 partial · 1 not found. A model can be wrong: check the diff.                      ┃
+┃                                                                                                  ┃
+┃                                                                                                  ┃
+┃                                                                                                  ┃
+┃──────────────────────────────────────────────────────────────────────────────────────────────────┃
+┃                                                                                                  ┃
+┃   r ask again     f ask for a fix, these points filled in     d diff     esc back                ┃
+┃                                                                                                  ┃
+┃                                                                                                  ┃
+┃                                                                                                  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  INSIDE    api-orders  opinion                              r ask again   f fix   d diff   esc back

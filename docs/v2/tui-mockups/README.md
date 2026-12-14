@@ -41,6 +41,8 @@ For the large screens, make the terminal 190 columns by 51 rows or more.
 | 28, 29, 30 | Help, first run, daemon unreachable |
 | 31, 32 | Open in an editor, nvim in a floating pane |
 | 33 | All, with several AIs (not in the stages) |
+| 34, 35, 36 | In the long run, inside an agent: plan progress, missing against the request, change diagram (not in the stages) |
+| 37, 38 | In the long run: a tmux agent opened beside, attach a session to a lead (not in the stages) |
 | `reference-rex-cockpit-*` | the lab's demo, captured: the layout these screens follow (names replaced and the French interface roughly translated, same columns) |
 
 Colors are only in the `.ansi` files: red waits for you, green is done, blue

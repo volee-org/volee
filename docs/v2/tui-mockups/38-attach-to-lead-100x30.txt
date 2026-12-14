@@ -1,0 +1,30 @@
+  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · shop-lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────────────  │ ┃                                                                       ┃
+│   ◆ shop-lead        ● │ ┃   ◆ shop-lead                        lead     ● working        31%    ┃
+│                        │ ┃   ├─ ◆ checkout-v2                   mission  ● working        22%    ┃
+│ ▾ MISSIONS┏━ attach to a lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓    48%    ┃
+│   ◆ checko┃                                                                          ┃    27%    ┃
+│   ◆ docs-r┃  notes-cli · not launched by volee · tmux notes:1 · main                 ┃           ┃
+│           ┃                                                                          ┃           ┃
+│ ▾ ON THEIR┃  ▸ under      ‹ shop-lead ›             or: a mission, or nobody         ┃    9%     ┃
+│   ● notes-┃    as         [worker]   new mission                                     ┃    14%    ┃
+│           ┃    tell it    [ ] send it one message saying who it now reports to       ┃    35%    ┃
+│ ▾ BACKGROU┃                                                                          ┃           ┃
+│   ◌ blog  ┃  Only volee's records change. The session, its branch and its files      ┃           ┃
+│           ┃  are not touched, and you can detach it at any time.                     ┃           ┃
+│           ┃                                                                          ┃           ┃
+│           ┃   tab next field     ←→ change     ↵ attach     esc cancel               ┃           ┃
+│           ┃                                                                          ┃           ┃
+╰─ ? keys ──┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · waits for a permission ──────────────────────────────────── held 59min ─╮
+│ Bash  cargo sqlx migrate run --database-url "$DATABASE_URL"                                      │
+│       Apply the new orders migration to the local database                                       │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                   │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ATTACH    notes-cli                                              tab field   ↵ attach   esc cancel

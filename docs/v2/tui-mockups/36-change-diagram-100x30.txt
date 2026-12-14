@@ -1,0 +1,30 @@
+┏━ web-cart · inside ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ main → cart-totals ━┓
+┃                                                                                                  ┃
+┃    plan      request     [diagram]     algorithm       ←→ switch                                 ┃
+┃                                                                                                  ┃
+┃  CHANGE  6 files · +212 −38        an arrow: an import this change added                         ┃
+┃                                                                                                  ┃
+┃   tests                 src/pages             src/components                                     ┃
+┃  ┌───────────────┐     ┌───────────────┐     ┌───────────────┐                                   ┃
+┃  │ cart.test.ts  │     │ Cart.tsx      │────▸│ CartLine.tsx  │                                   ┃
+┃  │ new    +64    │     │        +41 −12│     │ new    +38    │                                   ┃
+┃  └───────┬───────┘     └───────┬───────┘     └───────────────┘                                   ┃
+┃          │                     │                                                                 ┃
+┃          │              src/hooks             src/lib                                            ┃
+┃          │             ┌───────▾───────┐     ┌───────────────┐                                   ┃
+┃          └────────────▸│ useCartTotals │────▸│ money.ts      │                                   ┃
+┃                        │ new    +52    │     │         +9 −3 │                                   ┃
+┃                        └───────────────┘     └───────────────┘                                   ┃
+┃                                                                                                  ┃
+┃  Not linked to the others:  package.json  +8 −23                                                 ┃
+┃                                                                                                  ┃
+┃                                                                                                  ┃
+┃                                                                                                  ┃
+┃                                                                                                  ┃
+┃──────────────────────────────────────────────────────────────────────────────────────────────────┃
+┃                                                                                                  ┃
+┃   O open the picture     d diff     ↵ see     esc back                                           ┃
+┃                                                                                                  ┃
+┃                                                                                                  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  INSIDE    web-cart                                          ←→ tab   O picture   d diff   esc back

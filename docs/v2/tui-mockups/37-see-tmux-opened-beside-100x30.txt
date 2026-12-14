@@ -1,0 +1,30 @@
+  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · shop-lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────────────  │ ┃                                                                       ┃
+│   ◆ shop-lead        ● │ ┃   ◆ shop-lead                        lead     ● working        31%    ┃
+│                        │ ┃   ├─ ◆ checkout-v2                   mission  ● working        22%    ┃
+│ ▾ MISSIONS ───┏━ tmux attach · notes-cli ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Rex floating pane ━┓   ┃
+│   ◆ checkout-v┃  Edit  src/search.ts                                                         ┃   ┃
+│   ◆ docs-refre┃  Updated search.ts with 14 additions and 2 removals                          ┃   ┃
+│               ┃                                                                              ┃   ┃
+│ ▾ ON THEIR OWN┃  The search now ignores accents. Shall I add a test?                         ┃   ┃
+│   ● notes-cli ┃                                                                              ┃   ┃
+│               ┃ ──────────────────────────────────────────────────────────────────────────   ┃   ┃
+│ ▾ BACKGROUND ─┃  >                                                                           ┃   ┃
+│   ◌ blog      ┃ ──────────────────────────────────────────────────────────────────────────   ┃   ┃
+│               ┃ [notes] 0:zsh  1:claude*                                          "mbp"      ┃   ┃
+│               ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
+│                        │ ┃                                                                       ┃
+│               ┏━ see ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
+╰─ ? keys ──────┃ notes-cli is in tmux session "notes", which no terminal was showing.         ┃━━━┛
+╭─ ▸ worker · ap┃ Opened here, beside volee.   prefix + d closes it, the agent goes on.        ┃n ─╮
+│ Bash  cargo sq┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
+│       Apply the new orders migration to the local database                                       │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ see                                   │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NORMAL    notes-cli opened beside                       ↵ see   o open   / filter   + new   ? help
