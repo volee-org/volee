@@ -52,6 +52,8 @@ hooks already.
   or an answer and no volee2 is open. Off: `notifications = { enabled = false }`.
 - **Every finished work is reviewed by Claude** (`/code-review`, haiku), which uses
   your quota. Off: `review = { auto = false }`.
+- **Animations are on**, and run only while something works or calls you
+  ([tui-animations.md](tui-animations.md)). Off: `animations = false`.
 - `d` uses git with delta. `diff = "nvim"` opens Diffview. `diff = "lazygit"` shows
   uncommitted changes only: nothing on committed work.
 

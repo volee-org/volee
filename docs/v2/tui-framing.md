@@ -61,6 +61,11 @@ that moves. Ages are shown in minutes; the only per-second redraw is the
 countdown of a held question while it is on screen. There is no spinner and
 no animation.
 
+**Amended the same day by Jeff:** the lab's animations, but only while
+something moves. A screen with nothing working or waiting still writes
+nothing. See [tui-animations.md](tui-animations.md), which also answers open
+question 2.
+
 For scale, measured on Jeff's machine on 2026-12-14: the lab's cockpit (Bun),
 running for 30 hours, had used 253 minutes of CPU (about 14 % of a core on
 average, with many agents) and held 392 MB. One demo render of it takes

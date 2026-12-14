@@ -116,6 +116,7 @@ Both are optional and used by the terminal interface.
 ```lua
 return {
   diff = "delta",  -- "delta", "lazygit", "nvim", or a command line
+  -- animations = false,  -- a still screen, and no frame clock
   editors = {
     { name = "nvim", where = "pane", open = "nvim +{line} {file}", open_dir = "nvim {dir}" },
     { name = "vscode", where = "app", open = "code -g {file}:{line}", open_dir = "code {dir}" },
