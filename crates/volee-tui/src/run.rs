@@ -1,6 +1,7 @@
 //! The terminal, the connection to the daemon and the loop. No async runtime:
 //! one thread reads the keyboard, one reads the socket, one channel feeds the
-//! loop.
+//! loop. The loop wakes on its own for the ages, and at a frame rate only
+//! while something on screen is animated.
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -290,6 +291,7 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                 call(&asked, &options.socket, &sender);
             }
         }
+        app.sample();
         let size = match terminal.size() {
             Ok(size) => size,
             Err(error) => break Err(error.into()),
@@ -330,6 +332,10 @@ pub fn run(options: &Options) -> Result<(), RunError> {
         } else {
             app.pace_ms().map_or(TICK, Duration::from_millis)
         };
+        // A frame clock only while something on screen moves.
+        let wait = app
+            .frame()
+            .map_or(wait, |ms| wait.min(Duration::from_millis(ms)));
         pending = match receiver.recv_timeout(wait) {
             Ok(message) => Some(message),
             Err(RecvTimeoutError::Timeout) => None,

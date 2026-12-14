@@ -316,6 +316,7 @@ impl App {
 
     fn open_work(&mut self, session: String) -> Effect {
         self.close();
+        self.mark_read(&session);
         if self
             .act
             .work

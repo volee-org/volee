@@ -177,7 +177,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
             "state",
             format!(
                 "{} {} {}",
-                status.glyph(),
+                super::glyph(app, status),
                 status.words(),
                 since(app, agent)
             ),

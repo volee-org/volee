@@ -457,6 +457,7 @@ impl Sources {
             context_percent: meta.map(|meta| meta.context_percent),
             subagents,
             doing: seen.doing.filter(|_| busy),
+            sent: seen.sent,
             ..UiAgent::default()
         }
     }

@@ -357,6 +357,14 @@ pub struct Settings {
     /// that default.
     #[serde(default)]
     pub back: String,
+    /// Whether the terminal interface animates; `false` until the daemon says.
+    #[serde(default = "on")]
+    pub animations: bool,
+}
+
+/// A daemon that does not say leaves the default.
+fn on() -> bool {
+    true
 }
 
 /// Parameters of [`JournalList`].

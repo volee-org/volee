@@ -31,6 +31,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     let area = buffer.area;
     app.width = area.width;
     app.hits.clear();
+    app.still();
     app.act.whole = None;
     if area.width < 30 || area.height < 10 {
         put(
@@ -298,7 +299,7 @@ fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
             area.y,
             area.width,
             &format!("◉ {waiting} {verb} for you"),
-            bold(theme::RED),
+            bold(app.pulse(theme::RED, 1_400)),
         )
     };
     let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
@@ -379,6 +380,15 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
     }
 }
 
+/// The glyph of a status; an agent at work spins.
+pub(crate) fn glyph(app: &App, status: Status) -> &'static str {
+    if status == Status::Working {
+        app.spinner(status.glyph())
+    } else {
+        status.glyph()
+    }
+}
+
 // One row per kind of line, read from top to bottom.
 #[allow(clippy::too_many_lines)]
 pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
@@ -456,7 +466,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 let selected = Some(id) == app.selected.as_ref();
                 let status = app.status(agent);
                 let lead = matches!(agent.place, Place::Lead | Place::Mission);
-                let mark = if lead { "◆" } else { status.glyph() };
+                let mark = if lead { "◆" } else { glyph(app, status) };
                 if selected {
                     put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
                 }
@@ -482,16 +492,11 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     name_style,
                 );
                 let (badge, badge_color) = if app.calls(agent) {
-                    ("◉", theme::RED)
+                    ("◉", app.pulse(theme::RED, 1_000))
+                } else if status == Status::Working {
+                    (app.spinner("●"), color(status))
                 } else {
-                    (
-                        if status == Status::Working {
-                            "●"
-                        } else {
-                            "○"
-                        },
-                        color(status),
-                    )
+                    ("○", color(status))
                 };
                 put(buffer, inside.right() - 2, y, 1, badge, fg(badge_color));
                 hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
@@ -704,8 +709,8 @@ fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
             inside.x + 2,
             y,
             1,
-            status.glyph(),
-            fg(color(status)),
+            glyph(app, status),
+            fg(app.call_of(agent, status).unwrap_or_else(|| color(status))),
         );
         let mut x = inside.x + 4;
         for (title, w, _) in &columns {

@@ -5,8 +5,9 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use volee_proto::ui::{Place, Subagent, UiAgent};
 
-use super::{CARDS, Frame, age, boxed, changes, color, percent, place_of, put, role, since};
+use super::{CARDS, Frame, age, boxed, changes, color, glyph, percent, place_of, put, role, since};
 use crate::app::{App, Status, Zone};
+use crate::motion::{EDGE_MS, FAST_FPS, PACKET_MS, Packet, REVEAL_MS, STEADY_FPS};
 use crate::theme::{self, bold, fg};
 use crate::tree::{self, Row};
 
@@ -57,11 +58,25 @@ fn subagent_line(app: &App, subagent: &Subagent) -> (String, String, ratatui::st
     match subagent.ended_at {
         None => (
             what,
-            format!("● {}", age(app.now - subagent.started_at)),
+            format!(
+                "{} {}",
+                app.spinner("●"),
+                age(app.now - subagent.started_at)
+            ),
             theme::BLUE,
         ),
         Some(end) => (what, format!("✓ {}", age(app.now - end)), theme::GREEN),
     }
+}
+
+/// A running subagent blinks, each a step apart from its neighbour.
+fn subagent_mark(app: &App, subagent: &Subagent, line: usize) -> &'static str {
+    if subagent.ended_at.is_some() || !app.animates() {
+        return "◇";
+    }
+    app.moving(STEADY_FPS);
+    let odd = (app.beat() / 4 + i64::try_from(line).unwrap_or(0)) % 2 == 1;
+    if odd { "◇" } else { "◆" }
 }
 
 fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
@@ -93,14 +108,15 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
                 put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
             }
             let lead = matches!(agent.place, Place::Lead | Place::Mission);
-            put(
-                buffer,
-                x,
-                y,
-                1,
-                if lead { "◆" } else { "●" },
-                fg(if lead { theme::MAUVE } else { color(status) }),
-            );
+            let working = status == Status::Working;
+            let (mark, mark_color) = if lead {
+                ("◆", theme::MAUVE)
+            } else {
+                let mark = if working { app.spinner("●") } else { "●" };
+                let call = app.call_of(agent, status);
+                (mark, call.unwrap_or_else(|| color(status)))
+            };
+            put(buffer, x, y, 1, mark, fg(mark_color));
             let style = if selected {
                 bold(theme::LAVENDER)
             } else {
@@ -119,7 +135,7 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
                 put(buffer, at, y, 11, role(agent), fg(theme::DIM));
                 at += 12;
             }
-            let text = format!("{} {}", status.glyph(), status.words());
+            let text = format!("{} {}", glyph(app, status), status.words());
             put(buffer, at, y, 16, &text, fg(color(status)));
             put(
                 buffer,
@@ -135,7 +151,8 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
             ));
         } else if let Some(subagent) = subagent_of(app, row) {
             let (what, state, state_color) = subagent_line(app, subagent);
-            put(buffer, x, y, 1, "◇", fg(state_color));
+            let mark = subagent_mark(app, subagent, line);
+            put(buffer, x, y, 1, mark, fg(state_color));
             let width = inside.right().saturating_sub(x + 2 + 11);
             put(buffer, x + 2, y, width, &what, fg(theme::DIM));
             put(
@@ -320,39 +337,153 @@ impl Window {
     }
 }
 
-fn links(window: &Window, buffer: &mut Buffer, node: &Node) {
+type Point = (i32, i32);
+
+fn centre(node: &Node) -> i32 {
+    node.x + node.width / 2
+}
+
+/// The cells of the link from `parent` down to `child`, in that order.
+fn path(parent: &Node, child: &Node) -> Vec<Point> {
+    let (from, to) = (centre(parent), centre(child));
+    let bar = child.y - 2;
+    let mut points: Vec<Point> = (parent.y + parent.height + parent.below..=bar)
+        .map(|y| (from, y))
+        .collect();
+    let mut x = from;
+    while x != to {
+        x += (to - x).signum();
+        points.push((x, bar));
+    }
+    points.extend((bar + 1..child.y).map(|y| (to, y)));
+    points
+}
+
+/// The part of a new card's link grown so far, 0 to 1; `None` once it is whole.
+fn growth(app: &App, node: &Node) -> Option<i64> {
+    app.age_of(&node.agent.session_id)
+        .filter(|age| *age < EDGE_MS)
+}
+
+fn links(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     if node.children.is_empty() {
         return;
     }
     let style = fg(theme::FAINT);
-    let centre = |n: &Node| n.x + n.width / 2;
+    let grown: Vec<&Node> = node
+        .children
+        .iter()
+        .filter(|child| growth(app, child).is_none())
+        .collect();
     let from = centre(node);
     let bar = node.children[0].y - 2;
-    for y in node.y + node.height + node.below..bar {
-        window.put(buffer, from, y, "┊", style);
+    if !grown.is_empty() {
+        for y in node.y + node.height + node.below..bar {
+            window.put(buffer, from, y, "┊", style);
+        }
+        let first = grown.iter().map(|n| centre(n)).min();
+        let last = grown.iter().map(|n| centre(n)).max();
+        for x in first.unwrap_or(from).min(from)..=last.unwrap_or(from).max(from) {
+            window.put(buffer, x, bar, "┈", style);
+        }
+        window.put(buffer, from, bar, "•", style);
+        for child in &grown {
+            window.put(buffer, centre(child), bar, "•", style);
+            window.put(buffer, centre(child), bar + 1, "┊", style);
+        }
     }
-    let first = node
-        .children
-        .iter()
-        .map(centre)
-        .min()
-        .unwrap_or(from)
-        .min(from);
-    let last = node
-        .children
-        .iter()
-        .map(centre)
-        .max()
-        .unwrap_or(from)
-        .max(from);
-    for x in first..=last {
-        window.put(buffer, x, bar, "┈", style);
-    }
-    window.put(buffer, from, bar, "•", style);
     for child in &node.children {
-        window.put(buffer, centre(child), bar, "•", style);
-        window.put(buffer, centre(child), bar + 1, "┊", style);
-        links(window, buffer, child);
+        if let Some(age) = growth(app, child) {
+            grow(app, window, buffer, &path(node, child), age);
+        }
+        links(app, window, buffer, child);
+    }
+    // Dots run down to each agent at work, over the links of all of them.
+    for child in &grown {
+        if app.animates() && app.status(child.agent) == Status::Working {
+            flow(app, window, buffer, &path(node, child));
+        }
+    }
+}
+
+fn grow(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], age: i64) {
+    app.moving(FAST_FPS);
+    let count =
+        usize::try_from(age).unwrap_or(0) * points.len() / usize::try_from(EDGE_MS).unwrap_or(1);
+    for (index, &(x, y)) in points.iter().take(count).enumerate() {
+        let (symbol, color) = if index + 2 >= count {
+            ("●", theme::TEXT)
+        } else {
+            ("•", theme::BLUE)
+        };
+        window.put(buffer, x, y, symbol, fg(color));
+    }
+}
+
+/// Every sixth cell of the link carries a dot, one cell further each step.
+fn flow(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point]) {
+    app.moving(STEADY_FPS);
+    let step = app.beat();
+    for (index, &(x, y)) in points.iter().enumerate() {
+        if (i64::try_from(index).unwrap_or(0) - step).rem_euclid(6) == 0 {
+            window.put(buffer, x, y, "•", fg(theme::BLUE));
+        }
+    }
+}
+
+/// The cells a message crosses: up to the ancestor both ends share, then down.
+fn route(all: &[&Node], from: &str, to: &str) -> Option<Vec<Point>> {
+    let find = |id: &str| all.iter().copied().find(|n| n.agent.session_id == id);
+    let chain = |id: &str| {
+        let mut chain: Vec<&Node> = find(id).into_iter().collect();
+        // A loop in the records cannot hang the interface.
+        while chain.len() < 8 {
+            let Some(parent) = chain
+                .last()
+                .and_then(|n| n.agent.parent.as_deref())
+                .and_then(find)
+            else {
+                break;
+            };
+            chain.push(parent);
+        }
+        chain
+    };
+    let (mut up, mut down) = (chain(from), chain(to));
+    let shared = up.iter().position(|a| {
+        down.iter()
+            .any(|b| b.agent.session_id == a.agent.session_id)
+    })?;
+    let meet = up[shared].agent.session_id.clone();
+    up.truncate(shared + 1);
+    let end = down.iter().position(|b| b.agent.session_id == meet)?;
+    down.truncate(end + 1);
+    let mut points = Vec::new();
+    for pair in up.windows(2) {
+        points.extend(path(pair[1], pair[0]).into_iter().rev());
+    }
+    for pair in down.windows(2).rev() {
+        points.extend(path(pair[1], pair[0]));
+    }
+    (!points.is_empty()).then_some(points)
+}
+
+/// A comet on its way: a head and two fading cells behind it.
+fn packet(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], packet: &Packet) {
+    let age = app.now - packet.at;
+    if !(0..PACKET_MS).contains(&age) {
+        return;
+    }
+    app.moving(FAST_FPS);
+    let last = i64::try_from(points.len() - 1).unwrap_or(0);
+    let head = usize::try_from(age * last / PACKET_MS).unwrap_or(0);
+    for (tail, (symbol, fade)) in [("●", 0.0), ("•", 0.3), ("·", 0.6)].into_iter().enumerate()
+    {
+        if let Some(&(x, y)) = head.checked_sub(tail).and_then(|at| points.get(at)) {
+            let color = theme::mix(packet.said.color(), theme::BASE, fade);
+            let style = if tail == 0 { bold(color) } else { fg(color) };
+            window.put(buffer, x, y, symbol, style);
+        }
     }
 }
 
@@ -387,12 +518,29 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) {
     };
     if roots.len() == 1 {
         for node in &nodes {
-            links(&window, buffer, node);
+            links(app, &window, buffer, node);
+        }
+        if app.animates() {
+            for message in &app.motion.packets {
+                if let Some(points) = route(&all, &message.from, &message.to) {
+                    packet(app, &window, buffer, &points, message);
+                }
+            }
         }
     }
     let mut hits = Vec::new();
     for node in &all {
-        card(app, &window, buffer, node);
+        // A new card waits for its link, then draws its border.
+        let root = roots.len() == 1 && node.agent.session_id == roots[0].session_id;
+        let wait = if roots.len() == 1 { EDGE_MS } else { 0 };
+        match app.age_of(&node.agent.session_id).map(|age| age - wait) {
+            Some(age) if !root && age < 0 => continue,
+            Some(age) if !root && age < REVEAL_MS => {
+                reveal(app, &window, buffer, node, age);
+                continue;
+            }
+            _ => card(app, &window, buffer, node),
+        }
         if let Some(rect) = window.on_screen(node.x, node.y, node.width, node.height) {
             hits.push((rect, node.agent.session_id.clone()));
         }
@@ -415,11 +563,38 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) {
     }
 }
 
+/// The border of a new card drawing itself clockwise, bright at its head.
+fn reveal(app: &App, window: &Window, buffer: &mut Buffer, node: &Node, age: i64) {
+    app.moving(FAST_FPS);
+    let (right, bottom) = (node.width - 1, node.height - 1);
+    let mut border: Vec<(Point, &str)> = vec![((0, 0), "╭")];
+    border.extend((1..right).map(|x| ((x, 0), "─")));
+    border.push(((right, 0), "╮"));
+    border.extend((1..bottom).map(|y| ((right, y), "│")));
+    border.push(((right, bottom), "╯"));
+    border.extend((1..right).rev().map(|x| ((x, bottom), "─")));
+    border.push(((0, bottom), "╰"));
+    border.extend((1..bottom).rev().map(|y| ((0, y), "│")));
+    let count =
+        usize::try_from(age).unwrap_or(0) * border.len() / usize::try_from(REVEAL_MS).unwrap_or(1);
+    let lead = matches!(node.agent.place, Place::Lead | Place::Mission);
+    let color = if lead { theme::MAUVE } else { theme::BLUE };
+    for (index, &((x, y), symbol)) in border.iter().take(count).enumerate() {
+        let (symbol, color) = if index + 3 >= count {
+            ("●", theme::TEXT)
+        } else {
+            (symbol, color)
+        };
+        window.put(buffer, node.x + x, node.y + y, symbol, fg(color));
+    }
+}
+
 fn gauge(percent: Option<u8>, cells: usize) -> String {
     let filled = percent.map_or(0, |p| (usize::from(p) * cells + 50) / 100);
     format!("{}{}", "▰".repeat(filled), "▱".repeat(cells - filled))
 }
 
+#[allow(clippy::too_many_lines)] // One card, read from top to bottom.
 fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let agent = node.agent;
     let status = app.status(agent);
@@ -441,6 +616,9 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     };
     let whole = own.area;
     let inside = boxed(&mut own, whole, &title, frame);
+    if let Some(call) = app.call_of(agent, status) {
+        border(&mut own, call);
+    }
     let text = width.saturating_sub(4);
     let mut y = inside.y;
     let mut line = |own: &mut Buffer, content: &str, style| {
@@ -455,9 +633,9 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         _ => {
             let age = since(app, agent);
             if age.is_empty() {
-                format!("{} {}", status.glyph(), status.words())
+                format!("{} {}", glyph(app, status), status.words())
             } else {
-                format!("{} {} · {age}", status.glyph(), status.words())
+                format!("{} {} · {age}", glyph(app, status), status.words())
             }
         }
     };
@@ -499,6 +677,15 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             agent.model.as_deref().unwrap_or("model ?"),
             fg(theme::DIM),
         );
+        if app.animates() {
+            // Live while the agent works, faded as soon as it stops.
+            let curve = if status == Status::Working {
+                theme::BLUE
+            } else {
+                theme::FAINT
+            };
+            line(&mut own, &app.activity(&agent.session_id), fg(curve));
+        }
         line(&mut own, &context, fg(theme::DIM));
         line(&mut own, &changes(agent), fg(theme::TEXT));
         let doing = app
@@ -524,6 +711,21 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     subagents_below(app, window, buffer, node);
 }
 
+/// Repaints the border of a card drawn aside, its title left as it is.
+fn border(own: &mut Buffer, color: ratatui::style::Color) {
+    let area = own.area;
+    for y in area.y..area.bottom() {
+        for x in area.x..area.right() {
+            let edge =
+                y == area.y || y == area.bottom() - 1 || x == area.x || x == area.right() - 1;
+            let cell = &mut own[(x, y)];
+            if edge && "╭╮╰╯─│┏┓┗┛━┃".contains(cell.symbol()) {
+                cell.set_fg(color);
+            }
+        }
+    }
+}
+
 fn subagents_below(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let listed = tree::subagents(app, node.agent);
     let width = u16::try_from(node.width).unwrap_or(0);
@@ -544,7 +746,8 @@ fn subagents_below(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
             // A card is narrow: the task says more than the kind.
             let what = subagent.task.as_deref().unwrap_or(&subagent.kind);
             put(&mut own, 2, 0, 3, "╰─", fg(theme::FAINT));
-            put(&mut own, 4, 0, 1, "◇", fg(state_color));
+            let mark = subagent_mark(app, subagent, line);
+            put(&mut own, 4, 0, 1, mark, fg(state_color));
             let room = width.saturating_sub(6 + 9);
             put(&mut own, 6, 0, room, what, fg(theme::DIM));
             put(

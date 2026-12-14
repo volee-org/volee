@@ -4,13 +4,15 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use volee_proto::ui::Subagent;
+use volee_proto::ui::{Sent, Subagent};
 use volee_store::{HookEvent, Store};
 
 /// How many of the newest subagent, prompt and start events are read.
 const WINDOW: u32 = 200;
 /// How many of the newest tool starts are read for the one in progress.
 const TOOLS: u32 = 20;
+/// How many of the newest messages sent are kept.
+const SENDS: u32 = 5;
 /// The longest line kept of a tool call or a task.
 const LINE: usize = 160;
 
@@ -21,6 +23,7 @@ pub(super) struct Seen {
     pub(super) doing: Option<String>,
     pub(super) model: Option<String>,
     pub(super) prompted_at: Option<i64>,
+    pub(super) sent: Vec<Sent>,
 }
 
 pub(super) fn read(store: &Store, session: &str) -> Seen {
@@ -53,7 +56,24 @@ pub(super) fn read(store: &Store, session: &str) -> Seen {
         Vec::new()
     };
     let tools = named(&["PreToolUse"], "", TOOLS);
-    reduce(&life, &tasks, &tools)
+    let sends = named(&["PreToolUse"], "\"tool_name\":\"SendMessage\"", SENDS);
+    Seen {
+        sent: sent(&sends),
+        ..reduce(&life, &tasks, &tools)
+    }
+}
+
+fn sent(sends: &[HookEvent]) -> Vec<Sent> {
+    sends
+        .iter()
+        .filter_map(|event| {
+            let payload = payload(event);
+            Some(Sent {
+                to: line(text(payload.get("tool_input")?, "to")?),
+                at: event.received_at,
+            })
+        })
+        .collect()
 }
 
 pub(super) fn pane_variables(store: &Store, session: &str) -> BTreeMap<String, String> {
@@ -258,6 +278,29 @@ mod tests {
         let seen = reduce(&life, &[], &[]);
         assert_eq!(seen.model.as_deref(), Some("claude-haiku-4-5"));
         assert_eq!(seen.prompted_at, Some(2000));
+    }
+
+    #[test]
+    fn a_message_sent_says_to_whom_and_when_but_not_what() {
+        let sends = [
+            event(
+                1,
+                "PreToolUse",
+                &json!({"tool_name":"SendMessage","tool_input":{"to":"coord","message":"secret"}}),
+            ),
+            event(
+                2,
+                "PreToolUse",
+                &json!({"tool_name":"SendMessage","tool_input":{}}),
+            ),
+        ];
+        assert_eq!(
+            sent(&sends),
+            [Sent {
+                to: "coord".to_owned(),
+                at: 1000
+            }]
+        );
     }
 
     #[test]

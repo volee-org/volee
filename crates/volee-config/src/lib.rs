@@ -90,6 +90,9 @@ pub struct Config {
     pub diff: Option<String>,
     /// The live view of an agent in the terminal interface.
     pub view: LiveViewSettings,
+    /// Whether the terminal interface animates what moves; it does when
+    /// unset.
+    pub animations: Option<bool>,
 }
 
 /// The live view of an agent (`view = { back = "ctrl+space" }`).

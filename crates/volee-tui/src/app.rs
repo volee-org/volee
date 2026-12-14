@@ -12,6 +12,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
 use crate::act::{Act, Call, Open};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
+use crate::motion::Motion;
 
 /// One of the five views.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -270,6 +271,8 @@ pub struct App {
     pub(crate) hits: Hits,
     /// What is being decided, read or tidied.
     pub(crate) act: Act,
+    /// What the animations remember.
+    pub(crate) motion: Motion,
 }
 
 /// How long an ended subagent stays on screen.
@@ -304,6 +307,7 @@ impl App {
                         .map(|d| d.session_id.clone())
                 });
         }
+        self.observe();
         self.settle();
     }
 
@@ -332,7 +336,7 @@ impl App {
             .find(|d| d.session_id == session)
     }
 
-    fn own_status(&self, agent: &UiAgent) -> Status {
+    pub(crate) fn own_status(&self, agent: &UiAgent) -> Status {
         if let Some(held) = self.decision(&agent.session_id) {
             return match held.kind {
                 DecisionKind::Permission => Status::Permission,

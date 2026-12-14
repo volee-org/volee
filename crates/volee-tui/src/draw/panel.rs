@@ -249,7 +249,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         ("ctx", percent(agent), theme::TEXT),
         (
             "state",
-            format!("{} {} {age}", status.glyph(), status.words()),
+            format!("{} {} {age}", super::glyph(app, status), status.words()),
             color(status),
         ),
         (

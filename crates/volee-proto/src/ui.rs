@@ -167,6 +167,18 @@ pub struct UiAgent {
     pub subagents: Vec<Subagent>,
     /// The last tool call it started, in one line.
     pub doing: Option<String>,
+    /// The last messages it sent to other agents, oldest first.
+    #[serde(default)]
+    pub sent: Vec<Sent>,
+}
+
+/// A message an agent sent with `SendMessage`: to whom and when, not what.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    /// The name or session id the agent wrote.
+    pub to: String,
+    /// When, in milliseconds since the Unix epoch.
+    pub at: i64,
 }
 
 /// What a branch changes against its base.

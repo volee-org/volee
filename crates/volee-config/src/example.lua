@@ -57,6 +57,11 @@ return {
   -- {branch} and {dir}.
   -- diff = "delta",
 
+  -- Animations of the terminal interface (cards that unfold, messages that
+  -- travel, a border that pulses for you, a working agent that spins). They
+  -- run only while something moves. false = a still screen, no frame clock.
+  -- animations = true,
+
   -- Your editors, the first one first. `open` takes a file at a line,
   -- `open_dir` a whole worktree; `where` is "pane" or "app". Without this
   -- list, the editors of your rules.lua are used, then nvim.
