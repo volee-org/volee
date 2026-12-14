@@ -2,7 +2,8 @@
 
 Drawings of the terminal interface proposed in
 [`../tui-framing.md`](../tui-framing.md). One plain text file per screen and
-state, as the TUI would draw it. The content is invented.
+state, as the TUI would draw it. The content is invented, except the agent's
+screen in 39 to 44, captured from a real test agent.
 
 ## See them
 
@@ -43,6 +44,9 @@ For the large screens, make the terminal 190 columns by 51 rows or more.
 | 33 | All, with several AIs (not in the stages) |
 | 34, 35, 36 | In the long run, inside an agent: plan progress, missing against the request, change diagram (not in the stages) |
 | 37, 38 | In the long run: a tmux agent opened beside, attach a session to a lead (not in the stages) |
+| 39 to 42 | The live view of an agent inside volee: cut, narrow, typing, pane smaller than the view ([measurements](../live-view-measure.md)) |
+| 43, 44 | Live view: the pane is gone, the multiplexer does not answer |
+| 45 to 48 | What `Enter` does: two keys, a prompt, a setting, no multiplexer |
 | `reference-rex-cockpit-*` | the lab's demo, captured: the layout these screens follow (names replaced and the French interface roughly translated, same columns) |
 
 Colors are only in the `.ansi` files: red waits for you, green is done, blue

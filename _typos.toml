@@ -17,6 +17,10 @@ extend-exclude = [
     "*.ansi",
     # The captions of the demo recording are in French.
     "docs/v2/demo/drive.sh",
+    # Probes and a captured screen with French text, and the mockups made of it.
+    "docs/v2/live-view-measure/",
+    "docs/v2/tui-mockups/*live-view*",
+    "docs/v2/tui-mockups/4[67]-enter-*",
 ]
 
 [default.extend-words]

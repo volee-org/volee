@@ -1,0 +1,50 @@
+  At midnight, a faint orange flare bloomed to the southwest. Then another. Someone was out there, in trouble, watching for a light.
+ 
+  Edith stood, her knees complaining, and climbed the stairs one last time. She checked the wick. She wound the clockwork. She pressed her palm against the cold glass.
+  
+  "Not yet," she whispered, and turned the lens.
+
+  Below, the boat drew closer, its engine coughing through the spray. Edith kept the beam steady, sweeping across the waves as her father had taught her, until the small hull bumped against the rocks
+  and voices rose through the wind.
+
+  She would keep the light burning until the very last night. Because somebody, always, would still need to find their way home.
+  
+✻ Sautéed for 9s · done 6:28 PM
+  
+❯ Run ls -la then answer with: a 3x3 markdown table, one line with emoji and CJK (🚀 漢字 ✅ ⚠️), one bold word, one inline code, a short python code block, and a bullet list of 3 items.              
+
+  Listed 1 directory 
+
+⏺ Résultat de ls -la dans /Users/user/Developer/Labs/cockpit-sandbox/beta :
+
+  ┌────────────┬──────────────┬───────────┐
+  │   Droits   │ Propriétaire │    Nom    │
+  ├────────────┼──────────────┼───────────┤
+  │ drwxr-xr-x │ jeff         │ .claude/  │
+  ├────────────┼──────────────┼───────────┤
+  │ drwxr-xr-x │ jeff         │ .git/     │
+  ├────────────┼──────────────┼───────────┤
+  │ -rw-r--r-- │ jeff         │ README.md │
+  └────────────┴──────────────┴───────────┘
+
+  🚀 漢字 ✅ ⚠️
+
+  Gras : un mot en gras, et code en ligne pour un extrait.
+
+  def greet(name: str) -> str:
+      return f"Bonjour, {name} !"
+
+  print(greet("Jeff"))
+     
+  - Le dossier contient .claude/, .git/, README.md et src/.
+  - Le dépôt Git est initialisé à la racine.
+  - Le fichier README.md fait 91 octets.
+
+✻ Brewed for 3s · done 6:51 PM
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ type ahead with accents: é à ç
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [Haiku 5.5.medium] beta on main
+  ▬▬▬▭▭▭▭▭▭▭▭▭▭▭ 24% ctx | 5h 0% | 7j 4%
+  -- INSERT -- ⏵⏵ auto mode on (shift+tab to cycle)

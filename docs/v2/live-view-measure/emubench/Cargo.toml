@@ -1,0 +1,20 @@
+[package]
+name = "emubench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Throwaway probe, never part of the volee workspace.
+[workspace]
+
+[dependencies]
+vt100 = "0.18"
+alacritty_terminal = "0.26"
+volee-term = { path = "vt018/crates/volee-term", optional = true }
+ratatui = { version = "0.30", default-features = false, features = ["crossterm_0_29"] }
+
+[features]
+ghostty = ["dep:volee-term"]
+
+[profile.release]
+debug = false

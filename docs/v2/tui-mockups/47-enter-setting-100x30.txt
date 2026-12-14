@@ -1,0 +1,30 @@
+  VOLEE    [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 2 wait for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · shop-lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────────────  │ ┃                                                                       ┃
+│   ◆ shop-lead        ● │ ┃   ◆ shop-lead                        lead     ● working        31%    ┃
+│                        │ ┃   ├─ ◆ checkout-v2                   mission  ● working        22%    ┃
+│ ▾ MISSIONS ──────────  │ ┃ ▸ │  ├─ ● api-orders                 worker   ◉ permission     48%    ┃
+│   ◆ check┏━ ~/.config/volee/config.lua ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   27%    ┃
+│   ◆ docs-┃                                                                            ┃          ┃
+│          ┃  -- What Enter does on an agent whose pane is in your multiplexer.         ┃          ┃
+│ ▾ ON THEI┃  -- Elsewhere, Enter always opens the view inside volee.                   ┃   9%     ┃
+│   ● notes┃  see = {                                                                   ┃   14%    ┃
+│          ┃    enter = "view",        -- "go" (default) | "view" | "ask"               ┃   35%    ┃
+│ ▾ BACKGRO┃    back  = "ctrl+space",  -- leaves the view                               ┃          ┃
+│   ◌ blog ┃  }                                                                         ┃          ┃
+│          ┃                                                                            ┃          ┃
+│          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛          ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · waits for a permission ──────────────────────────────────── held 59min ─╮
+│ Bash  cargo sqlx migrate run --database-url "$DATABASE_URL"                                      │
+│       Apply the new orders migration to the local database                                       │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ y allow   a always: cargo sqlx *   n deny   t terminal   ↵ view here                             │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE    api-orders                       ↵ view here   o open   / filter   + new   ? help

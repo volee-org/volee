@@ -1,0 +1,30 @@
+━━ ● typing  beta-haiku · beta · main · Rex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 200x50 · cut ↑22 →100 ━━
+  │ drwxr-xr-x │ jeff         │ .claude/  │
+  ├────────────┼──────────────┼───────────┤
+  │ drwxr-xr-x │ jeff         │ .git/     │
+  ├────────────┼──────────────┼───────────┤
+  │ -rw-r--r-- │ jeff         │ README.md │
+  └────────────┴──────────────┴───────────┘
+
+  🚀 漢字 ✅ ⚠️
+
+  Gras : un mot en gras, et code en ligne pour un extrait.
+
+  def greet(name: str) -> str:
+      return f"Bonjour, {name} !"
+
+  print(greet("Jeff"))
+
+  - Le dossier contient .claude/, .git/, README.md et src/.
+  - Le dépôt Git est initialisé à la racine.
+  - Le fichier README.md fait 91 octets.
+
+✻ Brewed for 3s · done 6:51 PM
+
+───────────────────────────────────────────────────────────────────────────────────────────────────›
+❯ type ahead with accents: é à ç█
+───────────────────────────────────────────────────────────────────────────────────────────────────›
+  [Haiku 5.5.medium] beta on main
+  ▬▬▬▭▭▭▭▭▭▭▭▭▭▭ 24% ctx | 5h 0% | 7j 4%
+  -- INSERT -- ⏵⏵ auto mode on (shift+tab to cycle)
+  LIVE    keys go to beta-haiku                                        ctrl+space back to the tree
