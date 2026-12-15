@@ -184,8 +184,22 @@ impl Settings {
     }
 
     fn lists(listed: &[String], root: &std::path::Path) -> bool {
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        Self::lists_with_home(listed, root, home.as_deref())
+    }
+
+    /// [`Settings::lists`] with the home directory given: a leading `~` in a
+    /// listed path means `home`, as in the other paths volee reads.
+    fn lists_with_home(
+        listed: &[String],
+        root: &std::path::Path,
+        home: Option<&std::path::Path>,
+    ) -> bool {
         listed.iter().any(|listed| {
-            let listed = std::path::Path::new(listed);
+            let listed = match (std::path::Path::new(listed).strip_prefix("~"), home) {
+                (Ok(rest), Some(home)) => home.join(rest),
+                _ => std::path::PathBuf::from(listed),
+            };
             listed == root
                 || matches!(
                     (listed.canonicalize(), root.canonicalize()),
@@ -223,3 +237,39 @@ pub(crate) const SETTING_KEYS: [&str; 11] = [
 
 /// The rule functions a rules file may define.
 pub(crate) const FUNCTION_KEYS: [&str; 4] = ["risk", "review", "auto_merge", "finished"];
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::Settings;
+
+    #[test]
+    fn a_listed_path_starting_with_a_tilde_means_the_home_directory() {
+        let home = tempfile::tempdir().unwrap();
+        let repo = home.path().join("code/app");
+        std::fs::create_dir_all(&repo).unwrap();
+        let listed = vec!["~/code/app".to_owned()];
+
+        assert!(Settings::lists_with_home(&listed, &repo, Some(home.path())));
+        assert!(!Settings::lists_with_home(&listed, &repo, None));
+        assert!(!Settings::lists_with_home(
+            &listed,
+            &home.path().join("code/other"),
+            Some(home.path())
+        ));
+        // The home itself, and a plain absolute path, still work.
+        let home_only = vec!["~".to_owned()];
+        assert!(Settings::lists_with_home(
+            &home_only,
+            home.path(),
+            Some(home.path())
+        ));
+        let absolute = vec![repo.display().to_string()];
+        assert!(Settings::lists_with_home(
+            &absolute,
+            &repo,
+            Some(Path::new("/elsewhere"))
+        ));
+    }
+}
