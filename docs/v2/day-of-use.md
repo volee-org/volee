@@ -38,8 +38,8 @@ hooks already.
 | Key | Does |
 | --- | --- |
 | `↑↓←→` `hjkl`, `1`-`5`, `/` | move; Tree, All, Messages, Journal, Worktrees; filter |
-| `↵` | view the agent inside volee2: what you type goes to it; `ctrl+space` comes back |
-| `p` | go to its pane in Rex or tmux (offered when volee2 runs there too) |
+| `↵` | view the agent inside volee2: what you type goes to it; `ctrl+q` comes back |
+| `p` | go to its pane in Rex or tmux (offered when volee2 runs there too; elsewhere it says why not) |
 | `o` | open the card: the whole request, or the finished work |
 | `y` `a` `n` `r` `t` | permission: allow, always, deny, deny with a reason, leave to the terminal |
 | `space`, `↵` | a multiple-choice question: tick, send |

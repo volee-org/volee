@@ -233,8 +233,8 @@ The complaint about 0.18 was too many shortcuts: no leader key, no chord.
 | Everywhere | arrows, `hjkl` | move (in the Tree: by the links) | 2 |
 | | `g` `G` | first, last | 2 |
 | | `Enter` | view: the agent's screen inside volee, keys go to it (ADR 0045) | after 4 |
-| | `p` | go to the pane in Rex or tmux, where volee runs in it too | after 4 |
-| In the view | `Ctrl+Space` | back to the tree (`view.back`); every other key goes to the agent | after 4 |
+| | `p` | go to the pane in Rex or tmux, where volee runs in it too; elsewhere, one line says why not | after 4 |
+| In the view | `Ctrl+Q` | back to the tree (`view.back`); every other key goes to the agent | after 4 |
 | | `o` | open the card of the selection | 2 |
 | | `1` to `5` | views | 2 |
 | | `Tab`, `Shift+Tab` | next zone: rail, view, column | 2 |

@@ -47,4 +47,4 @@
 
 
 
-  LIVE    keys go to beta-haiku                                                                                                                                  ctrl+space back to the tree
+  LIVE    keys go to beta-haiku                                                                                                                                      ctrl+q back to the tree

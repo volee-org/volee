@@ -303,6 +303,10 @@ pane where that applies, `ctrl+space` comes back ([ADR 0045](../src/adr/0045-a-l
 [trial](live-view-trial.md)). Mockups 45 to 48 now draw the decision; the
 versions this section refers to are in git history.*
 
+*Changed (2026-12-15): the way back is `ctrl+q`. On the machine of the design
+macOS keeps `ctrl+space` to select the previous input source, so it never
+reached volee. Mockups 39 to 44 and 47 draw the new key.*
+
 1. **How is the choice offered when the agent is in your multiplexer?**
    - a. Two keys: `Enter` goes to its pane, `v` views it here; both written in
      the panel before pressing (mockup 45). Elsewhere `Enter` views it (48).

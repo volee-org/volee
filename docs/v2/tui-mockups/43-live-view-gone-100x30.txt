@@ -27,4 +27,4 @@
   [Haiku 5.5.medium] beta on main
   ▬▬▬▭▭▭▭▭▭▭▭▭▭▭ 24% ctx | 5h 0% | 7j 4%
   -- INSERT -- ⏵⏵ auto mode on (shift+tab to cycle)
-  GONE    nothing you type is sent                              esc or ctrl+space back to the tree
+  GONE    nothing you type is sent                                  esc or ctrl+q back to the tree

@@ -137,11 +137,11 @@ The live view of the terminal interface (`Enter` on an agent).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `back` | `"ctrl+space"` | The key that leaves the view; every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`, for when the system takes the default. |
+| `back` | `"ctrl+q"` | The key that leaves the view; every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`, for when the system takes the default. |
 
 ```lua
 return {
-  view = { back = "ctrl+]" },
+  view = { back = "f12" },
 }
 ```
 

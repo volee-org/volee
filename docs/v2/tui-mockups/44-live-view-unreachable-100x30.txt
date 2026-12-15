@@ -27,4 +27,4 @@
 
 
 
-  VIEW    nothing you type is sent                                     ctrl+space back to the tree
+  VIEW    nothing you type is sent                                         ctrl+q back to the tree

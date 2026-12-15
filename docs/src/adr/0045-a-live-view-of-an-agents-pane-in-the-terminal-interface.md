@@ -28,8 +28,14 @@ measured first ([measurements](../../v2/live-view-measure.md)).
 - The pane is never resized or moved. A larger one is cut around its cursor,
   keeping the bottom, with runs of blank rows folded ([0028](0028-one-screen-reader-for-every-view.md));
   a smaller one is framed.
-- Every key goes to the pane but the way back, `ctrl+space` by default
-  (`view = { back = ... }` in `config.lua`).
+- Every key goes to the pane but the way back, `ctrl+q` by default
+  (`view = { back = ... }` in `config.lua`). It was `ctrl+space` first: macOS
+  keeps that key to select the previous input source, so it never reaches the
+  terminal there. The trial did not see it, because `tmux send-keys` types
+  past the system.
+- `p` is offered in the bar and on the card only where "view in" applies.
+  Pressed elsewhere, it says in one line why not and what `Enter` does. The
+  card names the multiplexer of a pane found for sure.
 - The view lives in the client, in a crate of its own (`volee-live`), with
   `alacritty_terminal` as the screen emulator. The daemon is unchanged: it
   still reads no screen and types into nothing.

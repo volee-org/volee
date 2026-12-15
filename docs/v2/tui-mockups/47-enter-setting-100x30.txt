@@ -9,9 +9,9 @@
 │   ◆ check┏━ ~/.config/volee/config.lua ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   27%    ┃
 │   ◆ docs-┃                                                                            ┃          ┃
 │          ┃  -- Enter opens the view of an agent inside volee. This is the             ┃          ┃
-│ ▾ ON THEI┃  -- key that leaves it, if the system takes ctrl+space.                    ┃   9%     ┃
+│ ▾ ON THEI┃  -- key that leaves it, if the system takes ctrl+q.                        ┃   9%     ┃
 │   ● notes┃  view = {                                                                  ┃   14%    ┃
-│          ┃    back = "ctrl+space",                                                    ┃   35%    ┃
+│          ┃    back = "ctrl+q",                                                        ┃   35%    ┃
 │ ▾ BACKGRO┃  }                                                                         ┃          ┃
 │   ◌ blog ┃                                                                            ┃          ┃
 │          ┃                                                                            ┃          ┃

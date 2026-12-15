@@ -43,6 +43,11 @@ tmux.
 | 17 | The multiplexer hangs (tmux server stopped) | pass at the next key: "cannot read this pane" after 3 s; `r` reopens. Without a key nothing is noticed |
 | 18 | Leaving the view closes what it opened | pass: no tmux control client, no child process, no connection to Rex or tmux left |
 
+**Since (2026-12-15):** the way back is `ctrl+q`. Row 11 passed here only
+because `tmux send-keys` types past macOS, which keeps `ctrl+space` for itself:
+with a real keyboard the key never arrived. A trial that types through tmux
+says nothing of the keys the system takes.
+
 Not tried for real: a Rex server that does not answer (it is the user's own
 server; covered by unit tests only), herdr (unchanged: `↵` goes to the pane),
 Zellij.
