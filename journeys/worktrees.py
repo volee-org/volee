@@ -33,7 +33,9 @@ def rows(ui):
 def selected_line(ui):
     """The text of the row the cursor is on in the Worktrees list, or ''."""
     for line in ui.screen().splitlines():
-        if "▸" in line and "worktree-" in line:
+        # Only the view, right of the rail's frame: the rail has its own cursor.
+        view = line.split("┃", 1)[1] if "┃" in line else ""
+        if "▸" in view and "worktree-" in view:
             return line
     return ""
 
@@ -77,7 +79,8 @@ def remove(j, ui, name, tree):
     ui.keys("Escape")  # The report: it names the branch that is kept.
     j.check("its row leaves the screen",
             j.wait(lambda: not any(branch in row for row in rows(ui)), 15), rows(ui))
-    marks = [line for line in ui.screen().splitlines() if "▸" in line]
+    marks = [line for line in ui.screen().splitlines()
+             if "┃" in line and "▸" in line.split("┃", 1)[1]]
     j.check("the cursor is on one row", len(marks) == 1, marks)
 
 
@@ -146,6 +149,12 @@ def run(j):
     j.check("the worker's commit is not delivered: its worktree stays, and says why",
             ui.sees("worktree-" + commits, "no proof that its work landed", timeout=30))
     ui.show("after X")
+    # Its agent ended, its commit did not land: the work is still to read, and the
+    # worker is still in the rail (on its own, nobody is above it).
+    ui.keys("3")
+    j.check("the ended worker's unmerged work is still to read, and listed",
+            ui.sees("TO READ", commits, timeout=20), ui.screen()[:1500])
+    ui.keys("5")
     j.require("the cursor goes to the row", select(ui, "worktree-" + commits))
     ui.keys("c")
     j.check("c on it is refused: the work did not land",
