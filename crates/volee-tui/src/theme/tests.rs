@@ -446,3 +446,16 @@ fn captures() {
     }
     std::fs::write(dir.join("index.html"), index).unwrap();
 }
+
+#[test]
+fn without_rex_its_three_entries_are_one_line_that_cannot_be_chosen() {
+    let missing = rex::from_apps(&[], |_| String::new());
+    let all = all(&missing);
+    let rows = super::rows(&all);
+    let said: Vec<_> = rows.iter().filter(|r| r.index.is_none()).collect();
+    assert_eq!(said.len(), 1);
+    assert_eq!(said[0].text, "Rex themes · Rex not found");
+    assert!(!said[0].available);
+    assert!(rows.iter().all(|r| !r.text.starts_with("Rex:")));
+    assert_eq!(rows.len(), all.len() - 2);
+}

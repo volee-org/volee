@@ -45,8 +45,14 @@ def run(j):
     # ---- the list --------------------------------------------------------------------------------------
     listed = j.volee("theme", "ls")
     lines = listed.stdout.splitlines()
-    ids = [line.lstrip("* ").split()[0] for line in lines if line.strip() and "wins" not in line]
-    j.check("`theme ls` lists every theme, in order, then the Rex ones", ids == THEMES + REX, ids)
+    gone = [line for line in lines if line.strip() == "Rex themes · Rex not found"]
+    ids = [line.lstrip("* ").split()[0] for line in lines
+           if line.strip() and "wins" not in line and line not in gone]
+    # Without Rex its three entries are one greyed line; with Rex they stay as they are.
+    j.check("`theme ls` lists every theme, in order, then the Rex ones (or the one line saying Rex is missing)",
+            ids == THEMES + REX if not gone else ids == THEMES, ids)
+    j.check("without Rex the line says so once, and no Rex entry is listed",
+            not gone or (len(gone) == 1 and not any(i in REX for i in ids)), lines)
     j.check("every line has a name beside its id",
             all(len(line.lstrip("* ").split()) >= 2 for line in lines if line.strip()), lines)
     j.check("the one in use is marked, and it is `auto` at the start",
@@ -54,6 +60,8 @@ def run(j):
                 next(line for line in lines if line.startswith("* auto"))])
     rex = [line for line in lines if line.split()[-1:] and line.lstrip("* ").startswith("rex")]
     available = {line.lstrip("* ").split()[0]: "unavailable" not in line for line in rex}
+    if gone:
+        available = {name: False for name in REX}
     j.check("a Rex theme says whether it is available, and why when it is not",
             all(("unavailable: " in line) != available[line.lstrip("* ").split()[0]] for line in rex),
             rex)

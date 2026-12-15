@@ -187,6 +187,48 @@ pub struct Theme {
     pub unavailable: Option<&'static str>,
 }
 
+/// One line of a list of themes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row {
+    /// The theme it stands for; `None` for the line that says Rex is missing.
+    pub index: Option<usize>,
+    /// What is written: the name and, when it cannot be chosen, why.
+    pub text: String,
+    /// Whether it can be chosen.
+    pub available: bool,
+}
+
+/// The lines of a list of themes. Without Rex, its three entries are one
+/// greyed line that cannot be chosen; with Rex, each stays as it is.
+#[must_use]
+pub fn rows(themes: &[Theme]) -> Vec<Row> {
+    let mut rows = Vec::new();
+    let mut said = false;
+    for (index, theme) in themes.iter().enumerate() {
+        if theme.unavailable == Some(rex::NOT_FOUND) {
+            if !said {
+                said = true;
+                rows.push(Row {
+                    index: None,
+                    text: format!("Rex themes · {}", rex::NOT_FOUND),
+                    available: false,
+                });
+            }
+            continue;
+        }
+        let text = theme.unavailable.map_or_else(
+            || theme.name.clone(),
+            |why| format!("{} · {why}", theme.name),
+        );
+        rows.push(Row {
+            index: Some(index),
+            text,
+            available: theme.unavailable.is_none(),
+        });
+    }
+    rows
+}
+
 impl Theme {
     /// A theme with one palette, whatever the terminal.
     pub(crate) fn one(id: &str, name: &str, palette: Palette) -> Self {

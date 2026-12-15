@@ -14,7 +14,7 @@ const THEMES: &str =
     "Contents/Resources/SuperUI_SuperDesignTokens.bundle/Contents/Resources/themes.json";
 const DOMAIN: &str = "com.superlogical.rex";
 
-const NOT_FOUND: &str = "Rex not found";
+pub(crate) const NOT_FOUND: &str = "Rex not found";
 const UNREADABLE: &str = "theme file unreadable";
 const NOT_CHOSEN: &str = "none chosen in Rex";
 

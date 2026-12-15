@@ -96,7 +96,8 @@ pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) 
 
     // Borders, a blank line above and below the list.
     let extra = u16::try_from(foot.len() + 4).unwrap_or(u16::MAX);
-    let rows = u16::try_from(themes.len())
+    let lines = theme::rows(&themes);
+    let rows = u16::try_from(lines.len())
         .unwrap_or(u16::MAX)
         .min(area.height.saturating_sub(extra));
     let height = (rows + extra).min(area.height);
@@ -114,26 +115,33 @@ pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) 
     let inside = boxed(buffer, at, "theme", Frame::Focused);
     let shown = usize::from(rows);
     // The list scrolls to keep the cursor in it.
-    let first = picker.at.saturating_sub(shown.saturating_sub(1));
-    for (y, (index, theme)) in
-        (inside.y + 1..).zip(themes.iter().enumerate().skip(first).take(shown))
-    {
-        let here = index == picker.at;
+    let cursor = lines
+        .iter()
+        .position(|row| row.index == Some(picker.at))
+        .unwrap_or(0);
+    let first = cursor.saturating_sub(shown.saturating_sub(1));
+    for (y, row) in (inside.y + 1..).zip(lines.iter().skip(first).take(shown)) {
+        let here = row.index == Some(picker.at);
         if here {
             put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
         }
         let style = if here {
             bold(theme::LAVENDER)
-        } else if theme.unavailable.is_some() {
+        } else if !row.available {
             fg(theme::DIM)
         } else {
             fg(theme::TEXT)
         };
-        let kept = if theme.id == picker.theme { " ✓" } else { "" };
-        let why = theme
-            .unavailable
-            .map_or_else(String::new, |why| format!(" · {why}"));
-        let name = format!("{}{kept}{why}", theme.name);
+        let kept = match row.index.and_then(|i| themes.get(i)) {
+            Some(theme) if theme.id == picker.theme => " ✓",
+            _ => "",
+        };
+        let name = match row.text.split_once(" · ") {
+            Some((head, why)) if row.index.is_some() && !row.available => {
+                format!("{head}{kept} · {why}")
+            }
+            _ => format!("{}{kept}", row.text),
+        };
         put(
             buffer,
             inside.x + 3,

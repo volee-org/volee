@@ -46,24 +46,20 @@ fn themes(wizard: &Wizard, context: &Context<'_>, names: usize) -> (Lines, usize
     let mut cursor = 0;
     blank(&mut lines);
     let at = wizard.theme.as_ref().map_or(0, |step| step.at);
-    for (index, theme) in context.look.themes().iter().enumerate() {
-        let selected = index == at;
+    for row in theme::rows(&context.look.themes()) {
+        let selected = row.index == Some(at);
         let pointer = if selected { "▸" } else { " " };
         let style = if selected {
             cursor = lines.len();
             bold(theme::LAVENDER)
-        } else if theme.unavailable.is_some() {
+        } else if !row.available {
             fg(theme::DIM)
         } else {
             fg(theme::TEXT)
         };
         // The sample is at the right of the longest names.
-        let name = theme.unavailable.map_or_else(
-            || theme.name.clone(),
-            |why| format!("{} · {why}", theme.name),
-        );
         lines.push((
-            format!("{pointer} {}", crate::draw::fit(&name, names)),
+            format!("{pointer} {}", crate::draw::fit(&row.text, names)),
             style,
         ));
     }

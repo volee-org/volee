@@ -5,30 +5,30 @@ expression: "text(&cells(&mut app, 100, 30))"
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
  ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                  ┃                                                    ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop    ┃ ▸ Follow the terminal                              ┃
-│                        │ ┃   ├─ ◆ auth-refac┃   Classic                                          ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout  ┃   Catppuccin Latte                                 ┃
-│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-ord┃   Catppuccin Frappé                                ┃
-│   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Expl┃   Catppuccin Macchiato                             ┃
-│                        │ ┃      │  ╰─ ◇ run ┃   Catppuccin Mocha                                 ┃
-│ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-ap┃   Tokyo Night                                      ┃
-│   ○ try-ratatui      ○ │ ┃      ╰─ ● web-che┃   Tokyo Night Light                                ┃
-│                        │ ┃                  ┃   Gruvbox Dark                                     ┃
-│ ▾ BACKGROUND ───────── │ ┃                  ┃   Gruvbox Light                                    ┃
-│   ● nightly-deps     ● │ ┃                  ┃   Nord                                             ┃
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                  ┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop    ┃                                                    ┃
+│                        │ ┃   ├─ ◆ auth-refac┃ ▸ Follow the terminal                              ┃
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout  ┃   Classic                                          ┃
+│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-ord┃   Catppuccin Latte                                 ┃
+│   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Expl┃   Catppuccin Frappé                                ┃
+│                        │ ┃      │  ╰─ ◇ run ┃   Catppuccin Macchiato                             ┃
+│ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-ap┃   Catppuccin Mocha                                 ┃
+│   ○ try-ratatui      ○ │ ┃      ╰─ ● web-che┃   Tokyo Night                                      ┃
+│                        │ ┃                  ┃   Tokyo Night Light                                ┃
+│ ▾ BACKGROUND ───────── │ ┃                  ┃   Gruvbox Dark                                     ┃
+│   ● nightly-deps     ● │ ┃                  ┃   Gruvbox Light                                    ┃
+│                        │ ┃                  ┃   Nord                                             ┃
 │                        │ ┃                  ┃   Dracula                                          ┃
-│                        │ ┃                  ┃   Rex: follow the terminal ✓ · Rex not found       ┃
-│                        │ ┃                  ┃   Rex: dark · Rex not found                        ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━┃   Rex: light · Rex not found                       ┃
-╭─ ▸ worker · api-orders · permission ────────┃                                                    ┃
-│ Bash  pytest tests/orders -q                ┃ b  background: the terminal's                      ┃
-│       Run the order tests                   ┃ theme "rex": Rex not found, following the terminal ┃
-│ y allow once  a always  n deny  r reason  t ┃ config.lua sets theme = "rex": it wins, ↵ will not ┃
-│                                             ┃ keep yours.                                        ┃
+│                        │ ┃                  ┃   Rex themes · Rex not found                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━┃                                                    ┃
+╭─ ▸ worker · api-orders · permission ────────┃ b  background: the terminal's                      ┃
+│ Bash  pytest tests/orders -q                ┃ theme "rex": Rex not found, following the terminal ┃
+│       Run the order tests                   ┃ config.lua sets theme = "rex": it wins, ↵ will not ┃
+│ y allow once  a always  n deny  r reason  t ┃ keep yours.                                        ┃
 │                                             ┃ ↑↓ look   ↵ keep   esc back                        ┃
-│ shop-api · feat/orders · worker of checkout ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│                                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│ shop-api · feat/orders · worker of checkout                                                      │
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                                             ↵ keep   esc back

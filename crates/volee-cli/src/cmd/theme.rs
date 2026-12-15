@@ -33,7 +33,12 @@ pub(crate) fn list() -> Result<()> {
         .clone()
         .or_else(|| settings::load(&file(&paths)).theme)
         .unwrap_or_else(|| theme::AUTO.to_owned());
-    for theme in themes() {
+    let themes = themes();
+    for row in theme::rows(&themes) {
+        let Some(theme) = row.index.and_then(|index| themes.get(index)) else {
+            println!("  {}", row.text);
+            continue;
+        };
         let mark = if theme.id == used { "*" } else { " " };
         let why = theme
             .unavailable
