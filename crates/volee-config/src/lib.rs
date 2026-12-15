@@ -599,6 +599,88 @@ mod tests {
         assert_eq!(config, Config::default());
     }
 
+    fn balance(text: &str) -> i32 {
+        text.chars().fold(0, |depth, c| match c {
+            '{' => depth + 1,
+            '}' => depth - 1,
+            _ => depth,
+        })
+    }
+
+    /// The settings of the example that are commented out, one group at a
+    /// time (a single line, or a block up to its closing brace).
+    fn commented_groups() -> Vec<(usize, usize)> {
+        let code = |line: &str| -> Option<String> {
+            let text = line.trim_start().strip_prefix("--")?.trim_start();
+            let text = text.split(" -- ").next().unwrap_or(text).trim_end();
+            let key = text.split_once(" = ").map(|(key, _)| key);
+            let assignment = key.is_some_and(|key| {
+                !key.is_empty() && key.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+            }) && (text.ends_with(',') || text.ends_with('{'));
+            let table = text.starts_with('{') && text.ends_with("},");
+            (assignment || table).then(|| text.to_owned())
+        };
+        let lines: Vec<&str> = EXAMPLE.lines().collect();
+        let mut groups = Vec::new();
+        let mut at = 0;
+        while at < lines.len() {
+            let Some(first) = code(lines[at]) else {
+                at += 1;
+                continue;
+            };
+            let mut depth = balance(&first);
+            let mut end = at;
+            while depth > 0 && end + 1 < lines.len() {
+                end += 1;
+                if let Some(text) = lines[end].trim_start().strip_prefix("--") {
+                    let text = text.split(" -- ").next().unwrap_or(text);
+                    depth += balance(text);
+                }
+            }
+            groups.push((at, end));
+            at = end + 1;
+        }
+        groups
+    }
+
+    #[test]
+    fn the_example_accepts_each_commented_setting_uncommented() {
+        let groups = commented_groups();
+        assert!(groups.len() >= 12, "found {} groups", groups.len());
+        let lines: Vec<&str> = EXAMPLE.lines().collect();
+        for (start, end) in groups {
+            let text: Vec<String> = lines
+                .iter()
+                .enumerate()
+                .map(|(at, line)| {
+                    if (start..=end).contains(&at) {
+                        let indent = line.len() - line.trim_start().len();
+                        let rest = line.trim_start().strip_prefix("--").unwrap_or(line);
+                        format!("{}{}", &line[..indent], rest)
+                    } else {
+                        (*line).to_owned()
+                    }
+                })
+                .collect();
+            let text = text.join("\n");
+            if let Err(error) = parse(&text) {
+                panic!(
+                    "uncommenting lines {}..={} fails: {error}",
+                    start + 1,
+                    end + 1
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_example_names_no_key_the_configuration_rejects() {
+        assert!(!EXAMPLE.contains("review.command"));
+        let claude = parse("return { claude = { command = \"claude\" } }").unwrap();
+        assert_eq!(claude.claude.command, "claude");
+        assert!(parse("return { review = { command = \"claude\" } }").is_err());
+    }
+
     /// Lua keeps the last of two assignments of a key and says nothing, so a
     /// second block of the same name would silence the first one.
     #[test]

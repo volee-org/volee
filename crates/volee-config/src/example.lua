@@ -15,7 +15,7 @@ return {
   -- repos = {
   --   billing = {
   --     path = "~/code/billing",
-  --     base = "develop",      -- the repository's default branch when unset
+  --     base = "develop",      -- pins the base; unset, volee finds it from git (ADR 0018)
   --     merge = "squash",      -- "merge", "squash" or "rebase"
   --   },
   -- },
@@ -27,6 +27,11 @@ return {
     -- auto = true,
     -- timeout = 300,
     -- concurrency = 1,
+  },
+
+  claude = {
+    -- The Claude Code program volee runs itself (the review, the resume of a
+    -- stopped session). Set it when `claude` is not on the daemon's PATH.
     -- command = "claude",
   },
 
