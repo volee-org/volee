@@ -123,6 +123,15 @@ def run(j):
     j.check("main got only the file under trials/",
             git("diff", "--name-only", base, "main").stdout.split() == ["trials/" + name])
     j.check("the screen names the merge commit", ui.sees(now[:7]), now[:7])
+    ui.keys("Escape")
+    ui.keys("4")
+    j.require("the Journal shows the merge: branch, base and merge commit",
+              ui.sees("Merged " + branch + " into main", "merge commit " + now[:7], timeout=15))
+    text = ui.screen()
+    j.check("newest first: the merge above the fix request",
+            "Fix request delivered" in text
+            and text.index("Merged " + branch) < text.index("Fix request delivered"))
+    ui.show("the Journal after the merge")
     ui.keys("q")
     ui.keys("q")
 
