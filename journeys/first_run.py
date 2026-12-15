@@ -66,18 +66,21 @@ def run(j):
             "[x]" in hooks and "ignored ✓" in hooks, hooks.strip(" ┃"))
     # Two lines and no more: `y` would otherwise write in a repository the journey
     # does not put back.
-    j.require("nothing else is ticked", ui.sees("2 lines ticked"))
+    ticked = [line.strip(" ┃") for line in lines if "[x]" in line]
+    j.require("nothing else is ticked",
+              len(ticked) == 3 and all(j.config_file in line or "beta" in line
+                                       for line in ticked), ticked)
     nothing_written("with the proposal on screen")
 
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write the 2 ticked lines?"))
+    j.require("Enter asks before writing", ui.sees("Write 2 files?"))
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write the 2 ticked lines?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 2 files?"))
     nothing_written("after that key")
 
     ui.keys("Enter")
-    j.require("the question comes back", ui.sees("Write the 2 ticked lines?"))
+    j.require("the question comes back", ui.sees("Write 2 files?"))
     ui.keys("y")
     j.require("y writes and says so", ui.sees("✓ wrote", "✓ hooks in beta", timeout=30))
 
