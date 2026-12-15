@@ -979,6 +979,17 @@ fn repositories(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (L
 
 /// The status line: where in the setup, and its main keys.
 pub(crate) fn status(wizard: &Wizard) -> (String, &'static str) {
+    // A popup owns the keyboard: say what its keys do, not the step's.
+    let popup_keys = match wizard.prompt {
+        Some(Prompt::Whole(_)) => Some("any key closes"),
+        Some(Prompt::Path { .. }) => Some("↵ add   esc cancel"),
+        _ => None,
+    };
+    let (place, keys) = step_status(wizard);
+    (place, popup_keys.unwrap_or(keys))
+}
+
+fn step_status(wizard: &Wizard) -> (String, &'static str) {
     match wizard.step {
         Step::Looking => ("looking".to_owned(), "esc skip"),
         Step::Found => ("1 of 3 · found".to_owned(), "↵ next   esc skip"),
