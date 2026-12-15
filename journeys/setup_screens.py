@@ -12,6 +12,7 @@ The repositories are temporary ones the journey makes. No agent, no sandbox, no 
     python3 journeys/setup_screens.py
 """
 import json
+import time
 import os
 import re
 
@@ -96,6 +97,8 @@ def run(j):
     # ---- S opens it again; the colours step previews, Esc keeps the old theme ------------------------
     ui.keys("S")
     j.require("S opens the setup again", ui.sees("welcome to volee"))
+    # Enter is ignored while the machine is still being looked at.
+    j.require("the machine is shown", ui.sees("beside alpha1"))
     ui.keys("Enter")
     j.require("Enter shows the colours", ui.sees("the colors of volee", "Follow the terminal"))
     ui.keys("Down", "Down")
@@ -240,6 +243,7 @@ def run(j):
         listed = {}
     j.check("repos.json lists it", listed.get("repos", {}).get("gamma1", {}).get("path") == gamma, listed)
     j.check("`volee repos ls` agrees", gamma in j.volee("repos", "ls").stdout)
+    time.sleep(2)  # keys are ignored while the machine is looked at again
     again.keys("x")
     j.require("x asks before forgetting", again.sees("Forget gamma1?", "The repository itself is not touched."))
     again.keys("y")
