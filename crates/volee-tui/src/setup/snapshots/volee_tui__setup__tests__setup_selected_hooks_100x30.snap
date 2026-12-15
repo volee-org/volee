@@ -15,7 +15,7 @@ expression: shown
   ┃        + hooks: 16 events posted to http://127.0.0.1:47835                                   ┃
   ┃        + a token, in clear in that file                                                      ┃
   ┃    [x] web           ~/code/web                          config.lua + hooks                  ┃
-  ┃    [ ] docs          ~/code/docs                         no session there                    ┃
+  ┃    [ ] docs          ~/code/docs                         no session there · beside api       ┃
   ┃                                                                                              ┃
   ┃    [ ] review every finished work with Claude (haiku, uses your quota)                       ┃
   ┃                                                                                              ┃

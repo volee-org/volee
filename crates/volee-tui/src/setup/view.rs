@@ -619,7 +619,11 @@ fn does(repository: &Repository, listed: Option<bool>, hooks: Option<bool>) -> S
         (Some(false), n) if n > 0 && repository.hooks_file_ignored != Some(true) => {
             "hooks off (!)".to_owned()
         }
-        (Some(_), 0) => "no session there".to_owned(),
+        // Why it is there, and why it is left out.
+        (Some(_), 0) => match repository.seen.first() {
+            Some(seen) => format!("no session there · {seen}"),
+            None => "no session there".to_owned(),
+        },
         _ => repository.seen.first().cloned().unwrap_or_default(),
     }
 }
