@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/act/tests.rs
+expression: screen(&mut app)
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
+│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout-v2                   mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
+│   ◆ checkout-v2      ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 2 min   ┃
+│  ┏━ end api-orders? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
+│ ▾┃  Its Claude Code process (pid 4242, in Rex) is told to quit. Nothing is typed into its     ┃  ┃
+│  ┃  pane.                                                                                     ┃  ┃
+│  ┃  It waits for you: what it asks is dropped.                                                ┃  ┃
+│ ▾┃                                                                                            ┃  ┃
+│  ┃  Its worktree and branch stay, with what is not committed. Nothing is merged or removed,   ┃  ┃
+│  ┃  and claude --resume takes the conversation up again.                                      ┃  ┃
+│  ┃                                                                                            ┃  ┃
+│  ┃  y end   esc cancel                                                                        ┃  ┃
+╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ ↵ View    o Open its card    / Filter                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  CONFIRM   api-orders                                                              y yes   esc no

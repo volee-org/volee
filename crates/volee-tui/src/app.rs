@@ -230,6 +230,10 @@ pub enum Effect {
     Relay(volee_live::Input),
     /// Start this agent.
     Launch(Box<launch::Request>),
+    /// Look whether this session can be ended, before asking to confirm.
+    CheckEnd(String),
+    /// End this session, as confirmed.
+    End(String, crate::end::Target),
     /// Ask the daemon.
     Call(Call),
     /// Write the theme chosen.

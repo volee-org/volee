@@ -21,6 +21,7 @@ use volee_proto::act::{
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
+use crate::end::Target;
 
 /// No key decides anything this long after a request appears or changes
 /// under the cursor: it was meant for what was there before.
@@ -127,6 +128,13 @@ pub(crate) enum Mode {
     Editors(EditorParams),
     /// `↵` closes the mission, with the line being typed.
     CloseMission { name: String, text: String },
+    /// `y` ends the session. The window comes when the look answers, so a
+    /// key already on its way must not answer it: see [`GUARD_MS`].
+    End {
+        session: String,
+        target: Target,
+        since: i64,
+    },
 }
 
 /// The answers being given to a question.
@@ -763,6 +771,53 @@ impl App {
         self.act.mode = Mode::CloseMission { name, text };
     }
 
+    /// `X`: end the selected agent. Where it runs is looked up first; the
+    /// confirmation comes with the answer.
+    fn end_key(&mut self) -> Option<Effect> {
+        let Some(agent) = self.selected_agent() else {
+            self.note = Some("`X` ends an agent: select one.".to_owned());
+            return None;
+        };
+        if !agent.alive {
+            self.note = Some(format!("{} has ended already.", Self::name(agent)));
+            return None;
+        }
+        let session = agent.session_id.clone();
+        self.act.busy = Some("looking for its terminal…");
+        Some(Effect::CheckEnd(session))
+    }
+
+    /// What the look for `session` found.
+    pub(crate) fn can_end(&mut self, session: String, found: Result<Target, String>) {
+        self.act.busy = None;
+        // Asked about what is still selected, with nothing opened since.
+        if self.selected.as_ref() != Some(&session)
+            || self.overlay.is_some()
+            || self.live.is_some()
+            || !matches!(self.act.mode, Mode::None)
+        {
+            return;
+        }
+        match found {
+            Ok(target) => {
+                self.act.mode = Mode::End {
+                    session,
+                    target,
+                    since: self.now,
+                };
+            }
+            Err(why) => {
+                let name = self
+                    .agent(&session)
+                    .map_or_else(|| session.clone(), Self::name);
+                self.told(
+                    &format!("end {name}"),
+                    &format!("Not ended, nothing changed: {why}"),
+                );
+            }
+        }
+    }
+
     /// Opens an editor, asking which one when there are several.
     fn edit(
         &mut self,
@@ -941,6 +996,21 @@ impl App {
                 }
                 return Some(None);
             }
+            Mode::End {
+                session,
+                target,
+                since,
+            } => {
+                if code == KeyCode::Char('y') && !offline && self.now - since >= GUARD_MS {
+                    self.act.mode = Mode::None;
+                    self.act.busy = Some("working… ending it");
+                    return Some(Some(Effect::End(session, target)));
+                }
+                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                    self.act.mode = Mode::None;
+                }
+                return Some(None);
+            }
             Mode::Editors(mut params) => {
                 if let KeyCode::Char(c @ '1'..='9') = code {
                     let at = usize::from(c as u8 - b'1');
@@ -1071,6 +1141,7 @@ impl App {
                 self.close_key();
                 Some(None)
             }
+            KeyCode::Char('X') => Some(self.end_key()),
             KeyCode::Char(c @ ('y' | 'a' | 'n' | 'r' | 't'))
                 if self
                     .request()

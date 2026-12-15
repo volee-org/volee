@@ -12,6 +12,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use super::{Call, GUARD_MS, Mode, Open, Reply};
 use crate::app::{App, Effect};
 use crate::draw::draw;
+use crate::end::Target as EndTarget;
 use crate::fixture::{NOW, snapshot};
 
 fn screen(app: &mut App) -> String {
@@ -633,4 +634,44 @@ fn cancelling_a_removal_leaves_the_cursor_on_its_row() {
     keys(&mut app, "jc");
     key(&mut app, KeyCode::Esc);
     assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("done"));
+}
+
+#[test]
+fn ending_an_agent_is_looked_up_then_confirmed() {
+    let mut app = app();
+    let session = app.selected.clone().unwrap();
+    assert_eq!(keys(&mut app, "X"), Some(Effect::CheckEnd(session.clone())));
+    let target = EndTarget::Pane {
+        multiplexer: "Rex",
+        pid: 4242,
+    };
+    app.can_end(session.clone(), Ok(target.clone()));
+    insta::assert_snapshot!("end_100x30", screen(&mut app));
+    // A `y` on its way for the permission under the cursor ends nothing.
+    assert_eq!(keys(&mut app, "y"), None);
+    // `esc` keeps it running; `y` ends it.
+    assert_eq!(key(&mut app, KeyCode::Esc), None);
+    assert_eq!(app.act.mode, Mode::None);
+    keys(&mut app, "X");
+    app.can_end(session.clone(), Ok(target.clone()));
+    app.now += GUARD_MS;
+    assert_eq!(keys(&mut app, "y"), Some(Effect::End(session, target)));
+}
+
+#[test]
+fn an_agent_that_cannot_be_ended_says_why() {
+    let mut app = app();
+    let session = app.selected.clone().unwrap();
+    keys(&mut app, "X");
+    app.can_end(session, Err("no pane for sure.".to_owned()));
+    let shown = screen(&mut app);
+    assert!(
+        shown.contains("Not ended, nothing changed: no pane for sure."),
+        "{shown}"
+    );
+    // An answer for what is no longer selected opens nothing.
+    key(&mut app, KeyCode::Esc);
+    keys(&mut app, "X");
+    app.can_end("someone-else".to_owned(), Err("late".to_owned()));
+    assert!(!screen(&mut app).contains("late"));
 }

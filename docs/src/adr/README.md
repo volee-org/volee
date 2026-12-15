@@ -53,6 +53,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0045](0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md) | A live view of an agent's pane in the terminal interface (amends 0042, 0043) | Accepted |
 | [0046](0046-the-base-of-a-branch-follows-one-rule.md) | The base of a branch follows one rule | Accepted |
 | [0047](0047-a-mission-of-the-terminal-interface-is-closed-by-the-person.md) | A mission of the terminal interface is closed by the person (amends 0043, 0007 and 0032) | Accepted |
+| [0048](0048-the-person-ends-an-agent-from-the-terminal-interface.md) | The person ends an agent from the terminal interface (amends 0043) | Accepted |
 
 ## Not built yet
 

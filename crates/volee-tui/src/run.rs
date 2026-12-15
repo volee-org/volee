@@ -34,7 +34,7 @@ use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::launch::{self, Setup};
 use crate::theme::{self, Look};
-use crate::{act, draw, live, see};
+use crate::{act, draw, end, live, see};
 
 /// How often the loop wakes to move the ages, which are in minutes: one may
 /// lag by this much. Nothing is written when none of them moved, and each
@@ -79,6 +79,8 @@ enum Message {
     Live(u64, live::Said),
     /// Whether this session can be gone to, and in what.
     There(String, live::Sight),
+    /// Whether this session can be ended, and how.
+    CanEnd(String, Result<end::Target, String>),
 }
 
 /// A program that takes this terminal: the interface steps aside for it.
@@ -217,6 +219,10 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                     None
                 }
                 Message::Answered(session, sight) => app.located(&session, sight),
+                Message::CanEnd(session, found) => {
+                    app.can_end(session, found);
+                    None
+                }
                 Message::Saw(report) => {
                     app.overlay = Some(Overlay::Told(report));
                     None
@@ -259,6 +265,10 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                     }
                 }
                 Some(Effect::Launch(request)) => start(&app, *request, &home, &sender),
+                Some(Effect::CheckEnd(session)) => {
+                    check_end(&app, session, &options.socket, &home, &sender);
+                }
+                Some(Effect::End(session, target)) => finish(&app, &session, target, &sender),
                 Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
                 Some(Effect::KeepLook(chosen)) => {
                     if let Err(error) = theme::settings::save(&options.settings, &chosen) {
@@ -626,6 +636,72 @@ fn go(app: &App, session: String, socket: &Path, home: &Path, sender: &Sender<Me
             },
         };
         let _ = sender.send(Message::Saw(report));
+    });
+}
+
+/// Whether `session` can be ended, off the loop: the daemon says where it
+/// runs, Claude Code which process it is, the adapters whether its pane is
+/// known for sure.
+fn check_end(app: &App, session: String, socket: &Path, home: &Path, sender: &Sender<Message>) {
+    let claude = app.launching.claude.clone();
+    let (socket, home, sender) = (socket.to_owned(), home.to_owned(), sender.clone());
+    thread::spawn(move || {
+        let found = look_to_end(&session, &claude, &socket, &home);
+        let _ = sender.send(Message::CanEnd(session, found));
+    });
+}
+
+fn look_to_end(
+    session: &str,
+    claude: &str,
+    socket: &Path,
+    home: &Path,
+) -> Result<end::Target, String> {
+    let params = PaneParams {
+        session_id: session.to_owned(),
+    };
+    let info = blocking::call::<AgentPanes>(socket, params, Duration::from_secs(5))
+        .map_err(|error| error.to_string())?;
+    let env = volee_mux::process_env();
+    let adapters = volee_mux::detect(home, &env);
+    end::find(session, &end::listing(claude)?, &info, &adapters)
+}
+
+/// Ends what was confirmed, off the loop.
+fn finish(app: &App, session: &str, target: end::Target, sender: &Sender<Message>) {
+    let agent = app.agent(session);
+    let cwd = agent.map(|agent| agent.cwd.clone()).unwrap_or_default();
+    let name = agent.map_or_else(|| session.to_owned(), App::name);
+    let (claude, session) = (app.launching.claude.clone(), session.to_owned());
+    let sender = sender.clone();
+    thread::spawn(move || {
+        // The confirmation may have waited: the process is read again, so
+        // that nothing else is ever signalled.
+        let still =
+            end::listing(&claude).is_ok_and(|listed| end::still(&session, &listed, &target));
+        let ended = if still {
+            end::end(&target, &claude, &cwd)
+        } else {
+            Err("it changed since you were asked: nothing was done.".to_owned())
+        };
+        let acted = match ended {
+            Ok(said) => Acted {
+                ok: true,
+                message: format!(
+                    "✓ ended {name}. {said}\nIts worktree and branch stay. To take the \
+                     conversation up again, in {}:\n  claude --resume {session}",
+                    cwd.display()
+                ),
+            },
+            Err(why) => Acted {
+                ok: false,
+                message: why,
+            },
+        };
+        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+            title: "end",
+            acted,
+        })));
     });
 }
 

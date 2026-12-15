@@ -72,6 +72,7 @@
   - [0045. A live view of an agent's pane](adr/0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md)
   - [0046. The base of a branch](adr/0046-the-base-of-a-branch-follows-one-rule.md)
   - [0047. Closing a mission](adr/0047-a-mission-of-the-terminal-interface-is-closed-by-the-person.md)
+  - [0048. Ending an agent](adr/0048-the-person-ends-an-agent-from-the-terminal-interface.md)
   - [Template](adr/template.md)
 
 # Project

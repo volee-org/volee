@@ -24,6 +24,7 @@ fn held_keys(view: View, kind: DecisionKind) -> &'static str {
 
 /// What the selection waits for or does, one entry per line, and how each
 /// line is painted.
+#[allow(clippy::too_many_lines)] // One arm per state.
 pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
     let status = app.status(agent);
     let mut lines = Vec::new();

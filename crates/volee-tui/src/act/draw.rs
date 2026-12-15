@@ -13,9 +13,10 @@ use serde_json::Value;
 use volee_proto::ui::{DecisionCard, DecisionKind};
 
 use super::{Mode, asked};
-use crate::app::{App, View, Zone};
+use crate::app::{App, Status, View, Zone};
 use crate::draw::windows::{window, wrap};
 use crate::draw::{Frame, age, boxed, changes, place_of, put, role};
+use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
 type Line = (String, Style);
@@ -458,6 +459,9 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             );
         }
         Mode::CloseMission { name, text } => close_mission(app, buffer, area, &name, &text),
+        Mode::End {
+            session, target, ..
+        } => end(app, buffer, area, &session, &target),
         Mode::Editors(_) => {
             let lines: Vec<Line> = app
                 .act
@@ -471,6 +475,59 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             small(buffer, area, "open with", &lines, "1-9 open   esc cancel");
         }
     }
+}
+
+fn end(app: &App, buffer: &mut Buffer, area: Rect, session: &str, target: &Target) {
+    let Some(agent) = app.agent(session) else {
+        return;
+    };
+    let width = text_width(area);
+    let mut lines = Vec::new();
+    let how = match target {
+        Target::Pane { multiplexer, pid } => format!(
+            "Its Claude Code process (pid {pid}, in {multiplexer}) is told to quit. \
+             Nothing is typed into its pane."
+        ),
+        Target::Background { id, .. } => {
+            format!("Its background session is stopped: claude stop {id}.")
+        }
+    };
+    wrapped(&mut lines, &how, width, fg(theme::TEXT));
+    let running = agent.subagents.iter().any(|s| s.ended_at.is_none());
+    let lost = match app.own_status(agent) {
+        Status::Working => Some("It is working: its turn stops here."),
+        Status::Permission | Status::Question | Status::Waiting => {
+            Some("It waits for you: what it asks is dropped.")
+        }
+        _ if running => Some("A subagent of it is working: it stops too."),
+        _ => None,
+    };
+    if let Some(lost) = lost {
+        wrapped(&mut lines, lost, width, fg(theme::YELLOW));
+    }
+    if !app.under(session).is_empty() {
+        wrapped(
+            &mut lines,
+            "What it launched goes on.",
+            width,
+            fg(theme::TEXT),
+        );
+    }
+    blank(&mut lines);
+    wrapped(
+        &mut lines,
+        "Its worktree and branch stay, with what is not committed. Nothing is merged or \
+         removed, and claude --resume takes the conversation up again.",
+        width,
+        fg(theme::DIM),
+    );
+    small(
+        buffer,
+        area,
+        &format!("end {}?", App::name(agent)),
+        &lines,
+        "y end   esc cancel",
+    );
 }
 
 fn close_mission(app: &App, buffer: &mut Buffer, area: Rect, name: &str, typed: &str) {
@@ -1041,7 +1098,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
-        Mode::Merge { .. } | Mode::Tidy { .. } => {
+        Mode::Merge { .. } | Mode::Tidy { .. } | Mode::End { .. } => {
             ("CONFIRM", theme::YELLOW.into(), "y yes   esc no")
         }
         Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW.into(), "↵ close   esc cancel"),

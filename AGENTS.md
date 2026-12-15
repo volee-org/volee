@@ -84,7 +84,8 @@ and a stub page otherwise. A release build sets `VOLEE_REQUIRE_UI=1`.
   understand and degrades to hooks and git (ADR 0040).
 - Observe, never own: the daemon never starts an agent, holds a terminal or
   types into one. Only the client starts one, when the person or a lead they
-  started asks, and it types nothing into a session once it runs (ADR 0043). A
+  started asks, and it types nothing into a session once it runs (ADR 0043). It ends one only when the
+  person confirms it, by a signal or `claude stop`, never by typing (ADR 0048). A
   proposed command is typed in a pane of its own, not run, without the
   keyboard. A decision goes back to Claude Code through a hook response; the only
   message volee sends is a fix request the person asked for (ADR 0041). The

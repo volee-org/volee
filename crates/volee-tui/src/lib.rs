@@ -19,6 +19,9 @@
 pub mod act;
 pub mod app;
 pub mod draw;
+mod end;
+
+pub use end::Target as EndTarget;
 pub mod launch;
 pub mod list;
 mod live;

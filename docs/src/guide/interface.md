@@ -34,6 +34,23 @@ each thing it launches. It opens in a new tab of the multiplexer volee runs in
 repositories offered are those of `config.lua`. See
 [`volee launch`](cli.md#launching) for the same from a shell.
 
+### Ending an agent
+
+Select an agent and press `X`. volee first looks for its terminal, then a
+window says what happens; `y` ends it, `esc` leaves it running. Claude Code is
+told to quit (`SIGTERM`; `claude stop` for a background session) and asks
+nothing: nothing is typed into its pane. A turn in progress stops.
+
+Its worktree and branch stay, with what is not committed, and
+`claude --resume` takes the conversation up again. The lock Claude Code leaves
+on the worktree is taken off, so **Worktrees** can remove it once its work is
+proven to have landed.
+
+It is refused, with the reason, when volee cannot tell for sure where the agent
+runs: a pane guessed from its directory, or a terminal outside Rex, tmux and
+herdr. End that one where it runs, with `/exit`
+([ADR 0048](../adr/0048-the-person-ends-an-agent-from-the-terminal-interface.md)).
+
 ### Themes
 
 `T` opens the list of themes. The whole screen takes the colors of the line the
