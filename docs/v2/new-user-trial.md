@@ -136,6 +136,10 @@ with the token, without asking (capture 06). Seen by accident during the trial;
 `doctor --remove` took the entries out but left the file as `{}` (capture 07).
 The file and its folder, both created by that run, were then deleted by hand.
 
+Fixed afterwards: hooks go only into a git repository, at its root or
+named with `--project`, and `--remove` deletes a file `doctor` created that
+holds nothing else ([trial](small-defects-trial.md)).
+
 ### D5. The example `config.lua` has two `notifications` blocks (medium)
 
 `volee2 config init` writes `notifications = { ... }` twice (also two comments
@@ -144,9 +148,15 @@ setting uncommented in the first block does nothing and nothing says so. Proof:
 an unknown key in the first block passes `config check`, the same key in the
 second is an error (capture 84). Source: `crates/volee-config/src/example.lua`.
 
+Fixed afterwards: one block of each, with a test. `config check` does not
+warn about a key assigned twice: Lua drops the first value while it builds the
+table, so seeing it would take a Lua parser of our own.
+
 ### D6. `daemon status` says "agents 0, events none" (low)
 
 While `volee2 events` listed 71 stored hook events of five agents (capture 84).
+
+Fixed afterwards: the line counts what `ls` lists and the stored hook events.
 
 ### D7. Lists that do not follow (low)
 
@@ -156,11 +166,17 @@ While `volee2 events` listed 71 stored hook events of five agents (capture 84).
   said "is in it" (72, 73). After `y`, about 10 s pass with nothing saying that
   volee works, and the removed row can still be listed afterwards (76, 78).
 
+Fixed afterwards: the cursor follows, Worktrees is read on the changes of
+agents, and a removal says it works ([trial](small-defects-trial.md)).
+
 ### D8. It says it is `volee` 0.18.0 (low)
 
 `volee2 --version` and `daemon status` print 0.18.0, the version of the tool v2
 replaces. Help and some messages say `volee` where the person must type
 `volee2`; on this machine `volee` is the old tool.
+
+Fixed afterwards, without changing the version number: `--version` and
+`daemon status` add the commit, and help and messages name the typed command.
 
 ## Friction for a new user
 
