@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::os::unix::ffi::OsStrExt as _;
+use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -79,9 +80,39 @@ pub fn refuse_earlier(path: &Path) -> Result<(), StoreError> {
     // A log without its index is what a copy leaves. A main file that has no
     // version yet then says nothing: only the log does.
     if logged && version(&path, Read::Immutable)? == Some(0) {
-        return judge(&path, Read::WithLog);
+        return judge_copy(&path);
     }
     Ok(())
+}
+
+/// Judges the database and its log from a copy in a temporary directory:
+/// reading the log of a file that has no index would make SQLite create one
+/// beside it, and nothing may be left beside an earlier database. The copy
+/// is removed whatever happens.
+fn judge_copy(path: &Path) -> Result<(), StoreError> {
+    let Some(name) = path.file_name() else {
+        return Ok(());
+    };
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let dir = std::env::temp_dir().join(format!("volee-check-{}-{stamp}", std::process::id()));
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&dir)
+        .map_err(|source| StoreError::Io {
+            context: format!("cannot create {} to check the database", dir.display()),
+            source,
+        })?;
+    let copy = dir.join(name);
+    let judged = (|| {
+        for suffix in ["", "-wal"] {
+            fs::copy(beside(path, suffix), beside(&copy, suffix)).ok()?;
+        }
+        Some(judge(&copy, Read::WithLog))
+    })();
+    let _ = fs::remove_dir_all(&dir);
+    judged.unwrap_or(Ok(()))
 }
 
 #[derive(Clone, Copy)]
@@ -258,6 +289,31 @@ mod tests {
         assert!(refuse_earlier(&path).is_err());
         assert_eq!(files(dir.path()), before);
         drop(daemon);
+    }
+
+    #[test]
+    fn a_log_without_its_index_is_read_from_a_copy_and_leaves_nothing_beside_it() {
+        let running = tempfile::tempdir().unwrap();
+        let daemon = earlier_database(&running.path().join("volee.db"));
+        let copy = tempfile::tempdir().unwrap();
+        for name in ["volee.db", "volee.db-wal"] {
+            fs::copy(running.path().join(name), copy.path().join(name)).unwrap();
+        }
+        drop(daemon);
+        let bytes = |name: &str| fs::read(copy.path().join(name)).unwrap();
+        let (db, wal) = (bytes("volee.db"), bytes("volee.db-wal"));
+        assert_ne!(wal.len(), 0);
+        let before = files(copy.path());
+        assert_eq!(before, ["volee.db", "volee.db-wal"]);
+
+        let error = refuse_earlier(&copy.path().join("volee.db")).unwrap_err();
+        assert!(
+            matches!(error, StoreError::LegacyDatabase { events: 1 }),
+            "{error:?}"
+        );
+        assert_eq!(files(copy.path()), before, "no -shm or other file added");
+        assert_eq!(bytes("volee.db"), db);
+        assert_eq!(bytes("volee.db-wal"), wal);
     }
 
     #[test]
