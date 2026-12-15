@@ -21,7 +21,7 @@ pub struct Paths {
 /// The environment variable a wrapper sets to the name it was called by.
 pub const COMMAND_ENV: &str = "VOLEE_COMMAND";
 
-/// How the person calls this program: the `volee2` wrapper says its own name,
+/// How the person calls this program: a wrapper says its own name,
 /// so that the commands volee suggests are the right ones. Plain `volee` could
 /// be another version, with a daemon of its own. The daemon inherits it from
 /// the command that started it.

@@ -11,11 +11,11 @@ expression: text(&buffer)
 │                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│   Bash: pytest tests/orders -q     │
 │ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│                                    │
 │   ◆ auth-refactor          ⠙ │ ┃                                    │ shop                                     │                                     ┃│ ✓ TO READ · 1                      │
-│   ◆ checkout-v2            ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│ docs-api       finished     26 min │
+│   ◆ checkout               ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│ docs-api       finished     26 min │
 │                              │ ┃                                                          ┊                                                          ┃│   +40 −0 ↑1                        │
 │ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈•┈┈┈┈┈•┈┈┈┈┈•┈┈┈┈┈•┈┈┈┈┈•┈┈┈┈┈•┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
 │   ○ try-ratatui            ○ │ ┃                  ┊                                                        ┊                                         ┃│                                    │
-│                              │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout-v2 · Opus 5.5 ─────╮                          ┃│                                    │
+│                              │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                          ┃│                                    │
 │ ▾ BACKGROUND ─────────────── │ ┃  │ ⠙ working · 7 min            │                         │ ◉ 1 worker waits             │                          ┃│                                    │
 │   ⠙ nightly-deps           ⠙ │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
 │                              │ ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ┃│                                    │
@@ -27,7 +27,7 @@ expression: text(&buffer)
 │ model    Opus 5.5            │ ┃                                    ┃ ◉ permission · 12 min ┃  │ ✓ finished · 26 min   │  │ ⠙ working · 3 min     │  ┃│                                    │
 │ ctx      38%                 │ ┃                                    ┃ feat/orders           ┃  │ docs/orders           │  │ feat/checkout         │  ┃│                                    │
 │ state    ◉ permission 12 min │ ┃                                    ┃ Opus 5.5              ┃  │ Haiku 4.5             │  │ Opus 5.5              │  ┃│                                    │
-│ mission  checkout-v2         │ ┃                                    ┃                       ┃  │                       │  │                       │  ┃│                                    │
+│ mission  checkout            │ ┃                                    ┃                       ┃  │                       │  │                       │  ┃│                                    │
 │ changes  +212 −18 ↑3         │ ┃                                    ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
 │ where    a terminal          │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
 │                              │ ┃                                    ┃ Bash: pytest tests/o… ┃  │                       │  │ Edit: src/cart/CartP… │  ┃│                                    │
@@ -48,7 +48,7 @@ expression: text(&buffer)
 │       Run the order tests                                                                                                                                                                  │
 │ y allow once  a always  n deny  r reason  t terminal  o whole                                                                                                                              │
 │                                                                                                                                                                                            │
-│ shop-api · feat/orders · worker of checkout-v2                                                                                                                                             │
+│ shop-api · feat/orders · worker of checkout                                                                                                                                                │
 │ ↵ View    o Open its card    / Filter                                                                                                                                                      │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   api-orders                                                                                                        . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

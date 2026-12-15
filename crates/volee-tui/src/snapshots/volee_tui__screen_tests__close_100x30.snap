@@ -9,11 +9,11 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
 │   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                        lead        ○ idle          38%  ┃
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃ ▸ ╰─ ◆ checkout-v2                   mission     ○ idle          38%  ┃
+│ ▾ MISSIONS ─────────── │ ┃ ▸ ╰─ ◆ checkout                      mission     ○ idle          38%  ┃
 │   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ○ idle          38%  ┃
-│▸  ◆ checkout-v2      ○ │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
-│  ┏━ close mission checkout-v2? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│  ┃  Agents: checkout-v2, api-orders, web-checkout (ended), docs-api                           ┃  ┃
+│▸  ◆ checkout         ○ │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
+│  ┏━ close mission checkout? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
+│  ┃  Agents: checkout, api-orders, web-checkout (ended), docs-api                              ┃  ┃
 │ ▾┃                                                                                            ┃  ┃
 │  ┃  It is marked closed, with today's date and this line:                                     ┃  ┃
 │  ┃  │ Sell more than one thing per cart▏                                                      ┃  ┃
@@ -22,7 +22,7 @@ expression: "screen(&mut app, 100, 30)"
 │  ┃                                                                                            ┃  ┃
 │  ┃  ↵ close   ^u clear   esc cancel                                                           ┃  ┃
 ╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
-╭─ ▸ mission · checkout-v2 · idle ──────────────────────────────────────────────────────── 12 min ─╮
+╭─ ▸ mission · checkout · idle ─────────────────────────────────────────────────────────── 12 min ─╮
 │ Waits for its next instruction.                                                                  │
 │ Mission: Sell more than one thing per cart                                                       │
 │                                                                                                  │
@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
 │ shop · main · mission                                                                            │
 │ ↵ View    o Open its card    / Filter    x Close mission                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  CONFIRM   checkout-v2                                                       ↵ close   esc cancel
+  CONFIRM   checkout                                                          ↵ close   esc cancel

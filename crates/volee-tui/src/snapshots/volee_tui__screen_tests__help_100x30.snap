@@ -11,7 +11,7 @@ expression: "screen(&mut app, 100, 30)"
 │              ┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃ng       38%  ┃
 │ ▾ MISSIONS ──┃    ↵  p         view the agent here; p: view in Rex or tmux        ┃ts       38%  ┃
 │   ◆ auth-refa┃    ctrl+q       in the view: back to the tree                      ┃ssion    38%  ┃
-│   ◆ checkout-┃    o            open: everything volee knows of the agent          ┃    ● 2 min   ┃
+│   ◆ checkout ┃    o            open: everything volee knows of the agent          ┃    ● 2 min   ┃
 │              ┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃    ✓ 3 min   ┃
 │ ▾ ON THEIR OW┃    tab esc      next zone, rail    ← →  fold its section           ┃hed      38%  ┃
 │   ○ try-ratat┃    . / + T      show what ended, filter, new agent, theme          ┃ng       22%  ┃

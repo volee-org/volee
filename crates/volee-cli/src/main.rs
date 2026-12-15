@@ -510,16 +510,16 @@ mod tests {
 
     #[test]
     fn help_and_version_name_the_typed_command_and_the_build() {
-        let mut command = cli("volee2");
+        let mut command = cli("volee-dev");
         command.build();
         let mut all = String::new();
         helps(&mut command, &mut all);
-        assert!(all.contains("Usage: volee2 doctor"), "{all}");
+        assert!(all.contains("Usage: volee-dev doctor"), "{all}");
         assert!(!all.contains("`volee "), "{all}");
         assert!(!all.contains("Usage: volee "), "{all}");
         assert_eq!(
             command.render_version(),
-            format!("volee2 {}\n", volee_core::LONG_VERSION)
+            format!("volee-dev {}\n", volee_core::LONG_VERSION)
         );
     }
 

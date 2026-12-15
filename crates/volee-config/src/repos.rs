@@ -314,9 +314,9 @@ mod tests {
             ("api".to_owned(), PathBuf::from("/home/ada/code/api")),
             ("end".to_owned(), PathBuf::from("/srv/a \"b\" \\c")),
         ];
-        let text = starting_config(&repos, Path::new(HOME), false, "volee2");
+        let text = starting_config(&repos, Path::new(HOME), false, "volee-dev");
         assert!(text.contains("path = \"~/code/api\""), "{text}");
-        assert!(text.contains("`volee2 repos add <path>`"), "{text}");
+        assert!(text.contains("`volee-dev repos add <path>`"), "{text}");
         assert!(!text.contains("base"), "{text}");
         let config = Config::parse(&text, Path::new("config.lua"), Path::new(HOME)).unwrap();
         assert_eq!(config.repos["api"].path, Path::new("/home/ada/code/api"));

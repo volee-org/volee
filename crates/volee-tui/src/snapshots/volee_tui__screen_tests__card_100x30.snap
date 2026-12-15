@@ -12,7 +12,7 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ M┃                                                                                        ┃8%  ┃
 │   ◆┃  role       worker                                                                     ┃8%  ┃
 │   ◆┃  state      ● working 3 min                                                            ┃n   ┃
-│    ┃  mission    checkout-v2                                                                ┃n   ┃
+│    ┃  mission    checkout                                                                   ┃n   ┃
 │ ▾ O┃  repo       shop-web                                                                   ┃8%  ┃
 │   ○┃  branch     feat/checkout                                                              ┃2%  ┃
 │    ┃  base       main                                                                       ┃    ┃
@@ -28,7 +28,7 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-web · feat/checkout · worker of checkout-v2                                                 │
+│ shop-web · feat/checkout · worker of checkout                                                    │
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   web-checkout                                                                    esc close

@@ -9,9 +9,9 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ ▾ LEADS ────────────── │ ┃                  ┃                                                    ┃
 │   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop    ┃ ▸ Follow the terminal                              ┃
 │                        │ ┃   ├─ ◆ auth-refac┃   Classic                                          ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout-v┃   Catppuccin Latte                                 ┃
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout  ┃   Catppuccin Latte                                 ┃
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-ord┃   Catppuccin Frappé                                ┃
-│   ◆ checkout-v2      ◉ │ ┃      │  ├─ ◇ Expl┃   Catppuccin Macchiato                             ┃
+│   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Expl┃   Catppuccin Macchiato                             ┃
 │                        │ ┃      │  ╰─ ◇ run ┃   Catppuccin Mocha                                 ┃
 │ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-ap┃   Tokyo Night                                      ┃
 │   ○ try-ratatui      ○ │ ┃      ╰─ ● web-che┃   Tokyo Night Light                                ┃
@@ -28,7 +28,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ y allow once  a always  n deny  r reason  t ┃ config.lua sets theme = "rex": it wins, ↵ will not ┃
 │                                             ┃ keep yours.                                        ┃
 │                                             ┃ ↑↓ look   ↵ keep   esc back                        ┃
-│ shop-api · feat/orders · worker of checkout-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│ shop-api · feat/orders · worker of checkout ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                                             ↵ keep   esc back

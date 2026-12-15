@@ -79,10 +79,7 @@ fn themes(wizard: &Wizard, context: &Context<'_>, names: usize) -> (Lines, usize
 /// What the colors say, as the views use them.
 fn sample() -> Lines {
     vec![
-        (
-            "◆ checkout-v2          mission".to_owned(),
-            fg(theme::MAUVE),
-        ),
+        ("◆ checkout          mission".to_owned(), fg(theme::MAUVE)),
         (
             "◉ api-orders           permission".to_owned(),
             fg(theme::RED),

@@ -70,7 +70,7 @@ pub(crate) fn snapshot() -> Snapshot {
     };
     let lead = agent("lead-shop", Place::Lead, None, "shop", "main", Idle, 41);
     let mut mission = agent(
-        "checkout-v2",
+        "checkout",
         Place::Mission,
         Some("lead-shop"),
         "shop",
@@ -78,18 +78,18 @@ pub(crate) fn snapshot() -> Snapshot {
         Idle,
         12,
     );
-    mission.mission = Some("checkout-v2".to_owned());
+    mission.mission = Some("checkout".to_owned());
     mission.objective = Some("Sell more than one thing per cart".to_owned());
     let mut api = agent(
         "api-orders",
         Place::Worker,
-        Some("checkout-v2"),
+        Some("checkout"),
         "shop-api",
         "feat/orders",
         permission,
         12,
     );
-    api.mission = Some("checkout-v2".to_owned());
+    api.mission = Some("checkout".to_owned());
     api.changes = Some(changes(7, 212, 18, 3));
     api.subagents = vec![
         subagent("a1", "Explore", "cart totals", 2, None),
@@ -99,26 +99,26 @@ pub(crate) fn snapshot() -> Snapshot {
     let mut web = agent(
         "web-checkout",
         Place::Worker,
-        Some("checkout-v2"),
+        Some("checkout"),
         "shop-web",
         "feat/checkout",
         Working,
         3,
     );
-    web.mission = Some("checkout-v2".to_owned());
+    web.mission = Some("checkout".to_owned());
     web.changes = Some(changes(3, 96, 4, 1));
     web.doing = Some("Edit: src/cart/CartPage.tsx".to_owned());
     web.context_percent = Some(22);
     let mut docs = agent(
         "docs-api",
         Place::Worker,
-        Some("checkout-v2"),
+        Some("checkout"),
         "shop-docs",
         "docs/orders",
         Done,
         26,
     );
-    docs.mission = Some("checkout-v2".to_owned());
+    docs.mission = Some("checkout".to_owned());
     docs.finished = true;
     docs.changes = Some(changes(2, 40, 0, 1));
     docs.model = Some("Haiku 4.5".to_owned());

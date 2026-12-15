@@ -9,11 +9,11 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
 │   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                        lead        ○ idle          38%  ┃
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout-v2                   mission     ○ idle          38%  ┃
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ○ idle          38%  ┃
 │   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ○ idle          38%  ┃
-│   ◆ checkout-v2      ○ │ ┃ ▸    ├─ ● docs-api                   worker      ✓ finished      38%  ┃
+│   ◆ checkout         ○ │ ┃ ▸    ├─ ● docs-api                   worker      ✓ finished      38%  ┃
 │   ▸ closed (2)         │ ┃      ╰─ ● web-checkout               worker      ◌ ended         22%  ┃
-│    ┏━ close mission checkout-v2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓    ┃
+│    ┏━ close mission checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓    ┃
 │ ▾ O┃                                                                                        ┃    ┃
 │   ○┃  Not closed, nothing changed:                                                          ┃    ┃
 │    ┃  docs-api finished work you have not read.                                             ┃    ┃
@@ -28,7 +28,7 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-docs · docs/orders · worker of checkout-v2                                                  │
+│ shop-docs · docs/orders · worker of checkout                                                     │
 │ d diff   o read the work   f ask for a fix   ↵ view                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   SEE   docs-api                                                                         esc close

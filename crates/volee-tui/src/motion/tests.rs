@@ -16,7 +16,7 @@ use crate::fixture::{NOW, snapshot};
 const SIZE: (u16, u16) = (190, 50);
 
 fn app(animations: bool, snapshot: Snapshot) -> App {
-    let mut app = App::new("volee2");
+    let mut app = App::new("volee-dev");
     app.now = NOW;
     app.inside = Some("rex");
     app.act.settings.animations = animations;
@@ -276,7 +276,7 @@ fn an_answer_and_a_message_travel_along_the_links() {
     assert_eq!(
         said,
         [
-            ("checkout-v2", "api-orders", Said::Answered),
+            ("checkout", "api-orders", Said::Answered),
             ("web-checkout", "docs-api", Said::Message),
         ]
     );

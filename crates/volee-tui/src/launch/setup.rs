@@ -264,12 +264,12 @@ mod tests {
     #[test]
     fn the_rules_name_the_program_of_the_instructions_and_never_a_pattern() {
         let mut wrapped = session();
-        wrapped.volee = "'/a b/volee2'".to_owned();
+        wrapped.volee = "'/a b/volee-dev'".to_owned();
         assert_eq!(
             wrapped.allowed(),
             [
-                "Bash('/a b/volee2' setup --detect --json)",
-                "Bash('/a b/volee2' propose:*)",
+                "Bash('/a b/volee-dev' setup --detect --json)",
+                "Bash('/a b/volee-dev' propose:*)",
             ]
         );
         for path in ["'/a*/volee'", "'/a (b)/volee'", "'/a:*/volee'"] {

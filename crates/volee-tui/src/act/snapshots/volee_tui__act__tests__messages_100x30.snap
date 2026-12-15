@@ -11,7 +11,7 @@ expression: screen(&mut app)
 │                        │ ┃                                                                       ┃
 │ ▾ MISSIONS ─────────── │ ┃ ✓ TO READ · 1                                                         ┃
 │   ◆ auth-refactor    ● │ ┃   docs-api           26 min  shop-docs      +40 −0 ↑1                 ┃
-│   ◆ checkout-v2      ◉ │ ┃                                                                       ┃
+│   ◆ checkout         ◉ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃
 │   ○ try-ratatui      ○ │ ┃                                                                       ┃
@@ -28,7 +28,7 @@ expression: screen(&mut app)
 │ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ shop-api · feat/orders · worker of checkout                                                      │
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   MESSAGES   api-orders          . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

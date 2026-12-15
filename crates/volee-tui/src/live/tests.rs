@@ -11,7 +11,7 @@ use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
 
 fn app() -> App {
-    let mut app = App::new("volee2");
+    let mut app = App::new("volee-dev");
     app.now = NOW;
     app.inside = Some("rex");
     app.take(snapshot());
@@ -297,7 +297,7 @@ fn the_answer_to_p_takes_the_bottom_line_until_the_next_key() {
     app.located("api-orders", Ok(sight));
     let said = screen(&mut app, 190, 50);
     assert!(
-        said.contains("volee2 runs in tmux, the agent is in Rex. ↵ views it here."),
+        said.contains("volee-dev runs in tmux, the agent is in Rex. ↵ views it here."),
         "{said}"
     );
     // The card knows the pane now.

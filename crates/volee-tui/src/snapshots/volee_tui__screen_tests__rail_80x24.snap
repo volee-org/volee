@@ -11,7 +11,7 @@ expression: "screen(&mut app, 80, 24)"
 ┃                                ┃            mission     ● working       38%  ┃
 ┃ ▾ MISSIONS ─────────────────── ┃            mission     ◉ 1 waits       38%  ┃
 ┃   ◆ auth-refactor            ● ┃            worker      ◉ permission    38%  ┃
-┃   ◆ checkout-v2              ◉ ┃s                                  ● 2 min   ┃
+┃   ◆ checkout                 ◉ ┃s                                  ● 2 min   ┃
 ┃                                ┃rders                              ✓ 3 min   ┃
 ┃ ▾ ON THEIR OWN ─────────────── ┃            worker      ✓ finished      38%  ┃
 ┃   ○ try-ratatui              ○ ┃            worker      ● working       22%  ┃
@@ -22,7 +22,7 @@ expression: "screen(&mut app, 80, 24)"
 ┃                                ┃                                             │
 ┃                                ┃                                             │
 ┃                                ┃r reason  t terminal  o whole                │
-┃                                ┃of checkout-v2                               │
+┃                                ┃of checkout                                  │
 ┃                                ┃ilter                                        │
 ┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛─────────────────────────────────────────────╯
   TREE   api-orders                                                  esc close

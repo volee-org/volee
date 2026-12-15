@@ -9,9 +9,9 @@ expression: colored(&buffer)
 {acb0be/eff1f5}│ {8839ef/eff1f5}▾ LEADS {acb0be/eff1f5}────────────── │ {7287fd/eff1f5}┃                                                                       ┃
 {acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}lead-shop        {d20f39/eff1f5}◉ {acb0be/eff1f5}│ {7287fd/eff1f5}┃   {8839ef/eff1f5}◆ {4c4f69/eff1f5}lead-shop                        {6c6f85/eff1f5}lead        {d20f39/eff1f5}◉ 1 waits       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃   {acb0be/eff1f5}├─ {8839ef/eff1f5}◆ {4c4f69/eff1f5}auth-refactor                 {6c6f85/eff1f5}mission     {1e66f5/eff1f5}● working       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│ {8839ef/eff1f5}▾ MISSIONS {acb0be/eff1f5}─────────── │ {7287fd/eff1f5}┃   {acb0be/eff1f5}╰─ {8839ef/eff1f5}◆ {4c4f69/eff1f5}checkout-v2                   {6c6f85/eff1f5}mission     {d20f39/eff1f5}◉ 1 waits       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
+{acb0be/eff1f5}│ {8839ef/eff1f5}▾ MISSIONS {acb0be/eff1f5}─────────── │ {7287fd/eff1f5}┃   {acb0be/eff1f5}╰─ {8839ef/eff1f5}◆ {4c4f69/eff1f5}checkout                      {6c6f85/eff1f5}mission     {d20f39/eff1f5}◉ 1 waits       {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
 {acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}auth-refactor    {1e66f5/eff1f5}● {acb0be/eff1f5}│ {7287fd/eff1f5}┃ ▸    {acb0be/eff1f5}├─ {d20f39/eff1f5}● {7287fd/eff1f5}api-orders                 {6c6f85/eff1f5}worker      {d20f39/eff1f5}◉ permission    {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}checkout-v2      {d20f39/eff1f5}◉ {acb0be/eff1f5}│ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}◇ {6c6f85/eff1f5}Explore: cart totals                           {1e66f5/eff1f5}● 2 min   {7287fd/eff1f5}┃
+{acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}checkout         {d20f39/eff1f5}◉ {acb0be/eff1f5}│ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}◇ {6c6f85/eff1f5}Explore: cart totals                           {1e66f5/eff1f5}● 2 min   {7287fd/eff1f5}┃
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ╰─ {40a02b/eff1f5}◇ {6c6f85/eff1f5}run tests: pytest orders                       {40a02b/eff1f5}✓ 3 min   {7287fd/eff1f5}┃
 {acb0be/eff1f5}│ {8839ef/eff1f5}▾ ON THEIR OWN {acb0be/eff1f5}─────── │ {7287fd/eff1f5}┃      {acb0be/eff1f5}├─ {40a02b/eff1f5}● {4c4f69/eff1f5}docs-api                   {6c6f85/eff1f5}worker      {40a02b/eff1f5}✓ finished      {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
 {acb0be/eff1f5}│   {6c6f85/eff1f5}○ {4c4f69/eff1f5}try-ratatui      {6c6f85/eff1f5}○ {acb0be/eff1f5}│ {7287fd/eff1f5}┃      {acb0be/eff1f5}╰─ {1e66f5/eff1f5}● {4c4f69/eff1f5}web-checkout               {6c6f85/eff1f5}worker      {1e66f5/eff1f5}● working       {6c6f85/eff1f5}22%  {7287fd/eff1f5}┃
@@ -28,7 +28,7 @@ expression: colored(&buffer)
 {d20f39/eff1f5}│ {7287fd/eff1f5}y allow once  a always  n deny  r reason  t terminal  o whole                                    {d20f39/eff1f5}│
 {d20f39/eff1f5}│                                                                                                  │
 {d20f39/eff1f5}│                                                                                                  │
-{d20f39/eff1f5}│ {6c6f85/eff1f5}shop-api · feat/orders · worker of checkout-v2                                                   {d20f39/eff1f5}│
+{d20f39/eff1f5}│ {6c6f85/eff1f5}shop-api · feat/orders · worker of checkout                                                      {d20f39/eff1f5}│
 {d20f39/eff1f5}│ {7287fd/eff1f5}↵ View    o Open its card    / Filter                                                            {d20f39/eff1f5}│
 {d20f39/eff1f5}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 {4c4f69/eff1f5} {4c4f69/7287fd} {eff1f5/7287fd}TREE {eff1f5/eff1f5}  {4c4f69/eff1f5}api-orders              {6c6f85/eff1f5}. 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

@@ -9,7 +9,7 @@ expression: "text(&cells(&mut app, 80, 24))"
 ┃                         ┃                                                    ┃
 ┃   ◆ lead-shop           ┃ ▸ Follow the terminal ✓                            ┃
 ┃   ├─ ◆ auth-refactor    ┃   Classic                                          ┃
-┃   ╰─ ◆ checkout-v2      ┃   Catppuccin Latte                                 ┃
+┃   ╰─ ◆ checkout         ┃   Catppuccin Latte                                 ┃
 ┃ ▸    ├─ ● api-orders    ┃   Catppuccin Frappé                                ┃
 ┃      │  ├─ ◇ Explore: ca┃   Catppuccin Macchiato                             ┃
 ┃      │  ╰─ ◇ run tests: ┃   Catppuccin Mocha                                 ┃

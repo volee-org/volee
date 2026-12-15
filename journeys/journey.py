@@ -30,7 +30,8 @@ import uuid
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REAL_HOME = os.path.expanduser("~")
 CLAUDE_DIR = os.path.join(REAL_HOME, ".claude")
-SANDBOXES = os.path.join(REAL_HOME, "Developer", "Labs", "cockpit-sandbox")
+SANDBOXES = os.environ.get("VOLEE_JOURNEY_SANDBOXES",
+                           os.path.join(REAL_HOME, "volee-sandboxes"))
 
 # The volee the person has installed, and where it keeps its files. A journey must
 # neither run it nor change them: `Guard` checks both.
@@ -572,7 +573,7 @@ class Journey:
                     VOLEE_STATE_DIR=self.state_dir,
                     VOLEE_SOCKET=self.socket,
                     VOLEE_COMMAND=self.command,
-                    # The lists of rex-cockpit on this machine are not the journey's.
+                    # The repository lists of this machine are not the journey's.
                     VOLEE_LAB_REGISTRY="",
                     VOLEE_LAB_REPOS="")
 

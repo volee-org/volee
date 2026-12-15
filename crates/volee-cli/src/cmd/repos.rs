@@ -204,9 +204,9 @@ pub(super) mod tests {
         let load = || Config::load(&config_file, &home).unwrap();
 
         // From a directory inside it: the main checkout is what is listed.
-        let said = add_at(&config_file, &home, &web, Path::new("src"), "volee2").unwrap();
+        let said = add_at(&config_file, &home, &web, Path::new("src"), "volee-dev").unwrap();
         assert!(said.contains("Added web"), "{said}");
-        assert!(said.contains("`volee2 doctor --project"), "{said}");
+        assert!(said.contains("`volee-dev doctor --project"), "{said}");
         assert_eq!(load().repos["web"].path, web);
         assert!(!config_file.exists(), "config.lua is not created");
 
@@ -215,7 +215,7 @@ pub(super) mod tests {
             &home,
             &home,
             Path::new("~/code/web"),
-            "volee2",
+            "volee-dev",
         )
         .unwrap();
         assert!(
@@ -225,14 +225,14 @@ pub(super) mod tests {
 
         // Another directory of the same name gets a name of its own.
         let other = repository(&home.join("old"), "web");
-        add_at(&config_file, &home, &home, &other, "volee2").unwrap();
+        add_at(&config_file, &home, &home, &other, "volee-dev").unwrap();
         assert_eq!(load().repos["web-2"].path, other);
 
-        remove_at(&config_file, &home, "web", "volee2").unwrap();
+        remove_at(&config_file, &home, "web", "volee-dev").unwrap();
         assert_eq!(load().repos.keys().collect::<Vec<_>>(), ["web-2"]);
         assert!(web.join(".git").is_dir());
-        let unknown = remove_at(&config_file, &home, "web", "volee2").unwrap_err();
-        assert!(unknown.to_string().contains("`volee2 repos ls`"));
+        let unknown = remove_at(&config_file, &home, "web", "volee-dev").unwrap_err();
+        assert!(unknown.to_string().contains("`volee-dev repos ls`"));
     }
 
     #[test]

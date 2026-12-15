@@ -21,7 +21,7 @@ fn setup() -> Setup {
         env: [
             ("PATH", "/usr/bin"),
             ("VOLEE_STATE_DIR", "/state"),
-            ("VOLEE_COMMAND", "volee2"),
+            ("VOLEE_COMMAND", "volee-dev"),
             ("HOME", "/home/me"),
             ("ANTHROPIC_API_KEY", "secret"),
             ("TMUX", "/tmp/t,1,0"),
@@ -82,7 +82,7 @@ fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
         words(&[
             "/usr/bin/env",
             "PATH=/usr/bin",
-            "VOLEE_COMMAND=volee2",
+            "VOLEE_COMMAND=volee-dev",
             "VOLEE_STATE_DIR=/state",
         ])
     );

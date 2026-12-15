@@ -133,7 +133,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
     lines
 }
 
-/// `shop-api · feat/orders · worker of checkout-v2`.
+/// `shop-api · feat/orders · worker of checkout`.
 fn whose(agent: &UiAgent) -> String {
     let mut parts = vec![place_of(agent)];
     parts.extend(agent.branch.clone());

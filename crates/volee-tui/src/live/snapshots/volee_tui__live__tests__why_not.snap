@@ -2,10 +2,10 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "said.join(\"\\n\")"
 ---
-Not in your multiplexer: volee2 runs in tmux, the agent is in Rex. ↵ views it here.
-volee2 runs in no multiplexer: it cannot switch to Rex. ↵ views it here.
+Not in your multiplexer: volee-dev runs in tmux, the agent is in Rex. ↵ views it here.
+volee-dev runs in no multiplexer: it cannot switch to Rex. ↵ views it here.
 Not in your multiplexer: the agent is on another tmux server. ↵ views it here.
-Not in your multiplexer: volee2 runs in Rex, the agent is in herdr. ↵ goes to its pane.
+Not in your multiplexer: volee-dev runs in Rex, the agent is in herdr. ↵ goes to its pane.
 Its Rex pane is only a guess (same directory). ↵ says where it is.
 A multiplexer did not answer: the pane is not found. ↵ tries again.
 It runs in the background, with no pane. ↵ says how to attach.

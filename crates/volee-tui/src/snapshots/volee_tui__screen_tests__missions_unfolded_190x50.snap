@@ -11,11 +11,11 @@ expression: "screen(&mut app, 190, 50)"
 ┃                              ┃ │                                    │ missions 2  workers 3                    │                                     ││ ✓ TO READ · 1                      │
 ┃ ▾ MISSIONS ───────────────── ┃ │                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ││ docs-api       finished     26 min │
 ┃   ◆ auth-refactor          ● ┃ │                                    │ shop                                     │                                     ││   +40 −0 ↑1                        │
-┃   ◆ checkout-v2            ○ ┃ │                                    ╰──────────────────────────────────────────╯                                     ││                                    │
+┃   ◆ checkout               ○ ┃ │                                    ╰──────────────────────────────────────────╯                                     ││                                    │
 ┃▸  ▾ closed (2)               ┃ │                                                          ┊                                                          ││                                    │
 ┃     2027-01-14 search        ┃ │                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ││                                    │
 ┃       Search finds a produc… ┃ │                  ┊                                                        ┊                                         ││                                    │
-┃     2027-01-02 login         ┃ │  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout-v2 · Opus 5.5 ─────╮                          ││                                    │
+┃     2027-01-02 login         ┃ │  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                          ││                                    │
 ┃       Passkeys               ┃ │  │ ● working · 7 min            │                         │ ○ idle · 12 min              │                          ││                                    │
 ┃                              ┃ │  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ││                                    │
 ┃ ▾ ON THEIR OWN ───────────── ┃ │  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ││                                    │

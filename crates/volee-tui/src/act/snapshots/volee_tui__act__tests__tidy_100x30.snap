@@ -11,7 +11,7 @@ expression: screen(&mut app)
 │                        │ ┃ ▸ done                                  can go: merged into main      ┃
 │ ▾ MISSIONS ─────────── │ ┃                                                                       ┃
 │   ◆ auth-refactor    ● │ ┃                                                                       ┃
-│   ◆ checkout-v2      ◉ │ ┃                                                                       ┃
+│   ◆ checkout         ◉ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃
 │  ┏━ remove this worktree? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
@@ -28,7 +28,7 @@ expression: screen(&mut app)
 │ 1 Tree, or 3 Messages, to decide                                                                 │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ shop-api · feat/orders · worker of checkout                                                      │
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   api-orders                                                              y yes   esc no

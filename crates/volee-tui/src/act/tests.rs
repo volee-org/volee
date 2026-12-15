@@ -29,7 +29,7 @@ fn screen(app: &mut App) -> String {
 
 /// An interface that has shown `snapshot` long enough to act.
 fn app_with(snapshot: Snapshot) -> App {
-    let mut app = App::new("volee2");
+    let mut app = App::new("volee-dev");
     app.now = NOW;
     app.take(snapshot);
     screen(&mut app);
@@ -62,7 +62,7 @@ fn allow() -> Option<Effect> {
 
 #[test]
 fn no_key_decides_in_the_first_half_second() {
-    let mut app = App::new("volee2");
+    let mut app = App::new("volee-dev");
     app.now = NOW;
     app.take(snapshot());
     screen(&mut app);

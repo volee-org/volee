@@ -9,7 +9,7 @@ expression: "screen(&mut app, 80, 24)"
 ┃                                                                              ┃
 ┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
 ┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
-┃   ╰─ ◆ checkout-v2                          mission     ◉ 1 waits       38%  ┃
+┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
 ┃ ▸    ├─ ● api-orders                        worker      ◉ permission    38%  ┃
 ┃┏━ see api-orders ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
 ┃┃                                                                            ┃┃
@@ -22,7 +22,7 @@ expression: "screen(&mut app, 80, 24)"
 │ Bash  pytest tests/orders -q                                                 │
 │       Run the order tests                                                    │
 │ y allow once  a always  n deny  r reason  t terminal  o whole                │
-│ shop-api · feat/orders · worker of checkout-v2                               │
+│ shop-api · feat/orders · worker of checkout                                  │
 │ ↵ View    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   SEE   api-orders                                                   esc close

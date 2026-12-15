@@ -9,9 +9,9 @@ expression: colored(&buffer)
 {626880/303446}│ {ca9ee6/303446}▾ LEADS {626880/303446}────────────── │ {babbf1/303446}┃                                                                       ┃
 {626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}lead-shop        {e78284/303446}◉ {626880/303446}│ {babbf1/303446}┃   {ca9ee6/303446}◆ {c6d0f5/303446}lead-shop                        {a5adce/303446}lead        {e78284/303446}◉ 1 waits       {a5adce/303446}38%  {babbf1/303446}┃
 {626880/303446}│                        │ {babbf1/303446}┃   {626880/303446}├─ {ca9ee6/303446}◆ {c6d0f5/303446}auth-refactor                 {a5adce/303446}mission     {8caaee/303446}● working       {a5adce/303446}38%  {babbf1/303446}┃
-{626880/303446}│ {ca9ee6/303446}▾ MISSIONS {626880/303446}─────────── │ {babbf1/303446}┃   {626880/303446}╰─ {ca9ee6/303446}◆ {c6d0f5/303446}checkout-v2                   {a5adce/303446}mission     {e78284/303446}◉ 1 waits       {a5adce/303446}38%  {babbf1/303446}┃
+{626880/303446}│ {ca9ee6/303446}▾ MISSIONS {626880/303446}─────────── │ {babbf1/303446}┃   {626880/303446}╰─ {ca9ee6/303446}◆ {c6d0f5/303446}checkout                      {a5adce/303446}mission     {e78284/303446}◉ 1 waits       {a5adce/303446}38%  {babbf1/303446}┃
 {626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}auth-refactor    {8caaee/303446}● {626880/303446}│ {babbf1/303446}┃ ▸    {626880/303446}├─ {e78284/303446}● {babbf1/303446}api-orders                 {a5adce/303446}worker      {e78284/303446}◉ permission    {a5adce/303446}38%  {babbf1/303446}┃
-{626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}checkout-v2      {e78284/303446}◉ {626880/303446}│ {babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}◇ {a5adce/303446}Explore: cart totals                           {8caaee/303446}● 2 min   {babbf1/303446}┃
+{626880/303446}│   {ca9ee6/303446}◆ {c6d0f5/303446}checkout         {e78284/303446}◉ {626880/303446}│ {babbf1/303446}┃      {626880/303446}│  ├─ {8caaee/303446}◇ {a5adce/303446}Explore: cart totals                           {8caaee/303446}● 2 min   {babbf1/303446}┃
 {626880/303446}│                        │ {babbf1/303446}┃      {626880/303446}│  ╰─ {a6d189/303446}◇ {a5adce/303446}run tests: pytest orders                       {a6d189/303446}✓ 3 min   {babbf1/303446}┃
 {626880/303446}│ {ca9ee6/303446}▾ ON THEIR OWN {626880/303446}─────── │ {babbf1/303446}┃      {626880/303446}├─ {a6d189/303446}● {c6d0f5/303446}docs-api                   {a5adce/303446}worker      {a6d189/303446}✓ finished      {a5adce/303446}38%  {babbf1/303446}┃
 {626880/303446}│   {a5adce/303446}○ {c6d0f5/303446}try-ratatui      {a5adce/303446}○ {626880/303446}│ {babbf1/303446}┃      {626880/303446}╰─ {8caaee/303446}● {c6d0f5/303446}web-checkout               {a5adce/303446}worker      {8caaee/303446}● working       {a5adce/303446}22%  {babbf1/303446}┃
@@ -28,7 +28,7 @@ expression: colored(&buffer)
 {e78284/303446}│ {babbf1/303446}y allow once  a always  n deny  r reason  t terminal  o whole                                    {e78284/303446}│
 {e78284/303446}│                                                                                                  │
 {e78284/303446}│                                                                                                  │
-{e78284/303446}│ {a5adce/303446}shop-api · feat/orders · worker of checkout-v2                                                   {e78284/303446}│
+{e78284/303446}│ {a5adce/303446}shop-api · feat/orders · worker of checkout                                                      {e78284/303446}│
 {e78284/303446}│ {babbf1/303446}↵ View    o Open its card    / Filter                                                            {e78284/303446}│
 {e78284/303446}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 {c6d0f5/303446} {c6d0f5/babbf1} {303446/babbf1}TREE {303446/303446}  {c6d0f5/303446}api-orders              {a5adce/303446}. 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

@@ -7,7 +7,7 @@ expression: "screen(&mut app, 100, 30)"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
   ┏━ the colors of volee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃
-  ┃  ▸ Follow the terminal                               ◆ checkout-v2          mission          ┃
+  ┃  ▸ Follow the terminal                               ◆ checkout          mission             ┃
   ┃    Classic                                           ◉ api-orders           permis…          ┃
   ┃    Catppuccin Latte                                  ● web-checkout         working          ┃
   ┃    Catppuccin Frappé                                 ✓ docs-api             finish…          ┃

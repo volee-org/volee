@@ -8,12 +8,12 @@ expression: "screen(&mut app, width, height)"
 ╭─ RAIL ───────────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
 │ ▾ LEADS ──────────────────── │ ┃    NAME                           ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE               ┃
 │   ◆ lead-shop              ◉ │ ┃                                                                                                                                                           ┃
-│                              │ ┃▸ ◉ api-orders                     worker     permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3    checkout-v2         ┃
-│ ▾ MISSIONS ───────────────── │ ┃  ✓ docs-api                       worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1      checkout-v2         ┃
-│   ◆ auth-refactor          ● │ ┃  ● web-checkout                   worker     working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1      checkout-v2         ┃
-│   ◆ checkout-v2            ◉ │ ┃  ● auth-refactor                  mission    working      7 min   shop-api        main                Opus 5.5   38%                                      ┃
+│                              │ ┃▸ ◉ api-orders                     worker     permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3    checkout            ┃
+│ ▾ MISSIONS ───────────────── │ ┃  ✓ docs-api                       worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1      checkout            ┃
+│   ◆ auth-refactor          ● │ ┃  ● web-checkout                   worker     working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1      checkout            ┃
+│   ◆ checkout               ◉ │ ┃  ● auth-refactor                  mission    working      7 min   shop-api        main                Opus 5.5   38%                                      ┃
 │                              │ ┃  ● nightly-deps                   on its own working      1 h     shop            deps                Opus 5.5   38%                  background          ┃
-│ ▾ ON THEIR OWN ───────────── │ ┃  ◉ checkout-v2                    mission    1 waits      12 min  shop            main                Opus 5.5   38%                  checkout-v2         ┃
+│ ▾ ON THEIR OWN ───────────── │ ┃  ◉ checkout                       mission    1 waits      12 min  shop            main                Opus 5.5   38%                  checkout            ┃
 │   ○ try-ratatui            ○ │ ┃  ◉ lead-shop                      lead       1 waits      41 min  shop            main                Opus 5.5   38%                                      ┃
 │                              │ ┃  ○ try-ratatui                    on its own idle         52 min  sandbox         main                           ?                                        ┃
 │ ▾ BACKGROUND ─────────────── │ ┃                                                                                                                                                           ┃
@@ -27,7 +27,7 @@ expression: "screen(&mut app, width, height)"
 │ model    Opus 5.5            │ ┃                                                                                                                                                           ┃
 │ ctx      38%                 │ ┃                                                                                                                                                           ┃
 │ state    ◉ permission 12 min │ ┃                                                                                                                                                           ┃
-│ mission  checkout-v2         │ ┃                                                                                                                                                           ┃
+│ mission  checkout            │ ┃                                                                                                                                                           ┃
 │ changes  +212 −18 ↑3         │ ┃                                                                                                                                                           ┃
 │ where    a terminal          │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
@@ -48,7 +48,7 @@ expression: "screen(&mut app, width, height)"
 │       Run the order tests                                                                                                                                                                  │
 │ y allow once  a always  n deny  r reason  t terminal  o whole                                                                                                                              │
 │                                                                                                                                                                                            │
-│ shop-api · feat/orders · worker of checkout-v2                                                                                                                                             │
+│ shop-api · feat/orders · worker of checkout                                                                                                                                                │
 │ ↵ View    o Open its card    / Filter                                                                                                                                                      │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   ALL   api-orders                                                                                                         . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

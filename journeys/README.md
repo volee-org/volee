@@ -21,7 +21,7 @@ it is closed. `--keep` leaves them running: `tmux -L volee-journey-<id> attach`.
 
 Needed: Python 3.9 or later (standard library only), `cargo`, `tmux`, a signed-in Claude
 Code, and the sandbox repositories `alpha`, `beta` and `gamma` in
-`~/Developer/Labs/cockpit-sandbox`, each with a `main` branch and trusted by Claude Code
+`~/volee-sandboxes` (or the folder named by `VOLEE_JOURNEY_SANDBOXES`), each with a `main` branch and trusted by Claude Code
 once. Rex only for a journey that opens a Rex session. The agents are `haiku` sessions
 (`--model` changes it): a full run spends a little quota.
 

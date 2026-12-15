@@ -13,7 +13,7 @@ expression: "screen(&mut app, width, height)"
 ┃  ● web-checkout      working      3 min   shop-web        22%   +96 −4 ↑1    ┃
 ┃  ● auth-refactor     working      7 min   shop-api        38%                ┃
 ┃  ● nightly-deps      working      1 h     shop            38%                ┃
-┃  ◉ checkout-v2       1 waits      12 min  shop            38%                ┃
+┃  ◉ checkout          1 waits      12 min  shop            38%                ┃
 ┃  ◉ lead-shop         1 waits      41 min  shop            38%                ┃
 ┃  ○ try-ratatui       idle         52 min  sandbox         ?                  ┃
 ┃                                                                              ┃
@@ -22,7 +22,7 @@ expression: "screen(&mut app, width, height)"
 │ Bash  pytest tests/orders -q                                                 │
 │       Run the order tests                                                    │
 │ y allow once  a always  n deny  r reason  t terminal  o whole                │
-│ shop-api · feat/orders · worker of checkout-v2                               │
+│ shop-api · feat/orders · worker of checkout                                  │
 │ ↵ View    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   ALL   api-orders      . 2 hidden   ↵ view   o open   + new   ? help   q quit

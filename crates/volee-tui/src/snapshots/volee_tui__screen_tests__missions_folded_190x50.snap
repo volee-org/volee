@@ -11,24 +11,24 @@ expression: folded
 │                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│ ✓ TO READ · 1                      │
 │ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│ docs-api       finished     26 min │
 │   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│   +40 −0 ↑1                        │
-│▸  ◆ checkout-v2            ○ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
+│▸  ◆ checkout               ○ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
 │   ▸ closed (2)               │ ┃                                                          ┊                                                          ┃│                                    │
 │                              │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
 │ ▾ ON THEIR OWN ───────────── │ ┃                  ┊                                                        ┊                                         ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ┏━ checkout-v2 · Opus 5.5 ━━━━━┓                          ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ┏━ checkout · Opus 5.5 ━━━━━━━━┓                          ┃│                                    │
 │                              │ ┃  │ ● working · 7 min            │                         ┃ ○ idle · 12 min              ┃                          ┃│                                    │
 │ ▾ BACKGROUND ─────────────── │ ┃  │ shop-api                     │                         ┃ shop-api, shop-docs, shop-w… ┃                          ┃│                                    │
 │   ● nightly-deps           ● │ ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         ┃ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         ┃                          ┃│                                    │
 │                              │ ┃  ╰──────────────────────────────╯                         ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                          ┃│                                    │
 │                              │ ┃                                                                           ┊                                         ┃│                                    │
 ╰─ ? keys ─────────────────────╯ ┃                                                •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•              ┃│                                    │
-╭─ mission · checkout-v2 ──────╮ ┃                                                ┊                          ┊                          ┊              ┃│                                    │
+╭─ mission · checkout ─────────╮ ┃                                                ┊                          ┊                          ┊              ┃│                                    │
 │ repo     shop                │ ┃                                    ╭─ api-orders ──────────╮  ╭─ docs-api ────────────╮  ╭─ web-checkout ────────╮  ┃│                                    │
 │ branch   main                │ ┃                                    │ ○ idle · 12 min       │  │ ✓ finished · 26 min   │  │ ◌ ended · 3 min       │  ┃│                                    │
 │ model    Opus 5.5            │ ┃                                    │ feat/orders           │  │ docs/orders           │  │ feat/checkout         │  ┃│                                    │
 │ ctx      38%                 │ ┃                                    │ Opus 5.5              │  │ Haiku 4.5             │  │ Opus 5.5              │  ┃│                                    │
 │ state    ○ idle 12 min       │ ┃                                    │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
-│ mission  checkout-v2         │ ┃                                    │ +212 −18 ↑3           │  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
+│ mission  checkout            │ ┃                                    │ +212 −18 ↑3           │  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
 │ where    a terminal          │ ┃                                    │                       │  │                       │  │ Edit: src/cart/CartP… │  ┃│                                    │
 │                              │ ┃                                    │                       │  │                       │  │                       │  ┃│                                    │
 │                              │ ┃                                    ╰───────────────────────╯  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
@@ -43,7 +43,7 @@ expression: folded
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 ╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hidden · . show ━━┛╰────────────────────────────────────╯
-╭─ ▸ mission · checkout-v2 · idle ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
+╭─ ▸ mission · checkout · idle ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
 │ Waits for its next instruction.                                                                                                                                                            │
 │ Mission: Sell more than one thing per cart                                                                                                                                                 │
 │                                                                                                                                                                                            │
@@ -51,4 +51,4 @@ expression: folded
 │ shop · main · mission                                                                                                                                                                      │
 │ ↵ View    o Open its card    / Filter    x Close mission                                                                                                                                   │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   checkout-v2                                                                                     . 1 hidden   ↵ view   o open   x close mission   / filter   + new   ? help   q quit
+  TREE   checkout                                                                                        . 1 hidden   ↵ view   o open   x close mission   / filter   + new   ? help   q quit

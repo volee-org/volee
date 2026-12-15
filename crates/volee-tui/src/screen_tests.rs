@@ -14,7 +14,7 @@ use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
 
 fn app() -> App {
-    let mut app = App::new("volee2");
+    let mut app = App::new("volee-dev");
     app.now = NOW;
     app.inside = Some("rex");
     app.take(snapshot());
@@ -209,11 +209,11 @@ fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
     let mut app = app();
     screen(&mut app, 190, 50);
     press(&mut app, &[KeyCode::Up]);
-    assert_eq!(app.selected.as_deref(), Some("checkout-v2"));
+    assert_eq!(app.selected.as_deref(), Some("checkout"));
     press(&mut app, &[KeyCode::Up]);
     assert_eq!(app.selected.as_deref(), Some("lead-shop"));
     press(&mut app, &[KeyCode::Down, KeyCode::Right]);
-    assert_eq!(app.selected.as_deref(), Some("checkout-v2"));
+    assert_eq!(app.selected.as_deref(), Some("checkout"));
     press(&mut app, &[KeyCode::Down, KeyCode::Right]);
     assert_eq!(app.selected.as_deref(), Some("docs-api"));
     press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
@@ -371,13 +371,13 @@ fn names_from_agents_cannot_write_control_characters_or_break_a_small_screen() {
     }
 }
 
-/// The fixture once `checkout-v2` is a mission volee launched and every one of
+/// The fixture once `checkout` is a mission volee launched and every one of
 /// its agents rests, one of them ended; and two missions closed before.
 fn resting() -> Snapshot {
     let mut snapshot = snapshot();
     snapshot.decisions.clear();
     for agent in &mut snapshot.agents {
-        let part = agent.mission.as_deref() == Some("checkout-v2");
+        let part = agent.mission.as_deref() == Some("checkout");
         agent.kept = part || agent.session_id == "lead-shop";
         agent.subagents.clear();
         if part && !agent.finished {
@@ -389,7 +389,7 @@ fn resting() -> Snapshot {
         }
     }
     let open = MissionCard {
-        name: "checkout-v2".to_owned(),
+        name: "checkout".to_owned(),
         objective: Some("Sell more than one thing per cart".to_owned()),
         ..MissionCard::default()
     };
@@ -417,19 +417,19 @@ fn on_mission(session: &str) -> App {
 
 #[test]
 fn x_asks_before_it_closes_a_mission() {
-    let mut app = on_mission("checkout-v2");
+    let mut app = on_mission("checkout");
     app.act.cursor = 0;
     // The finished work of `docs-api` was opened.
     app.mark_read("docs-api");
     assert_eq!(press(&mut app, &[KeyCode::Char('x')]), None);
     insta::assert_snapshot!("close_100x30", screen(&mut app, 100, 30));
     assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
-    assert!(!screen(&mut app, 100, 30).contains("close mission checkout-v2?"));
+    assert!(!screen(&mut app, 100, 30).contains("close mission checkout?"));
     let sent = press(&mut app, &[KeyCode::Char('x'), KeyCode::Enter]);
     assert_eq!(
         sent,
         Some(Effect::Call(Call::CloseMission(
-            "checkout-v2".to_owned(),
+            "checkout".to_owned(),
             "Sell more than one thing per cart".to_owned()
         )))
     );
@@ -450,7 +450,7 @@ fn a_mission_with_work_going_on_or_unread_is_not_closed() {
     app.take(busy);
     app.selected = Some("web-checkout".to_owned());
     assert_eq!(
-        app.holds_open("checkout-v2"),
+        app.holds_open("checkout"),
         [
             "api-orders waits for your permission.",
             "web-checkout is working.",
@@ -463,7 +463,7 @@ fn a_mission_with_work_going_on_or_unread_is_not_closed() {
 
 #[test]
 fn work_that_starts_while_the_line_is_typed_stops_the_close() {
-    let mut app = on_mission("checkout-v2");
+    let mut app = on_mission("checkout");
     app.mark_read("docs-api");
     press(&mut app, &[KeyCode::Char('x')]);
     let mut again = resting();
@@ -497,7 +497,7 @@ fn x_outside_a_mission_of_volee_says_why() {
 
 #[test]
 fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
-    let mut app = on_mission("checkout-v2");
+    let mut app = on_mission("checkout");
     assert_eq!(app.hidden(), 1, "only the ended session on its own");
     let folded = screen(&mut app, 190, 50);
     assert!(folded.contains("web-checkout") && folded.contains("ended"));

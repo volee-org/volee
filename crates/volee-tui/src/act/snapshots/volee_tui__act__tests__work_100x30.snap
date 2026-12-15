@@ -11,7 +11,7 @@ expression: screen(&mut app)
 │                        │ ┃                                                                       ┃
 │ ▾ MISSIONS ─────────── │ ┃  RISK LOW                                                             ┃
 │   ◆ auth-refactor    ● │ ┃  · documentation only                                                 ┃
-│   ◆ checkout-v2      ◉ │ ┃                                                                       ┃
+│   ◆ checkout         ◉ │ ┃                                                                       ┃
 │                        │ ┃  AI REVIEW · an opinion, never a gate                                 ┃
 │ ▾ ON THEIR OWN ─────── │ ┃  done · haiku                                                         ┃
 │   ○ try-ratatui      ○ │ ┃  minor  docs/orders.md:12  a link is broken                           ┃
@@ -28,7 +28,7 @@ expression: screen(&mut app)
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-docs · docs/orders · worker of checkout-v2                                                  │
+│ shop-docs · docs/orders · worker of checkout                                                     │
 │ d diff   o read the work   f ask for a fix   ↵ view                                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   REVIEW   docs-api                                                     esc back   ? help   q quit

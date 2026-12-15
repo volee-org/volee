@@ -9,10 +9,10 @@ expression: screen(&mut app)
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
 │   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout-v2                   mission     ◉ 1 waits       38%  ┃
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ question      38%  ┃
 │  ┏━ api-orders asks · the terminal asks in 9:59 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│  ┃  shop-api · feat/orders · worker · of checkout-v2                                          ┃  ┃
+│  ┃  shop-api · feat/orders · worker · of checkout                                             ┃  ┃
 │ ▾┃                                                                                            ┃  ┃
 │  ┃  Which format?                                                                             ┃  ┃
 │  ┃                                                                                            ┃  ┃
@@ -28,7 +28,7 @@ expression: screen(&mut app)
 │ o answer here, or ↵ and answer in its view                                                       │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ shop-api · feat/orders · worker of checkout                                                      │
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   ANSWER   api-orders                                                           esc later   ? help

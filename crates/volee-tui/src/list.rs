@@ -151,7 +151,7 @@ mod tests {
         }
         snapshot.missions = vec![
             MissionCard {
-                name: "checkout-v2".into(),
+                name: "checkout".into(),
                 objective: Some("Sell more than one thing per cart\nand more".into()),
                 ..MissionCard::default()
             },
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn the_agents_the_most_urgent_first_and_the_ones_a_mission_keeps() {
-        let text = agents(&with_missions(), "volee2");
+        let text = agents(&with_missions(), "volee-dev");
         let names: Vec<&str> = text
             .lines()
             .filter_map(|l| l.split_whitespace().next())
@@ -177,26 +177,26 @@ mod tests {
         assert!(!text.contains('\u{1b}'), "{text}");
         assert!(!text.contains("old-fix"), "an ended session on its own");
         assert_eq!(
-            agents(&Snapshot::default(), "volee2"),
-            "No agents. Open `volee2` and press + to start one.\n"
+            agents(&Snapshot::default(), "volee-dev"),
+            "No agents. Open `volee-dev` and press + to start one.\n"
         );
     }
 
     #[test]
     fn missions_open_then_closed_on_request() {
-        let text = missions(&with_missions(), false, "volee2");
+        let text = missions(&with_missions(), false, "volee-dev");
         assert_eq!(
             text,
-            "MISSION      AGENTS       OBJECTIVE\n\
-             checkout-v2  4 (1 ended)  Sell more than one thing per cart\n\
-             closed (1): `volee2 mission ls --all` lists them.\n"
+            "MISSION   AGENTS       OBJECTIVE\n\
+             checkout  4 (1 ended)  Sell more than one thing per cart\n\
+             closed (1): `volee-dev mission ls --all` lists them.\n"
         );
-        let all = missions(&with_missions(), true, "volee2");
+        let all = missions(&with_missions(), true, "volee-dev");
         assert!(
             all.ends_with("CLOSED      MISSION  SUMMARY\n2027-01-02  login    Passkeys\n"),
             "{all}"
         );
-        let none = missions(&Snapshot::default(), false, "volee2");
+        let none = missions(&Snapshot::default(), false, "volee-dev");
         assert!(none.starts_with("No open missions."), "{none}");
         assert!(
             !none.contains("volee mission") && !none.contains("`volee "),

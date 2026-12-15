@@ -175,7 +175,7 @@ mod tests {
         let api = repository(&home, "api");
         let web = repository(&home, "web");
         let repos = [api.clone(), api.join("src"), web];
-        let init = |auto_review| init_at(&file, &home, &home, &repos, auto_review, "volee2");
+        let init = |auto_review| init_at(&file, &home, &home, &repos, auto_review, "volee-dev");
 
         let said = init(false).unwrap();
         assert!(said.contains("path = \"~/code/api\""), "{said}");
@@ -185,8 +185,11 @@ mod tests {
 
         let before = fs::read_to_string(&file).unwrap();
         let refused = init(true).unwrap_err().to_string();
-        assert!(refused.contains("`volee2 repos add <path>`"), "{refused}");
-        let plain = init_at(&file, &home, &home, &[], true, "volee2").unwrap();
+        assert!(
+            refused.contains("`volee-dev repos add <path>`"),
+            "{refused}"
+        );
+        let plain = init_at(&file, &home, &home, &[], true, "volee-dev").unwrap();
         assert!(plain.contains("already exists"), "{plain}");
         assert_eq!(fs::read_to_string(&file).unwrap(), before);
     }
@@ -202,8 +205,8 @@ mod tests {
 
     #[test]
     fn the_example_is_written_with_the_typed_command() {
-        let written = example("volee2");
-        assert!(written.contains("`volee2 doctor`"), "{written}");
+        let written = example("volee-dev");
+        assert!(written.contains("`volee-dev doctor`"), "{written}");
         assert!(!written.contains("`volee "), "{written}");
     }
 

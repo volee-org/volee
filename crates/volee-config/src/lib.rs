@@ -861,8 +861,8 @@ mod tests {
         std::fs::write(dir.path().join(LEGACY_CONFIG_FILE), "[agents]\n").unwrap();
         let found = legacy_file(dir.path()).unwrap();
         assert!(found.ends_with(LEGACY_CONFIG_FILE));
-        let warning = legacy_warning(&found, "volee2");
-        assert!(warning.contains("`volee2 config init`"), "{warning}");
+        let warning = legacy_warning(&found, "volee-dev");
+        assert!(warning.contains("`volee-dev config init`"), "{warning}");
         assert!(
             warning.contains("config.lua") && warning.contains("ignored"),
             "{warning}"

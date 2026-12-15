@@ -100,7 +100,7 @@ impl World {
             env: self.env.clone(),
             cwd: cwd.to_owned(),
             config_file: self.home.join(".config/volee/config.lua"),
-            command: "volee2".to_owned(),
+            command: "volee-dev".to_owned(),
             typed: Vec::new(),
         };
         let programs = Programs {
@@ -198,7 +198,7 @@ fn a_machine_is_described_with_how_each_fact_was_found() {
     assert_eq!(api.sessions, 1);
     assert_eq!(
         api.seen,
-        ["a session runs there", "volee2 was started in it"]
+        ["a session runs there", "volee-dev was started in it"]
     );
     assert_eq!(api.hooks_file_ignored, Some(true));
     assert_eq!(api.default_branch_from, Some("main checkout"));
