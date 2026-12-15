@@ -9,7 +9,7 @@
 //! cannot be opened leaves the hook facts empty. Nothing here panics or
 //! stops the poller.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -70,6 +70,9 @@ struct Memory {
     /// The git facts of each session's directory, while its fingerprint
     /// holds.
     facts: HashMap<PathBuf, CachedFacts>,
+    /// The sessions seen listed since the daemon started: once one is not
+    /// listed any more, it ended.
+    listed: HashSet<String>,
 }
 
 /// The git facts of a directory, and what they were read under.
@@ -252,11 +255,14 @@ impl Agents {
         let memory = std::mem::take(&mut inner.memory);
         let built = tokio::task::spawn_blocking(move || {
             let mut memory = memory;
-            let cards = cards(&listing, &sources, &mut memory);
+            let mut cards = cards(&listing, &sources, &mut memory);
+            let ended = ended_cards(&listing, &sources, &mut memory);
             // A directory no session is in any more costs nothing to forget.
-            memory
-                .facts
-                .retain(|cwd, _| listing.sessions.iter().any(|s| &s.cwd == cwd));
+            memory.facts.retain(|cwd, _| {
+                listing.sessions.iter().any(|s| &s.cwd == cwd)
+                    || ended.iter().any(|c| &c.cwd == cwd)
+            });
+            cards.extend(ended);
             (cards, memory)
         })
         .await;
@@ -394,6 +400,76 @@ fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<Agent
         .filter(|session| !crate::review::is_review_session(session.name.as_deref()))
         .map(|session| card(session, sources, memory))
         .collect()
+}
+
+/// How long a launched session that is not listed and said nothing has
+/// ended: a new one is listed well before that.
+const SILENT_MS: i64 = 60_000;
+
+/// The cards of the sessions volee launched that ended and whose directory is
+/// still there, so that what they left (commits nobody merged) is read like
+/// the work of one that runs. They are not alive and cannot be stopped.
+fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<AgentCard> {
+    for session in &listing.sessions {
+        memory.listed.insert(session.key.id.clone());
+    }
+    let Some(store) = sources.store.as_deref() else {
+        return Vec::new();
+    };
+    let records: Vec<volee_proto::records::LaunchRecord> = {
+        let store = store.lock().unwrap_or_else(PoisonError::into_inner);
+        store
+            .open_launches()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|body| serde_json::from_str(body).ok())
+            .collect()
+    };
+    let now = now().as_millis();
+    let mut found: Vec<AgentCard> = Vec::new();
+    for record in records {
+        let Some(id) = record.session_id.clone() else {
+            continue;
+        };
+        if listing.sessions.iter().any(|s| s.key.id == id)
+            || found.iter().any(|c| c.session_id == id)
+        {
+            continue;
+        }
+        let last = {
+            let store = store.lock().unwrap_or_else(PoisonError::into_inner);
+            store
+                .hook_events(&HookFilter {
+                    session_id: Some(id.clone()),
+                    limit: Some(1),
+                })
+                .ok()
+                .and_then(|mut events| events.pop())
+        };
+        let over = memory.listed.contains(&id)
+            || last
+                .as_ref()
+                .is_some_and(|e| e.event == "SessionEnd" || now - e.received_at > SILENT_MS);
+        if !over {
+            continue;
+        }
+        let cwd = last
+            .as_ref()
+            .and_then(|event| event.cwd.as_ref())
+            .map_or_else(|| record.cwd.clone(), PathBuf::from);
+        // Without its directory there is nothing left to read.
+        if !cwd.is_dir() {
+            continue;
+        }
+        let mut session = ListedSession::new(
+            volee_core::harness::SessionKey::claude(id),
+            cwd,
+            AgentState::Stopped,
+        );
+        session.name = Some(record.name.clone());
+        found.push(card(&session, sources, memory));
+    }
+    found
 }
 
 /// The card of one session.

@@ -720,3 +720,55 @@ fn a_worker_with_nobody_above_it_is_in_the_rail_and_its_tree_is_reachable() {
     press(&mut app, &[KeyCode::Left]);
     assert!(app.folded.contains(&crate::app::Section::Own));
 }
+
+/// A finished worker nobody put in a mission, whose session ended.
+fn with_ended_finished_worker() -> App {
+    let mut snapshot = snapshot();
+    let mut ended = snapshot
+        .agents
+        .iter()
+        .find(|a| a.session_id == "docs-api")
+        .unwrap()
+        .clone();
+    ended.session_id = "pay-worker".to_owned();
+    ended.name = Some("pay-worker".to_owned());
+    ended.parent = None;
+    ended.mission = None;
+    ended.alive = false;
+    ended.kept = false;
+    ended.state = Some(AgentState::Stopped);
+    ended.finished = true;
+    snapshot.agents.push(ended);
+    let mut app = App::new("volee-dev");
+    app.now = NOW;
+    app.take(snapshot);
+    app
+}
+
+#[test]
+fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
+    let mut app = with_ended_finished_worker();
+    // Without `.`: still on the rail, in the column and in Messages.
+    assert!(app.urgent().iter().any(|a| a.session_id == "pay-worker"));
+    let (_, finished) = app.column();
+    assert!(finished.iter().any(|a| a.session_id == "pay-worker"));
+    let wide = screen(&mut app, 190, 50);
+    assert!(wide.contains("pay-worker"), "{wide}");
+    press(&mut app, &[KeyCode::Char('3')]);
+    let messages = screen(&mut app, 190, 50);
+    assert!(messages.contains("TO READ · 2"), "{messages}");
+    assert!(messages.contains("pay-worker"), "{messages}");
+    insta::assert_snapshot!("ended_finished_messages_100x30", screen(&mut app, 100, 30));
+
+    // An ended agent with nothing to read is listed only with `.`.
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == "pay-worker" {
+            agent.finished = false;
+        }
+    }
+    assert!(!app.urgent().iter().any(|a| a.session_id == "pay-worker"));
+    press(&mut app, &[KeyCode::Char('.')]);
+    let shown = app.urgent();
+    let pay = shown.iter().find(|a| a.session_id == "pay-worker").unwrap();
+    assert_eq!(app.status(pay).words(), "ended");
+}

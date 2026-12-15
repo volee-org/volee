@@ -432,7 +432,12 @@ impl App {
             };
         }
         if !agent.alive {
-            return Status::Gone;
+            // What it left is still to read, whether it runs or not.
+            return if agent.finished {
+                Status::Finished
+            } else {
+                Status::Gone
+            };
         }
         match &agent.state {
             Some(AgentState::NeedsInput { request }) => match request {

@@ -407,7 +407,13 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
         .call::<RecordsCloseMission>(close.clone())
         .await
         .unwrap();
-    let closed = until(&mut updates, |s| s.agents.is_empty()).await;
+    // Nothing is kept for the mission any more. The lead, which volee also
+    // launched, stays listed as ended, for what it may have left.
+    let closed = until(&mut updates, |s| {
+        s.agents.iter().all(|a| !a.kept) && s.missions.iter().any(|m| m.closed_on.is_some())
+    })
+    .await;
+    assert!(closed.agents.iter().all(|a| !a.alive));
     assert_eq!(closed.missions.len(), 1);
     assert_eq!(
         closed.missions[0].summary.as_deref(),
@@ -415,4 +421,116 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
     );
     assert!(closed.missions[0].closed_on.is_some());
     assert!(client.call::<RecordsCloseMission>(close).await.is_err());
+}
+
+/// A worker nobody put in a mission, whose session ended with commits nothing
+/// merged, stays listed, as ended, with its finished work to read.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn finished_work_stays_listed_after_its_agent_ended() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let work = root.join("shop");
+    common::repository(&work);
+    common::git(&work, &["checkout", "--quiet", "-b", "feat/pay"]);
+    std::fs::write(work.join("pay.txt"), "pay\n").unwrap();
+    common::git(&work, &["add", "pay.txt"]);
+    common::git(&work, &["commit", "--quiet", "-m", "Add pay"]);
+
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![ListedSession {
+        alive: true,
+        name: Some("pay".to_owned()),
+        ..ListedSession::new(SessionKey::claude("s-pay"), &work, AgentState::Idle)
+    }]);
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            git: Some(Arc::new(
+                volee_git::GitCli::new()
+                    .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                    .env("GIT_CONFIG_NOSYSTEM", "1"),
+            )),
+            ..EvidenceSources::default()
+        },
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    client
+        .call::<RecordsPut>(LaunchRecord {
+            id: "r-pay".to_owned(),
+            kind: Place::Worker,
+            name: "pay".to_owned(),
+            session_id: Some("s-pay".to_owned()),
+            mission: None,
+            objective: None,
+            parent: None,
+            cwd: work.clone(),
+        })
+        .await
+        .unwrap();
+    let cwd = work.to_string_lossy();
+    post(
+        addr,
+        "Stop",
+        "",
+        &json!({"hook_event_name": "Stop", "session_id": "s-pay", "cwd": cwd}),
+    )
+    .await;
+    let finished = until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-pay" && a.finished)
+    })
+    .await;
+    assert!(finished.agents[0].alive);
+
+    // Its session ends: the listing no longer has it.
+    harness.set(vec![]);
+    let ended = until(&mut updates, |s| {
+        s.agents.iter().any(|a| a.session_id == "s-pay" && !a.alive)
+    })
+    .await;
+    let pay = ended
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-pay")
+        .unwrap();
+    assert!(pay.finished, "its unmerged work is still to read");
+    assert_eq!(pay.place, Place::Worker);
+    assert_eq!(pay.name.as_deref(), Some("pay"));
+    assert_eq!(pay.branch.as_deref(), Some("feat/pay"));
+    assert_eq!(pay.changes.map(|c| c.ahead), Some(1));
 }

@@ -45,7 +45,7 @@ Everywhere:
 | `tab`, `shift+tab` | Next, previous zone (rail, view, For you); under 100 columns, open or close the rail panel |
 | `esc` | Clear the filter, else go to the rail |
 | `/` | Filter; `↵` keeps it, `esc` clears it |
-| `.` | Show or hide what ended |
+| `.` | Show or hide what ended (an ended agent with unmerged finished work is always shown) |
 | `↵` | [View the agent](#the-live-view) |
 | `p` | Go to its pane in Rex or tmux |
 | `o` | Open: the whole request, the finished work, or the agent's card |

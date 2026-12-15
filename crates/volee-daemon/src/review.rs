@@ -721,7 +721,8 @@ impl Reviews {
         handle: &tokio::runtime::Handle,
         cards: &[AgentCard],
     ) {
-        for card in cards.iter().filter(|card| card.finished_work) {
+        // An agent that ended is reviewed when the person asks, not on its own.
+        for card in cards.iter().filter(|card| card.finished_work && card.alive) {
             if is_review_session(card.name.as_deref()) {
                 continue;
             }

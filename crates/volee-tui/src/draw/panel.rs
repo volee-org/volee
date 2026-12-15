@@ -119,6 +119,12 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                     theme::GREEN.into(),
                 ));
             }
+            if !agent.alive {
+                lines.push((
+                    "Its process ended; what it left stays to read until merged.".to_owned(),
+                    theme::DIM.into(),
+                ));
+            }
         }
         Status::Idle => {
             if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {

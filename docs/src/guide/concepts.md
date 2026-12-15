@@ -39,7 +39,7 @@ you named says who it works for.
 | `1 wait`, `2 wait` | Idle itself while agents under it wait for you |
 | `finished` | It stopped and left commits to read |
 | `idle` | Alive, nothing to do |
-| `ended` | Its session ended |
+| `ended` | Its session ended. Hidden unless it belongs to an open mission, or `.` is on; finished work it left is still shown as `finished` |
 
 Once its work is merged, an agent shows `merged → <base> <commit>`.
 
