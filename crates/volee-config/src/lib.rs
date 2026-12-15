@@ -503,10 +503,11 @@ pub fn legacy_file(config_dir: &Path) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
-/// The one-line warning for a leftover TOML file.
-pub fn legacy_warning(legacy: &Path) -> String {
+/// The one-line warning for a leftover TOML file. `command` is how the person
+/// calls this program.
+pub fn legacy_warning(legacy: &Path, command: &str) -> String {
     format!(
-        "{} is ignored: volee reads {CONFIG_FILE} now (see `volee config init`)",
+        "{} is ignored: volee reads {CONFIG_FILE} now (see `{command} config init`)",
         legacy.display()
     )
 }
@@ -791,7 +792,8 @@ mod tests {
         std::fs::write(dir.path().join(LEGACY_CONFIG_FILE), "[agents]\n").unwrap();
         let found = legacy_file(dir.path()).unwrap();
         assert!(found.ends_with(LEGACY_CONFIG_FILE));
-        let warning = legacy_warning(&found);
+        let warning = legacy_warning(&found, "volee2");
+        assert!(warning.contains("`volee2 config init`"), "{warning}");
         assert!(
             warning.contains("config.lua") && warning.contains("ignored"),
             "{warning}"

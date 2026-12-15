@@ -47,9 +47,10 @@ pub(super) async fn summarize(
         ));
     }
     let harness = shared.harness.clone().ok_or_else(|| {
-        DaemonError::Unavailable(
-            "Claude Code is not available to this daemon; see `volee daemon status`".into(),
-        )
+        DaemonError::Unavailable(format!(
+            "Claude Code is not available to this daemon; see `{} daemon status`",
+            volee_proto::command_name()
+        ))
     })?;
     let (prompt, messages) = {
         let state = shared.state.lock().await;

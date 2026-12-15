@@ -33,9 +33,10 @@ const MESSAGE_PREFIX: &str = "msg:";
 
 fn web(shared: &Arc<Shared>) -> Result<Web, DaemonError> {
     shared.web.get().cloned().ok_or_else(|| {
-        DaemonError::Unavailable(
-            "this needs the hook server and Claude Code, see `volee daemon status`".to_owned(),
-        )
+        DaemonError::Unavailable(format!(
+            "this needs the hook server and Claude Code, see `{} daemon status`",
+            volee_proto::command_name()
+        ))
     })
 }
 

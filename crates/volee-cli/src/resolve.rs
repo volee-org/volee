@@ -31,7 +31,10 @@ pub(crate) fn agent(registry: &Registry, input: &str) -> Result<AgentId> {
         if registry.agent(id).is_some() {
             return Ok(id);
         }
-        bail!("volee knows no agent {id}; see `volee ls`");
+        bail!(
+            "volee knows no agent {id}; see `{this} ls`",
+            this = crate::cmd::name()
+        );
     }
     let named: Vec<(AgentId, &str)> = registry
         .agents()
@@ -49,7 +52,10 @@ pub(crate) fn agent(registry: &Registry, input: &str) -> Result<AgentId> {
     };
     match candidates.as_slice() {
         [(id, _)] => Ok(*id),
-        [] => bail!("no agent is named `{input}` or has that id; see `volee ls`"),
+        [] => bail!(
+            "no agent is named `{input}` or has that id; see `{this} ls`",
+            this = crate::cmd::name()
+        ),
         several => bail!(
             "`{input}` could be {}; use the id",
             several
@@ -69,7 +75,10 @@ pub(crate) fn mission(registry: &Registry, input: &str) -> Result<MissionId> {
         if registry.mission(id).is_some() {
             return Ok(id);
         }
-        bail!("volee knows no mission {id}; see `volee mission ls --all`");
+        bail!(
+            "volee knows no mission {id}; see `{this} mission ls --all`",
+            this = crate::cmd::name()
+        );
     }
     let titled: Vec<(MissionId, &str)> = registry
         .missions()
@@ -87,7 +96,10 @@ pub(crate) fn mission(registry: &Registry, input: &str) -> Result<MissionId> {
     };
     match candidates.as_slice() {
         [(id, _)] => Ok(*id),
-        [] => bail!("no mission has the title or id `{input}`; see `volee mission ls --all`"),
+        [] => bail!(
+            "no mission has the title or id `{input}`; see `{this} mission ls --all`",
+            this = crate::cmd::name()
+        ),
         several => bail!(
             "`{input}` could be {}; use the id",
             several
@@ -110,9 +122,15 @@ pub(crate) fn question(registry: &Registry, input: &str) -> Result<MessageId> {
             return Ok(id);
         }
         if registry.message(id).is_some() {
-            bail!("message {id} is not a question waiting for you; see `volee msg questions`");
+            bail!(
+                "message {id} is not a question waiting for you; see `{this} msg questions`",
+                this = crate::cmd::name()
+            );
         }
-        bail!("volee knows no message {id}; see `volee msg questions`");
+        bail!(
+            "volee knows no message {id}; see `{this} msg questions`",
+            this = crate::cmd::name()
+        );
     }
     let by_id: Vec<&Message> = waiting
         .iter()
@@ -137,7 +155,8 @@ pub(crate) fn question(registry: &Registry, input: &str) -> Result<MessageId> {
         [question] => Ok(question.id),
         [] => bail!(
             "no question waiting for you has the id `{input}` or comes from an agent of that \
-             name; see `volee msg questions`"
+             name; see `{this} msg questions`",
+            this = crate::cmd::name()
         ),
         several => bail!(
             "`{input}` could be {}; use the id",
@@ -196,7 +215,8 @@ pub(crate) fn repository(config: &Config, cwd: &Path, input: &str) -> Result<Str
     if !path.is_dir() {
         bail!(
             "unknown repository `{input}`: it is not a [repos.<name>] of the configuration (see \
-             `volee config check`) nor a directory"
+             `{this} config check`) nor a directory",
+            this = crate::cmd::name()
         );
     }
     let path = path

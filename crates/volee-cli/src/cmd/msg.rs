@@ -85,7 +85,8 @@ fn waiting(registry: &Registry, now: Timestamp) -> String {
         if question.options.is_empty() {
             let _ = writeln!(
                 out,
-                "  Answer with `volee msg answer {id} \"<your answer>\"`."
+                "  Answer with `{this} msg answer {id} \"<your answer>\"`.",
+                this = crate::cmd::name()
             );
         } else {
             let offered: Vec<String> = (1..)
@@ -93,7 +94,11 @@ fn waiting(registry: &Registry, now: Timestamp) -> String {
                 .map(|(number, option)| format!("{number} {}", text::one_line(option)))
                 .collect();
             let _ = writeln!(out, "  Answers: {}", offered.join(" \u{b7} "));
-            let _ = writeln!(out, "  Answer with `volee msg answer {id} <number>`.");
+            let _ = writeln!(
+                out,
+                "  Answer with `{this} msg answer {id} <number>`.",
+                this = crate::cmd::name()
+            );
         }
     }
     out

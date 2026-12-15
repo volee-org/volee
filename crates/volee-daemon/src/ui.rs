@@ -267,9 +267,10 @@ pub(crate) async fn subscribe(
     };
     let Some(ui) = ui else {
         let none = Snapshot {
-            error: Some(
-                "this daemon found no Claude Code to list, see `volee daemon status`".to_owned(),
-            ),
+            error: Some(format!(
+                "this daemon found no Claude Code to list, see `{} daemon status`",
+                volee_proto::command_name()
+            )),
             ..Snapshot::default()
         };
         tracing::debug!(method = UiSubscribe::NAME, "no agents view");

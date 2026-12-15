@@ -32,7 +32,7 @@ volee-tui = { path = "crates/volee-tui", version = "0.18.0" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
 anyhow = "1.0.104"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
-clap = { version = "4.6.7", features = ["derive", "wrap_help"] }
+clap = { version = "4.6.7", features = ["derive", "string", "wrap_help"] }
 clap_complete = "4.6.11"
 futures-util = { version = "0.3.34", default-features = false }
 insta = { version = "1.49.0", features = ["json"] }

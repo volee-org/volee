@@ -24,7 +24,8 @@ pub(crate) async fn run(target: &str) -> Result<()> {
     } else {
         let agent = resolve::agent(&registry, target).with_context(|| {
             format!(
-                "no mission or agent is named `{target}`; see `volee mission ls` and `volee ls`"
+                "no mission or agent is named `{target}`; see `{this} mission ls` and `{this} ls`",
+                this = crate::cmd::name()
             )
         })?;
         match registry.thread_between(Party::Human, Party::Agent(agent)) {

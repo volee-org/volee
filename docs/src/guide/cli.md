@@ -9,7 +9,7 @@ its options. Commands that need the daemon start it when it is not running.
 ```sh
 volee daemon start      # in the background, if it is not running
 volee daemon run        # in the foreground (logs on the terminal)
-volee daemon status     # whether it runs, its counters, and what it found: Claude Code, gh
+volee daemon status     # whether it runs, what it lists and stored, and what it found: Claude Code, gh
 volee daemon stop
 volee daemon install    # start it at login (a launchd agent on macOS, a systemd user unit on Linux)
 volee daemon uninstall
@@ -18,6 +18,11 @@ volee daemon uninstall
 A held permission or question is lost when the daemon stops: Claude Code then
 asks in the terminal, and nothing is decided. `daemon install` is optional and
 not done for you.
+
+`volee --version` and `daemon status` print the version and the commit the
+binary was built from, such as `0.18.0 (v2 695a8fd)`: two builds of one version
+can be told apart. Help and messages name the command you typed: a wrapper
+such as `volee2` says its name in `VOLEE_COMMAND`.
 
 ## Connecting Claude Code
 

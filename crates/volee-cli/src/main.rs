@@ -13,7 +13,7 @@ mod text;
 
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use volee_core::AgentId;
 use volee_core::message::MessageKind;
 use volee_core::mission::MissionKind;
@@ -21,7 +21,7 @@ use volee_core::mission::MissionKind;
 /// See what your coding agents did and decide, with as little reading as the
 /// risk allows.
 #[derive(Debug, Parser)]
-#[command(name = "volee", version = volee_core::VERSION, about, long_about = None)]
+#[command(name = "volee", version = volee_core::LONG_VERSION, about, long_about = None)]
 struct Cli {
     /// Without one, the terminal interface opens.
     #[command(subcommand)]
@@ -329,7 +329,7 @@ enum DaemonCommand {
 enum MsgCommand {
     /// Send a message from you to an agent.
     Send {
-        /// The recipient: an agent's name, its short id (as `volee ls` prints it) or its id.
+        /// The recipient: an agent's name, its short id (as the `ls` command prints it) or its id.
         to: String,
         /// The message.
         body: String,
@@ -342,8 +342,8 @@ enum MsgCommand {
     Questions,
     /// Answer a question an agent asked you.
     Answer {
-        /// The question: its id as `volee msg questions` prints it, or the
-        /// agent that asked it.
+        /// The question: its id as `msg questions` prints it, or the agent
+        /// that asked it.
         question: String,
         /// Your answer: the number or the words of one of the answers the
         /// question offers, or your own words.
@@ -439,8 +439,20 @@ impl From<Kind> for MessageKind {
     }
 }
 
+/// The command line, called as the person calls it: in the usage lines,
+/// `--help` and `--version`.
+fn cli(name: &str) -> clap::Command {
+    <Cli as CommandFactory>::command()
+        .name(name.to_owned())
+        .bin_name(name.to_owned())
+}
+
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let mut matches = cli(&cmd::name()).get_matches();
+    let cli = match Cli::from_arg_matches_mut(&mut matches) {
+        Ok(cli) => cli,
+        Err(error) => error.exit(),
+    };
     let Some(command) = cli.command else {
         return cmd::tui::run();
     };
@@ -485,7 +497,7 @@ fn block_on(command: impl Future<Output = anyhow::Result<()>>) -> ExitCode {
     {
         Ok(runtime) => runtime,
         Err(error) => {
-            eprintln!("volee: cannot start the async runtime: {error}");
+            eprintln!("{}: cannot start the async runtime: {error}", cmd::name());
             return ExitCode::FAILURE;
         }
     };
@@ -576,12 +588,12 @@ fn report(result: anyhow::Result<()>) -> ExitCode {
         Err(error) => {
             // A refusal from the daemon is meant for people: its code is not.
             // Both texts may quote names and messages that agents wrote.
-            match error.downcast_ref::<volee_proto::client::ClientError>() {
-                Some(volee_proto::client::ClientError::Rpc(refusal)) => {
-                    eprintln!("volee: {}", text::printable(&refusal.message));
-                }
-                _ => eprintln!("volee: {}", text::printable(&format!("{error:#}"))),
-            }
+            let name = cmd::name();
+            let said = match error.downcast_ref::<volee_proto::client::ClientError>() {
+                Some(volee_proto::client::ClientError::Rpc(refusal)) => refusal.message.clone(),
+                _ => format!("{error:#}"),
+            };
+            eprintln!("{name}: {}", text::printable(&said));
             ExitCode::FAILURE
         }
     }
@@ -591,20 +603,50 @@ fn report(result: anyhow::Result<()>) -> ExitCode {
 /// It is built in memory first: `clap_complete` panics on a failed write,
 /// such as a pipe closed by `head`.
 fn completions(shell: clap_complete::Shell, out: &mut dyn std::io::Write) -> std::io::Result<()> {
-    let mut command = <Cli as clap::CommandFactory>::command();
+    let name = cmd::name();
+    let mut command = cli(&name);
     let mut script = Vec::new();
-    clap_complete::generate(shell, &mut command, "volee", &mut script);
+    clap_complete::generate(shell, &mut command, name, &mut script);
     out.write_all(&script)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Cli, Command};
+    use super::{Cli, Command, cli};
     use clap::{CommandFactory, Parser};
 
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    /// The help of every command, as `name` shows it.
+    fn helps(command: &mut clap::Command, all: &mut String) {
+        all.push_str(&command.render_long_help().to_string());
+        let subcommands: Vec<String> = command
+            .get_subcommands()
+            .map(|sub| sub.get_name().to_owned())
+            .collect();
+        for name in subcommands {
+            if let Some(sub) = command.find_subcommand_mut(name) {
+                helps(sub, all);
+            }
+        }
+    }
+
+    #[test]
+    fn help_and_version_name_the_typed_command_and_the_build() {
+        let mut command = cli("volee2");
+        command.build();
+        let mut all = String::new();
+        helps(&mut command, &mut all);
+        assert!(all.contains("Usage: volee2 doctor"), "{all}");
+        assert!(!all.contains("`volee "), "{all}");
+        assert!(!all.contains("Usage: volee "), "{all}");
+        assert_eq!(
+            command.render_version(),
+            format!("volee2 {}\n", volee_core::LONG_VERSION)
+        );
     }
 
     #[test]

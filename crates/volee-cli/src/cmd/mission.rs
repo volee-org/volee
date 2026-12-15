@@ -60,13 +60,15 @@ pub(crate) async fn new(request: NewMission) -> Result<()> {
     );
     match created.coordinator {
         Some(coordinator) => println!(
-            "Its coordinator ({}) is planning; it launches the workers. Follow it with `volee \
+            "Its coordinator ({}) is planning; it launches the workers. Follow it with `{this} \
              mission show {short}`.",
-            coordinator.short()
+            coordinator.short(),
+            this = crate::cmd::name()
         ),
         None => bail!(
-            "{}\nTo abort it: `volee mission abort {short}`.",
-            no_coordinator(&client, created.mission).await
+            "{}\nTo abort it: `{this} mission abort {short}`.",
+            no_coordinator(&client, created.mission).await,
+            this = crate::cmd::name()
         ),
     }
     Ok(())
@@ -109,7 +111,8 @@ async fn no_coordinator(client: &Client, mission: MissionId) -> String {
             .unwrap_or_default();
         return format!(
             "no coordinator could start: Claude Code is not available to the daemon{detail}; see \
-             `volee daemon status`. The mission stays in planning."
+             `{this} daemon status`. The mission stays in planning.",
+            this = crate::cmd::name()
         );
     }
     match paths() {
@@ -204,9 +207,10 @@ pub(crate) async fn close(input: &str, force: bool) -> Result<()> {
                     .is_some_and(|m| !m.status.is_over() && !m.status.is_ready()) =>
         {
             bail!(
-                "{} To close it anyway: `volee mission close {} --force`.",
+                "{} To close it anyway: `{this} mission close {} --force`.",
                 error.message,
-                id.short()
+                id.short(),
+                this = crate::cmd::name()
             )
         }
         Err(error) => Err(error.into()),

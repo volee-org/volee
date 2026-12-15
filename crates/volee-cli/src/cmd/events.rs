@@ -14,7 +14,10 @@ use crate::text;
 pub(crate) fn run(session: Option<String>, limit: Option<u32>, json: bool) -> Result<()> {
     let database = paths()?.database();
     if !database.exists() {
-        println!("No events yet: the daemon has not stored any. See `volee doctor`.");
+        println!(
+            "No events yet: the daemon has not stored any. See `{} doctor`.",
+            super::name()
+        );
         return Ok(());
     }
     let store =

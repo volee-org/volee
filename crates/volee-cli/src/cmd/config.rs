@@ -23,7 +23,7 @@ pub(crate) fn init() -> Result<()> {
     let file = OpenOptions::new().write(true).create_new(true).open(&path);
     match file {
         Ok(mut file) => {
-            file.write_all(EXAMPLE.as_bytes())
+            file.write_all(example(&super::name()).as_bytes())
                 .with_context(|| format!("cannot write {}", path.display()))?;
             println!(
                 "Wrote {}. Edit it to add your repositories.",
@@ -39,6 +39,12 @@ pub(crate) fn init() -> Result<()> {
     }
 }
 
+/// The commented example, with the commands it mentions spelled as the
+/// person types them.
+fn example(command: &str) -> String {
+    EXAMPLE.replace("`volee ", &format!("`{command} "))
+}
+
 /// Loads the configuration and summarizes it, or explains what is wrong.
 pub(crate) fn check() -> Result<()> {
     let paths = paths()?;
@@ -47,7 +53,10 @@ pub(crate) fn check() -> Result<()> {
         .map(std::path::PathBuf::from)
         .unwrap_or_default();
     if let Some(legacy) = volee_config::legacy_file(&paths.config_dir) {
-        println!("warning: {}", volee_config::legacy_warning(&legacy));
+        println!(
+            "warning: {}",
+            volee_config::legacy_warning(&legacy, &super::name())
+        );
     }
     let config = Config::load(&file, &home)?;
     if file.exists() {
@@ -98,6 +107,13 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+
+    #[test]
+    fn the_example_is_written_with_the_typed_command() {
+        let written = example("volee2");
+        assert!(written.contains("`volee2 doctor`"), "{written}");
+        assert!(!written.contains("`volee "), "{written}");
+    }
 
     #[test]
     fn repositories_align_on_the_longest_name() {

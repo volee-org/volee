@@ -173,8 +173,10 @@ pub(crate) async fn status() -> Result<()> {
         .await?;
     let uptime = Elapsed::between(status.started_at, SystemClock.now());
     println!(
-        "volee daemon {} (pid {}), up {uptime}",
-        status.version, status.pid
+        "{} daemon {} (pid {}), up {uptime}",
+        super::name(),
+        status.version,
+        status.pid
     );
     println!("  agents   {}", agents_line(listed_agents(client).await));
     println!(
@@ -264,7 +266,7 @@ fn settings(paths: &Paths) -> volee_config::Config {
         .map(PathBuf::from)
         .unwrap_or_default();
     if let Some(legacy) = volee_config::legacy_file(&paths.config_dir) {
-        tracing::warn!("{}", volee_config::legacy_warning(&legacy));
+        tracing::warn!("{}", volee_config::legacy_warning(&legacy, &super::name()));
     }
     volee_config::Config::load(&paths.config_file(), &home).unwrap_or_else(|error| {
         tracing::warn!(%error, "ignoring the configuration file");

@@ -154,13 +154,14 @@ async fn status(shared: &Arc<Shared>, params: StatusParams) -> Result<StatusInfo
     if params.protocol != 0 && params.protocol != PROTOCOL_VERSION {
         return Err(DaemonError::VersionMismatch(format!(
             "this daemon speaks protocol {PROTOCOL_VERSION}, the client speaks {}; \
-             stop it with `volee daemon stop` and run your command again",
-            params.protocol
+             stop it with `{} daemon stop` and run your command again",
+            params.protocol,
+            volee_proto::command_name()
         )));
     }
     let state = shared.state.lock().await;
     Ok(StatusInfo {
-        version: volee_core::VERSION.to_owned(),
+        version: volee_core::LONG_VERSION.to_owned(),
         protocol: PROTOCOL_VERSION,
         pid: std::process::id(),
         started_at: state.started_at(),
@@ -176,11 +177,11 @@ async fn status(shared: &Arc<Shared>, params: StatusParams) -> Result<StatusInfo
 /// the caller allows.
 async fn view_agents(shared: &Arc<Shared>, params: ViewParams) -> Result<AgentsView, DaemonError> {
     let Some(agents) = &shared.agents else {
-        return Err(DaemonError::Unavailable(
+        return Err(DaemonError::Unavailable(format!(
             "the agents view is not running: this daemon found no Claude Code to list, see \
-             `volee daemon status`"
-                .into(),
-        ));
+             `{} daemon status`",
+            volee_proto::command_name()
+        )));
     };
     let max_age = Duration::from_millis(params.max_age_ms.unwrap_or(2_000));
     Ok(agents.get(max_age).await)

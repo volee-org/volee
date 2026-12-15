@@ -13,7 +13,10 @@ pub(crate) fn run() -> ExitCode {
 
 fn open() -> Result<()> {
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
-        bail!("the interface needs a terminal; see `volee --help` for the commands");
+        bail!(
+            "the interface needs a terminal; see `{} --help` for the commands",
+            super::name()
+        );
     }
     let paths = paths()?;
     // Starts the daemon when none runs and checks that it speaks this

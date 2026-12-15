@@ -62,7 +62,12 @@ pub(super) async fn create(
                 .coordinator
                 .and_then(|coordinator| registry.agent(coordinator))
                 .map_or_else(
-                    || "abort it first (`volee mission abort`)".to_owned(),
+                    || {
+                        format!(
+                            "abort it first (`{} mission abort`)",
+                            volee_proto::command_name()
+                        )
+                    },
                     |coordinator| {
                         format!(
                             "write to its coordinator {} instead of starting it again",

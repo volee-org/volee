@@ -111,7 +111,10 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     holds.question_delay = rules.settings().held_question_timeout().as_secs();
     report_rules(&rules);
     if let Some(legacy) = volee_config::legacy_file(&paths.config_dir) {
-        println!("warning: {}", volee_config::legacy_warning(&legacy));
+        println!(
+            "warning: {}",
+            volee_config::legacy_warning(&legacy, &super::name())
+        );
     }
     let target = match target {
         Ok(target) => target,

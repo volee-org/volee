@@ -43,8 +43,9 @@ pub(crate) fn install(print: bool) -> Result<()> {
         run(command)?;
     }
     println!(
-        "The volee daemon now starts at login ({}). `volee daemon uninstall` undoes it.",
-        item.path.display()
+        "The volee daemon now starts at login ({}). `{} daemon uninstall` undoes it.",
+        item.path.display(),
+        crate::cmd::name()
     );
     Ok(())
 }

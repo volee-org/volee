@@ -59,9 +59,10 @@ pub(crate) async fn connect_or_start() -> Result<Client> {
             ) =>
         {
             bail!(
-                "the running daemon does not match this volee version ({}): stop it with `volee \
+                "the running daemon does not match this volee version ({}): stop it with `{} \
                  daemon stop` and run your command again",
-                refusal.message
+                refusal.message,
+                crate::cmd::name()
             )
         }
         // The daemon's own words, such as a protocol mismatch, which names

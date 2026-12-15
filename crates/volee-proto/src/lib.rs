@@ -27,6 +27,8 @@ pub mod replica;
 pub mod rpc;
 pub mod ui;
 
+pub use paths::command_name;
+
 /// The protocol version. A client and a daemon with different versions
 /// refuse to talk to each other with a clear message.
 pub const PROTOCOL_VERSION: u32 = 1;

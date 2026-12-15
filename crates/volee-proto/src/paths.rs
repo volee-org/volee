@@ -24,6 +24,20 @@ pub struct Paths {
 /// closing a mission) refuse to run where it is set.
 pub const AGENT_ENV: &str = "VOLEE_AGENT";
 
+/// The environment variable a wrapper sets to the name it was called by.
+pub const COMMAND_ENV: &str = "VOLEE_COMMAND";
+
+/// How the person calls this program: the `volee2` wrapper says its own name,
+/// so that the commands volee suggests are the right ones. Plain `volee` could
+/// be another version, with a daemon of its own. The daemon inherits it from
+/// the command that started it.
+pub fn command_name() -> String {
+    std::env::var(COMMAND_ENV)
+        .ok()
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "volee".to_owned())
+}
+
 /// The home directory could not be determined.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("cannot find the home directory: set HOME, or VOLEE_CONFIG_DIR and VOLEE_STATE_DIR")]
