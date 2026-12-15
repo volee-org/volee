@@ -48,7 +48,7 @@ it cannot be read, the screen shows what git and the hooks know.
 | `d` | The diff, in your tool ([`diff`](configuration.md#diff-and-editors)) |
 | `r` | Ask for the AI review |
 | `f` | Write a fix request |
-| `m`, then `y` | Merge |
+| `m`, then `y` | Merge: on the open work `m` asks at once; from a Messages line the first `m` opens the work (and says so), the next one asks |
 | `R` | Set the risk by hand, until the next commit |
 | `e`, `E` | Open the selected file, or the whole worktree, in your editor |
 | `↵` | View the agent |

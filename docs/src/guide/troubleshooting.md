@@ -12,9 +12,11 @@ what ended.
 
 ## An agent appears, but its permissions and questions stay in its terminal
 
-Its hooks are missing or were added after it started. Run `volee doctor` at the
-root of its repository (or `--user`), then restart the session. Sessions that
-volee launched carry the hooks by themselves.
+Its hooks are missing, post to another port than the daemon listens on, or
+were added after it started. When volee can tell, the panel of the waiting
+agent says which, with the command: `volee doctor --project <path>`. Run it at
+the root of its repository (or `--user`), then restart the session. Sessions
+that volee launched carry the hooks by themselves.
 
 ## `↵` does not open the agent's screen
 

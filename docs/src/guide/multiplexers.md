@@ -31,7 +31,7 @@ Rex command.
 ## tmux
 
 - `p` switches your tmux client to the agent's pane. An agent on a session no
-  terminal shows gets the command to attach to it.
+  terminal shows gets one line with the command to attach to it.
 - A floating pane needs tmux 3.7 or later; before that, volee splits.
 - For `shift+enter` to reach the agent in the live view, set
   `set -g extended-keys on`.

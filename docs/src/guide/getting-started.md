@@ -34,9 +34,9 @@ last screen. The status line at the bottom says where you are.
    when there is none, with one line per repository under it, the colors you
    chose, the automatic AI review of finished work (it uses your Claude
    quota), and volee's hooks in each repository. Repositories are ticked only
-   where a session runs or where you typed the path; `space` ticks or unticks
-   a line, `o` reads a change in full (the file opens as a viewer: `↵` there
-   does not write). `↵` then `y` writes; `esc` writes nothing.
+   where a session runs, where you started volee, or where you typed the path;
+   `space` ticks or unticks a line, `o` reads a change in full (the file opens
+   as a viewer: any key closes it). `↵` then `y` writes; `esc` writes nothing.
 4. **Done**. What was written, which sessions started before their hooks and
    must be restarted, and how to undo it (`volee doctor --remove --project
    <repository>`).
