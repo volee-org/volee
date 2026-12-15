@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ✓ nothing waits for you · no session open
+────────────────────────────────────────────────────────────────────────────────
+
+ ┏━ no agent yet · how volee arranges them ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+ ┃                                                                            ┃
+ ┃  you                                                                       ┃
+ ┃  ╰─ ◆ lead         you talk to it, it hands out work                       ┃
+ ┃     ├─ ◆ mission   one goal, several repositories;                         ┃
+ ┃     │  │           its coordinator splits it                               ┃
+ ┃     │  ╰─ ◆ worker  in api, in web                                         ┃
+ ┃     ╰─ ◆ worker    one task, one repository, its own branch                ┃
+ ┃                                                                            ┃
+ ┃  Start small: run claude in a repository, as you always do. It shows up    ┃
+ ┃  here. A lead and missions can wait. For its questions to come to you,     ┃
+ ┃  the repository needs volee's hooks:                                       ┃
+ ┃    volee doctor --project <repository>                                     ┃
+ ┃                                                                            ┃
+ ┃  + start an agent      D demo      ? keys      q quit                      ┃
+ ┃                                                                            ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+
+  TREE   no agent                                      + new   ? help   q quit

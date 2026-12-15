@@ -11,13 +11,27 @@ pub(crate) fn run() -> ExitCode {
     crate::report(open())
 }
 
-fn open() -> Result<()> {
+/// `volee demo`: no daemon is started, nothing is read.
+pub(crate) fn demo() -> ExitCode {
+    crate::report(needs_a_terminal().and_then(|()| {
+        let paths = paths()?;
+        let (settings, theme) = (super::theme::file(&paths), super::theme::configured(&paths));
+        Ok(volee_tui::demo(&super::name(), settings, theme)?)
+    }))
+}
+
+fn needs_a_terminal() -> Result<()> {
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         bail!(
             "the interface needs a terminal; see `{} --help` for the commands",
             super::name()
         );
     }
+    Ok(())
+}
+
+fn open() -> Result<()> {
+    needs_a_terminal()?;
     let paths = paths()?;
     // Starts the daemon when none runs and checks that it speaks this
     // version's protocol, with the same words as every other command.

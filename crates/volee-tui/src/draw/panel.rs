@@ -206,10 +206,14 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     if inside.height < 2 {
         return None;
     }
-    let age = since(app, agent);
+    let age = if app.demo.is_some() {
+        "DEMO only".to_owned()
+    } else {
+        since(app, agent)
+    };
     if !age.is_empty() && area.width > 50 {
         let text = format!(" {age} ");
-        let width = u16::try_from(text.len()).unwrap_or(0);
+        let width = u16::try_from(text.width()).unwrap_or(0);
         put(
             buffer,
             area.right() - width - 2,

@@ -1,0 +1,437 @@
+//! The demo: the interface on an invented machine. The same screens and keys
+//! as the real thing; what a key would ask of the daemon or of a multiplexer
+//! changes the invented state in memory, and nothing else happens. No daemon,
+//! no Claude Code, no file, no quota, and nothing moves on its own.
+
+mod scene;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeMap;
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use volee_core::state::{AgentState, InputRequest};
+use volee_proto::act::{Acted, Decision, JournalLine, WorkView, WorktreeList, WorktreeRow};
+use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
+
+use crate::act::{Call, Open, Reply};
+use crate::app::{App, Effect, Overlay, Report};
+use crate::draw::put;
+use crate::end::Target;
+use crate::launch::{Kind, Request};
+use crate::theme::{self, fg};
+
+/// What the demo remembers beside the snapshot: what the daemon would.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Demo {
+    /// Newest first.
+    journal: Vec<JournalLine>,
+    works: BTreeMap<String, WorkView>,
+    worktrees: Vec<WorktreeRow>,
+}
+
+/// The demo interface, opened at `now`.
+pub(crate) fn app(command: &str, now: i64) -> App {
+    let mut app = App::new(command);
+    app.now = now;
+    app.launching = scene::launching();
+    app.act.settings = scene::settings();
+    app.demo = Some(Box::new(Demo {
+        journal: scene::journal(now),
+        works: scene::works(),
+        worktrees: scene::worktrees(),
+    }));
+    app.take(scene::snapshot(now));
+    app
+}
+
+/// The two lines under the tree that say what to look at, where it is free.
+pub(crate) fn notes(app: &App, buffer: &mut Buffer, inside: Rect) {
+    if app.demo.is_none() || inside.height < 4 {
+        return;
+    }
+    let finished = app.agent("docs-fix").is_some_and(|a| a.finished);
+    let mut lines = vec!["A worker under a mission is launched by its coordinator."];
+    if finished {
+        lines.push("docs-fix is finished: select it and press o to read it.");
+    }
+    let top = inside.bottom() - 3;
+    let free = (top..inside.bottom())
+        .all(|y| (inside.x..inside.right()).all(|x| buffer[(x, y)].symbol() == " "));
+    if !free {
+        return;
+    }
+    for (row, line) in lines.iter().enumerate() {
+        let y = top + u16::try_from(row).unwrap_or(0);
+        let width = inside.width.saturating_sub(4);
+        put(buffer, inside.x + 2, y, width, line, fg(theme::DIM));
+    }
+}
+
+impl App {
+    /// In the demo, carries out what a key asked for and leaves only `q` to
+    /// the loop. Elsewhere, hands the effect on.
+    pub(crate) fn played(&mut self, effect: Option<Effect>) -> Option<Effect> {
+        if self.demo.is_none() {
+            return effect;
+        }
+        let mut next = effect;
+        while let Some(effect) = next.take() {
+            next = match effect {
+                Effect::Quit => return Some(Effect::Quit),
+                Effect::Call(call) => self.answer(call),
+                Effect::View(session) | Effect::See(session) | Effect::Where(session) => {
+                    self.screen_of(&session);
+                    None
+                }
+                Effect::Launch(request) => self.launched(&request),
+                Effect::CheckEnd(session) => {
+                    // Every invented session has a pane found for sure.
+                    let there = Target::Pane {
+                        multiplexer: "tmux",
+                        pid: 0,
+                    };
+                    self.can_end(session, Ok(there));
+                    None
+                }
+                Effect::End(session, _) => self.ended(&session),
+                Effect::Open(open) => {
+                    self.says(
+                        "open",
+                        &[match open {
+                            Open::Diff { .. } => "Here volee opens your diff tool on the worktree.",
+                            Open::Editor(_) => "Here volee opens your editor on the file.",
+                        }],
+                    );
+                    None
+                }
+                // The demo writes nothing: a theme tried here is not kept.
+                Effect::Relay(_) | Effect::Demo | Effect::KeepLook(_) => None,
+            };
+        }
+        self.arm();
+        None
+    }
+
+    fn says(&mut self, title: &str, lines: &[&str]) {
+        self.overlay = Some(Overlay::Told(Report {
+            title: title.to_owned(),
+            lines: lines.iter().map(|&line| line.to_owned()).collect(),
+        }));
+    }
+
+    /// `↵`: an invented screen of the agent, in a window.
+    fn screen_of(&mut self, session: &str) {
+        self.live = None;
+        let Some(agent) = self.agent(session) else {
+            return;
+        };
+        let name = Self::name(agent);
+        let doing = agent.doing.clone().unwrap_or_else(|| "Ready.".to_owned());
+        let task = scene::task_of(session);
+        self.says(
+            &format!("view · {name}"),
+            &[
+                &format!("> {task}"),
+                "",
+                &format!("⏺ {doing}"),
+                "",
+                "In volee this is the agent's own screen, live, and what you type goes to it.",
+            ],
+        );
+    }
+
+    /// Takes the snapshot as changed by `change`, as the daemon would send it.
+    fn changed(&mut self, change: impl FnOnce(&mut Snapshot, i64)) -> Option<Effect> {
+        let mut snapshot = self.snapshot.clone();
+        snapshot.revision += 1;
+        change(&mut snapshot, self.now);
+        self.take(snapshot)
+    }
+
+    fn noted(&mut self, session: &str, kind: &str, message: String) {
+        let repo = self.agent(session).and_then(|a| a.repo.clone());
+        let branch = self.agent(session).and_then(|a| a.branch.clone());
+        let now = self.now;
+        if let Some(demo) = &mut self.demo {
+            let id = demo.journal.iter().map(|l| l.id).max().unwrap_or(0) + 1;
+            demo.journal.insert(
+                0,
+                JournalLine {
+                    id,
+                    at: now,
+                    repo: scene::path(repo.as_deref().unwrap_or("api")),
+                    branch: branch.unwrap_or_default(),
+                    kind: kind.to_owned(),
+                    ok: true,
+                    automatic: false,
+                    message,
+                },
+            );
+        }
+    }
+
+    fn done(&mut self, title: &'static str, message: String) -> Option<Effect> {
+        self.reply(Reply::Acted {
+            title,
+            acted: Acted { ok: true, message },
+        })
+    }
+
+    fn work(&mut self, session: &str) -> Option<&mut WorkView> {
+        self.demo.as_mut()?.works.get_mut(session)
+    }
+
+    /// What the daemon would answer.
+    fn answer(&mut self, call: Call) -> Option<Effect> {
+        match call {
+            Call::Decide(id, decision) => self.decided(&id, decision),
+            // Nothing runs out in the demo.
+            Call::Extend(_) => None,
+            Call::Work(session) => {
+                let work = self.work(&session)?.clone();
+                self.reply(Reply::Work(Box::new(work)))
+            }
+            Call::Review(session) => {
+                let review = scene::review();
+                self.work(&session)?.review = review.clone();
+                self.reply(Reply::Review(session, review))
+            }
+            Call::Merge(session, ..) => self.merged(&session),
+            Call::Fix(session, text) => {
+                let name = self.agent(&session).map(Self::name)?;
+                self.noted(&session, "fix", format!("Asked {name}: {text}"));
+                let moved = self.changed(|snapshot, now| {
+                    if let Some(agent) = find(snapshot, &session) {
+                        agent.finished = false;
+                        agent.state = Some(AgentState::Working);
+                        agent.since = Some(now);
+                        agent.doing = Some("Reading the fix request".to_owned());
+                    }
+                });
+                if let Some(work) = self.work(&session) {
+                    work.mergeable = false;
+                }
+                let done = self.done("fix request", format!("Sent to {name}."));
+                done.or(moved)
+            }
+            Call::Risk(session, level) => {
+                if let Some(risk) = self.work(&session).and_then(|w| w.risk.as_mut()) {
+                    risk.overridden = level.is_some();
+                    risk.level = level.unwrap_or_else(|| risk.computed.clone());
+                }
+                self.done("risk", String::new())
+            }
+            Call::Journal => {
+                let journal = self.demo.as_ref()?.journal.clone();
+                self.reply(Reply::Journal(journal))
+            }
+            Call::Worktrees => {
+                let rows = self.demo.as_ref()?.worktrees.clone();
+                self.reply(Reply::Worktrees(WorktreeList {
+                    rows,
+                    errors: Vec::new(),
+                }))
+            }
+            Call::CloseMission(name, summary) => {
+                let closed = name.clone();
+                self.changed(|snapshot, _| {
+                    for mission in snapshot.missions.iter_mut().filter(|m| m.name == closed) {
+                        mission.closed_on = Some("today".to_owned());
+                        mission.summary = Some(summary.clone());
+                    }
+                    for agent in &mut snapshot.agents {
+                        if agent.mission.as_deref() == Some(closed.as_str()) {
+                            agent.alive = false;
+                            agent.kept = false;
+                        }
+                    }
+                });
+                self.done("close", format!("Mission {name} is closed."))
+            }
+            Call::Tidy(_, path) => {
+                if let Some(demo) = &mut self.demo {
+                    demo.worktrees.retain(|row| row.path != path);
+                }
+                self.done(
+                    "tidy",
+                    "Removed the worktree; its branch is kept.".to_owned(),
+                )
+            }
+        }
+    }
+
+    fn decided(&mut self, id: &str, decision: Decision) -> Option<Effect> {
+        let card = self.snapshot.decisions.iter().find(|d| d.id == id)?.clone();
+        let session = card.session_id.clone();
+        let asked = card.summary.clone();
+        let (kind, said, doing) = match decision {
+            Decision::Allow { suggestion: None } => ("allow", "Allowed", Some(asked.clone())),
+            Decision::Allow {
+                suggestion: Some(_),
+            } => ("allow", "Always allowed", Some(asked.clone())),
+            Decision::Answer { answers } => {
+                let answer = answers.into_values().collect::<Vec<_>>().join(", ");
+                (
+                    "answer",
+                    "Answered",
+                    Some(format!("Goes on with: {answer}")),
+                )
+            }
+            Decision::Deny { .. } => ("deny", "Denied", Some("Looking for another way".to_owned())),
+            Decision::Terminal => ("terminal", "Left to the terminal", None),
+        };
+        self.noted(&session, kind, format!("{said}: {asked}"));
+        self.changed(|snapshot, now| {
+            snapshot.decisions.retain(|d| d.id != id);
+            if let Some(agent) = find(snapshot, &session) {
+                agent.since = Some(now);
+                agent.state = Some(match &doing {
+                    Some(_) => AgentState::Working,
+                    None => AgentState::NeedsInput {
+                        request: InputRequest::Permission {
+                            tool: Some(card.tool_name.clone()),
+                        },
+                    },
+                });
+                agent.doing = doing;
+            }
+        })
+    }
+
+    fn merged(&mut self, session: &str) -> Option<Effect> {
+        let name = self.agent(session).map(Self::name)?;
+        self.noted(session, "merge", format!("Merged {name} into main."));
+        if let Some(work) = self.work(session) {
+            work.mergeable = false;
+        }
+        let moved = self.changed(|snapshot, _| {
+            if let Some(agent) = find(snapshot, session) {
+                agent.finished = false;
+                agent.merged_commit = Some(scene::TIP.to_owned());
+                if let Some(changes) = &mut agent.changes {
+                    changes.ahead = 0;
+                    changes.merged = true;
+                }
+            }
+        });
+        if let Some(demo) = &mut self.demo {
+            for row in demo
+                .worktrees
+                .iter_mut()
+                .filter(|r| r.branch.as_deref() == Some(session))
+            {
+                row.ahead = 0;
+                row.delivered = Some("merged into main".to_owned());
+            }
+        }
+        let done = self.done("merge", format!("Merged {name} into main."));
+        done.or(moved)
+    }
+
+    /// `X`, confirmed: the agent ends, its worktree and branch stay.
+    fn ended(&mut self, session: &str) -> Option<Effect> {
+        let name = self.agent(session).map(Self::name)?;
+        self.act.busy = None;
+        self.noted(session, "end", format!("Ended {name}."));
+        let moved = self.changed(|snapshot, now| {
+            snapshot.decisions.retain(|d| d.session_id != session);
+            if let Some(agent) = find(snapshot, session) {
+                agent.alive = false;
+                agent.kept = false;
+                agent.state = Some(AgentState::Stopped);
+                agent.since = Some(now);
+            }
+        });
+        self.says(
+            "end",
+            &[&format!(
+                "Ended {name} in the demo: its worktree and branch stay."
+            )],
+        );
+        moved
+    }
+
+    /// `+`: the new agent appears, at work. Nothing is started.
+    fn launched(&mut self, request: &Request) -> Option<Effect> {
+        if self.agent(&request.name).is_some() {
+            self.says(
+                &format!("new {}", request.kind.word()),
+                &["That name is taken: choose another one."],
+            );
+            return None;
+        }
+        let repo = request.repos.first().map(|r| r.name.clone())?;
+        let place = match request.kind {
+            Kind::Worker => Place::Worker,
+            Kind::Mission => Place::Mission,
+            Kind::Lead => Place::Lead,
+        };
+        // Under what the dialog says, else under the mission it names.
+        let parent = request.parent.clone().or_else(|| {
+            self.snapshot
+                .agents
+                .iter()
+                .find(|a| a.place == Place::Mission && a.mission == request.mission)
+                .filter(|_| request.mission.is_some())
+                .map(|a| a.session_id.clone())
+        });
+        let name = request.name.clone();
+        let mission = match request.kind {
+            Kind::Mission => Some(name.clone()),
+            _ => request.mission.clone(),
+        };
+        let objective = (request.kind == Kind::Mission).then(|| request.task.clone());
+        let moved = self.changed(|snapshot, now| {
+            if request.kind == Kind::Mission {
+                snapshot.missions.push(MissionCard {
+                    name: name.clone(),
+                    objective: objective.clone(),
+                    ..MissionCard::default()
+                });
+            }
+            snapshot.agents.push(UiAgent {
+                session_id: name.clone(),
+                name: Some(name.clone()),
+                place,
+                parent,
+                mission,
+                objective,
+                state: Some(AgentState::Working),
+                since: Some(now),
+                alive: true,
+                cwd: scene::path(&repo).into(),
+                repo: Some(repo.clone()),
+                branch: Some(if request.kind == Kind::Worker {
+                    name.clone()
+                } else {
+                    "main".to_owned()
+                }),
+                base: Some("main".to_owned()),
+                context_percent: Some(3),
+                doing: Some("Reading the repository".to_owned()),
+                ..UiAgent::default()
+            });
+        });
+        self.noted(
+            &request.name,
+            "launch",
+            format!("Started {}.", request.name),
+        );
+        self.selected = Some(request.name.clone());
+        self.says(
+            &format!("new {}", request.kind.word()),
+            &[
+                &format!("{} is at work in the demo.", request.name),
+                "Nothing was started on this machine.",
+            ],
+        );
+        moved
+    }
+}
+
+fn find<'a>(snapshot: &'a mut Snapshot, session: &str) -> Option<&'a mut UiAgent> {
+    snapshot.agents.iter_mut().find(|a| a.session_id == session)
+}

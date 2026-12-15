@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/demo/tests.rs
+expression: "screen(&mut demo, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                        demo
+ DEMO · invented agents · no daemon, no Claude, no quota · q leaves
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead · Opus 5.5 ────────────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 2              │
+│   ◆ lead                   ◉ │ ┃                                    │ ● working · 24 min                       │                                     ┃│ refunds-api    permission   2 min  │
+│                              │ ┃                                    │ missions 1  workers 3                    │                                     ┃│   Bash: make migrate               │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▱▱▱▱▱▱▱▱ 31%                     │                                     ┃│ search-spike   question     4 min  │
+│   ◆ refunds                ◉ │ ┃                                    │ api                                      │                                     ┃│   Which search index should I try… │
+│                              │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
+│ ▾ ON THEIR OWN ───────────── │ ┃                                                          ┊                                                          ┃│ ✓ TO READ · 1                      │
+│   ○ notes                  ○ │ ┃                                             •┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                               ┃│ docs-fix       finished     9 min  │
+│   ◉ search-spike           ◉ │ ┃                                             ┊                                       ┊                               ┃│   +15 −12 ↑1                       │
+│                              │ ┃                             ╭─ refunds · Sonnet 5.5 ───────╮            ╭─ docs-fix ────────────╮                   ┃│                                    │
+│                              │ ┃                             │ ● working · 17 min           │            │ ✓ finished · 9 min    │                   ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                             │ api, web                     │            │ docs-fix              │                   ┃│                                    │
+╭─ worker · refunds-api ───────╮ ┃                             │ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%         │            │ Haiku 4.5             │                   ┃│                                    │
+│ repo     api                 │ ┃                             ╰──────────────────────────────╯            │ ctx ▰▱▱▱▱▱▱▱ 9%       │                   ┃│                                    │
+│ branch   refunds-api         │ ┃                                             ┊                           │ +15 −12 ↑1            │                   ┃│                                    │
+│ model    Sonnet 5.5          │ ┃                               •┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈•              │                       │                   ┃│                                    │
+│ ctx      48%                 │ ┃                               ┊                          ┊              │                       │                   ┃│                                    │
+│ state    ◉ permission 2 min  │ ┃                   ┏━ refunds-api ━━━━━━━━━┓  ╭─ refunds-web ─────────╮  ╰───────────────────────╯                   ┃│                                    │
+│ mission  refunds             │ ┃                   ┃ ◉ permission · 2 min  ┃  │ ● working · 6 min     │                                              ┃│                                    │
+│ changes  +184 −12 ↑2         │ ┃                   ┃ refunds-api           ┃  │ refunds-web           │                                              ┃│                                    │
+│ where    a terminal          │ ┃                   ┃ Sonnet 5.5            ┃  │ Sonnet 5.5            │                                              ┃│                                    │
+│                              │ ┃                   ┃ ctx ▰▰▰▰▱▱▱▱ 48%      ┃  │ ctx ▰▰▱▱▱▱▱▱ 27%      │                                              ┃│                                    │
+│ ◇ how orders are paid        │ ┃                   ┃ +184 −12 ↑2           ┃  │ +71 −5 ↑1             │                                              ┃│                                    │
+│                              │ ┃                   ┃ Bash: make migrate    ┃  │ Edit: src/orders/Ref… │                                              ┃│                                    │
+│                              │ ┃                   ┃                       ┃  │                       │                                              ┃│                                    │
+│                              │ ┃                   ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                              ┃│                                    │
+│                              │ ┃                     ╰─◇ how order… ● 3 min                                                                          ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃  A worker under a mission is launched by its coordinator.                                                           ┃│                                    │
+│                              │ ┃  docs-fix is finished: select it and press o to read it.                                                            ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
+╭─ ▸ worker · refunds-api · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── DEMO only ─╮
+│ Bash  make migrate                                                                                                                                                                         │
+│       Apply the refunds table to the local database                                                                                                                                        │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                                                                              │
+│                                                                                                                                                                                            │
+│ api · refunds-api · worker of refunds                                                                                                                                                      │
+│ ↵ View    o Open its card    / Filter    x Close mission                                                                                                                                   │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  DEMO   refunds-api                                                                                                                                     y allow   n deny   ? help   q leave

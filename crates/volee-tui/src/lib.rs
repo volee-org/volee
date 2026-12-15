@@ -7,6 +7,7 @@
 //! - [`theme`]: the colors, chosen with `T`.
 //! - [`see`]: finding an agent's terminal and saying where it is.
 //! - `live`: the live view of an agent inside volee.
+//! - `teach` and `demo`: what a new user is shown, and an invented machine.
 //! - [`launch`]: starting a worker, a mission or a lead, proposing a command.
 //! - [`run()`]: the terminal, the daemon connection and the loop.
 //!
@@ -18,6 +19,7 @@
 #[allow(clippy::option_option, clippy::single_match_else)]
 pub mod act;
 pub mod app;
+mod demo;
 pub mod draw;
 mod end;
 
@@ -29,6 +31,7 @@ mod motion;
 mod picker;
 mod run;
 pub mod see;
+mod teach;
 pub mod theme;
 mod tree;
 
@@ -37,4 +40,4 @@ mod fixture;
 #[cfg(test)]
 mod screen_tests;
 
-pub use run::{Options, RunError, run};
+pub use run::{Options, RunError, demo, run};

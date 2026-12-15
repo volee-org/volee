@@ -220,6 +220,8 @@ pub struct Report {
 pub enum Effect {
     /// Leave.
     Quit,
+    /// Open the demo over the interface.
+    Demo,
     /// Go to this session's terminal.
     See(String),
     /// Show this session's pane inside volee.
@@ -283,6 +285,10 @@ pub struct App {
     pub(crate) note: Option<String>,
     /// The multiplexer volee runs in, for the top bar.
     pub inside: Option<&'static str>,
+    /// The invented machine of the demo, when this interface is one.
+    pub(crate) demo: Option<Box<crate::demo::Demo>>,
+    /// Whether the opening view was chosen, by volee or by a view key.
+    opened: bool,
     /// How this program is called, for the commands it suggests.
     pub command: String,
     /// The time, in milliseconds since the Unix epoch.
@@ -365,6 +371,15 @@ impl App {
                         .first()
                         .map(|d| d.session_id.clone())
                 });
+        }
+        // Opens once: on All until a lead or a mission exists.
+        if !self.opened && !self.urgent().is_empty() {
+            self.opened = true;
+            self.view = if self.newcomer() {
+                View::All
+            } else {
+                View::Tree
+            };
         }
         self.observe();
         self.settle();
@@ -816,7 +831,7 @@ impl App {
         self.note = None;
         let effect = self.press(key);
         self.arm();
-        effect
+        self.played(effect)
     }
 
     // One key per line, read from top to bottom.
@@ -886,6 +901,9 @@ impl App {
             KeyCode::Char('q') => return Some(Effect::Quit),
             KeyCode::Char('?') => self.overlay = Some(Overlay::Help),
             KeyCode::Char('T') => self.choose_theme(),
+            KeyCode::Char('D') if self.demo.is_none() && self.snapshot.agents.is_empty() => {
+                return Some(Effect::Demo);
+            }
             KeyCode::Char('+') => {
                 if matches!(self.connection, Connection::Online) {
                     self.overlay = Some(Overlay::New(Box::new(self.new_form())));
@@ -898,6 +916,7 @@ impl App {
             }
             KeyCode::Char(c @ '1'..='5') => {
                 self.view = View::ALL[usize::from(c as u8 - b'1')];
+                self.opened = true;
                 if self.zone == Zone::Column || matches!(c, '3'..='5') {
                     self.zone = Zone::View;
                 }

@@ -33,6 +33,9 @@ enum Command {
     /// Show, create or check the configuration file.
     #[command(subcommand)]
     Config(ConfigCommand),
+    /// Try the interface on an invented machine: the same screens and keys,
+    /// with no daemon, no Claude Code and no quota. Nothing is written.
+    Demo,
     /// Look at this machine to set volee up, read only.
     Setup {
         /// Print what was found: Claude Code, the multiplexer, the open
@@ -531,6 +534,7 @@ fn main() -> ExitCode {
             } => cmd::config::init(&repos, !no_auto_review),
             ConfigCommand::Check => cmd::config::check(),
         }),
+        Command::Demo => cmd::tui::demo(),
         Command::Setup { json, .. } => report(cmd::setup::detect(json)),
         Command::Repos(command) => report(match command {
             ReposCommand::Ls => cmd::repos::list(),
@@ -618,6 +622,7 @@ fn async_main(command: Command) -> ExitCode {
                 result => result.map_err(Into::into),
             },
             Command::Hook { .. }
+            | Command::Demo
             | Command::Config(_)
             | Command::Setup { .. }
             | Command::Repos(_)

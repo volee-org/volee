@@ -258,33 +258,16 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     write(buffer, inside, &lines);
 }
 
+/// Before the first listing, or when it failed.
 pub(super) fn first_run(app: &App, buffer: &mut Buffer, body: Rect) {
-    let listing = app.snapshot.error.is_none() && app.snapshot.updated_at.is_none();
-    let (title, lines) = if listing {
-        (
-            "starting",
-            vec!["The daemon is reading Claude Code's sessions…".to_owned()],
-        )
-    } else {
-        (
-            "no agent yet",
-            vec![
-                "The daemon runs. No Claude Code session is open on this machine.".to_owned(),
-                String::new(),
-                "To get requests here, a repository needs volee's hooks:".to_owned(),
-                format!("  {} doctor --project <repository>", app.command),
-                String::new(),
-                "Without hooks, agents are listed but their permissions, questions".to_owned(),
-                "and subagents stay in their terminal.".to_owned(),
-                String::new(),
-                "? keys    q quit".to_owned(),
-            ],
-        )
+    let (title, line) = match &app.snapshot.error {
+        None => ("starting", "The daemon is reading Claude Code's sessions…"),
+        Some(error) => ("no agent yet", error.as_str()),
     };
-    let lines: Vec<_> = std::iter::once(String::new())
-        .chain(lines)
-        .map(|line| (line, fg(theme::TEXT)))
-        .collect();
+    let mut lines = vec![(String::new(), fg(theme::TEXT))];
+    lines.extend(wrap(line, 74).into_iter().map(|l| (l, fg(theme::TEXT))));
+    lines.push((String::new(), fg(theme::TEXT)));
+    lines.push(("? keys    q quit".to_owned(), fg(theme::DIM)));
     let height = u16::try_from(lines.len() + 3).unwrap_or(u16::MAX);
     let inside = window(buffer, body, 80, height, title);
     write(buffer, inside, &lines);

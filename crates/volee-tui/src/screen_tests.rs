@@ -87,23 +87,106 @@ fn the_windows() {
     insta::assert_snapshot!("rail_80x24", screen(&mut app, 80, 24));
 }
 
-#[test]
-fn first_run_and_offline() {
-    let mut app = App::new("volee2");
-    app.now = NOW;
-    app.take(Snapshot {
+/// A machine where nobody launched a lead or a mission.
+fn newcomer_snapshot() -> Snapshot {
+    let mut snapshot = snapshot();
+    snapshot
+        .agents
+        .retain(|a| ["web-checkout", "try-ratatui", "api-orders"].contains(&a.session_id.as_str()));
+    for agent in &mut snapshot.agents {
+        agent.place = volee_proto::ui::Place::Own;
+        agent.parent = None;
+        agent.mission = None;
+    }
+    snapshot
+}
+
+fn nothing() -> Snapshot {
+    Snapshot {
         revision: 1,
         updated_at: Some(NOW),
         ..Snapshot::default()
-    });
-    insta::assert_snapshot!("first_run_100x30", screen(&mut app, 100, 30));
+    }
+}
 
-    let mut app = self::app();
+#[test]
+fn the_empty_tree_teaches() {
+    for (width, height) in SIZES {
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(nothing());
+        insta::assert_snapshot!(
+            format!("empty_tree_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
+}
+
+#[test]
+fn a_new_user_opens_on_all_with_three_lines() {
+    for (width, height) in SIZES {
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(newcomer_snapshot());
+        assert_eq!(app.view, View::All);
+        insta::assert_snapshot!(
+            format!("first_sessions_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
+}
+
+#[test]
+fn the_view_opens_once_and_then_stays() {
+    // From the empty tree, the first session opens All.
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(nothing());
+    assert_eq!(app.view, View::Tree);
+    app.take(newcomer_snapshot());
+    assert_eq!(app.view, View::All);
+    // A lead appears: the lines go, the view does not move by itself.
+    app.take(snapshot());
+    assert_eq!(app.view, View::All);
+    assert!(!screen(&mut app, 100, 30).contains("started as usual"));
+
+    // With a lead or a mission, it opens on the Tree.
+    assert_eq!(self::app().view, View::Tree);
+    let mut closed = newcomer_snapshot();
+    closed.missions = vec![MissionCard {
+        name: "old".to_owned(),
+        closed_on: Some("2026-12-01".to_owned()),
+        ..MissionCard::default()
+    }];
+    let mut app = App::new("volee");
+    app.take(closed);
+    assert_eq!(app.view, View::Tree);
+
+    // A view the person chose first is kept.
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(nothing());
+    press(&mut app, &[KeyCode::Char('1')]);
+    app.take(newcomer_snapshot());
+    assert_eq!(app.view, View::Tree);
+}
+
+#[test]
+fn the_demo_is_offered_on_the_empty_tree_only() {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(nothing());
+    assert_eq!(press(&mut app, &[KeyCode::Char('D')]), Some(Effect::Demo));
+    assert_eq!(press(&mut self::app(), &[KeyCode::Char('D')]), None);
+}
+
+#[test]
+fn offline() {
+    let mut app = app();
     app.lost();
     app.now = NOW + 120_000;
     insta::assert_snapshot!("offline_100x30", screen(&mut app, 100, 30));
 }
-
 #[test]
 fn it_opens_on_what_is_most_urgent_and_the_selection_never_moves_by_itself() {
     let mut app = app();

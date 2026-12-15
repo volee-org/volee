@@ -105,8 +105,27 @@ fn now() -> i64 {
 }
 
 /// Runs the interface until the person quits.
-#[allow(clippy::too_many_lines)] // One loop, read from top to bottom.
 pub fn run(options: &Options) -> Result<(), RunError> {
+    interface(options, false)
+}
+
+/// Runs the demo: the interface on an invented machine, with no daemon.
+/// The theme is the person's own, read from `settings` and `theme` as in
+/// [`Options`]; nothing is written.
+pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(), RunError> {
+    let nothing = Options {
+        socket: PathBuf::new(),
+        command: command.to_owned(),
+        launching: Setup::default(),
+        settings,
+        theme,
+    };
+    interface(&nothing, true)
+}
+
+/// The loop, on the daemon of `options`; `alone`, on the demo and no daemon.
+#[allow(clippy::too_many_lines)] // One loop, read from top to bottom.
+fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let (sender, receiver) = mpsc::channel();
     let env = volee_mux::process_env();
     let home = PathBuf::from(env.get("HOME").cloned().unwrap_or_default());
@@ -128,13 +147,19 @@ pub fn run(options: &Options) -> Result<(), RunError> {
         terminal_is,
     );
     app.note = app.look.refused();
+    // Shown over the interface while it is there.
+    let mut demo = alone.then(|| over(&app));
 
     // Connected before the terminal is taken, so that the first frame drawn
     // is nearly always the full one.
-    let socket = options.socket.clone();
-    let feed = sender.clone();
-    thread::spawn(move || follow(&socket, &feed));
-    let first = receiver.recv_timeout(Duration::from_millis(300)).ok();
+    let first = if alone {
+        None
+    } else {
+        let socket = options.socket.clone();
+        let feed = sender.clone();
+        thread::spawn(move || follow(&socket, &feed));
+        receiver.recv_timeout(Duration::from_millis(300)).ok()
+    };
 
     let mut terminal = ratatui::try_init()?;
     let mouse = capture();
@@ -149,8 +174,10 @@ pub fn run(options: &Options) -> Result<(), RunError> {
             }
         }
     });
-    call(&Call::Journal, &options.socket, &sender);
-    fetch_settings(&options.socket, &sender);
+    if !alone {
+        call(&Call::Journal, &options.socket, &sender);
+        fetch_settings(&options.socket, &sender);
+    }
 
     // The view that is open, numbered so that a closed one is not heard.
     let mut view: Option<volee_live::Handle> = None;
@@ -172,12 +199,17 @@ pub fn run(options: &Options) -> Result<(), RunError> {
     let result = 'interface: loop {
         app.now = now();
         for message in pending.into_iter().chain(receiver.try_iter()) {
-            app.now = now();
+            let app_now = now();
+            app.now = app_now;
             let typed = matches!(message, Message::Input(_));
+            // What is typed goes to the demo while it is open.
+            if let Some(demo) = demo.as_deref_mut() {
+                demo.now = app_now;
+            }
             let effect = match message {
-                Message::Input(Event::Key(key)) => app.key(key),
-                Message::Input(Event::Paste(text)) => app.paste(&text),
-                Message::Input(Event::Mouse(mouse)) => app.mouse(mouse),
+                Message::Input(Event::Key(key)) => front(&mut demo, &mut app).key(key),
+                Message::Input(Event::Paste(text)) => front(&mut demo, &mut app).paste(&text),
+                Message::Input(Event::Mouse(mouse)) => front(&mut demo, &mut app).mouse(mouse),
                 Message::Input(Event::Resize(..)) => {
                     on_screen = None;
                     None
@@ -229,7 +261,15 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                 }
             };
             match effect {
+                // In the demo, `q` leaves it and not volee.
+                Some(Effect::Quit) if demo.is_some() && !alone => {
+                    demo = None;
+                    on_screen = None;
+                }
                 Some(Effect::Quit) => break 'interface Ok(()),
+                Some(Effect::Demo) => {
+                    demo = Some(over(&app));
+                }
                 Some(Effect::See(session)) => {
                     go(&app, session, &options.socket, &home, &sender);
                 }
@@ -336,12 +376,15 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                 call(&asked, &options.socket, &sender);
             }
         }
-        app.sample();
+        let shown = front(&mut demo, &mut app);
+        shown.now = now();
+        shown.sample();
         let size = match terminal.size() {
             Ok(size) => size,
             Err(error) => break Err(error.into()),
         };
         if let Some(locator) = &locator
+            && !alone
             && app.live.is_none()
             && looked_at != app.selected
         {
@@ -351,8 +394,9 @@ pub fn run(options: &Options) -> Result<(), RunError> {
             }
         }
         let mut next = Buffer::empty(Rect::new(0, 0, size.width, size.height));
-        draw::draw(&mut app, &mut next);
-        let at = app.live.as_ref().and_then(|view| view.cursor);
+        let shown = front(&mut demo, &mut app);
+        draw::draw(shown, &mut next);
+        let at = shown.live.as_ref().and_then(|view| view.cursor);
         // Nothing is written while nothing changes.
         if on_screen.as_ref() != Some(&next) || cursor != at {
             if let Err(error) = terminal.draw(|frame| {
@@ -372,13 +416,13 @@ pub fn run(options: &Options) -> Result<(), RunError> {
             on_screen = Some(next);
             cursor = at;
         }
-        let wait = if app.reviewing() {
+        let wait = if shown.reviewing() {
             Duration::from_secs(2)
         } else {
-            app.pace_ms().map_or(TICK, Duration::from_millis)
+            shown.pace_ms().map_or(TICK, Duration::from_millis)
         };
         // A frame clock only while something on screen moves.
-        let wait = app
+        let wait = shown
             .frame()
             .map_or(wait, |ms| wait.min(Duration::from_millis(ms)));
         pending = match receiver.recv_timeout(wait) {
@@ -396,6 +440,18 @@ pub fn run(options: &Options) -> Result<(), RunError> {
     }
     ratatui::restore();
     result
+}
+
+/// A demo to show over `app`, in its theme.
+fn over(app: &App) -> Box<App> {
+    let mut demo = crate::demo::app(&app.command, now());
+    demo.look = app.look.clone();
+    Box::new(demo)
+}
+
+/// The interface on screen: the demo while it is open.
+fn front<'a>(demo: &'a mut Option<Box<App>>, app: &'a mut App) -> &'a mut App {
+    demo.as_deref_mut().unwrap_or(app)
 }
 
 fn told(app: &mut App, title: &str, line: &str) {

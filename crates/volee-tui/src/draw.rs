@@ -10,7 +10,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{Place, UiAgent};
+use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use crate::act;
 use crate::app::{App, CLOSED, Connection, Section, Status, View, Zone};
@@ -70,7 +70,14 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
     let kept = !app.closed_missions().is_empty();
     if app.snapshot.agents.is_empty() && !asked && !kept && app.connection != Connection::Connecting
     {
-        windows::first_run(app, buffer, body);
+        // Nothing under a window: two frames one inside the other are noise.
+        if app.snapshot.error.is_none() && app.snapshot.updated_at.is_some() {
+            if app.overlay.is_none() {
+                crate::teach::empty_tree(app, buffer, body);
+            }
+        } else {
+            windows::first_run(app, buffer, body);
+        }
     } else if app.connection == Connection::Connecting {
         put(
             buffer,
@@ -241,11 +248,12 @@ fn top(app: &App, buffer: &mut Buffer, area: Rect) {
         x = put(buffer, x, area.y, width.saturating_sub(x), &label, style) + 1;
     }
     let mut right = match &app.connection {
+        Connection::Online if app.demo.is_some() => vec!["demo".to_owned()],
         Connection::Online => vec!["daemon ok".to_owned()],
         Connection::Connecting => vec!["connecting".to_owned()],
         Connection::Offline(_) => vec!["daemon unreachable".to_owned()],
     };
-    if width < NARROW + 10 {
+    if width < NARROW + 10 && app.demo.is_none() {
         right.clear();
     }
     right.extend(app.inside.map(str::to_owned));
@@ -263,6 +271,13 @@ fn top(app: &App, buffer: &mut Buffer, area: Rect) {
 }
 
 fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
+    if !banner(app, buffer, area) {
+        counts(app, buffer, area);
+    }
+}
+
+/// What takes the place of the counts; `false` when nothing does.
+fn banner(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
     match &app.connection {
         Connection::Offline(since) => {
             let text = format!(
@@ -277,10 +292,21 @@ fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
                 &text,
                 bold(theme::RED),
             );
-            return;
+            return true;
         }
-        Connection::Connecting => return,
+        Connection::Connecting => return true,
         Connection::Online => {}
+    }
+    if app.demo.is_some() {
+        put(
+            buffer,
+            area.x + 1,
+            area.y,
+            area.width - 1,
+            "DEMO · invented agents · no daemon, no Claude, no quota · q leaves",
+            bold(theme::YELLOW),
+        );
+        return true;
     }
     if let Some(error) = &app.snapshot.error {
         put(
@@ -291,8 +317,12 @@ fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
             error,
             fg(theme::PEACH),
         );
-        return;
+        return true;
     }
+    false
+}
+
+fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
     let agents: Vec<&UiAgent> = app.snapshot.agents.iter().filter(|a| a.alive).collect();
     let waiting = agents
         .iter()
@@ -319,6 +349,17 @@ fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
             bold(app.pulse(theme::RED.into(), 1_400)),
         )
     };
+    if app.snapshot.agents.is_empty() {
+        put(
+            buffer,
+            x,
+            area.y,
+            area.right().saturating_sub(x),
+            " · no session open",
+            fg(theme::GREEN),
+        );
+        return;
+    }
     let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
     let subagents = agents
         .iter()
@@ -797,7 +838,19 @@ fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
         x = x.saturating_add(*w);
     }
     let agents = app.urgent();
-    let visible = usize::from(inside.height - 2);
+    let taught = if app.newcomer() && !agents.is_empty() {
+        crate::teach::first_sessions(usize::from(inside.width.saturating_sub(4).min(90)))
+    } else {
+        Vec::new()
+    };
+    // The list keeps three rows at least; the lines take what is left.
+    let under = u16::try_from(taught.len() + 1).unwrap_or(0);
+    let under = if inside.height >= under + 5 && !taught.is_empty() {
+        under
+    } else {
+        0
+    };
+    let visible = usize::from(inside.height - 2 - under);
     let at = agents
         .iter()
         .position(|a| Some(&a.session_id) == app.selected.as_ref())
@@ -863,6 +916,15 @@ fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
         ));
     }
     app.hits.extend(hits);
+    if under > 0 {
+        let rows = u16::try_from(app.urgent().len().min(visible)).unwrap_or(0);
+        let top = inside.y + 3 + rows;
+        for (row, line) in taught.iter().enumerate() {
+            let y = top + u16::try_from(row).unwrap_or(0);
+            let width = inside.width.saturating_sub(2);
+            put(buffer, inside.x + 2, y, width, line, fg(theme::DIM));
+        }
+    }
 }
 
 /// The repository, or the directory of a session outside any.
@@ -887,6 +949,14 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
 
 fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     let acting = act::draw::status(app).filter(|_| app.overlay.is_none());
+    // A new user's line carries four keys at most.
+    let newcomer = app.newcomer()
+        && !app.snapshot.agents.is_empty()
+        && app.overlay.is_none()
+        && !app.filtering
+        && app.filter.is_empty()
+        && acting.is_none();
+    let asked = app.selected.as_deref().and_then(|id| app.decision(id));
     let (mode, mode_color) = match (&app.connection, &app.overlay) {
         (Connection::Offline(_), _) => ("OFFLINE".to_owned(), theme::RED.into()),
         (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW.into()),
@@ -894,7 +964,11 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         (_, Some(crate::app::Overlay::Themes(_))) => ("THEME".to_owned(), theme::YELLOW.into()),
         _ if app.filtering => ("FILTER".to_owned(), theme::YELLOW.into()),
         _ => acting.map_or_else(
-            || (app.view.name().to_uppercase(), theme::LAVENDER.into()),
+            || match asked {
+                _ if app.demo.is_some() => ("DEMO".to_owned(), theme::YELLOW.into()),
+                Some(_) if newcomer => ("DECIDE".to_owned(), theme::RED.into()),
+                _ => (app.view.name().to_uppercase(), theme::LAVENDER.into()),
+            },
             |(mode, color, _)| (mode.to_owned(), color),
         ),
     };
@@ -929,6 +1003,20 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         keys.push("esc close".to_owned());
     } else if app.filtering {
         keys.push("↵ keep   esc clear".to_owned());
+    } else if let Some(held) = asked
+        && (newcomer || app.demo.is_some())
+    {
+        // Four keys: the demo's `q` takes the place of `↵`.
+        let line: &[&str] = match held.kind {
+            DecisionKind::Permission if app.demo.is_some() => {
+                &["y allow", "n deny", "? help", "q quit"]
+            }
+            DecisionKind::Permission => &["y allow", "n deny", "↵ view", "? help"],
+            DecisionKind::Question => &["o answer", "↵ view", "? help", "q quit"],
+        };
+        keys.extend(line.iter().map(|&key| key.to_owned()));
+    } else if newcomer {
+        keys.extend(["↵ view", "+ new", "? help", "q quit"].map(str::to_owned));
     } else {
         let hidden = app.hidden();
         if hidden > 0 {
@@ -949,7 +1037,10 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         keys.push("? help".to_owned());
         keys.push("q quit".to_owned());
     }
-    let keys = keys.join("   ");
+    let mut keys = keys.join("   ");
+    if app.demo.is_some() {
+        keys = keys.replace("q quit", "q leave");
+    }
     let width = u16::try_from(keys.width()).unwrap_or(0);
     let at = area.right().saturating_sub(width + 2).max(x);
     put(

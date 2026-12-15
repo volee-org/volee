@@ -35,6 +35,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     } else {
         cards(app, buffer, inside);
     }
+    crate::demo::notes(app, buffer, inside);
     let hidden = app.hidden();
     if hidden > 0 {
         let text = format!(" {hidden} hidden · . show ");

@@ -651,7 +651,8 @@ impl App {
             return None;
         }
         self.typed()?.push_str(&clean);
-        self.keep_waiting()
+        let effect = self.keep_waiting();
+        self.played(effect)
     }
 
     /// The row of a list view under the cursor.
