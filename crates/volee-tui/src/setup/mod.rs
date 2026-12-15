@@ -24,6 +24,9 @@ use crate::theme::settings::Settings;
 pub use host::SetupHost;
 pub(crate) use theme::ThemeStep;
 
+/// A line the person changed: what it is about, and its tick.
+type Chosen = Vec<((Item, Option<PathBuf>), bool)>;
+
 /// Where the setup is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
@@ -192,6 +195,8 @@ pub struct Wizard {
     pub(crate) found: Option<Box<Detection>>,
     /// Repositories whose path the person typed.
     pub(crate) typed: Vec<PathBuf>,
+    /// The person's changes, taken before a typed path joined the proposal.
+    kept: Option<Chosen>,
     /// The line the arrows are on, of the proposal or of the repositories.
     pub(crate) cursor: usize,
     pub(crate) items: Vec<(Item, bool)>,
@@ -213,6 +218,7 @@ impl Wizard {
             step: Step::Looking,
             found: None,
             typed: Vec::new(),
+            kept: None,
             cursor: 0,
             items: Vec::new(),
             prompt: None,
@@ -244,7 +250,8 @@ impl Wizard {
         match reply {
             Reply::Found(found) => {
                 let configured = found.configuration.exists;
-                let chosen = self.chosen();
+                // Taken before the path typed, if any, changed the proposal.
+                let chosen = self.kept.take().unwrap_or_else(|| self.chosen());
                 self.found = Some(found);
                 match self.step {
                     Step::Looking => {
@@ -297,7 +304,7 @@ impl Wizard {
     }
 
     /// The lines the person changed; the others follow what is found.
-    fn chosen(&self) -> Vec<((Item, Option<PathBuf>), bool)> {
+    fn chosen(&self) -> Chosen {
         let proposed = self.propose();
         self.items
             .iter()
@@ -688,6 +695,9 @@ impl Wizard {
         if self.step == Step::Repositories {
             return self.ask(Ask::Add(path));
         }
+        // What the person changed so far, judged against the proposal they
+        // saw: the typed path ticks its line, which is not a change of theirs.
+        self.kept = Some(self.chosen());
         self.typed.push(path);
         let typed = self.typed.clone();
         self.ask(Ask::Detect(typed))

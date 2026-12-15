@@ -746,3 +746,20 @@ fn a_new_look_keeps_the_changes_and_follows_the_rest() {
         .collect();
     assert_eq!(listed, ["docs", "web"]);
 }
+
+#[test]
+fn a_neighbour_that_is_then_typed_is_ticked_in_the_proposal() {
+    let (mut app, host) = opened(false);
+    // docs is only beside api: found, not ticked.
+    press(&mut app, &[KeyCode::Char('+')]);
+    for c in "~/code/docs".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Proposal));
+    let shown = screen(&mut app, 100, 30);
+    let docs = shown.lines().find(|l| l.contains("docs")).unwrap_or("");
+    assert!(docs.contains("[x]"), "{shown}");
+}
