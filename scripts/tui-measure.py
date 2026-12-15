@@ -152,7 +152,6 @@ def directories(root):
         "VOLEE_CONFIG_DIR": f"{root}/config",
         "VOLEE_STATE_DIR": f"{root}/state",
         "VOLEE_SOCKET": f"{root}/v.sock",
-        "VOLEE_LAB_REGISTRY": "",
     }
     for name in ("config", "state"):
         os.makedirs(f"{root}/{name}")

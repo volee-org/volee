@@ -100,9 +100,10 @@ Closed missions fold into a `closed (N)` line under **MISSIONS** in the rail:
 `↵` on it, or `.`, lists them with their day and line. From a shell,
 [`volee mission ls`](cli.md#what-volee-sees) says the same.
 
-For what volee did not launch, the lead and mission links are read from the registry of
-rex-cockpit (`~/.local/state/rex-cockpit/agents.json`, read only;
-`VOLEE_LAB_REGISTRY` names another file, or none when empty). The model and the
+For what volee did not launch, the lead and mission links can be read from an
+external agent registry: a JSON file another tool writes about the leads and
+missions it launched. It is read only, and only when `VOLEE_LAB_REGISTRY` names
+it when the daemon starts; there is none by default. The model and the
 context are estimates read from the session's transcript. Sessions started
 before volee's hooks were written again (`volee doctor`) do not say which pane
 they are in: volee then finds them by process, or guesses from their directory,

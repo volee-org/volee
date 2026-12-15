@@ -29,7 +29,7 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         claude,
         settings: Some(doctor::launch_settings(paths)?),
         briefs: paths.state_dir.join("briefs"),
-        repos: listed(&config, &home),
+        repos: listed(&config),
         socket: paths.socket.clone(),
         here: std::env::current_dir().unwrap_or_default(),
         env,
@@ -44,55 +44,16 @@ fn load(paths: &Paths, home: &Path) -> volee_config::Config {
 
 /// The repositories something can be launched in, as they are now.
 pub(crate) fn repositories(paths: &Paths, home: &Path) -> Vec<Repo> {
-    listed(&load(paths, home), home)
+    listed(&load(paths, home))
 }
 
-fn listed(config: &volee_config::Config, home: &Path) -> Vec<Repo> {
-    let mut repos: Vec<Repo> = config
+fn listed(config: &volee_config::Config) -> Vec<Repo> {
+    config
         .repos
         .iter()
         .map(|(name, repo)| Repo {
             name: name.clone(),
             path: repo.path.clone(),
-        })
-        .collect();
-    for repo in lab_repos(home) {
-        if !repos.iter().any(|r| r.name == repo.name) {
-            repos.push(repo);
-        }
-    }
-    repos
-}
-
-/// The repositories of rex-cockpit's list, read only, as a fallback for the
-/// ones `config.lua` does not name (`VOLEE_LAB_REPOS` names another file, or
-/// none when empty).
-fn lab_repos(home: &Path) -> Vec<Repo> {
-    let file = match std::env::var_os("VOLEE_LAB_REPOS") {
-        Some(path) if path.is_empty() => return Vec::new(),
-        Some(path) => PathBuf::from(path),
-        None => home.join(".config/rex-cockpit/repos.json"),
-    };
-    let Some(list) = std::fs::read_to_string(file)
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-    else {
-        return Vec::new();
-    };
-    let Some(repos) = list.get("repos").and_then(serde_json::Value::as_object) else {
-        return Vec::new();
-    };
-    repos
-        .iter()
-        .filter_map(|(name, repo)| {
-            let path = repo.get("path")?.as_str()?;
-            let path = path
-                .strip_prefix("~/")
-                .map_or_else(|| PathBuf::from(path), |rest| home.join(rest));
-            path.is_dir().then(|| Repo {
-                name: name.clone(),
-                path,
-            })
         })
         .collect()
 }
@@ -188,4 +149,48 @@ fn say(done: &Done) -> Result<()> {
     }
     println!("{text}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_repositories_are_those_of_volee_and_no_other_list() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("home");
+        let paths = Paths {
+            config_dir: root.path().join("config"),
+            state_dir: root.path().join("state"),
+            socket: root.path().join("volee.sock"),
+        };
+        for dir in ["home/mine", "home/added", "home/other", "config"] {
+            std::fs::create_dir_all(root.path().join(dir)).unwrap();
+        }
+        // A list another tool keeps in the home directory is not volee's.
+        let other = home.join(".config/other-tool");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(
+            other.join("repos.json"),
+            r#"{"repos":{"other":{"path":"~/other"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(repositories(&paths, &home), []);
+
+        std::fs::write(
+            paths.config_file(),
+            r#"return { repos = { mine = { path = "~/mine" } } }"#,
+        )
+        .unwrap();
+        std::fs::write(
+            paths.config_dir.join("repos.json"),
+            r#"{"repos":{"added":{"path":"~/added"}}}"#,
+        )
+        .unwrap();
+        let names: Vec<String> = repositories(&paths, &home)
+            .into_iter()
+            .map(|repo| repo.name)
+            .collect();
+        assert_eq!(names, ["added", "mine"]);
+    }
 }

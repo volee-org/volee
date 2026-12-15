@@ -1,13 +1,13 @@
 //! The snapshot the terminal interface draws: the agents view joined to the
 //! held requests, to what hooks say of subagents, to the transcripts' model
-//! and context, and to the lab's registry for who works for whom.
+//! and context, and to the external agent registry for who works for whom.
 //!
 //! One task keeps the last snapshot and publishes a new one only when it
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
 mod hooks;
-mod lab;
 mod records;
+mod registry;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -58,9 +58,9 @@ pub struct UiFiles {
     /// Claude Code's `projects` directory, for the model and context of each
     /// session.
     pub projects: Option<PathBuf>,
-    /// The registry of rex-cockpit (`agents.json`), for the lead and mission
-    /// links until volee launches agents itself.
-    pub lab_registry: Option<PathBuf>,
+    /// The external agent registry, for the lead and mission links of what
+    /// volee did not launch. None unless the person names one.
+    pub external_registry: Option<PathBuf>,
 }
 
 /// What the connections read.
@@ -436,11 +436,11 @@ impl Sources {
 
     fn snapshot(&self, view: &AgentsView, decisions: Vec<DecisionCard>) -> Snapshot {
         let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
-        if let Some(registry) = self.files.lab_registry.as_deref()
+        if let Some(registry) = self.files.external_registry.as_deref()
             && let Ok(text) = std::fs::read_to_string(registry)
             && let Ok(value) = serde_json::from_str::<Value>(&text)
         {
-            lab::link(&value, &mut agents, &|session| {
+            registry::link(&value, &mut agents, &|session| {
                 self.pane_variables(session).remove("REX_BLOCK")
             });
         }

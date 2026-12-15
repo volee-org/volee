@@ -482,7 +482,7 @@ fn x_outside_a_mission_of_volee_says_why() {
     let mut app = on_mission("try-ratatui");
     press(&mut app, &[KeyCode::Char('x')]);
     assert!(screen(&mut app, 100, 30).contains("`x` closes a mission"));
-    // A mission only the registry of rex-cockpit knows.
+    // A mission only the external agent registry knows.
     app.selected = Some("auth-refactor".to_owned());
     let mut snapshot = resting();
     for agent in &mut snapshot.agents {

@@ -72,8 +72,8 @@ volee launch mission <name> "<objective>" --repo <repository> [--repo ...] [--wo
 volee launch lead <name> ["<first task>"] [--repo <repository>] [--worker-model haiku] [--worker-effort low]
 ```
 
-A `<repository>` is a name from `config.lua` (or, read only, from the list of
-rex-cockpit) or a directory. The session opens in a new tab of the multiplexer
+A `<repository>` is a name from `config.lua` or from volee's `repos.json`, or a
+directory. The session opens in a new tab of the multiplexer
 the command runs in (Rex, tmux, herdr), else in Claude Code's background
 (`claude attach <id>`). A lead and a coordinator are told to use these
 commands, so what they launch lands beside them, and to follow it with

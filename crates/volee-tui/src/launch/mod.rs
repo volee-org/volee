@@ -114,7 +114,7 @@ pub struct Setup {
     pub settings: Option<PathBuf>,
     /// Where the instructions of a lead or a coordinator are written.
     pub briefs: PathBuf,
-    /// The repositories of the configuration (and of the lab's list).
+    /// The repositories of the configuration.
     pub repos: Vec<Repo>,
     /// The daemon's socket, for the records.
     pub socket: PathBuf,

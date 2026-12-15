@@ -30,8 +30,9 @@ still listed, with their state from `claude agents`, but their permissions and
 questions stay in their own terminal. Agents launched from volee2 (`+`) have the
 hooks already.
 
-`+` offers the repositories of rex-cockpit's list and of `config.lua`
-(`volee2 config init`, then `repos = { name = { path = "~/..." } }`).
+`+` offers the repositories of `config.lua`
+(`volee2 config init`, then `repos = { name = { path = "~/..." } }`) and of
+volee's `repos.json`.
 
 ## Keys
 

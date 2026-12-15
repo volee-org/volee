@@ -125,7 +125,7 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
         evidence: EvidenceSources {
             ui: UiFiles {
                 projects: Some(root.join("projects")),
-                lab_registry: Some(registry),
+                external_registry: Some(registry),
             },
             ..EvidenceSources::default()
         },

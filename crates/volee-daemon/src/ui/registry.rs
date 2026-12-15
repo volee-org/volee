@@ -1,9 +1,46 @@
-//! Who works for whom, read from the registry of rex-cockpit
-//! (`~/.local/state/rex-cockpit/agents.json`), read only, until volee
-//! launches agents itself and keeps its own records.
+//! The external agent registry: a JSON file another tool writes, that links
+//! the leads and missions it launched. It is read only, and only when
+//! `VOLEE_LAB_REGISTRY` names it. What volee launched itself is linked from
+//! its own records, which are applied afterwards.
 //!
-//! The registry is another program's file: every field is optional here, and
-//! what is not understood leaves an agent on its own.
+//! # Format
+//!
+//! ```json
+//! {
+//!   "leads": {
+//!     "<pane>": { "claude_session": "<session id>" }
+//!   },
+//!   "missions": {
+//!     "<key>": {
+//!       "name": "checkout",
+//!       "objective": "Sell things",
+//!       "status": "open",
+//!       "coordinator_session": "<session id>",
+//!       "coordinator_block": "<pane>",
+//!       "lead_block": "<pane>"
+//!     }
+//!   },
+//!   "workers": {
+//!     "<pane>": {
+//!       "claude_session": "<session id>",
+//!       "mission": "checkout",
+//!       "lead_block": "<pane>"
+//!     }
+//!   }
+//! }
+//! ```
+//!
+//! - `<pane>` is the id of the Rex pane the session runs in (its `REX_BLOCK`).
+//!   A lead or a worker is recognised by `claude_session`, else by that pane;
+//!   a coordinator by `coordinator_session`, else by `coordinator_block`. The
+//!   pane is only known for a session volee's hooks reported.
+//! - A mission is open when `status` is absent or `"open"`. Any other value
+//!   closes it, and it then links nobody.
+//! - A coordinator reports to the lead of its `lead_block`. A worker names its
+//!   mission by `name` and reports to that mission's coordinator, else to the
+//!   lead of its own `lead_block`.
+//! - Every section and field is optional, strings only. What is missing, of
+//!   another type or unknown is ignored; a file that is not JSON links nobody.
 
 use serde_json::{Map, Value};
 use volee_proto::ui::{Place, UiAgent};
@@ -157,6 +194,22 @@ mod tests {
             ]
         );
         assert_eq!(list[1].objective.as_deref(), Some("Sell things"));
+    }
+
+    #[test]
+    fn the_smallest_registry_needs_session_ids_only_and_ignores_the_rest() {
+        let registry = json!({
+            "version": 7,
+            "leads": {"p1": {"claude_session": "lead", "color": "red"}},
+            "missions": {"m": {"name": "m", "coordinator_session": "coord", "lead_block": "p1"}},
+            "workers": {"p2": {"claude_session": "worker", "mission": "m"}}
+        });
+        let mut list = agents(&["lead", "coord", "worker"]);
+        link(&registry, &mut list, &|_| None);
+        assert_eq!(list[0].place, Place::Lead);
+        assert_eq!(list[1].parent.as_deref(), Some("lead"));
+        assert_eq!(list[2].parent.as_deref(), Some("coord"));
+        assert_eq!(list[2].mission.as_deref(), Some("m"));
     }
 
     #[test]

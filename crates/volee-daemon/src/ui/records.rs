@@ -1,6 +1,5 @@
 //! Who works for whom, from what volee launched. It is applied after the
-//! registry of rex-cockpit (`lab`), which only speaks for what volee did not
-//! launch.
+//! external agent registry, which only speaks for what volee did not launch.
 
 use std::collections::{BTreeMap, BTreeSet};
 

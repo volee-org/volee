@@ -1,5 +1,6 @@
 //! `volee daemon run | start | stop | status`.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -61,23 +62,24 @@ pub(crate) async fn run() -> Result<()> {
         .context("the daemon stopped with an error")
 }
 
-/// Claude Code's transcripts, and the registry of rex-cockpit, read only, for
-/// the lead and mission links until volee launches agents itself
-/// (`VOLEE_LAB_REGISTRY` names another file, or none when empty).
+/// Claude Code's transcripts and the external agent registry, both read only.
 fn ui_files() -> volee_daemon::UiFiles {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let projects = std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
-        .or_else(|| home.as_ref().map(|home| home.join(".claude")))
+        .or_else(|| home.map(|home| home.join(".claude")))
         .map(|dir| dir.join("projects"));
-    let lab_registry = match std::env::var_os("VOLEE_LAB_REGISTRY") {
-        Some(path) => Some(PathBuf::from(path)).filter(|path| !path.as_os_str().is_empty()),
-        None => home.map(|home| home.join(".local/state/rex-cockpit/agents.json")),
-    };
     volee_daemon::UiFiles {
         projects,
-        lab_registry,
+        external_registry: external_registry(std::env::var_os("VOLEE_LAB_REGISTRY")),
     }
+}
+
+/// The external agent registry: a JSON file another tool writes, that links
+/// the leads and missions it launched. There is none unless
+/// `VOLEE_LAB_REGISTRY` names one.
+fn external_registry(named: Option<OsString>) -> Option<PathBuf> {
+    named.filter(|path| !path.is_empty()).map(PathBuf::from)
 }
 
 /// Where the daemon receives Claude Code's `http` hooks: the configured port
@@ -306,6 +308,16 @@ mod tests {
             version: version.map(str::to_owned),
             detail: detail.map(str::to_owned),
         }
+    }
+
+    #[test]
+    fn the_external_registry_is_read_only_when_a_file_is_named() {
+        assert_eq!(external_registry(None), None);
+        assert_eq!(external_registry(Some(OsString::new())), None);
+        assert_eq!(
+            external_registry(Some("/x/agents.json".into())),
+            Some(PathBuf::from("/x/agents.json"))
+        );
     }
 
     #[test]

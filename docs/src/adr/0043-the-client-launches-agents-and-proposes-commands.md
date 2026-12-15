@@ -36,8 +36,9 @@ A second need comes from the lab: a command an agent must not run by itself
   tools.
 - The client tells the daemon what it launched (`records.put`, taken back
   with `records.close` when the launch failed). The daemon keeps these
-  records and links the snapshot from them; the read-only registry of
-  rex-cockpit stays as a fallback for what volee did not launch.
+  records and links the snapshot from them. For what volee did not launch, an
+  external agent registry can be named (`VOLEE_LAB_REGISTRY`), read only;
+  there is none by default.
 - A proposed command (`volee propose`) is typed at the prompt of a shell in a
   floating pane (a split in herdr) and **not** run. That pane **never takes
   the keyboard**: it opens at a moment the person does not choose, and an

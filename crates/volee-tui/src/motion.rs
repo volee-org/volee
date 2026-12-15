@@ -1,4 +1,4 @@
-//! What moves on screen, after rex-cockpit: cards that unfold, messages that
+//! What moves on screen: cards that unfold, messages that
 //! travel along the links, the border of what waits for you that pulses, and
 //! an agent at work that spins.
 //!

@@ -58,7 +58,7 @@ cat >"$dir/env.sh" <<ENV
 exec env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/sh \\
   TERM=xterm-256color COLORTERM=truecolor LANG=en_US.UTF-8 \\
   PATH="$dir/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" \\
-  VOLEE_V2_HOME="$dir/home" VOLEE_LAB_REPOS= VOLEE_LAB_REGISTRY= \\
+  VOLEE_V2_HOME="$dir/home" \\
   "\$@"
 ENV
 
