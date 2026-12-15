@@ -163,6 +163,19 @@ return {
 }
 ```
 
+## `theme`
+
+The theme of the terminal interface, a name from `volee theme ls`. It wins over
+the theme chosen with `T`, which volee keeps in `tui.json` beside `config.lua`.
+Unset, that choice applies, and without one the interface
+[follows the terminal](interface.md#themes).
+
+```lua
+return {
+  theme = "nord",
+}
+```
+
 ## `claude`
 
 | Key | Default | Meaning |

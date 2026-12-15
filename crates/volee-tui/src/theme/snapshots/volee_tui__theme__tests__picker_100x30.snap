@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/theme/tests.rs
+expression: "text(&cells(&mut app, 100, 30))"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
+│                        │ ┃   ├─ ◆ auth-refac┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout-v┃                                                    ┃
+│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-ord┃ ▸ Follow the terminal ✓                            ┃
+│   ◆ checkout-v2      ◉ │ ┃      │  ├─ ◇ Expl┃   Classic                                          ┃
+│                        │ ┃      │  ╰─ ◇ run ┃   Catppuccin Latte                                 ┃
+│ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-ap┃   Catppuccin Frappé                                ┃
+│   ○ try-ratatui      ○ │ ┃      ╰─ ● web-che┃   Catppuccin Macchiato                             ┃
+│                        │ ┃                  ┃   Catppuccin Mocha                                 ┃
+│ ▾ BACKGROUND ───────── │ ┃                  ┃   Tokyo Night                                      ┃
+│   ● nightly-deps     ● │ ┃                  ┃   Tokyo Night Light                                ┃
+│                        │ ┃                  ┃   Gruvbox Dark                                     ┃
+│                        │ ┃                  ┃   Gruvbox Light                                    ┃
+│                        │ ┃                  ┃   Nord                                             ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━┃   Dracula                                          ┃
+╭─ ▸ worker · api-orders · permission ────────┃                                                    ┃
+│ Bash  pytest tests/orders -q                ┃ b  background: the terminal's                      ┃
+│       Run the order tests                   ┃ ↑↓ look   ↵ keep   esc back                        ┃
+│ y allow once  a always  n deny  r reason  t ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ ↵ View    o Open its card    / Filter                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  THEME   api-orders                                                             ↵ keep   esc back

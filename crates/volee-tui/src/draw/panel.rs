@@ -42,17 +42,17 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                     } else {
                         ""
                     };
-                    lines.push((format!("{head:<5} {line}"), theme::TEXT));
+                    lines.push((format!("{head:<5} {line}"), theme::TEXT.into()));
                 }
                 if let Some(why) = held.tool_input.get("description").and_then(Value::as_str) {
-                    lines.push((format!("      {why}"), theme::DIM));
+                    lines.push((format!("      {why}"), theme::DIM.into()));
                 }
             }
             DecisionKind::Question => {
                 let questions = held.questions.as_array().map_or(&[][..], Vec::as_slice);
                 for question in questions {
                     let text = question.get("question").and_then(Value::as_str);
-                    lines.push((text.unwrap_or(&held.summary).to_owned(), theme::TEXT));
+                    lines.push((text.unwrap_or(&held.summary).to_owned(), theme::TEXT.into()));
                     let options: Vec<&str> = question
                         .get("options")
                         .and_then(Value::as_array)
@@ -61,26 +61,29 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                         .filter_map(|o| o.get("label").and_then(Value::as_str))
                         .collect();
                     if !options.is_empty() {
-                        lines.push((format!("  {}", options.join("  ·  ")), theme::DIM));
+                        lines.push((format!("  {}", options.join("  ·  ")), theme::DIM.into()));
                     }
                 }
             }
         }
         let keys = held_keys(app.view, held.kind);
-        lines.push((keys.to_owned(), theme::LAVENDER));
+        lines.push((keys.to_owned(), theme::LAVENDER.into()));
         return lines;
     }
     match status {
         Status::Permission | Status::Question | Status::Waiting => {
             let what = agent.waiting_for.clone().unwrap_or_else(|| status.words());
-            lines.push((format!("Waits for {what}, in its terminal."), theme::RED));
+            lines.push((
+                format!("Waits for {what}, in its terminal."),
+                theme::RED.into(),
+            ));
             if let Some(doing) = &agent.doing {
-                lines.push((doing.clone(), theme::TEXT));
+                lines.push((doing.clone(), theme::TEXT.into()));
             }
         }
         Status::Working => {
             let doing = agent.doing.clone().unwrap_or_else(|| "working".to_owned());
-            lines.push((doing, theme::TEXT));
+            lines.push((doing, theme::TEXT.into()));
         }
         Status::Waits(_) => {
             let waiting: Vec<String> = app
@@ -91,7 +94,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 .collect();
             lines.push((
                 format!("Under it, waiting for you: {}", waiting.join(", ")),
-                theme::RED,
+                theme::RED.into(),
             ));
         }
         Status::Finished => {
@@ -106,17 +109,20 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                         found.files,
                         found.ahead
                     ),
-                    theme::GREEN,
+                    theme::GREEN.into(),
                 ));
             }
         }
-        Status::Idle => lines.push(("Waits for its next instruction.".to_owned(), theme::DIM)),
-        Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED)),
-        Status::Gone => lines.push(("Its process ended.".to_owned(), theme::DIM)),
+        Status::Idle => lines.push((
+            "Waits for its next instruction.".to_owned(),
+            theme::DIM.into(),
+        )),
+        Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED.into())),
+        Status::Gone => lines.push(("Its process ended.".to_owned(), theme::DIM.into())),
     }
     if let Some(objective) = &agent.objective {
         let first = objective.lines().next().unwrap_or_default();
-        lines.push((format!("Mission: {first}"), theme::DIM));
+        lines.push((format!("Mission: {first}"), theme::DIM.into()));
     }
     lines
 }
@@ -227,7 +233,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         .map(|held| held.id.clone());
     if lines.len() > room {
         lines.truncate(room.saturating_sub(1));
-        lines.push(("… (o opens the whole of it)".to_owned(), theme::DIM));
+        lines.push(("… (o opens the whole of it)".to_owned(), theme::DIM.into()));
     }
     for (index, (line, line_color)) in lines.iter().enumerate() {
         let y = inside.y + u16::try_from(index).unwrap_or(0);
@@ -277,18 +283,18 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
     let status = app.status(agent);
     let age = since(app, agent);
     let mut lines: Vec<(&str, String, ratatui::style::Color)> = vec![
-        ("repo", place_of(agent), theme::TEXT),
+        ("repo", place_of(agent), theme::TEXT.into()),
         (
             "branch",
             agent.branch.clone().unwrap_or_default(),
-            theme::TEXT,
+            theme::TEXT.into(),
         ),
         (
             "model",
             agent.model.clone().unwrap_or_else(|| "?".to_owned()),
-            theme::TEXT,
+            theme::TEXT.into(),
         ),
-        ("ctx", percent(agent), theme::TEXT),
+        ("ctx", percent(agent), theme::TEXT.into()),
         (
             "state",
             format!("{} {} {age}", super::glyph(app, status), status.words()),
@@ -297,9 +303,9 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         (
             "mission",
             agent.mission.clone().unwrap_or_default(),
-            theme::TEXT,
+            theme::TEXT.into(),
         ),
-        ("changes", changes(agent), theme::TEXT),
+        ("changes", changes(agent), theme::TEXT.into()),
         (
             "where",
             if !agent.alive {
@@ -312,7 +318,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
                     .map_or("a terminal", |multiplexer| multiplexer)
                     .to_owned()
             },
-            theme::TEXT,
+            theme::TEXT.into(),
         ),
     ];
     lines.retain(|(_, value, _)| !value.is_empty());

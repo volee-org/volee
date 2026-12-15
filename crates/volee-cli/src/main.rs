@@ -171,6 +171,9 @@ enum Command {
     /// this runs in, else in Claude Code's background.
     #[command(subcommand)]
     Launch(LaunchCommand),
+    /// List the themes of the terminal interface, or choose one.
+    #[command(subcommand)]
+    Theme(ThemeCommand),
     /// Open a command in a pane beside this one, typed at a shell's prompt
     /// and not run: the person presses Enter.
     Propose {
@@ -189,6 +192,17 @@ enum Command {
         /// For `wait`: how long to wait for a message, in seconds.
         #[arg(long, default_value_t = 3_600)]
         timeout: u64,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum ThemeCommand {
+    /// List the themes, the one in use marked with `*`.
+    Ls,
+    /// Choose a theme, as `T` does in the interface.
+    Set {
+        /// A theme of `theme ls`.
+        name: String,
     },
 }
 
@@ -531,6 +545,8 @@ fn main() -> ExitCode {
         Command::Ui { no_open } => report(cmd::ui::run(no_open)),
         Command::Launch(command) => cmd::launch::run(command.into()),
         Command::Propose { command } => cmd::launch::propose(&command),
+        Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
+        Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
         command => async_main(command),
     }
 }
@@ -600,6 +616,7 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Ui { .. }
             | Command::Launch(_)
             | Command::Propose { .. }
+            | Command::Theme(_)
             | Command::Events { .. } => {
                 unreachable!("these commands run without the async runtime")
             }

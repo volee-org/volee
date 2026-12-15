@@ -190,14 +190,14 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
     let mut x = 2;
     let agent = app.agent(&view.session);
     let (glyph, words, tint) = match (&view.phase, agent) {
-        (Phase::Left(_), _) => ("◌", "left".to_owned(), theme::DIM),
-        (Phase::Gone(_), _) => ("◌", "gone".to_owned(), theme::DIM),
-        (Phase::Unreachable(_), _) => ("?", "unreachable".to_owned(), theme::RED),
+        (Phase::Left(_), _) => ("◌", "left".to_owned(), theme::DIM.into()),
+        (Phase::Gone(_), _) => ("◌", "gone".to_owned(), theme::DIM.into()),
+        (Phase::Unreachable(_), _) => ("?", "unreachable".to_owned(), theme::RED.into()),
         (_, Some(agent)) => {
             let status = app.status(agent);
             (status.glyph(), status.words(), color(status))
         }
-        (_, None) => ("◌", "gone".to_owned(), theme::DIM),
+        (_, None) => ("◌", "gone".to_owned(), theme::DIM.into()),
     };
     x = put(
         buffer,

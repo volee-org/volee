@@ -63,9 +63,13 @@ fn subagent_line(app: &App, subagent: &Subagent) -> (String, String, ratatui::st
                 app.spinner("●"),
                 age(app.now - subagent.started_at)
             ),
-            theme::BLUE,
+            theme::BLUE.into(),
         ),
-        Some(end) => (what, format!("✓ {}", age(app.now - end)), theme::GREEN),
+        Some(end) => (
+            what,
+            format!("✓ {}", age(app.now - end)),
+            theme::GREEN.into(),
+        ),
     }
 }
 
@@ -110,7 +114,7 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
             let lead = matches!(agent.place, Place::Lead | Place::Mission);
             let working = status == Status::Working;
             let (mark, mark_color) = if lead {
-                ("◆", theme::MAUVE)
+                ("◆", theme::MAUVE.into())
             } else {
                 let mark = if working { app.spinner("●") } else { "●" };
                 let call = app.call_of(agent, status);

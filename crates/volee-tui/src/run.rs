@@ -33,6 +33,7 @@ use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe
 use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::launch::{self, Setup};
+use crate::theme::{self, Look};
 use crate::{act, draw, live, see};
 
 /// How often the loop wakes to move the ages, which are in minutes: one may
@@ -51,6 +52,10 @@ pub struct Options {
     pub command: String,
     /// What launching needs; the socket and the variables are filled here.
     pub launching: Setup,
+    /// `tui.json`, where the theme chosen is kept.
+    pub settings: PathBuf,
+    /// The `theme` of `config.lua`.
+    pub theme: Option<String>,
 }
 
 /// Why the interface stopped on its own.
@@ -111,6 +116,16 @@ pub fn run(options: &Options) -> Result<(), RunError> {
         env: env.clone(),
         ..options.launching.clone()
     };
+
+    // Asked before anything reads the terminal.
+    let terminal_is = theme::detect(env.get("COLORFGBG").map(String::as_str));
+    app.look = Look::new(
+        options.theme.clone(),
+        &theme::settings::load(&options.settings),
+        theme::rex::installed(&home),
+        terminal_is,
+    );
+    app.note = app.look.refused();
 
     // Connected before the terminal is taken, so that the first frame drawn
     // is nearly always the full one.
@@ -245,6 +260,14 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                 }
                 Some(Effect::Launch(request)) => start(&app, *request, &home, &sender),
                 Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
+                Some(Effect::KeepLook(chosen)) => {
+                    if let Err(error) = theme::settings::save(&options.settings, &chosen) {
+                        app.note = Some(format!(
+                            "theme not kept: {}: {error}",
+                            options.settings.display()
+                        ));
+                    }
+                }
                 Some(Effect::Open(open)) => {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }

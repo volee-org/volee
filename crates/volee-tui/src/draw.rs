@@ -33,6 +33,21 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     app.hits.clear();
     app.still();
     app.act.whole = None;
+    let palette = app.look.palette();
+    theme::activate(palette);
+    screen(app, buffer);
+    if app.look.painted() {
+        // The live view's pane keeps the agent's own colors.
+        theme::paint(
+            buffer,
+            &palette,
+            app.live.as_ref().map(crate::live::LiveView::pane),
+        );
+    }
+}
+
+fn screen(app: &mut App, buffer: &mut Buffer) {
+    let area = buffer.area;
     if area.width < 30 || area.height < 10 {
         put(
             buffer,
@@ -301,7 +316,7 @@ fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
             area.y,
             area.width,
             &format!("◉ {waiting} {verb} for you"),
-            bold(app.pulse(theme::RED, 1_400)),
+            bold(app.pulse(theme::RED.into(), 1_400)),
         )
     };
     let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
@@ -381,10 +396,10 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         | Status::Question
         | Status::Waiting
         | Status::Waits(_)
-        | Status::Failed => theme::RED,
-        Status::Finished => theme::GREEN,
-        Status::Working => theme::BLUE,
-        Status::Idle | Status::Gone => theme::DIM,
+        | Status::Failed => theme::RED.into(),
+        Status::Finished => theme::GREEN.into(),
+        Status::Working => theme::BLUE.into(),
+        Status::Idle | Status::Gone => theme::DIM.into(),
     }
 }
 
@@ -442,9 +457,12 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 lines.push(Line::Closed(unfolded, closed.len()));
                 for mission in closed.iter().filter(|_| unfolded) {
                     let day = mission.closed_on.as_deref().unwrap_or_default();
-                    lines.push(Line::Note(format!("{day} {}", mission.name), theme::TEXT));
+                    lines.push(Line::Note(
+                        format!("{day} {}", mission.name),
+                        theme::TEXT.into(),
+                    ));
                     let summary = mission.summary.clone().unwrap_or_default();
-                    lines.push(Line::Note(format!("  {summary}"), theme::DIM));
+                    lines.push(Line::Note(format!("  {summary}"), theme::DIM.into()));
                 }
             }
         }
@@ -538,7 +556,11 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     y,
                     1,
                     mark,
-                    fg(if lead { theme::MAUVE } else { color(status) }),
+                    fg(if lead {
+                        theme::MAUVE.into()
+                    } else {
+                        color(status)
+                    }),
                 );
                 put(
                     buffer,
@@ -549,7 +571,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     name_style,
                 );
                 let (badge, badge_color) = if app.calls(agent) {
-                    ("◉", app.pulse(theme::RED, 1_000))
+                    ("◉", app.pulse(theme::RED.into(), 1_000))
                 } else if status == Status::Working {
                     (app.spinner("●"), color(status))
                 } else {
@@ -841,12 +863,13 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
 fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     let acting = act::draw::status(app).filter(|_| app.overlay.is_none());
     let (mode, mode_color) = match (&app.connection, &app.overlay) {
-        (Connection::Offline(_), _) => ("OFFLINE".to_owned(), theme::RED),
-        (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW),
-        (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW),
-        _ if app.filtering => ("FILTER".to_owned(), theme::YELLOW),
+        (Connection::Offline(_), _) => ("OFFLINE".to_owned(), theme::RED.into()),
+        (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::Themes(_))) => ("THEME".to_owned(), theme::YELLOW.into()),
+        _ if app.filtering => ("FILTER".to_owned(), theme::YELLOW.into()),
         _ => acting.map_or_else(
-            || (app.view.name().to_uppercase(), theme::LAVENDER),
+            || (app.view.name().to_uppercase(), theme::LAVENDER.into()),
             |(mode, color, _)| (mode.to_owned(), color),
         ),
     };
@@ -875,6 +898,8 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     let mut keys: Vec<String> = Vec::new();
     if let Some((_, _, hint)) = acting {
         keys.push(hint.to_owned());
+    } else if matches!(app.overlay, Some(crate::app::Overlay::Themes(_))) {
+        keys.push("↵ keep   esc back".to_owned());
     } else if app.overlay.is_some() {
         keys.push("esc close".to_owned());
     } else if app.filtering {

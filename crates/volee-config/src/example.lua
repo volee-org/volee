@@ -58,6 +58,10 @@ return {
   -- run only while something moves. false = a still screen, no frame clock.
   -- animations = true,
 
+  -- The theme of the terminal interface (see `volee theme ls`). Set here, it
+  -- wins over the one chosen with `T` in the interface.
+  -- theme = "auto",
+
   -- What `d` opens on a change: "delta" (default), "lazygit" (uncommitted
   -- changes only), "nvim" (Diffview, needs diffview.nvim) or your own command
   -- line with {base}, {branch} and {dir}.

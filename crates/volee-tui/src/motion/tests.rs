@@ -180,11 +180,11 @@ fn arriving_work_pulses_a_few_seconds_then_keeps_a_still_mark() {
     app.take(docs(true));
     // Its comet goes up to the parent, then the pulse goes on alone.
     let arriving = frame_of(&mut app, NOW + 2_000 + 250);
-    assert_ne!(corner(&arriving, "docs-api"), theme::GREEN);
+    assert_ne!(corner(&arriving, "docs-api"), theme::GREEN.into());
     assert_eq!(app.motion.wanted.get(), STEADY_FPS);
 
     let after = frame_of(&mut app, NOW + ARRIVAL_MS);
-    assert_eq!(corner(&after, "docs-api"), theme::GREEN);
+    assert_eq!(corner(&after, "docs-api"), theme::GREEN.into());
     assert_eq!(app.frame(), None);
     // A later snapshot does not bring it back.
     app.take(docs(true));
@@ -199,12 +199,12 @@ fn work_already_finished_is_marked_without_a_frame_until_opened() {
     app.selected = Some("docs-api".to_owned());
     let unread = frame_of(&mut app, NOW);
     // The selected card keeps its call colour.
-    assert_eq!(corner(&unread, "docs-api"), theme::GREEN);
+    assert_eq!(corner(&unread, "docs-api"), theme::GREEN.into());
     assert_eq!(app.frame(), None);
     app.key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE));
     app.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     let read = frame_of(&mut app, NOW + 100);
-    assert_ne!(corner(&read, "docs-api"), theme::GREEN);
+    assert_ne!(corner(&read, "docs-api"), theme::GREEN.into());
     assert_eq!(app.frame(), None);
 }
 

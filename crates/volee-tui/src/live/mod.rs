@@ -43,6 +43,21 @@ pub(crate) struct Placed {
     pub(crate) width: u16,
 }
 
+impl LiveView {
+    /// Where another program's screen is on ours, while it is shown: what a
+    /// theme must not color. Nothing once a window covers it.
+    pub(crate) fn pane(&self) -> ratatui::layout::Rect {
+        let height = match self.phase {
+            Phase::Opening | Phase::Live => {
+                u16::try_from(self.placed.rows.len()).unwrap_or(u16::MAX)
+            }
+            _ => 0,
+        };
+        let (x, y) = self.placed.at;
+        ratatui::layout::Rect::new(x, y, self.placed.width, height)
+    }
+}
+
 /// The view that is open.
 #[derive(Clone, Debug)]
 pub(crate) struct LiveView {

@@ -110,6 +110,9 @@ pub struct Config {
     /// Whether the terminal interface animates what moves; it does when
     /// unset.
     pub animations: Option<bool>,
+    /// The theme of the terminal interface (`volee theme ls`). When set, it
+    /// wins over the one chosen in the interface.
+    pub theme: Option<String>,
 }
 
 /// The live view of an agent (`view = { back = "ctrl+q" }`).

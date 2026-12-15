@@ -4,6 +4,7 @@
 //!
 //! - [`app`]: the state and what keys and clicks do to it, without any IO.
 //! - [`draw`]: the screen as a function of that state.
+//! - [`theme`]: the colors, chosen with `T`.
 //! - [`see`]: finding an agent's terminal and saying where it is.
 //! - `live`: the live view of an agent inside volee.
 //! - [`launch`]: starting a worker, a mission or a lead, proposing a command.
@@ -22,9 +23,10 @@ pub mod launch;
 pub mod list;
 mod live;
 mod motion;
+mod picker;
 mod run;
 pub mod see;
-mod theme;
+pub mod theme;
 mod tree;
 
 #[cfg(test)]

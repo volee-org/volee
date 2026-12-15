@@ -202,6 +202,8 @@ pub enum Overlay {
     Told(Report),
     /// The dialog that launches a worker, a mission or a lead.
     New(Box<Form>),
+    /// The theme picker.
+    Themes(crate::picker::Picker),
 }
 
 /// What `see` found, to tell the person.
@@ -230,6 +232,8 @@ pub enum Effect {
     Launch(Box<launch::Request>),
     /// Ask the daemon.
     Call(Call),
+    /// Write the theme chosen.
+    KeepLook(crate::theme::settings::Settings),
     /// Open an editor or the diff tool.
     Open(Open),
 }
@@ -291,6 +295,8 @@ pub struct App {
     pub(crate) act: Act,
     /// What the animations remember.
     pub(crate) motion: Motion,
+    /// The colors.
+    pub look: crate::theme::Look,
 }
 
 /// Who runs where, on which branch, and what git says of it.
@@ -841,6 +847,9 @@ impl App {
             }
             return None;
         }
+        if let Some(Overlay::Themes(picker)) = self.overlay.clone() {
+            return self.picker_key(picker, key.code);
+        }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
         }
@@ -872,6 +881,7 @@ impl App {
         match key.code {
             KeyCode::Char('q') => return Some(Effect::Quit),
             KeyCode::Char('?') => self.overlay = Some(Overlay::Help),
+            KeyCode::Char('T') => self.choose_theme(),
             KeyCode::Char('+') => {
                 if matches!(self.connection, Connection::Online) {
                     self.overlay = Some(Overlay::New(Box::new(self.new_form())));

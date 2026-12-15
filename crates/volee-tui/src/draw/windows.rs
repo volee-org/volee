@@ -105,6 +105,7 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let inside = window(buffer, area, width, height, &report.title);
             write(buffer, inside, &lines);
         }
+        Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
         None => {}
     }
 }
@@ -137,7 +138,10 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str) {
             "  tab esc      next zone, rail    ← →  fold its section",
             text,
         ),
-        ("  . / +        show what ended, filter, new agent", text),
+        (
+            "  . / + T      show what ended, filter, new agent, theme",
+            text,
+        ),
         (
             "  x            close the mission of the agent selected",
             text,

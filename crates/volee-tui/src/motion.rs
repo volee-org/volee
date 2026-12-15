@@ -60,11 +60,11 @@ pub(crate) enum Said {
 impl Said {
     pub(crate) fn color(self) -> Color {
         match self {
-            Self::Asks | Self::Failed => theme::RED,
-            Self::Answered => theme::PEACH,
-            Self::Finished => theme::GREEN,
-            Self::Rested => theme::DIM,
-            Self::Message => theme::BLUE,
+            Self::Asks | Self::Failed => theme::RED.into(),
+            Self::Answered => theme::PEACH.into(),
+            Self::Finished => theme::GREEN.into(),
+            Self::Rested => theme::DIM.into(),
+            Self::Message => theme::BLUE.into(),
         }
     }
 }
@@ -170,7 +170,7 @@ impl App {
     /// unread, pulsing only when it has just arrived.
     pub(crate) fn call_of(&self, agent: &UiAgent, status: Status) -> Option<Color> {
         if status.waits_for_you() {
-            Some(self.pulse(theme::RED, 1_000))
+            Some(self.pulse(theme::RED.into(), 1_000))
         } else if status == Status::Finished
             && self.animates()
             && !self.motion.read.contains(&agent.session_id)
@@ -181,9 +181,9 @@ impl App {
                 .get(&agent.session_id)
                 .is_some_and(|at| self.now - at < ARRIVAL_MS);
             Some(if arriving {
-                self.pulse(theme::GREEN, 2_000)
+                self.pulse(theme::GREEN.into(), 2_000)
             } else {
-                theme::GREEN
+                theme::GREEN.into()
             })
         } else {
             None

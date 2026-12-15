@@ -59,6 +59,11 @@ volee ui              # open the inbox in the browser
 volee ui --no-open    # only print the link (it carries the access token)
 ```
 
+```sh
+volee theme ls            # the themes, the one in use marked with *
+volee theme set nord      # the same choice as T in the interface
+```
+
 ## Launching
 
 ```sh

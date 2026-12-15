@@ -776,14 +776,18 @@ fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
         .map(|a| a.session_id.clone())
         .collect();
     let waiting = ids.len() - finished.len();
-    rows.push((format!("◉ WAITING FOR YOU · {waiting}"), theme::RED, None));
+    rows.push((
+        format!("◉ WAITING FOR YOU · {waiting}"),
+        theme::RED.into(),
+        None,
+    ));
     for id in &ids {
         if !reading && finished.contains(id) {
             reading = true;
-            rows.push((String::new(), theme::DIM, None));
+            rows.push((String::new(), theme::DIM.into(), None));
             rows.push((
                 format!("✓ TO READ · {}", finished.len()),
-                theme::GREEN,
+                theme::GREEN.into(),
                 None,
             ));
         }
@@ -813,7 +817,7 @@ fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
             },
         };
         let line = format!("{name:<18.18} {since:<7} {place:<14.14} {}", honest(&what));
-        rows.push((line, theme::TEXT, Some(id.clone())));
+        rows.push((line, theme::TEXT.into(), Some(id.clone())));
     }
     let visible = usize::from(inside.height - 2);
     let at = rows
@@ -1028,15 +1032,19 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
     let typing = app.act.form.as_ref().is_some_and(|f| f.typing.is_some());
     Some(match &app.act.mode {
         Mode::None => return None,
-        Mode::Request(_) if typing => ("INSERT", theme::YELLOW, "↵ send   esc back"),
+        Mode::Request(_) if typing => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
         Mode::Request(_) => match app.request().map(|c| c.kind) {
-            Some(DecisionKind::Question) => ("ANSWER", theme::RED, "esc later   ? help"),
-            _ => ("DECIDE", theme::RED, "esc later   ? help"),
+            Some(DecisionKind::Question) => ("ANSWER", theme::RED.into(), "esc later   ? help"),
+            _ => ("DECIDE", theme::RED.into(), "esc later   ? help"),
         },
-        Mode::Reason { .. } | Mode::Fix { .. } => ("INSERT", theme::YELLOW, "↵ send   esc back"),
-        Mode::Work(_) => ("REVIEW", theme::GREEN, "esc back   ? help   q quit"),
-        Mode::Merge { .. } | Mode::Tidy { .. } => ("CONFIRM", theme::YELLOW, "y yes   esc no"),
-        Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW, "↵ close   esc cancel"),
-        Mode::Editors(_) => ("OPEN", theme::LAVENDER, "esc cancel"),
+        Mode::Reason { .. } | Mode::Fix { .. } => {
+            ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
+        }
+        Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
+        Mode::Merge { .. } | Mode::Tidy { .. } => {
+            ("CONFIRM", theme::YELLOW.into(), "y yes   esc no")
+        }
+        Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW.into(), "↵ close   esc cancel"),
+        Mode::Editors(_) => ("OPEN", theme::LAVENDER.into(), "esc cancel"),
     })
 }

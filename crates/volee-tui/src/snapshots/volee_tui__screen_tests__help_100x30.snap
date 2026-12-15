@@ -15,7 +15,7 @@ expression: "screen(&mut app, 100, 30)"
 │              ┃    o            open: everything volee knows of the agent          ┃    ✓ 3 min   ┃
 │ ▾ ON THEIR OW┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃hed      38%  ┃
 │   ○ try-ratat┃    tab esc      next zone, rail    ← →  fold its section           ┃ng       22%  ┃
-│              ┃    . / +        show what ended, filter, new agent                 ┃              ┃
+│              ┃    . / + T      show what ended, filter, new agent, theme          ┃              ┃
 │ ▾ BACKGROUND ┃    x            close the mission of the agent selected            ┃              ┃
 │   ● nightly-d┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
 │              ┃  A PERMISSION OR A QUESTION                                        ┃              ┃

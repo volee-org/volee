@@ -1,24 +1,124 @@
-//! The colors: Catppuccin Mocha on the terminal's own background. Lavender
-//! is the selection, red waits for you, green is done, blue works, mauve
-//! names a section.
+//! The colors. The drawing code names a role (`theme::RED` waits for you,
+//! `theme::GREEN` is done, `theme::BLUE` works, `theme::LAVENDER` is the
+//! selection, `theme::MAUVE` names a section) and the active [`Palette`]
+//! gives it a color while the screen is drawn. No other module holds a color,
+//! except the live view, which shows an agent's own.
+//!
+//! - [`palettes`]: the themes volee ships, with their licences.
+//! - [`rex`]: the themes of an installed Rex.app, read at run time.
+//! - [`settings`]: the choice, kept in `tui.json` beside `config.lua`.
 
+pub mod palettes;
+pub mod rex;
+pub mod settings;
+
+use std::cell::Cell;
+use std::time::Duration;
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 
-pub(crate) const TEXT: Color = Color::Rgb(0xcd, 0xd6, 0xf4);
-pub(crate) const DIM: Color = Color::Rgb(0x93, 0x99, 0xb2);
-pub(crate) const FAINT: Color = Color::Rgb(0x58, 0x5b, 0x70);
-pub(crate) const LAVENDER: Color = Color::Rgb(0xb4, 0xbe, 0xfe);
-pub(crate) const MAUVE: Color = Color::Rgb(0xcb, 0xa6, 0xf7);
-pub(crate) const RED: Color = Color::Rgb(0xf3, 0x8b, 0xa8);
-pub(crate) const GREEN: Color = Color::Rgb(0xa6, 0xe3, 0xa1);
-pub(crate) const BLUE: Color = Color::Rgb(0x89, 0xb4, 0xfa);
-pub(crate) const PEACH: Color = Color::Rgb(0xfa, 0xb3, 0x87);
-pub(crate) const YELLOW: Color = Color::Rgb(0xf9, 0xe2, 0xaf);
-pub(crate) const BASE: Color = Color::Rgb(0x1e, 0x1e, 0x2e);
+pub use settings::Background;
+
+/// The theme that follows the terminal's light or dark background.
+pub const AUTO: &str = "auto";
+
+/// Whether a background is dark or light.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Appearance {
+    /// Light text on a dark background.
+    #[default]
+    Dark,
+    /// Dark text on a light background.
+    Light,
+}
+
+/// The colors of a theme, one per role.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Palette {
+    /// Which background it is made for.
+    pub appearance: Appearance,
+    pub(crate) text: Color,
+    pub(crate) dim: Color,
+    pub(crate) faint: Color,
+    pub(crate) lavender: Color,
+    pub(crate) mauve: Color,
+    pub(crate) red: Color,
+    pub(crate) green: Color,
+    pub(crate) blue: Color,
+    pub(crate) peach: Color,
+    pub(crate) yellow: Color,
+    pub(crate) base: Color,
+}
+
+impl Default for Palette {
+    fn default() -> Self {
+        palettes::CLASSIC
+    }
+}
+
+/// A color by what it says, not by what it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Role {
+    Text,
+    Dim,
+    Faint,
+    Lavender,
+    Mauve,
+    Red,
+    Green,
+    Blue,
+    Peach,
+    Yellow,
+    Base,
+}
+
+pub(crate) const TEXT: Role = Role::Text;
+pub(crate) const DIM: Role = Role::Dim;
+pub(crate) const FAINT: Role = Role::Faint;
+pub(crate) const LAVENDER: Role = Role::Lavender;
+pub(crate) const MAUVE: Role = Role::Mauve;
+pub(crate) const RED: Role = Role::Red;
+pub(crate) const GREEN: Role = Role::Green;
+pub(crate) const BLUE: Role = Role::Blue;
+pub(crate) const PEACH: Role = Role::Peach;
+pub(crate) const YELLOW: Role = Role::Yellow;
+pub(crate) const BASE: Role = Role::Base;
+
+thread_local! {
+    // Of the thread that draws; [`activate`] sets it before each drawing.
+    static ACTIVE: Cell<Palette> = const { Cell::new(palettes::CLASSIC) };
+}
+
+/// What the roles stand for from now on, on this thread.
+pub(crate) fn activate(palette: Palette) {
+    ACTIVE.set(palette);
+}
+
+impl From<Role> for Color {
+    fn from(role: Role) -> Self {
+        let p = ACTIVE.get();
+        match role {
+            Role::Text => p.text,
+            Role::Dim => p.dim,
+            Role::Faint => p.faint,
+            Role::Lavender => p.lavender,
+            Role::Mauve => p.mauve,
+            Role::Red => p.red,
+            Role::Green => p.green,
+            Role::Blue => p.blue,
+            Role::Peach => p.peach,
+            Role::Yellow => p.yellow,
+            Role::Base => p.base,
+        }
+    }
+}
 
 /// The color between `from` and `to`, `at` being 0 to 1.
 #[allow(clippy::many_single_char_names)] // Red, green, blue, twice.
-pub(crate) fn mix(from: Color, to: Color, at: f32) -> Color {
+pub(crate) fn mix(from: impl Into<Color>, to: impl Into<Color>, at: f32) -> Color {
+    let (from, to) = (from.into(), to.into());
     let (Color::Rgb(r, g, b), Color::Rgb(x, y, z)) = (from, to) else {
         return to;
     };
@@ -32,15 +132,217 @@ pub(crate) fn mix(from: Color, to: Color, at: f32) -> Color {
     Color::Rgb(one(r, x), one(g, y), one(b, z))
 }
 
-pub(crate) fn fg(color: Color) -> Style {
-    Style::new().fg(color)
+pub(crate) fn fg(color: impl Into<Color>) -> Style {
+    Style::new().fg(color.into())
 }
 
-pub(crate) fn bold(color: Color) -> Style {
-    Style::new().fg(color).add_modifier(Modifier::BOLD)
+pub(crate) fn bold(color: impl Into<Color>) -> Style {
+    fg(color).add_modifier(Modifier::BOLD)
 }
 
 /// A filled badge, such as the mode on the status line.
-pub(crate) fn badge(color: Color) -> Style {
-    Style::new().fg(BASE).bg(color).add_modifier(Modifier::BOLD)
+pub(crate) fn badge(color: impl Into<Color>) -> Style {
+    Style::new()
+        .fg(BASE.into())
+        .bg(color.into())
+        .add_modifier(Modifier::BOLD)
 }
+
+/// Gives the theme's own background to every cell that has none, and its text
+/// color to text that has none. `except` holds another program's screen,
+/// which keeps its own colors.
+pub(crate) fn paint(buffer: &mut Buffer, palette: &Palette, except: Option<Rect>) {
+    let area = buffer.area;
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            if except.is_some_and(|rect| rect.contains(Position::new(x, y))) {
+                continue;
+            }
+            let cell = &mut buffer[(x, y)];
+            if cell.bg == Color::Reset {
+                cell.bg = palette.base;
+            }
+            if cell.fg == Color::Reset {
+                cell.fg = palette.text;
+            }
+        }
+    }
+}
+
+/// A theme that can be chosen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Theme {
+    /// What `tui.json`, `config.lua` and `theme set` write.
+    pub id: String,
+    /// What the picker shows.
+    pub name: String,
+    /// The colors when the terminal is dark.
+    pub dark: Palette,
+    /// The colors when the terminal is light; the same as `dark` unless the
+    /// theme follows the terminal.
+    pub light: Palette,
+    /// Why it cannot be chosen, when it cannot. Its colors are then the
+    /// default ones.
+    pub unavailable: Option<&'static str>,
+}
+
+impl Theme {
+    /// A theme with one palette, whatever the terminal.
+    pub(crate) fn one(id: &str, name: &str, palette: Palette) -> Self {
+        Self::pair(id, name, palette, palette)
+    }
+
+    pub(crate) fn pair(id: &str, name: &str, dark: Palette, light: Palette) -> Self {
+        Self {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            dark,
+            light,
+            unavailable: None,
+        }
+    }
+
+    /// Listed, but not to be chosen.
+    pub(crate) fn missing(id: &str, name: &str, why: &'static str) -> Self {
+        Self {
+            unavailable: Some(why),
+            ..Self::pair(id, name, palettes::CLASSIC, palettes::LATTE)
+        }
+    }
+
+    /// Its colors on a terminal of this appearance.
+    pub fn palette(&self, terminal: Appearance) -> Palette {
+        match terminal {
+            Appearance::Dark => self.dark,
+            Appearance::Light => self.light,
+        }
+    }
+}
+
+/// Every theme that can be chosen, the default first: what volee ships, then
+/// what an installed Rex.app has.
+pub fn all(rex: &[Theme]) -> Vec<Theme> {
+    let mut themes = vec![Theme::pair(
+        AUTO,
+        "Follow the terminal",
+        palettes::CLASSIC,
+        palettes::LATTE,
+    )];
+    themes.extend(
+        palettes::SHIPPED
+            .iter()
+            .map(|(id, name, palette)| Theme::one(id, name, *palette)),
+    );
+    themes.extend_from_slice(rex);
+    themes
+}
+
+/// The theme being looked at, and what decides how it is drawn.
+#[derive(Clone, Debug)]
+pub struct Look {
+    /// The themes of an installed Rex.app, empty without one.
+    pub rex: Vec<Theme>,
+    /// The theme chosen with the picker, or `config.lua`'s.
+    pub theme: String,
+    /// What `config.lua` sets: it wins over the picker.
+    pub config: Option<String>,
+    /// Whose background is shown.
+    pub background: Background,
+    /// What the terminal said of its own background.
+    pub terminal: Appearance,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            rex: Vec::new(),
+            theme: AUTO.to_owned(),
+            config: None,
+            background: Background::default(),
+            terminal: Appearance::default(),
+        }
+    }
+}
+
+impl Look {
+    /// From `config.lua`'s `theme` and the choice kept by the picker.
+    pub fn new(
+        config: Option<String>,
+        saved: &settings::Settings,
+        rex: Vec<Theme>,
+        terminal: Appearance,
+    ) -> Self {
+        let theme = config
+            .clone()
+            .or_else(|| saved.theme.clone())
+            .unwrap_or_else(|| AUTO.to_owned());
+        Self {
+            rex,
+            theme,
+            config,
+            background: saved.background,
+            terminal,
+        }
+    }
+
+    /// Every theme that can be chosen.
+    pub fn themes(&self) -> Vec<Theme> {
+        all(&self.rex)
+    }
+
+    /// The colors to draw with; a theme that is not known, or not available,
+    /// follows the terminal.
+    pub fn palette(&self) -> Palette {
+        let themes = self.themes();
+        themes
+            .iter()
+            .find(|theme| theme.id == self.theme && theme.unavailable.is_none())
+            .unwrap_or(&themes[0])
+            .palette(self.terminal)
+    }
+
+    /// What to say when the theme chosen cannot be had.
+    pub fn refused(&self) -> Option<String> {
+        let themes = self.themes();
+        let why = match themes.iter().find(|theme| theme.id == self.theme) {
+            Some(theme) => theme.unavailable?,
+            None => "unknown",
+        };
+        Some(format!(
+            "theme \"{}\": {why}, following the terminal",
+            self.theme
+        ))
+    }
+
+    /// Whether the theme's background is painted: asked for, or needed because
+    /// a light theme cannot be read on a dark terminal, and the reverse.
+    pub fn painted(&self) -> bool {
+        self.background == Background::Theme || self.palette().appearance != self.terminal
+    }
+}
+
+/// Asks the terminal whether its background is dark (OSC 11, then
+/// `COLORFGBG`, then dark). Call it before the terminal is read for keys.
+pub fn detect(colorfgbg: Option<&str>) -> Appearance {
+    let mut options = terminal_colorsaurus::QueryOptions::default();
+    // A terminal that does not know the question still answers at once the
+    // one sent with it; this bounds a slow link.
+    options.timeout = Duration::from_millis(200);
+    match terminal_colorsaurus::theme_mode(options) {
+        Ok(terminal_colorsaurus::ThemeMode::Light) => Appearance::Light,
+        Ok(terminal_colorsaurus::ThemeMode::Dark) => Appearance::Dark,
+        Err(_) => from_colorfgbg(colorfgbg),
+    }
+}
+
+/// `COLORFGBG` is `fg;bg` in ANSI numbers; 7 and 15 are the light
+/// backgrounds.
+fn from_colorfgbg(value: Option<&str>) -> Appearance {
+    match value.and_then(|v| v.rsplit(';').next()) {
+        Some("7" | "15") => Appearance::Light,
+        _ => Appearance::Dark,
+    }
+}
+
+#[cfg(test)]
+mod tests;

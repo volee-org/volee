@@ -15,6 +15,7 @@
 
 - [Rules files (Lua)](reference/rules.md)
 - [MCP tools for agents](reference/mcp.md)
+- [Themes](reference/themes.md)
 
 # Architecture
 

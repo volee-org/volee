@@ -32,6 +32,8 @@ fn open() -> Result<()> {
         socket: paths.socket.clone(),
         command,
         launching: super::launch::setup(&paths)?,
+        settings: super::theme::file(&paths),
+        theme: super::theme::configured(&paths),
     })?;
     Ok(())
 }

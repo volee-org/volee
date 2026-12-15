@@ -32,6 +32,29 @@ before `↵` runs it. It opens in a new tab of the multiplexer volee runs in
 repositories offered are those of `config.lua`. See
 [`volee launch`](cli.md#launching) for the same from a shell.
 
+### Themes
+
+`T` opens the list of themes. The whole screen takes the colors of the line the
+cursor is on; `↵` keeps them, `esc` goes back to what you had. The choice is
+written to `tui.json`, a file volee owns beside `config.lua`. From a shell,
+`volee theme ls` and `volee theme set <name>` do the same. A `theme` in
+[`config.lua`](configuration.md#theme) wins over both, and the list says so.
+
+The default, **Follow the terminal**, asks the terminal for its background when
+volee starts (the OSC 11 question, then `COLORFGBG`, then dark) and takes
+**Classic**, the colors volee always had, on a dark one, or **Catppuccin
+Latte** on a light one. A change of the terminal while volee runs is seen at
+the next start.
+
+A theme colors the text and keeps your terminal's background. `b` in the list
+paints the theme's own background instead. It is also painted without asking
+when the theme could not be read otherwise: a light theme on a dark terminal,
+or the reverse. The live view of an agent keeps the agent's own colors.
+
+The themes and their licences are listed in
+[Themes](../reference/themes.md). On macOS with Rex installed, its two chosen
+themes (dark and light) are offered too.
+
 ### Closing a mission
 
 A mission volee launched stays on screen until you close it: its coordinator,
