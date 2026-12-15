@@ -180,6 +180,10 @@ pub struct UiAgent {
     pub base_source: Option<String>,
     /// What git says of the branch against its base.
     pub changes: Option<Changes>,
+    /// The commit that was merged into `base`, when the branch is merged and
+    /// still points at it.
+    #[serde(default)]
+    pub merged_commit: Option<String>,
     /// It stopped and left commits its base does not have.
     pub finished: bool,
     /// The model's short name, such as `Opus 5.5`.

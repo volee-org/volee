@@ -113,10 +113,15 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 ));
             }
         }
-        Status::Idle => lines.push((
-            "Waits for its next instruction.".to_owned(),
-            theme::DIM.into(),
-        )),
+        Status::Idle => {
+            if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {
+                lines.push((changes(agent), theme::GREEN.into()));
+            }
+            lines.push((
+                "Waits for its next instruction.".to_owned(),
+                theme::DIM.into(),
+            ));
+        }
         Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED.into())),
         Status::Gone => lines.push(("Its process ended.".to_owned(), theme::DIM.into())),
     }
@@ -305,7 +310,11 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
             agent.mission.clone().unwrap_or_default(),
             theme::TEXT.into(),
         ),
-        ("changes", changes(agent), theme::TEXT.into()),
+        (
+            "changes",
+            super::changes_within(agent, inside.width.saturating_sub(10)),
+            theme::TEXT.into(),
+        ),
         (
             "where",
             if !agent.alive {

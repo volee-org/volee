@@ -674,11 +674,22 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
     app.hits.extend(hits);
 }
 
-/// `+212 −18 ↑3`, `no commit`, or nothing outside a repository.
+/// `+212 −18 ↑3`, `merged → main e632641`, `no commit`, or nothing outside a
+/// repository.
 pub(crate) fn changes(agent: &UiAgent) -> String {
     let Some(changes) = agent.changes else {
         return String::new();
     };
+    // Merged, it has nothing left against its base: say that, not that it
+    // did nothing. A pull request merged by squash leaves commits ahead.
+    let merged = changes
+        .merged
+        .then(|| agent.merged_commit.as_ref().zip(agent.base.as_ref()))
+        .flatten();
+    if let Some((commit, base)) = merged {
+        let dirty = if changes.dirty { " dirty" } else { "" };
+        return format!("merged → {base} {commit}{dirty}");
+    }
     if changes.files == 0 && changes.ahead == 0 {
         return if changes.dirty {
             "dirty".to_owned()
@@ -694,6 +705,20 @@ pub(crate) fn changes(agent: &UiAgent) -> String {
         text.push_str(" dirty");
     }
     text
+}
+
+/// [`changes`] in a column of `width`: a merged work that does not fit
+/// leaves out its commit rather than the branch it went into.
+pub(crate) fn changes_within(agent: &UiAgent, width: u16) -> String {
+    let full = changes(agent);
+    let commit = agent
+        .merged_commit
+        .as_ref()
+        .map(|commit| format!(" {commit}"));
+    match commit {
+        Some(commit) if full.width() > usize::from(width) => full.replace(&commit, ""),
+        _ => full,
+    }
 }
 
 /// An age in minutes, hours or days: the only times shown.
@@ -812,7 +837,7 @@ fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "BRANCH" => (agent.branch.clone().unwrap_or_default(), fg(theme::TEXT)),
                 "MODEL" => (agent.model.clone().unwrap_or_default(), fg(theme::DIM)),
                 "CTX" => (percent(agent), fg(theme::DIM)),
-                "CHANGES" => (changes(agent), fg(theme::TEXT)),
+                "CHANGES" => (changes_within(agent, w.saturating_sub(1)), fg(theme::TEXT)),
                 _ => (
                     if agent.background {
                         "background".to_owned()

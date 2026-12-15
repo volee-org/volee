@@ -233,6 +233,7 @@ mod tests {
             behind: 1,
             dirty: false,
             merged: false,
+            merged_commit: None,
             diff: DiffStat {
                 files: 3,
                 insertions: 10,

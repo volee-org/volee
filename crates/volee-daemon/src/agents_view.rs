@@ -713,6 +713,7 @@ fn git_facts(
         behind: report.behind,
         dirty: delivery.dirty,
         merged: delivery.merged_into_base,
+        merged_commit: None,
         diff: delivery.diff,
         push: delivery.push,
         merge_source: delivery.merged_into_base.then(|| "history".to_owned()),
@@ -735,6 +736,14 @@ fn git_facts(
             PrAnswer::NotMerged(pull_request) => facts.pull_request = pull_request,
             PrAnswer::Unknown(why) => facts.merge_unknown = Some(why),
         }
+    }
+    // Not the tip of a branch made again under the name of a merged one:
+    // that one is merged as far as git can tell, and nothing of it was.
+    if facts.merged && delivery.tip == delivery.unmerged_tip {
+        facts.merged_commit = delivery
+            .tip
+            .as_ref()
+            .map(|tip| tip.chars().take(7).collect());
     }
     Ok(Some((repo, Some(facts))))
 }

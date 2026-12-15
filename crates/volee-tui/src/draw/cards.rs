@@ -5,7 +5,9 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use volee_proto::ui::{Place, Subagent, UiAgent};
 
-use super::{CARDS, Frame, age, boxed, changes, color, glyph, percent, place_of, put, role, since};
+use super::{
+    CARDS, Frame, age, boxed, changes_within, color, glyph, percent, place_of, put, role, since,
+};
 use crate::app::{App, Status, Zone};
 use crate::motion::{EDGE_MS, FAST_FPS, PACKET_MS, Packet, REVEAL_MS, STEADY_FPS};
 use crate::theme::{self, bold, fg};
@@ -691,7 +693,7 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             line(&mut own, &app.activity(&agent.session_id), fg(curve));
         }
         line(&mut own, &context, fg(theme::DIM));
-        line(&mut own, &changes(agent), fg(theme::TEXT));
+        line(&mut own, &changes_within(agent, text), fg(theme::TEXT));
         let doing = app
             .decision(&agent.session_id)
             .map(|d| d.summary.clone())

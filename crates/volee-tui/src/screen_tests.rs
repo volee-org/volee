@@ -448,3 +448,45 @@ fn closed_missions_stay_reachable_once_every_session_is_gone() {
     assert_eq!(app.overlay, Some(Overlay::Rail), "the rail stays open");
     insta::assert_snapshot!("missions_closed_rail_80x24", screen(&mut app, 80, 24));
 }
+
+#[test]
+fn a_merged_work_says_where_it_went_and_with_which_commit() {
+    let mut agent = app().snapshot.agents.first().unwrap().clone();
+    agent.base = Some("main".to_owned());
+    agent.changes = Some(volee_proto::ui::Changes {
+        merged: true,
+        ..volee_proto::ui::Changes::default()
+    });
+    assert_eq!(crate::draw::changes(&agent), "no commit");
+    agent.merged_commit = Some("e632641".to_owned());
+    assert_eq!(crate::draw::changes(&agent), "merged → main e632641");
+
+    // Said on the card, in the table (without the commit where it does not
+    // fit) and under the screen.
+    let mut app = app();
+    let worker = app.agent("docs-api").unwrap().clone();
+    let agent = volee_proto::ui::UiAgent {
+        changes: agent.changes,
+        merged_commit: agent.merged_commit.clone(),
+        ..worker
+    };
+    let id = agent.session_id.clone();
+    for found in &mut app.snapshot.agents {
+        if found.session_id == id {
+            *found = volee_proto::ui::UiAgent {
+                state: Some(AgentState::Idle),
+                finished: false,
+                ..agent.clone()
+            };
+        }
+    }
+    app.selected = Some(id);
+    app.snapshot.decisions.clear();
+    let wide = screen(&mut app, 190, 50);
+    // Its small card, and the detail under the rail.
+    assert!(wide.matches("merged → main e632641").count() >= 2, "{wide}");
+    press(&mut app, &[KeyCode::Char('2')]);
+    let narrow = screen(&mut app, 80, 24);
+    assert!(narrow.contains("merged → main"), "{narrow}");
+    assert!(!narrow.contains("merged → mai…"), "{narrow}");
+}

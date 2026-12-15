@@ -553,6 +553,7 @@ mod tests {
                 behind: 0,
                 dirty,
                 merged: false,
+                merged_commit: None,
                 diff: DiffStat {
                     files: 0,
                     insertions: 0,

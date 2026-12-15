@@ -120,6 +120,9 @@ reasons, the AI review, the files and commits.
 | `R` | Set the risk by hand |
 | `e` / `E` | Open the selected file / the whole worktree in your editor |
 
+Once merged, the agent's card says `merged → main e632641`: the branch the
+work went into, and the commit of the agent's branch that is now part of it.
+
 A terminal editor and the diff tool open in a floating pane beside volee when
 it runs in a multiplexer that can, else in volee's own terminal, which comes
 back when you quit them. The editors and the diff tool are set in

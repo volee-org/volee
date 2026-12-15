@@ -737,6 +737,11 @@ pub struct GitFacts {
     pub dirty: bool,
     /// The branch is merged into its base, as far as git can tell.
     pub merged: bool,
+    /// The commit that was merged, abbreviated, while the branch still
+    /// points at it. Absent for a branch that moved since, or that was made
+    /// again under the same name.
+    #[serde(default)]
+    pub merged_commit: Option<String>,
     /// Files and lines changed against the merge base.
     pub diff: volee_core::delivery::DiffStat,
     /// Whether the branch reached its remote.

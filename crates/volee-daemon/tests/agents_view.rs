@@ -657,6 +657,31 @@ async fn what_the_view_saw_of_a_branch_survives_a_restart_and_proves_a_later_mer
     let facts = only_card(&daemon).await.git.unwrap();
     assert!(facts.merged, "{facts:?}");
     assert_eq!(facts.merge_source.as_deref(), Some("history"));
+    assert_eq!(facts.merged_commit.as_deref(), Some(&tip[..7]));
+}
+
+#[tokio::test]
+async fn a_branch_made_again_under_a_merged_name_names_no_merged_commit() {
+    let daemon = start(true);
+    commit_in_worktree(&daemon);
+    let tip = branch_tip(&daemon);
+    daemon
+        .store
+        .set_unmerged_tip(
+            &daemon.repo.to_string_lossy(),
+            "feat/invoices",
+            Some(&tip),
+            1,
+        )
+        .unwrap();
+    merge_into_main(&daemon);
+    // Where a new worktree of that name would start.
+    git(&daemon.worktree, &["reset", "--quiet", "--hard", "main"]);
+    daemon
+        .harness
+        .set(vec![session(ID, &daemon.worktree, AgentState::Idle)]);
+    let facts = only_card(&daemon).await.git.unwrap();
+    assert_eq!(facts.merged_commit, None, "{facts:?}");
 }
 
 #[tokio::test]
