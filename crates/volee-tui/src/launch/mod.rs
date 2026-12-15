@@ -376,6 +376,14 @@ fn lead_choice(request: &Request) -> (String, String, String) {
     (told, model, effort)
 }
 
+/// How finished work reaches the main branch and how a mission ends: the
+/// person does both, from the interface. Nothing here is a tool to call.
+fn finishing() -> &'static str {
+    "Finished work appears in the person's interface: they review it and merge it \
+     themselves (`m`, then `y`). You merge nothing and close nothing; the person closes the \
+     mission with `x` once it is done.\n"
+}
+
 fn brief(request: &Request, setup: &Setup) -> Option<String> {
     let volee = launcher(setup);
     let follow = follow(&volee);
@@ -401,7 +409,10 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
              {follow}\
              A command to be run by the person (a push, a deploy) is proposed, never run:\n\
              \x20 {volee} propose -- <command>\n\
-             When the work is done, report what was done, the proof and what is left.\n",
+             {flow}\
+             When every worker has finished, tell the person in one message what was done, the \
+             proof and what is left.\n",
+            flow = finishing(),
             name = request.name,
             objective = request.task,
             model = flag("model", &request.worker_model),
@@ -410,7 +421,8 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
         Kind::Lead => {
             let (told, model, effort) = lead_choice(request);
             Some(format!(
-                "You are the lead \"{name}\": you hand out the work and report to the person.\n\
+                "You are the lead \"{name}\": you hand out the work and tell the person what you \
+                 launched.\n\
                  You do not edit code. Known repositories:\n{known}\n\n\
                  One task in one repository is a worker:\n\
                  \x20 {volee} launch worker <repository> <name> \"<task>\" --model {model} --effort {effort}\n\
@@ -419,8 +431,10 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
                  --model <model> --effort <effort> --worker-model {model} --worker-effort {effort}\n\
                  {told}\
                  {follow}\
+                 {flow}\
                  A command to be run by the person (a push, a deploy) is proposed, never run:\n\
                  \x20 {volee} propose -- <command>\n",
+                flow = finishing(),
                 name = request.name,
                 known = setup
                     .repos

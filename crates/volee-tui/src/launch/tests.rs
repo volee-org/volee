@@ -297,3 +297,30 @@ fn a_mission_already_open_and_a_live_lead_of_that_name_are_refused() {
     taken_setup.busy.missions.clear();
     assert!(plan(&mission, &taken_setup, "id", Where::Background).is_ok());
 }
+
+#[test]
+fn a_brief_describes_the_real_flow_and_no_tool_that_is_gone() {
+    for kind in [Kind::Mission, Kind::Lead] {
+        let request = Request {
+            kind,
+            name: "refunds".into(),
+            task: "A customer can ask for a refund.".into(),
+            repos: setup().repos,
+            ..Request::default()
+        };
+        let brief = plan(&request, &setup(), "id-9", Where::Tab("rex"))
+            .unwrap()
+            .brief
+            .unwrap()
+            .1;
+        let lower = brief.to_lowercase();
+        for gone in ["request_approval", "approval", "approve", "close_mission"] {
+            assert!(
+                !lower.contains(gone),
+                "{kind:?} brief mentions {gone}: {brief}"
+            );
+        }
+        assert!(brief.contains("(`m`, then `y`)"), "{brief}");
+        assert!(brief.contains("closes the mission with `x`"), "{brief}");
+    }
+}

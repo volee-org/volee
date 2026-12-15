@@ -22,6 +22,11 @@ its work. It is shown under its agent.
 | **Lead** | A session you talk to: it starts workers and missions, and edits no file |
 | **On their own** | Sessions you started yourself, and workers launched with nobody above them (`+` with no parent). **Background** holds those in Claude Code's background |
 
+A coordinator or a lead merges nothing and closes nothing. The finished work of
+each of its workers reaches you like any other (`m`, then `y`, see
+[Decisions and finished work](decisions.md)), and you close the mission
+yourself with `x`.
+
 volee knows these links for what it launched (from `+` or `volee launch`). A
 session started by hand is on its own, unless an
 [external agent registry](../reference/environment.md#external-agent-registry)
