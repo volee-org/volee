@@ -352,9 +352,9 @@ fn the_first_run_from_what_was_found_to_what_was_written() {
 fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
     let (mut app, host) = opened(false);
     press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    // Lines: config, the repositories api, web, docs, the review, then the
-    // hooks of api, web, docs. Take docs, leave web, take the review, leave
-    // the hooks of api.
+    // Lines: config, the repositories api, web, docs (one tick each for its
+    // listing and its hooks), then the review. Leave web, take docs, take
+    // the review.
     let down = |app: &mut App, lines: usize| {
         for _ in 0..lines {
             press(app, &[KeyCode::Down]);
@@ -362,7 +362,6 @@ fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
         press(app, &[KeyCode::Char(' ')]);
     };
     down(&mut app, 2);
-    down(&mut app, 1);
     down(&mut app, 1);
     down(&mut app, 1);
     // Back and forth, and a new look, keep what was chosen.
@@ -374,7 +373,11 @@ fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
     answer(&mut app, &host, effect);
     assert_eq!(
         done(&host),
-        ["config api,docs review=true", "hooks on /home/ada/code/web"]
+        [
+            "config api,docs review=true",
+            "hooks on /home/ada/code/api",
+            "hooks on /home/ada/code/docs",
+        ]
     );
 }
 
@@ -406,6 +409,10 @@ fn a_hooks_file_git_would_commit_is_unticked_and_said() {
     let found = wizard.found.take().unwrap();
     app.setup_said(Reply::Found(found));
     press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("hooks off (!)"), "{shown}");
+    // On the line the arrows are on, the reason is written out.
+    press(&mut app, &[KeyCode::Down]);
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("git does not ignore this file"), "{shown}");
     let tasks = app.setup.as_ref().unwrap().tasks();
@@ -572,6 +579,74 @@ fn a_mission_adds_a_repository_by_its_path_and_ticks_it() {
     let path = PathBuf::from(format!("{HOME}/code/shop"));
     assert_eq!(request.repos, [Repo::at(&path)]);
     assert_eq!(request.remember, [path]);
+}
+
+/// Four neighbours with sessions: the proposal says one line per repository.
+fn crowded() -> (App, Arc<Fake>) {
+    let (mut app, host) = opened(false);
+    let wizard = app.setup.as_mut().unwrap();
+    let mut found = wizard.found.take().unwrap();
+    let api = found.repositories[0].clone();
+    for n in 0..9 {
+        let mut more = api.clone();
+        more.name = format!("extra-{n}");
+        more.path = PathBuf::from(format!("{HOME}/code/extra-{n}"));
+        found.repositories.push(more);
+    }
+    wizard.step = Step::Looking;
+    app.setup_said(Reply::Found(found));
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    (app, host)
+}
+
+#[test]
+fn a_repository_is_one_line_and_the_list_says_what_is_out_of_sight() {
+    let (mut app, _) = crowded();
+    for (width, height, name) in [
+        (80, 24, "setup_crowded_80x24"),
+        (100, 30, "setup_crowded_100x30"),
+        (190, 50, "setup_crowded_190x50"),
+    ] {
+        let shown = screen(&mut app, width, height);
+        // Once per repository, never twice.
+        assert!(shown.matches("] extra-3 ").count() <= 1, "{shown}");
+        assert!(!shown.contains("Hooks:"), "{shown}");
+        insta::assert_snapshot!(name, shown);
+    }
+    // Down to the last line: it is reached, and the list says more is above.
+    for _ in 0..20 {
+        press(&mut app, &[KeyCode::Down]);
+    }
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("extra-8"), "{shown}");
+    assert!(shown.contains("more above"), "{shown}");
+}
+
+#[test]
+fn the_line_under_the_arrows_says_where_its_hooks_go() {
+    let (mut app, _) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter, KeyCode::Down]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("~/code/api/.claude/settings.local.json"),
+        "{shown}"
+    );
+    assert!(shown.contains("ignored ✓"), "{shown}");
+    insta::assert_snapshot!("setup_selected_hooks_100x30", shown);
+}
+
+#[test]
+fn one_key_takes_or_leaves_both_the_listing_and_the_hooks() {
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    // api: down once, then leave it.
+    press(&mut app, &[KeyCode::Down, KeyCode::Char(' ')]);
+    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert_eq!(
+        done(&host),
+        ["config web review=false", "hooks on /home/ada/code/web"]
+    );
 }
 
 #[test]
@@ -769,7 +844,7 @@ fn a_neighbour_that_is_then_typed_is_ticked_in_the_proposal() {
     assert_eq!(step(&app), Some(Step::Proposal));
     let shown = screen(&mut app, 100, 30);
     let docs = shown.lines().find(|l| l.contains("docs")).unwrap_or("");
-    assert!(docs.contains("[x]"), "{shown}");
+    assert!(!docs.contains("[ ]"), "{shown}");
 }
 
 #[test]

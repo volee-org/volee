@@ -179,10 +179,19 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
         .saturating_sub(room)
         .min(lines.len().saturating_sub(room));
     let mut shown: Lines = lines.iter().skip(skip).take(room).cloned().collect();
+    // Said, not cut: what is out of sight, and which way.
     if lines.len() > skip + room
         && let Some(last) = shown.last_mut()
     {
-        *last = ("…".to_owned(), fg(theme::DIM));
+        *last = (
+            format!("  ↓ {} more below", lines.len() - skip - room + 1),
+            fg(theme::DIM),
+        );
+    }
+    if skip > 0
+        && let Some(first) = shown.first_mut()
+    {
+        *first = (format!("  ↑ {} more above", skip + 1), fg(theme::DIM));
     }
     write(buffer, inside, inside.y, &shown);
     let at = inside
@@ -579,6 +588,42 @@ fn file_note(repository: &Repository) -> String {
     note
 }
 
+/// A hooks file git would commit, token included.
+fn hooks_unsafe(repository: &Repository) -> bool {
+    repository.hooks_file_ignored != Some(true)
+}
+
+/// What the ticks of one repository line would do, in a few words.
+fn does(repository: &Repository, listed: Option<bool>, hooks: Option<bool>) -> String {
+    let mut parts = Vec::new();
+    if listed == Some(true) {
+        parts.push("config.lua");
+    }
+    if hooks == Some(true) {
+        parts.push("hooks");
+    }
+    if !parts.is_empty() {
+        let mut done = parts.join(" + ");
+        if repository.hooks_file_ignored != Some(true) {
+            match hooks {
+                Some(true) => done.push_str(" · hooks (!)"),
+                Some(false) if repository.sessions > 0 => {
+                    done.push_str(" · hooks off (!)");
+                }
+                _ => {}
+            }
+        }
+        return done;
+    }
+    match (hooks, repository.sessions) {
+        (Some(false), n) if n > 0 && repository.hooks_file_ignored != Some(true) => {
+            "hooks off (!)".to_owned()
+        }
+        (Some(_), 0) => "no session there".to_owned(),
+        _ => repository.seen.first().cloned().unwrap_or_default(),
+    }
+}
+
 #[allow(clippy::too_many_lines)] // One item per arm, read from top to bottom.
 fn proposal(
     wizard: &Wizard,
@@ -588,22 +633,24 @@ fn proposal(
 ) -> (Lines, usize) {
     let mut lines = Lines::new();
     let mut cursor = 0;
-    let mut hooks_said = false;
-    let mut preview_said = false;
+    let mut repositories_said = false;
     let mut writes_config = false;
-    for (index, (item, ticked)) in wizard.items.iter().enumerate() {
-        let selected = index == wizard.cursor;
+    for (row, group) in wizard.groups().iter().enumerate() {
+        let selected = row == wizard.cursor;
+        if selected {
+            cursor = lines.len();
+        }
         let pointer = if selected { "▸" } else { " " };
         let style = if selected {
             bold(theme::LAVENDER)
         } else {
             fg(theme::TEXT)
         };
+        let Some((item, ticked)) = group.first().and_then(|i| wizard.items.get(*i)) else {
+            continue;
+        };
         match item {
             Item::Theme => {
-                if selected {
-                    cursor = lines.len();
-                }
                 let file = Path::new(&found.configuration.file).with_file_name(FILE);
                 let name = wizard
                     .chosen_theme()
@@ -617,12 +664,8 @@ fn proposal(
                     ),
                     style,
                 ));
-                blank(&mut lines);
             }
             Item::Config => {
-                if selected {
-                    cursor = lines.len();
-                }
                 writes_config = *ticked;
                 let file = tilde(Path::new(&found.configuration.file), context);
                 lines.push((
@@ -635,33 +678,8 @@ fn proposal(
                 ));
                 dim(
                     &mut lines,
-                    "      with the repositories ticked here (o shows the file):",
+                    "      lists the repositories ticked below (o shows the file)",
                 );
-            }
-            Item::Repository(at) => {
-                let Some(repository) = found.repositories.get(*at) else {
-                    continue;
-                };
-                if selected {
-                    cursor = lines.len();
-                }
-                let path = wide.saturating_sub(48).clamp(16, 36);
-                // Without the file, its repositories go nowhere.
-                let style = if selected || writes_config {
-                    style
-                } else {
-                    fg(theme::DIM)
-                };
-                lines.push((
-                    format!(
-                        "    {pointer} {} {}{}{}",
-                        checkbox(*ticked),
-                        column(&repository.name, 14),
-                        path_column(&tilde(&repository.path, context), path),
-                        repository.seen.first().map_or("", String::as_str)
-                    ),
-                    style,
-                ));
             }
             Item::Review => {
                 blank(&mut lines);
@@ -675,64 +693,96 @@ fn proposal(
                     ),
                     style,
                 ));
-                blank(&mut lines);
             }
-            Item::Hooks(at) => {
+            Item::Repository(at) | Item::Hooks(at) => {
                 let Some(repository) = found.repositories.get(*at) else {
                     continue;
                 };
-                if !hooks_said {
-                    text(
+                if !repositories_said {
+                    blank(&mut lines);
+                    if selected {
+                        cursor = lines.len();
+                    }
+                    head(
                         &mut lines,
-                        "Hooks: they bring an agent's permissions and questions into volee.",
+                        "REPOSITORIES  one tick: listed in config.lua, hooks written",
                     );
-                    hooks_said = true;
+                    repositories_said = true;
                 }
-                if selected {
-                    cursor = lines.len();
-                }
-                let file = format!(
-                    "{}/.claude/settings.local.json",
-                    tilde(&repository.path, context)
-                );
-                let note = if repository.sessions == 0 && !ticked {
-                    "no session there".to_owned()
-                } else {
-                    file_note(repository)
+                let state = |wanted: fn(&Item) -> bool| {
+                    group
+                        .iter()
+                        .filter_map(|i| wizard.items.get(*i))
+                        .find(|(item, _)| wanted(item))
+                        .map(|(_, ticked)| *ticked)
                 };
+                let listed = state(|item| matches!(item, Item::Repository(_)));
+                let hooks = state(|item| matches!(item, Item::Hooks(_)));
+                let all = group
+                    .iter()
+                    .filter_map(|i| wizard.items.get(*i))
+                    .all(|(_, ticked)| *ticked);
+                let any = listed == Some(true) || hooks == Some(true);
+                let boxed = if all {
+                    "[x]"
+                } else if any {
+                    "[~]"
+                } else {
+                    "[ ]"
+                };
+                // Without the file, its repositories go nowhere.
+                let orphan = listed.is_some() && !writes_config && hooks != Some(true);
+                let style = if selected || !orphan {
+                    style
+                } else {
+                    fg(theme::DIM)
+                };
+                let path = wide.saturating_sub(48).clamp(16, 36);
                 lines.push((
                     format!(
-                        "{pointer} {} {}{note}",
-                        checkbox(*ticked),
-                        path_column(&file, 49)
+                        "{pointer} {boxed} {}{}{}",
+                        column(&repository.name, 14),
+                        path_column(&tilde(&repository.path, context), path),
+                        does(repository, listed, hooks)
                     ),
                     style,
                 ));
-                if repository.hooks_file_ignored != Some(true)
-                    && (repository.sessions > 0 || *ticked)
-                {
-                    lines.push((
-                        "      ! git does not ignore this file, which would hold a token"
-                            .to_owned(),
-                        fg(theme::PEACH),
-                    ));
-                }
-                if hooks_of(found, repository) == Hooks::OtherPort {
+                // What the hooks are, under the line the arrows are on.
+                if selected && let Some(on) = hooks {
+                    let file = format!(
+                        "{}/.claude/settings.local.json",
+                        tilde(&repository.path, context)
+                    );
+                    // The note first: a long path loses its start, not the note.
+                    let note = file_note(repository);
+                    let room = wide.saturating_sub(note.width() + 12).max(20);
                     dim(
                         &mut lines,
-                        "      volee's hooks of another daemon are replaced",
+                        format!("      {note} · {}", path_column(&file, room).trim_end()),
                     );
-                }
-                if *ticked && !preview_said {
-                    dim(
-                        &mut lines,
-                        format!(
-                            "      + hooks: {} events posted to http://127.0.0.1:{}",
-                            context.hook_events, found.configuration.hook_port
-                        ),
-                    );
-                    dim(&mut lines, "      + a token, in clear in that file");
-                    preview_said = true;
+                    if hooks_unsafe(repository) {
+                        lines.push((
+                            "      ! git does not ignore this file, which would hold a token"
+                                .to_owned(),
+                            fg(theme::PEACH),
+                        ));
+                    }
+                    if on {
+                        dim(
+                            &mut lines,
+                            format!(
+                                "      + hooks: {} events posted to http://127.0.0.1:{}",
+                                context.hook_events, found.configuration.hook_port
+                            ),
+                        );
+                        dim(&mut lines, "      + a token, in clear in that file");
+                    }
+                    if hooks_of(found, repository) == Hooks::OtherPort {
+                        dim(
+                            &mut lines,
+                            "      volee's hooks of another daemon are replaced",
+                        );
+                    }
                 }
             }
         }

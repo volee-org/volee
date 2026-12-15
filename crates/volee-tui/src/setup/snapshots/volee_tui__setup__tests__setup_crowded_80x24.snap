@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ setup · nothing has been written
+────────────────────────────────────────────────────────────────────────────────
+  ┏━ what volee would write · space takes or leaves a line ━━━━━━━━━━━━━━━━━━┓
+  ┃  ▸ [x] ~/.config/volee/config.lua                       new file         ┃
+  ┃        lists the repositories ticked below (o shows the file)            ┃
+  ┃                                                                          ┃
+  ┃  REPOSITORIES  one tick: listed in config.lua, hooks written             ┃
+  ┃    [x] api           ~/code/api              config.lua + hooks          ┃
+  ┃    [x] web           ~/code/web              config.lua + hooks          ┃
+  ┃    [ ] docs          ~/code/docs             no session there            ┃
+  ┃    [x] extra-0       ~/code/extra-0          config.lua + hooks          ┃
+  ┃    [x] extra-1       ~/code/extra-1          config.lua + hooks          ┃
+  ┃    [x] extra-2       ~/code/extra-2          config.lua + hooks          ┃
+  ┃    [x] extra-3       ~/code/extra-3          config.lua + hooks          ┃
+  ┃    [x] extra-4       ~/code/extra-4          config.lua + hooks          ┃
+  ┃    [x] extra-5       ~/code/extra-5          config.lua + hooks          ┃
+  ┃    [x] extra-6       ~/code/extra-6          config.lua + hooks          ┃
+  ┃    [x] extra-7       ~/code/extra-7          config.lua + hooks          ┃
+  ┃    ↓ 6 more below                                                        ┃
+  ┃                                                                          ┃
+  ┃  space take/leave   o whole diff   ↵ write ticked   ← back   esc none    ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   3 of 3 · 12 files to write               ↵ write   esc write nothing

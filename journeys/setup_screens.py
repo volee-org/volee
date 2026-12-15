@@ -138,27 +138,29 @@ def run(j):
               ui.sees("what volee would write", "the whole file") or ui.sees("what volee would write"))
     nothing_written("with the proposal on screen")
 
-    def ticked(name, section):
-        for line in ui.screen().splitlines():
-            if name in line and section in line:
-                return "[x]" in line
-        return None
+    def row(name):
+        """The one line of a repository in the proposal: tick, name, path, what is done for it."""
+        return line_of(ui, "] " + name + " ")
+
+    def ticked(name):
+        return "[x]" in row(name) or "[~]" in row(name)
 
     j.check("config.lua is proposed as a new file, ticked",
             "[x]" in line_of(ui, j.config_file) and "new file" in line_of(ui, j.config_file),
             line_of(ui, j.config_file))
-    j.check("a repository the person typed outside is ticked", ticked("delta ", "typed") is True,
-            line_of(ui, "delta "))
+    j.check("a repository the person typed outside is ticked", ticked("delta"), row("delta"))
     j.check("a repository the person typed, beside another, is ticked too",
-            ticked("beta1 ", "typed") is True, line_of(ui, "beta1 "))
-    j.check("the repository volee runs in is ticked", ticked("alpha1 ", "code/alpha1") is True,
-            line_of(ui, "alpha1 "))
-    j.check("a neighbour nobody named is not ticked", ticked("gamma1 ", "beside") is False,
-            line_of(ui, "gamma1 "))
-    hook_lines = [line for line in ui.screen().splitlines() if "settings.local.json" in line]
+            ticked("beta1"), row("beta1"))
+    j.check("the repository volee runs in is ticked", ticked("alpha1"), row("alpha1"))
+    j.check("a neighbour nobody named is not ticked",
+            "[ ]" in row("gamma1") and "beside" in row("gamma1"), row("gamma1"))
+    j.check("each repository is on one line, never listed twice",
+            all(len([line for line in ui.screen().splitlines() if "] " + name + " " in line]) == 1
+                for name in ("alpha1", "beta1", "gamma1", "delta")), ui.screen()[-900:])
     j.check("only the hooks of the repository volee runs in are ticked (no session runs elsewhere)",
-            hook_lines and [line for line in hook_lines if "[x]" in line]
-            == [line for line in hook_lines if "code/alpha1/" in line], hook_lines)
+            "+ hooks" in row("alpha1")
+            and not any("+ hooks" in row(name) for name in ("beta1", "gamma1", "delta")),
+            [row(name) for name in ("alpha1", "beta1", "gamma1", "delta")])
     j.check("the theme chosen is proposed as tui.json",
             "[x]" in line_of(ui, "tui.json") and "catppuccin-latte" in line_of(ui, "tui.json"),
             line_of(ui, "tui.json"))
@@ -170,16 +172,14 @@ def run(j):
     ui.keys("Escape")
     j.require("Esc closes the diff and stays in the setup", ui.lacks("the whole file")
               and ui.sees("what volee would write"))
-    j.require("the hooks line of delta can be reached", goto(ui, "/delta/.claude/settings.local.json")
-              or goto(ui, "delta/.claude/settings.local.json"), ui.screen()[-600:])
+    j.require("the line of delta can be reached", goto(ui, "] delta "), ui.screen()[-600:])
     ui.keys("o")
     j.check("o on a hooks line shows the hooks, with no token in clear",
             ui.sees("the whole file", "PermissionRequest", "Bearer <a token>"), ui.screen()[-400:])
     ui.keys("Escape")
     ui.keys("Space")
-    j.check("space ticks the hooks of delta",
-            j.wait(lambda: "[x]" in line_of(ui, "delta/.claude/settings.local.json"), 10),
-            line_of(ui, "delta/.claude/settings.local.json"))
+    j.check("space ticks the hooks of delta, on its one line",
+            j.wait(lambda: "+ hooks" in line_of(ui, "] delta "), 10), line_of(ui, "] delta "))
     nothing_written("with the line ticked, before Enter")
     ui.keys("Enter")
     j.require("Enter asks before writing", ui.sees("Write 4 files?", "y yes"))
