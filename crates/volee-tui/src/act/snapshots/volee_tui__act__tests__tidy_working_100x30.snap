@@ -7,9 +7,9 @@ expression: screen(&mut app)
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ WORKTREES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃ shop                                                                  ┃
-│   ◆ lead-shop        ◉ │ ┃ ▸ done                                  working…                      ┃
-│                        │ ┃   next                                  can go: merged into main      ┃
-│ ▾ MISSIONS ─────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ◉ │ ┃   first                                 can go: merged into main      ┃
+│                        │ ┃ ▸ done                                  working…                      ┃
+│ ▾ MISSIONS ─────────── │ ┃   next                                  can go: merged into main      ┃
 │   ◆ auth-refactor    ● │ ┃                                                                       ┃
 │   ◆ checkout-v2      ◉ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃

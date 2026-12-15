@@ -929,14 +929,15 @@ impl App {
                 return Some(None);
             }
             Mode::Tidy { repo, path, .. } => {
+                // The cursor stays on its row: only the window closes.
                 if code == KeyCode::Char('y') && !offline {
-                    self.close();
+                    self.act.mode = Mode::None;
                     self.act.busy = Some("working… removing the worktree");
                     self.act.removing = Some(path.clone());
                     return Some(Some(Effect::Call(Call::Tidy(repo, path))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
-                    self.close();
+                    self.act.mode = Mode::None;
                 }
                 return Some(None);
             }

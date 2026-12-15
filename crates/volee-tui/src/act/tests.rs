@@ -584,9 +584,9 @@ fn worktrees_are_read_again_only_when_an_agent_in_one_moves() {
 fn a_removal_says_it_works_and_the_row_leaves_when_it_is_done() {
     let mut app = app();
     keys(&mut app, "5");
-    app.reply(worktree_list(&["done", "next"]));
+    app.reply(worktree_list(&["first", "done", "next"]));
     screen(&mut app);
-    keys(&mut app, "c");
+    keys(&mut app, "jc");
     assert!(keys(&mut app, "y").is_some());
     insta::assert_snapshot!("tidy_working_100x30", screen(&mut app));
     assert_eq!(keys(&mut app, "c"), None, "one removal at a time");
@@ -600,6 +600,7 @@ fn a_removal_says_it_works_and_the_row_leaves_when_it_is_done() {
     key(&mut app, KeyCode::Esc);
     let shown = screen(&mut app);
     assert!(!shown.contains("done"), "{shown}");
+    // The line that took its place has the cursor, not the top of the list.
     assert!(!shown.contains("working…"), "{shown}");
     assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("next"));
 }
@@ -621,4 +622,15 @@ fn a_refused_removal_keeps_the_row() {
     key(&mut app, KeyCode::Esc);
     let shown = screen(&mut app);
     assert!(shown.contains("can go: merged into main"), "{shown}");
+}
+
+#[test]
+fn cancelling_a_removal_leaves_the_cursor_on_its_row() {
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(worktree_list(&["first", "done"]));
+    screen(&mut app);
+    keys(&mut app, "jc");
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("done"));
 }
