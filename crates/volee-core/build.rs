@@ -15,7 +15,7 @@ fn main() {
     }
     let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
     let long = match git(&["rev-parse", "--short=7", "HEAD"]) {
-        Some(commit) => format!("{version} (v2 {commit})"),
+        Some(commit) => format!("{version} ({commit})"),
         None => version,
     };
     println!("cargo:rustc-env=VOLEE_LONG_VERSION={long}");

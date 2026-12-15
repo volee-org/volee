@@ -1,4 +1,4 @@
-//! `volee hook`: what the hooks an earlier volee gave a session still call.
+//! `volee hook`: hidden, for the sessions whose hooks still call it.
 //! It reads the payload and succeeds in silence, so that such a session is
 //! neither blocked nor slowed down: an unknown command would exit 2, which
 //! Claude Code reads as "block this".

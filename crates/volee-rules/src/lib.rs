@@ -1,4 +1,4 @@
-//! The Lua rules of volee (v2, step 8).
+//! The Lua rules of volee.
 //!
 //! Rust owns the facts and the effects; Lua only decides. A rules file is a
 //! Lua chunk that returns a table: readable settings (sensitive paths, size

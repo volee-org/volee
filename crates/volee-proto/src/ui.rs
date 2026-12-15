@@ -5,9 +5,6 @@
 //! `ui.subscribe` answers with the current snapshot, then sends a
 //! `ui.snapshot` notification at each new one. A snapshot is never a diff: it
 //! is small (tens of agents) and cannot drift.
-//!
-//! The decision types here are also what the web interface receives, so their
-//! JSON shape must not change without it.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

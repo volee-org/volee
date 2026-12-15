@@ -1,6 +1,6 @@
 //! The configuration file of volee, `~/.config/volee/config.lua`.
 //!
-//! The file is Lua that returns a table (ADR 0037, amended in step 8), run in
+//! The file is Lua that returns a table (ADR 0037), run in
 //! the same sandbox as the rules files. Every setting is optional, a missing
 //! file means the defaults, and unknown keys are errors: a typo becomes a
 //! clear message instead of a setting that silently does nothing. The
@@ -26,7 +26,7 @@ pub const EXAMPLE: &str = include_str!("example.lua");
 /// The name of the configuration file inside volee's config directory.
 pub const CONFIG_FILE: &str = "config.lua";
 
-/// The name of the TOML file of volee 0.x, which is not read any more.
+/// The TOML file volee 0.18 reads its configuration from. It is not read here.
 pub const LEGACY_CONFIG_FILE: &str = "config.toml";
 
 /// Why the configuration could not be loaded.
@@ -178,7 +178,7 @@ pub struct Review {
     /// Whether the daemon reviews at all.
     pub enabled: bool,
     /// Whether a finished-work card is reviewed as soon as it appears
-    /// (`true`) or only when asked (`POST /api/agents/{id}/review`).
+    /// (`true`) or only when asked.
     pub auto: bool,
     /// How long, in seconds, one reviewer may run.
     pub timeout: u64,
@@ -238,7 +238,7 @@ pub struct Hooks {
     /// The TCP port on 127.0.0.1.
     pub port: u16,
     /// How long, in seconds, a permission request is held for the person to
-    /// decide in the browser. `volee doctor` writes it as the hook's timeout;
+    /// decide. `volee doctor` writes it as the hook's timeout;
     /// when it runs out, Claude Code asks in the terminal as usual.
     pub permission_timeout: u64,
 }
@@ -555,8 +555,8 @@ pub fn repo_at<'a>(repos: &'a BTreeMap<String, Repo>, path: &Path) -> Option<(&'
         .map(|(name, repo)| (name.as_str(), repo))
 }
 
-/// The TOML file of volee 0.x in `config_dir`, if one is still there. volee
-/// never reads it and never converts it.
+/// The TOML file in `config_dir`, if there is one. volee never reads it and
+/// never converts it.
 pub fn legacy_file(config_dir: &Path) -> Option<PathBuf> {
     let path = config_dir.join(LEGACY_CONFIG_FILE);
     path.is_file().then_some(path)
@@ -566,7 +566,7 @@ pub fn legacy_file(config_dir: &Path) -> Option<PathBuf> {
 /// calls this program.
 pub fn legacy_warning(legacy: &Path, command: &str) -> String {
     format!(
-        "{} is ignored: volee reads {CONFIG_FILE} now (see `{command} config init`)",
+        "{} is ignored: volee reads {CONFIG_FILE} (see `{command} config init`)",
         legacy.display()
     )
 }

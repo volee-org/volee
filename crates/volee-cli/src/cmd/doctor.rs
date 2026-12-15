@@ -600,7 +600,7 @@ fn question_entry(port: u16, holds: Holds, token: &str) -> Value {
 }
 
 /// `settings` with volee's hooks for `port` and `token`, replacing any
-/// earlier volee entries and keeping everything else.
+/// the volee entries it had and keeping everything else.
 fn with_hooks(settings: Value, port: u16, holds: Holds, token: &str) -> Result<Value> {
     let (mut settings, _) = without_hooks(settings)?;
     let root = settings

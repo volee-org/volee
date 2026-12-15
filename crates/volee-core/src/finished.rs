@@ -1,9 +1,9 @@
-//! What counts as finished work (v2, step 2).
+//! What counts as finished work.
 //!
 //! One question, answered in one place: has this agent stopped and left
 //! something for a person to look at? [`is_finished_work`] is that rule. It
-//! is deliberately small and takes only facts, so that the rules of step 8
-//! (Lua) can replace it without touching what gathers the facts.
+//! is deliberately small and takes only facts, so that the rules written
+//! in Lua can replace it without touching what gathers the facts.
 //!
 //! The facts come from two sources that disagree in speed: Claude Code's
 //! hooks say when the agent last did something and when it last stopped; git

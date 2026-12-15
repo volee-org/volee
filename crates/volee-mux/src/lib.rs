@@ -4,8 +4,7 @@
 //! reads a screen and never types into an agent (volee observes, it does not
 //! own terminals). The live view does both, only while it is open: that is
 //! `volee-live` (ADR 0045), which an adapter only tells how to connect. The client runs it, with its own environment: the daemon
-//! only says where an agent is (the web interface is the exception until it
-//! is removed, ADR 0036).
+//! only says where an agent is.
 //!
 //! Programs are run with an argument list, never through a shell, and every
 //! call has a timeout. The adapters are [`tmux::Tmux`], [`herdr::Herdr`] and

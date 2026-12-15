@@ -1,4 +1,4 @@
-//! The AI pre-reviews of a branch tip (v2): one row per `(repo, branch, tip)`,
+//! The AI pre-reviews of a branch tip: one row per `(repo, branch, tip)`,
 //! so that a tip is never reviewed twice, and its findings.
 //!
 //! A review is an opinion: nothing here gates anything.

@@ -1,4 +1,4 @@
-//! The risk a person set by hand on a branch tip (v2, step 8).
+//! The risk a person set by hand on a branch tip.
 
 use rusqlite::{OptionalExtension, params};
 

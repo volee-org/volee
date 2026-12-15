@@ -1,4 +1,4 @@
-//! The AI pre-review of finished work (v2, step 7).
+//! The AI pre-review of finished work.
 //!
 //! When an agent has finished work (commits its base does not have), the
 //! daemon asks Claude Code's native `/code-review` for an **opinion** on the

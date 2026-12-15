@@ -1,6 +1,6 @@
-//! Held decisions (v2, steps 4 and 5): the permission requests and the
+//! Held decisions: the permission requests and the
 //! questions Claude Code asks through `http` hooks, kept open until the
-//! person decides in the browser.
+//! person decides.
 //!
 //! A hook request that asks for a decision is **held**: the handler waits on
 //! a channel, a card appears in the inbox, and the request is answered with

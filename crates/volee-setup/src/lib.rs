@@ -26,7 +26,7 @@ pub use hooks::SettingsFile;
 pub use machine::{Multiplexer, Tool};
 pub use repositories::Repository;
 
-/// The oldest Claude Code volee v2 was measured with: hooks, `claude agents
+/// The oldest Claude Code volee was measured with: hooks, `claude agents
 /// --json` and the held decisions behave as documented from there.
 pub const MIN_CLAUDE: Version = Version::new(2, 1, 330);
 

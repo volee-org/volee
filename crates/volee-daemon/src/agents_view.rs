@@ -1,4 +1,4 @@
-//! The agents the daemon sees (v2, step 2): `claude agents --json` joined to
+//! The agents the daemon sees: `claude agents --json` joined to
 //! the hook events stored for each session and to what git says of each
 //! session's branch.
 //!

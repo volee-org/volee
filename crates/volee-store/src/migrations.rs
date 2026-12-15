@@ -63,7 +63,7 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (repo, branch, tip)
     );
     ",
-    // 4: the AI pre-reviews of a branch tip and their findings (v2).
+    // 4: the AI pre-reviews of a branch tip and their findings.
     "
     CREATE TABLE reviews (
         id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -93,7 +93,7 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (review_id, position)
     );
     ",
-    // 5: the risk a person set by hand on a branch tip (v2, step 8). It is
+    // 5: the risk a person set by hand on a branch tip. It is
     // per tip: a new commit is judged by the rules again.
     "
     CREATE TABLE risk_overrides (
@@ -104,7 +104,7 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (repo, tip)
     );
     ",
-    // 6: what the person does on a finished change (v2, step 9): the line
+    // 6: what the person does on a finished change: the line
     // comments, per branch tip, and the journal of actions.
     "
     CREATE TABLE line_comments (
@@ -271,7 +271,7 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(tables, 0, "no v2 table was added");
+        assert_eq!(tables, 0, "no table was added");
     }
 
     #[test]

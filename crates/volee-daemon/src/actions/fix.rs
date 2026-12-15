@@ -1,4 +1,4 @@
-//! Asking an agent for a fix (v2, step 9, ADR 0041): how the text reaches
+//! Asking an agent for a fix (ADR 0041): how the text reaches
 //! the session, and how volee knows it did.
 //!
 //! Measured on Claude Code 2.1.330 (and the resume again on 2.1.346), and

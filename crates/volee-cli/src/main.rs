@@ -130,7 +130,7 @@ enum Command {
         #[arg(required = true, trailing_var_arg = true)]
         command: Vec<String>,
     },
-    /// Kept for sessions whose hooks an earlier volee wrote: does nothing.
+    /// Does nothing: some sessions have hooks that call it.
     #[command(hide = true)]
     Hook {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]

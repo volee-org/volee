@@ -103,7 +103,7 @@ impl FakeForge {
     }
 
     /// How many times the agents view asked about `repo`, the repository's
-    /// main checkout. (The 0.x delivery evidence asks too, from the
+    /// main checkout. (The delivery evidence asks too, from the
     /// worktree's directory: it is not counted.)
     fn calls_in(&self, repo: &Path) -> usize {
         self.calls

@@ -1,7 +1,6 @@
 //! What a user interface does through the daemon: decide held requests, read
 //! and act on finished work, open an editor, list the journal and the
-//! worktrees. The web interface does the same over HTTP, through the same
-//! code of the daemon.
+//! worktrees.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -123,7 +122,7 @@ pub const QUESTION_EXTENSION_SECS: u64 = 600;
 /// How much one [`Extend`] gives, from now.
 pub const QUESTION_STEP_SECS: u64 = 120;
 
-/// What the person chose. The JSON is also what the web interface posts.
+/// What the person chose.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum Decision {
@@ -467,7 +466,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_decision_keeps_the_json_of_the_web_interface() {
+    fn a_decision_has_a_stable_json() {
         let allow: Decision = serde_json::from_str(r#"{"action":"allow","suggestion":0}"#).unwrap();
         assert_eq!(
             allow,

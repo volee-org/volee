@@ -1,4 +1,4 @@
-//! The hook events Claude Code posts to the daemon (v2, step 1).
+//! The hook events Claude Code posts to the daemon.
 //!
 //! Each event is stored as it arrived: the raw JSON payload, plus the few
 //! columns that filter and index it. Rows are never updated or deleted, and

@@ -1,5 +1,5 @@
 //! What the daemon remembers about branches between two readings and across
-//! restarts (v2): the last tip seen with commits of its own, which proves a
+//! restarts: the last tip seen with commits of its own, which proves a
 //! merge once that commit is part of the base, and the answers of the forge
 //! about a branch's pull request, which cost a network call.
 

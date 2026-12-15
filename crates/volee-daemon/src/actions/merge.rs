@@ -1,5 +1,4 @@
-//! Merging a finished change (v2, step 9), by the flow of 0.x kept: the
-//! daemon merges, with delivery evidence (ADR 0011) and by the repository's
+//! Merging a finished change, the daemon merges, with delivery evidence (ADR 0011) and by the repository's
 //! method (ADR 0032).
 //!
 //! - A repository whose `origin` is on a forge: the pull request at the tip
