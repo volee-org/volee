@@ -270,7 +270,7 @@ fn settings(paths: &Paths) -> volee_config::Config {
     }
     volee_config::Config::load(&paths.config_file(), &home).unwrap_or_else(|error| {
         tracing::warn!(%error, "ignoring the configuration file");
-        volee_config::Config::default()
+        volee_config::Config::default().with_added(&paths.config_file(), &home)
     })
 }
 

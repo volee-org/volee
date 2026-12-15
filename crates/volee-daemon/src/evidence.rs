@@ -529,8 +529,8 @@ impl Refresher {
     /// else the name git gives it.
     fn repo_name(&self, info: &RepoInfo) -> String {
         self.settings
-            .repo_at(&info.main_checkout)
-            .map_or_else(|| info.name.clone(), |(name, _)| name.to_owned())
+            .current_name_at(&info.main_checkout)
+            .unwrap_or_else(|| info.name.clone())
     }
 
     /// The base of the work on `branch`, by the one rule of

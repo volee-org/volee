@@ -7,12 +7,18 @@
 //! decisions about changes (risk, layers, merge, the held question delay)
 //! are not here: they live in the rules files.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+
+mod repos;
+
+pub use repos::{
+    Added, REPOS_FILE, read_added, repo_name, repos_file, starting_config, with_tilde, write_added,
+};
 
 /// A commented example configuration, also written by `volee config init`.
 pub const EXAMPLE: &str = include_str!("example.lua");
@@ -68,8 +74,19 @@ pub enum ConfigError {
 pub struct Config {
     /// Defaults for the agents volee launches.
     pub agents: AgentDefaults,
-    /// Repositories volee may launch agents in, by name.
+    /// Repositories volee may launch agents in, by name: those of this
+    /// file and, once loaded, those of `repos.json` beside it.
     pub repos: BTreeMap<String, Repo>,
+    /// The names in `repos` that come from `repos.json`.
+    #[serde(skip)]
+    pub added: BTreeSet<String>,
+    /// What is wrong with `repos.json`, when something is: the configuration
+    /// is used all the same.
+    #[serde(skip)]
+    pub repos_warning: Option<String>,
+    /// `repos.json` and the home directory, to read the list again.
+    #[serde(skip)]
+    pub repos_source: Option<(PathBuf, PathBuf)>,
     /// Messaging settings.
     pub messages: Messages,
     /// What the daemon does with git in the background.
@@ -398,12 +415,14 @@ pub fn split_command(line: &str) -> Result<Vec<String>, String> {
 }
 
 impl Config {
-    /// Loads `path`, expanding `~` with `home`. A missing file means the
-    /// defaults.
+    /// Loads `path`, expanding `~` with `home`, then the repositories of
+    /// `repos.json` beside it. A missing file means the defaults.
     pub fn load(path: &Path, home: &Path) -> Result<Self, ConfigError> {
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(Self::default().with_added(path, home));
+            }
             Err(source) => {
                 return Err(ConfigError::Read {
                     path: path.to_owned(),
@@ -411,7 +430,61 @@ impl Config {
                 });
             }
         };
-        Self::parse(&text, path, home)
+        Ok(Self::parse(&text, path, home)?.with_added(path, home))
+    }
+
+    /// This configuration with the repositories of the `repos.json` that
+    /// goes with `config_file`; a repository already here, by name or by
+    /// path, stays as it is.
+    #[must_use]
+    pub fn with_added(mut self, config_file: &Path, home: &Path) -> Self {
+        let file = repos_file(config_file);
+        match read_added(&file, home) {
+            Ok(added) => {
+                if !added.skipped.is_empty() {
+                    self.repos_warning = Some(added.skipped.join("; "));
+                }
+                self.merge(added.repos);
+            }
+            Err(error) => self.repos_warning = Some(error.to_string()),
+        }
+        self.repos_source = Some((file, home.to_owned()));
+        self
+    }
+
+    fn merge(&mut self, added: BTreeMap<String, PathBuf>) {
+        for (name, path) in added {
+            if self.repos.contains_key(&name) || self.repos.values().any(|r| r.path == path) {
+                continue;
+            }
+            let repo = Repo {
+                path,
+                base: None,
+                merge: None,
+            };
+            self.repos.insert(name.clone(), repo);
+            self.added.insert(name);
+        }
+    }
+
+    /// The repositories as they are now: `config.lua` as it was read, and
+    /// `repos.json` read again, so that the daemon sees an addition without a
+    /// restart. A list that cannot be read keeps what was loaded.
+    pub fn current_repos(&self) -> BTreeMap<String, Repo> {
+        let Some(added) = self
+            .repos_source
+            .as_ref()
+            .and_then(|(file, home)| read_added(file, home).ok())
+        else {
+            return self.repos.clone();
+        };
+        let mut now = Self {
+            repos: self.repos.clone(),
+            ..Self::default()
+        };
+        now.repos.retain(|name, _| !self.added.contains(name));
+        now.merge(added.repos);
+        now.repos
     }
 
     /// Runs configuration text. `path` only names the file in errors.
@@ -480,20 +553,31 @@ impl Config {
 
     /// The repository whose main checkout is `path`, if one is configured.
     pub fn repo_at(&self, path: &Path) -> Option<(&str, &Repo)> {
-        // As written first; else the same directory spelled another way
-        // (a link), since git answers with the resolved path.
-        let same = |other: &Path| matches!((other.canonicalize(), path.canonicalize()), (Ok(a), Ok(b)) if a == b);
-        self.repos
-            .iter()
-            .find(|(_, repo)| repo.path == path)
-            .or_else(|| self.repos.iter().find(|(_, repo)| same(&repo.path)))
-            .map(|(name, repo)| (name.as_str(), repo))
+        repo_at(&self.repos, path)
+    }
+
+    /// The name of the repository whose main checkout is `path`, with the
+    /// repositories as they are now.
+    pub fn current_name_at(&self, path: &Path) -> Option<String> {
+        repo_at(&self.current_repos(), path).map(|(name, _)| name.to_owned())
     }
 
     /// `repos.<name>.base` of the repository whose main checkout is `path`.
     pub fn base_at(&self, path: &Path) -> Option<&str> {
         self.repo_at(path)?.1.base.as_deref()
     }
+}
+
+/// The repository of `repos` whose main checkout is `path`.
+pub fn repo_at<'a>(repos: &'a BTreeMap<String, Repo>, path: &Path) -> Option<(&'a str, &'a Repo)> {
+    // As written first; else the same directory spelled another way (a
+    // link), since git answers with the resolved path.
+    let same = |other: &Path| matches!((other.canonicalize(), path.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    repos
+        .iter()
+        .find(|(_, repo)| repo.path == path)
+        .or_else(|| repos.iter().find(|(_, repo)| same(&repo.path)))
+        .map(|(name, repo)| (name.as_str(), repo))
 }
 
 /// The TOML file of volee 0.x in `config_dir`, if one is still there. volee
@@ -782,7 +866,13 @@ mod tests {
     fn a_missing_file_is_the_defaults() {
         let dir = tempfile::tempdir().unwrap();
         let config = Config::load(&dir.path().join("none.lua"), dir.path()).unwrap();
-        assert_eq!(config, Config::default());
+        assert_eq!(without_source(config), Config::default());
+    }
+
+    /// A loaded configuration also remembers where `repos.json` is.
+    fn without_source(mut config: Config) -> Config {
+        config.repos_source = None;
+        config
     }
 
     #[test]
@@ -800,6 +890,6 @@ mod tests {
         );
         assert!(!warning.contains('\n'), "one line");
         let config = Config::load(&dir.path().join(CONFIG_FILE), dir.path()).unwrap();
-        assert_eq!(config, Config::default());
+        assert_eq!(without_source(config), Config::default());
     }
 }

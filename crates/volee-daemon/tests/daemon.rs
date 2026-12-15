@@ -148,6 +148,31 @@ async fn status_reports_the_registry() {
 }
 
 #[tokio::test]
+async fn a_repository_added_to_the_list_is_seen_without_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = Paths::rooted(dir.path());
+    let socket = paths.socket.clone();
+    let listener = UnixListener::bind(&socket).unwrap();
+    let config_file = dir.path().join("config.lua");
+    let mut config = empty(paths);
+    config.evidence.settings = volee_config::Config::load(&config_file, dir.path()).unwrap();
+    let _task = tokio::spawn(Daemon::serve(listener, config));
+    let client = connect(&socket).await;
+    let repos = async || {
+        client
+            .call::<Status>(StatusParams::default())
+            .await
+            .unwrap()
+            .repos
+    };
+    assert_eq!(repos().await, Vec::<String>::new());
+
+    let added = [("web".to_owned(), dir.path().join("web"))].into();
+    volee_config::write_added(&volee_config::repos_file(&config_file), &added).unwrap();
+    assert_eq!(repos().await, ["web"]);
+}
+
+#[tokio::test]
 async fn a_client_with_another_protocol_is_told_so() {
     let daemon = start();
     let client = connect(&daemon.socket).await;

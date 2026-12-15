@@ -17,7 +17,9 @@ use crate::connect::{connect_or_start, paths};
 pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
     let env = volee_mux::process_env();
     let home = PathBuf::from(env.get("HOME").cloned().unwrap_or_default());
-    let config = volee_config::Config::load(&paths.config_file(), &home).unwrap_or_default();
+    let config = volee_config::Config::load(&paths.config_file(), &home).unwrap_or_else(|_| {
+        volee_config::Config::default().with_added(&paths.config_file(), &home)
+    });
     let claude = &config.claude.command;
     let claude = volee_mux::find_program(claude, &env)
         .map_or_else(|| claude.clone(), |path| path.display().to_string());

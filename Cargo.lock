@@ -2229,6 +2229,7 @@ name = "volee-config"
 version = "0.18.0"
 dependencies = [
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
  "volee-core",

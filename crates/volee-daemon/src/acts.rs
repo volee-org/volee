@@ -743,8 +743,8 @@ async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
             ));
         }
     }
-    for repo in shared.settings.repos.values() {
-        repos.insert(repo.path.clone(), repo.base.clone());
+    for repo in shared.settings.current_repos().into_values() {
+        repos.insert(repo.path, repo.base);
     }
     let actions = actions(shared)?;
     let merged = blocking(move || {

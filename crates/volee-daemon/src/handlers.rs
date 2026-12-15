@@ -169,7 +169,7 @@ async fn status(shared: &Arc<Shared>, params: StatusParams) -> Result<StatusInfo
         agents: state.registry().agents().count(),
         harnesses: shared.harnesses.clone(),
         forge: shared.forge_status(),
-        repos: shared.settings.repos.keys().cloned().collect(),
+        repos: shared.settings.current_repos().into_keys().collect(),
     })
 }
 
