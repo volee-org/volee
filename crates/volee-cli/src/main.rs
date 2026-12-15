@@ -171,7 +171,9 @@ enum LaunchCommand {
     },
     /// An objective over several repositories, led by a coordinator.
     Mission {
+        /// The mission's name.
         name: String,
+        /// What the mission is to achieve, as the coordinator is told it.
         objective: String,
         /// A repository of the configuration, or a directory; repeatable.
         #[arg(long = "repo", value_name = "REPOSITORY", required = true)]
@@ -179,29 +181,35 @@ enum LaunchCommand {
         /// The coordinator's model.
         #[arg(long)]
         model: Option<String>,
+        /// The coordinator's effort, Claude Code's `--effort`.
         #[arg(long)]
         effort: Option<String>,
         /// The model of the workers it launches.
         #[arg(long)]
         worker_model: Option<String>,
+        /// The effort of the workers it launches.
         #[arg(long)]
         worker_effort: Option<String>,
     },
     /// The agent that hands out the work.
     Lead {
+        /// The lead's name.
         name: String,
         /// What it starts with, if anything.
         task: Option<String>,
         /// Where it runs: a repository or a directory; this one when absent.
         #[arg(long = "repo", value_name = "REPOSITORY")]
         repo: Option<String>,
+        /// The lead's model, Claude Code's `--model`.
         #[arg(long)]
         model: Option<String>,
+        /// The lead's effort, Claude Code's `--effort`.
         #[arg(long)]
         effort: Option<String>,
         /// The model it gives what it launches; its own choice when absent.
         #[arg(long)]
         worker_model: Option<String>,
+        /// The effort it gives what it launches; its own choice when absent.
         #[arg(long)]
         worker_effort: Option<String>,
     },
@@ -492,6 +500,37 @@ mod tests {
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    /// Every subcommand, argument and option, however deep, says what it is
+    /// for. Hidden ones are skipped; clap's own `help` and `version` are
+    /// generated with text.
+    fn undocumented(command: &clap::Command, path: &str, found: &mut Vec<String>) {
+        for arg in command.get_arguments() {
+            if arg.is_hide_set() || matches!(arg.get_id().as_str(), "help" | "version") {
+                continue;
+            }
+            if arg.get_help().is_none_or(|h| h.to_string().trim().is_empty()) {
+                found.push(format!("{path} argument `{}`", arg.get_id()));
+            }
+        }
+        for sub in command.get_subcommands() {
+            if sub.is_hide_set() || sub.get_name() == "help" {
+                continue;
+            }
+            let path = format!("{path} {}", sub.get_name());
+            if sub.get_about().is_none_or(|a| a.to_string().trim().is_empty()) {
+                found.push(format!("{path} (subcommand)"));
+            }
+            undocumented(sub, &path, found);
+        }
+    }
+
+    #[test]
+    fn every_argument_and_subcommand_has_help_text() {
+        let mut found = Vec::new();
+        undocumented(&Cli::command(), "volee", &mut found);
+        assert!(found.is_empty(), "no help text for:\n{}", found.join("\n"));
     }
 
     /// The help of every command, as `name` shows it.
