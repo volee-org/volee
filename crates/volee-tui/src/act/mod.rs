@@ -841,8 +841,11 @@ impl App {
                         self.close();
                         session.and_then(|session| self.view_agent(session))
                     }
-                    KeyCode::Char('p') if self.there().is_some() => {
-                        self.close();
+                    KeyCode::Char('p') => {
+                        // The card stays open when there is only a reason to say.
+                        if self.there().is_some() {
+                            self.close();
+                        }
                         self.go_there()
                     }
                     _ => None,

@@ -95,12 +95,12 @@ pub struct Config {
     pub animations: Option<bool>,
 }
 
-/// The live view of an agent (`view = { back = "ctrl+space" }`).
+/// The live view of an agent (`view = { back = "ctrl+q" }`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct LiveViewSettings {
     /// The key that leaves the view: `ctrl+<key>`, `alt+<key>` or `f1` to
-    /// `f12`. `ctrl+space` when unset.
+    /// `f12`. `ctrl+q` when unset.
     pub back: Option<String>,
 }
 

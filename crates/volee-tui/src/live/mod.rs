@@ -87,6 +87,66 @@ pub(crate) enum Said {
     Instead(Report),
 }
 
+/// What a look for an agent's pane found, for `p` and for its card.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Sight {
+    /// The multiplexer of the pane, and whether it was found for sure.
+    pub(crate) found: Option<(&'static str, bool)>,
+    /// Whether "view in" applies.
+    pub(crate) there: bool,
+    /// A multiplexer did not answer.
+    pub(crate) silent: bool,
+    /// The agent runs in Claude Code's background.
+    pub(crate) background: bool,
+}
+
+/// A multiplexer's name, as the interface writes it.
+pub(crate) fn label(name: &str) -> Option<&'static str> {
+    match name {
+        "rex" => Some("Rex"),
+        "tmux" => Some("tmux"),
+        "herdr" => Some("herdr"),
+        _ => None,
+    }
+}
+
+/// The line `p` says when "view in" does not apply: why, and what `↵` does.
+fn why_not(command: &str, inside: Option<&str>, sight: &Sight) -> String {
+    let here = inside.and_then(label);
+    match sight.found {
+        Some((there, true)) => {
+            // herdr has no view: `↵` goes to the pane.
+            let enter = if there == "herdr" {
+                "↵ goes to its pane."
+            } else {
+                "↵ views it here."
+            };
+            match here {
+                Some(here) if here == there => format!(
+                    "Not in your multiplexer: the agent is on another {there} server. {enter}"
+                ),
+                Some(here) => format!(
+                    "Not in your multiplexer: {command} runs in {here}, \
+                     the agent is in {there}. {enter}"
+                ),
+                None => format!(
+                    "{command} runs in no multiplexer: it cannot switch to {there}. {enter}"
+                ),
+            }
+        }
+        Some((there, false)) => {
+            format!("Its {there} pane is only a guess (same directory). ↵ says where it is.")
+        }
+        None if sight.silent => {
+            "A multiplexer did not answer: the pane is not found. ↵ tries again.".to_owned()
+        }
+        None if sight.background => {
+            "It runs in the background, with no pane. ↵ says how to attach.".to_owned()
+        }
+        None => "No pane found for this agent. ↵ says where it is.".to_owned(),
+    }
+}
+
 /// Whether `key` is the chord `back`.
 fn is(back: Chord, key: KeyEvent) -> bool {
     let held = (
@@ -95,7 +155,7 @@ fn is(back: Chord, key: KeyEvent) -> bool {
     );
     // Some terminals send ctrl+space as a NUL.
     if key.code == KeyCode::Null {
-        return back == Chord::default();
+        return back.ctrl && !back.alt && back.key == ChordKey::Char(' ');
     }
     let same = match (back.key, key.code) {
         (ChordKey::Char(c), KeyCode::Char(pressed)) => c == pressed.to_ascii_lowercase(),
@@ -224,19 +284,66 @@ impl App {
         }))
     }
 
+    /// Takes what a look for `session`'s pane found: its card says where it
+    /// is, and "view in" follows it.
+    pub(crate) fn seen(&mut self, session: &str, sight: Sight) {
+        match sight.found {
+            Some((multiplexer, true)) => {
+                self.panes.insert(session.to_owned(), multiplexer);
+            }
+            _ if !sight.silent => {
+                self.panes.remove(session);
+            }
+            _ => {}
+        }
+        self.there = sight
+            .found
+            .filter(|_| sight.there)
+            .map(|(multiplexer, _)| (session.to_owned(), multiplexer));
+    }
+
+    /// The answer to a `p` pressed where "view in" was not offered: it goes
+    /// there if the look says it can, and says why not otherwise.
+    pub(crate) fn located(
+        &mut self,
+        session: &str,
+        sight: Result<Sight, String>,
+    ) -> Option<Effect> {
+        if self.selected.as_deref() != Some(session) {
+            return None;
+        }
+        match sight {
+            Ok(sight) => {
+                self.seen(session, sight);
+                if sight.there {
+                    return Some(Effect::See(session.to_owned()));
+                }
+                self.note = Some(why_not(&self.command, self.inside, &sight));
+            }
+            Err(why) => self.note = Some(format!("The daemon did not say where it is: {why}")),
+        }
+        None
+    }
+
     /// Takes what the view's thread said.
     pub(crate) fn live_said(&mut self, said: Said) {
         let Some(view) = &mut self.live else {
             return;
         };
         match said {
-            Said::Found(multiplexer) => view.multiplexer = multiplexer,
+            Said::Found(multiplexer) => {
+                view.multiplexer = multiplexer;
+                self.panes.insert(view.session.clone(), multiplexer);
+            }
             Said::Update(Update::Frame(frame)) => {
                 view.frame = Some(frame);
                 view.phase = Phase::Live;
             }
             Said::Update(Update::Left(why)) => view.phase = Phase::Left(why),
-            Said::Update(Update::Gone(why)) => view.phase = Phase::Gone(why),
+            Said::Update(Update::Gone(why)) => {
+                view.phase = Phase::Gone(why);
+                self.panes.remove(&view.session);
+            }
             Said::Update(Update::Unreachable(why)) => view.phase = Phase::Unreachable(why),
             Said::Instead(report) => {
                 self.live = None;

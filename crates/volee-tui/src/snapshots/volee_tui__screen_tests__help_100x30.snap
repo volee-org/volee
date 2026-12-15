@@ -6,12 +6,12 @@ expression: "screen(&mut app, 100, 30)"
  ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ts       38%  ┃
-│              ┃                                                                    ┃ng       38%  ┃
-│ ▾ MISSIONS ──┃  EVERYWHERE                                                        ┃ts       38%  ┃
-│   ◆ auth-refa┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃ssion    38%  ┃
-│   ◆ checkout-┃    ↵  p         view the agent here; p: view in Rex or tmux        ┃    ● 2 min   ┃
+│ ▾ LEADS ─────┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓              ┃
+│   ◆ lead-shop┃                                                                    ┃ts       38%  ┃
+│              ┃  EVERYWHERE                                                        ┃ng       38%  ┃
+│ ▾ MISSIONS ──┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃ts       38%  ┃
+│   ◆ auth-refa┃    ↵  p         view the agent here; p: view in Rex or tmux        ┃ssion    38%  ┃
+│   ◆ checkout-┃    ctrl+q       in the view: back to the tree                      ┃    ● 2 min   ┃
 │              ┃    o            open: everything volee knows of the agent          ┃    ✓ 3 min   ┃
 │ ▾ ON THEIR OW┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃hed      38%  ┃
 │   ○ try-ratat┃    tab esc      next zone, rail    ← →  fold its section           ┃ng       22%  ┃

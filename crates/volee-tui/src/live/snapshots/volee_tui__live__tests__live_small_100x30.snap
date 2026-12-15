@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
 
 
 
-  LIVE   keys go to api-orders                                         ctrl+space back to the tree
+  LIVE   keys go to api-orders                                             ctrl+q back to the tree

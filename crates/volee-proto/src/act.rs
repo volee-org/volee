@@ -353,7 +353,7 @@ pub struct Settings {
     pub editors: Vec<EditorInfo>,
     /// `delta`, `lazygit`, `nvim` or a command line.
     pub diff: String,
-    /// The key that leaves the live view, such as `ctrl+space`; empty for
+    /// The key that leaves the live view, such as `ctrl+q`; empty for
     /// that default.
     #[serde(default)]
     pub back: String,

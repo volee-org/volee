@@ -16,18 +16,9 @@ use volee_mux::{How, Multiplexer, MuxError, Vars, Whereabouts};
 use volee_proto::blocking;
 use volee_proto::ui::{AgentPanes, PaneInfo, PaneParams};
 
-use super::Said;
+use super::{Said, Sight, label};
 use crate::app::Report;
 use crate::see;
-
-/// The adapter's name, as the interface writes it.
-fn label(name: &str) -> Option<&'static str> {
-    match name {
-        "rex" => Some("Rex"),
-        "tmux" => Some("tmux"),
-        _ => None,
-    }
-}
 
 /// Asks the terminal to tell `shift+enter` and the like from `enter` while a
 /// view is open. A terminal that cannot ignores it.
@@ -160,12 +151,32 @@ pub(crate) fn open(
 /// How long the selection must rest before its pane is looked for.
 const REST: Duration = Duration::from_millis(150);
 
-/// Answers, for the agent selected last, whether it can be gone to in the
-/// multiplexer volee runs in. It sleeps until asked.
+/// Looks for the pane of `session`: where it is, and whether it can be gone to
+/// in the multiplexer volee runs in.
+pub(crate) fn look(socket: &Path, home: &Path, session: &str) -> Result<Sight, String> {
+    let env = volee_mux::process_env();
+    let adapters = volee_mux::detect(home, &env);
+    let info = ask(socket, session)?;
+    let (found, failures) = volee_mux::locate(&adapters, &whereabouts(&info));
+    let mut sight = Sight {
+        silent: failures
+            .iter()
+            .any(|why| matches!(why, MuxError::Program(_))),
+        background: info.background,
+        ..Sight::default()
+    };
+    if let Some((adapter, found)) = found {
+        sight.there = volee_mux::reachable(&adapters, &env, adapter, &found);
+        sight.found = label(adapter.name()).map(|name| (name, found.how != How::Directory));
+    }
+    Ok(sight)
+}
+
+/// Looks, for the agent selected last. It sleeps until asked.
 pub(crate) fn locator(
     socket: &Path,
     home: &Path,
-    said: impl Fn(String, Option<&'static str>) + Send + 'static,
+    said: impl Fn(String, Sight) + Send + 'static,
 ) -> Sender<String> {
     let (asks, asked) = mpsc::channel::<String>();
     let (socket, home): (PathBuf, PathBuf) = (socket.to_owned(), home.to_owned());
@@ -174,16 +185,9 @@ pub(crate) fn locator(
             while let Ok(newer) = asked.recv_timeout(REST) {
                 session = newer;
             }
-            let env = volee_mux::process_env();
-            let adapters = volee_mux::detect(&home, &env);
-            let there = ask(&socket, &session).ok().and_then(|info| {
-                let (found, _) = volee_mux::locate(&adapters, &whereabouts(&info));
-                let (adapter, found) = found?;
-                volee_mux::reachable(&adapters, &env, adapter, &found)
-                    .then(|| label(adapter.name()))
-                    .flatten()
-            });
-            said(session, there);
+            if let Ok(sight) = look(&socket, &home, &session) {
+                said(session, sight);
+            }
         }
     });
     asks

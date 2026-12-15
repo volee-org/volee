@@ -5,7 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, Mou
 use ratatui::layout::Rect;
 use volee_live::{Cell, Code, Frame, Input, Key, Update};
 
-use super::Said;
+use super::{Said, Sight};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
@@ -117,8 +117,15 @@ fn every_key_goes_to_the_agent_but_the_back_key() {
         app.paste("a\r\nb\rc"),
         Some(Effect::Relay(Input::Paste("a\nb\nc".to_owned())))
     );
+    // `ctrl+space` is the agent's like any other key, as a NUL too.
+    for code in [KeyCode::Char(' '), KeyCode::Null] {
+        assert_eq!(
+            press(&mut app, code, KeyModifiers::CONTROL),
+            key(Code::Char(' '), false, true)
+        );
+    }
     assert_eq!(
-        press(&mut app, KeyCode::Char(' '), KeyModifiers::CONTROL),
+        press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL),
         None
     );
     assert!(app.live.is_none());
@@ -129,11 +136,17 @@ fn the_back_key_is_a_setting() {
     let mut app = viewing(80, 24);
     app.act.settings.back = "f12".to_owned();
     assert_eq!(
-        press(&mut app, KeyCode::Char(' '), KeyModifiers::CONTROL),
-        key(Code::Char(' '), false, true)
+        press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL),
+        key(Code::Char('q'), false, true)
     );
     assert!(screen(&mut app, 100, 30).contains("f12 back to the tree"));
     press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
+    assert!(app.live.is_none());
+    // Where the system leaves it, `ctrl+space` can still be chosen: some
+    // terminals send it as a NUL.
+    let mut app = viewing(80, 24);
+    app.act.settings.back = "ctrl+space".to_owned();
+    press(&mut app, KeyCode::Null, KeyModifiers::NONE);
     assert!(app.live.is_none());
 }
 
@@ -230,9 +243,10 @@ fn an_agent_without_a_view_is_told_about_as_before() {
 fn view_in_the_multiplexer_is_offered_only_where_it_applies() {
     let mut app = app();
     assert!(!screen(&mut app, 100, 30).contains("view in"));
+    // `p` still answers: it looks, then says why not.
     assert_eq!(
         press(&mut app, KeyCode::Char('p'), KeyModifiers::NONE),
-        None
+        Some(Effect::Where("api-orders".to_owned()))
     );
     app.there = Some(("api-orders".to_owned(), "Rex"));
     insta::assert_snapshot!("there_100x30", screen(&mut app, 100, 30));
@@ -243,4 +257,94 @@ fn view_in_the_multiplexer_is_offered_only_where_it_applies() {
     // Said of one agent, not of the next one selected.
     app.selected = Some("web-checkout".to_owned());
     assert!(!screen(&mut app, 100, 30).contains("view in"));
+}
+
+#[test]
+fn p_says_why_view_in_does_not_apply() {
+    let sight = |found, silent, background| Sight {
+        found,
+        there: false,
+        silent,
+        background,
+    };
+    let mut said = Vec::new();
+    for (inside, seen) in [
+        (Some("tmux"), sight(Some(("Rex", true)), false, false)),
+        (None, sight(Some(("Rex", true)), false, false)),
+        (Some("tmux"), sight(Some(("tmux", true)), false, false)),
+        (Some("rex"), sight(Some(("herdr", true)), false, false)),
+        (Some("rex"), sight(Some(("Rex", false)), false, false)),
+        (Some("rex"), sight(None, true, false)),
+        (Some("rex"), sight(None, false, true)),
+        (Some("rex"), sight(None, false, false)),
+    ] {
+        let mut app = app();
+        app.inside = inside;
+        assert_eq!(app.located("api-orders", Ok(seen)), None);
+        said.push(app.note.expect("an answer"));
+    }
+    insta::assert_snapshot!("why_not", said.join("\n"));
+}
+
+#[test]
+fn the_answer_to_p_takes_the_bottom_line_until_the_next_key() {
+    let mut app = app();
+    app.inside = Some("tmux");
+    let sight = Sight {
+        found: Some(("Rex", true)),
+        ..Sight::default()
+    };
+    app.located("api-orders", Ok(sight));
+    let said = screen(&mut app, 190, 50);
+    assert!(
+        said.contains("volee2 runs in tmux, the agent is in Rex. ↵ views it here."),
+        "{said}"
+    );
+    // The card knows the pane now.
+    assert!(said.contains("where    Rex"), "{said}");
+    // `↵` acts at once: no window to close first.
+    assert_eq!(
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE),
+        Some(Effect::View("api-orders".to_owned()))
+    );
+    assert_eq!(app.note, None);
+}
+
+#[test]
+fn p_goes_there_when_the_look_says_it_can() {
+    let mut app = app();
+    let sight = Sight {
+        found: Some(("Rex", true)),
+        there: true,
+        ..Sight::default()
+    };
+    assert_eq!(
+        app.located("api-orders", Ok(sight)),
+        Some(Effect::See("api-orders".to_owned()))
+    );
+    assert_eq!(app.note, None);
+    // An answer about an agent no longer selected is dropped.
+    app.selected = Some("web-checkout".to_owned());
+    assert_eq!(app.located("api-orders", Ok(sight)), None);
+}
+
+#[test]
+fn the_card_takes_the_multiplexer_the_view_found() {
+    let mut app = app();
+    assert!(screen(&mut app, 190, 50).contains("where    a terminal"));
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    app.live_said(Said::Found("tmux"));
+    press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+    assert!(screen(&mut app, 190, 50).contains("where    tmux"));
+    // A multiplexer that did not answer says nothing against it.
+    app.seen(
+        "api-orders",
+        Sight {
+            silent: true,
+            ..Sight::default()
+        },
+    );
+    assert!(screen(&mut app, 190, 50).contains("where    tmux"));
+    app.seen("api-orders", Sight::default());
+    assert!(screen(&mut app, 190, 50).contains("where    a terminal"));
 }

@@ -48,7 +48,7 @@ return {
   },
   -- The live view of an agent (Enter in the terminal interface).
   -- view = {
-  --   back = "ctrl+space",   -- the key that leaves it: ctrl+<key>, alt+<key>
+  --   back = "ctrl+q",       -- the key that leaves it: ctrl+<key>, alt+<key>
   --                          -- or f1 to f12
   -- },
 

@@ -1,4 +1,4 @@
-//! A key the person may bind, written as `ctrl+space` or `f12`.
+//! A key the person may bind, written as `ctrl+q` or `f12`.
 
 use std::fmt;
 use std::str::FromStr;
@@ -29,7 +29,7 @@ impl Default for Chord {
         Self {
             ctrl: true,
             alt: false,
-            key: ChordKey::Char(' '),
+            key: ChordKey::Char('q'),
         }
     }
 }
@@ -38,7 +38,7 @@ impl Default for Chord {
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
     "{0:?} is not a key volee can bind: write ctrl+<key>, alt+<key> or f1 to f12, \
-     such as ctrl+space"
+     such as ctrl+q"
 )]
 pub struct NotAChord(String);
 
@@ -102,7 +102,8 @@ mod tests {
                 Ok(text.to_owned())
             );
         }
-        assert_eq!("Ctrl+Space".parse(), Ok(Chord::default()));
+        assert_eq!("Ctrl+Q".parse(), Ok(Chord::default()));
+        assert_eq!(Chord::default().to_string(), "ctrl+q");
         for text in ["q", "space", "shift+a", "f13", "ctrl+", "ctrl+enter", ""] {
             assert!(text.parse::<Chord>().is_err(), "{text}");
         }

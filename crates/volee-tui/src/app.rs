@@ -1,7 +1,7 @@
 //! The state of the interface and what a key or a click does to it. No IO:
 //! what has to happen outside is returned as an [`Effect`].
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -217,6 +217,8 @@ pub enum Effect {
     See(String),
     /// Show this session's pane inside volee.
     View(String),
+    /// Say why "view in" is not offered for this session, or go there.
+    Where(String),
     /// Send this to the pane viewed.
     Relay(volee_live::Input),
     /// Start this agent.
@@ -258,6 +260,10 @@ pub struct App {
     /// The session that can be gone to in the multiplexer volee runs in, and
     /// that multiplexer.
     pub(crate) there: Option<(String, &'static str)>,
+    /// The multiplexer of each session whose pane was found for sure.
+    pub(crate) panes: BTreeMap<String, &'static str>,
+    /// One line to say in the bottom bar, until the next key.
+    pub(crate) note: Option<String>,
     /// The multiplexer volee runs in, for the top bar.
     pub inside: Option<&'static str>,
     /// How this program is called, for the commands it suggests.
@@ -641,12 +647,19 @@ impl App {
         }
     }
 
-    /// `p`: go to the agent in the multiplexer, only where that applies.
-    pub(crate) fn go_there(&self) -> Option<Effect> {
-        if matches!(self.connection, Connection::Offline(_)) || self.there().is_none() {
+    /// `p`: go to the agent in the multiplexer where that applies, and
+    /// otherwise find out why not, to say it.
+    pub(crate) fn go_there(&mut self) -> Option<Effect> {
+        if matches!(self.connection, Connection::Offline(_)) {
+            self.note = Some("The daemon is unreachable: it says where agents are.".to_owned());
             return None;
         }
-        self.selected.clone().map(Effect::See)
+        let session = self.selected.clone()?;
+        Some(if self.there().is_some() {
+            Effect::See(session)
+        } else {
+            Effect::Where(session)
+        })
     }
 
     /// Where a launched agent goes.
@@ -720,6 +733,7 @@ impl App {
         if self.live.is_some() {
             return self.live_key(key);
         }
+        self.note = None;
         let effect = self.press(key);
         self.arm();
         effect

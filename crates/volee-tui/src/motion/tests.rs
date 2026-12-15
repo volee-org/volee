@@ -346,7 +346,7 @@ fn the_live_view_stops_the_clock_of_the_hidden_tree() {
         assert_eq!(app.frame(), None, "at {at}");
     }
 
-    let back = KeyEvent::new(KeyCode::Char(' '), KeyModifiers::CONTROL);
+    let back = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
     assert_eq!(app.key(back), None);
     frame_of(&mut app, NOW + 5_000);
     assert!(app.frame().is_some());

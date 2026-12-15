@@ -798,6 +798,12 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         &format!(" {mode} "),
         badge(mode_color),
     ) + 2;
+    // An answer takes the line until the next key.
+    if let Some(note) = &app.note {
+        let room = area.right().saturating_sub(x);
+        put(buffer, x, area.y, room, note, fg(theme::YELLOW));
+        return;
+    }
     let subject = if app.filtering || !app.filter.is_empty() {
         format!("/{}{}", app.filter, if app.filtering { "▏" } else { "" })
     } else if app.snapshot.agents.is_empty() {

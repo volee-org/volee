@@ -76,7 +76,7 @@ fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, ratatui::style::St
 
 pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     match app.overlay.clone() {
-        Some(Overlay::Help) => help(buffer, area),
+        Some(Overlay::Help) => help(buffer, area, &app.back_key().to_string()),
         Some(Overlay::Card) => card(app, buffer, area),
         Some(Overlay::Rail) => {
             let width = 34.min(area.width);
@@ -109,7 +109,8 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
-fn help(buffer: &mut Buffer, area: Rect) {
+fn help(buffer: &mut Buffer, area: Rect, back: &str) {
+    let back = format!("  {back:<12} in the view: back to the tree");
     let head = bold(theme::MAUVE);
     let text = fg(theme::TEXT);
     let lines: Vec<(String, ratatui::style::Style)> = [
@@ -123,6 +124,7 @@ fn help(buffer: &mut Buffer, area: Rect) {
             "  ↵  p         view the agent here; p: view in Rex or tmux",
             text,
         ),
+        (back.as_str(), text),
         (
             "  o            open: everything volee knows of the agent",
             text,

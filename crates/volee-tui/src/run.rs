@@ -62,6 +62,8 @@ pub enum RunError {
 
 enum Message {
     Input(Event),
+    /// What a look asked by `p` found.
+    Answered(String, Result<live::Sight, String>),
     Snapshot(Box<Snapshot>),
     Lost,
     Refused(String),
@@ -70,7 +72,7 @@ enum Message {
     /// From the view opened with this number.
     Live(u64, live::Said),
     /// Whether this session can be gone to, and in what.
-    There(String, Option<&'static str>),
+    There(String, live::Sight),
 }
 
 /// A program that takes this terminal: the interface steps aside for it.
@@ -139,8 +141,8 @@ pub fn run(options: &Options) -> Result<(), RunError> {
     // "view in Rex/tmux" is asked about the selection, only where it can apply.
     let locator = matches!(app.inside, Some("rex" | "tmux")).then(|| {
         let feed = sender.clone();
-        live::io::locator(&options.socket, &home, move |session, there| {
-            let _ = feed.send(Message::There(session, there));
+        live::io::locator(&options.socket, &home, move |session, sight| {
+            let _ = feed.send(Message::There(session, sight));
         })
     });
     let mut looked_at: Option<String> = None;
@@ -194,10 +196,11 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                     }
                     None
                 }
-                Message::There(session, there) => {
-                    app.there = there.map(|there| (session, there));
+                Message::There(session, sight) => {
+                    app.seen(&session, sight);
                     None
                 }
+                Message::Answered(session, sight) => app.located(&session, sight),
                 Message::Saw(report) => {
                     app.overlay = Some(Overlay::Told(report));
                     None
@@ -207,6 +210,14 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                 Some(Effect::Quit) => break 'interface Ok(()),
                 Some(Effect::See(session)) => {
                     go(&app, session, &options.socket, &home, &sender);
+                }
+                Some(Effect::Where(session)) => {
+                    let (socket, home) = (options.socket.clone(), home.clone());
+                    let feed = sender.clone();
+                    thread::spawn(move || {
+                        let sight = live::io::look(&socket, &home, &session);
+                        let _ = feed.send(Message::Answered(session, sight));
+                    });
                 }
                 Some(Effect::View(session)) => {
                     let name = app

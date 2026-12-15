@@ -263,7 +263,10 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
             if agent.background {
                 "background".to_owned()
             } else {
-                "a terminal".to_owned()
+                app.panes
+                    .get(&agent.session_id)
+                    .map_or("a terminal", |multiplexer| multiplexer)
+                    .to_owned()
             },
             theme::TEXT,
         ),
