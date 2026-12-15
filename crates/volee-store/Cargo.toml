@@ -1,6 +1,6 @@
 [package]
 name = "volee-store"
-description = "Durable event log of volee in SQLite, plus the crash-safe hook spool."
+description = "The SQLite database of volee: hook events, the journal of actions, reviews, caches, launch records and the questions agents asked."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

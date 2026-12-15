@@ -1,6 +1,6 @@
 [package]
 name = "volee-harness"
-description = "Coding harness adapters for volee: what Claude Code says of its sessions."
+description = "The Claude Code profile of volee: its version, `claude agents --json` listing and the hook settings, behind the Harness trait."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

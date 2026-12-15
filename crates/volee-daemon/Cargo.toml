@@ -1,6 +1,6 @@
 [package]
 name = "volee-daemon"
-description = "The volee daemon: registry, event log, message delivery and supervision."
+description = "The volee daemon: hook server, agents view, held decisions, Lua rules, review, actions and the socket its clients talk to."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

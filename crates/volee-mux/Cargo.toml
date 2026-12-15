@@ -1,6 +1,6 @@
 [package]
 name = "volee-mux"
-description = "Multiplexer adapters for volee: find the pane an agent runs in and show it."
+description = "Terminal multiplexer adapters of volee (Rex, tmux, herdr): find the pane an agent runs in, show it, open a pane or tab of their own."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
