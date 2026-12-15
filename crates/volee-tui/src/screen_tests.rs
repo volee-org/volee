@@ -537,6 +537,21 @@ fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
 }
 
 #[test]
+fn tab_opens_the_rail_panel_under_100_columns_and_closes_it() {
+    let mut app = app();
+    app.take(resting());
+    screen(&mut app, 80, 24);
+    press(&mut app, &[KeyCode::Tab]);
+    assert_eq!(app.overlay, Some(Overlay::Rail));
+    press(&mut app, &[KeyCode::Tab]);
+    assert_eq!(app.overlay, None);
+    // At a width that shows the rail, `tab` still moves between zones.
+    screen(&mut app, 120, 30);
+    press(&mut app, &[KeyCode::Tab]);
+    assert_eq!(app.overlay, None);
+}
+
+#[test]
 fn closed_missions_stay_reachable_once_every_session_is_gone() {
     let mut snapshot = resting();
     snapshot.agents.clear();

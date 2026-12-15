@@ -40,7 +40,7 @@ Everywhere:
 | --- | --- |
 | `↑↓←→` or `hjkl` | Move, along the links of the tree |
 | `g`, `G` | First, last |
-| `tab`, `shift+tab` | Next, previous zone (rail, view, For you) |
+| `tab`, `shift+tab` | Next, previous zone (rail, view, For you); under 100 columns, open or close the rail panel |
 | `esc` | Clear the filter, else go to the rail |
 | `/` | Filter; `↵` keeps it, `esc` clears it |
 | `.` | Show or hide what ended |

@@ -1026,7 +1026,7 @@ impl App {
                 KeyCode::Enter if rail && self.selected.as_deref() == Some(CLOSED) => {
                     self.closed_open = !self.closed_open;
                 }
-                KeyCode::Enter if rail => self.overlay = None,
+                KeyCode::Tab | KeyCode::Enter if rail => self.overlay = None,
                 // Any other key closes a window that only says something.
                 _ if !rail => self.overlay = None,
                 _ => {}
@@ -1071,6 +1071,10 @@ impl App {
             KeyCode::Right | KeyCode::Char('l') => self.arrow(KeyCode::Right),
             KeyCode::Char('g') => self.jump(false),
             KeyCode::Char('G') => self.jump(true),
+            // Under 100 columns the rail is a panel: `tab` opens it, as `esc`.
+            KeyCode::Tab | KeyCode::BackTab if self.width < crate::draw::NARROW => {
+                self.overlay = Some(Overlay::Rail);
+            }
             KeyCode::Tab => self.next_zone(1),
             KeyCode::BackTab => self.next_zone(-1),
             KeyCode::Char('.') => self.show_hidden = !self.show_hidden,
