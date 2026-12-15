@@ -99,9 +99,9 @@ The commands below release `X.Y.Z`: replace it with your version.
 A release ships only what a person can do with it. The [journeys](journeys/README.md)
 are scripts that drive the real terminal interface by keyboard, with real
 Claude Code agents, in a sandbox repository. From the release commit, on a
-machine with a signed-in Claude Code, run them as their README says. **Every
-check must pass.** Delivery is proved by git, transcripts and stored events,
-never by words in an agent's answer; a failure caused by the model is rerun,
+machine with a signed-in Claude Code, run them as their README says
+(`python3 journeys/run.py`). **Every check must pass.** Delivery is proved by
+git, transcripts and stored events, never by words in an agent's answer; a failure caused by the model is rerun,
 one caused by volee is fixed first. They use their own directories, port and
 daemon, and never run in CI.
 

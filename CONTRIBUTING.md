@@ -51,7 +51,7 @@ volee supports macOS and Linux.
 | Path | Content |
 | --- | --- |
 | `crates/` | The Rust crates of the workspace |
-| `journeys/` | The release gate: what a person does, done for real |
+| `journeys/` | The release gate: what a person does, done for real (`python3 journeys/run.py`, never in CI) |
 | `docs/` | The mdBook documentation site |
 | `docs/src/adr/` | Architecture decision records |
 | `AGENTS.md`, `CLAUDE.md` | Instructions for coding agents |
