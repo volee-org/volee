@@ -6,6 +6,7 @@
 use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use volee_core::harness::HarnessKind;
@@ -15,13 +16,18 @@ use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::ui::{Snapshot, UiSubscribe};
 
+/// How many times a test looks, with a pause in between, for what must
+/// happen: at least a minute, because a loaded machine is slow and a test
+/// that passes never waits longer than it has to.
+pub(crate) const TRIES: usize = 1200;
+
 /// A harness whose listing the test sets.
 #[derive(Debug, Default)]
 pub(crate) struct FakeHarness {
     sessions: Mutex<Vec<ListedSession>>,
     failing: Mutex<bool>,
     listings: Mutex<usize>,
-    listing_delay: Mutex<Duration>,
+    listing_stall: Mutex<Option<Receiver<()>>>,
     listing_hold: Mutex<Duration>,
 }
 
@@ -31,10 +37,12 @@ impl FakeHarness {
         *self.listings.lock().unwrap()
     }
 
-    /// Makes each listing take `delay`, like `claude agents` on a loaded
-    /// machine.
-    pub(crate) fn slow_listings(&self, delay: Duration) {
-        *self.listing_delay.lock().unwrap() = delay;
+    /// Makes listings hang, like `claude agents` on a stuck machine, until
+    /// the returned sender is dropped.
+    pub(crate) fn stall_listings(&self) -> Sender<()> {
+        let (release, stalled) = channel();
+        *self.listing_stall.lock().unwrap() = Some(stalled);
+        release
     }
 
     /// Makes each listing wait `hold` after it read the sessions, before it
@@ -68,8 +76,9 @@ impl Harness for FakeHarness {
 
     fn list(&self) -> Result<Listing, HarnessError> {
         *self.listings.lock().unwrap() += 1;
-        let delay = *self.listing_delay.lock().unwrap();
-        std::thread::sleep(delay);
+        if let Some(stalled) = self.listing_stall.lock().unwrap().as_ref() {
+            let _ = stalled.recv();
+        }
         if *self.failing.lock().unwrap() {
             return Err(HarnessError::CommandFailed {
                 command: "agents".to_owned(),
@@ -119,7 +128,7 @@ pub(crate) fn repository(dir: &Path) {
 
 /// A connection to the daemon, as the terminal interface opens it.
 pub(crate) async fn client(socket: &Path) -> Client {
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if let Ok(client) = Client::connect(socket).await {
             return client;
         }
@@ -130,7 +139,7 @@ pub(crate) async fn client(socket: &Path) -> Client {
 
 /// What an interface opening now would show.
 pub(crate) async fn snapshot(socket: &Path) -> Snapshot {
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if let Ok(snapshot) = client(socket).await.call::<UiSubscribe>(Empty {}).await {
             return snapshot;
         }

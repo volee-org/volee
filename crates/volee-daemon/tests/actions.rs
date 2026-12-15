@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::{FakeHarness, client, git, repository, snapshot};
+use common::{FakeHarness, TRIES, client, git, repository, snapshot};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixListener};
@@ -69,8 +69,14 @@ fn script(path: &Path, body: &str) {
 
 /// A repository `alpha` (no remote) with finished work on `feat/invoices`
 /// (docs only, one commit), the agent's turn ended.
-#[allow(clippy::too_many_lines)]
 async fn start(options: Options<'_>) -> Running {
+    // A delivery the fake session confirms must never be judged late.
+    start_confirming(options, Duration::from_secs(60)).await
+}
+
+/// `start`, saying how long the daemon waits for the agent to show a message.
+#[allow(clippy::too_many_lines)]
+async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Running {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let repo = root.join("alpha");
@@ -169,7 +175,7 @@ async fn start(options: Options<'_>) -> Running {
             fix: FixSources {
                 socket_dir: Some(sockets.clone()),
                 projects: Some(projects.clone()),
-                confirm_within: Some(Duration::from_secs(2)),
+                confirm_within: Some(confirm_within),
             },
             ..EvidenceSources::default()
         },
@@ -185,7 +191,7 @@ async fn start(options: Options<'_>) -> Running {
         }),
     };
     tokio::spawn(Daemon::serve(listener, config));
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if TcpStream::connect(addr).await.is_ok() {
             break;
         }
@@ -214,7 +220,7 @@ async fn request(addr: SocketAddr, method: &str, path: &str, body: Option<&Value
     );
     stream.write_all(message.as_bytes()).await.unwrap();
     let mut answer = String::new();
-    tokio::time::timeout(Duration::from_secs(20), stream.read_to_string(&mut answer))
+    tokio::time::timeout(Duration::from_secs(60), stream.read_to_string(&mut answer))
         .await
         .unwrap()
         .unwrap();
@@ -230,7 +236,7 @@ async fn request(addr: SocketAddr, method: &str, path: &str, body: Option<&Value
 /// Waits until the interface shows the agent's work as finished, with its
 /// diff and its risk.
 async fn finished_work(daemon: &Running) -> WorkView {
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if snapshot(&daemon.socket)
             .await
             .agents
@@ -249,7 +255,7 @@ async fn finished_work(daemon: &Running) -> WorkView {
 
 /// The work of the session, running or not.
 async fn read_work(daemon: &Running) -> WorkView {
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         let client = client(&daemon.socket).await;
         let agent = AgentRef {
             session_id: ID.to_owned(),
@@ -326,7 +332,7 @@ async fn one_key_merges_locally_with_evidence_a_journal_entry_and_the_work_is_do
     assert_eq!(entries[0].kind, "merge");
     assert!(entries[0].ok && !entries[0].automatic);
     // Nothing is left to read: the branch is merged.
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if !snapshot(&daemon.socket)
             .await
             .agents
@@ -392,7 +398,7 @@ async fn a_guessed_base_is_named_as_such_and_never_advised_to_be_checked_out() {
         &daemon.repo,
         &["commit", "--quiet", "--allow-empty", "-m", "elsewhere"],
     );
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if read_work(&daemon).await.base_source.as_deref() == Some("guess") {
             break;
         }
@@ -422,7 +428,7 @@ async fn a_low_risk_change_merges_by_itself_when_the_rules_say_so_and_the_journa
     })
     .await;
     let mut entries = Vec::new();
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         entries = journal(&daemon).await;
         if !entries.is_empty() {
             break;
@@ -494,6 +500,9 @@ fn fake_session(daemon: &Running, acknowledge: bool) -> Arc<std::sync::Mutex<Vec
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             for line in BufReader::new(stream).lines().map_while(Result::ok) {
+                // Kept first: the test reads it as soon as the transcript
+                // confirms the delivery.
+                seen.lock().unwrap().push(line.clone());
                 if acknowledge {
                     let value: Value = serde_json::from_str(&line).unwrap();
                     let entry = json!({"type": "user", "message": value["message"]});
@@ -503,7 +512,6 @@ fn fake_session(daemon: &Running, acknowledge: bool) -> Arc<std::sync::Mutex<Vec
                         .unwrap();
                     writeln!(file, "{entry}").unwrap();
                 }
-                seen.lock().unwrap().push(line);
             }
         }
     });
@@ -547,11 +555,12 @@ async fn a_fix_request_reaches_a_live_session_by_its_socket_and_is_confirmed_by_
 
 #[tokio::test]
 async fn a_write_nobody_shows_is_reported_not_delivered_with_the_fallback_to_offer() {
-    let daemon = start(Options {
+    // Nothing will ever show the message: any window gives the same answer.
+    let options = Options {
         personal_rules: None,
         alive: true,
-    })
-    .await;
+    };
+    let daemon = start_confirming(options, Duration::from_secs(2)).await;
     let _lines = fake_session(&daemon, false);
     finished_work(&daemon).await;
     let done = ask_fix(&daemon, "Do it.").await;
@@ -609,7 +618,7 @@ async fn a_held_permission_is_decided_over_the_socket_and_journalled() {
         request(addr, "POST", "/hooks/PermissionRequest", Some(&held)).await
     });
     let mut id = None;
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         let decisions = snapshot(&daemon.socket).await.decisions;
         id = decisions.first().map(|card| card.id.clone());
         if id.is_some() {

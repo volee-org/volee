@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::{FakeHarness, client, snapshot};
+use common::{FakeHarness, TRIES, client, snapshot};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixListener};
@@ -79,7 +79,7 @@ async fn start(permission_ms: u64, question_ms: u64) -> Running {
         }),
     };
     tokio::spawn(Daemon::serve(listener, config));
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if TcpStream::connect(addr).await.is_ok() {
             break;
         }
@@ -119,7 +119,7 @@ async fn call(
         .await
         .unwrap();
     let mut answer = String::new();
-    tokio::time::timeout(Duration::from_secs(10), stream.read_to_string(&mut answer))
+    tokio::time::timeout(Duration::from_secs(60), stream.read_to_string(&mut answer))
         .await
         .unwrap()
         .unwrap();
@@ -136,7 +136,7 @@ fn hook(addr: SocketAddr, path: &str, body: Value) -> tokio::task::JoinHandle<(u
 
 /// Waits until the interface shows `count` decision cards, and returns them.
 async fn decisions(socket: &Path, count: usize) -> Vec<DecisionCard> {
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         let found = snapshot(socket).await.decisions;
         if found.len() == count {
             return found;
@@ -215,7 +215,7 @@ fn answer(question: &str, answer: &str) -> Decision {
 
 #[tokio::test]
 async fn a_permission_is_held_until_the_person_allows_it() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let held = hook(
         daemon.addr,
         "/hooks/PermissionRequest",
@@ -244,7 +244,7 @@ async fn a_permission_is_held_until_the_person_allows_it() {
 
 #[tokio::test]
 async fn a_permission_is_denied_with_a_message() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let held = hook(
         daemon.addr,
         "/hooks/PermissionRequest",
@@ -260,7 +260,7 @@ async fn a_permission_is_denied_with_a_message() {
 
 #[tokio::test]
 async fn answering_in_the_terminal_first_clears_the_card() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let held = hook(
         daemon.addr,
         "/hooks/PermissionRequest",
@@ -293,7 +293,7 @@ async fn answering_in_the_terminal_first_clears_the_card() {
 
 #[tokio::test]
 async fn a_permission_nobody_decides_runs_out_and_the_terminal_keeps_its_dialog() {
-    let daemon = start(300, 10_000).await;
+    let daemon = start(3_000, 600_000).await;
     let held = hook(
         daemon.addr,
         "/hooks/PermissionRequest",
@@ -307,7 +307,7 @@ async fn a_permission_nobody_decides_runs_out_and_the_terminal_keeps_its_dialog(
 
 #[tokio::test]
 async fn a_connection_closed_by_claude_code_clears_the_card() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let mut stream = TcpStream::connect(daemon.addr).await.unwrap();
     let body = permission_request("s1", "ls").to_string();
     stream
@@ -330,7 +330,7 @@ async fn a_connection_closed_by_claude_code_clears_the_card() {
 
 #[tokio::test]
 async fn what_the_terminal_keeps_is_not_held() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let mut request = permission_request("s1", "x");
     request["tool_name"] = json!("AskUserQuestion");
     let (status, body) = call(
@@ -347,7 +347,7 @@ async fn what_the_terminal_keeps_is_not_held() {
 
 #[tokio::test]
 async fn a_wrong_decision_is_refused_and_keeps_the_card() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let held = hook(
         daemon.addr,
         "/hooks/PermissionRequest",
@@ -368,7 +368,7 @@ async fn a_wrong_decision_is_refused_and_keeps_the_card() {
 
 #[tokio::test]
 async fn two_interfaces_both_see_the_card_come_and_go() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let mut interfaces = Vec::new();
     for _ in 0..2 {
         let mut client = client(&daemon.socket).await;
@@ -397,7 +397,7 @@ async fn until(
     updates: &mut tokio::sync::mpsc::UnboundedReceiver<volee_proto::rpc::Notification>,
     wanted: impl Fn(&Snapshot) -> bool,
 ) {
-    tokio::time::timeout(Duration::from_secs(10), async {
+    tokio::time::timeout(Duration::from_secs(60), async {
         loop {
             let notification = updates.recv().await.unwrap();
             let snapshot: Snapshot = serde_json::from_value(notification.params).unwrap();
@@ -412,7 +412,7 @@ async fn until(
 
 #[tokio::test]
 async fn a_question_is_answered_from_the_interface_and_the_questions_are_echoed() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let held = hook(
         daemon.addr,
         "/decide/AskUserQuestion",
@@ -434,7 +434,7 @@ async fn a_question_is_answered_from_the_interface_and_the_questions_are_echoed(
 
 #[tokio::test]
 async fn a_question_can_be_denied_with_a_reason() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let held = hook(
         daemon.addr,
         "/decide/AskUserQuestion",
@@ -453,7 +453,7 @@ async fn a_question_can_be_denied_with_a_reason() {
 
 #[tokio::test]
 async fn an_unanswered_question_goes_back_to_the_terminal_after_the_delay() {
-    let daemon = start(10_000, 300).await;
+    let daemon = start(600_000, 3_000).await;
     let started = std::time::Instant::now();
     let held = hook(
         daemon.addr,
@@ -464,13 +464,13 @@ async fn an_unanswered_question_goes_back_to_the_terminal_after_the_delay() {
     assert!(cards[0].expires_at > cards[0].created_at);
     let (status, body) = held.await.unwrap();
     assert_eq!((status, body.as_str()), (200, ""));
-    assert!(started.elapsed() >= Duration::from_millis(250));
+    assert!(started.elapsed() >= Duration::from_millis(2_900));
     decisions(&daemon.socket, 0).await;
 }
 
 #[tokio::test]
 async fn a_hook_without_the_token_is_refused_and_holds_nothing() {
-    let daemon = start(10_000, 10_000).await;
+    let daemon = start(600_000, 600_000).await;
     let (status, _) = call(
         daemon.addr,
         "POST",
@@ -494,9 +494,13 @@ async fn a_hook_without_the_token_is_refused_and_holds_nothing() {
 
 #[tokio::test]
 async fn a_slow_reading_of_the_agents_never_delays_a_card() {
-    let daemon = start(10_000, 10_000).await;
-    daemon.harness.slow_listings(Duration::from_secs(4));
-    // A hook event makes the poller read now, and the reading takes seconds.
+    let daemon = start(600_000, 600_000).await;
+    // The daemon's first reading is over: the one stalled below is the one
+    // the hook asks for.
+    snapshot(&daemon.socket).await;
+    let before = daemon.harness.listings();
+    let reading = daemon.harness.stall_listings();
+    // A hook event makes the poller read now, and that reading does not end.
     let (status, _) = call(
         daemon.addr,
         "POST",
@@ -506,19 +510,26 @@ async fn a_slow_reading_of_the_agents_never_delays_a_card() {
     )
     .await;
     assert_eq!(status, 200);
-    tokio::time::sleep(Duration::from_millis(900)).await;
-    let started = std::time::Instant::now();
+    // The card proves something only once that reading is under way.
+    for _ in 0..TRIES {
+        if daemon.harness.listings() > before {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(daemon.harness.listings() > before, "no reading started");
     let held = hook(
         daemon.addr,
         "/hooks/PermissionRequest",
         permission_request("s1", "ls"),
     );
-    let id = first_id(&daemon.socket).await;
-    assert!(
-        started.elapsed() < Duration::from_secs(2),
-        "the card waited for the reading: {:?}",
-        started.elapsed()
-    );
+    // The reading cannot end before `reading` is dropped: a card that waited
+    // for it would never come. The limit turns that into a failure, and the
+    // unwinding drops `reading`, so nothing is left hanging.
+    let id = tokio::time::timeout(Duration::from_secs(60), first_id(&daemon.socket))
+        .await
+        .expect("the card waited for the reading");
+    drop(reading);
     decide(&daemon.socket, &id, Decision::Terminal).await;
     held.await.unwrap();
     assert_eq!(decisions(&daemon.socket, 0).await.len(), 0);

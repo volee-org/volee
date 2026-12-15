@@ -960,7 +960,7 @@ mod tests {
     }
 
     async fn settled(reviews: &Arc<Reviews>, target: &Target) -> StoredReview {
-        for _ in 0..200 {
+        for _ in 0..1200 {
             if let Some(review) = reviews.current(target)
                 && (review.status == review_status::DONE || review.status == review_status::FAILED)
             {
@@ -1011,7 +1011,12 @@ mod tests {
         assert_eq!(ask(&reviews, &target, false).await, Requested::Exists);
         assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
         assert_eq!(ask(&reviews, &target, true).await, Requested::Queued);
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        for _ in 0..1200 {
+            if fake.calls.load(Ordering::SeqCst) >= 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
         assert_eq!(fake.calls.load(Ordering::SeqCst), 2);
     }
 

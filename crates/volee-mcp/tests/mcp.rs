@@ -83,7 +83,7 @@ async fn a_question_is_answered_by_the_person_and_read_once() {
 
     let client = Client::connect(&socket).await.unwrap();
     let acted = tokio::time::timeout(
-        Duration::from_secs(5),
+        Duration::from_secs(60),
         client.call::<Decide>(DecideParams {
             id: "msg:1".into(),
             decision: Decision::Answer {

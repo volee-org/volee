@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::{FakeHarness, client, git, repository};
+use common::{FakeHarness, TRIES, client, git, repository};
 use tokio::net::{TcpStream, UnixListener};
 use volee_core::harness::SessionKey;
 use volee_core::reconcile::ListedSession;
@@ -125,7 +125,7 @@ async fn start(repo_rules: Option<&str>, personal_rules: Option<&str>) -> Runnin
         }),
     };
     tokio::spawn(Daemon::serve(listener, config));
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if TcpStream::connect(addr).await.is_ok() {
             break;
         }
@@ -145,7 +145,7 @@ async fn risk(daemon: &Running) -> Risk {
     let agent = AgentRef {
         session_id: ID.to_owned(),
     };
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         let client = client(&daemon.socket).await;
         if let Ok(work) = client.call::<WorkGet>(agent.clone()).await
             && let Some(risk) = work.risk
@@ -158,7 +158,7 @@ async fn risk(daemon: &Running) -> Risk {
 }
 
 async fn risk_is(daemon: &Running, level: &str) -> Risk {
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         let now = risk(daemon).await;
         if now.level == level {
             return now;

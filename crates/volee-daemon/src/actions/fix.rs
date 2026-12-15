@@ -457,12 +457,22 @@ mod tests {
 
     use super::*;
 
+    /// The confirmation window is far longer than any test needs, so that a
+    /// message the agent does show is never judged late on a loaded machine.
     fn quick(dir: &Path) -> Timing {
         Timing {
             socket_dir: dir.to_path_buf(),
-            confirm_within: Duration::from_millis(400),
+            confirm_within: Duration::from_secs(60),
             poll: Duration::from_millis(20),
             settle: Duration::from_millis(10),
+        }
+    }
+
+    /// For a message the agent never shows: any window gives the same answer.
+    fn impatient(dir: &Path) -> Timing {
+        Timing {
+            confirm_within: Duration::from_millis(100),
+            ..quick(dir)
         }
     }
 
@@ -523,6 +533,15 @@ mod tests {
         lines
     }
 
+    /// The lines the socket got, once it got one.
+    fn received(lines: &Mutex<Vec<String>>) -> Vec<String> {
+        let start = Instant::now();
+        while lines.lock().unwrap().is_empty() && start.elapsed() < Duration::from_secs(60) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        lines.lock().unwrap().clone()
+    }
+
     #[test]
     fn the_socket_line_is_one_json_line_in_the_measured_shape() {
         let line = socket_line("fix \"it\"\nplease");
@@ -574,8 +593,7 @@ mod tests {
         );
         assert!(outcome.delivered(), "{outcome:?}");
         assert!(matches!(outcome, Outcome::Delivered(Via::Socket, _)));
-        std::thread::sleep(Duration::from_millis(50));
-        let got = lines.lock().unwrap().clone();
+        let got = received(&lines);
         assert_eq!(got.len(), 1);
         let value: serde_json::Value = serde_json::from_str(&got[0]).unwrap();
         let content = value["message"]["content"].as_str().unwrap();
@@ -596,7 +614,7 @@ mod tests {
             &subject,
             "x",
             "n",
-            &quick(dir.path()),
+            &impatient(dir.path()),
             &NoResume,
             &mut || false,
         );
@@ -700,9 +718,15 @@ mod tests {
             matches!(outcome, Outcome::Delivered(Via::Resume, _)),
             "{outcome:?}"
         );
-        std::thread::sleep(Duration::from_millis(50));
-        assert!(
-            lines.lock().unwrap().is_empty(),
+        // The socket serves one connection after the other: a line of ours
+        // arriving first proves that nothing was written before it.
+        UnixStream::connect(dir.path().join("4300.sock"))
+            .unwrap()
+            .write_all(b"ours\n")
+            .unwrap();
+        assert_eq!(
+            received(&lines),
+            ["ours"],
             "nothing was written to the stale socket"
         );
         assert_eq!(resumer.0.calls.lock().unwrap().len(), 1);
@@ -723,7 +747,7 @@ mod tests {
             &subject,
             "x",
             "n",
-            &quick(dir.path()),
+            &impatient(dir.path()),
             &NoResume,
             &mut || false,
         );

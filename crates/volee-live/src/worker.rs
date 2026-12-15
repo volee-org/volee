@@ -142,7 +142,7 @@ fn view(
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::sync::mpsc;
 
     use super::*;
@@ -241,22 +241,41 @@ mod tests {
         assert!(matches!(said[..], [Update::Left(_)]));
     }
 
+    /// There until the test says it left.
+    struct Leaving(Cell<bool>);
+
+    impl Processes for Leaving {
+        fn agent(&self) -> Option<Process> {
+            self.0.get().then(|| Process {
+                group: 1,
+                foreground: 1,
+                tty: "ttys001".into(),
+            })
+        }
+        fn tty_of(&self, _: u32) -> Option<String> {
+            None
+        }
+    }
+
     #[test]
     fn a_key_after_the_agent_left_reaches_nobody() {
         let (sender, receiver) = mpsc::channel();
-        let feed = std::thread::spawn(move || {
-            std::thread::sleep(FRESH_FOR_A_KEY * 2);
-            let _ = sender.send(Message::Input(key('a')));
-        });
         let mut pane = Pane {
             reads: 0,
             sent: Vec::new(),
         };
         let mut said = Vec::new();
-        // There when the view opens, gone when the key is typed.
-        let agent = Agent(RefCell::new(vec![true, false]));
-        serve(&mut pane, &agent, &receiver, &mut |u| said.push(u));
-        feed.join().expect("fed");
+        // There when the view opens; gone once a frame is shown, and the key
+        // is typed only when what was last checked is too old to be trusted.
+        let agent = Leaving(Cell::new(true));
+        serve(&mut pane, &agent, &receiver, &mut |u| {
+            if matches!(u, Update::Frame(_)) {
+                agent.0.set(false);
+                std::thread::sleep(FRESH_FOR_A_KEY * 2);
+                sender.send(Message::Input(key('a'))).expect("open");
+            }
+            said.push(u);
+        });
         assert_eq!(pane.sent, []);
         assert!(matches!(said[..], [Update::Frame(_), Update::Left(_)]));
     }

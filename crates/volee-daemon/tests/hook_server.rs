@@ -59,7 +59,7 @@ async fn request(
     );
     stream.write_all(message.as_bytes()).await.unwrap();
     let mut answer = String::new();
-    tokio::time::timeout(Duration::from_secs(5), stream.read_to_string(&mut answer))
+    tokio::time::timeout(Duration::from_secs(60), stream.read_to_string(&mut answer))
         .await
         .unwrap()
         .unwrap();

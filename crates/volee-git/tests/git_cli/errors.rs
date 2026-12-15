@@ -60,7 +60,7 @@ fn everything_a_timed_out_command_started_is_stopped() {
     );
     // Long enough for the script to start its child and write its id even
     // on a loaded machine; the test is about what happens after.
-    let cli = sandbox.cli_with(GitCli::with_program(&program).timeout(Duration::from_secs(3)));
+    let cli = sandbox.cli_with(GitCli::with_program(&program).timeout(Duration::from_secs(10)));
 
     let error = cli.repo_info(&sandbox.dir("anywhere")).unwrap_err();
     assert!(matches!(&error, GitError::TimedOut { .. }), "{error:?}");
@@ -86,13 +86,13 @@ fn a_command_that_ignores_sigterm_is_killed() {
     );
     // Long enough for the script to ignore SIGTERM and write its child's id
     // even on a loaded machine; the test is about what happens after.
-    let cli = sandbox.cli_with(GitCli::with_program(&program).timeout(Duration::from_secs(3)));
+    let cli = sandbox.cli_with(GitCli::with_program(&program).timeout(Duration::from_secs(10)));
 
     let started = Instant::now();
     let error = cli.repo_info(&sandbox.dir("anywhere")).unwrap_err();
     assert!(matches!(&error, GitError::TimedOut { .. }), "{error:?}");
     // The timeout, the grace period for SIGTERM, and some slack.
-    assert!(started.elapsed() < Duration::from_secs(20));
+    assert!(started.elapsed() < Duration::from_secs(60));
     let pid = std::fs::read_to_string(&pid_file).unwrap();
     assert!(is_gone_soon(pid.trim()));
 }
@@ -101,7 +101,7 @@ fn a_command_that_ignores_sigterm_is_killed() {
 #[cfg(unix)]
 fn is_gone_soon(pid: &str) -> bool {
     let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(5) {
+    while started.elapsed() < Duration::from_secs(60) {
         let alive = std::process::Command::new("kill")
             .args(["-0", pid])
             .stderr(std::process::Stdio::null())

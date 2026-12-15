@@ -52,6 +52,20 @@ fn assert_safest(rules: &Rules, expected_in_error: &str) {
     assert!(all.contains(expected_in_error), "errors were: {all}");
 }
 
+/// Rules whose wall-clock budget never runs out, for the tests about another
+/// limit: on a loaded machine the 500 ms budget would be hit first.
+fn untimed(source: Source) -> Rules {
+    let limits = Limits {
+        time: Duration::from_secs(3_600),
+        ..Limits::default()
+    };
+    Rules::from_sources_with(Some(source), None, limits)
+}
+
+fn untimed_rules(text: &str) -> Rules {
+    untimed(Source::new("repo/.volee/rules.lua", text))
+}
+
 // ---- sandbox ---------------------------------------------------------
 
 #[test]
@@ -93,14 +107,10 @@ fn bytecode_is_refused() {
 
 #[test]
 fn an_infinite_loop_is_stopped_at_load_and_at_run_time() {
-    let r = Rules::from_sources_with(
-        Some(Source::new("loop.lua", "while true do end")),
-        None,
-        Limits::default(),
-    );
+    let r = untimed(Source::new("loop.lua", "while true do end"));
     assert_safest(&r, "too many instructions");
 
-    let r = rules("return { risk = function(c) while true do end end }");
+    let r = untimed_rules("return { risk = function(c) while true do end end }");
     assert!(!r.is_degraded());
     let out = r.risk(&change(&[("a.rs", 1, 0)]));
     assert_eq!(out.value.level, Risk::High);
@@ -111,7 +121,7 @@ fn an_infinite_loop_is_stopped_at_load_and_at_run_time() {
 
 #[test]
 fn runaway_recursion_is_an_error_not_a_crash() {
-    let r = rules(
+    let r = untimed_rules(
         "return { risk = function(c)
            local function f(n) return 1 + f(n + 1) end
            return f(0)
@@ -124,7 +134,7 @@ fn runaway_recursion_is_an_error_not_a_crash() {
 
 #[test]
 fn a_loop_cannot_hide_behind_pcall() {
-    let r = rules(
+    let r = untimed_rules(
         "return { risk = function(c)
            while true do pcall(function() while true do end end) end
          end }",
@@ -156,7 +166,7 @@ fn a_slow_rule_hits_the_time_budget() {
 
 #[test]
 fn a_memory_bomb_is_stopped() {
-    let r = rules(
+    let r = untimed_rules(
         "return { risk = function(c)
            local t = {}
            for i = 1, 1e9 do t[i] = string.rep('x', 1000) .. i end
@@ -166,7 +176,7 @@ fn a_memory_bomb_is_stopped() {
     assert_eq!(out.value.level, Risk::High);
     assert!(out.error.unwrap().message.contains("memory"));
 
-    let r = rules("return { risk = function(c) return string.rep('x', 1e10) end }");
+    let r = untimed_rules("return { risk = function(c) return string.rep('x', 1e10) end }");
     let out = r.risk(&change(&[("a.rs", 1, 0)]));
     assert!(out.error.is_some());
 }

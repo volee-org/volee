@@ -86,6 +86,10 @@ enum Job {
         stamp: Stamp,
         reply: SyncSender<Info>,
     },
+    /// Keeps the worker busy until the sender is dropped, so that a test
+    /// decides what is late instead of the clock.
+    #[cfg(test)]
+    Stall(mpsc::Receiver<()>),
 }
 
 /// The worker's state: the rules it has loaded, by repository.
@@ -165,6 +169,10 @@ impl Loaded {
                     held_question_timeout: rules.settings().held_question_timeout(),
                     editors: rules.editors().to_vec(),
                 });
+            }
+            #[cfg(test)]
+            Job::Stall(release) => {
+                let _ = release.recv();
             }
         }
     }
@@ -452,6 +460,30 @@ mod tests {
         std::fs::write(path, text).unwrap();
     }
 
+    /// Longer than any test waits, however loaded the machine is.
+    const PATIENT: Duration = Duration::from_secs(600);
+
+    /// A service whose answers are never late: what a test expects from the
+    /// rules does not depend on how fast the machine answers.
+    fn patient(config: &Path) -> Arc<RulesService> {
+        RulesService::with_timeouts(config.to_path_buf(), PATIENT, PATIENT)
+    }
+
+    /// Keeps the current worker busy until the returned sender is dropped.
+    fn stall(service: &RulesService) -> mpsc::Sender<()> {
+        let (release, stalled) = mpsc::channel();
+        let worker = service.worker.lock().unwrap();
+        worker.jobs.send(Job::Stall(stalled)).unwrap();
+        release
+    }
+
+    /// Changes how long the service waits; the test must be its only owner.
+    fn wait_at_most(service: &mut Arc<RulesService>, timeout: Duration) {
+        let service = Arc::get_mut(service).unwrap();
+        service.evaluate_timeout = timeout;
+        service.finished_timeout = timeout;
+    }
+
     #[test]
     fn the_same_change_is_evaluated_once_and_again_after_the_rules_change() {
         let (repo, config) = dirs();
@@ -460,7 +492,7 @@ mod tests {
             &rules_file,
             "return { sensitive_paths = { 'src/auth/**' } }",
         );
-        let service = RulesService::new(config.path().to_path_buf());
+        let service = patient(config.path());
         let sensitive = change("src/auth/login.rs");
         let first = service.evaluate(repo.path(), "tip1", &sensitive);
         assert_eq!(first.evaluation.risk.level, Risk::High);
@@ -487,7 +519,7 @@ mod tests {
         let (repo, config) = dirs();
         let rules_file = repo.path().join(".volee/rules.lua");
         write(&rules_file, "return {}");
-        let service = RulesService::new(config.path().to_path_buf());
+        let service = patient(config.path());
         service.evaluate(repo.path(), "t", &change("a.rs"));
         assert!(!service.look(), "nothing changed yet");
         write(&rules_file, "return { auto_merge = true }");
@@ -505,7 +537,7 @@ mod tests {
         let (repo, config) = dirs();
         let rules_file = repo.path().join(".volee/rules.lua");
         write(&rules_file, "return {}");
-        let service = RulesService::new(config.path().to_path_buf());
+        let service = patient(config.path());
         service.evaluate(repo.path(), "t", &change("a.rs"));
         let mut changes = service.subscribe();
         service.evaluate(repo.path(), "t", &change("a.rs"));
@@ -523,7 +555,7 @@ mod tests {
             &repo.path().join(".volee/rules.lua"),
             "return {\n  risk = ,\n}",
         );
-        let service = RulesService::new(config.path().to_path_buf());
+        let service = patient(config.path());
         let report = service.evaluate(repo.path(), "t", &change("README.md"));
         assert_eq!(report.evaluation.risk.level, Risk::High);
         assert!(!report.evaluation.merge.allowed);
@@ -546,24 +578,26 @@ mod tests {
     #[test]
     fn a_late_answer_is_the_safest_one_and_the_service_goes_on() {
         let (repo, config) = dirs();
-        // A rule that takes a while but stays within its budget.
+        // Rules that disagree with both fallbacks, so that each answer says
+        // whether it came from the rules.
         write(
             &repo.path().join(".volee/rules.lua"),
-            "return { risk = function() local n = 0 for i = 1, 3000000 do n = n + i end return 'low' end }",
+            "return { risk = function() return 'low' end, finished = function() return false end }",
         );
-        let service = RulesService::with_timeouts(
-            config.path().to_path_buf(),
-            Duration::from_millis(1),
-            Duration::from_millis(1),
-        );
+        let mut service = patient(config.path());
+        // The worker is busy: the question behind it is late, however long
+        // the service waits and however fast the machine is.
+        let release = stall(&service);
+        wait_at_most(&mut service, Duration::from_millis(1));
         let late = service.evaluate(repo.path(), "t", &change("README.md"));
         assert_eq!(late.evaluation.risk.level, Risk::High);
         assert!(!late.evaluation.merge.allowed);
         assert!(late.evaluation.errors[0].message.contains("too long"));
-        // The late answer was not cached, and a fresh worker answers the
-        // next question: with time to spare it is the rule's answer.
-        let patient = RulesService::new(config.path().to_path_buf());
-        let on_time = patient.evaluate(repo.path(), "t", &change("README.md"));
+        drop(release);
+        // The late answer was not cached, and a fresh worker of the same
+        // service answers the next question with the rule's answer.
+        wait_at_most(&mut service, PATIENT);
+        let on_time = service.evaluate(repo.path(), "t", &change("README.md"));
         assert_eq!(on_time.evaluation.risk.level, Risk::Low);
         // The finished rule falls back to the built-in one when late.
         let facts = FinishedFacts {
@@ -573,7 +607,11 @@ mod tests {
             unique_commits: 1,
             merged: false,
         };
+        assert!(!service.finished(Some(repo.path()), &facts));
+        let release = stall(&service);
+        wait_at_most(&mut service, Duration::from_millis(1));
         assert!(service.finished(Some(repo.path()), &facts));
+        drop(release);
     }
 
     #[test]
@@ -583,7 +621,7 @@ mod tests {
             &repo.path().join(".volee/rules.lua"),
             "return { held_question_timeout = '20m', finished = function(f) return f.commits >= 3 end }",
         );
-        let service = RulesService::new(config.path().to_path_buf());
+        let service = patient(config.path());
         assert_eq!(
             service.info(Some(repo.path())).held_question_timeout,
             Duration::from_secs(1200)

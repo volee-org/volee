@@ -78,7 +78,8 @@ mod tests {
 
     #[test]
     fn the_output_and_the_input_go_through() {
-        let out = run(Command::new("cat"), "hello", TIMEOUT).unwrap();
+        // Not the production deadline: only the data is judged here.
+        let out = run(Command::new("cat"), "hello", Duration::from_secs(60)).unwrap();
         assert_eq!(out, "hello");
     }
 }

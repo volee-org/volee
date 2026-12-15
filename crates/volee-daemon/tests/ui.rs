@@ -11,7 +11,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::FakeHarness;
+use common::{FakeHarness, TRIES};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixListener};
@@ -51,7 +51,7 @@ async fn until(
     updates: &mut UnboundedReceiver<Notification>,
     wanted: impl Fn(&Snapshot) -> bool,
 ) -> Snapshot {
-    tokio::time::timeout(Duration::from_secs(10), async {
+    tokio::time::timeout(Duration::from_secs(60), async {
         loop {
             let notification = updates.recv().await.unwrap();
             let snapshot: Snapshot = serde_json::from_value(notification.params).unwrap();
@@ -134,7 +134,7 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
             token: TOKEN.into(),
             database: database.clone(),
             hold: HoldSettings {
-                permission_timeout: Duration::from_secs(10),
+                permission_timeout: Duration::from_secs(600),
             },
         }),
         agents_view: Some(AgentsViewConfig {
@@ -143,7 +143,7 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
         }),
     };
     tokio::spawn(Daemon::serve(listener, config));
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if TcpStream::connect(addr).await.is_ok() {
             break;
         }
@@ -332,7 +332,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
             token: TOKEN.into(),
             database: database.clone(),
             hold: HoldSettings {
-                permission_timeout: Duration::from_secs(10),
+                permission_timeout: Duration::from_secs(600),
             },
         }),
         agents_view: Some(AgentsViewConfig {
@@ -341,7 +341,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
         }),
     };
     tokio::spawn(Daemon::serve(listener, config));
-    for _ in 0..100 {
+    for _ in 0..TRIES {
         if TcpStream::connect(addr).await.is_ok() {
             break;
         }
