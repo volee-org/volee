@@ -81,6 +81,12 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
             if let Some(doing) = &agent.doing {
                 lines.push((doing.clone(), theme::TEXT.into()));
             }
+            // Why volee cannot hold this one, when it knows.
+            if let Some(lead) = &agent.hooks_lead {
+                for sentence in lead.split_inclusive(". ") {
+                    lines.push((sentence.trim_end().to_owned(), theme::YELLOW.into()));
+                }
+            }
         }
         Status::Working => {
             let doing = agent.doing.clone().unwrap_or_else(|| "working".to_owned());

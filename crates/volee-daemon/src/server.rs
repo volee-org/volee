@@ -166,7 +166,8 @@ impl Daemon {
             shutdown,
         });
         check_forge(&shared, config.evidence.forge.clone());
-        let ui_files = config.evidence.ui.clone();
+        let mut ui_files = config.evidence.ui.clone();
+        ui_files.hook_port = config.hook_server.as_ref().map(|hooks| hooks.addr.port());
         let notifier = config.evidence.notifier.clone();
         let polling = crate::agents_view::spawn_poll(config.agents_view.as_ref(), agents, &stop);
         let reviews = open_reviews(&shared, config.hook_server.as_ref(), &rules);

@@ -537,6 +537,37 @@ fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
 }
 
 #[test]
+fn a_waiting_session_that_sent_no_hook_gets_a_lead() {
+    let mut snapshot = resting();
+    let waiting = AgentState::NeedsInput {
+        request: volee_core::state::InputRequest::Permission {
+            tool: Some("Bash".to_owned()),
+        },
+    };
+    let id = "web-checkout".to_owned();
+    for agent in &mut snapshot.agents {
+        if agent.session_id == id {
+            agent.alive = true;
+            agent.state = Some(waiting.clone());
+            agent.hooks_lead = Some(
+                "Its hooks do not reach volee: they post to port 52116, the daemon listens on 52200. Run volee doctor --project /work/shop, then restart the session."
+                    .to_owned(),
+            );
+        }
+    }
+    let mut app = app();
+    app.take(snapshot);
+    app.selected = Some(id);
+    let shown = screen(&mut app, 160, 40);
+    assert!(shown.contains("Waits for"), "{shown}");
+    assert!(shown.contains("Its hooks do not reach volee"), "{shown}");
+    assert!(
+        shown.contains("volee doctor --project /work/shop"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn tab_opens_the_rail_panel_under_100_columns_and_closes_it() {
     let mut app = app();
     app.take(resting());

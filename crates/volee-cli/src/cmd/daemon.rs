@@ -72,6 +72,8 @@ fn ui_files() -> volee_daemon::UiFiles {
     volee_daemon::UiFiles {
         projects,
         external_registry: external_registry(std::env::var_os("VOLEE_AGENT_REGISTRY")),
+        // Set by the daemon, which knows the port it listens on.
+        hook_port: None,
     }
 }
 

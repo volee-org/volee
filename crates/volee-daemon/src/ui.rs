@@ -61,6 +61,8 @@ pub struct UiFiles {
     /// The external agent registry, for the lead and mission links of what
     /// volee did not launch. None unless the person names one.
     pub external_registry: Option<PathBuf>,
+    /// The port the daemon receives hooks on; set by the daemon itself.
+    pub hook_port: Option<u16>,
 }
 
 /// What the connections read.
@@ -610,6 +612,20 @@ impl Sources {
             None => (card.state.clone(), card.waiting_for.clone(), since),
         };
         let repo = card.repo.as_ref();
+        // A session that waits and has sent no hook: say why when the
+        // settings of its project explain it.
+        let hooks_lead = (card.alive
+            && matches!(card.state, AgentState::NeedsInput { .. })
+            && card.hooks.events == 0)
+            .then(|| {
+                let root = repo.map(|repo| repo.root.as_path());
+                let tree = repo.and_then(|repo| repo.worktree.as_deref());
+                let places: Vec<&Path> = [Some(card.cwd.as_path()), tree, root]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                crate::reach::lead(&places, self.files.hook_port, root.unwrap_or(&card.cwd))
+            });
         UiAgent {
             session_id: card.session_id.clone(),
             name: card.name.clone(),
@@ -645,6 +661,7 @@ impl Sources {
             subagents,
             doing: seen.doing.filter(|_| busy),
             sent: seen.sent,
+            hooks_lead,
             ..UiAgent::default()
         }
     }

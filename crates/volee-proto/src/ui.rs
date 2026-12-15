@@ -198,6 +198,10 @@ pub struct UiAgent {
     /// its session ended.
     #[serde(default)]
     pub kept: bool,
+    /// It waits and volee has received no hook from it: why, when the
+    /// settings of its project say, with the command that fixes it.
+    #[serde(default)]
+    pub hooks_lead: Option<String>,
 }
 
 /// A message an agent sent with `SendMessage`: to whom and when, not what.
