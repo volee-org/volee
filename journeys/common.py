@@ -98,3 +98,23 @@ def new_mission(j, ui, name, goal, sandbox, under_steps=1):
     ui.keys("Tab", "Right")  # its effort: medium -> low
     ui.keys("Tab", "Right", "Right")  # its workers' model: sonnet -> haiku
     ui.keys("Tab", "Right")  # their effort
+
+
+def new_worker(j, ui, sandbox, name, task, model_steps=2):
+    """Fills `+` as a worker in `sandbox`: its path typed and completed with tab the
+    first time, then listed by volee (the dialog opens on it), haiku and low. Returns
+    just before the final Enter."""
+    ui.keys("+")
+    j.require("the dialog opens on a worker", ui.sees("new", "● worker"))
+    if ui.sees("▸ path", timeout=2):
+        ui.type(sandbox[:-1])
+        ui.keys("Tab")
+        j.require("tab completes the path", ui.sees("path         " + sandbox + "/"))
+    else:
+        j.require("the repository is the one volee lists", ui.sees("‹ beta ›", sandbox))
+    j.require("the cursor can go to the name", to_field(ui, "name"))
+    ui.type(name)
+    ui.keys("Tab")
+    ui.type(task)
+    ui.keys("Tab", "Tab", *["Right"] * model_steps)
+    ui.keys("Tab", "Right")
