@@ -70,20 +70,27 @@ def run(j):
     rex_ui = K.start_ui(j, rex=True)
     j.require("volee in Rex lists it", lists(rex_ui, elsewhere))
     j.require("it is selected", select(rex_ui, elsewhere, rex=True))
+    shown_before = K.rex_app_shows(j, elsewhere.pane.session)
     rex_ui.keys("p")
     j.check("p focuses the pane but says Rex did not switch sessions",
             rex_ui.sees("Pane focused, but Rex did not switch sessions."))
-    # The window wraps its lines where the session's name makes it: compare without
-    # spaces, line breaks and borders.
+    shown_after = K.rex_app_shows(j, elsewhere.pane.session)
+    # Rex's reason depends on a fact outside volee, which this journey reads the way volee
+    # does (a connected Rex app that lists the session): when the app shows the session, Rex
+    # refuses because Remote Control is off; when no app lists it yet, volee says no app
+    # shows it. Either way it names the session to open.
     said = "".join(ch for ch in rex_ui.screen() if ch.isalnum() or ch == "-")
-    # Rex asks the app to show the session, which needs Remote Control; it says so when
-    # an app shows the session, and says no app does when the app has not listed the new
-    # session yet. Either way volee names the session to open.
-    reasons = {"RemoteControl": "Remote Control is off", "NoRexappshowsthissession": "no app shows it"}
-    why = [text for key, text in reasons.items() if key in said]
-    j.check("it gives Rex's reason, and which session to open",
-            bool(why) and "Openthesession" in said, why or rex_ui.screen())
-    j.say("reason seen: {}".format(why))
+    asked_rex = "RemoteControl" in said
+    no_app = "NoRexappshowsthissession" in said
+    if shown_before and shown_after:
+        right = asked_rex
+    elif not shown_before and not shown_after:
+        right = no_app
+    else:
+        right = asked_rex or no_app  # the app's list changed meanwhile
+    j.check("it gives the reason that fits what the Rex app lists (app lists the session: "
+            "{}/{}), and which session to open".format(shown_before, shown_after),
+            right and "Openthesession" in said, rex_ui.screen())
     j.check("the session to open is the agent's",
             "rc-test-journey-{}-agent-rexone".format(j.id) in said)
     rex_ui.keys("Escape")

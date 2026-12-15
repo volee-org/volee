@@ -153,6 +153,23 @@ def rex_focused(j, session):
         return None
 
 
+def rex_app_shows(j, session):
+    """Whether a connected Rex app client lists `session` among the sessions it shows, as
+    volee asks it before telling Rex to show a session."""
+    done = j.run(["rex", "client", "ls", "--json"], env=j.person)
+    try:
+        clients = json.loads(done.stdout)["clients"]
+    except (ValueError, KeyError):
+        return None
+    for client in clients:
+        if (client.get("info") or {}).get("kind") == "app" \
+                and client.get("connection_state") == "connected":
+            ids = client.get("session_ids")
+            if ids is None or session in ids:
+                return True
+    return False
+
+
 class Client:
     """A tmux client attached to the journey's private server, on a pty of its own: what
     `p` switches. Without one the server has nothing to switch."""
