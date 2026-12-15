@@ -540,6 +540,27 @@ mod tests {
         assert_eq!(config, Config::default());
     }
 
+    /// Lua keeps the last of two assignments of a key and says nothing, so a
+    /// second block of the same name would silence the first one.
+    #[test]
+    fn the_example_names_each_top_level_key_once() {
+        let mut keys: Vec<&str> = EXAMPLE
+            .lines()
+            .filter_map(|line| {
+                let line = line.strip_prefix("  ")?;
+                let line = line.strip_prefix("-- ").unwrap_or(line);
+                let (key, _) = line.split_once(" = ")?;
+                let word = |c: char| c.is_ascii_lowercase() || c == '_';
+                (!key.is_empty() && key.chars().all(word)).then_some(key)
+            })
+            .collect();
+        keys.sort_unstable();
+        let all = keys.clone();
+        keys.dedup();
+        assert_eq!(all, keys);
+        assert!(keys.contains(&"notifications") && keys.contains(&"editors"));
+    }
+
     #[test]
     fn the_agents_poll_interval_has_a_default_and_a_floor() {
         assert_eq!(Config::default().agents.poll_interval, 5);

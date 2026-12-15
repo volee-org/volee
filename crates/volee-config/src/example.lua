@@ -46,47 +46,31 @@ return {
     -- answer and no terminal interface is open.
     -- enabled = true,
   },
+
   -- The live view of an agent (Enter in the terminal interface).
   -- view = {
   --   back = "ctrl+q",       -- the key that leaves it: ctrl+<key>, alt+<key>
   --                          -- or f1 to f12
   -- },
 
-  -- The diff tool of the terminal interface: "delta" (default), "lazygit",
-  -- "nvim" (needs diffview.nvim) or your own command line with {base},
-  -- {branch} and {dir}.
-  -- diff = "delta",
-
   -- Animations of the terminal interface (cards that unfold, messages that
   -- travel, a border that pulses for you, a working agent that spins). They
   -- run only while something moves. false = a still screen, no frame clock.
   -- animations = true,
 
-  -- Your editors, the first one first. `open` takes a file at a line,
-  -- `open_dir` a whole worktree; `where` is "pane" or "app". Without this
-  -- list, the editors of your rules.lua are used, then nvim.
-  -- editors = {
-  --   { name = "nvim", where = "pane", open = "nvim +{line} {file}", open_dir = "nvim {dir}" },
-  --   { name = "vscode", where = "app", open = "code -g {file}:{line}", open_dir = "code {dir}" },
-  -- },
-
   -- What `d` opens on a change: "delta" (default), "lazygit" (uncommitted
-  -- changes only), "nvim" (Diffview) or a command line with {base},
-  -- {branch} and {dir}.
-  -- diff = "nvim",
+  -- changes only), "nvim" (Diffview, needs diffview.nvim) or your own command
+  -- line with {base}, {branch} and {dir}.
+  -- diff = "delta",
 
   -- Your editors for `e` (the file) and `E` (the worktree), the first one
-  -- first. `where` is "pane" (a terminal program) or "app" (its own window).
+  -- first. `open` takes a file at a line, `open_dir` a whole worktree;
+  -- `where` is "pane" (a terminal program) or "app" (its own window). Without
+  -- this list, the editors of your rules.lua are used, then nvim.
   -- editors = {
   --   { name = "nvim", where = "pane", open = "nvim +{line} {file}", open_dir = "nvim {dir}" },
   --   { name = "WebStorm", where = "app", open = "open -a WebStorm {file}", open_dir = "open -a WebStorm {dir}" },
   -- },
-
-  notifications = {
-    -- A system notification when an agent waits for a permission or an
-    -- answer and no volee interface is open.
-    -- enabled = false,
-  },
 
   hooks = {
     -- The port on 127.0.0.1 where the daemon receives Claude Code's hooks.
