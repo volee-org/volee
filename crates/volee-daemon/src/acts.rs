@@ -214,9 +214,11 @@ pub(crate) async fn work(shared: &Arc<Shared>, params: AgentRef) -> Result<WorkV
 }
 
 fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
-    let work = crate::work::build(agent, services.projects.as_deref());
+    let read_at = now().max(0).unsigned_abs();
     let target = Target::of(agent);
+    // The tip first, then everything at that tip: one consistent read.
     let tip = target.as_ref().and_then(Target::tip);
+    let work = crate::work::build(agent, services.projects.as_deref(), tip.as_deref());
     let risk = services
         .assessments
         .as_ref()
@@ -257,6 +259,7 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
             .as_ref()
             .and_then(|repo| repo.base_source.clone()),
         tip,
+        read_at,
         summary: work.summary.text.clone().unwrap_or(work.summary.line),
         plan,
         open_points: work.open_points,

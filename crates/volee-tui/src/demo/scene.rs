@@ -310,6 +310,7 @@ fn words(lines: &[&str]) -> Vec<String> {
 
 pub(super) fn works() -> BTreeMap<String, WorkView> {
     let docs = WorkView {
+        read_at: 0,
         session_id: "docs-fix".to_owned(),
         branch: Some("docs-fix".to_owned()),
         base: Some("main".to_owned()),

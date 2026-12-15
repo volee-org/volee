@@ -74,14 +74,21 @@ pub(crate) struct Work {
 
 /// Builds the screen of `agent`. `projects` is Claude Code's projects
 /// directory (`~/.claude/projects`), where the transcript lives.
-pub(crate) fn build(agent: &AgentCard, projects: Option<&Path>) -> Work {
+///
+/// `tip` is the commit the branch points at, read once by the caller: the
+/// commits and the diff are read at that commit, so that the screen and the
+/// tip a merge must find are one read, even while the agent commits.
+pub(crate) fn build(agent: &AgentCard, projects: Option<&Path>, tip: Option<&str>) -> Work {
     let repo = agent.repo.as_ref();
     let cwd: PathBuf = repo
         .and_then(|repo| repo.worktree.clone())
         .unwrap_or_else(|| agent.cwd.clone());
     let base = repo.and_then(|repo| repo.base.clone());
     let branch = repo.and_then(|repo| repo.branch.clone());
-    let head = branch.clone().unwrap_or_else(|| "HEAD".to_owned());
+    let head = tip
+        .map(str::to_owned)
+        .or_else(|| branch.clone())
+        .unwrap_or_else(|| "HEAD".to_owned());
 
     let commits = base
         .as_deref()
@@ -444,7 +451,7 @@ mod tests {
     #[test]
     fn git_alone_gives_the_screen_when_there_is_no_transcript() {
         let dir = repo();
-        let work = build(&card(dir.path(), "no-such-session", false), None);
+        let work = build(&card(dir.path(), "no-such-session", false), None, None);
         assert!(work.summary.text.is_none());
         assert_eq!(work.summary.line, "feat: add mul");
         assert!(work.plan.is_none());
@@ -487,7 +494,11 @@ mod tests {
             .join("\n");
         std::fs::write(project.join("sess-1.jsonl"), text).unwrap();
 
-        let work = build(&card(dir.path(), "sess-1", true), Some(projects.path()));
+        let work = build(
+            &card(dir.path(), "sess-1", true),
+            Some(projects.path()),
+            None,
+        );
         assert!(work.summary.text.is_some());
         assert_eq!(work.summary.line, "Done: mul works");
         assert_eq!(work.plan.as_ref().unwrap().steps.len(), 3);
@@ -513,7 +524,7 @@ mod tests {
         let dir = repo();
         let mut agent = card(dir.path(), "x", false);
         agent.repo.as_mut().unwrap().base = None;
-        let work = build(&agent, None);
+        let work = build(&agent, None, None);
         assert!(work.diff.error.as_deref().unwrap().contains("base"));
         assert!(work.files.is_empty());
     }

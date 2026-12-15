@@ -1192,7 +1192,14 @@ impl App {
                 }
             }
             Reply::Work(work) => {
-                if matches!(&self.act.mode, Mode::Work(session) if *session == work.session_id) {
+                // Replies to two reads can arrive in either order: an older
+                // read never replaces a newer one of the same session.
+                let older = self.act.work.as_ref().is_some_and(|held| {
+                    held.session_id == work.session_id && held.read_at > work.read_at
+                });
+                if !older
+                    && matches!(&self.act.mode, Mode::Work(session) if *session == work.session_id)
+                {
                     self.act.cursor = self.act.cursor.min(work.files.len().saturating_sub(1));
                     self.act.work = Some(*work);
                 }

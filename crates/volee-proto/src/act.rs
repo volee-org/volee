@@ -280,8 +280,14 @@ pub struct WorkView {
     /// `main-checkout`, `remote-default` or `guess`.
     #[serde(default)]
     pub base_source: Option<String>,
-    /// The commit the screen shows, which a merge must still find.
+    /// The commit the screen shows, which a merge must still find. The
+    /// commits and the files below are read at this very commit.
     pub tip: Option<String>,
+    /// When the daemon began this read, in milliseconds since the epoch. A
+    /// reply older than the one on screen is dropped, because replies to
+    /// two reads can arrive in either order.
+    #[serde(default)]
+    pub read_at: u64,
     /// The assistant's final words, or the commit subject.
     pub summary: String,
     /// Its plan, one line per step, with the state it claims.

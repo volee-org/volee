@@ -807,3 +807,65 @@ async fn the_editors_of_the_personal_rules_say_where_they_run() {
     assert_eq!(run.argv[..3], ["ide", "--at", "2"].map(str::to_owned));
     assert!(run.argv[3].ends_with("alpha-feat/docs/guide.md"), "{run:?}");
 }
+
+#[tokio::test]
+async fn work_read_after_a_new_commit_names_the_new_tip_and_that_tip_merges() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let first = read_work(&daemon).await;
+    let first_tip = first.tip.clone().unwrap();
+    let first_commits = first.commits.len();
+    let client = client(&daemon.socket).await;
+
+    // The agent commits again and finishes again.
+    std::fs::write(daemon.worktree.join("docs/more.md"), "# more\n").unwrap();
+    for args in [
+        vec!["add", "-A"],
+        vec!["commit", "-q", "-m", "docs: add more"],
+    ] {
+        let done = std::process::Command::new("git")
+            .current_dir(&daemon.worktree)
+            .args(&args)
+            .status()
+            .unwrap();
+        assert!(done.success());
+    }
+    let new_tip = rev(&daemon.worktree, "HEAD");
+    assert_ne!(new_tip, first_tip);
+
+    // One read: the commits, the files and the tip are of the same commit.
+    let agent = AgentRef {
+        session_id: ID.to_owned(),
+    };
+    let work = client.call::<WorkGet>(agent).await.unwrap();
+    assert_eq!(work.tip.as_deref(), Some(new_tip.as_str()));
+    assert_eq!(work.commits.len(), first_commits + 1);
+    assert!(work.commits.iter().any(|c| c.contains(&new_tip[..7])));
+    assert!(work.files.iter().any(|f| f.path == "docs/more.md"));
+    assert!(work.read_at > 0);
+
+    // The tip of the first read is refused: the branch moved since.
+    let stale = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: first_tip,
+            base: Some("main".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert!(!stale.ok, "{}", stale.message);
+    // The tip the new read names merges.
+    let done = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: new_tip,
+            base: Some("main".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert!(done.ok, "{}", done.message);
+    assert!(daemon.repo.join("docs/more.md").is_file());
+}

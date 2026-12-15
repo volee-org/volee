@@ -675,3 +675,26 @@ fn an_agent_that_cannot_be_ended_says_why() {
     app.can_end("someone-else".to_owned(), Err("late".to_owned()));
     assert!(!screen(&mut app).contains("late"));
 }
+
+#[test]
+fn an_older_read_of_the_work_never_replaces_a_newer_one() {
+    let mut app = reading();
+    let mut newer = work();
+    newer.tip = Some("c0ffee0002".to_owned());
+    newer.commits.push("c0ffee0 second".to_owned());
+    newer.read_at = 2_000;
+    app.reply(Reply::Work(Box::new(newer)));
+    // The reply of a read begun earlier arrives late.
+    let mut older = work();
+    older.read_at = 1_000;
+    app.reply(Reply::Work(Box::new(older)));
+    assert_eq!(keys(&mut app, "m"), None);
+    assert_eq!(
+        keys(&mut app, "y"),
+        Some(Effect::Call(Call::Merge(
+            "docs-api".to_owned(),
+            "c0ffee0002".to_owned(),
+            Some("main".to_owned())
+        )))
+    );
+}
