@@ -39,7 +39,10 @@ INSTALLED_BIN = os.path.join(REAL_HOME, ".local", "volee-v2", "bin")
 INSTALLED_FILES = [os.path.join(REAL_HOME, ".local", "volee-v2"),
                    os.path.join(REAL_HOME, ".config", "volee"),
                    # Where this volee keeps its state with no variable to say otherwise.
-                   os.path.join(REAL_HOME, ".local", "state", "volee", "daemon")]
+                   os.path.join(REAL_HOME, ".local", "state", "volee", "daemon"),
+                   # The state and the binary of the volee 0.18 that may be installed.
+                   os.path.join(REAL_HOME, ".local", "state", "volee"),
+                   os.path.join(REAL_HOME, ".local", "bin", "volee")]
 # What a daemon the person left running writes all the time.
 DAEMON_WRITES = ("volee.db", "volee.db-wal", "volee.db-shm", "volee.db-journal", "logs",
                  "daemon.lock", "volee.sock", "bin")
@@ -186,6 +189,10 @@ class Guard:
         opened."""
         found = {}
         for root in INSTALLED_FILES:
+            if os.path.isfile(root) or os.path.islink(root):
+                status = os.lstat(root)
+                found[root] = (status.st_mtime_ns, status.st_size)
+                continue
             for directory, folders, files in os.walk(root):
                 folders[:] = [name for name in folders if name not in DAEMON_WRITES]
                 for name in files:
@@ -552,7 +559,7 @@ class Journey:
         """`bin/volee`: the volee under test on the journey's own files, whatever the
         environment it is typed in. Both names a person could type reach it."""
         kept = ["HOME", "CLAUDE_CONFIG_DIR", "VOLEE_CONFIG_DIR", "VOLEE_STATE_DIR",
-                "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_LAB_REGISTRY", "VOLEE_LAB_REPOS"]
+                "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_AGENT_REGISTRY"]
         lines = ["#!/bin/sh"]
         lines += ["export {}={}".format(key, shlex.quote(self.env[key])) for key in kept]
         bin_dir = os.path.dirname(self.command)
@@ -574,8 +581,7 @@ class Journey:
                     VOLEE_SOCKET=self.socket,
                     VOLEE_COMMAND=self.command,
                     # The repository lists of this machine are not the journey's.
-                    VOLEE_LAB_REGISTRY="",
-                    VOLEE_LAB_REPOS="")
+                    VOLEE_AGENT_REGISTRY="")
 
     def use(self, name):
         """Takes the sandbox repository `name` (alpha, beta or gamma) for this run."""

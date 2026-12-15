@@ -18,7 +18,8 @@ import journey as J
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Each is journeys/<name>.py, with `-` written `_`. A new journey is added here.
-JOURNEYS = ["cli", "first-run", "permission", "question", "finished-work"]
+JOURNEYS = ["cli", "first-run", "permission", "question", "finished-work", "upgrade-safety",
+            "demo"]
 
 
 def main():
