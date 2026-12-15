@@ -1,6 +1,6 @@
 //! The configuration file of volee, `~/.config/volee/config.lua`.
 //!
-//! The file is Lua that returns a table (ADR 0037), run in
+//! The file is Lua that returns a table (ADR 0009), run in
 //! the same sandbox as the rules files. Every setting is optional, a missing
 //! file means the defaults, and unknown keys are errors: a typo becomes a
 //! clear message instead of a setting that silently does nothing. The
@@ -282,9 +282,8 @@ pub struct Repo {
     /// The branch work starts from; the repository's default when unset.
     #[serde(default)]
     pub base: Option<String>,
-    /// How volee merges this repository's pull requests once you approved a
-    /// mission (ADR 0032); the first method the repository allows when
-    /// unset.
+    /// How volee merges this repository's pull requests (ADR 0013); the first
+    /// method the repository allows when unset.
     #[serde(default)]
     pub merge: Option<MergeMethod>,
 }
@@ -792,8 +791,8 @@ mod tests {
 
     #[test]
     fn worktrees_cannot_be_moved_out_of_the_repository() {
-        // Claude Code never trusts a worktree started outside its repository
-        // (ADR 0013), so a `worktrees` table is an error, not a no-op.
+        // Claude Code never trusts a worktree started outside its repository,
+        // so a `worktrees` table is an error, not a no-op.
         let error = parse("return { worktrees = { root = '~/wt' } }").unwrap_err();
         assert!(error.to_string().contains("worktrees"), "{error}");
     }

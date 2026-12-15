@@ -1,4 +1,4 @@
-//! Delivery evidence and the cleanup rule (ADR 0011).
+//! Delivery evidence and the cleanup rule (ADR 0006).
 
 use std::fmt;
 

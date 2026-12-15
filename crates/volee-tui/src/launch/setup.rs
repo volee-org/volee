@@ -1,5 +1,4 @@
-//! The Claude Code session of `volee setup` (`docs/v2/onboarding-framing.md`,
-//! section 2.3): it reads what volee detected, asks a few questions and types
+//! The Claude Code session of `volee setup` (ADR 0021): it reads what volee detected, asks a few questions and types
 //! each change as a proposed command, which the person runs.
 //!
 //! It is started with no edit tool and in manual permission mode. It gets no

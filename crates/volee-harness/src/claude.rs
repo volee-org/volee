@@ -2,7 +2,7 @@
 //!
 //! volee reads Claude Code only through its documented commands, never
 //! through its internal files
-//! ([ADR 0004](https://volee-org.github.io/volee/adr/0004-sources-and-reconciliation.html)).
+//! ([ADR 0003](https://volee-org.github.io/volee/adr/0003-sources-of-truth.html)).
 //!
 //! | Need | Command |
 //! | --- | --- |

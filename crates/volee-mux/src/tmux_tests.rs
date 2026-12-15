@@ -1,14 +1,14 @@
 //! Against the outputs recorded on tmux 3.8
-//! (`docs/v2/mux-fixtures/tmux/`).
+//! (`tests/fixtures/tmux/`).
 
 use std::sync::{Arc, Mutex};
 
 use super::*;
 use crate::process::tests::Table;
 
-const LISTED: &str = include_str!("../../../docs/v2/mux-fixtures/tmux/list-panes-tab.txt");
-const WALK: &str = include_str!("../../../docs/v2/mux-fixtures/tmux/ps-walk.txt");
-const CLIENTS_RECORDED: &str = include_str!("../../../docs/v2/mux-fixtures/tmux/list-clients.txt");
+const LISTED: &str = include_str!("../tests/fixtures/tmux/list-panes-tab.txt");
+const WALK: &str = include_str!("../tests/fixtures/tmux/ps-walk.txt");
+const CLIENTS_RECORDED: &str = include_str!("../tests/fixtures/tmux/list-clients.txt");
 const SOCKET: &str = "/tmp/volee-probe/sock";
 
 #[derive(Debug, Default)]

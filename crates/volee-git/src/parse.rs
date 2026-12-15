@@ -331,7 +331,7 @@ fn path_from_bytes(bytes: &[u8]) -> PathBuf {
     PathBuf::from(OsStr::from_bytes(bytes))
 }
 
-/// A path from the bytes git printed. volee supports Unix only (ADR 0012);
+/// A path from the bytes git printed. volee supports Unix only (ADR 0007);
 /// elsewhere, paths that are not UTF-8 are not preserved.
 #[cfg(not(unix))]
 fn path_from_bytes(bytes: &[u8]) -> PathBuf {

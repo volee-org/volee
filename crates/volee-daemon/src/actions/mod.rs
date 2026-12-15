@@ -1,5 +1,5 @@
 //! What the person does on a finished change: merge it or ask the agent for a
-//! fix. Every action goes into a journal the interface shows. See ADR 0041.
+//! fix. Every action goes into a journal the interface shows. See ADR 0013.
 
 pub(crate) mod editor;
 pub(crate) mod fix;

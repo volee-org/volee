@@ -1,5 +1,4 @@
-//! The tmux adapter. Every command and pitfall is in
-//! `docs/v2/mux-verification.md` (tmux 3.8):
+//! The tmux adapter, verified on tmux 3.8. The pitfalls:
 //!
 //! - an argument that ends in `;` ends the command for tmux, even in an
 //!   argument list: it is written `\;`;

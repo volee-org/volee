@@ -3,7 +3,7 @@
 //! An adapter only **locates, focuses and opens panes of its own**. It never
 //! reads a screen and never types into an agent (volee observes, it does not
 //! own terminals). The live view does both, only while it is open: that is
-//! `volee-live` (ADR 0045), which an adapter only tells how to connect. The client runs it, with its own environment: the daemon
+//! `volee-live` (ADR 0017), which an adapter only tells how to connect. The client runs it, with its own environment: the daemon
 //! only says where an agent is.
 //!
 //! Programs are run with an argument list, never through a shell, and every

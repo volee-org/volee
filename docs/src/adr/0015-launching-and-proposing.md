@@ -1,0 +1,56 @@
+# 0015. The client launches agents and proposes commands
+
+- Status: Accepted
+- Date: 2026-12-14
+
+## Context
+
+The person wants to hand out work from where they decide: a worker, a
+mission, a lead. A lead must be able to do the same from its own pane. A
+command an agent must not run by itself (a push, a deploy) has to be put in
+front of the person, ready.
+
+## Decision
+
+- **The daemon never starts an agent nor types into one. The client starts one
+  only when the person asks, or a lead the person started**: `+` in the
+  interface, `volee launch` in a lead's or a coordinator's pane.
+- A launch opens a new tab of the multiplexer the client runs in, running
+  `claude` with its task as the first prompt, or a background session
+  (`claude --bg`) without one. A worker gets a worktree and a branch of its
+  name (`claude -w`). Nothing is typed into a session once it runs, but what
+  the person types in the live view ([0017](0017-live-view.md)).
+- volee's hooks go with it through `--settings`, in a file of volee's state
+  directory, since a new worktree has not got the repository's local
+  settings. No file of the person is edited.
+- A coordinator and a lead get their instructions from a file appended to the
+  system prompt, and no editing tools.
+- The client tells the daemon what it launched, and takes the record back when
+  the launch failed. The records say who works for whom. For what volee did
+  not launch, an external agent registry can be named
+  ([`VOLEE_LAB_REGISTRY`](../reference/environment.md#external-agent-registry)),
+  read only; there is none by default.
+- A proposed command (`volee propose`) is typed at the prompt of a shell in a
+  floating pane (a split in herdr) and **not** run. That pane never takes the
+  keyboard: it opens at a moment the person does not choose, and an Enter
+  meant for something else would run it. A line break or a control character
+  is refused.
+- An adapter closes only the panes it opened, after checking the pane still
+  holds the same shell.
+
+## Consequences
+
+volee acts in the person's terminal, so each adapter is something that can be
+wrong there. A record outlives its session: an ended agent keeps its role. A
+repository Claude Code was never trusted in asks in the new tab, and only the
+person answers. The person has to go to a proposal to press Enter: one step
+more, in exchange for never running it by accident.
+
+## Alternatives considered
+
+- **The daemon launches.** It does not know which multiplexer and session the
+  person is in, and it would own agents.
+- **Always background sessions.** No terminal to look at, and nothing lands
+  where the person works.
+- **Give a proposal the keyboard.** Tried: keys meant for the interface ran
+  the command.

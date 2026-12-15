@@ -1,5 +1,5 @@
 //! The MCP server through which an agent of any harness asks the person a
-//! question (ADR 0005).
+//! question (ADR 0008).
 //!
 //! `volee mcp --join <name>` serves it over stdio. The tools are
 //! harness-neutral:

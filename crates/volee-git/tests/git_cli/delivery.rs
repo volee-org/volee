@@ -1,4 +1,4 @@
-//! `Git::delivery`: the evidence the cleanup rule relies on (ADR 0011).
+//! `Git::delivery`: the evidence the cleanup rule relies on (ADR 0006).
 
 use std::path::{Path, PathBuf};
 

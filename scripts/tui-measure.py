@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Measures the terminal interface against the targets of
-docs/v2/tui-framing.md section 2, in a pty of its own.
+"""Measures the terminal interface, in a pty of its own, against its targets:
+first full screen under 50 ms with the daemon running (under 500 ms when it has
+to be started), no byte written while nothing changes, under 0.1 s of CPU over
+10 idle minutes and under 20 MB resident with 50 agents.
 
     scripts/tui-measure.py <volee binary> [--idle-seconds N]
 

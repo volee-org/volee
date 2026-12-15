@@ -1,5 +1,5 @@
 //! `Git::merge`: a branch merged into its base branch in the main checkout,
-//! on a person's word (ADR 0032). It makes a merge commit, or changes
+//! on a person's word (ADR 0013). It makes a merge commit, or changes
 //! nothing and says why.
 
 use std::path::PathBuf;

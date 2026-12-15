@@ -1,4 +1,4 @@
-//! Ending an agent (ADR 0048). The client does it, when the person confirms:
+//! Ending an agent (ADR 0020). The client does it, when the person confirms:
 //! it tells the Claude Code process of the session to quit, or `claude stop`s
 //! its background session. Nothing is typed anywhere, so Claude Code asks
 //! nothing about the worktree: it stays, with its branch.

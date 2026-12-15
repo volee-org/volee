@@ -1,5 +1,5 @@
 //! Against the answers recorded on herdr 0.8.2
-//! (`docs/v2/mux-fixtures/herdr/`).
+//! (`tests/fixtures/herdr/`).
 
 use std::sync::{Arc, Mutex};
 
@@ -8,7 +8,7 @@ use crate::process::tests::Table;
 
 macro_rules! fixture {
     ($name:literal) => {
-        include_str!(concat!("../../../docs/v2/mux-fixtures/herdr/", $name))
+        include_str!(concat!("../tests/fixtures/herdr/", $name))
     };
 }
 

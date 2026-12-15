@@ -1,5 +1,5 @@
 //! Running git: one process per command, with standard input closed, a
-//! timeout, and a limit on how many run at the same time (ADR 0010).
+//! timeout, and a limit on how many run at the same time (ADR 0005).
 //!
 //! On Unix, each git runs in a process group of its own. A command that
 //! overruns its timeout is stopped as a whole, the processes git started

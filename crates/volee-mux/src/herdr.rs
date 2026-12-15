@@ -1,5 +1,4 @@
-//! The herdr adapter. Every command and pitfall is in
-//! `docs/v2/mux-verification.md` (herdr 0.8.2):
+//! The herdr adapter, verified on herdr 0.8.2. The pitfalls:
 //!
 //! - `pane run` and `pane send-text` take a shell line, not an argument list:
 //!   volee quotes each argument;

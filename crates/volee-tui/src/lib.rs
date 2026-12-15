@@ -1,6 +1,6 @@
 //! The terminal interface of volee: a client of the daemon that shows every
 //! agent and what needs the person. It reads an agent's screen and types into
-//! it only in the live view, while that view is open (ADR 0045).
+//! it only in the live view, while that view is open (ADR 0017).
 //!
 //! - [`app`]: the state and what keys and clicks do to it, without any IO.
 //! - [`draw`]: the screen as a function of that state.

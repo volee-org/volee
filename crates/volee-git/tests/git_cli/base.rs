@@ -1,4 +1,4 @@
-//! `Git::base_of`: the one rule for the base of a branch (ADR 0046).
+//! `Git::base_of`: the one rule for the base of a branch (ADR 0018).
 
 use volee_git::{BaseGuess, BaseSource, Git};
 

@@ -2,7 +2,7 @@
 //!
 //! The daemon listens on a Unix socket readable only by the current user.
 //! Clients send JSON-RPC 2.0 requests, one JSON object per line, and receive
-//! responses and notifications the same way (ADR 0003). Line-delimited
+//! responses and notifications the same way (ADR 0002). Line-delimited
 //! JSON-RPC is easy to speak from any language and from `nc -U`.
 //!
 //! - [`rpc`]: the JSON-RPC envelopes and error codes.

@@ -3,7 +3,7 @@
 //! bottom; a smaller one is framed. The pane itself is never resized.
 //!
 //! A pane taller than the room folds its runs of blank rows into one line
-//! first (the rule of ADR 0028): Claude Code pins its prompt to the bottom of
+//! first (the rule of ADR 0017): Claude Code pins its prompt to the bottom of
 //! a tall pane, and the bottom alone would show none of its reply.
 
 use ratatui::buffer::Buffer;

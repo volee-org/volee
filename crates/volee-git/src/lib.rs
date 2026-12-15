@@ -1,10 +1,10 @@
 //! Git queries of volee: repositories, worktrees and delivery evidence.
 //!
 //! The daemon learns everything it needs from git through the [`Git`] trait
-//! ([ADR 0010]): which repository, worktree and branch a directory belongs
+//! ([ADR 0005]): which repository, worktree and branch a directory belongs
 //! to, the worktrees of a repository, and the delivery evidence of an agent's
 //! work (commits, uncommitted changes, diff size, push and merge state) that
-//! the cleanup rule of [ADR 0011] relies on. Once the person agreed to a
+//! the cleanup rule of [ADR 0006] relies on. Once the person agreed to a
 //! work, it also merges it and removes its worktree.
 //!
 //! [`GitCli`] implements the trait by running the `git` executable, so every
@@ -57,8 +57,8 @@
 //! # }
 //! ```
 //!
-//! [ADR 0010]: https://volee-org.github.io/volee/adr/0010-git-access.html
-//! [ADR 0011]: https://volee-org.github.io/volee/adr/0011-safety-and-delivery-evidence.html
+//! [ADR 0005]: https://volee-org.github.io/volee/adr/0005-git-through-the-cli.html
+//! [ADR 0006]: https://volee-org.github.io/volee/adr/0006-delivery-evidence.html
 
 use std::path::{Path, PathBuf};
 
@@ -110,7 +110,7 @@ pub trait Git: Send + Sync {
     /// Removes the worktree at `path` from the repository that contains
     /// `repo`. A relative `path` is resolved against `repo`.
     ///
-    /// Never forces (ADR 0011). Refuses, with [`GitError::RemovalRefused`],
+    /// Never forces (ADR 0006). Refuses, with [`GitError::RemovalRefused`],
     /// a path that is not a worktree of the repository, the main checkout, a
     /// locked or prunable worktree, a worktree with changes to tracked files
     /// or untracked files (whatever `status.showUntrackedFiles` says), and a
@@ -203,7 +203,7 @@ pub trait Git: Send + Sync {
 
     /// The base of the work on `branch` (`None`: a detached `HEAD`) in the
     /// repository of `repo`: what it is compared with and merged into. This
-    /// is the one rule every part of volee follows (ADR 0046). The first of
+    /// is the one rule every part of volee follows (ADR 0018). The first of
     /// these that applies:
     ///
     /// 1. [`BaseSource::Config`]: `configured`, the person's

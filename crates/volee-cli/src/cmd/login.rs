@@ -219,8 +219,7 @@ fn systemd_quote(value: &str) -> String {
 }
 
 /// A systemd user unit that runs `volee daemon run` at login. `KillMode=
-/// process` leaves the agents' hosts running when the daemon stops: they
-/// outlive it by design (ADR 0019).
+/// process`: stopping the unit ends the daemon alone, not what it started.
 fn systemd_unit(volee: &Path, env: &[(String, String)]) -> String {
     let mut environment = String::new();
     for (name, value) in env {

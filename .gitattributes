@@ -4,5 +4,3 @@
 *.snap linguist-generated=true
 docs/theme/catppuccin.css linguist-vendored=true
 docs/theme/index.hbs linguist-vendored=true
-# A captured terminal screen: its line ends are part of it.
-docs/v2/live-view-measure/claude-frame.vt -text

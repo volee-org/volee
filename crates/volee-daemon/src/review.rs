@@ -8,7 +8,7 @@
 //!
 //! # What `/code-review` gives
 //!
-//! Measured on Claude Code 2.1.330 (see `docs/v2/pre-review.md`):
+//! Measured on Claude Code 2.1.330 (ADR 0011):
 //! `claude -p "/code-review <low|medium|...> <base>...<tip>"` prints the
 //! findings as **text**, not as typed data: there is no `ReportFindings`
 //! event in `-p`, and `--json-schema` does not apply to a slash command. The

@@ -1,6 +1,6 @@
 //! Launching a worker, a mission or a lead, and proposing a command.
 //!
-//! The client does this, never the daemon (ADR 0043): in a new tab of the
+//! The client does this, never the daemon (ADR 0015): in a new tab of the
 //! multiplexer it sits in, else as a Claude Code background session. A
 //! [`Plan`] is the whole launch as values (program words, directory,
 //! environment, record), so that the person sees it before it runs and a

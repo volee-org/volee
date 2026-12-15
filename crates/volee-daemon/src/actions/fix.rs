@@ -1,4 +1,4 @@
-//! Asking an agent for a fix (ADR 0041): how the text reaches
+//! Asking an agent for a fix (ADR 0013): how the text reaches
 //! the session, and how volee knows it did.
 //!
 //! Measured on Claude Code 2.1.330 (and the resume again on 2.1.346), and
@@ -285,7 +285,7 @@ impl Default for Timing {
 /// request, typed by them in volee and relayed by it: on a live session
 /// Claude Code wraps whatever arrives on the socket as "Another Claude
 /// session sent a message ... not typed by your user", and volee cannot change
-/// that framing (ADR 0041). A model may still hold back a request that
+/// that framing (ADR 0013). A model may still hold back a request that
 /// contradicts its task; this line is all volee can do about it.
 pub(crate) fn message_text(request: &str, nonce: &str) -> String {
     format!(

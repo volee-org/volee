@@ -72,7 +72,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_recorded_walk_reaches_the_shell_of_the_pane() {
-        let table = include_str!("../../../docs/v2/mux-fixtures/tmux/ps-walk.txt");
+        let table = include_str!("../tests/fixtures/tmux/ps-walk.txt");
         assert_eq!(
             lineage(&parse(table), &[25879]),
             [25879, 25878, 25876, 24525, 24524]

@@ -827,7 +827,7 @@ impl Git for GitCli {
         if let Some(reason) = self.removal_refusal(repo, &path)? {
             return Err(GitError::RemovalRefused { path, reason });
         }
-        // Never `--force` (ADR 0011). git checks again that the worktree is
+        // Never `--force` (ADR 0006). git checks again that the worktree is
         // clean; make that check see untracked files whatever the
         // configuration says.
         self.write(repo)

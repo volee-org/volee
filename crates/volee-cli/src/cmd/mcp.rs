@@ -1,7 +1,7 @@
 //! `volee mcp`: the MCP server of one agent, over stdio.
 //!
 //! An agent of any harness starts it with `--join <name>` to ask the person a
-//! question (ADR 0014). Stdout is the MCP channel, so nothing else may be
+//! question (ADR 0008). Stdout is the MCP channel, so nothing else may be
 //! printed on it.
 
 use anyhow::{Context, Result};

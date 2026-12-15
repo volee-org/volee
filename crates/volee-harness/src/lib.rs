@@ -2,7 +2,7 @@
 //! machine.
 //!
 //! A harness is the program that runs the model for an agent. volee observes
-//! it through its documented commands ([ADR 0004]) and never starts, stops or
+//! it through its documented commands ([ADR 0003]) and never starts, stops or
 //! types into a session through it.
 //!
 //! [`ClaudeCode`] is the first harness: it reads the installed version and
@@ -41,7 +41,7 @@
 //! # Ok::<(), volee_harness::HarnessError>(())
 //! ```
 //!
-//! [ADR 0004]: https://volee-org.github.io/volee/adr/0004-sources-and-reconciliation.html
+//! [ADR 0003]: https://volee-org.github.io/volee/adr/0003-sources-of-truth.html
 #![warn(missing_docs)]
 
 pub mod claude;

@@ -1,4 +1,4 @@
-//! Durable storage of volee (ADR 0003): one SQLite database, [`Store`], with
+//! Durable storage of volee (ADR 0002): one SQLite database, [`Store`], with
 //! the hook events Claude Code posted, the journal of actions, reviews,
 //! caches, launch records and the questions agents asked.
 //!

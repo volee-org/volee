@@ -1,4 +1,4 @@
-//! The live view of an agent's pane (ADR 0045): read the pane's screen and
+//! The live view of an agent's pane (ADR 0017): read the pane's screen and
 //! relay keys to it, **only while the view is open**, and only in a pane
 //! found for sure.
 //!

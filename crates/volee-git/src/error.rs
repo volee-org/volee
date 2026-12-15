@@ -60,7 +60,7 @@ pub enum GitError {
         /// The revision, for example a base branch.
         revision: String,
     },
-    /// A worktree was not removed, to protect the work in it (ADR 0011).
+    /// A worktree was not removed, to protect the work in it (ADR 0006).
     #[error("refusing to remove `{}`: {reason}", .path.display())]
     RemovalRefused {
         /// The worktree.

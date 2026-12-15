@@ -1,5 +1,5 @@
-//! Merging a finished change, the daemon merges, with delivery evidence (ADR 0011) and by the repository's
-//! method (ADR 0032).
+//! Merging a finished change: the daemon merges, with delivery evidence (ADR
+//! 0006) and by the repository's method (ADR 0013).
 //!
 //! - A repository whose `origin` is on a forge: the pull request at the tip
 //!   of the branch, through the forge client (`gh`); a draft is marked ready,

@@ -876,7 +876,7 @@ fn delivery_proof(
     }
 }
 
-/// Why a worktree stays: nothing is removed without evidence (ADR 0011).
+/// Why a worktree stays: nothing is removed without evidence (ADR 0006).
 fn kept_because(row: &WorktreeRow, locked: Option<&str>) -> Option<String> {
     if row.main {
         Some("the main checkout".to_owned())
