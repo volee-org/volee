@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Each is journeys/<name>.py, with `-` written `_`. A new journey is added here.
 JOURNEYS = ["cli", "first-run", "permission", "question", "finished-work", "upgrade-safety",
-            "demo", "auto-review", "end-agent", "screens", "live-view", "live-view-rex", "setup-screens",
+            "demo", "auto-review", "end-background", "end-agent", "screens", "live-view", "live-view-rex", "setup-screens",
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
             "animations",
