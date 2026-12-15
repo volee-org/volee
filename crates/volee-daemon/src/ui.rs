@@ -453,6 +453,7 @@ impl Sources {
             repo: repo.map(|repo| repo.name.clone()),
             branch: repo.and_then(|repo| repo.branch.clone()),
             base: repo.and_then(|repo| repo.base.clone()),
+            base_source: repo.and_then(|repo| repo.base_source.clone()),
             changes: card.git.as_ref().map(|git| Changes {
                 ahead: git.ahead,
                 files: git.diff.files,

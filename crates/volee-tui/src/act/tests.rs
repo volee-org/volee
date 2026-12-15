@@ -357,6 +357,17 @@ fn reading() -> App {
 }
 
 #[test]
+fn a_guessed_base_is_said_on_the_work_and_on_the_merge_confirmation() {
+    let mut app = reading();
+    let mut guessed = work();
+    guessed.base_source = Some("guess".to_owned());
+    app.reply(Reply::Work(Box::new(guessed)));
+    assert!(screen(&mut app).contains("main (guess)"));
+    assert_eq!(keys(&mut app, "m"), None);
+    insta::assert_snapshot!("merge_guess_100x30", screen(&mut app));
+}
+
+#[test]
 fn finished_work_is_read_then_merged_at_the_tip_that_was_read() {
     let mut app = reading();
     insta::assert_snapshot!("work_100x30", screen(&mut app));
@@ -368,7 +379,8 @@ fn finished_work_is_read_then_merged_at_the_tip_that_was_read() {
         keys(&mut app, "y"),
         Some(Effect::Call(Call::Merge(
             "docs-api".to_owned(),
-            "b07d3e81c2".to_owned()
+            "b07d3e81c2".to_owned(),
+            Some("main".to_owned())
         )))
     );
     // What it says comes back to the screen, and the work is read again.

@@ -45,8 +45,8 @@ pub(crate) struct InboxCard {
     pub(crate) repo: Option<String>,
     pub(crate) branch: Option<String>,
     pub(crate) base: Option<String>,
-    /// How `base` is known: `upstream`, `reflog`, `nearest` or `default` (a
-    /// guess, the weakest).
+    /// How `base` is known: `config`, `upstream`, `reflog`, `main-checkout`,
+    /// `remote-default` or `guess` (the weakest).
     pub(crate) base_source: Option<String>,
     pub(crate) cwd: String,
     pub(crate) diff: Option<Diff>,

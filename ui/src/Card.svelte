@@ -84,7 +84,7 @@
       {/if}
       {#if mergeable}
         <button type="button" class="merge" data-testid="card-merge" title="Low risk: merge it now, the daemon checks the result" onclick={() => onmerge?.(card)}
-          >Merge into {card.base ?? "the base"}</button
+          >Merge into {card.base ?? "the base"}{card.base_source === "guess" ? " (guess)" : ""}</button
         >
       {/if}
       {#if terminal}

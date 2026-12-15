@@ -40,7 +40,7 @@ pub enum Call {
     /// Ask for the pre-review.
     Review(String),
     /// Merge the tip that was read.
-    Merge(String, String),
+    Merge(String, String, Option<String>),
     /// Send a fix request.
     Fix(String, String),
     /// Set the risk by hand.
@@ -107,7 +107,12 @@ pub(crate) enum Mode {
     /// The finished work of a session, in the view area.
     Work(String),
     /// `y` merges.
-    Merge { session: String, tip: String },
+    Merge {
+        session: String,
+        tip: String,
+        /// The base the confirmation names.
+        base: Option<String>,
+    },
     /// The text of a fix request.
     Fix { session: String, text: String },
     /// `y` removes the worktree.
@@ -731,6 +736,7 @@ impl App {
                             self.act.mode = Mode::Merge {
                                 session,
                                 tip: tip.clone(),
+                                base: work.base.clone(),
                             };
                             None
                         }
@@ -773,11 +779,11 @@ impl App {
         let code = key.code;
         // Windows of this module take every key.
         match self.act.mode.clone() {
-            Mode::Merge { session, tip } => {
+            Mode::Merge { session, tip, base } => {
                 if code == KeyCode::Char('y') && !offline {
                     self.act.mode = Mode::Work(session.clone());
                     self.act.busy = Some("merging…");
-                    return Some(Some(Effect::Call(Call::Merge(session, tip))));
+                    return Some(Some(Effect::Call(Call::Merge(session, tip, base))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
                     self.act.mode = Mode::Work(session);

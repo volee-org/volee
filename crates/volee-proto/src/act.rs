@@ -201,6 +201,10 @@ pub struct MergeParams {
     pub session_id: String,
     /// The tip the person read; a branch that moved since is not merged.
     pub tip: String,
+    /// The base the confirmation named; a base that changed since is not
+    /// merged into.
+    #[serde(default)]
+    pub base: Option<String>,
 }
 
 /// Parameters of [`Fix`].
@@ -273,6 +277,10 @@ pub struct WorkView {
     pub branch: Option<String>,
     /// Where it goes.
     pub base: Option<String>,
+    /// How `base` is known: `config`, `upstream`, `reflog`,
+    /// `main-checkout`, `remote-default` or `guess`.
+    #[serde(default)]
+    pub base_source: Option<String>,
     /// The commit the screen shows, which a merge must still find.
     pub tip: Option<String>,
     /// The assistant's final words, or the commit subject.
@@ -417,6 +425,9 @@ pub struct WorktreeRow {
     pub branch: Option<String>,
     /// The branch it is compared with.
     pub base: Option<String>,
+    /// How `base` is known (see [`WorkView::base_source`]).
+    #[serde(default)]
+    pub base_source: Option<String>,
     /// The main checkout, never removed.
     pub main: bool,
     /// Commits the base does not have.

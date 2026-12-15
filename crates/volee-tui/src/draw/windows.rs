@@ -187,7 +187,10 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
         ("mission", agent.mission.clone().unwrap_or_default()),
         ("repo", place_of(agent)),
         ("branch", agent.branch.clone().unwrap_or_default()),
-        ("base", agent.base.clone().unwrap_or_default()),
+        (
+            "base",
+            crate::act::draw::shown_base(agent.base.as_deref(), agent.base_source.as_deref()),
+        ),
         ("changes", changes(agent)),
         (
             "model",

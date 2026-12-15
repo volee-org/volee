@@ -367,12 +367,13 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "↵ deny   ^u clear   esc back",
             );
         }
-        Mode::Merge { session, tip } => {
+        Mode::Merge { session, tip, base } => {
             let Some(work) = app.act.work.as_ref() else {
                 return;
             };
             let branch = work.branch.clone().unwrap_or_default();
-            let base = work.base.clone().unwrap_or_default();
+            let base = base.clone().unwrap_or_default();
+            let guessed = is_guess(work.base_source.as_deref());
             let how = work.pull_request.map_or_else(
                 || "a merge commit on this machine".to_owned(),
                 |n| format!("pull request #{n}"),
@@ -388,6 +389,17 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 wrapped(
                     &mut lines,
                     &format!("The review found {findings} thing(s). It is an opinion, not a gate."),
+                    width,
+                    fg(theme::YELLOW),
+                );
+            }
+            if guessed {
+                wrapped(
+                    &mut lines,
+                    &format!(
+                        "Nothing says this work goes into {base}: it is volee's guess. \
+                         Set repos.<name>.base in config.lua to choose."
+                    ),
                     width,
                     fg(theme::YELLOW),
                 );
@@ -460,6 +472,19 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
+/// Whether volee picked the base itself: nothing says where the work goes.
+pub(crate) fn is_guess(source: Option<&str>) -> bool {
+    source == Some("guess")
+}
+
+/// The base as shown: a guess says so.
+pub(crate) fn shown_base(base: Option<&str>, source: Option<&str>) -> String {
+    match base {
+        Some(base) if is_guess(source) => format!("{base} (guess)"),
+        base => base.unwrap_or_default().to_owned(),
+    }
+}
+
 /// Whether this module draws the view area.
 pub(crate) fn takes_view(app: &App) -> bool {
     matches!(
@@ -503,7 +528,7 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
             format!(
                 "▸ finished · {name} · {} → {}",
                 w.branch.clone().unwrap_or_default(),
-                w.base.clone().unwrap_or_default()
+                shown_base(w.base.as_deref(), w.base_source.as_deref())
             )
         },
     );
@@ -889,6 +914,10 @@ fn worktrees(app: &App, buffer: &mut Buffer, area: Rect) {
         }
         if let Some(number) = row.pull_request {
             let _ = write!(state, "PR #{number} ");
+        }
+        if !row.main && is_guess(row.base_source.as_deref()) {
+            let base = shown_base(row.base.as_deref(), row.base_source.as_deref());
+            let _ = write!(state, "into {base} ");
         }
         let (said, color) = match (&row.kept_because, &row.delivered) {
             (None, Some(proof)) => (format!("can go: {proof}"), theme::GREEN),

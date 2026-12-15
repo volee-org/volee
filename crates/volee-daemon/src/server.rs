@@ -172,6 +172,7 @@ impl Daemon {
             config.evidence.git.clone(),
             config.evidence.forge.clone(),
             Some(Arc::clone(&rules)),
+            config.evidence.settings.clone(),
         );
         let shared = Arc::new(Shared {
             state: Mutex::new(state),

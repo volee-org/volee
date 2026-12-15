@@ -88,9 +88,14 @@ impl Git for CountingGit {
     fn origin(&self, repo: &Path) -> Result<Option<RepoSlug>, GitError> {
         self.inner.origin(repo)
     }
-    fn base_of(&self, repo: &Path, branch: &str) -> Result<Option<BaseGuess>, GitError> {
+    fn base_of(
+        &self,
+        repo: &Path,
+        branch: Option<&str>,
+        configured: Option<&str>,
+    ) -> Result<Option<BaseGuess>, GitError> {
         self.base_of.fetch_add(1, Ordering::SeqCst);
-        self.inner.base_of(repo, branch)
+        self.inner.base_of(repo, branch, configured)
     }
     fn fingerprint(&self, dir: &Path) -> Result<Option<Fingerprint>, GitError> {
         self.fingerprints.fetch_add(1, Ordering::SeqCst);
@@ -197,6 +202,16 @@ fn start(view: bool) -> Running {
 
 /// The same, with a forge client and, when `remote`, an `origin` on GitHub.
 fn start_with(view: bool, forge: Option<Arc<FakeForge>>, remote: bool) -> Running {
+    start_configured(view, forge, remote, None)
+}
+
+/// The same, with `repos.alpha.base` set to `base` in the configuration.
+fn start_configured(
+    view: bool,
+    forge: Option<Arc<FakeForge>>,
+    remote: bool,
+    base: Option<&str>,
+) -> Running {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let repo = root.join("alpha");
@@ -239,6 +254,17 @@ fn start_with(view: bool, forge: Option<Arc<FakeForge>>, remote: bool) -> Runnin
         base_of: AtomicUsize::new(0),
         fingerprints: AtomicUsize::new(0),
     });
+    let mut settings = volee_config::Config::default();
+    if let Some(base) = base {
+        settings.repos.insert(
+            "alpha".to_owned(),
+            volee_config::Repo {
+                path: repo.clone(),
+                base: Some(base.to_owned()),
+                merge: None,
+            },
+        );
+    }
     let config = Config {
         paths,
         log: Box::new(MemoryLog::with(vec![])),
@@ -250,6 +276,7 @@ fn start_with(view: bool, forge: Option<Arc<FakeForge>>, remote: bool) -> Runnin
             git: Some(Arc::clone(&counting) as Arc<dyn Git>),
             forge: forge.map(|forge| forge as Arc<dyn Forge>),
             refresh_interval: Duration::from_secs(3_600),
+            settings,
             ..EvidenceSources::default()
         },
         hook_server: None,
@@ -572,6 +599,20 @@ async fn the_base_is_the_branch_the_agents_branch_was_created_from_not_the_defau
         "one commit against develop, not three against main"
     );
     assert_eq!(facts.diff.files, 1);
+}
+
+#[tokio::test]
+async fn the_configured_base_is_the_base_of_an_observed_session() {
+    // Forked from `main`, with `main` checked out: only the configuration
+    // says `develop`.
+    let daemon = start_configured(true, None, false, Some("develop"));
+    git(&daemon.repo, &["branch", "develop"]);
+    daemon
+        .harness
+        .set(vec![session(ID, &daemon.worktree, AgentState::Idle)]);
+    let repo = only_card(&daemon).await.repo.unwrap();
+    assert_eq!(repo.base.as_deref(), Some("develop"));
+    assert_eq!(repo.base_source.as_deref(), Some("config"));
 }
 
 /// The tip of `feat/invoices`, which the agents view remembers.

@@ -357,6 +357,57 @@ async fn a_merge_that_fails_changes_nothing_and_the_journal_says_why() {
 }
 
 #[tokio::test]
+async fn a_guessed_base_is_named_as_such_and_never_advised_to_be_checked_out() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    finished_card(&daemon).await;
+    // The reflog is gone and the main checkout moves to a branch that shares
+    // no history: nothing says where the work goes any more.
+    git(
+        &daemon.repo,
+        &[
+            "reflog",
+            "expire",
+            "--expire=all",
+            "refs/heads/feat/invoices",
+        ],
+    );
+    git(
+        &daemon.repo,
+        &["switch", "--quiet", "--orphan", "elsewhere"],
+    );
+    git(
+        &daemon.repo,
+        &["commit", "--quiet", "--allow-empty", "-m", "elsewhere"],
+    );
+    for _ in 0..100 {
+        if finished_card(&daemon).await["cards"][0]["base_source"] == "guess" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(
+        finished_card(&daemon).await["cards"][0]["base_source"],
+        "guess"
+    );
+    let (status, done) = request(
+        daemon.addr,
+        "POST",
+        &format!("/api/agents/{ID}/merge"),
+        None,
+    )
+    .await;
+    assert_eq!(status, 422, "{done}");
+    let message = done["message"].as_str().unwrap();
+    assert!(message.contains("config.lua"), "{message}");
+    assert!(message.contains("guess"), "{message}");
+    assert!(!message.contains("check `main` out"), "{message}");
+}
+
+#[tokio::test]
 async fn a_low_risk_change_merges_by_itself_when_the_rules_say_so_and_the_journal_says_which() {
     let daemon = start(Options {
         personal_rules: Some(
@@ -790,15 +841,28 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
         .call::<Merge>(MergeParams {
             session_id: ID.to_owned(),
             tip: before.clone(),
+            base: None,
         })
         .await
         .unwrap();
     assert!(!stale.ok, "{}", stale.message);
     assert_eq!(rev(&daemon.repo, "main"), before);
+    // A base that is not the one the confirmation named is not merged into.
+    let moved = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: tip.clone(),
+            base: Some("develop".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert!(!moved.ok, "{}", moved.message);
+    assert_eq!(rev(&daemon.repo, "main"), before);
     let done = client
         .call::<Merge>(MergeParams {
             session_id: ID.to_owned(),
             tip,
+            base: Some("main".to_owned()),
         })
         .await
         .unwrap();

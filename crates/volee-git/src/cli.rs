@@ -219,15 +219,15 @@ impl GitCli {
         Ok(Some(name.to_owned()))
     }
 
-    /// The branch the reflog of `branch` says it was created from, when
-    /// that is a branch of the repository (not `HEAD`, not a commit).
-    fn reflog_base(&self, dir: &Path, branch: &str) -> Result<Option<String>, GitError> {
+    /// The reflog entry that created `branch`: the commit it was created at
+    /// and what it was created from. `None` without one (expired, fetched).
+    fn creation(&self, dir: &Path, branch: &str) -> Result<Option<(String, String)>, GitError> {
         let completed = self
             .git(dir)
             .args([
                 "reflog",
                 "show",
-                "--format=%gs",
+                "--format=%H %gs",
                 &format!("refs/heads/{branch}"),
             ])
             .run()?;
@@ -236,18 +236,81 @@ impl GitCli {
         }
         let text = completed.text()?;
         // Newest first: the creation is the last line.
-        let Some(from) = text
-            .lines()
-            .rev()
-            .find_map(|line| line.trim().strip_prefix("branch: Created from "))
-        else {
+        Ok(text.lines().rev().find_map(|line| {
+            let (commit, subject) = line.trim().split_once(' ')?;
+            let from = subject.strip_prefix("branch: Created from ")?;
+            Some((commit.to_owned(), from.trim().to_owned()))
+        }))
+    }
+
+    /// The branch the reflog of `branch` says it was created from, when
+    /// that is a branch of the repository (not `HEAD`, not a commit).
+    fn reflog_base(&self, dir: &Path, branch: &str) -> Result<Option<String>, GitError> {
+        let Some((_, from)) = self.creation(dir, branch)? else {
             return Ok(None);
         };
-        let name = from.trim().strip_prefix("origin/").unwrap_or(from.trim());
+        let name = from.strip_prefix("origin/").unwrap_or(&from);
         if name == branch || name == "HEAD" || !self.branch_exists(dir, name)? {
             return Ok(None);
         }
         Ok(Some(name.to_owned()))
+    }
+
+    /// The branch of the main checkout, when the commit `branch` was created
+    /// at is part of it.
+    fn main_checkout_base(&self, dir: &Path, branch: &str) -> Result<Option<String>, GitError> {
+        let Some(info) = self.repo_info(dir)? else {
+            return Ok(None);
+        };
+        let completed = self
+            .git(&info.main_checkout)
+            .args(["symbolic-ref", "--quiet", "--short", "HEAD"])
+            .run()?;
+        // Code 1: a detached `HEAD`, or a bare repository without one.
+        if completed.code != Some(0) {
+            return Ok(None);
+        }
+        let name = completed.text()?.trim().to_owned();
+        if name == branch {
+            return Ok(None);
+        }
+        let Some(head) = self.commit_of(dir, &format!("refs/heads/{name}"))? else {
+            return Ok(None);
+        };
+        let Some((fork, _)) = self.creation(dir, branch)? else {
+            return Ok(None);
+        };
+        Ok(self.is_ancestor(dir, &fork, &head)?.then_some(name))
+    }
+
+    /// The branch `origin/HEAD` names, when there is a remote that says.
+    fn remote_default(&self, dir: &Path) -> Result<Option<String>, GitError> {
+        let origin_head = self
+            .git(dir)
+            .args(["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])
+            .run()?;
+        match origin_head.code {
+            Some(0) => Ok(origin_head
+                .text()?
+                .trim()
+                .strip_prefix("refs/remotes/origin/")
+                .map(str::to_owned)),
+            Some(1) => Ok(None),
+            _ => Err(origin_head.failure()),
+        }
+    }
+
+    /// Of `commits`, those no other of them contains.
+    fn independent(&self, dir: &Path, commits: &[String]) -> Result<Vec<String>, GitError> {
+        if commits.len() < 2 {
+            return Ok(commits.to_vec());
+        }
+        let mut request = self.git(dir).args(["merge-base", "--independent"]);
+        for commit in commits {
+            request = request.arg(commit);
+        }
+        let text = request.run()?.success()?.text()?;
+        Ok(text.lines().map(|line| line.trim().to_owned()).collect())
     }
 
     /// The local branch closest to `branch` (whose tip is `tip`), looking at
@@ -273,11 +336,21 @@ impl GitCli {
         // The default branch is always looked at, however many there are.
         candidates.sort_by_key(|name| (default != Some(*name), *name));
         candidates.truncate(NEAREST_CANDIDATES);
-        let mut best: Option<((u32, u32, bool), String)> = None;
+        let mut heads = Vec::new();
         for name in candidates {
-            let Some(candidate) = self.commit_of(dir, &format!("refs/heads/{name}"))? else {
+            if let Some(head) = self.commit_of(dir, &format!("refs/heads/{name}"))? {
+                heads.push((name, head));
+            }
+        }
+        let commits: Vec<String> = heads.iter().map(|(_, head)| head.clone()).collect();
+        let unmerged = self.independent(dir, &commits)?;
+        let mut best: Option<((u32, bool, u32), String)> = None;
+        for (name, candidate) in heads {
+            // Merged into another candidate: finished work, not a base. The
+            // default branch may be contained by another long-lived branch.
+            if default != Some(name) && !unmerged.contains(&candidate) {
                 continue;
-            };
+            }
             if self.merge_base(dir, &candidate, tip)?.is_none() {
                 continue;
             }
@@ -288,7 +361,7 @@ impl GitCli {
             if ahead == 0 && behind > 0 {
                 continue;
             }
-            let key = (ahead, behind, default != Some(name));
+            let key = (ahead, default != Some(name), behind);
             if best.as_ref().is_none_or(|(known, _)| key < *known) {
                 best = Some((key, name.to_owned()));
             }
@@ -843,19 +916,8 @@ impl Git for GitCli {
     }
 
     fn default_branch(&self, repo: &Path) -> Result<Option<String>, GitError> {
-        let origin_head = self
-            .git(repo)
-            .args(["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])
-            .run()?;
-        match origin_head.code {
-            Some(0) => {
-                let target = origin_head.text()?;
-                if let Some(branch) = target.strip_prefix("refs/remotes/origin/") {
-                    return Ok(Some(branch.to_owned()));
-                }
-            }
-            Some(1) => {}
-            _ => return Err(origin_head.failure()),
+        if let Some(branch) = self.remote_default(repo)? {
+            return Ok(Some(branch));
         }
         let references = self
             .git(repo)
@@ -1136,11 +1198,35 @@ impl Git for GitCli {
         Ok(())
     }
 
-    fn base_of(&self, repo: &Path, branch: &str) -> Result<Option<BaseGuess>, GitError> {
+    fn base_of(
+        &self,
+        repo: &Path,
+        branch: Option<&str>,
+        configured: Option<&str>,
+    ) -> Result<Option<BaseGuess>, GitError> {
+        if let Some(base) = configured.filter(|base| !base.is_empty()) {
+            return Ok((branch != Some(base)).then(|| guess(base.to_owned(), BaseSource::Config)));
+        }
+        let remote = self.remote_default(repo)?;
+        let default = self.default_branch(repo)?;
+        let fallback = || {
+            default
+                .clone()
+                .filter(|default| branch != Some(default))
+                .map(|default| {
+                    let source = if remote.as_ref() == Some(&default) {
+                        BaseSource::RemoteDefault
+                    } else {
+                        BaseSource::Guess
+                    };
+                    guess(default, source)
+                })
+        };
+        let Some(branch) = branch else {
+            return Ok(fallback());
+        };
         let Some(tip) = self.commit_of(repo, &format!("refs/heads/{branch}"))? else {
-            return Ok(self
-                .default_branch(repo)?
-                .map(|branch| guess(branch, BaseSource::Default)));
+            return Ok(fallback());
         };
         if let Some(base) = self.upstream_base(repo, branch)? {
             return Ok(Some(guess(base, BaseSource::Upstream)));
@@ -1148,10 +1234,15 @@ impl Git for GitCli {
         if let Some(base) = self.reflog_base(repo, branch)? {
             return Ok(Some(guess(base, BaseSource::Reflog)));
         }
-        let default = self.default_branch(repo)?;
         if default.as_deref() == Some(branch) {
             // The default branch is what the others are made from.
             return Ok(None);
+        }
+        if let Some(base) = self.main_checkout_base(repo, branch)? {
+            return Ok(Some(guess(base, BaseSource::MainCheckout)));
+        }
+        if let Some(remote) = remote {
+            return Ok(Some(guess(remote, BaseSource::RemoteDefault)));
         }
         // All of it is in the default branch: it landed there, or has
         // nothing of its own yet. The nearest branch would be a sibling.
@@ -1159,12 +1250,12 @@ impl Git for GitCli {
             && let Some(head) = self.commit_of(repo, &format!("refs/heads/{default}"))?
             && self.count_commits(repo, &tip, Some(&head))? == 0
         {
-            return Ok(Some(guess(default.to_owned(), BaseSource::Default)));
+            return Ok(Some(guess(default.to_owned(), BaseSource::Guess)));
         }
-        if let Some(base) = self.nearest_branch(repo, branch, &tip, default.as_deref())? {
-            return Ok(Some(guess(base, BaseSource::Nearest)));
-        }
-        Ok(default.map(|branch| guess(branch, BaseSource::Default)))
+        let nearest = self.nearest_branch(repo, branch, &tip, default.as_deref())?;
+        Ok(nearest
+            .or(default)
+            .map(|base| guess(base, BaseSource::Guess)))
     }
 
     fn fingerprint(&self, dir: &Path) -> Result<Option<Fingerprint>, GitError> {

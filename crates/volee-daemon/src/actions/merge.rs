@@ -14,7 +14,7 @@
 //! the base. The branch is never deleted.
 
 use volee_core::delivery::PrState;
-use volee_git::{BranchHead, DeliveryQuery, Forge, Git, MergeMethod};
+use volee_git::{BranchHead, DeliveryQuery, Forge, Git, GitError, MergeMethod, MergeRefusal};
 
 use crate::review::Target;
 
@@ -87,7 +87,14 @@ pub(crate) fn merge(
 fn local(git: &dyn Git, target: &Target, tip: &str, short: &str) -> Result<Merged, String> {
     let commit = git
         .merge(&target.repo_root, &target.branch, &target.base)
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| match error {
+            // Never "check it out there first" for a base volee made up.
+            GitError::MergeRefused {
+                reason: MergeRefusal::NotOnBase { base, .. },
+                ..
+            } if target.guessed => guessed_base_refusal(&target.repo_name, &base),
+            other => other.to_string(),
+        })?;
     let report = git
         .delivery(
             &target.cwd,
@@ -116,6 +123,15 @@ fn local(git: &dyn Git, target: &Target, tip: &str, short: &str) -> Result<Merge
     })
 }
 
+/// What a refused merge says when the base is only a guess.
+pub(crate) fn guessed_base_refusal(repo: &str, base: &str) -> String {
+    format!(
+        "nothing says which branch this work goes into ({base} is only volee's guess). Set it in \
+         config.lua, then restart the daemon: repos = {{ [\"{repo}\"] = {{ path = \"...\", \
+         base = \"...\" }} }}"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
@@ -123,7 +139,7 @@ mod tests {
     use std::sync::Mutex;
 
     use volee_core::delivery::{ChecksState, PullRequest};
-    use volee_git::{ForgeStatus, GitCli, GitError};
+    use volee_git::{ForgeStatus, GitCli};
 
     use super::*;
 
@@ -174,6 +190,7 @@ mod tests {
             cwd: tree,
             branch: "feat".into(),
             base: "main".into(),
+            guessed: false,
         };
         (dir, target)
     }

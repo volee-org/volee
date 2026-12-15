@@ -155,6 +155,10 @@ pub struct UiAgent {
     pub branch: Option<String>,
     /// The branch the work goes into.
     pub base: Option<String>,
+    /// How `base` is known: `config`, `upstream`, `reflog`,
+    /// `main-checkout`, `remote-default` or `guess`.
+    #[serde(default)]
+    pub base_source: Option<String>,
     /// What git says of the branch against its base.
     pub changes: Option<Changes>,
     /// It stopped and left commits its base does not have.

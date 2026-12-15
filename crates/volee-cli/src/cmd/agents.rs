@@ -123,7 +123,7 @@ fn place(card: &AgentCard) -> String {
     };
     // Where the branch came from; a `?` when that is only a guess.
     let base = match (repo.base.as_deref(), repo.base_source.as_deref()) {
-        (Some(base), Some("default" | "nearest")) => format!(" from {}?", text::one_line(base)),
+        (Some(base), Some("guess")) => format!(" from {}?", text::one_line(base)),
         (Some(base), _) => format!(" from {}", text::one_line(base)),
         (None, _) => String::new(),
     };

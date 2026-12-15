@@ -38,20 +38,15 @@ export function shortPath(path: string): string {
 export interface Landing {
   /** "on master" when the agent works on the base itself, else "feat/x into main". */
   onBase: boolean;
-  /** True when the base was guessed (nearest branch or repository default). */
+  /** True when nothing says which branch the work goes into. */
   guessed: boolean;
   /** Why the base is a guess, for a tooltip. */
   why: string;
 }
 
 export function landing(branch: string | null, base: string | null, source: string | null): Landing {
-  const guessed = source === "nearest" || source === "default";
-  const why =
-    source === "nearest"
-      ? "Base guessed: the nearest branch"
-      : source === "default"
-        ? "Base guessed: the repository's default branch"
-        : "";
+  const guessed = source === "guess";
+  const why = guessed ? "Base guessed: nothing says which branch this goes into" : "";
   return { onBase: branch !== null && (base === null || branch === base), guessed: guessed && base !== null, why };
 }
 

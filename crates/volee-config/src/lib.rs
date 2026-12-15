@@ -480,10 +480,19 @@ impl Config {
 
     /// The repository whose main checkout is `path`, if one is configured.
     pub fn repo_at(&self, path: &Path) -> Option<(&str, &Repo)> {
+        // As written first; else the same directory spelled another way
+        // (a link), since git answers with the resolved path.
+        let same = |other: &Path| matches!((other.canonicalize(), path.canonicalize()), (Ok(a), Ok(b)) if a == b);
         self.repos
             .iter()
             .find(|(_, repo)| repo.path == path)
+            .or_else(|| self.repos.iter().find(|(_, repo)| same(&repo.path)))
             .map(|(name, repo)| (name.as_str(), repo))
+    }
+
+    /// `repos.<name>.base` of the repository whose main checkout is `path`.
+    pub fn base_at(&self, path: &Path) -> Option<&str> {
+        self.repo_at(path)?.1.base.as_deref()
     }
 }
 

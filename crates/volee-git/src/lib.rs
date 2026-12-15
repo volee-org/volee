@@ -276,25 +276,37 @@ pub trait Git: Send + Sync {
     /// such as a path on this machine.
     fn origin(&self, repo: &Path) -> Result<Option<RepoSlug>, GitError>;
 
-    /// The branch `branch` was most likely created from, and how that is
-    /// known; the first of these that gives a branch that exists:
+    /// The base of the work on `branch` (`None`: a detached `HEAD`) in the
+    /// repository of `repo`: what it is compared with and merged into. This
+    /// is the one rule every part of volee follows (ADR 0046). The first of
+    /// these that applies:
     ///
-    /// 1. [`BaseSource::Upstream`]: the branch it tracks
+    /// 1. [`BaseSource::Config`]: `configured`, the person's
+    ///    `repos.<name>.base`.
+    /// 2. [`BaseSource::Upstream`]: the branch it tracks
     ///    (`branch.<name>.merge`), when that is another branch.
-    /// 2. [`BaseSource::Reflog`]: the branch the reflog says it was "Created
+    /// 3. [`BaseSource::Reflog`]: the branch the reflog says it was "Created
     ///    from".
-    /// 3. [`BaseSource::Default`], when the default branch already holds all
-    ///    of the branch: it was merged there, or has no commit of its own.
-    /// 4. [`BaseSource::Nearest`]: the local branch the branch is closest to:
-    ///    the fewest commits that the branch has and the candidate lacks,
-    ///    then the fewest that the candidate has and the branch lacks, the
-    ///    default branch winning a tie. A branch that contains the branch
-    ///    (more commits, none of the branch's missing) is never chosen.
-    /// 5. [`BaseSource::Default`]: the [default branch](Git::default_branch).
+    /// 4. [`BaseSource::MainCheckout`]: the branch checked out in the main
+    ///    checkout, when its history holds the commit the branch was created
+    ///    at (read from the reflog). `claude -w` forks from there.
+    /// 5. [`BaseSource::RemoteDefault`]: the branch `origin/HEAD` names.
+    /// 6. [`BaseSource::Guess`]: the [default branch](Git::default_branch)
+    ///    when it already holds all of the branch; else the nearest local
+    ///    branch (the fewest commits that the branch has and the candidate
+    ///    lacks, then the default branch, then the fewest that the candidate
+    ///    has and the branch lacks); else the default branch. A branch that
+    ///    contains the branch, or that is already merged into another
+    ///    candidate, is never chosen (the default branch can be).
     ///
-    /// `None` when nothing is known (no branch of that name and no default),
-    /// and for the default branch itself, which has no base.
-    fn base_of(&self, repo: &Path, branch: &str) -> Result<Option<BaseGuess>, GitError>;
+    /// `None` when the branch is the base itself (the configured branch, or
+    /// the default branch) and when nothing is known.
+    fn base_of(
+        &self,
+        repo: &Path,
+        branch: Option<&str>,
+        configured: Option<&str>,
+    ) -> Result<Option<BaseGuess>, GitError>;
 
     /// What a working tree looks like right now, from one cheap command: the
     /// checked-out branch and commit, and whether anything is uncommitted
@@ -315,7 +327,30 @@ pub struct Fingerprint {
     pub dirty: bool,
 }
 
-/// A guess at the branch another branch was created from.
+/// The base of a branch and what its work is compared with: the base, or
+/// for a base branch itself, which has none, its own name (so that what it
+/// holds beyond its remote copy is still told).
+pub fn base_and_comparison<G: Git + ?Sized>(
+    git: &G,
+    repo: &Path,
+    branch: Option<&str>,
+    configured: Option<&str>,
+) -> Result<(Option<BaseGuess>, Option<String>), GitError> {
+    let base = git.base_of(repo, branch, configured)?;
+    let comparison = match (&base, branch) {
+        (Some(base), _) => Some(base.branch.clone()),
+        (None, Some(branch))
+            if configured == Some(branch)
+                || git.default_branch(repo)?.as_deref() == Some(branch) =>
+        {
+            Some(branch.to_owned())
+        }
+        _ => None,
+    };
+    Ok((base, comparison))
+}
+
+/// The base of a branch: see [`Git::base_of`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BaseGuess {
     /// The base branch, without `refs/heads/` or `origin/`.
@@ -328,24 +363,30 @@ pub struct BaseGuess {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum BaseSource {
-    /// The branch the base tracks.
+    /// `repos.<name>.base` of the person's configuration.
+    Config,
+    /// The branch the branch tracks.
     Upstream,
     /// The branch the reflog says it was created from.
     Reflog,
-    /// The nearest local branch by commits.
-    Nearest,
-    /// The repository's default branch: nothing better is known.
-    Default,
+    /// The branch of the repository's main checkout.
+    MainCheckout,
+    /// The default branch of `origin`.
+    RemoteDefault,
+    /// Nothing says: volee picked one.
+    Guess,
 }
 
 impl BaseSource {
     /// The name used in listings and JSON.
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Config => "config",
             Self::Upstream => "upstream",
             Self::Reflog => "reflog",
-            Self::Nearest => "nearest",
-            Self::Default => "default",
+            Self::MainCheckout => "main-checkout",
+            Self::RemoteDefault => "remote-default",
+            Self::Guess => "guess",
         }
     }
 }

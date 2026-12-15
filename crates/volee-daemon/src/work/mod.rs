@@ -90,6 +90,8 @@ pub(crate) struct Tests {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct DiffInfo {
     pub(crate) base: Option<String>,
+    /// How `base` is known (`guess`: nothing says).
+    pub(crate) base_source: Option<String>,
     pub(crate) branch: Option<String>,
     /// Why git could not give the diff.
     pub(crate) error: Option<String>,
@@ -200,6 +202,7 @@ pub(crate) fn build(agent: &AgentCard, projects: Option<&Path>) -> Work {
         open_points,
         commits: commits_view(&commits),
         diff: DiffInfo {
+            base_source: repo.and_then(|repo| repo.base_source.clone()),
             base,
             branch,
             error: diff_error,

@@ -452,6 +452,8 @@ pub(crate) struct Target {
     pub(crate) branch: String,
     /// The branch it goes into.
     pub(crate) base: String,
+    /// The base is one volee picked: nothing says where the work goes.
+    pub(crate) guessed: bool,
 }
 
 impl Target {
@@ -464,6 +466,7 @@ impl Target {
             cwd: card.cwd.clone(),
             branch: repo.branch.clone()?,
             base: repo.base.clone()?,
+            guessed: repo.base_source.as_deref() == Some(volee_git::BaseSource::Guess.label()),
         })
     }
 
@@ -927,6 +930,7 @@ mod tests {
         std::fs::write(root.join("util.py"), "a = 1\nb = 2\n").unwrap();
         run_git(root, &["commit", "-qam", "work"]);
         let target = Target {
+            guessed: false,
             repo_name: "trial".to_owned(),
             repo_root: root.to_owned(),
             cwd: root.to_owned(),

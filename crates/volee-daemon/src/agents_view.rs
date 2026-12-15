@@ -23,7 +23,7 @@ use crate::rules::RulesService;
 use volee_core::reconcile::{ListedSession, Listing};
 use volee_core::state::{AgentState, InputRequest, StateCategory};
 use volee_core::time::Timestamp;
-use volee_git::{BaseGuess, BaseSource, BranchHead, DeliveryQuery, Fingerprint, Forge, Git};
+use volee_git::{BranchHead, DeliveryQuery, Fingerprint, Forge, Git, base_and_comparison};
 use volee_harness::Harness;
 use volee_proto::methods::{
     AgentCard, AgentsView, GitFacts, HookFacts, PullRequestFacts, RepoFacts,
@@ -103,6 +103,8 @@ struct Sources {
     /// The rules, which decide what finished work is. `None`: the built-in
     /// rule ([`is_finished_work`]).
     rules: Option<Arc<RulesService>>,
+    /// The person's configuration, for the base they set per repository.
+    settings: volee_config::Config,
 }
 
 /// The poller and its last reading.
@@ -149,6 +151,7 @@ impl Agents {
         forge: Option<Arc<dyn Forge>>,
         database: &Path,
         rules: Option<Arc<RulesService>>,
+        settings: volee_config::Config,
     ) -> Self {
         let store = match Store::open(database) {
             Ok(store) => Some(Arc::new(Mutex::new(store))),
@@ -165,6 +168,7 @@ impl Agents {
                 store,
                 forge_usable: OnceLock::new(),
                 rules,
+                settings,
             }),
             inner: tokio::sync::Mutex::default(),
             revision: watch::channel(0).0,
@@ -298,6 +302,7 @@ impl Agents {
             store: self.sources.store.clone(),
             forge_usable: OnceLock::new(),
             rules: None,
+            settings: volee_config::Config::default(),
         };
         let built = tokio::task::spawn_blocking(move || {
             let mut cards = cards(&listing, &without_git, &mut Memory::default());
@@ -340,6 +345,7 @@ pub(crate) fn build(
     git: Option<Arc<dyn Git>>,
     forge: Option<Arc<dyn Forge>>,
     rules: Option<Arc<RulesService>>,
+    settings: volee_config::Config,
 ) -> Option<Arc<Agents>> {
     let (config, harness) = config.zip(harness)?;
     Some(Arc::new(Agents::new(
@@ -348,6 +354,7 @@ pub(crate) fn build(
         forge,
         &config.database,
         rules,
+        settings,
     )))
 }
 
@@ -596,7 +603,11 @@ fn base_refs_modified(top: &Path, base: Option<&str>) -> Vec<Option<SystemTime>>
     let Some((_, common)) = git_dirs(top) else {
         return Vec::new();
     };
-    let mut stamps = vec![modified(&common.join("packed-refs"))];
+    // `HEAD` here is the main checkout's: the base follows its branch.
+    let mut stamps = vec![
+        modified(&common.join("packed-refs")),
+        modified(&common.join("HEAD")),
+    ];
     if let Some(base) = base {
         stamps.push(modified(&common.join("refs/heads").join(base)));
         stamps.push(modified(&common.join("refs/remotes/origin").join(base)));
@@ -662,18 +673,10 @@ fn git_facts(
         Ok(None) => return Ok(None),
         Err(error) => return Err(error.to_string()),
     };
-    // The base of the branch the agent is on, else the default branch.
-    let guess = match &info.branch {
-        Some(branch) => git.base_of(&info.main_checkout, branch).ok().flatten(),
-        None => git
-            .default_branch(&info.main_checkout)
-            .ok()
-            .flatten()
-            .map(|branch| BaseGuess {
-                branch,
-                source: BaseSource::Default,
-            }),
-    };
+    let configured = sources.settings.base_at(&info.main_checkout);
+    let (guess, compare) =
+        base_and_comparison(git, &info.main_checkout, info.branch.as_deref(), configured)
+            .unwrap_or_default();
     let base = guess.as_ref().map(|guess| guess.branch.clone());
     let repo = RepoFacts {
         name: info.name.clone(),
@@ -683,13 +686,6 @@ fn git_facts(
         base: base.clone(),
         base_source: guess.map(|guess| guess.source.label().to_owned()),
     };
-    // The default branch has no base; what it holds beyond its remote is
-    // still told, so it is compared with itself (its remote copy).
-    let compare = base.clone().or_else(|| {
-        let branch = info.branch.as_ref()?;
-        let default = git.default_branch(&info.main_checkout).ok().flatten()?;
-        (&default == branch).then_some(default)
-    });
     let (Some(branch), Some(base)) = (&info.branch, &compare) else {
         return Ok(Some((repo, None)));
     };
@@ -956,6 +952,7 @@ mod tests {
             store: None,
             forge_usable: OnceLock::new(),
             rules: None,
+            settings: volee_config::Config::default(),
         }
     }
 

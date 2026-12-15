@@ -166,12 +166,13 @@ describe("where the agent works", () => {
     expect(landing("main", null, null).onBase).toBe(true);
   });
   it("marks a guessed base discreetly, and only a guess", () => {
-    expect(landing("feat/x", "main", "nearest").guessed).toBe(true);
-    expect(landing("feat/x", "main", "default").guessed).toBe(true);
+    expect(landing("feat/x", "main", "guess").guessed).toBe(true);
+    expect(landing("feat/x", "main", "remote-default").guessed).toBe(false);
+    expect(landing("feat/x", "main", "main-checkout").guessed).toBe(false);
     expect(landing("feat/x", "main", "upstream").guessed).toBe(false);
     expect(landing("feat/x", "main", "reflog").guessed).toBe(false);
-    expect(landing("feat/x", null, "default").guessed).toBe(false);
-    expect(landing("feat/x", "main", "nearest").why).toContain("nearest");
+    expect(landing("feat/x", null, "guess").guessed).toBe(false);
+    expect(landing("feat/x", "main", "guess").why).toContain("guessed");
   });
 });
 

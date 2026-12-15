@@ -293,6 +293,10 @@ impl Actions {
             let Some(target) = Target::of(agent) else {
                 continue;
             };
+            // Nobody reads a confirmation here: never on a guessed base.
+            if target.guessed {
+                continue;
+            }
             let Some(tip) = target.tip() else {
                 continue;
             };

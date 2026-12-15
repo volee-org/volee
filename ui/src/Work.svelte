@@ -372,7 +372,7 @@
           disabled={merging || merged || work.agent?.finished_work === false}
           onclick={merge}
           title="The daemon merges it by the repository's method, with delivery evidence"
-          >{merged ? "Merged" : merging ? "Merging…" : `Merge into ${work.diff.base ?? "the base"}`}</button
+          >{merged ? "Merged" : merging ? "Merging…" : `Merge into ${work.diff.base ?? "the base"}${work.diff.base_source === "guess" ? " (guess)" : ""}`}</button
         >
         <button type="button" data-testid="ask-fix" aria-expanded={fixOpen} onclick={() => (fixOpen = !fixOpen)}>
           Ask for a fix{comments.length > 0 ? ` (${comments.length} ${comments.length === 1 ? "comment" : "comments"})` : ""}

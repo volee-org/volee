@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/act/tests.rs
+expression: screen(&mut app)
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ ▸ finished · docs-api · docs/orders → main (guess) ━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃  SUMMARY                                                              ┃
+│   ◆ lead-shop        ◉ │ ┃  The orders endpoints are documented.                                 ┃
+│                        │ ┃                                                                       ┃
+│ ▾ MISSIONS ─────────── │ ┃  RISK LOW                                                             ┃
+│   ◆ auth-refactor    ● │ ┃  · documentation only                                                 ┃
+│   ◆ checkout-v2      ◉ │ ┃                                                                       ┃
+│  ┏━ merge docs/orders into main? (docs-api) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
+│ ▾┃  pull request #12 · tip b07d3e8 · risk low                                                 ┃  ┃
+│  ┃  The review found 1 thing(s). It is an opinion, not a gate.                                ┃  ┃
+│  ┃  Nothing says this work goes into main: it is volee's guess. Set repos.<name>.base in      ┃  ┃
+│ ▾┃  config.lua to choose.                                                                     ┃  ┃
+│  ┃                                                                                            ┃  ┃
+│  ┃  No branch is deleted. The journal records the result.                                     ┃  ┃
+│  ┃                                                                                            ┃  ┃
+│  ┃  y merge   esc cancel                                                                      ┃  ┃
+╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
+╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
+│ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-docs · docs/orders · worker of checkout-v2                                                  │
+│ d diff   o read the work   f ask for a fix   ↵ view                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  CONFIRM   docs-api                                                                y yes   esc no

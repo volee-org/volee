@@ -21,6 +21,7 @@ use volee_core::mission::{MissionKind, MissionStatus};
 use volee_core::role::Role;
 use volee_core::supervisor::{Notice, supervise};
 use volee_core::{Agent, AgentId, Event, EventKind, MissionId, Registry};
+use volee_git::BaseSource;
 use volee_git::MergeMethod;
 use volee_proto::methods::{SeqEvent, TidyOutcome, TidyParams};
 
@@ -315,11 +316,22 @@ async fn merge(shared: &Arc<Shared>, work: &Work) -> Result<(), String> {
         }
         let git = crate::support::git(shared).map_err(|error| error.to_string())?;
         let (repo, branch, base) = (work.repo.clone(), work.branch.clone(), work.base.clone());
-        return crate::support::blocking(move || git.merge(&repo, &branch, &base))
-            .await
-            .map_err(|error| error.to_string())?
-            .map(drop)
-            .map_err(|error| error.to_string());
+        let configured = shared.settings.base_at(&repo).map(str::to_owned);
+        let name = work.configured.clone().unwrap_or_default();
+        return crate::support::blocking(move || {
+            // The approval did not say the base is a guess: do not merge.
+            let guess = git
+                .base_of(&repo, Some(&branch), configured.as_deref())
+                .map_err(|error| error.to_string())?;
+            if guess.is_some_and(|guess| guess.source == BaseSource::Guess) {
+                return Err(crate::actions::merge::guessed_base_refusal(&name, &base));
+            }
+            git.merge(&repo, &branch, &base)
+                .map(drop)
+                .map_err(|error| error.to_string())
+        })
+        .await
+        .map_err(|error| error.to_string())?;
     }
     let Some(pull_request) = work.pull_request.clone() else {
         return Err("it has no open pull request at the tip of its branch".to_owned());

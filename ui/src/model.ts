@@ -26,7 +26,7 @@ export interface Card {
   repo: string | null;
   branch: string | null;
   base: string | null;
-  /** How the base is known: "upstream", "reflog", "nearest" or "default" (a guess). */
+  /** "config", "upstream", "reflog", "main-checkout", "remote-default" or "guess". */
   base_source: string | null;
   cwd: string;
   diff: DiffStat | null;

@@ -76,6 +76,8 @@ export interface Work {
   tests: { ran: number; last: "passed" | "failed" | "unknown" };
   diff: {
     base: string | null;
+    /** How the base is known; "guess" when nothing says. */
+    base_source?: string | null;
     branch: string | null;
     error: string | null;
     truncated: boolean;

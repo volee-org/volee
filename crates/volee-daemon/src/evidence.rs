@@ -37,6 +37,7 @@ use volee_core::state::AgentState;
 use volee_core::time::Timestamp;
 use volee_core::workspace::Workspace;
 use volee_core::{Agent, AgentId, Event, EventKind};
+use volee_git::base_and_comparison;
 use volee_git::{BranchHead, DeliveryQuery, Forge, Git, GitError, RepoInfo};
 use volee_proto::methods::ForgeStatus;
 
@@ -267,8 +268,6 @@ struct Book {
     recorded: HashMap<AgentId, Workspace>,
     /// What `repo_info` said about each directory, and when.
     layouts: HashMap<PathBuf, (Instant, Option<RepoInfo>)>,
-    /// The default branch of each repository, and when it was read.
-    default_branches: HashMap<PathBuf, (Instant, Option<String>)>,
     /// When each repository was last fetched.
     fetched: HashMap<PathBuf, Instant>,
     /// When each branch's pull request was last looked up.
@@ -475,7 +474,8 @@ impl Refresher {
             Some(info) => {
                 let needs_base = !same_repository(&current, info) || current.base.is_none();
                 let base = if needs_base {
-                    self.base_for(info).await
+                    let branch = current.branch.clone().or_else(|| info.branch.clone());
+                    self.base_for(info, branch).await
                 } else {
                     None
                 };
@@ -533,30 +533,19 @@ impl Refresher {
             .map_or_else(|| info.name.clone(), |(name, _)| name.to_owned())
     }
 
-    /// The base branch of a repository: the configured one, else its
-    /// default branch.
-    async fn base_for(&self, info: &RepoInfo) -> Option<String> {
-        if let Some(base) = self
+    /// The base of the work on `branch`, by the one rule of
+    /// [`Git::base_of`]; a base branch is compared with itself.
+    async fn base_for(&self, info: &RepoInfo, branch: Option<String>) -> Option<String> {
+        let configured = self
             .settings
-            .repo_at(&info.main_checkout)
-            .and_then(|(_, repo)| repo.base.clone())
-        {
-            return Some(base);
-        }
+            .base_at(&info.main_checkout)
+            .map(str::to_owned);
         let root = info.main_checkout.clone();
-        if let Some((read_at, branch)) = self.book().default_branches.get(&root)
-            && read_at.elapsed() < self.refresh_interval
-        {
-            return branch.clone();
-        }
-        let dir = root.clone();
-        let branch = self
-            .ask("default_branch", move |git| git.default_branch(&dir))
-            .await?;
-        self.book()
-            .default_branches
-            .insert(root, (Instant::now(), branch.clone()));
-        branch
+        self.ask("base_of", move |git| {
+            base_and_comparison(git, &root, branch.as_deref(), configured.as_deref())
+        })
+        .await?
+        .1
     }
 
     async fn refresh_delivery(&self, agent: AgentId, forge_now: bool) {

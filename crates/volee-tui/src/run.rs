@@ -409,9 +409,17 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 blocking::call::<ReviewRequest>(&socket, session(id.clone()), quick)
                     .map(|review| Reply::Review(id, review))
             }
-            Call::Merge(session_id, tip) => acted(
+            Call::Merge(session_id, tip, base) => acted(
                 "merge",
-                blocking::call::<Merge>(&socket, MergeParams { session_id, tip }, slow),
+                blocking::call::<Merge>(
+                    &socket,
+                    MergeParams {
+                        session_id,
+                        tip,
+                        base,
+                    },
+                    slow,
+                ),
             ),
             Call::Fix(session_id, text) => acted(
                 "fix request",

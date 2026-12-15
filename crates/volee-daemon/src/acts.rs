@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use volee_core::Agent;
-use volee_core::delivery::PrState;
+use volee_core::delivery::{PrState, PullRequest};
 use volee_core::ids::MessageId;
 use volee_core::message::{Message, MessageKind, Party};
 use volee_proto::act::{
@@ -300,6 +300,10 @@ fn build_view(web: &Web, agent: &AgentCard) -> WorkView {
         session_id: agent.session_id.clone(),
         branch: work.diff.branch.clone(),
         base: work.diff.base.clone(),
+        base_source: agent
+            .repo
+            .as_ref()
+            .and_then(|repo| repo.base_source.clone()),
         tip,
         summary: work.summary.text.clone().unwrap_or(work.summary.line),
         plan,
@@ -486,6 +490,13 @@ pub(crate) async fn merge(shared: &Arc<Shared>, params: MergeParams) -> Result<A
             return acted(
                 false,
                 "Not merged, nothing changed: the branch moved since you read it, read it again",
+            );
+        }
+        let base = agent.repo.as_ref().and_then(|repo| repo.base.as_deref());
+        if params.base.is_some() && params.base.as_deref() != base {
+            return acted(
+                false,
+                "Not merged, nothing changed: the base changed since you read the work, read it again",
             );
         }
         let done = actions.merge(&agent, None);
@@ -791,7 +802,7 @@ fn worktree_rows(
 ) -> WorktreeList {
     let mut list = WorktreeList::default();
     let mut seen: Vec<PathBuf> = Vec::new();
-    for (root, base) in &facts.repos {
+    for (root, configured) in &facts.repos {
         if seen.iter().any(|done| same(done, root)) {
             continue;
         }
@@ -803,9 +814,6 @@ fn worktree_rows(
                 continue;
             }
         };
-        let base = base
-            .clone()
-            .or_else(|| git.default_branch(root).ok().flatten());
         let repo_name = root
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
@@ -815,12 +823,25 @@ fn worktree_rows(
                 continue;
             }
             let main = index == 0;
+            let (found, compare) = volee_git::base_and_comparison(
+                git,
+                root,
+                worktree.branch.as_deref(),
+                configured.as_deref(),
+            )
+            .unwrap_or_default();
+            let guessed = found
+                .as_ref()
+                .is_some_and(|found| found.source == volee_git::BaseSource::Guess);
+            let base_source = found.as_ref().map(|found| found.source.label().to_owned());
+            let base = found.map(|found| found.branch);
             let mut row = WorktreeRow {
                 repo: root.clone(),
                 repo_name: repo_name.clone(),
                 path: worktree.path.clone(),
                 branch: worktree.branch.clone(),
                 base: base.clone(),
+                base_source,
                 main,
                 ..WorktreeRow::default()
             };
@@ -839,7 +860,7 @@ fn worktree_rows(
                 .map(|(_, name)| name.clone())
                 .collect();
             let mut tip = worktree.head.clone();
-            if let (Some(branch), Some(base)) = (&worktree.branch, &base) {
+            if let (Some(branch), Some(base)) = (&worktree.branch, &compare) {
                 match git.delivery(
                     &worktree.path,
                     &volee_git::DeliveryQuery {
@@ -862,34 +883,41 @@ fn worktree_rows(
                 (main, &tip, &worktree.branch, &base)
             {
                 let pull_request = forge.zip(origin.as_ref()).and_then(|(forge, origin)| {
-                    forge
-                        .pull_request(
-                            root,
-                            &volee_git::BranchHead {
-                                branch,
-                                origin: Some(origin),
-                                tip,
-                            },
-                        )
-                        .ok()
-                        .flatten()
+                    let head = volee_git::BranchHead {
+                        branch,
+                        origin: Some(origin),
+                        tip,
+                    };
+                    forge.pull_request(root, &head).ok().flatten()
                 });
                 row.pull_request = pull_request.as_ref().map(|pr| pr.number);
-                row.delivered = if facts.merged.contains(tip) {
-                    Some("merged by volee".to_owned())
-                } else if let Some(pr) = pull_request.filter(|pr| pr.state == PrState::Merged) {
-                    Some(format!("pull request #{} is merged", pr.number))
-                } else if merged_by_commit(root, base, tip) {
-                    Some(format!("merged into {base}"))
-                } else {
-                    None
-                };
+                // A guessed base proves nothing about delivery.
+                let base = (!guessed).then_some(base.as_str());
+                row.delivered = delivery_proof(root, base, tip, facts, pull_request.as_ref());
             }
             row.kept_because = kept_because(&row, worktree.locked.as_deref());
             list.rows.push(row);
         }
     }
     list
+}
+
+/// Why the work at `tip` counts as delivered, when it does.
+fn delivery_proof(
+    root: &Path,
+    base: Option<&str>,
+    tip: &str,
+    facts: &Facts,
+    pull_request: Option<&PullRequest>,
+) -> Option<String> {
+    if facts.merged.contains(tip) {
+        Some("merged by volee".to_owned())
+    } else if let Some(pr) = pull_request.filter(|pr| pr.state == PrState::Merged) {
+        Some(format!("pull request #{} is merged", pr.number))
+    } else {
+        base.filter(|base| merged_by_commit(root, base, tip))
+            .map(|base| format!("merged into {base}"))
+    }
 }
 
 /// Why a worktree stays: nothing is removed without evidence (ADR 0011).
