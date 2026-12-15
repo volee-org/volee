@@ -139,6 +139,16 @@ const MIGRATIONS: &[&str] = &[
         closed_at INTEGER
     );
     ",
+    // 8: the missions the person closed, with what they left to say.
+    "
+    CREATE TABLE closed_missions (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        name      TEXT    NOT NULL,
+        objective TEXT,
+        summary   TEXT    NOT NULL,
+        closed_at INTEGER NOT NULL
+    );
+    ",
 ];
 
 /// The newest schema version this build understands.

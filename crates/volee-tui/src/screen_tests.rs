@@ -5,8 +5,10 @@ use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use volee_proto::ui::Snapshot;
+use volee_core::state::AgentState;
+use volee_proto::ui::{MissionCard, Snapshot};
 
+use crate::act::Call;
 use crate::app::{App, Effect, Overlay, Report, View};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
@@ -280,4 +282,169 @@ fn names_from_agents_cannot_write_control_characters_or_break_a_small_screen() {
         }
         press(&mut app, &[KeyCode::Esc]);
     }
+}
+
+/// The fixture once `checkout-v2` is a mission volee launched and every one of
+/// its agents rests, one of them ended; and two missions closed before.
+fn resting() -> Snapshot {
+    let mut snapshot = snapshot();
+    snapshot.decisions.clear();
+    for agent in &mut snapshot.agents {
+        let part = agent.mission.as_deref() == Some("checkout-v2");
+        agent.kept = part || agent.session_id == "lead-shop";
+        agent.subagents.clear();
+        if part && !agent.finished {
+            agent.state = Some(AgentState::Idle);
+        }
+        if agent.session_id == "web-checkout" {
+            agent.alive = false;
+            agent.state = Some(AgentState::Stopped);
+        }
+    }
+    let open = MissionCard {
+        name: "checkout-v2".to_owned(),
+        objective: Some("Sell more than one thing per cart".to_owned()),
+        ..MissionCard::default()
+    };
+    let closed = |name: &str, day: &str, summary: &str| MissionCard {
+        name: name.to_owned(),
+        closed_on: Some(day.to_owned()),
+        summary: Some(summary.to_owned()),
+        ..MissionCard::default()
+    };
+    snapshot.missions = vec![
+        open,
+        closed("search", "2027-01-14", "Search finds a product by its code"),
+        closed("login", "2027-01-02", "Passkeys"),
+    ];
+    snapshot
+}
+
+fn on_mission(session: &str) -> App {
+    let mut app = app();
+    app.take(resting());
+    app.selected = Some(session.to_owned());
+    screen(&mut app, 100, 30);
+    app
+}
+
+#[test]
+fn x_asks_before_it_closes_a_mission() {
+    let mut app = on_mission("checkout-v2");
+    app.act.cursor = 0;
+    // The finished work of `docs-api` was opened.
+    app.mark_read("docs-api");
+    assert_eq!(press(&mut app, &[KeyCode::Char('x')]), None);
+    insta::assert_snapshot!("close_100x30", screen(&mut app, 100, 30));
+    assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
+    assert!(!screen(&mut app, 100, 30).contains("close mission checkout-v2?"));
+    let sent = press(&mut app, &[KeyCode::Char('x'), KeyCode::Enter]);
+    assert_eq!(
+        sent,
+        Some(Effect::Call(Call::CloseMission(
+            "checkout-v2".to_owned(),
+            "Sell more than one thing per cart".to_owned()
+        )))
+    );
+}
+
+#[test]
+fn a_mission_with_work_going_on_or_unread_is_not_closed() {
+    let mut app = on_mission("docs-api");
+    assert_eq!(press(&mut app, &[KeyCode::Char('x'), KeyCode::Enter]), None);
+    app.overlay = None;
+    press(&mut app, &[KeyCode::Char('x')]);
+    insta::assert_snapshot!("close_refused_100x30", screen(&mut app, 100, 30));
+
+    // One working, one waiting for a permission.
+    let mut busy = snapshot();
+    busy.missions = resting().missions;
+    let mut app = self::app();
+    app.take(busy);
+    app.selected = Some("web-checkout".to_owned());
+    assert_eq!(
+        app.holds_open("checkout-v2"),
+        [
+            "api-orders waits for your permission.",
+            "web-checkout is working.",
+            "docs-api finished work you have not read.",
+        ]
+    );
+    press(&mut app, &[KeyCode::Char('x')]);
+    assert!(screen(&mut app, 100, 30).contains("Not closed, nothing changed:"));
+}
+
+#[test]
+fn work_that_starts_while_the_line_is_typed_stops_the_close() {
+    let mut app = on_mission("checkout-v2");
+    app.mark_read("docs-api");
+    press(&mut app, &[KeyCode::Char('x')]);
+    let mut again = resting();
+    for agent in &mut again.agents {
+        if agent.session_id == "api-orders" {
+            agent.state = Some(AgentState::Working);
+        }
+    }
+    app.take(again);
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    assert!(screen(&mut app, 100, 30).contains("api-orders is working."));
+}
+
+#[test]
+fn x_outside_a_mission_of_volee_says_why() {
+    let mut app = on_mission("try-ratatui");
+    press(&mut app, &[KeyCode::Char('x')]);
+    assert!(screen(&mut app, 100, 30).contains("`x` closes a mission"));
+    // A mission only the registry of rex-cockpit knows.
+    app.selected = Some("auth-refactor".to_owned());
+    let mut snapshot = resting();
+    for agent in &mut snapshot.agents {
+        if agent.session_id == "auth-refactor" {
+            agent.mission = Some("auth".to_owned());
+        }
+    }
+    app.take(snapshot);
+    press(&mut app, &[KeyCode::Char('x')]);
+    assert!(screen(&mut app, 100, 30).contains("volee did not launch this mission"));
+}
+
+#[test]
+fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
+    let mut app = on_mission("checkout-v2");
+    assert_eq!(app.hidden(), 1, "only the ended session on its own");
+    let folded = screen(&mut app, 190, 50);
+    assert!(folded.contains("web-checkout") && folded.contains("ended"));
+    assert!(folded.contains("closed (2)") && !folded.contains("Passkeys"));
+    insta::assert_snapshot!("missions_folded_190x50", folded);
+    // The line is selected with the arrows of the rail, and `↵` unfolds it.
+    press(&mut app, &[KeyCode::BackTab, KeyCode::Char('G')]);
+    press(&mut app, &[KeyCode::Char('g')]);
+    while app.selected.as_deref() != Some(crate::app::CLOSED) {
+        press(&mut app, &[KeyCode::Down]);
+    }
+    // A new snapshot does not move the selection off the line.
+    app.take(resting());
+    assert_eq!(app.selected.as_deref(), Some(crate::app::CLOSED));
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    insta::assert_snapshot!("missions_unfolded_190x50", screen(&mut app, 190, 50));
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(!app.closed_unfolded());
+    press(&mut app, &[KeyCode::Char('.')]);
+    assert!(app.closed_unfolded(), "`.` unfolds them too");
+}
+
+#[test]
+fn closed_missions_stay_reachable_once_every_session_is_gone() {
+    let mut snapshot = resting();
+    snapshot.agents.clear();
+    let mut app = app();
+    app.take(snapshot);
+    screen(&mut app, 80, 24);
+    press(&mut app, &[KeyCode::Esc]);
+    while app.selected.as_deref() != Some(crate::app::CLOSED) {
+        press(&mut app, &[KeyCode::Down]);
+    }
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.overlay, Some(Overlay::Rail), "the rail stays open");
+    insta::assert_snapshot!("missions_closed_rail_80x24", screen(&mut app, 80, 24));
 }

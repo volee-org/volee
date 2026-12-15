@@ -102,6 +102,23 @@ pub struct Snapshot {
     pub agents: Vec<UiAgent>,
     /// Held permission requests and questions, oldest first.
     pub decisions: Vec<DecisionCard>,
+    /// The missions volee launched: the open ones by name, then the closed
+    /// ones, the newest first.
+    #[serde(default)]
+    pub missions: Vec<MissionCard>,
+}
+
+/// A mission volee launched.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MissionCard {
+    /// Its name.
+    pub name: String,
+    /// What it is for.
+    pub objective: Option<String>,
+    /// The day it was closed, as `YYYY-MM-DD`; `None` while it is open.
+    pub closed_on: Option<String>,
+    /// The line left when it was closed.
+    pub summary: Option<String>,
 }
 
 /// Where an agent stands in the tree of work.
@@ -121,6 +138,8 @@ pub enum Place {
 
 /// One Claude Code session, ready to draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+// Independent facts of one session, sent as they are.
+#[allow(clippy::struct_excessive_bools)]
 pub struct UiAgent {
     /// The Claude Code session id.
     pub session_id: String,
@@ -174,6 +193,10 @@ pub struct UiAgent {
     /// The last messages it sent to other agents, oldest first.
     #[serde(default)]
     pub sent: Vec<Sent>,
+    /// It is part of an open mission, or leads to one: it stays listed after
+    /// its session ended.
+    #[serde(default)]
+    pub kept: bool,
 }
 
 /// A message an agent sent with `SendMessage`: to whom and when, not what.

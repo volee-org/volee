@@ -51,6 +51,8 @@ pub enum Call {
     Worktrees,
     /// Remove a delivered worktree.
     Tidy(PathBuf, PathBuf),
+    /// Close a mission, keeping this line.
+    CloseMission(String, String),
 }
 
 /// What the daemon answered.
@@ -123,6 +125,8 @@ pub(crate) enum Mode {
     },
     /// Which editor.
     Editors(EditorParams),
+    /// `↵` closes the mission, with the line being typed.
+    CloseMission { name: String, text: String },
 }
 
 /// The answers being given to a question.
@@ -466,7 +470,11 @@ impl App {
     /// A key while a line of text is typed: an answer, a reason, a fix.
     fn text_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
         let typing = self.act.form.as_ref().is_some_and(|f| f.typing.is_some());
-        if !typing && !matches!(self.act.mode, Mode::Reason { .. } | Mode::Fix { .. }) {
+        let text_mode = matches!(
+            self.act.mode,
+            Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. }
+        );
+        if !typing && !text_mode {
             return None;
         }
         let clear = key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('u');
@@ -495,7 +503,9 @@ impl App {
 
     fn typed(&mut self) -> Option<&mut String> {
         match &mut self.act.mode {
-            Mode::Reason { text, .. } | Mode::Fix { text, .. } => Some(text),
+            Mode::Reason { text, .. }
+            | Mode::Fix { text, .. }
+            | Mode::CloseMission { text, .. } => Some(text),
             _ => self.act.form.as_mut().and_then(|f| f.typing.as_mut()),
         }
     }
@@ -519,6 +529,7 @@ impl App {
         match self.act.mode.clone() {
             Mode::Reason { id, .. } => self.act.mode = Mode::Request(id),
             Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
+            Mode::CloseMission { .. } => self.close(),
             _ => {}
         }
     }
@@ -536,6 +547,15 @@ impl App {
                 self.act.mode = Mode::Work(session.clone());
                 self.act.busy = Some("sending the fix request…");
                 Some(Effect::Call(Call::Fix(session, text)))
+            }
+            Mode::CloseMission { name, text } => {
+                self.close();
+                // An agent may have started again while the line was typed.
+                if !self.refused_to_close(&name) {
+                    self.act.busy = Some("closing the mission…");
+                    return Some(Effect::Call(Call::CloseMission(name, text)));
+                }
+                None
             }
             _ => {
                 let card = self.request()?.clone();
@@ -623,6 +643,81 @@ impl App {
             }
             _ => None,
         }
+    }
+
+    /// The open mission volee launched that the selected agent is part of.
+    pub(crate) fn selected_mission(&self) -> Option<&str> {
+        let name = self.selected_agent()?.mission.as_deref()?;
+        self.snapshot
+            .missions
+            .iter()
+            .any(|m| m.name == name && m.closed_on.is_none())
+            .then_some(name)
+    }
+
+    /// Why a mission cannot be closed yet, one line per agent in the way.
+    pub(crate) fn holds_open(&self, mission: &str) -> Vec<String> {
+        self.snapshot
+            .agents
+            .iter()
+            .filter(|a| a.mission.as_deref() == Some(mission))
+            .filter_map(|agent| {
+                let running = agent.alive && agent.subagents.iter().any(|s| s.ended_at.is_none());
+                let why = match self.own_status(agent) {
+                    Status::Permission => "waits for your permission",
+                    Status::Question => "asks you a question",
+                    Status::Waiting => "waits for you in its terminal",
+                    Status::Failed => "stopped on an error",
+                    Status::Working => "is working",
+                    _ if running => "has a subagent working",
+                    Status::Finished if !self.was_read(&agent.session_id) => {
+                        "finished work you have not read"
+                    }
+                    _ => return None,
+                };
+                Some(format!("{} {why}.", Self::name(agent)))
+            })
+            .collect()
+    }
+
+    /// Says why, when the mission cannot be closed.
+    fn refused_to_close(&mut self, mission: &str) -> bool {
+        let mut lines = self.holds_open(mission);
+        if lines.is_empty() {
+            return false;
+        }
+        lines.insert(0, "Not closed, nothing changed:".to_owned());
+        self.overlay = Some(Overlay::Told(Report {
+            title: format!("close mission {mission}"),
+            lines,
+        }));
+        true
+    }
+
+    /// `x`: close the mission of the selection.
+    fn close_key(&mut self) {
+        let Some(name) = self.selected_mission().map(str::to_owned) else {
+            let elsewhere = self.selected_agent().is_some_and(|a| a.mission.is_some());
+            self.note = Some(if elsewhere {
+                "volee did not launch this mission: close it where it was started.".to_owned()
+            } else {
+                "`x` closes a mission: select its coordinator or one of its workers.".to_owned()
+            });
+            return;
+        };
+        if self.refused_to_close(&name) {
+            return;
+        }
+        let text = self
+            .snapshot
+            .missions
+            .iter()
+            .find(|m| m.name == name)
+            .and_then(|m| m.objective.as_deref()?.lines().next())
+            .unwrap_or_default()
+            .to_owned();
+        self.close();
+        self.act.mode = Mode::CloseMission { name, text };
     }
 
     /// Opens an editor, asking which one when there are several.
@@ -892,7 +987,7 @@ impl App {
                 }
                 _ => return None,
             },
-            Mode::None | Mode::Reason { .. } | Mode::Fix { .. } => {}
+            Mode::None | Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. } => {}
         }
         if offline {
             return None;
@@ -927,6 +1022,10 @@ impl App {
         }
         match code {
             KeyCode::Char('o') => self.open_selected(),
+            KeyCode::Char('x') => {
+                self.close_key();
+                Some(None)
+            }
             KeyCode::Char(c @ ('y' | 'a' | 'n' | 'r' | 't'))
                 if self
                     .request()

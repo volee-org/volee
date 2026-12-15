@@ -138,6 +138,10 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str) {
             text,
         ),
         ("  . / +        show what ended, filter, new agent", text),
+        (
+            "  x            close the mission of the agent selected",
+            text,
+        ),
         ("  q  ctrl+c    quit (the daemon keeps running)", text),
         ("A PERMISSION OR A QUESTION", head),
         ("  o            read the whole of it, answer it", text),

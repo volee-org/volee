@@ -168,5 +168,6 @@ pub(crate) fn snapshot() -> Snapshot {
             expires_at: NOW + 600_000,
             asked_by: None,
         }],
+        missions: Vec::new(),
     }
 }

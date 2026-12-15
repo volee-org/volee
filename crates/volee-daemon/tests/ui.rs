@@ -27,6 +27,7 @@ use volee_harness::Harness;
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
+use volee_proto::records::{CloseMissionParams, LaunchRecord, RecordsCloseMission, RecordsPut};
 use volee_proto::rpc::Notification;
 use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiSubscribe};
 
@@ -286,4 +287,134 @@ async fn the_first_snapshot_does_not_wait_for_git() {
     let read = until(&mut updates, |s| s.agents.iter().any(|a| a.repo.is_some())).await;
     assert_eq!(read.agents[0].repo.as_deref(), Some("alpha"));
     assert_eq!(read.agents[0].branch.as_deref(), Some("main"));
+}
+
+/// A mission keeps its agents after their sessions ended, until the person
+/// closes it.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let work = root.join("shop");
+    std::fs::create_dir_all(&work).unwrap();
+
+    let listed = |id: &str, name: &str| ListedSession {
+        alive: true,
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), &work, AgentState::Idle)
+    };
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![
+        listed("s-lead", "boss"),
+        listed("s-mission", "refunds"),
+        listed("s-worker", "cart"),
+    ]);
+
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        log: Box::new(MemoryLog::with(vec![])),
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        spool: None,
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            refresh_interval: Duration::from_secs(3_600),
+            ..EvidenceSources::default()
+        },
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(10),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..100 {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    for (kind, id, name, mission, parent) in [
+        (Place::Lead, "s-lead", "boss", None, None),
+        (
+            Place::Mission,
+            "s-mission",
+            "refunds",
+            Some("refunds"),
+            Some("s-lead"),
+        ),
+        (Place::Worker, "s-worker", "cart", Some("refunds"), None),
+    ] {
+        client
+            .call::<RecordsPut>(LaunchRecord {
+                id: id.to_owned(),
+                kind,
+                name: name.to_owned(),
+                session_id: Some(id.to_owned()),
+                mission: mission.map(str::to_owned),
+                objective: (kind == Place::Mission).then(|| "Give money back\nsafely".to_owned()),
+                parent: parent.map(str::to_owned),
+                cwd: work.clone(),
+            })
+            .await
+            .unwrap();
+    }
+    let open = until(&mut updates, |s| {
+        s.agents.len() == 3 && s.agents.iter().all(|a| a.kept)
+    })
+    .await;
+    assert_eq!(open.missions.len(), 1);
+    assert_eq!(open.missions[0].closed_on, None);
+
+    // Every session ends and leaves the listing.
+    harness.set(vec![]);
+    let ended = until(&mut updates, |s| {
+        s.agents.len() == 3 && s.agents.iter().all(|a| !a.alive)
+    })
+    .await;
+    let worker = ended.agents.iter().find(|a| a.session_id == "s-worker");
+    let worker = worker.unwrap();
+    assert_eq!(worker.state, Some(AgentState::Stopped));
+    assert_eq!(worker.place, Place::Worker);
+    assert_eq!(worker.parent.as_deref(), Some("s-mission"));
+    assert_eq!(worker.repo.as_deref(), Some("shop"));
+    assert!(worker.kept);
+
+    let close = CloseMissionParams {
+        name: "refunds".into(),
+        summary: "  ".into(),
+    };
+    client
+        .call::<RecordsCloseMission>(close.clone())
+        .await
+        .unwrap();
+    let closed = until(&mut updates, |s| s.agents.is_empty()).await;
+    assert_eq!(closed.missions.len(), 1);
+    assert_eq!(
+        closed.missions[0].summary.as_deref(),
+        Some("Give money back")
+    );
+    assert!(closed.missions[0].closed_on.is_some());
+    assert!(client.call::<RecordsCloseMission>(close).await.is_err());
 }

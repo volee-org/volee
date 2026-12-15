@@ -26,6 +26,7 @@ use volee_proto::act::{
 };
 use volee_proto::blocking;
 use volee_proto::methods::{Empty, Method};
+use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
@@ -450,6 +451,16 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             .map(|page| Reply::Journal(page.entries)),
             Call::Worktrees => {
                 blocking::call::<WorktreesList>(&socket, Empty {}, slow).map(Reply::Worktrees)
+            }
+            Call::CloseMission(name, summary) => {
+                let message = format!("Mission {name} is closed.");
+                let params = CloseMissionParams { name, summary };
+                blocking::call::<RecordsCloseMission>(&socket, params, quick).map(|_| {
+                    Reply::Acted {
+                        title: "close",
+                        acted: Acted { ok: true, message },
+                    }
+                })
             }
             Call::Tidy(repo, path) => acted(
                 "tidy",

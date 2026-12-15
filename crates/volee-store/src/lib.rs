@@ -28,6 +28,7 @@ pub use actions::{JournalEntry, NewJournalEntry, StoredComment};
 pub use branches::CachedPullRequest;
 pub use error::StoreError;
 pub use hooks::{HookEvent, HookFilter, NewHookEvent};
+pub use launches::ClosedMission;
 pub use reviews::{NewFinding, NewReview, StoredReview, status as review_status};
 pub use seq::Seq;
 pub use spool::{Drained, Spool};

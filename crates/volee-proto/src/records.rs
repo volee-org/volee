@@ -57,3 +57,23 @@ pub struct CloseParams {
     /// The record's id.
     pub id: String,
 }
+
+/// Closes a mission, at the person's request: it is kept with its date and a
+/// line, and its sessions are on their own. Nothing else is touched.
+#[derive(Debug, Clone, Copy)]
+pub struct RecordsCloseMission;
+
+impl Method for RecordsCloseMission {
+    const NAME: &'static str = "records.close_mission";
+    type Params = CloseMissionParams;
+    type Output = Empty;
+}
+
+/// Parameters of [`RecordsCloseMission`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloseMissionParams {
+    /// The mission's name.
+    pub name: String,
+    /// The line to keep; empty keeps the first line of its objective.
+    pub summary: String,
+}

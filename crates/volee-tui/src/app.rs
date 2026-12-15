@@ -8,7 +8,7 @@ use ratatui::crossterm::event::{
 };
 use ratatui::layout::{Position, Rect};
 use volee_core::state::{AgentState, InputRequest};
-use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
+use volee_proto::ui::{DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Act, Call, Open};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
@@ -98,6 +98,10 @@ impl Section {
     }
 }
 
+/// What is selected on the rail's line of closed missions: no session id
+/// looks like this.
+pub(crate) const CLOSED: &str = "\u{1}closed";
+
 /// What an agent is doing, as the interface says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -141,7 +145,7 @@ impl Status {
             Self::Waits(n) => format!("{n} wait"),
             Self::Idle => "idle".to_owned(),
             Self::Failed => "failed".to_owned(),
-            Self::Gone => "gone".to_owned(),
+            Self::Gone => "ended".to_owned(),
         }
     }
 
@@ -234,6 +238,8 @@ pub(crate) type Hits = Vec<(Rect, String)>;
 
 /// The whole state of the interface.
 #[derive(Clone, Debug, Default)]
+// Independent switches of the screen.
+#[allow(clippy::struct_excessive_bools)]
 pub struct App {
     /// The last snapshot.
     pub snapshot: Snapshot,
@@ -247,6 +253,8 @@ pub struct App {
     pub selected: Option<String>,
     /// Whether ended sessions and old subagents are shown.
     pub show_hidden: bool,
+    /// Whether the closed missions are unfolded.
+    pub closed_open: bool,
     /// The filter typed after `/`.
     pub filter: String,
     /// Whether keys go to the filter.
@@ -304,7 +312,9 @@ impl App {
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
-        if self.selected_agent().is_none() && !asked {
+        let on_closed =
+            self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
+        if self.selected_agent().is_none() && !asked && !on_closed {
             self.selected = self
                 .urgent()
                 .first()
@@ -432,7 +442,23 @@ impl App {
 
     /// Whether the agent is listed now.
     pub(crate) fn shown(&self, agent: &UiAgent) -> bool {
-        (self.show_hidden || self.own_status(agent) != Status::Gone) && self.matches(agent)
+        (self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone)
+            && self.matches(agent)
+    }
+
+    /// The closed missions that match the filter, the newest first.
+    pub(crate) fn closed_missions(&self) -> Vec<&MissionCard> {
+        let wanted = self.filter.to_lowercase();
+        self.snapshot
+            .missions
+            .iter()
+            .filter(|m| m.closed_on.is_some() && m.name.to_lowercase().contains(&wanted))
+            .collect()
+    }
+
+    /// Whether the closed missions are listed, not only counted.
+    pub(crate) fn closed_unfolded(&self) -> bool {
+        self.closed_open || self.show_hidden
     }
 
     /// How many agents and subagents `.` would add.
@@ -444,7 +470,8 @@ impl App {
             .agents
             .iter()
             .map(|agent| {
-                usize::from(self.own_status(agent) == Status::Gone) + agent.subagents.len()
+                usize::from(self.own_status(agent) == Status::Gone && !agent.kept)
+                    + agent.subagents.len()
                     - crate::tree::subagents(self, agent).len()
             })
             .sum()
@@ -508,12 +535,17 @@ impl App {
     }
 
     fn rail_ids(&self) -> Vec<String> {
-        Section::ALL
-            .iter()
-            .filter(|s| !self.folded.contains(s))
-            .flat_map(|s| self.section(*s))
-            .map(|a| a.session_id.clone())
-            .collect()
+        let mut ids = Vec::new();
+        for section in Section::ALL {
+            if self.folded.contains(&section) {
+                continue;
+            }
+            ids.extend(self.section(section).iter().map(|a| a.session_id.clone()));
+            if section == Section::Missions && !self.closed_missions().is_empty() {
+                ids.push(CLOSED.to_owned());
+            }
+        }
+        ids
     }
 
     /// The ids the arrows walk in the zone that has them.
@@ -592,6 +624,11 @@ impl App {
         match key {
             KeyCode::Up => self.step(-1),
             KeyCode::Down => self.step(1),
+            KeyCode::Left | KeyCode::Right
+                if on_rail && self.selected.as_deref() == Some(CLOSED) =>
+            {
+                self.closed_open = key == KeyCode::Right;
+            }
             KeyCode::Left | KeyCode::Right if on_rail => {
                 let section = self.selected_agent().and_then(Section::of);
                 if key == KeyCode::Left {
@@ -739,6 +776,8 @@ impl App {
         effect
     }
 
+    // One key per line, read from top to bottom.
+    #[allow(clippy::too_many_lines)]
     fn press(&mut self, key: KeyEvent) -> Option<Effect> {
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         if control && key.code == KeyCode::Char('c') {
@@ -781,6 +820,9 @@ impl App {
                 KeyCode::Down | KeyCode::Char('j') if rail => self.arrow(KeyCode::Down),
                 KeyCode::Left | KeyCode::Char('h') if rail => self.arrow(KeyCode::Left),
                 KeyCode::Right | KeyCode::Char('l') if rail => self.arrow(KeyCode::Right),
+                KeyCode::Enter if rail && self.selected.as_deref() == Some(CLOSED) => {
+                    self.closed_open = !self.closed_open;
+                }
                 KeyCode::Enter if rail => self.overlay = None,
                 // Any other key closes a window that only says something.
                 _ if !rail => self.overlay = None,
@@ -832,6 +874,9 @@ impl App {
                 } else {
                     self.zone = Zone::Rail;
                 }
+            }
+            KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
+                self.closed_open = !self.closed_open;
             }
             KeyCode::Enter => {
                 let id = self.selected_agent()?.session_id.clone();

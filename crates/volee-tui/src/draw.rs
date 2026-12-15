@@ -13,7 +13,7 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Place, UiAgent};
 
 use crate::act;
-use crate::app::{App, Connection, Section, Status, View, Zone};
+use crate::app::{App, CLOSED, Connection, Section, Status, View, Zone};
 use crate::theme::{self, badge, bold, fg};
 
 /// Under this many columns the rail opens over the view.
@@ -52,7 +52,9 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     let status_y = area.bottom() - 1;
     let body = Rect::new(area.x, area.y + 3, area.width, area.height - 4);
     let asked = !app.snapshot.decisions.is_empty();
-    if app.snapshot.agents.is_empty() && !asked && app.connection != Connection::Connecting {
+    let kept = !app.closed_missions().is_empty();
+    if app.snapshot.agents.is_empty() && !asked && !kept && app.connection != Connection::Connecting
+    {
         windows::first_run(app, buffer, body);
     } else if app.connection == Connection::Connecting {
         put(
@@ -343,9 +345,15 @@ fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
 
 /// The rail, and on a wide screen the panel of the selection under it.
 fn rail_and_side(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    let closed = app.closed_missions().len();
+    let closed = match closed {
+        0 => 0,
+        n if app.closed_unfolded() => 1 + 2 * n,
+        _ => 1,
+    };
     let entries: usize = Section::ALL
         .iter()
-        .map(|s| app.section(*s).len())
+        .map(|s| app.section(*s).len() + if *s == Section::Missions { closed } else { 0 })
         .filter(|n| *n > 0)
         .map(|n| n + 2)
         .sum();
@@ -414,7 +422,12 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let mut lines: Vec<Line> = Vec::new();
     for section in Section::ALL {
         let agents = app.section(section);
-        if agents.is_empty() {
+        let closed = if section == Section::Missions {
+            app.closed_missions()
+        } else {
+            Vec::new()
+        };
+        if agents.is_empty() && closed.is_empty() {
             continue;
         }
         if !lines.is_empty() {
@@ -424,11 +437,25 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
         lines.push(Line::Head(section, folded, agents.len()));
         if !folded {
             lines.extend(agents.iter().map(|a| Line::Agent(a.session_id.clone())));
+            if !closed.is_empty() {
+                let unfolded = app.closed_unfolded();
+                lines.push(Line::Closed(unfolded, closed.len()));
+                for mission in closed.iter().filter(|_| unfolded) {
+                    let day = mission.closed_on.as_deref().unwrap_or_default();
+                    lines.push(Line::Note(format!("{day} {}", mission.name), theme::TEXT));
+                    let summary = mission.summary.clone().unwrap_or_default();
+                    lines.push(Line::Note(format!("  {summary}"), theme::DIM));
+                }
+            }
         }
     }
     let at = lines
         .iter()
-        .position(|l| matches!(l, Line::Agent(id) if Some(id) == app.selected.as_ref()))
+        .position(|l| match l {
+            Line::Agent(id) => Some(id) == app.selected.as_ref(),
+            Line::Closed(..) => app.selected.as_deref() == Some(CLOSED),
+            _ => false,
+        })
         .unwrap_or(0);
     let skip = (at + 1).saturating_sub(usize::from(inside.height));
     let mut hits = Vec::new();
@@ -441,10 +468,40 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
         let y = inside.y + u16::try_from(row).unwrap_or(0);
         match line {
             Line::Blank => {}
+            Line::Note(text, note_color) => {
+                put(
+                    buffer,
+                    inside.x + 5,
+                    y,
+                    inside.width.saturating_sub(6),
+                    text,
+                    fg(*note_color),
+                );
+            }
+            Line::Closed(unfolded, count) => {
+                let selected = app.selected.as_deref() == Some(CLOSED);
+                if selected {
+                    put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
+                }
+                let mark = if *unfolded { "▾" } else { "▸" };
+                put(
+                    buffer,
+                    inside.x + 3,
+                    y,
+                    inside.width.saturating_sub(4),
+                    &format!("{mark} closed ({count})"),
+                    if selected {
+                        bold(theme::LAVENDER)
+                    } else {
+                        fg(theme::DIM)
+                    },
+                );
+                hits.push((Rect::new(inside.x, y, inside.width, 1), CLOSED.to_owned()));
+            }
             Line::Head(section, folded, count) => {
                 let mark = if *folded { "▸" } else { "▾" };
                 let mut text = format!("{mark} {}", section.title());
-                if *folded {
+                if *folded && *count > 0 {
                     text = format!("{text} {count}");
                 }
                 let x = put(
@@ -510,6 +567,9 @@ enum Line {
     Blank,
     Head(Section, bool, usize),
     Agent(String),
+    /// The count of closed missions, and whether they are unfolded.
+    Closed(bool, usize),
+    Note(String, ratatui::style::Color),
 }
 
 /// The column beside the Tree: what waits for you, and what to read.
@@ -828,6 +888,9 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
             keys.push("↵ view".to_owned());
             keys.extend(app.there().map(|there| format!("p view in {there}")));
             keys.push("o open".to_owned());
+            if app.selected_mission().is_some() {
+                keys.push("x close mission".to_owned());
+            }
             if area.width >= if app.there().is_some() { 110 } else { 90 } {
                 keys.push("/ filter".to_owned());
             }

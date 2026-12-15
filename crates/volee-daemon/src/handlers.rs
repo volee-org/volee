@@ -24,7 +24,7 @@ use volee_proto::methods::{
     SendParams, Sent, Shutdown, SinceParams, Status, StatusInfo, StatusParams, Summarize, Tidy,
     ViewAgents, ViewParams, WaitParams, WaitReply,
 };
-use volee_proto::records::{RecordsClose, RecordsPut};
+use volee_proto::records::{RecordsClose, RecordsCloseMission, RecordsPut};
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::ui::AgentPanes;
 
@@ -83,6 +83,9 @@ pub(crate) async fn dispatch(
         AgentPanes::NAME => respond(crate::ui::panes(shared, parse::<AgentPanes>(params)?).await),
         RecordsPut::NAME => {
             respond(crate::ui::put_record(shared, parse::<RecordsPut>(params)?).await)
+        }
+        RecordsCloseMission::NAME => {
+            respond(crate::ui::close_mission(shared, parse::<RecordsCloseMission>(params)?).await)
         }
         RecordsClose::NAME => {
             respond(crate::ui::close_record(shared, parse::<RecordsClose>(params)?).await)

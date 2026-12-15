@@ -457,6 +457,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "y remove   esc cancel",
             );
         }
+        Mode::CloseMission { name, text } => close_mission(app, buffer, area, &name, &text),
         Mode::Editors(_) => {
             let lines: Vec<Line> = app
                 .act
@@ -470,6 +471,49 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             small(buffer, area, "open with", &lines, "1-9 open   esc cancel");
         }
     }
+}
+
+fn close_mission(app: &App, buffer: &mut Buffer, area: Rect, name: &str, typed: &str) {
+    let width = text_width(area);
+    let agents: Vec<String> = app
+        .snapshot
+        .agents
+        .iter()
+        .filter(|a| a.mission.as_deref() == Some(name))
+        .map(|a| {
+            let ended = if a.alive { "" } else { " (ended)" };
+            format!("{}{ended}", App::name(a))
+        })
+        .collect();
+    let mut lines = Vec::new();
+    wrapped(
+        &mut lines,
+        &format!("Agents: {}", agents.join(", ")),
+        width,
+        fg(theme::TEXT),
+    );
+    blank(&mut lines);
+    wrapped(
+        &mut lines,
+        "It is marked closed, with today's date and this line:",
+        width,
+        fg(theme::TEXT),
+    );
+    typed_box(&mut lines, typed, width);
+    wrapped(
+        &mut lines,
+        "Nothing is deleted: branches and worktrees stay (tidy them in 5 Worktrees), \
+         and a session still running goes on, on its own.",
+        width,
+        fg(theme::DIM),
+    );
+    small(
+        buffer,
+        area,
+        &format!("close mission {name}?"),
+        &lines,
+        "↵ close   ^u clear   esc cancel",
+    );
 }
 
 /// Whether volee picked the base itself: nothing says where the work goes.
@@ -990,6 +1034,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Reason { .. } | Mode::Fix { .. } => ("INSERT", theme::YELLOW, "↵ send   esc back"),
         Mode::Work(_) => ("REVIEW", theme::GREEN, "esc back   ? help   q quit"),
         Mode::Merge { .. } | Mode::Tidy { .. } => ("CONFIRM", theme::YELLOW, "y yes   esc no"),
+        Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW, "↵ close   esc cancel"),
         Mode::Editors(_) => ("OPEN", theme::LAVENDER, "esc cancel"),
     })
 }

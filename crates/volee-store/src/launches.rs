@@ -6,6 +6,21 @@ use rusqlite::params;
 use crate::error::StoreError;
 use crate::store::Store;
 
+/// A mission the person closed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClosedMission {
+    /// Its name.
+    pub name: String,
+    /// What it was for.
+    pub objective: Option<String>,
+    /// The line left when it was closed.
+    pub summary: String,
+    /// When, in milliseconds since the Unix epoch.
+    pub closed_at: i64,
+    /// That day on this machine, as `YYYY-MM-DD`; filled when read.
+    pub closed_on: String,
+}
+
 impl Store {
     /// Remembers a launch, or replaces the one of the same id and opens it
     /// again. The first opening time is kept.
@@ -25,6 +40,53 @@ impl Store {
             params![id, at],
         )?;
         Ok(changed > 0)
+    }
+
+    /// Records that a mission was closed and takes its launches back, all or
+    /// nothing. `launches` are the ids of the records that made it.
+    pub fn close_mission(
+        &self,
+        mission: &ClosedMission,
+        launches: &[String],
+    ) -> Result<(), StoreError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        transaction.execute(
+            "INSERT INTO closed_missions (name, objective, summary, closed_at) \
+             VALUES (?1, ?2, ?3, ?4)",
+            params![
+                mission.name,
+                mission.objective,
+                mission.summary,
+                mission.closed_at
+            ],
+        )?;
+        for id in launches {
+            transaction.execute(
+                "UPDATE launch_records SET closed_at = ?2 WHERE id = ?1 AND closed_at IS NULL",
+                params![id, mission.closed_at],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// The newest `limit` closed missions, the newest first.
+    pub fn closed_missions(&self, limit: u32) -> Result<Vec<ClosedMission>, StoreError> {
+        let mut statement = self.connection.prepare(
+            "SELECT name, objective, summary, closed_at, \
+             date(closed_at / 1000, 'unixepoch', 'localtime') FROM closed_missions \
+             ORDER BY closed_at DESC, id DESC LIMIT ?1",
+        )?;
+        let rows = statement.query_map([limit], |row| {
+            Ok(ClosedMission {
+                name: row.get(0)?,
+                objective: row.get(1)?,
+                summary: row.get(2)?,
+                closed_at: row.get(3)?,
+                closed_on: row.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// The bodies of the open launches, the oldest first.
@@ -54,5 +116,37 @@ mod tests {
         assert_eq!(store.open_launches().unwrap(), ["other"]);
         store.put_launch("a", "three", 12).unwrap();
         assert_eq!(store.open_launches().unwrap(), ["other", "three"]);
+    }
+
+    #[test]
+    fn a_closed_mission_takes_its_launches_and_is_listed_newest_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("v.db")).unwrap();
+        for id in ["coordinator", "worker", "other"] {
+            store.put_launch(id, id, 1).unwrap();
+        }
+        let mission = |name: &str, closed_at| ClosedMission {
+            name: name.to_owned(),
+            objective: Some("Sell".to_owned()),
+            summary: format!("{name} is over"),
+            closed_at,
+            closed_on: String::new(),
+        };
+        store.close_mission(&mission("old", 5), &[]).unwrap();
+        store
+            .close_mission(&mission("new", 9), &["coordinator".into(), "worker".into()])
+            .unwrap();
+        assert_eq!(store.open_launches().unwrap(), ["other"]);
+        // The day depends on the machine's time zone, near the epoch too.
+        let read = |limit| {
+            let mut missions = store.closed_missions(limit).unwrap();
+            for mission in &mut missions {
+                assert!(["1969-12-31", "1970-01-01"].contains(&mission.closed_on.as_str()));
+                mission.closed_on.clear();
+            }
+            missions
+        };
+        assert_eq!(read(10), [mission("new", 9), mission("old", 5)]);
+        assert_eq!(read(1), [mission("new", 9)]);
     }
 }

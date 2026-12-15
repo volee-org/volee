@@ -134,7 +134,46 @@ fn whose(agent: &UiAgent) -> String {
 }
 
 /// The panel; returns the id of a permission whose whole text it shows.
+/// The closed missions, the newest first, when their line is selected.
+fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
+    let missions = app.closed_missions();
+    let title = format!("closed missions ({})", missions.len());
+    let inside = boxed(buffer, area, &title, Frame::Plain);
+    let room = usize::from(inside.height.saturating_sub(1));
+    for (index, mission) in missions.iter().take(room).enumerate() {
+        let y = inside.y + u16::try_from(index).unwrap_or(0);
+        let line = format!(
+            "{}  {:<20} {}",
+            mission.closed_on.as_deref().unwrap_or_default(),
+            mission.name,
+            mission.summary.as_deref().unwrap_or_default()
+        );
+        let width = inside.width.saturating_sub(2);
+        put(buffer, inside.x + 1, y, width, &line, fg(theme::TEXT));
+    }
+    if inside.height > 0 {
+        let keys = if app.closed_unfolded() {
+            "↵ fold them in the rail"
+        } else {
+            "↵ unfold them in the rail"
+        };
+        let width = inside.width.saturating_sub(2);
+        put(
+            buffer,
+            inside.x + 1,
+            inside.bottom() - 1,
+            width,
+            keys,
+            fg(theme::LAVENDER),
+        );
+    }
+}
+
 pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<String> {
+    if app.selected.as_deref() == Some(crate::app::CLOSED) {
+        closed(app, buffer, area);
+        return None;
+    }
     let Some(agent) = app.selected_agent() else {
         boxed(buffer, area, "", Frame::Plain);
         return None;
@@ -212,6 +251,9 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         let mut keys = vec!["↵ View"];
         keys.extend(there.as_deref());
         keys.extend(["o Open its card", "/ Filter"]);
+        if app.selected_mission().is_some() {
+            keys.push("x Close mission");
+        }
         keys.join("    ")
     };
     put(

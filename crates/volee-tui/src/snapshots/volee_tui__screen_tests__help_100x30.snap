@@ -16,18 +16,18 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ ON THEIR OW┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃hed      38%  ┃
 │   ○ try-ratat┃    tab esc      next zone, rail    ← →  fold its section           ┃ng       22%  ┃
 │              ┃    . / +        show what ended, filter, new agent                 ┃              ┃
-│ ▾ BACKGROUND ┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
-│   ● nightly-d┃  A PERMISSION OR A QUESTION                                        ┃              ┃
+│ ▾ BACKGROUND ┃    x            close the mission of the agent selected            ┃              ┃
+│   ● nightly-d┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
+│              ┃  A PERMISSION OR A QUESTION                                        ┃              ┃
 │              ┃    o            read the whole of it, answer it                    ┃              ┃
 │              ┃    y a n        allow once, always, deny                           ┃              ┃
-│              ┃    r t          deny with a reason, leave it to the terminal       ┃              ┃
-╰─ ? keys ─────┃  FINISHED WORK                                                     ┃en · . show ━━┛
-╭─ ▸ worker · a┃    o d r        read it, open the diff, ask for a review           ┃───── 12 min ─╮
-│ Bash  pytest ┃    f m R        ask for a fix, merge, set the risk                 ┃              │
-│       Run the┃    e E          editor: the file, the worktree                     ┃              │
-│ y allow once ┃  No key decides in the first half second.         esc closes       ┃              │
+╰─ ? keys ─────┃    r t          deny with a reason, leave it to the terminal       ┃en · . show ━━┛
+╭─ ▸ worker · a┃  FINISHED WORK                                                     ┃───── 12 min ─╮
+│ Bash  pytest ┃    o d r        read it, open the diff, ask for a review           ┃              │
+│       Run the┃    f m R        ask for a fix, merge, set the risk                 ┃              │
+│ y allow once ┃    e E          editor: the file, the worktree                     ┃              │
+│              ┃  No key decides in the first half second.         esc closes       ┃              │
 │              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              │
-│                                                                                                  │
 │ shop-api · feat/orders · worker of checkout-v2                                                   │
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

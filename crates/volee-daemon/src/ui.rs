@@ -9,7 +9,7 @@ mod hooks;
 mod lab;
 mod records;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -19,13 +19,13 @@ use tokio::sync::{mpsc, watch};
 use volee_core::message::Party;
 use volee_core::state::AgentState;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
-use volee_proto::records::{CloseParams, LaunchRecord};
+use volee_proto::records::{CloseMissionParams, CloseParams, LaunchRecord};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
-    AgentPanes, Changes, DecisionCard, PaneInfo, PaneParams, Snapshot, UI_SNAPSHOT, UiAgent,
-    UiSubscribe,
+    AgentPanes, Changes, DecisionCard, MissionCard, PaneInfo, PaneParams, Snapshot, UI_SNAPSHOT,
+    UiAgent, UiSubscribe,
 };
-use volee_store::Store;
+use volee_store::{ClosedMission, HookFilter, Store};
 
 use crate::agents_view::Agents;
 use crate::decisions::Decisions;
@@ -37,6 +37,14 @@ use crate::transcript::{self, Meta};
 /// How long after a change the snapshot is built, so that a burst of hook
 /// events is told once.
 const SETTLE: Duration = Duration::from_millis(100);
+
+/// How many closed missions an interface is told of.
+const CLOSED: u32 = 50;
+/// The longest summary kept of a closed mission.
+const SUMMARY: usize = 200;
+/// A launched session that is not listed and said nothing for this long has
+/// ended: a new one is listed well before that.
+const SILENT_MS: i64 = 60_000;
 
 /// The files beside the daemon's own that the snapshot reads, both read only.
 #[derive(Clone, Debug, Default)]
@@ -63,6 +71,8 @@ struct Sources {
     store: Option<Mutex<Store>>,
     /// Where each session's transcript is, and what it said when last read.
     transcripts: Mutex<HashMap<String, CachedMeta>>,
+    /// The launched sessions this daemon saw listed: once one is not, it ended.
+    listed: Mutex<HashSet<String>>,
 }
 
 #[derive(Clone)]
@@ -94,6 +104,7 @@ pub(crate) fn start(
         files,
         store,
         transcripts: Mutex::default(),
+        listed: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
     let (launched, seen_launches) = watch::channel(0);
@@ -203,7 +214,10 @@ async fn feed(
                 // The time of the reading moves at every poll and is not a
                 // change.
                 let same = |a: &Snapshot, b: &Snapshot| {
-                    a.agents == b.agents && a.decisions == b.decisions && a.error == b.error
+                    a.agents == b.agents
+                        && a.decisions == b.decisions
+                        && a.error == b.error
+                        && a.missions == b.missions
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
@@ -333,6 +347,63 @@ pub(crate) async fn close_record(
     .await
 }
 
+/// `records.close_mission`: the person says a mission is over. Its launches
+/// are taken back; no session, branch or worktree is touched.
+pub(crate) async fn close_mission(
+    shared: &Arc<Shared>,
+    params: CloseMissionParams,
+) -> Result<Empty, DaemonError> {
+    let unknown = format!("no open mission is called {}", params.name);
+    let found = Arc::new(Mutex::new(false));
+    let seen = Arc::clone(&found);
+    write_records(shared, move |store, now| {
+        let launches: Vec<LaunchRecord> = store
+            .open_launches()?
+            .iter()
+            .filter_map(|body| serde_json::from_str(body).ok())
+            .collect();
+        let launches: Vec<&LaunchRecord> = launches
+            .iter()
+            .filter(|record| record.mission.as_deref() == Some(&params.name))
+            .collect();
+        if launches.is_empty() {
+            return Ok(());
+        }
+        *seen.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        let objective = launches.iter().rev().find_map(|r| r.objective.clone());
+        let mission = ClosedMission {
+            summary: summary(&params.summary, objective.as_deref()),
+            name: params.name,
+            objective,
+            closed_at: now,
+            closed_on: String::new(),
+        };
+        let ids: Vec<String> = launches.iter().map(|r| r.id.clone()).collect();
+        store.close_mission(&mission, &ids)
+    })
+    .await?;
+    if *found.lock().unwrap_or_else(PoisonError::into_inner) {
+        Ok(Empty {})
+    } else {
+        Err(DaemonError::NotFound(unknown))
+    }
+}
+
+/// One line: what was written, else the first line of the objective.
+fn summary(written: &str, objective: Option<&str>) -> String {
+    let line = |text: &str| -> String {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        words.join(" ").chars().take(SUMMARY).collect()
+    };
+    let written = line(written);
+    if !written.is_empty() {
+        return written;
+    }
+    objective
+        .and_then(|o| o.lines().map(line).find(|l| !l.is_empty()))
+        .unwrap_or_else(|| "closed".to_owned())
+}
+
 async fn write_records(
     shared: &Arc<Shared>,
     write: impl FnOnce(&Store, i64) -> Result<(), volee_store::StoreError> + Send + 'static,
@@ -386,7 +457,12 @@ impl Sources {
             .iter()
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
+        let ended = self.ended(&launches, &agents);
+        agents.extend(ended);
         records::link(&launches, &mut agents);
+        records::keep(&launches, &mut agents);
+        let mut missions = records::open_missions(&launches);
+        missions.extend(self.closed_missions());
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
             if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {
@@ -399,7 +475,101 @@ impl Sources {
             error: view.error.clone(),
             agents,
             decisions,
+            missions,
         }
+    }
+
+    fn closed_missions(&self) -> Vec<MissionCard> {
+        let Some(store) = self.store() else {
+            return Vec::new();
+        };
+        store
+            .closed_missions(CLOSED)
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "cannot read the closed missions");
+                Vec::new()
+            })
+            .into_iter()
+            .map(|mission| MissionCard {
+                name: mission.name,
+                objective: mission.objective,
+                closed_on: Some(mission.closed_on),
+                summary: Some(mission.summary),
+            })
+            .collect()
+    }
+
+    /// The agents of an open mission whose session Claude Code no longer
+    /// lists, as volee knows them.
+    fn ended(&self, launches: &[LaunchRecord], agents: &[UiAgent]) -> Vec<UiAgent> {
+        let is_listed = |id: &str| agents.iter().any(|a| a.session_id == id);
+        let mut listed = self.listed.lock().unwrap_or_else(PoisonError::into_inner);
+        listed.extend(
+            launches
+                .iter()
+                .filter_map(|r| r.session_id.clone())
+                .filter(|id| is_listed(id)),
+        );
+        let now = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+        let mut ended: Vec<UiAgent> = Vec::new();
+        for record in records::lasting(launches) {
+            let Some(session) = record.session_id.as_deref() else {
+                continue;
+            };
+            if is_listed(session) || ended.iter().any(|a| a.session_id == session) {
+                continue;
+            }
+            let last = self
+                .store()
+                .and_then(|store| {
+                    store
+                        .hook_events(&HookFilter {
+                            session_id: Some(session.to_owned()),
+                            limit: Some(1),
+                        })
+                        .ok()
+                })
+                .and_then(|mut events| events.pop());
+            let over = listed.contains(session)
+                || last.as_ref().is_some_and(|event| {
+                    event.event == "SessionEnd" || now - event.received_at > SILENT_MS
+                });
+            if !over {
+                continue;
+            }
+            let cwd = last
+                .as_ref()
+                .and_then(|event| event.cwd.as_ref())
+                .map_or_else(|| record.cwd.clone(), PathBuf::from);
+            let seen = self
+                .store()
+                .map(|store| hooks::read(&store, session))
+                .unwrap_or_default();
+            let meta = self.meta(session, &cwd);
+            let at = last.as_ref().map(|event| event.received_at);
+            let mut subagents = seen.subagents;
+            for subagent in &mut subagents {
+                subagent.ended_at.get_or_insert(subagent.started_at);
+            }
+            ended.push(UiAgent {
+                session_id: session.to_owned(),
+                name: Some(record.name.clone()),
+                state: Some(AgentState::Stopped),
+                since: at,
+                repo: record
+                    .cwd
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned()),
+                cwd,
+                model: meta.as_ref().map(|m| m.model.clone()),
+                context_percent: meta.map(|m| m.context_percent),
+                subagents,
+                ..UiAgent::default()
+            });
+        }
+        ended
     }
 
     fn agent(&self, card: &AgentCard) -> UiAgent {

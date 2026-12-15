@@ -2,8 +2,58 @@
 //! registry of rex-cockpit (`lab`), which only speaks for what volee did not
 //! launch.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use volee_proto::records::LaunchRecord;
-use volee_proto::ui::{Place, UiAgent};
+use volee_proto::ui::{MissionCard, Place, UiAgent};
+
+/// The open records that must still be shown once their session ended: those
+/// of a mission, and those of who asked for one.
+pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchRecord> {
+    let asked: BTreeSet<&str> = records
+        .iter()
+        .filter(|r| r.mission.is_some())
+        .filter_map(|r| r.parent.as_deref())
+        .collect();
+    records.iter().filter(move |record| {
+        record.mission.is_some()
+            || record
+                .session_id
+                .as_deref()
+                .is_some_and(|id| asked.contains(id))
+    })
+}
+
+/// Marks the agents that stay listed after their session ended.
+pub(super) fn keep(records: &[LaunchRecord], agents: &mut [UiAgent]) {
+    let kept: BTreeSet<String> = lasting(records)
+        .filter_map(|record| Some(agent_of(record, agents)?.session_id.clone()))
+        .collect();
+    for agent in agents {
+        agent.kept = kept.contains(&agent.session_id);
+    }
+}
+
+/// The missions the open records make, by name.
+pub(super) fn open_missions(records: &[LaunchRecord]) -> Vec<MissionCard> {
+    let mut missions: BTreeMap<&str, Option<String>> = BTreeMap::new();
+    for record in records {
+        if let Some(name) = &record.mission {
+            let objective = missions.entry(name).or_default();
+            if record.objective.is_some() {
+                objective.clone_from(&record.objective);
+            }
+        }
+    }
+    missions
+        .into_iter()
+        .map(|(name, objective)| MissionCard {
+            name: name.to_owned(),
+            objective,
+            ..MissionCard::default()
+        })
+        .collect()
+}
 
 /// The listed agent of a record: by session id when volee knows it, else the
 /// one of that name in or under the launch directory.
@@ -120,6 +170,36 @@ mod tests {
             ]
         );
         assert_eq!(agents[1].objective.as_deref(), Some("Refunds"));
+    }
+
+    #[test]
+    fn a_mission_keeps_its_agents_and_who_asked_for_it() {
+        let mut mission = record(Place::Mission, "refunds", Some("m"));
+        mission.mission = Some("refunds".into());
+        mission.objective = Some("Refunds".into());
+        mission.parent = Some("l".into());
+        let mut worker = record(Place::Worker, "cart", Some("w"));
+        worker.mission = Some("refunds".into());
+        let records = [
+            record(Place::Lead, "boss", Some("l")),
+            record(Place::Lead, "idle-boss", Some("i")),
+            mission,
+            worker,
+            record(Place::Worker, "solo", Some("s")),
+        ];
+        let kept: Vec<_> = lasting(&records).map(|r| r.name.as_str()).collect();
+        assert_eq!(kept, ["boss", "refunds", "cart"]);
+        let mut agents = vec![agent("l", "boss", "/work"), agent("s", "solo", "/work")];
+        keep(&records, &mut agents);
+        assert!(agents[0].kept && !agents[1].kept);
+        assert_eq!(
+            open_missions(&records),
+            [MissionCard {
+                name: "refunds".into(),
+                objective: Some("Refunds".into()),
+                ..MissionCard::default()
+            }]
+        );
     }
 
     #[test]
