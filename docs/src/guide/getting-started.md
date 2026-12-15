@@ -30,9 +30,12 @@ volee doctor
 `.claude/settings.local.json` (the file Claude Code keeps out of version
 control) and checks that the daemon answers. It prints what it wrote, never
 touches another file, and keeps every other setting and every hook that is not
-volee's. To cover every project of your user in one go, run
+volee's. It writes a project's file only inside a git repository: from
+elsewhere, or from a folder inside one, it writes nothing and tells you the
+`--project` to give. To cover every project of your user in one go, run
 `volee doctor --user`, which writes `~/.claude/settings.json` instead.
-`volee doctor --remove` takes the entries out again.
+`volee doctor --remove` takes the entries out again, and deletes the file if
+`doctor` had created it and nothing else is in it.
 
 Hooks are read when a session starts: sessions that were already open keep
 working without volee until they restart.

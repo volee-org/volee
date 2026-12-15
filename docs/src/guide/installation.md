@@ -104,8 +104,8 @@ volee ui
    Claude Code keeps out of version control, and says whether the daemon
    answers. It never touches `~/.claude/settings.json` (only
    `volee doctor --user` does, on purpose) and keeps every other setting and
-   hook of the file. Run it again in each repository you want volee to watch,
-   or give the directory: `volee doctor --project ~/code/my-repo`. It is safe
+   hook of the file. Run it again at the root of each repository you want volee
+   to watch (elsewhere it writes nothing), or give the directory: `volee doctor --project ~/code/my-repo`. It is safe
    to repeat.
 2. `volee daemon start` starts the daemon in the background. It listens on
    127.0.0.1 only (port 47835 by default). Hook and interface calls carry the

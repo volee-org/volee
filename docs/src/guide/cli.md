@@ -22,7 +22,7 @@ not done for you.
 ## Connecting Claude Code
 
 ```sh
-volee doctor                  # hooks into <current dir>/.claude/settings.local.json
+volee doctor                  # hooks into ./.claude/settings.local.json, at a repository's root
 volee doctor --project DIR    # ... into another project
 volee doctor --user           # ... into ~/.claude/settings.json: every session of this user
 volee doctor --remove         # take volee's entries out again
@@ -30,7 +30,17 @@ volee doctor --remove         # take volee's entries out again
 
 `volee doctor` merges `http` hook entries for sixteen events into **one**
 settings file, keeps everything else in it, replaces its own entries on a rerun
-and never overwrites a file that is not valid JSON. It writes the long timeout
+and never overwrites a file that is not valid JSON.
+
+A project's file is written only inside a git repository. Without `--project`,
+the current directory must be the repository's root: anywhere else `doctor`
+prints its checks, writes nothing and says which `--project` to give.
+`--remove` takes any directory. It deletes a file that is left empty when
+`doctor` created it (it keeps the list in the state directory), along with the
+`.claude` folder it made if that is empty too; an empty file it did not create
+stays, and it says so.
+
+It writes the long timeout
 of the `PermissionRequest` hook and a second `PreToolUse` entry for
 `AskUserQuestion` from your settings, so run it again after changing
 `hooks.permission_timeout` or `held_question_timeout`. It then checks that the

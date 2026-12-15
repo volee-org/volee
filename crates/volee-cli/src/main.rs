@@ -73,8 +73,8 @@ enum Command {
     /// Write the hook settings that make Claude Code post its events to the
     /// daemon, and check that the daemon answers.
     Doctor {
-        /// The project to write `.claude/settings.local.json` in; the
-        /// current directory when absent.
+        /// The git repository to write `.claude/settings.local.json` in;
+        /// when absent, the current directory if it is a repository's root.
         #[arg(long, value_name = "DIR", conflicts_with = "user")]
         project: Option<std::path::PathBuf>,
         /// Write `~/.claude/settings.json` instead: every Claude Code session

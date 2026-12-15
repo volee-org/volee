@@ -7,6 +7,11 @@
 //! Everything else in the file is left as it is, and so is any hook that is
 //! not volee's; running the command again replaces volee's entries, so it is
 //! safe to repeat, and `--remove` takes them out.
+//!
+//! A project's file is written only inside a git repository, and without
+//! `--project` only from the repository's own root: anywhere else the person
+//! says which project. The files volee creates are written down in its state
+//! directory, so that `--remove` can delete one that holds nothing else.
 
 use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
@@ -77,7 +82,7 @@ const QUESTION_MARGIN: u64 = 15 + volee_proto::act::QUESTION_EXTENSION_SECS;
 #[derive(Debug)]
 pub(crate) struct Options {
     /// The project whose `.claude/settings.local.json` is written; the
-    /// current directory when absent.
+    /// current directory, when it is a repository's root, if absent.
     pub(crate) project: Option<PathBuf>,
     /// Write `~/.claude/settings.json` instead.
     pub(crate) user: bool,
@@ -88,17 +93,19 @@ pub(crate) struct Options {
 pub(crate) fn run(options: &Options) -> Result<()> {
     let paths = paths()?;
     let (port, mut holds) = settings(&paths);
-    let target = settings_file(options)?;
+    let cwd = std::env::current_dir().context("cannot read the current directory")?;
+    let target = settings_file(options, &cwd);
+    let created = paths.state_dir.join(CREATED_FILE);
     if options.remove {
-        return remove(&target);
+        return remove(&target?, &created);
     }
+    // The checks are worth reading even when there is nowhere to write.
     report_environment(&paths);
     // How long a question is held is a rule (`held_question_timeout`): the
     // project's own, then the personal one. A user-wide file has no project.
-    let project = if options.user {
-        None
-    } else {
-        target.parent().and_then(Path::parent)
+    let project = match &target {
+        Ok(target) if !options.user => target.parent().and_then(Path::parent),
+        _ => None,
     };
     let rules = volee_rules::Rules::load(project, Some(&paths.config_dir));
     holds.question_delay = rules.settings().held_question_timeout().as_secs();
@@ -106,9 +113,16 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     if let Some(legacy) = volee_config::legacy_file(&paths.config_dir) {
         println!("warning: {}", volee_config::legacy_warning(&legacy));
     }
+    let target = match target {
+        Ok(target) => target,
+        Err(why) => {
+            report_daemon(port);
+            return Err(why);
+        }
+    };
     let token = hook_token::read_or_create(&paths.hook_token_file())
         .with_context(|| format!("cannot create {}", paths.hook_token_file().display()))?;
-    write(&target, port, holds, &token, options.user)?;
+    write(&target, port, holds, &token, options.user, &created)?;
     report_daemon(port);
     Ok(())
 }
@@ -269,25 +283,100 @@ pub(crate) fn launch_settings(paths: &Paths) -> Result<PathBuf> {
     Ok(target)
 }
 
-fn settings_file(options: &Options) -> Result<PathBuf> {
+/// The settings file the person means. A project's file holds the token: it
+/// is never written outside a git repository, and a project that is not the
+/// directory the person stands at the root of is named, not guessed. Removing
+/// takes any directory, so that nothing written can be left behind.
+fn settings_file(options: &Options, cwd: &Path) -> Result<PathBuf> {
     if options.user {
         let home = std::env::var_os("HOME").context("HOME is not set")?;
         return Ok(PathBuf::from(home).join(".claude/settings.json"));
     }
-    let project = match &options.project {
-        Some(project) => project.clone(),
-        None => std::env::current_dir().context("cannot read the current directory")?,
-    };
+    let asked = options.project.as_deref();
+    let project = asked.map_or_else(|| cwd.to_path_buf(), |project| cwd.join(project));
     if !project.is_dir() {
         bail!("{} is not a directory", project.display());
     }
-    Ok(project.join(".claude/settings.local.json"))
+    let project =
+        fs::canonicalize(&project).with_context(|| format!("cannot read {}", project.display()))?;
+    let file = project.join(".claude/settings.local.json");
+    if options.remove {
+        return Ok(file);
+    }
+    let name = super::name();
+    let Some(root) = repository_root(&project) else {
+        bail!(
+            "no hooks written: {} is not in a git repository. Say which project: `{name} doctor \
+             --project <repository>` (or `--user` for every session)",
+            project.display()
+        );
+    };
+    if asked.is_none() && root != project {
+        bail!(
+            "no hooks written: {} is inside the repository {root}. To write {root}/.claude/\
+             settings.local.json, run `{name} doctor --project {root}`",
+            project.display(),
+            root = root.display()
+        );
+    }
+    Ok(file)
 }
 
-fn write(target: &Path, port: u16, holds: Holds, token: &str, user: bool) -> Result<()> {
+/// The root of the git work tree `directory` is in.
+fn repository_root(directory: &Path) -> Option<PathBuf> {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(directory)
+        .args(["rev-parse", "--show-toplevel"])
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let root = String::from_utf8(output.stdout).ok()?;
+    fs::canonicalize(root.trim_end_matches('\n')).ok()
+}
+
+/// The list, in the state directory, of the settings files volee created:
+/// path, and whether it created the `.claude` directory too.
+const CREATED_FILE: &str = "doctor-created.json";
+
+fn read_created(list: &Path) -> Map<String, Value> {
+    fs::read_to_string(list)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn write_created(list: &Path, created: Map<String, Value>) -> Result<()> {
+    save(list, &Value::Object(created))
+}
+
+fn write(
+    target: &Path,
+    port: u16,
+    holds: Holds,
+    token: &str,
+    user: bool,
+    list: &Path,
+) -> Result<()> {
+    let existed = target.exists();
+    let made_directory = target.parent().is_some_and(|parent| !parent.exists());
     let existing = read_settings(target)?;
+    let ours = without_hooks(existing.clone())?.1 > 0;
     let merged = with_hooks(existing, port, holds, token)?;
     save(target, &merged)?;
+    let key = target.display().to_string();
+    let mut created = read_created(list);
+    if !existed {
+        created.insert(key, Value::Bool(made_directory));
+        write_created(list, created)?;
+    } else if !ours && created.remove(&key).is_some() {
+        // A file without volee's hooks is not the one volee created there.
+        write_created(list, created)?;
+    }
     println!("Wrote volee's hooks to {}", target.display());
     println!("  events   {}", EVENTS.join(", "));
     println!("  url      http://127.0.0.1:{port}/hooks/<event>");
@@ -313,7 +402,7 @@ fn write(target: &Path, port: u16, holds: Holds, token: &str, user: bool) -> Res
     Ok(())
 }
 
-fn remove(target: &Path) -> Result<()> {
+fn remove(target: &Path, list: &Path) -> Result<()> {
     if !target.exists() {
         println!("{} does not exist: nothing to remove.", target.display());
         return Ok(());
@@ -324,11 +413,37 @@ fn remove(target: &Path) -> Result<()> {
         println!("No volee hook in {}: nothing to remove.", target.display());
         return Ok(());
     }
-    save(target, &cleaned)?;
-    println!(
-        "Removed {removed} volee hook entries from {}",
-        target.display()
-    );
+    let empty = cleaned.as_object().is_some_and(Map::is_empty);
+    let mut created = read_created(list);
+    let made = created.remove(&target.display().to_string());
+    if let (true, Some(made_directory)) = (empty, &made) {
+        fs::remove_file(target).with_context(|| format!("cannot remove {}", target.display()))?;
+        println!(
+            "Removed {removed} volee hook entries, and {}: volee had created it and nothing \
+             else was in it.",
+            target.display()
+        );
+        if made_directory.as_bool() == Some(true)
+            && let Some(parent) = target.parent()
+            && fs::remove_dir(parent).is_ok()
+        {
+            println!("Removed {} too, which was empty.", parent.display());
+        }
+    } else {
+        save(target, &cleaned)?;
+        println!(
+            "Removed {removed} volee hook entries from {}",
+            target.display()
+        );
+        if empty {
+            println!(
+                "It now holds an empty object. volee cannot tell who created it, so it stays."
+            );
+        }
+    }
+    if made.is_some() {
+        write_created(list, created)?;
+    }
     Ok(())
 }
 
@@ -742,30 +857,104 @@ mod tests {
         let file = dir.path().join(".claude/settings.local.json");
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(&file, "{ not json").unwrap();
-        let error = write(&file, 4000, Holds::default(), TOKEN, false).unwrap_err();
+        let list = dir.path().join(CREATED_FILE);
+        let error = write(&file, 4000, Holds::default(), TOKEN, false, &list).unwrap_err();
         assert!(error.to_string().contains("not valid JSON"), "{error:#}");
         assert_eq!(fs::read_to_string(&file).unwrap(), "{ not json");
         fs::write(&file, "[1]").unwrap();
-        assert!(write(&file, 4000, Holds::default(), TOKEN, false).is_err());
+        assert!(write(&file, 4000, Holds::default(), TOKEN, false, &list).is_err());
     }
 
     #[test]
-    fn the_file_is_written_private_and_removing_restores_it() {
+    fn the_file_is_written_private_and_one_volee_created_goes_with_its_hooks() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join(".claude/settings.local.json");
-        write(&file, 4000, Holds::default(), TOKEN, false).unwrap();
+        let list = dir.path().join("state").join(CREATED_FILE);
+        write(&file, 4000, Holds::default(), TOKEN, false, &list).unwrap();
         assert_eq!(
             fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600
         );
-        let written: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
-        assert_eq!(urls(&written, "Stop").len(), 1);
-        remove(&file).unwrap();
-        let after: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
-        assert_eq!(after, json!({}));
         assert!(
             !file.with_extension("json.volee-tmp").exists(),
             "no temporary file is left"
+        );
+        let written: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(urls(&written, "Stop").len(), 1);
+        // Run twice, as a person does after changing the port.
+        write(&file, 4001, Holds::default(), TOKEN, false, &list).unwrap();
+        remove(&file, &list).unwrap();
+        assert!(!file.parent().unwrap().exists(), "the file and its folder");
+        assert!(read_created(&list).is_empty());
+    }
+
+    #[test]
+    fn a_file_volee_did_not_create_stays_even_when_it_is_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(".claude/settings.local.json");
+        let list = dir.path().join(CREATED_FILE);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, "{}").unwrap();
+        write(&file, 4000, Holds::default(), TOKEN, false, &list).unwrap();
+        remove(&file, &list).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "{}\n");
+    }
+
+    #[test]
+    fn what_the_person_added_to_a_created_file_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(".claude/settings.local.json");
+        let list = dir.path().join(CREATED_FILE);
+        write(&file, 4000, Holds::default(), TOKEN, false, &list).unwrap();
+        let mut added: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        added["model"] = json!("haiku");
+        fs::write(&file, added.to_string()).unwrap();
+        remove(&file, &list).unwrap();
+        let after: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(after, json!({ "model": "haiku" }));
+    }
+
+    #[test]
+    fn hooks_go_into_a_repository_the_person_named_or_stands_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = fs::canonicalize(dir.path()).unwrap();
+        let repository = outside.join("shop");
+        let inside = repository.join("src");
+        fs::create_dir_all(&inside).unwrap();
+        let init = std::process::Command::new("git")
+            .args(["init", "--quiet"])
+            .arg(&repository)
+            .status()
+            .unwrap();
+        assert!(init.success());
+        let ask = |project: Option<&Path>, cwd: &Path, remove| {
+            let options = Options {
+                project: project.map(Path::to_path_buf),
+                user: false,
+                remove,
+            };
+            settings_file(&options, cwd)
+        };
+        let file = repository.join(".claude/settings.local.json");
+        assert_eq!(ask(None, &repository, false).unwrap(), file);
+        assert_eq!(ask(Some(Path::new("shop")), &outside, false).unwrap(), file);
+
+        let refused = ask(None, &outside, false).unwrap_err().to_string();
+        assert!(refused.contains("not in a git repository"), "{refused}");
+        assert!(refused.contains("--project"), "{refused}");
+        let refused = ask(Some(&outside), &repository, false).unwrap_err();
+        assert!(refused.to_string().contains("not in a git repository"));
+
+        let refused = ask(None, &inside, false).unwrap_err().to_string();
+        assert!(
+            refused.contains(&format!("--project {}", repository.display())),
+            "{refused}"
+        );
+        assert!(ask(Some(&inside), &outside, false).is_ok(), "named");
+
+        assert!(
+            ask(None, &outside, true).is_ok(),
+            "removing is never refused"
         );
     }
 
