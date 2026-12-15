@@ -187,6 +187,28 @@ fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
+/// What to do about hooks that do not reach volee is advice: all of it is
+/// read, so it wraps in `width` columns instead of being cut at the edge.
+fn wrap_advice(
+    lines: Vec<(String, ratatui::style::Color)>,
+    width: u16,
+) -> Vec<(String, ratatui::style::Color)> {
+    let advice = ratatui::style::Color::from(theme::YELLOW);
+    lines
+        .into_iter()
+        .flat_map(|(line, line_color)| {
+            if line_color == advice {
+                super::windows::wrap(&line, usize::from(width))
+                    .into_iter()
+                    .map(|part| (part, line_color))
+                    .collect()
+            } else {
+                vec![(line, line_color)]
+            }
+        })
+        .collect()
+}
+
 pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<String> {
     if app.selected.as_deref() == Some(crate::app::CLOSED) {
         closed(app, buffer, area);
@@ -234,22 +256,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     for (line, _) in &mut lines {
         *line = act::draw::honest(line);
     }
-    // What to do about hooks that do not reach volee is advice: all of it is
-    // read, so it wraps instead of being cut at the edge.
-    let lines: Vec<_> = lines
-        .into_iter()
-        .flat_map(|(line, line_color)| {
-            if line_color == ratatui::style::Color::from(theme::YELLOW) {
-                super::windows::wrap(&line, usize::from(width))
-                    .into_iter()
-                    .map(|part| (part, line_color))
-                    .collect()
-            } else {
-                vec![(line, line_color)]
-            }
-        })
-        .collect();
-    let mut lines = lines;
+    let mut lines = wrap_advice(lines, width);
     // The last two lines say whose it is and what to press.
     let room = usize::from(inside.height.saturating_sub(2));
     // Cut lines count as not read.
