@@ -40,6 +40,7 @@ volee-tui.workspace = true
 volee-store.workspace = true
 
 [dev-dependencies]
+rusqlite.workspace = true
 tempfile.workspace = true
 ulid.workspace = true
 

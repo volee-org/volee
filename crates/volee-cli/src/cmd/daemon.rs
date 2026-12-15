@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use volee_core::harness::HarnessKind;
 use volee_core::time::Elapsed;
 use volee_daemon::{Clock, Config, Daemon, EvidenceSources, SystemClock};
@@ -147,6 +147,21 @@ pub(crate) async fn stop() -> Result<()> {
         println!("The volee daemon is not running.");
         return Ok(());
     };
+    // The daemon of volee 0.18 speaks protocol 1 and takes the same request
+    // to stop: ask what listens first. Protocol 0 asks without comparing.
+    let status = client
+        .call::<Status>(StatusParams { protocol: 0 })
+        .await
+        .context("the daemon did not say what it is, so it was not stopped")?;
+    if status.protocol < 2 {
+        bail!(
+            "a volee {} daemon listens on {} (pid {}): it was not stopped. Unset VOLEE_SOCKET so \
+             that volee uses its own socket, or stop that daemon with the volee that started it",
+            status.version,
+            paths.socket.display(),
+            status.pid
+        );
+    }
     client.call::<Shutdown>(Empty {}).await?;
     println!("Stopped the volee daemon.");
     Ok(())

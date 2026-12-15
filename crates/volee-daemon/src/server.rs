@@ -121,6 +121,9 @@ impl Daemon {
     /// database, then listens on the socket with user-only permissions.
     pub async fn run(config: Config) -> Result<(), DaemonError> {
         let paths = config.paths.clone();
+        // Before anything is written, locked or removed: the directory may be
+        // the one of a volee whose database this one does not touch.
+        volee_store::refuse_earlier(&paths.database())?;
         create_private_dir(&paths.state_dir)?;
         let _lock = acquire_lock(&paths.lock_file())?;
         let listener = bind(&paths.socket).await?;
@@ -465,10 +468,9 @@ fn acquire_lock(path: &Path) -> Result<File, DaemonError> {
 /// 0600. The umask is not narrowed around `bind`: it is process-wide, so
 /// changing it would race with every other thread that creates files, and
 /// setting it needs `unsafe`, which the workspace forbids. The directory
-/// closes that gap instead: the default places are private (the state
-/// directory, made 0700 before `bind`, or `$XDG_RUNTIME_DIR`, 0700 by
-/// specification), so no other user can reach the socket before its mode
-/// is restricted. A directory that lets others in gets a warning.
+/// closes that gap instead: the default place is private (the state
+/// directory, made 0700 before `bind`), so no other user can reach the
+/// socket before its mode is restricted. A directory that lets others in gets a warning.
 async fn bind(path: &Path) -> Result<UnixListener, DaemonError> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_socket() => {

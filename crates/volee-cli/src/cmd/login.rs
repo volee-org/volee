@@ -84,7 +84,7 @@ fn login_item() -> Result<LoginItem> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .context("HOME is not set")?;
-    let paths = volee_proto::paths::Paths::from_env()?;
+    let paths = crate::connect::paths()?;
     // The daemon starts agents, which need the PATH of the person's shell
     // (claude, git, gh), not the bare one of launchd or systemd.
     let path = std::env::var("PATH").unwrap_or_default();

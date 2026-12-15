@@ -30,7 +30,7 @@ const MIGRATIONS: &[&str] = &[
         value TEXT NOT NULL
     );
     ",
-    // 2: the hook events Claude Code posts to the daemon (v2).
+    // 2: the hook events Claude Code posts to the daemon.
     "
     CREATE TABLE hook_events (
         seq         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,6 +171,19 @@ pub(crate) fn latest() -> u32 {
     u32::try_from(MIGRATIONS.len()).unwrap_or(u32::MAX)
 }
 
+/// A database at version 1 is the event log of volee 0.18 and earlier (this
+/// volee applies all its scripts in one open, so it never leaves one there).
+/// Those refuse a database that a newer volee changed, so it is not touched.
+pub(crate) fn refuse(connection: &Connection, version: u32) -> Result<(), StoreError> {
+    if version == 1 {
+        let events = connection
+            .query_row("SELECT count(*) FROM events", [], |row| row.get(0))
+            .unwrap_or(0);
+        return Err(StoreError::LegacyDatabase { events });
+    }
+    Ok(())
+}
+
 /// Brings the database to [`latest`]. Safe to call on every open.
 pub(crate) fn run(connection: &mut Connection) -> Result<(), StoreError> {
     let current: u32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
@@ -180,15 +193,7 @@ pub(crate) fn run(connection: &mut Connection) -> Result<(), StoreError> {
             supported: latest(),
         });
     }
-    // A database at version 1 is the event log of volee 0.x (v2 applies all its
-    // scripts in one open, so it never leaves one there). 0.x refuses a
-    // database that a newer volee changed, so v2 does not touch it.
-    if current == 1 {
-        let events = connection
-            .query_row("SELECT count(*) FROM events", [], |row| row.get(0))
-            .unwrap_or(0);
-        return Err(StoreError::LegacyDatabase { events });
-    }
+    refuse(connection, current)?;
     for (index, script) in MIGRATIONS.iter().enumerate().skip(current as usize) {
         let version = u32::try_from(index + 1).unwrap_or(u32::MAX);
         let transaction = connection.transaction()?;
@@ -241,9 +246,9 @@ mod tests {
     }
 
     #[test]
-    fn a_0x_database_is_refused_and_left_exactly_as_it_was() {
+    fn a_0_18_database_is_refused_and_left_exactly_as_it_was() {
         let mut connection = Connection::open_in_memory().unwrap();
-        // What volee 0.x leaves: its event log at schema version 1.
+        // What volee 0.18 leaves: its event log at schema version 1.
         connection.execute_batch(MIGRATIONS[0]).unwrap();
         connection.pragma_update(None, "user_version", 1).unwrap();
         connection
@@ -257,7 +262,7 @@ mod tests {
             matches!(error, StoreError::LegacyDatabase { events: 1 }),
             "{error:?}"
         );
-        assert!(error.to_string().contains("volee 0.x"));
+        assert!(error.to_string().contains("volee 0.18"));
         assert_eq!(version(&connection), 1, "the version is untouched");
         let tables: i64 = connection
             .query_row(

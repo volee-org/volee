@@ -22,4 +22,4 @@ pub use hooks::{HookEvent, HookFilter, NewHookEvent};
 pub use launches::ClosedMission;
 pub use questions::{Asker, Question};
 pub use reviews::{NewFinding, NewReview, StoredReview, status as review_status};
-pub use store::Store;
+pub use store::{Store, refuse_earlier};

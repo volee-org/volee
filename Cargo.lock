@@ -2208,6 +2208,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "rmcp",
+ "rusqlite",
  "serde_json",
  "tempfile",
  "tokio",

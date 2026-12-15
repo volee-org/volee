@@ -4,7 +4,7 @@ use std::fs::{self, OpenOptions};
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 
 use crate::error::StoreError;
 use crate::migrations;
@@ -25,6 +25,7 @@ impl Store {
     /// On Unix the file is created readable and writable by its owner only:
     /// it holds commands and paths that belong to the user.
     pub fn open(path: &Path) -> Result<Self, StoreError> {
+        refuse_earlier(path)?;
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             fs::create_dir_all(parent)
                 .map_err(|source| StoreError::io_at("create directory", parent, source))?;
@@ -51,6 +52,21 @@ impl Store {
         connection.pragma_update(None, "foreign_keys", true)?;
         migrations::run(&mut connection)?;
         Ok(Self { connection })
+    }
+}
+
+/// Refuses the database of volee 0.18 and earlier (schema version 1) before
+/// anything is written to it, not even its permissions or its journal mode.
+/// A missing file, or one SQLite cannot read, passes: opening it says why.
+pub fn refuse_earlier(path: &Path) -> Result<(), StoreError> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let Ok(connection) = Connection::open_with_flags(path, flags) else {
+        return Ok(());
+    };
+    connection.busy_timeout(BUSY_TIMEOUT)?;
+    match connection.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0)) {
+        Ok(version) => migrations::refuse(&connection, version),
+        Err(_) => Ok(()),
     }
 }
 
@@ -83,6 +99,47 @@ fn create_private_file(path: &Path) -> Result<(), StoreError> {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    /// What volee 0.18 leaves: its event log, in WAL mode, at schema version 1.
+    fn earlier_database(path: &Path) -> Connection {
+        let connection = Connection::open(path).unwrap();
+        connection
+            .execute_batch(
+                "PRAGMA journal_mode = WAL;
+                 CREATE TABLE events (seq INTEGER PRIMARY KEY, at INTEGER, kind TEXT,
+                                      agent TEXT, payload TEXT);
+                 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+                 INSERT INTO events (at, kind, payload) VALUES (1, 'x', '{}');
+                 PRAGMA user_version = 1;",
+            )
+            .unwrap();
+        connection
+    }
+
+    #[test]
+    fn the_database_of_0_18_is_refused_and_not_one_byte_of_it_changes() {
+        for running in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("volee.db");
+            // A daemon still running keeps its connection, and its changes
+            // may still be in the write-ahead log only.
+            let daemon = running.then(|| earlier_database(&path));
+            if !running {
+                drop(earlier_database(&path));
+            }
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+            let before = fs::read(&path).unwrap();
+            let error = Store::open(&path).unwrap_err();
+            assert!(
+                matches!(error, StoreError::LegacyDatabase { events: 1 }),
+                "{error:?}"
+            );
+            assert_eq!(fs::read(&path).unwrap(), before, "running: {running}");
+            let mode = fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o640);
+            drop(daemon);
+        }
+    }
 
     #[test]
     fn the_database_is_private_in_wal_mode_and_keeps_its_data() {

@@ -32,15 +32,15 @@ pub enum StoreError {
         /// The newest version this build understands.
         supported: u32,
     },
-    /// The database is one of volee 0.x (schema version 1): v2 never
-    /// migrates it, because 0.x refuses a database that a newer volee changed.
+    /// The database is one of volee 0.18 or earlier (schema version 1): it is
+    /// never migrated, because that volee refuses a database a newer one
+    /// changed.
     #[error(
-        "this database belongs to volee 0.x ({events} events) and v2 does not migrate it: doing so \
-         would stop 0.x from opening it. Give v2 its own directories (VOLEE_STATE_DIR, \
-         VOLEE_CONFIG_DIR and VOLEE_DATA_DIR, see the day-of-use guide) or move this file away"
+        "this database belongs to volee 0.18 or earlier ({events} events): it is left as it is. \
+         Unset VOLEE_STATE_DIR so that volee uses its own directory, or point it at another one"
     )]
     LegacyDatabase {
-        /// How many events the 0.x log holds.
+        /// How many events its log holds.
         events: i64,
     },
 }

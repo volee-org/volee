@@ -26,9 +26,15 @@ pub(crate) async fn snapshot() -> Result<Snapshot> {
 /// How long to wait for a freshly started daemon to accept connections.
 const STARTUP: Duration = Duration::from_secs(5);
 
-/// The paths of this user's volee installation.
+/// The paths of this user's volee installation. An error when they lead to
+/// the database of volee 0.18, so that no command writes beside it, starts a
+/// daemon on it or speaks to its daemon.
 pub(crate) fn paths() -> Result<Paths> {
-    Paths::from_env().context("cannot locate volee's directories")
+    let paths = Paths::from_env().context("cannot locate volee's directories")?;
+    let database = paths.database();
+    volee_store::refuse_earlier(&database)
+        .with_context(|| format!("cannot use {}", database.display()))?;
+    Ok(paths)
 }
 
 /// Connects to the daemon, starting it in the background when it is not
