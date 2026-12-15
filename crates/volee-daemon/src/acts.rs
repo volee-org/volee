@@ -731,6 +731,18 @@ fn inside_dir(path: &Path, dir: &Path) -> bool {
         || matches!((path.canonicalize(), dir.canonicalize()), (Ok(a), Ok(b)) if a.starts_with(&b))
 }
 
+/// Whether `tip` is already part of `base`: an empty branch, a fast-forward
+/// merge or a merged branch all leave the tip in the history of the base, so
+/// nothing would be lost (ADR 0006).
+fn part_of_base(repo: &Path, base: &str, tip: &str) -> bool {
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["merge-base", "--is-ancestor", tip, base])
+        .output()
+        .is_ok_and(|out| out.status.success())
+}
+
 /// Whether a merge commit of `base` took `tip` in.
 fn merged_by_commit(repo: &Path, base: &str, tip: &str) -> bool {
     std::process::Command::new("git")
@@ -874,7 +886,7 @@ fn delivery_proof(
     } else if let Some(pr) = pull_request.filter(|pr| pr.state == PrState::Merged) {
         Some(format!("pull request #{} is merged", pr.number))
     } else {
-        base.filter(|base| merged_by_commit(root, base, tip))
+        base.filter(|base| part_of_base(root, base, tip) || merged_by_commit(root, base, tip))
             .map(|base| format!("merged into {base}"))
     }
 }
@@ -957,4 +969,76 @@ fn now() -> i64 {
         .map_or(0, |elapsed| {
             i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
         })
+}
+
+#[cfg(test)]
+mod delivery_tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()
+            .expect("git runs");
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    fn repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("tempdir");
+        git(dir.path(), &["init", "-q", "-b", "main"]);
+        git(dir.path(), &["commit", "-q", "--allow-empty", "-m", "root"]);
+        dir
+    }
+
+    fn facts() -> Facts {
+        Facts {
+            repos: BTreeMap::default(),
+            live: Vec::default(),
+            merged: BTreeSet::default(),
+        }
+    }
+
+    #[test]
+    fn an_empty_branch_is_part_of_its_base() {
+        let dir = repo();
+        git(dir.path(), &["branch", "work"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        assert_eq!(proof.as_deref(), Some("merged into main"));
+    }
+
+    #[test]
+    fn a_fast_forward_merge_counts() {
+        let dir = repo();
+        git(dir.path(), &["switch", "-q", "-c", "work"]);
+        git(dir.path(), &["commit", "-q", "--allow-empty", "-m", "work"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        git(dir.path(), &["switch", "-q", "main"]);
+        git(dir.path(), &["merge", "-q", "--ff-only", "work"]);
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        assert!(proof.is_some());
+    }
+
+    #[test]
+    fn a_branch_with_its_own_commit_is_not_delivered() {
+        let dir = repo();
+        git(dir.path(), &["switch", "-q", "-c", "work"]);
+        git(dir.path(), &["commit", "-q", "--allow-empty", "-m", "work"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        git(dir.path(), &["switch", "-q", "main"]);
+        assert!(delivery_proof(dir.path(), Some("main"), &tip, &facts(), None).is_none());
+        // A guessed base proves nothing.
+        assert!(delivery_proof(dir.path(), None, &tip, &facts(), None).is_none());
+    }
 }
