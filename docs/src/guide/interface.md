@@ -27,7 +27,9 @@ In tmux, `shift+enter` reaches the agent only with `set -g extended-keys on`.
 `+` starts a **worker** (one task in one repository, in a worktree of its
 own), a **mission** (an objective over several repositories, led by a
 coordinator that launches workers) or a **lead**. The dialog shows the command
-before `↵` runs it. It opens in a new tab of the multiplexer volee runs in
+before `↵` runs it. For a mission it asks the model and effort of its workers;
+for a lead too, where **its choice**, the default, lets the lead pick them for
+each thing it launches. It opens in a new tab of the multiplexer volee runs in
 (Rex, tmux, herdr), or without one as a Claude Code background session. The
 repositories offered are those of `config.lua`. See
 [`volee launch`](cli.md#launching) for the same from a shell.

@@ -67,6 +67,7 @@ fn tabs(chosen: Kind) -> String {
         .join("  ")
 }
 
+#[allow(clippy::too_many_lines)] // One dialog, field by field.
 fn body(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(String, Style)> {
     let marked = |field: Field| if form.current() == field { "▸" } else { " " };
     let style = |field: Field| {
@@ -160,8 +161,16 @@ fn body(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(String, S
                 pick(MODELS[form.model]),
             ),
             Field::Effort => line(field, "effort", pick(EFFORTS[form.effort])),
-            Field::WorkerModel => line(field, "its workers", pick(MODELS[form.worker_model])),
-            Field::WorkerEffort => line(field, "their effort", pick(EFFORTS[form.worker_effort])),
+            Field::WorkerModel => line(
+                field,
+                "its workers",
+                pick(form.worker_models()[form.worker_model]),
+            ),
+            Field::WorkerEffort => line(
+                field,
+                "their effort",
+                pick(form.worker_efforts()[form.worker_effort]),
+            ),
         });
     }
     lines.extend(will_run(form, setup, place, room));

@@ -24,6 +24,13 @@ pub(crate) use view::draw;
 pub const MODELS: [&str; 4] = ["sonnet", "opus", "haiku", "default"];
 /// The efforts the dialog offers.
 pub const EFFORTS: [&str; 4] = ["medium", "low", "high", "default"];
+/// What the dialog offers for the workers of a lead: unless the person names
+/// one, the lead chooses for each launch.
+pub const LEAD_MODELS: [&str; 4] = [ITS_CHOICE, "sonnet", "opus", "haiku"];
+/// And their effort.
+pub const LEAD_EFFORTS: [&str; 4] = [ITS_CHOICE, "medium", "low", "high"];
+/// The lead picks, launch by launch.
+pub const ITS_CHOICE: &str = "its choice";
 
 /// What is launched.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -84,7 +91,7 @@ pub struct Request {
     pub model: Option<String>,
     /// `--effort`, absent for the default.
     pub effort: Option<String>,
-    /// What a coordinator gives the workers it launches.
+    /// What a coordinator or a lead gives the workers it launches.
     pub worker_model: Option<String>,
     /// And their effort.
     pub worker_effort: Option<String>,
@@ -197,8 +204,59 @@ fn launcher(setup: &Setup) -> String {
     volee_mux::shell::quote(&setup.program)
 }
 
+/// How a lead or a coordinator follows what it launched: volee does not wake
+/// them.
+fn follow(volee: &str) -> String {
+    format!(
+        "Follow what you launched. volee does not wake you: look when you are asked, or before \
+         you report.\n\
+         \x20 {volee} ls                  every agent: role, mission, state, repository, branch\n\
+         \x20 {volee} agents              each branch against its base, and the finished work\n\
+         \x20 {volee} mission ls --all    the missions, open and closed\n"
+    )
+}
+
+/// What a lead is told about the model and effort of what it launches, and
+/// the two words that go in its commands. Without them a session starts on
+/// Claude Code's default model.
+fn lead_choice(request: &Request) -> (String, String, String) {
+    let model = request
+        .worker_model
+        .clone()
+        .unwrap_or_else(|| "<model>".to_owned());
+    let effort = request
+        .worker_effort
+        .clone()
+        .unwrap_or_else(|| "<effort>".to_owned());
+    let chosen = |what: &str, value: &Option<String>, otherwise: &str| {
+        value.as_ref().map_or_else(
+            || otherwise.to_owned(),
+            |value| format!("The person chose the {what} {value} for workers.\n"),
+        )
+    };
+    let told = [
+        "Always give a model and an effort to what you launch: without them it runs on Claude \
+         Code's default model.\n"
+            .to_owned(),
+        chosen(
+            "model",
+            &request.worker_model,
+            "Choose the model for each: sonnet for ordinary work, haiku for small mechanical \
+             work, opus for hard work.\n",
+        ),
+        chosen(
+            "effort",
+            &request.worker_effort,
+            "Choose the effort for each: low, medium or high.\n",
+        ),
+    ]
+    .concat();
+    (told, model, effort)
+}
+
 fn brief(request: &Request, setup: &Setup) -> Option<String> {
     let volee = launcher(setup);
+    let follow = follow(&volee);
     let repos = request
         .repos
         .iter()
@@ -218,6 +276,7 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
              Repositories:\n{repos}\n\n\
              You do not edit code. You give each repository's part to a worker:\n\
              \x20 {volee} launch worker <repository> <name> \"<task>\" --mission {name}{model}{effort}\n\
+             {follow}\
              A command to be run by the person (a push, a deploy) is proposed, never run:\n\
              \x20 {volee} propose -- <command>\n\
              When the work is done, report what was done, the proof and what is left.\n",
@@ -226,23 +285,29 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
             model = flag("model", &request.worker_model),
             effort = flag("effort", &request.worker_effort),
         )),
-        Kind::Lead => Some(format!(
-            "You are the lead \"{name}\": you hand out the work and report to the person.\n\
-             You do not edit code. Known repositories:\n{known}\n\n\
-             One task in one repository is a worker:\n\
-             \x20 {volee} launch worker <repository> <name> \"<task>\"\n\
-             One objective over several repositories is a mission:\n\
-             \x20 {volee} launch mission <name> \"<objective>\" --repo <repository>\n\
-             A command to be run by the person (a push, a deploy) is proposed, never run:\n\
-             \x20 {volee} propose -- <command>\n",
-            name = request.name,
-            known = setup
-                .repos
-                .iter()
-                .map(|r| format!("- {}: {}", r.name, r.path.display()))
-                .collect::<Vec<_>>()
-                .join("\n"),
-        )),
+        Kind::Lead => {
+            let (told, model, effort) = lead_choice(request);
+            Some(format!(
+                "You are the lead \"{name}\": you hand out the work and report to the person.\n\
+                 You do not edit code. Known repositories:\n{known}\n\n\
+                 One task in one repository is a worker:\n\
+                 \x20 {volee} launch worker <repository> <name> \"<task>\" --model {model} --effort {effort}\n\
+                 One objective over several repositories is a mission:\n\
+                 \x20 {volee} launch mission <name> \"<objective>\" --repo <repository> \
+                 --model <model> --effort <effort> --worker-model {model} --worker-effort {effort}\n\
+                 {told}\
+                 {follow}\
+                 A command to be run by the person (a push, a deploy) is proposed, never run:\n\
+                 \x20 {volee} propose -- <command>\n",
+                name = request.name,
+                known = setup
+                    .repos
+                    .iter()
+                    .map(|r| format!("- {}: {}", r.name, r.path.display()))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ))
+        }
     }
 }
 

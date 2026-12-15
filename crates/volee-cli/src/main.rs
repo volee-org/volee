@@ -256,6 +256,11 @@ enum LaunchCommand {
         model: Option<String>,
         #[arg(long)]
         effort: Option<String>,
+        /// The model it gives what it launches; its own choice when absent.
+        #[arg(long)]
+        worker_model: Option<String>,
+        #[arg(long)]
+        worker_effort: Option<String>,
     },
 }
 
@@ -310,10 +315,14 @@ impl From<LaunchCommand> for cmd::launch::Asked {
                 repo,
                 model,
                 effort,
+                worker_model,
+                worker_effort,
             } => Self {
                 repos: repo.into_iter().collect(),
                 model,
                 effort,
+                worker_model,
+                worker_effort,
                 ..asked(Kind::Lead, name, task.unwrap_or_default())
             },
         }

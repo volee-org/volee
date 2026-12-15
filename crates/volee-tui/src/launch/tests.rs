@@ -155,7 +155,47 @@ fn a_lead_may_start_without_a_task() {
     let plan = plan(&request, &setup(), "id-3", Where::Tab("herdr")).unwrap();
     assert!(!plan.argv.contains(&"--".to_owned()));
     assert!(!plan.argv.contains(&"-w".to_owned()));
-    assert!(plan.brief.unwrap().1.contains("- api: /code/api"));
+    let brief = plan.brief.unwrap().1;
+    assert!(brief.contains("- api: /code/api"));
+    // It can follow what it launches, and picks a model for it.
+    for command in ["ls ", "agents ", "mission ls --all"] {
+        assert!(
+            brief.contains(&format!("  '/opt/v 2/volee' {command}")),
+            "{brief}"
+        );
+    }
+    assert!(
+        brief.contains(
+            "launch worker <repository> <name> \"<task>\" --model <model> --effort <effort>\n"
+        ),
+        "{brief}"
+    );
+    assert!(brief.contains("Choose the model for each"), "{brief}");
+}
+
+#[test]
+fn a_lead_passes_on_the_model_the_person_chose_for_workers() {
+    let request = Request {
+        kind: Kind::Lead,
+        name: "boss".into(),
+        repos: vec![setup().repos[1].clone()],
+        worker_model: Some("haiku".into()),
+        ..Request::default()
+    };
+    let brief = plan(&request, &setup(), "id-4", Where::Tab("rex"))
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(
+        brief.contains("\"<task>\" --model haiku --effort <effort>\n"),
+        "{brief}"
+    );
+    assert!(
+        brief.contains("--worker-model haiku --worker-effort <effort>\n"),
+        "{brief}"
+    );
+    assert!(brief.contains("Choose the effort for each"), "{brief}");
 }
 
 #[test]

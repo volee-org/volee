@@ -2,7 +2,7 @@
 
 use ratatui::crossterm::event::KeyCode;
 
-use super::{EFFORTS, Kind, MODELS, Repo, Request};
+use super::{EFFORTS, ITS_CHOICE, Kind, LEAD_EFFORTS, LEAD_MODELS, MODELS, Repo, Request};
 
 /// Who a new agent can be put under.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -120,6 +120,8 @@ impl Form {
                 Field::Task,
                 Field::Model,
                 Field::Effort,
+                Field::WorkerModel,
+                Field::WorkerEffort,
             ],
         }
     }
@@ -127,6 +129,24 @@ impl Form {
     pub(crate) fn current(&self) -> Field {
         let fields = self.fields();
         fields[self.field.min(fields.len() - 1)]
+    }
+
+    /// The models offered for the workers of what is launched.
+    pub(crate) fn worker_models(&self) -> &'static [&'static str] {
+        if self.kind == Kind::Lead {
+            &LEAD_MODELS
+        } else {
+            &MODELS
+        }
+    }
+
+    /// And the efforts.
+    pub(crate) fn worker_efforts(&self) -> &'static [&'static str] {
+        if self.kind == Kind::Lead {
+            &LEAD_EFFORTS
+        } else {
+            &EFFORTS
+        }
     }
 
     /// Who a new agent can be under: missions for a worker, then leads.
@@ -157,6 +177,9 @@ impl Form {
                 self.kind = KINDS[turn(at, by, KINDS.len())];
                 self.field = 0;
                 self.under = 0;
+                // Their first choice is not the same for a lead.
+                self.worker_model = 0;
+                self.worker_effort = 0;
             }
             Field::Repository => self.repo = turn(self.repo, by, self.repos.len()),
             Field::Repositories => self.tick = turn(self.tick, by, self.repos.len()),
@@ -164,10 +187,10 @@ impl Form {
             Field::Model => self.model = turn(self.model, by, MODELS.len()),
             Field::Effort => self.effort = turn(self.effort, by, EFFORTS.len()),
             Field::WorkerModel => {
-                self.worker_model = turn(self.worker_model, by, MODELS.len());
+                self.worker_model = turn(self.worker_model, by, self.worker_models().len());
             }
             Field::WorkerEffort => {
-                self.worker_effort = turn(self.worker_effort, by, EFFORTS.len());
+                self.worker_effort = turn(self.worker_effort, by, self.worker_efforts().len());
             }
             Field::Name | Field::Task => {}
         }
@@ -212,7 +235,7 @@ impl Form {
     pub fn request(&self) -> Request {
         let chosen = |list: &[&str], at: usize| {
             let value = list[at];
-            (value != "default").then(|| value.to_owned())
+            (value != "default" && value != ITS_CHOICE).then(|| value.to_owned())
         };
         let under = self.under.checked_sub(1).and_then(|at| {
             self.unders()
@@ -229,7 +252,7 @@ impl Form {
         } else {
             self.repos.get(self.repo).cloned().into_iter().collect()
         };
-        let coordinates = self.kind == Kind::Mission;
+        let coordinates = self.kind != Kind::Worker;
         Request {
             kind: self.kind,
             name: self.name.clone(),
@@ -240,10 +263,10 @@ impl Form {
             model: chosen(&MODELS, self.model),
             effort: chosen(&EFFORTS, self.effort),
             worker_model: coordinates
-                .then(|| chosen(&MODELS, self.worker_model))
+                .then(|| chosen(self.worker_models(), self.worker_model))
                 .flatten(),
             worker_effort: coordinates
-                .then(|| chosen(&EFFORTS, self.worker_effort))
+                .then(|| chosen(self.worker_efforts(), self.worker_effort))
                 .flatten(),
         }
     }
@@ -327,6 +350,23 @@ mod tests {
         assert_eq!(request.parent.as_deref(), Some("s-lead"));
         assert_eq!(request.mission, None);
         assert_eq!(request.worker_model.as_deref(), Some("sonnet"));
+    }
+
+    #[test]
+    fn the_workers_of_a_lead_are_its_choice_unless_named() {
+        let mut form = form();
+        keys(&mut form, &[KeyCode::Up, KeyCode::Up, KeyCode::Left]);
+        assert_eq!(form.kind, Kind::Lead);
+        assert_eq!(form.request().worker_model, None);
+        assert_eq!(form.request().worker_effort, None);
+        // The last two fields: their model, their effort.
+        keys(
+            &mut form,
+            &[KeyCode::Up, KeyCode::Right, KeyCode::Up, KeyCode::Right],
+        );
+        let request = form.request();
+        assert_eq!(request.worker_model.as_deref(), Some("sonnet"));
+        assert_eq!(request.worker_effort.as_deref(), Some("medium"));
     }
 
     #[test]
