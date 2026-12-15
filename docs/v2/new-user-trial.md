@@ -97,6 +97,10 @@ To see it again, in a repository without a remote:
 2. Merge the first worker in volee.
 3. Open the second: the header reads `→ <third branch>` instead of `→ main`.
 
+Fixed afterwards: one rule for the base
+([ADR 0046](../src/adr/0046-the-base-of-a-branch-follows-one-rule.md)), replayed
+in `crates/volee-git/tests/git_cli/base.rs`. This also settles D2.
+
 ### D2. `repos.<name>.base` is ignored for the sessions volee observes (high)
 
 `beta = { path = "...", base = "main" }`, `config check` valid, daemon

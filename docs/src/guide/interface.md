@@ -189,7 +189,10 @@ unavailable" and shows what git and the hooks know.
   `gh` (a draft is marked ready; the method is the repository's `merge`
   setting, else the first one the forge allows); any other repository gets a
   merge commit of the branch into its base in the main checkout, which must have
-  the base checked out and be clean. Nothing is forced, no branch is deleted. A
+  the base checked out and be clean. A base that is only
+  [a guess](configuration.md#the-base-branch) is marked `(guess)`: the
+  confirmation says it, and a refusal asks you to set `repos.<name>.base`.
+  Nothing is forced, no branch is deleted. A
   local merge is checked with the delivery evidence (the tip is part of the
   base), a forge merge by asking the forge again; a merge that cannot be shown
   is reported as failed. A failed merge changes nothing and says why.

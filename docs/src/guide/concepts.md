@@ -9,7 +9,8 @@ A Claude Code session that volee sees through `claude agents --json`: an
 interactive session in a terminal or a background session. An agent has a
 name, a **state** (working, idle, blocked or waiting for you), a working
 directory and, when that directory is in a git repository, a **branch** and the
-**base branch** it started from. An agent is not a terminal and not a process
+**base branch** its work goes into (see
+[the base branch](configuration.md#the-base-branch)). An agent is not a terminal and not a process
 volee owns: volee never starts one. A `claude -p` run does not appear, because
 Claude Code does not list it.
 

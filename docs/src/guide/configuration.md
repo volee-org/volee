@@ -72,8 +72,26 @@ name and settings.
 | Key | Meaning |
 | --- | --- |
 | `path` | The main checkout. `~` is expanded. Required. |
-| `base` | The branch work is compared with, and merged into. The repository's default branch when unset. |
+| `base` | The branch work is compared with, and merged into. When unset, volee reads it from git, see [the base branch](#the-base-branch). |
 | `merge` | How a pull request of this repository is merged: `"merge"` (a merge commit), `"squash"` or `"rebase"`. When unset, the first of the three the repository allows on GitHub. A repository without a remote is always merged with a merge commit. |
+
+### The base branch
+
+Every screen and the merge use the same rule. The first of these applies:
+
+1. `base` above (`config`);
+2. the other branch the branch tracks (`upstream`);
+3. the branch its reflog says it was created from (`reflog`);
+4. the branch checked out in the main checkout, when it holds the commit the
+   branch was created at (`main-checkout`): this is where `claude -w` forks
+   from;
+5. the default branch of `origin` (`remote-default`);
+6. else volee picks one (`guess`): the default branch, or the nearest local
+   branch that is not already merged into another one.
+
+A guess is shown as `(guess)`. The merge confirmation says it, nothing is
+merged by itself on it, and a refused merge asks you to set `base` here. Restart
+the daemon after changing the file.
 
 ## `hooks`
 

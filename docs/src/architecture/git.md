@@ -34,6 +34,9 @@ repositories, also under a deliberately hostile git configuration.
 
 ## The base branch
 
+Which branch that is follows one rule for the whole of volee,
+[ADR 0046](../adr/0046-the-base-of-a-branch-follows-one-rule.md).
+
 Delivery evidence compares an agent's branch with its base branch (`main`,
 `develop`...). volee uses `origin/<base>` when that remote-tracking branch
 exists, because agents branch from it and pull requests merge into it, and the

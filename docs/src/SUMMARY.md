@@ -69,6 +69,7 @@
   - [0043. The client launches agents](adr/0043-the-client-launches-agents-and-proposes-commands.md)
   - [0044. Decisions in the terminal interface](adr/0044-decisions-in-the-terminal-interface.md)
   - [0045. A live view of an agent's pane](adr/0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md)
+  - [0046. The base of a branch](adr/0046-the-base-of-a-branch-follows-one-rule.md)
   - [Template](adr/template.md)
 
 # Project

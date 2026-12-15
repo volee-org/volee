@@ -51,6 +51,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0043](0043-the-client-launches-agents-and-proposes-commands.md) | The client launches agents and proposes commands (amends 0042) | Accepted |
 | [0044](0044-decisions-in-the-terminal-interface.md) | Decisions in the terminal interface | Accepted |
 | [0045](0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md) | A live view of an agent's pane in the terminal interface (amends 0042, 0043) | Accepted |
+| [0046](0046-the-base-of-a-branch-follows-one-rule.md) | The base of a branch follows one rule | Accepted |
 
 ## Not built yet
 
