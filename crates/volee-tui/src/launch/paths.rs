@@ -166,3 +166,25 @@ mod tests {
         assert_eq!(expand("/a", Path::new("/h")), Path::new("/a"));
     }
 }
+
+#[cfg(test)]
+mod symlink_tests {
+    use super::*;
+
+    #[test]
+    fn a_link_to_a_directory_is_offered_and_descended_into() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("elsewhere/alpha");
+        fs::create_dir_all(real.join(".git")).unwrap();
+        fs::create_dir_all(real.join("sub")).unwrap();
+        fs::create_dir_all(dir.path().join("projects")).unwrap();
+        std::os::unix::fs::symlink(&real, dir.path().join("projects/alpha")).unwrap();
+        let found = suggest("~/projects/al", dir.path());
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].text, "~/projects/alpha/");
+        assert!(found[0].repository);
+        let inside = suggest("~/projects/alpha/s", dir.path());
+        assert_eq!(inside[0].text, "~/projects/alpha/sub/");
+        assert_eq!(complete("~/projects/alpha/", &[], 0, dir.path()), None);
+    }
+}

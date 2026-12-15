@@ -35,9 +35,35 @@ pub(crate) fn main_checkout(cwd: &Path, given: &Path, home: &Path) -> Result<Pat
     let Some(info) = info.filter(|info| info.main_checkout.join(".git").exists()) else {
         bail!("{} is not in a git repository", directory.display());
     };
-    info.main_checkout
+    let main = info
+        .main_checkout
         .canonicalize()
-        .with_context(|| format!("cannot resolve {}", info.main_checkout.display()))
+        .with_context(|| format!("cannot resolve {}", info.main_checkout.display()))?;
+    Ok(as_typed(&directory, &main))
+}
+
+/// The main checkout `main` (resolved) in the spelling of `directory` as the
+/// person typed it, when `directory` is that checkout or inside it through a
+/// symbolic link; the resolved path otherwise (a linked worktree, say).
+fn as_typed(directory: &Path, main: &Path) -> PathBuf {
+    let Ok(resolved) = directory.canonicalize() else {
+        return main.to_owned();
+    };
+    let Ok(rest) = resolved.strip_prefix(main) else {
+        return main.to_owned();
+    };
+    // `directory` ends with the part below the checkout: drop it.
+    let mut typed = directory.to_owned();
+    for _ in rest.components() {
+        if !typed.pop() {
+            return main.to_owned();
+        }
+    }
+    if typed.canonicalize().is_ok_and(|top| top == main) {
+        typed
+    } else {
+        main.to_owned()
+    }
 }
 
 /// The configuration with both lists.
@@ -273,5 +299,34 @@ pub(super) mod tests {
                 broken
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod symlink_tests {
+    use super::*;
+
+    #[test]
+    fn a_link_to_a_repository_is_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("elsewhere/alpha");
+        std::fs::create_dir_all(&real).unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .arg("init")
+                .arg("-q")
+                .arg(&real)
+                .status()
+                .unwrap()
+                .success()
+        );
+        std::fs::create_dir_all(dir.path().join("projects")).unwrap();
+        std::os::unix::fs::symlink(&real, dir.path().join("projects/alpha")).unwrap();
+        let found = main_checkout(dir.path(), Path::new("projects/alpha"), dir.path());
+        // What was typed stays: the link, not the folder behind it.
+        assert_eq!(found.unwrap(), dir.path().join("projects/alpha"));
+        std::fs::create_dir_all(real.join("src")).unwrap();
+        let inside = main_checkout(dir.path(), Path::new("projects/alpha/src"), dir.path());
+        assert_eq!(inside.unwrap(), dir.path().join("projects/alpha"));
     }
 }
