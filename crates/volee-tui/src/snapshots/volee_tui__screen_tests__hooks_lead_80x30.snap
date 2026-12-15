@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  on their own 1 …
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                                                                              ┃
+┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
+┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
+┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
+┃      ├─ ● api-orders                        worker      ○ idle          38%  ┃
+┃      ├─ ● docs-api                          worker      ✓ finished      38%  ┃
+┃ ▸    ╰─ ● web-checkout                      worker      ◉ permission    22%  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hidden · . show ━━┛
+╭─ ▸ worker · web-checkout · permission ─────────────────────────────── 3 min ─╮
+│ Waits for permission, in its terminal.                                       │
+│ Edit: src/cart/CartPage.tsx                                                  │
+│ Its hooks do not reach volee: they post to port 52116, the daemon listens on │
+│ 52200.                                                                       │
+│ Run volee doctor --project /work/shop, then restart the session.             │
+│ shop-web · feat/checkout · worker of checkout                                │
+│ ↵ View    o Open its card    / Filter    x Close mission                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   web-checkout  . 1 hidden   ↵ view   o open   x close mission   + new  …

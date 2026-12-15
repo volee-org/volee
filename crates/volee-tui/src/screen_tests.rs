@@ -639,3 +639,37 @@ fn a_merged_work_says_where_it_went_and_with_which_commit() {
     assert!(narrow.contains("merged → main"), "{narrow}");
     assert!(!narrow.contains("merged → mai…"), "{narrow}");
 }
+
+#[test]
+fn the_hooks_lead_wraps_instead_of_being_cut() {
+    let mut snapshot = resting();
+    let id = "web-checkout".to_owned();
+    for agent in &mut snapshot.agents {
+        if agent.session_id == id {
+            agent.alive = true;
+            agent.state = Some(AgentState::NeedsInput {
+                request: volee_core::state::InputRequest::Permission {
+                    tool: Some("Bash".to_owned()),
+                },
+            });
+            agent.hooks_lead = Some(
+                "Its hooks do not reach volee: they post to port 52116, the daemon listens on 52200. Run volee doctor --project /work/shop, then restart the session."
+                    .to_owned(),
+            );
+        }
+    }
+    for (columns, rows) in [(80, 30), (100, 30)] {
+        let mut app = app();
+        app.take(snapshot.clone());
+        app.selected = Some(id.clone());
+        let shown = screen(&mut app, columns, rows);
+        let flat = shown.split_whitespace().collect::<Vec<_>>().join(" ");
+        for part in ["then restart the session", "volee doctor --project"] {
+            assert!(
+                flat.contains(part) || shown.contains(part),
+                "{columns}: {part}\n{shown}"
+            );
+        }
+        insta::assert_snapshot!(format!("hooks_lead_{columns}x{rows}"), shown);
+    }
+}

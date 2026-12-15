@@ -234,6 +234,22 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     for (line, _) in &mut lines {
         *line = act::draw::honest(line);
     }
+    // What to do about hooks that do not reach volee is advice: all of it is
+    // read, so it wraps instead of being cut at the edge.
+    let lines: Vec<_> = lines
+        .into_iter()
+        .flat_map(|(line, line_color)| {
+            if line_color == ratatui::style::Color::from(theme::YELLOW) {
+                super::windows::wrap(&line, usize::from(width))
+                    .into_iter()
+                    .map(|part| (part, line_color))
+                    .collect()
+            } else {
+                vec![(line, line_color)]
+            }
+        })
+        .collect();
+    let mut lines = lines;
     // The last two lines say whose it is and what to press.
     let room = usize::from(inside.height.saturating_sub(2));
     // Cut lines count as not read.
