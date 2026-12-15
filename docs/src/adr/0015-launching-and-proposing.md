@@ -28,7 +28,7 @@ front of the person, ready.
 - The client tells the daemon what it launched, and takes the record back when
   the launch failed. The records say who works for whom. For what volee did
   not launch, an external agent registry can be named
-  ([`VOLEE_LAB_REGISTRY`](../reference/environment.md#external-agent-registry)),
+  ([`VOLEE_AGENT_REGISTRY`](../reference/environment.md#external-agent-registry)),
   read only; there is none by default.
 - A proposed command (`volee propose`) is typed at the prompt of a shell in a
   floating pane (a split in herdr) and **not** run. That pane never takes the

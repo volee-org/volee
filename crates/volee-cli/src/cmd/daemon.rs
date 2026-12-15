@@ -71,13 +71,13 @@ fn ui_files() -> volee_daemon::UiFiles {
         .map(|dir| dir.join("projects"));
     volee_daemon::UiFiles {
         projects,
-        external_registry: external_registry(std::env::var_os("VOLEE_LAB_REGISTRY")),
+        external_registry: external_registry(std::env::var_os("VOLEE_AGENT_REGISTRY")),
     }
 }
 
 /// The external agent registry: a JSON file another tool writes, that links
 /// the leads and missions it launched. There is none unless
-/// `VOLEE_LAB_REGISTRY` names one.
+/// `VOLEE_AGENT_REGISTRY` names one.
 fn external_registry(named: Option<OsString>) -> Option<PathBuf> {
     named.filter(|path| !path.is_empty()).map(PathBuf::from)
 }

@@ -1,6 +1,6 @@
 //! The external agent registry: a JSON file another tool writes, that links
 //! the leads and missions it launched. It is read only, and only when
-//! `VOLEE_LAB_REGISTRY` names it. What volee launched itself is linked from
+//! `VOLEE_AGENT_REGISTRY` names it. What volee launched itself is linked from
 //! its own records, which are applied afterwards.
 //!
 //! # Format

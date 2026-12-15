@@ -21,7 +21,7 @@ To run a second, separate daemon, set both directories and give it another
 | --- | --- |
 | `VOLEE_LOG` | The daemon's log filter, such as `debug`. The default is `info`. |
 | `VOLEE_COMMAND` | The name volee writes in the commands it suggests or types. A second installation behind a wrapper of another name sets it to that name; the default is `volee`. |
-| `VOLEE_LAB_REGISTRY` | The path of an [external agent registry](#external-agent-registry). Unset or empty: none is read. |
+| `VOLEE_AGENT_REGISTRY` | The path of an [external agent registry](#external-agent-registry). Unset or empty: none is read. |
 
 volee sets `VOLEE_REVIEW=1` in the Claude Code sessions of its own reviews.
 
@@ -42,7 +42,7 @@ volee sets `VOLEE_REVIEW=1` in the Claude Code sessions of its own reviews.
 
 volee records the leads, missions and workers it launches. If another tool
 launches agents on the same machine, it can write a JSON file that says who
-works for whom, and `VOLEE_LAB_REGISTRY` points the daemon at it. volee only
+works for whom, and `VOLEE_AGENT_REGISTRY` points the daemon at it. volee only
 reads that file; what volee launched itself always wins.
 
 ```json
