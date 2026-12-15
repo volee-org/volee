@@ -182,7 +182,12 @@ fn offer(found: &Detection, multiplexer: Option<&str>, model: &str) -> String {
         "  it asks",
         "before your commands run (--permission-mode manual);",
     );
-    line(&mut out, "", "your own allow rules still apply");
+    line(
+        &mut out,
+        "",
+        "not to look (setup --detect) or to type a proposal",
+    );
+    line(&mut out, "", "(propose); your own allow rules still apply");
     line(
         &mut out,
         "  it writes",

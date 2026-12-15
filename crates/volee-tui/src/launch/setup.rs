@@ -5,6 +5,12 @@
 //! It is started with no edit tool and in manual permission mode. It gets no
 //! hook settings: its permission requests stay in its own terminal, and it
 //! needs no daemon.
+//!
+//! Its two commands of volee are allowed for this session only
+//! (`--allowedTools`, nothing is written in a settings file): `setup --detect`
+//! only reads, and `propose` only types, so the person's Enter is the one
+//! agreement left. Claude Code still asks for every other command, also one
+//! chained to an allowed one.
 
 use std::io;
 use std::path::PathBuf;
@@ -44,9 +50,24 @@ pub struct SetupSession {
 }
 
 impl SetupSession {
+    /// What the session runs without Claude Code asking: the two commands of
+    /// its instructions, written as they are there. None when the program's
+    /// words hold a character that a rule reads as a pattern: a `*` in a
+    /// directory name would allow more than volee.
+    pub fn allowed(&self) -> Vec<String> {
+        let volee = &self.volee;
+        if volee.contains(['*', '(', ')']) || volee.contains(":*") {
+            return Vec::new();
+        }
+        vec![
+            format!("Bash({volee} setup --detect --json)"),
+            format!("Bash({volee} propose:*)"),
+        ]
+    }
+
     /// `claude` and its arguments.
     pub fn argv(&self) -> Vec<String> {
-        vec![
+        let mut argv = vec![
             self.claude.clone(),
             "--name".to_owned(),
             SETUP_NAME.to_owned(),
@@ -56,11 +77,19 @@ impl SetupSession {
             "manual".to_owned(),
             // `=`: it takes several values and would swallow the prompt.
             "--disallowedTools=Edit,Write,NotebookEdit".to_owned(),
+        ];
+        argv.extend(
+            self.allowed()
+                .into_iter()
+                .map(|rule| format!("--allowedTools={rule}")),
+        );
+        argv.extend([
             "--append-system-prompt-file".to_owned(),
             self.brief.display().to_string(),
             "--".to_owned(),
             FIRST_PROMPT.to_owned(),
-        ]
+        ]);
+        argv
     }
 
     /// The instructions added to Claude Code's own.
@@ -98,7 +127,9 @@ it and presses Enter. Never run `config init`, `repos add`, `repos rm` or `docto
   The proposed command starts with exactly `{typed}`. Give each word separately, with absolute \
 paths, quoted when they hold a space. One command per proposal.
 
-Claude Code asks the person before it runs either of them: that is expected.
+Run each of them alone, written as above: no pipe, redirection, `;` or `&&`. So written, \
+Claude Code runs them without asking, since one only reads and the other only types: nothing \
+is run or changed until the person presses Enter in the pane.
 
 ## What to do, in this order
 
@@ -221,12 +252,31 @@ mod tests {
                 "--permission-mode",
                 "manual",
                 "--disallowedTools=Edit,Write,NotebookEdit",
+                "--allowedTools=Bash(volee setup --detect --json)",
+                "--allowedTools=Bash(volee propose:*)",
                 "--append-system-prompt-file",
                 "/state/briefs/setup.md",
                 "--",
                 "Set volee up on this machine.",
             ]
         );
+    }
+
+    #[test]
+    fn the_rules_name_the_program_of_the_instructions_and_never_a_pattern() {
+        let mut wrapped = session();
+        wrapped.volee = "'/a b/volee2'".to_owned();
+        assert_eq!(
+            wrapped.allowed(),
+            [
+                "Bash('/a b/volee2' setup --detect --json)",
+                "Bash('/a b/volee2' propose:*)",
+            ]
+        );
+        for path in ["'/a*/volee'", "'/a (b)/volee'", "'/a:*/volee'"] {
+            wrapped.volee = path.to_owned();
+            assert!(wrapped.allowed().is_empty(), "{path}");
+        }
     }
 
     #[test]
@@ -238,6 +288,7 @@ mod tests {
              repositories.",
             "- coordinator: the Claude session that runs a mission",
             "- lead: a Claude session the person talks to",
+            "nothing is run or changed until the person presses Enter in the pane",
             "`volee setup --detect --json`",
             "`volee theme ls`",
             "`theme set <name>`",

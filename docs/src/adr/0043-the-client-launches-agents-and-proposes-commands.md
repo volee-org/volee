@@ -43,6 +43,12 @@ A second need comes from the lab: a command an agent must not run by itself
   the keyboard**: it opens at a moment the person does not choose, and an
   Enter meant for something else would run it. Text with a line break or a
   control character is refused.
+- The session of `volee setup`, and no other, runs `volee propose` and
+  `volee setup --detect --json` without Claude Code asking: two rules given to
+  it with `--allowedTools`, nothing written in a settings file. One reads and
+  the other only types, so the person's Enter is the agreement. Any other
+  command still asks, also one chained to these (added on 2026-12-15, decided
+  without Jeff).
 - An adapter closes only the panes it opened, and checks that the pane still
   holds the same shell.
 

@@ -121,12 +121,14 @@ The session is started with:
 | --- | --- |
 | `--permission-mode manual` | every command asks you first |
 | `--disallowedTools=Edit,Write,NotebookEdit` | it cannot edit a file |
+| `--allowedTools=Bash(volee2 setup --detect --json)`, `--allowedTools=Bash(volee2 propose:*)` | its two commands run without asking, in this session only: one reads, the other types (decided on 2026-12-15, without Jeff) |
 | `--model sonnet` | enough for this, and cheaper |
 | `--append-system-prompt` (a brief file, as for a lead) | the instructions below |
 
 It **writes nothing itself**: each change is a command it types in a pane beside
 with `volee2 propose`, not run, and your `↵` is the agreement (61). Without a
-multiplexer it prints the command for you to run. The limit, said plainly: your
+multiplexer it prints the command for you to run, so `↵` or running it yourself
+is the one agreement a change needs. The limit, said plainly: your
 own `allow` rules in Claude Code could let a command through without asking.
 
 The prompt asks, in this order:
@@ -275,7 +277,7 @@ Defects D4 (`doctor` outside a repository) and D5 (duplicated blocks of
 | The token of a hooks file committed | `git check-ignore` before writing; unticked and warned when not ignored |
 | A person presses `↵` twice and writes everything | the write asks `y`; each file and its content is on screen before; `doctor --remove` undoes |
 | Detection lists repositories that are private or irrelevant | one level beside known ones, all unticked but those with a session; nothing leaves the machine without the AI option |
-| The AI session runs a command by itself | manual permission mode, no edit tools, `propose`; your own `allow` rules remain the hole |
+| The AI session runs a command by itself | manual permission mode, no edit tools, only `setup --detect` and `propose` allowed for that session; your own `allow` rules remain the hole |
 | Reading `~/.claude/settings.json` breaks with a new Claude Code | two keys only, tolerant reader, an unreadable file is said and skipped |
 | Two places for repositories confuse | the screen says which, and `config check` lists both |
 | Teaching promises what does not exist | closing a mission (D3) now exists (ADR 0047) |

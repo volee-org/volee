@@ -80,11 +80,38 @@ volee propose -- volee doctor --project ~/sandbox/alpha
 
 ## Left
 
-- Every command takes two agreements: Claude Code's question before it runs
-  `propose`, then Enter in the pane. This is what the accepted note asks
-  (manual mode); allowing `propose` and `setup --detect` for that session
-  would leave only Enter.
+- Every command took two agreements: Claude Code's question before it runs
+  `propose`, then Enter in the pane. Changed the same day, see below.
 - `[n]` printed the commands. It now opens the setup screens (step 2), and
   still prints them where the output is not a terminal.
 - A new tab coming to the front was not seen: no client was attached to the
   trial's sessions.
+
+## Second trial: the two commands allowed (2026-12-15)
+
+The session is now started with `--allowedTools=Bash(volee2 setup --detect
+--json)` and `--allowedTools=Bash(volee2 propose:*)` (the name is the one the
+person calls; here a wrapper that sets `VOLEE_COMMAND=volee2`). Claude Code
+2.1.347, haiku, a Rex session, one repository of a sandbox, a home and a hook
+port of the trial, the person's settings left out (`--setting-sources
+project,local`, so that no rule of theirs hides one of these).
+
+| Check | Result |
+| --- | --- |
+| `setup --detect --json` and a plain `propose` run without a question | pass |
+| The proposal is typed, not run; Enter runs it (a `touch` in the trial's directory) | pass |
+| `propose -- x ; touch probe` and `propose -- x && touch probe` ask | pass |
+| The same with a newline, `&`, `\|`, `>`, `$(…)` and `<(…)` ask | pass |
+| Each was answered no: the probe file never existed | pass |
+| `propose` refuses a text with a newline, a tab or `^C` | pass |
+| The session is told that nothing is run or changed until Enter | pass |
+
+The setup session itself, asked to chain a command, refused to make the call,
+as its instructions say. The questions of Claude Code were therefore tried in a
+second session started with the same flags and without the instructions.
+
+Seen on the way: the proposal named `volee2`, and the shell of its new pane
+found another `volee2` earlier on its own `PATH` than the trial's (a trial
+artifact: only the trial's shell had the build on its `PATH`). volee writes the
+name when the `PATH` of the caller gives this very program; a pane whose `PATH`
+differs runs another one.
