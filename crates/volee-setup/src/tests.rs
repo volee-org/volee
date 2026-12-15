@@ -212,6 +212,8 @@ fn a_machine_is_described_with_how_each_fact_was_found() {
         ["a session runs there", "volee-dev was started in it"]
     );
     assert_eq!(api.hooks_file_ignored, Some(true));
+    assert!(api.started_here);
+    assert!(!repo(&found, "web").started_here);
     assert_eq!(api.default_branch_from, Some("main checkout"));
     let web = repo(&found, "web");
     assert_eq!(web.default_branch.as_deref(), Some("develop"));

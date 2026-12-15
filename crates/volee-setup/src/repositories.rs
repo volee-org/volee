@@ -32,6 +32,8 @@ pub struct Repository {
     pub seen: Vec<String>,
     /// How many open sessions run in it or in one of its worktrees.
     pub sessions: usize,
+    /// Whether volee was started in it (or in one of its worktrees).
+    pub started_here: bool,
     /// The branch work starts from, as far as git says.
     pub default_branch: Option<String>,
     /// `origin/HEAD` or `main checkout`.
@@ -87,6 +89,7 @@ struct Candidate {
     listed: Option<(String, &'static str)>,
     seen: Vec<String>,
     sessions: usize,
+    started_here: bool,
 }
 
 impl Candidates {
@@ -101,6 +104,7 @@ impl Candidates {
                     listed: None,
                     seen: Vec::new(),
                     sessions: 0,
+                    started_here: false,
                 });
                 self.0.len() - 1
             });
@@ -165,6 +169,7 @@ pub(crate) fn find(
         && tree.main != home
     {
         candidates.see(&tree.main, format!("{} was started in it", input.command));
+        candidates.at(&tree.main).started_here = true;
         seeds.insert(tree.main);
     }
 
@@ -227,6 +232,7 @@ pub(crate) fn find(
                 listed_in,
                 seen: candidate.seen,
                 sessions: candidate.sessions,
+                started_here: candidate.started_here,
                 default_branch,
                 default_branch_from,
                 settings,

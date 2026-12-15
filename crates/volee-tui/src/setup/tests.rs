@@ -28,6 +28,8 @@ pub(crate) struct Fake {
     pub(crate) done: Mutex<Vec<String>>,
     /// A session started in docs since, which reorders the repositories.
     pub(crate) moved: Mutex<bool>,
+    /// The repository volee was started in, when it is one of the machine's.
+    pub(crate) started_in: Mutex<Option<&'static str>>,
 }
 
 impl Fake {
@@ -67,6 +69,7 @@ fn repository(
             "beside api".to_owned()
         }],
         sessions,
+        started_here: false,
         default_branch: Some(branch.to_owned()),
         default_branch_from: Some("origin/HEAD"),
         hooks_file_ignored: Some(true),
@@ -157,6 +160,11 @@ impl SetupHost for Fake {
             found
                 .repositories
                 .push(repository(name, "main", 0, None, 0));
+        }
+        if let Some(name) = *self.started_in.lock().unwrap() {
+            for repository in &mut found.repositories {
+                repository.started_here = repository.name == name;
+            }
         }
         if *self.moved.lock().unwrap() {
             found.repositories.reverse();
@@ -762,4 +770,38 @@ fn a_neighbour_that_is_then_typed_is_ticked_in_the_proposal() {
     let shown = screen(&mut app, 100, 30);
     let docs = shown.lines().find(|l| l.contains("docs")).unwrap_or("");
     assert!(docs.contains("[x]"), "{shown}");
+}
+
+#[test]
+fn the_repository_volee_was_started_in_is_ticked_with_its_hooks() {
+    let host = Arc::new(Fake {
+        started_in: Mutex::new(Some("docs")),
+        ..Fake::default()
+    });
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    answer(&mut app, &host, effect);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter, KeyCode::Enter]);
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert_eq!(
+        done(&host),
+        [
+            "config api,web,docs review=false",
+            "hooks on /home/ada/code/api",
+            "hooks on /home/ada/code/web",
+            "hooks on /home/ada/code/docs",
+        ]
+    );
+}
+
+#[test]
+fn the_whole_file_popup_says_it_only_reads() {
+    let (mut app, _host) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Char('o')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("any key closes"), "{shown}");
+    assert!(!shown.contains("↵ write   esc write nothing"), "{shown}");
 }

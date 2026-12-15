@@ -151,13 +151,14 @@ def run(j):
             line_of(ui, "delta "))
     j.check("a repository the person typed, beside another, is ticked too",
             ticked("beta1 ", "typed") is True, line_of(ui, "beta1 "))
-    j.check("the repository volee runs in is not ticked", ticked("alpha1 ", "code/alpha1") is False,
+    j.check("the repository volee runs in is ticked", ticked("alpha1 ", "code/alpha1") is True,
             line_of(ui, "alpha1 "))
     j.check("a neighbour nobody named is not ticked", ticked("gamma1 ", "beside") is False,
             line_of(ui, "gamma1 "))
     hook_lines = [line for line in ui.screen().splitlines() if "settings.local.json" in line]
-    j.check("no hooks line is ticked yet (no session runs there)",
-            hook_lines and all("[x]" not in line for line in hook_lines), hook_lines)
+    j.check("only the hooks of the repository volee runs in are ticked (no session runs elsewhere)",
+            hook_lines and [line for line in hook_lines if "[x]" in line]
+            == [line for line in hook_lines if "code/alpha1/" in line], hook_lines)
     j.check("the theme chosen is proposed as tui.json",
             "[x]" in line_of(ui, "tui.json") and "catppuccin-latte" in line_of(ui, "tui.json"),
             line_of(ui, "tui.json"))
@@ -181,13 +182,13 @@ def run(j):
             line_of(ui, "delta/.claude/settings.local.json"))
     nothing_written("with the line ticked, before Enter")
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write 3 files?", "y yes"))
+    j.require("Enter asks before writing", ui.sees("Write 4 files?", "y yes"))
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write 3 files?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 4 files?"))
     nothing_written("after that key")
     ui.keys("Enter")
-    ui.sees("Write 3 files?")
+    ui.sees("Write 4 files?")
     ui.keys("y")
     j.require("y writes and says so", ui.sees("✓ wrote", "config.lua", "tui.json", timeout=30))
     j.check("the other repositories are said to be left as they were",
@@ -195,8 +196,8 @@ def run(j):
 
     # ---- what was written ----------------------------------------------------------------------------------
     written = J.read_text(j.config_file) or ""
-    j.check("config.lua lists the ticked repositories, delta and beta1, and only them",
-            delta in written and beta in written and alpha not in written and gamma not in written,
+    j.check("config.lua lists the ticked repositories, alpha1, delta and beta1, and only them",
+            delta in written and beta in written and alpha in written and gamma not in written,
             written[-300:])
     checked = j.volee("config", "check")
     j.check("`volee config check` accepts it", checked.returncode == 0 and "is valid" in checked.stdout,
@@ -214,7 +215,7 @@ def run(j):
     j.check("the hooks of delta post to a volee hook server, with this volee's token",
             str(entry.get("url", "")).endswith("/hooks/PermissionRequest") and token
             and entry.get("headers", {}).get("Authorization") == "Bearer " + token, entry.get("url"))
-    others = [path for path in (alpha, beta, gamma) if os.path.exists(hooks(path))]
+    others = [path for path in (beta, gamma) if os.path.exists(hooks(path))]
     j.check("no other repository got hooks", not others, others or "")
     # What was written has no hook port: from here on the journey's own config.lua is the
     # one that says it, so that nothing can start a daemon on volee's default port.

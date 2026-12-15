@@ -341,10 +341,13 @@ impl Wizard {
         let mut items = Vec::new();
         if !found.configuration.exists {
             items.push((Item::Config, true));
-            // Ticked where a session runs, or where the person typed.
+            // Ticked where a session runs, where volee was started, or where
+            // the person typed.
             for (at, repository) in found.repositories.iter().enumerate() {
                 if repository.exists {
-                    let ticked = repository.sessions > 0 || self.typed.contains(&repository.path);
+                    let ticked = repository.sessions > 0
+                        || repository.started_here
+                        || self.typed.contains(&repository.path);
                     items.push((Item::Repository(at), ticked));
                 }
             }
@@ -357,7 +360,7 @@ impl Wizard {
                 // Never ticked for a file git would commit (it holds a token),
                 // nor to take over the hooks of another daemon.
                 let ticked = hooks == Hooks::No
-                    && repository.sessions > 0
+                    && (repository.sessions > 0 || repository.started_here)
                     && repository.hooks_file_ignored == Some(true);
                 items.push((Item::Hooks(at), ticked));
             }
