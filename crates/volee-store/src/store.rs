@@ -1,7 +1,9 @@
 //! The database file.
 
+use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
-use std::path::Path;
+use std::os::unix::ffi::OsStrExt as _;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags};
@@ -56,18 +58,90 @@ impl Store {
 }
 
 /// Refuses the database of volee 0.18 and earlier (schema version 1) before
-/// anything is written to it, not even its permissions or its journal mode.
-/// A missing file, or one SQLite cannot read, passes: opening it says why.
+/// anything is written to it, not even its permissions or its journal mode,
+/// and without creating a file beside it. A missing file, or one SQLite
+/// cannot read, passes: opening it says why.
+///
+/// It is read as `immutable`, which creates no `-wal` or `-shm` file but
+/// ignores the write-ahead log. So when that log holds changes (a daemon
+/// still runs, or one was killed), it is read as SQLite normally would: the
+/// files are there already.
 pub fn refuse_earlier(path: &Path) -> Result<(), StoreError> {
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let Ok(connection) = Connection::open_with_flags(path, flags) else {
+    // SQLite keeps the log beside the file a link leads to.
+    let Ok(path) = fs::canonicalize(path) else {
         return Ok(());
     };
-    connection.busy_timeout(BUSY_TIMEOUT)?;
-    match connection.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0)) {
+    let logged = fs::metadata(beside(&path, "-wal")).is_ok_and(|wal| wal.len() > 0);
+    if logged && beside(&path, "-shm").exists() {
+        return judge(&path, Read::WithLog);
+    }
+    judge(&path, Read::Immutable)?;
+    // A log without its index is what a copy leaves. A main file that has no
+    // version yet then says nothing: only the log does.
+    if logged && version(&path, Read::Immutable)? == Some(0) {
+        return judge(&path, Read::WithLog);
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum Read {
+    Immutable,
+    WithLog,
+}
+
+fn judge(path: &Path, read: Read) -> Result<(), StoreError> {
+    let Some(connection) = read_only(path, read)? else {
+        return Ok(());
+    };
+    match user_version(&connection) {
         Ok(version) => migrations::refuse(&connection, version),
         Err(_) => Ok(()),
     }
+}
+
+fn version(path: &Path, read: Read) -> Result<Option<u32>, StoreError> {
+    Ok(read_only(path, read)?.and_then(|connection| user_version(&connection).ok()))
+}
+
+fn user_version(connection: &Connection) -> rusqlite::Result<u32> {
+    connection.pragma_query_value(None, "user_version", |row| row.get(0))
+}
+
+fn read_only(path: &Path, read: Read) -> Result<Option<Connection>, StoreError> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX
+        | OpenFlags::SQLITE_OPEN_URI;
+    let Ok(connection) = Connection::open_with_flags(uri(path, read), flags) else {
+        return Ok(None);
+    };
+    connection.busy_timeout(BUSY_TIMEOUT)?;
+    Ok(Some(connection))
+}
+
+/// The SQLite URI of an absolute path: what a URI would read as its own
+/// syntax (`?`, `#`, `%`) is escaped.
+fn uri(path: &Path, read: Read) -> String {
+    let mut uri = String::from("file://");
+    for &byte in path.as_os_str().as_bytes() {
+        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
+            uri.push(char::from(byte));
+        } else {
+            let _ = write!(uri, "%{byte:02X}");
+        }
+    }
+    uri.push_str(match read {
+        Read::Immutable => "?mode=ro&immutable=1",
+        Read::WithLog => "?mode=ro",
+    });
+    uri
+}
+
+/// The file SQLite keeps beside a database: its name and a suffix.
+fn beside(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(suffix);
+    name.into()
 }
 
 /// Creates the database file with owner-only permissions before SQLite opens
@@ -139,6 +213,79 @@ mod tests {
             assert_eq!(mode & 0o777, 0o640);
             drop(daemon);
         }
+    }
+
+    fn files(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn reading_the_database_of_0_18_creates_no_file_beside_it() {
+        // The second name holds what a URI would read as its own syntax.
+        for folder in ["state", "a b?c#d%20e"] {
+            let root = tempfile::tempdir().unwrap();
+            let dir = root.path().join(folder);
+            fs::create_dir(&dir).unwrap();
+            let path = dir.join("volee.db");
+            drop(earlier_database(&path));
+            assert_eq!(files(&dir), ["volee.db"], "the fixture, closed cleanly");
+
+            for error in [
+                refuse_earlier(&path).unwrap_err(),
+                Store::open(&path).unwrap_err(),
+            ] {
+                assert!(
+                    matches!(error, StoreError::LegacyDatabase { events: 1 }),
+                    "{error:?}"
+                );
+            }
+            assert_eq!(files(&dir), ["volee.db"], "{folder}");
+            assert_eq!(files(root.path()), [folder]);
+        }
+    }
+
+    #[test]
+    fn reading_a_running_database_adds_no_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("volee.db");
+        let daemon = earlier_database(&path);
+        let before = files(dir.path());
+        assert!(refuse_earlier(&path).is_err());
+        assert_eq!(files(dir.path()), before);
+        drop(daemon);
+    }
+
+    #[test]
+    fn a_version_that_is_only_in_the_log_is_still_refused() {
+        let running = tempfile::tempdir().unwrap();
+        let daemon = earlier_database(&running.path().join("volee.db"));
+        // A copy of the database and its log, without the index of the log.
+        let copy = tempfile::tempdir().unwrap();
+        for name in ["volee.db", "volee.db-wal"] {
+            fs::copy(running.path().join(name), copy.path().join(name)).unwrap();
+        }
+        drop(daemon);
+        let error = Store::open(&copy.path().join("volee.db")).unwrap_err();
+        assert!(
+            matches!(error, StoreError::LegacyDatabase { events: 1 }),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn the_database_of_this_volee_passes_without_a_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("volee.db");
+        drop(Store::open(&path).unwrap());
+        let before = files(dir.path());
+        refuse_earlier(&path).unwrap();
+        refuse_earlier(&dir.path().join("missing.db")).unwrap();
+        assert_eq!(files(dir.path()), before);
     }
 
     #[test]

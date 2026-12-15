@@ -85,8 +85,6 @@ impl Earlier {
         let mut found: Vec<String> = fs::read_dir(state)
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            // What SQLite makes beside a database in WAL mode to read it.
-            .filter(|name| name != "volee.db-wal" && name != "volee.db-shm")
             .collect();
         found.sort();
         let mut expected: Vec<&str> = ["volee.db", "volee.sock"]
