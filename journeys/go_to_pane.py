@@ -73,10 +73,13 @@ def run(j):
     rex_ui.keys("p")
     j.check("p focuses the pane but says Rex did not switch sessions",
             rex_ui.sees("Pane focused, but Rex did not switch sessions."))
+    # The window wraps its lines where the session's name makes it: compare without
+    # spaces, line breaks and borders.
+    said = "".join(ch for ch in rex_ui.screen() if ch.isalnum() or ch == "-")
     j.check("because Remote Control is off, and which session to open",
-            rex_ui.sees("Remote Control", "Open the session"))
+            "RemoteControl" in said and "Openthesession" in said, rex_ui.screen())
     j.check("the session to open is the agent's",
-            "rc-test-journey-{}-agent-rexone".format(j.id) in rex_ui.screen().replace("\n", "").replace("┃", "").replace(" ", ""))
+            "rc-test-journey-{}-agent-rexone".format(j.id) in said)
     rex_ui.keys("Escape")
 
     # ---- volee in Rex, the agent in the same session ------------------------------------------------

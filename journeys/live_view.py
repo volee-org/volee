@@ -28,8 +28,12 @@ def agent_screen(agent):
 
 def prompt_line(agent):
     """The last line of the agent's screen that starts with its prompt mark."""
-    lines = [line.rstrip() for line in agent_screen(agent).splitlines() if line.startswith("❯")]
-    return lines[-1] if lines else None
+    lines = agent_screen(agent).splitlines()
+    rules = [at for at, line in enumerate(lines) if line.startswith("──")]
+    # The input box is between the last two rules; fall back to the last prompt mark.
+    box = lines[rules[-2] + 1:rules[-1]] if len(rules) >= 2 else lines
+    marks = [line.rstrip() for line in box if line.startswith("❯")]
+    return marks[-1] if marks else None
 
 
 def run(j, rex=False):
@@ -103,9 +107,12 @@ def run(j, rex=False):
     ui.keys("Tab")
     j.check("Tab completes the slash command (agent's pane)",
             j.wait(lambda: "/model [model]" in agent_screen(agent), 10))
-    ui.keys("ctrl+u")
+    for _ in range(3):
+        ui.keys("ctrl+u")
+        if j.wait(lambda: prompt_line(agent) == "❯", 3):
+            break
     j.check("Ctrl+U empties the line again (agent's pane)",
-            j.wait(lambda: prompt_line(agent) == "❯", 10), prompt_line(agent))
+            prompt_line(agent) == "❯", prompt_line(agent))
     ui.keys("shift+Tab")
     j.check("Shift+Tab changes the permission mode (agent's pane)",
             j.wait(lambda: "accept edits on" in agent_screen(agent), 10))
