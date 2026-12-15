@@ -216,7 +216,7 @@ fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
                 .any(|a| a.place == Place::Worker && a.name == name && there(a))
             {
                 return Some(format!(
-                    "a worker {name} is already running in {}: its worktree and branch are taken",
+                    "worker {name} already runs in {} (same worktree and branch)",
                     repo.name
                 ));
             }
@@ -224,18 +224,18 @@ fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
                 .join(".claude/worktrees")
                 .join(name)
                 .exists()
-                .then(|| format!("the worktree {name} already exists in {}", repo.name))
+                .then(|| format!("worktree {name} already exists in {}", repo.name))
         }
         Kind::Mission => busy
             .missions
             .iter()
             .any(|m| m == name)
-            .then(|| format!("a mission {name} is already open")),
+            .then(|| format!("mission {name} is already open")),
         Kind::Lead => busy
             .agents
             .iter()
             .any(|a| a.place == Place::Lead && a.name == name)
-            .then(|| format!("a lead {name} is already running")),
+            .then(|| format!("lead {name} is already running")),
     }
 }
 

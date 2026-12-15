@@ -238,7 +238,7 @@ fn a_worker_whose_name_a_live_agent_holds_in_that_repository_is_refused() {
     let mut taken_setup = setup();
     taken_setup.busy.agents = vec![busy(Place::Worker, "cart", "api")];
     let why = plan(&worker(), &taken_setup, "id", Where::Tab("tmux")).unwrap_err();
-    assert!(why.contains("already running in api"), "{why}");
+    assert!(why.contains("already runs in api"), "{why}");
     assert!(why.contains("use cart-2"), "{why}");
     let found = taken(&worker(), &taken_setup).unwrap();
     assert_eq!(found.instead, "cart-2");

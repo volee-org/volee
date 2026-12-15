@@ -282,7 +282,7 @@ fn body(
     }
     lines.extend(will_run(form, setup, place, room));
     if let Some(why) = &form.refused {
-        lines.push((why.clone(), fg(theme::RED)));
+        lines.extend(why.lines().map(|line| (line.to_owned(), fg(theme::RED))));
     }
     lines
 }

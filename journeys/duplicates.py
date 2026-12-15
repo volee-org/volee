@@ -52,6 +52,7 @@ def run(j):
     j.check("the screen says why it was refused",
             "already" in screen or "same" in screen or "exists" in screen
             or "taken" in screen, "no reason on the screen")
+    j.check("and offers a free name that Tab takes", "Tab uses" in screen and "-2" in screen)
     j.check("the screen does not say it started", "started in a new" not in screen)
     ui.keys("Escape")
     ui.keys("Escape")
@@ -83,6 +84,7 @@ def run(j):
     j.check("the screen says why it was refused",
             "already" in screen or "same" in screen or "exists" in screen
             or "taken" in screen, "no reason on the screen")
+    j.check("and offers a free name that Tab takes", "Tab uses" in screen and "-2" in screen)
     j.check("the screen does not say it started", "started in a new" not in screen)
     ui.keys("Escape")
     ui.keys("Escape")

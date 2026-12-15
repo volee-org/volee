@@ -487,7 +487,7 @@ impl Form {
 
     /// Says that the name is in use and offers a free one, which Tab takes.
     pub fn refuse_name(&mut self, taken: Taken) {
-        self.refused = Some(format!("{}. Tab uses {}", taken.why, taken.instead));
+        self.refused = Some(format!("{}\nTab uses {}", taken.why, taken.instead));
         self.offered = Some(taken.instead);
     }
 }
@@ -602,7 +602,7 @@ mod tests {
         let mut form = form();
         form.name = "cart".into();
         let taken = || Taken {
-            why: "a worker cart is already running in api".into(),
+            why: "worker cart already runs in api".into(),
             instead: "cart-2".into(),
         };
         form.refuse_name(taken());
