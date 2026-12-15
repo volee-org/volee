@@ -32,9 +32,10 @@ use crate::harness::{Capabilities, Harness};
 use crate::runner::{CommandRunner, Invocation, Output, RunError, SystemRunner};
 use crate::version::Version;
 
-/// The oldest Claude Code volee works with: the one `claude agents
-/// --json` and the hooks it relies on were measured on.
-pub const MINIMUM_VERSION: Version = Version::new(2, 1, 319);
+/// The oldest Claude Code volee works with: the one `claude agents --json`
+/// and the hooks it relies on were measured on. Setup, `doctor` and the
+/// daemon all check this one constant.
+pub const MINIMUM_VERSION: Version = Version::new(2, 1, 330);
 
 /// The environment variables that Claude Code sets for the processes it
 /// starts (its shell commands, hooks, MCP servers and background sessions)

@@ -62,7 +62,7 @@ impl Harness for FakeHarness {
 
     fn capabilities(&self) -> Result<Capabilities, HarnessError> {
         Ok(Capabilities {
-            version: Version::new(2, 1, 319),
+            version: Version::new(2, 1, 330),
         })
     }
 

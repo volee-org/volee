@@ -24,8 +24,8 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value, json};
 use volee_harness::Version;
+use volee_harness::claude::MINIMUM_VERSION;
 use volee_proto::paths::Paths;
-use volee_setup::MIN_CLAUDE;
 use volee_setup::hooks::is_volee_entry;
 
 use crate::connect::paths;
@@ -149,8 +149,8 @@ fn report_environment(paths: &Paths) {
              volee only observes it."
         ),
         Some(text) => match Version::find_in(&text) {
-            Some(version) if version < MIN_CLAUDE => println!(
-                "  MISSING  {claude} {text}: too old, {MIN_CLAUDE} or later is needed (`claude update`)"
+            Some(version) if version < MINIMUM_VERSION => println!(
+                "  MISSING  {claude} {text}: too old, {MINIMUM_VERSION} or later is needed (`claude update`)"
             ),
             _ => println!("  ok       {claude} {text}"),
         },

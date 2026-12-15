@@ -18,17 +18,13 @@ use std::time::Duration;
 
 use serde::Serialize;
 use volee_config::Config;
-use volee_harness::claude::{SESSION_VARIABLES, parse_listing};
+use volee_harness::claude::{MINIMUM_VERSION, SESSION_VARIABLES, parse_listing};
 use volee_harness::{CommandRunner, Invocation, Version};
 use volee_mux::Vars;
 
 pub use hooks::SettingsFile;
 pub use machine::{Multiplexer, Tool};
 pub use repositories::Repository;
-
-/// The oldest Claude Code volee was measured with: hooks, `claude agents
-/// --json` and the held decisions behave as documented from there.
-pub const MIN_CLAUDE: Version = Version::new(2, 1, 330);
 
 /// How long each program may take to answer.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -208,9 +204,9 @@ fn claude(
     };
     Claude {
         program: name,
-        supported: version.is_some_and(|version| version >= MIN_CLAUDE),
+        supported: version.is_some_and(|version| version >= MINIMUM_VERSION),
         version: version.map(|version| version.to_string()),
-        minimum: MIN_CLAUDE.to_string(),
+        minimum: MINIMUM_VERSION.to_string(),
         how,
         permission_mode: user.permission_mode.clone(),
     }

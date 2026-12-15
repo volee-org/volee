@@ -36,8 +36,8 @@
 //!     }
 //! }
 //!
-//! let claude = ClaudeCode::new(Canned("2.1.319 (Claude Code)\n"));
-//! assert_eq!(claude.version()?, Version::new(2, 1, 319));
+//! let claude = ClaudeCode::new(Canned("2.1.330 (Claude Code)\n"));
+//! assert_eq!(claude.version()?, Version::new(2, 1, 330));
 //! # Ok::<(), volee_harness::HarnessError>(())
 //! ```
 //!

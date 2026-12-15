@@ -32,8 +32,8 @@ fn session_variables() -> Vec<OsString> {
 
 #[test]
 fn version_runs_claude_version_from_the_query_directory() {
-    let claude = claude(vec![Ok(Output::success("2.1.319 (Claude Code)\n"))]);
-    assert_eq!(claude.version().unwrap(), Version::new(2, 1, 319));
+    let claude = claude(vec![Ok(Output::success("2.1.330 (Claude Code)\n"))]);
+    assert_eq!(claude.version().unwrap(), Version::new(2, 1, 330));
     let call = only_call(&claude);
     assert_eq!(call.program, Path::new("claude"));
     assert_eq!(call.args_lossy(), ["--version"]);
@@ -60,9 +60,9 @@ fn an_unreadable_version_is_reported() {
 
 #[test]
 fn capabilities_require_the_minimum_version() {
-    let current = claude(vec![Ok(Output::success("2.1.319 (Claude Code)"))]);
+    let current = claude(vec![Ok(Output::success("2.1.330 (Claude Code)"))]);
     let capabilities = current.capabilities().unwrap();
-    assert_eq!(capabilities.version, Version::new(2, 1, 319));
+    assert_eq!(capabilities.version, Version::new(2, 1, 330));
 
     let old = claude(vec![Ok(Output::success("2.0.14 (Claude Code)"))]);
     let error = old.capabilities().unwrap_err();
@@ -77,7 +77,7 @@ fn capabilities_require_the_minimum_version() {
         ),
         "{error:?}"
     );
-    assert!(error.to_string().contains("2.1.319 or newer"), "{error}");
+    assert!(error.to_string().contains("2.1.330 or newer"), "{error}");
 }
 
 #[test]
