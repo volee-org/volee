@@ -1,9 +1,7 @@
 //! [`GitCli`]: the [`Git`] implementation that runs the `git` executable.
 
 use std::ffi::OsString;
-use std::fmt::Write as _;
 use std::fs;
-use std::io;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -13,14 +11,9 @@ use volee_core::delivery::{Delivery, DiffStat, PushState};
 use crate::command::{Completed, Request, Runner};
 use crate::parse::{self, StatusSummary};
 use crate::{
-    BaseGuess, BaseSource, DeliveryQuery, DeliveryReport, DiffFormat, DiffOutput, Fingerprint, Git,
-    GitError, Head, MergeRefusal, NewWorktree, RemovalRefusal, RepoInfo, RepoSlug, WorktreeInfo,
+    BaseGuess, BaseSource, DeliveryQuery, DeliveryReport, Fingerprint, Git, GitError, Head,
+    MergeRefusal, RemovalRefusal, RepoInfo, RepoSlug, WorktreeInfo,
 };
-
-/// The most untracked files [`Git::diff`] lists or shows. The others are
-/// counted in a final line, so a forgotten build directory cannot flood the
-/// output or start thousands of processes.
-const MAX_UNTRACKED_FILES: usize = 100;
 
 /// How many times [`Git::delivery`] reads the evidence before it accepts a
 /// read during which the branch moved. A branch rarely moves twice within
@@ -71,7 +64,6 @@ pub struct GitCli {
     runner: Runner,
     timeout: Duration,
     write_timeout: Duration,
-    fetch_timeout: Duration,
 }
 
 impl GitCli {
@@ -83,10 +75,6 @@ impl GitCli {
     /// stopped, unless set with [`GitCli::write_timeout`]. A checkout can be
     /// slow: large repositories, Git LFS filters, hooks.
     pub const DEFAULT_WRITE_TIMEOUT: Duration = Duration::from_secs(600);
-
-    /// How long a fetch may run before it is stopped, unless set with
-    /// [`GitCli::fetch_timeout`].
-    pub const DEFAULT_FETCH_TIMEOUT: Duration = Duration::from_secs(300);
 
     /// How many commands may run at the same time, unless set with
     /// [`GitCli::max_concurrent`].
@@ -103,7 +91,6 @@ impl GitCli {
             runner: Runner::git(program.into(), Self::DEFAULT_MAX_CONCURRENT),
             timeout: Self::DEFAULT_TIMEOUT,
             write_timeout: Self::DEFAULT_WRITE_TIMEOUT,
-            fetch_timeout: Self::DEFAULT_FETCH_TIMEOUT,
         }
     }
 
@@ -130,13 +117,6 @@ impl GitCli {
     #[must_use]
     pub fn write_timeout(mut self, timeout: Duration) -> Self {
         self.write_timeout = timeout;
-        self
-    }
-
-    /// Sets how long a fetch may run before it is stopped.
-    #[must_use]
-    pub fn fetch_timeout(mut self, timeout: Duration) -> Self {
-        self.fetch_timeout = timeout;
         self
     }
 
@@ -494,24 +474,6 @@ impl GitCli {
             .object_id()
     }
 
-    /// Where a diff of the working tree of `dir` against `base` starts: the
-    /// merge base of `HEAD` and the base, or the empty tree when there is
-    /// none. Before the first commit, the base is not looked up: it may not
-    /// exist yet, and everything is new anyway.
-    fn diff_origin(&self, dir: &Path, base: &str) -> Result<String, GitError> {
-        let merge_base = match self.commit_of(dir, "HEAD")? {
-            Some(head) => {
-                let base = self.resolve_base(dir, base)?;
-                self.merge_base(dir, &base.commit, &head)?
-            }
-            None => None,
-        };
-        match merge_base {
-            Some(commit) => Ok(commit),
-            None => self.empty_tree(dir),
-        }
-    }
-
     /// What the agent's branch changes against its merge base: the working
     /// tree when the branch is checked out, so uncommitted changes count, and
     /// its tip otherwise.
@@ -620,25 +582,6 @@ impl GitCli {
             Some(0) => Ok(()),
             Some(1) => Err(invalid()),
             _ => Err(completed.failure()),
-        }
-    }
-
-    /// The environment that makes ssh fail instead of asking for a password,
-    /// a passphrase or a host key confirmation. Empty when the person chose
-    /// their own ssh command (`GIT_SSH_COMMAND`, `GIT_SSH` or
-    /// `core.sshCommand`), which is then left alone.
-    fn ssh_env(&self, repo: &Path) -> Result<Vec<(&'static str, &'static str)>, GitError> {
-        if self.runner.person_sets("GIT_SSH_COMMAND") || self.runner.person_sets("GIT_SSH") {
-            return Ok(Vec::new());
-        }
-        let configured = self
-            .git(repo)
-            .args(["config", "--get", "core.sshCommand"])
-            .run()?;
-        match configured.code {
-            Some(0) => Ok(Vec::new()),
-            Some(1) => Ok(vec![("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")]),
-            _ => Err(configured.failure()),
         }
     }
 
@@ -799,76 +742,6 @@ impl GitCli {
         let now = self.commit_of(worktree, &format!("refs/heads/{branch}"))?;
         Ok(now == report.delivery.tip)
     }
-
-    /// The error for a failed step of [`Git::add_worktree`]:
-    /// [`GitError::WorktreeIncomplete`] when the worktree exists anyway, so
-    /// the caller knows it is there.
-    fn creation_failure(&self, repo: &Path, path: &Path, error: GitError) -> GitError {
-        let registered = self.worktrees(repo).is_ok_and(|worktrees| {
-            worktrees
-                .iter()
-                .any(|worktree| same_path(&worktree.path, path))
-        });
-        if registered || path.exists() {
-            GitError::WorktreeIncomplete {
-                path: path.to_path_buf(),
-                source: Box::new(error),
-            }
-        } else {
-            error
-        }
-    }
-
-    /// Untracked files that are not ignored, relative to `top`. With
-    /// `collapse`, an untracked directory is one entry, as in `git status`.
-    fn untracked_files(&self, top: &Path, collapse: bool) -> Result<Vec<PathBuf>, GitError> {
-        let mut request = self
-            .git(top)
-            .args(["ls-files", "--others", "--exclude-standard", "-z"]);
-        if collapse {
-            request = request.args(["--directory", "--no-empty-directory"]);
-        }
-        request.parse(|stdout| Ok(parse::parse_nul_paths(stdout)))
-    }
-
-    /// Appends the untracked files of `top` as new-file diffs, then the
-    /// list of those that are not shown: nested repositories (listed as
-    /// directories, which git cannot diff against nothing), files beyond
-    /// [`MAX_UNTRACKED_FILES`] and files git cannot read.
-    fn append_untracked_patches(&self, top: &Path, out: &mut Bounded) -> Result<(), GitError> {
-        let entries = self.untracked_files(top, false)?;
-        let (mut left_out, files): (Vec<&Path>, Vec<&Path>) = entries
-            .iter()
-            .map(PathBuf::as_path)
-            .partition(|path| parse::names_directory(path));
-        for (index, file) in files.into_iter().enumerate() {
-            if out.is_full() {
-                return Ok(());
-            }
-            if index >= MAX_UNTRACKED_FILES {
-                left_out.push(file);
-                continue;
-            }
-            let completed = self
-                .git(top)
-                .args(["diff", "--no-index"])
-                .args(STABLE_DIFF)
-                .args(["--", "/dev/null"])
-                .arg(file)
-                .max_stdout(out.room())
-                .run()?;
-            // `--no-index` exits with 1 when the files differ, as they do.
-            if matches!(completed.code, Some(0 | 1)) || completed.truncated {
-                out.push(&completed.stdout);
-            } else {
-                // One unreadable file must not hide the rest of the diff.
-                tracing::debug!(error = %completed.failure(), "untracked file not shown");
-                left_out.push(file);
-            }
-        }
-        out.push_list("Untracked files not shown:", &left_out);
-        Ok(())
-    }
 }
 
 impl Default for GitCli {
@@ -949,70 +822,6 @@ impl Git for GitCli {
         Ok(parse::pick_default_branch(&references))
     }
 
-    fn add_worktree(
-        &self,
-        repo: &Path,
-        path: &Path,
-        branch: &str,
-        base: &str,
-    ) -> Result<NewWorktree, GitError> {
-        self.check_branch_name(repo, branch)?;
-        if self
-            .commit_of(repo, &format!("refs/heads/{branch}"))?
-            .is_some()
-        {
-            return Err(GitError::BranchExists {
-                branch: branch.to_owned(),
-            });
-        }
-        let path = absolute(repo, path)?;
-        match fs::symlink_metadata(&path) {
-            Ok(_) => return Err(GitError::PathExists { path }),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(source) => {
-                return Err(GitError::Io {
-                    action: "inspect",
-                    path,
-                    source,
-                });
-            }
-        }
-        let start = self.resolve_base(repo, base)?;
-        // A checkout may fetch large files over ssh (Git LFS).
-        let ssh = self.ssh_env(repo)?;
-        // Detached first: if git fails or is stopped while it checks out, no
-        // branch exists yet.
-        let added = self
-            .write(repo)
-            .args(["worktree", "add", "--quiet", "--detach", "--"])
-            .arg(&path)
-            .arg(&start.commit)
-            .envs(ssh.iter().copied())
-            .run()
-            .and_then(Completed::success);
-        if let Err(error) = added {
-            return Err(self.creation_failure(repo, &path, error));
-        }
-        // `--no-track`: the agent's branch must not take `origin/<base>` as
-        // its upstream, or its push state would compare with the base.
-        let switched = self
-            .write(&path)
-            .args(["switch", "--quiet", "--no-track", "--create", branch])
-            .envs(ssh.iter().copied())
-            .run()
-            .and_then(Completed::success);
-        if let Err(error) = switched {
-            return Err(GitError::WorktreeIncomplete {
-                path,
-                source: Box::new(error),
-            });
-        }
-        Ok(NewWorktree {
-            start_point: start.name,
-            start_commit: start.commit,
-        })
-    }
-
     fn remove_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError> {
         let path = absolute(repo, path)?;
         if let Some(reason) = self.removal_refusal(repo, &path)? {
@@ -1029,38 +838,6 @@ impl Git for GitCli {
                 "remove",
                 "--",
             ])
-            .arg(&path)
-            .stdout()?;
-        Ok(())
-    }
-
-    fn unlock_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError> {
-        let path = absolute(repo, path)?;
-        let worktrees = self.worktrees(repo)?;
-        let linked = worktrees
-            .iter()
-            .enumerate()
-            .find(|(_, worktree)| same_path(&worktree.path, &path));
-        let worktree = match linked {
-            Some((position, worktree)) if position > 0 => worktree,
-            Some(_) => {
-                return Err(GitError::RemovalRefused {
-                    path,
-                    reason: RemovalRefusal::MainCheckout,
-                });
-            }
-            None => {
-                return Err(GitError::RemovalRefused {
-                    path,
-                    reason: RemovalRefusal::NotAWorktree,
-                });
-            }
-        };
-        if worktree.locked.is_none() {
-            return Ok(());
-        }
-        self.write(repo)
-            .args(["worktree", "unlock", "--"])
             .arg(&path)
             .stdout()?;
         Ok(())
@@ -1086,44 +863,6 @@ impl Git for GitCli {
             report = self.read_delivery(worktree, query)?;
         }
         Ok(report)
-    }
-
-    fn diff(
-        &self,
-        worktree: &Path,
-        base: &str,
-        format: DiffFormat,
-        max_bytes: usize,
-    ) -> Result<DiffOutput, GitError> {
-        // Run from the top level, so untracked paths are relative to it.
-        let top = self
-            .git(worktree)
-            .args(["rev-parse", "--show-toplevel"])
-            .parse(parse::parse_path_line)?;
-        let from = self.diff_origin(&top, base)?;
-        let mut request = self.git(&top).arg("diff").args(STABLE_DIFF);
-        if format == DiffFormat::Stat {
-            request = request.arg("--stat");
-        }
-        let tracked = request
-            .arg(&from)
-            .arg("--")
-            .max_stdout(max_bytes)
-            .run()?
-            .success()?;
-        let mut out = Bounded::new(max_bytes);
-        out.push(&tracked.stdout);
-        if !out.is_full() {
-            match format {
-                DiffFormat::Stat => {
-                    let untracked = self.untracked_files(&top, true)?;
-                    let untracked: Vec<&Path> = untracked.iter().map(PathBuf::as_path).collect();
-                    out.push_list("Untracked files:", &untracked);
-                }
-                DiffFormat::Patch => self.append_untracked_patches(&top, &mut out)?,
-            }
-        }
-        Ok(out.finish())
     }
 
     fn merge(&self, repo: &Path, branch: &str, base: &str) -> Result<String, GitError> {
@@ -1180,37 +919,6 @@ impl Git for GitCli {
             .ok_or_else(|| GitError::UnknownRevision {
                 revision: "HEAD".to_owned(),
             })
-    }
-
-    fn fetch(&self, repo: &Path) -> Result<(), GitError> {
-        let remote = self
-            .git(repo)
-            .args(["config", "--get", "remote.origin.url"])
-            .run()?;
-        match remote.code {
-            Some(0) => {}
-            Some(1) => {
-                tracing::debug!(repo = %repo.display(), "no origin remote, nothing to fetch");
-                return Ok(());
-            }
-            _ => return Err(remote.failure()),
-        }
-        let ssh = self.ssh_env(repo)?;
-        // `--prune`: a remote branch deleted on the remote must not keep
-        // counting as pushed. `FETCH_HEAD` belongs to the person: a
-        // background fetch must not replace it.
-        self.git(repo)
-            .args([
-                "fetch",
-                "--quiet",
-                "--prune",
-                "--no-write-fetch-head",
-                "origin",
-            ])
-            .envs(ssh)
-            .timeout(self.fetch_timeout)
-            .stdout()?;
-        Ok(())
     }
 
     fn base_of(
@@ -1318,70 +1026,6 @@ struct Base {
     commit: String,
 }
 
-/// The text of [`Git::diff`], gathered within a byte limit.
-#[derive(Debug)]
-struct Bounded {
-    bytes: Vec<u8>,
-    limit: usize,
-}
-
-impl Bounded {
-    fn new(limit: usize) -> Self {
-        Self {
-            bytes: Vec::new(),
-            limit,
-        }
-    }
-
-    /// How many more bytes fit.
-    fn room(&self) -> usize {
-        self.limit.saturating_sub(self.bytes.len())
-    }
-
-    /// Whether the text went past the limit: it will be cut, so nothing more
-    /// is worth gathering.
-    fn is_full(&self) -> bool {
-        self.bytes.len() > self.limit
-    }
-
-    fn push(&mut self, bytes: &[u8]) {
-        self.bytes.extend_from_slice(bytes);
-    }
-
-    /// Appends `paths` under `title`, at most [`MAX_UNTRACKED_FILES`] of
-    /// them, after a blank line when text came before. Appends nothing when
-    /// there are no paths.
-    fn push_list(&mut self, title: &str, paths: &[&Path]) {
-        if paths.is_empty() {
-            return;
-        }
-        let mut list = String::new();
-        if !self.bytes.is_empty() {
-            list.push('\n');
-        }
-        list.push_str(title);
-        list.push('\n');
-        // Writing to a `String` never fails, so the results are ignored.
-        for path in paths.iter().take(MAX_UNTRACKED_FILES) {
-            let _ = writeln!(list, "  {}", path.display());
-        }
-        let omitted = paths.len().saturating_sub(MAX_UNTRACKED_FILES);
-        if omitted > 0 {
-            let _ = writeln!(list, "  ... and {omitted} more");
-        }
-        self.push(list.as_bytes());
-    }
-
-    /// The text, cut at a line break when it went past the limit.
-    fn finish(self) -> DiffOutput {
-        let keep = parse::truncation_point(&self.bytes, self.limit);
-        DiffOutput {
-            text: String::from_utf8_lossy(&self.bytes[..keep]).into_owned(),
-            truncated: keep < self.bytes.len(),
-        }
-    }
-}
-
 /// `path` relative to `repo`, made absolute without touching the file
 /// system, so git and this process agree on what it names.
 fn absolute(repo: &Path, path: &Path) -> Result<PathBuf, GitError> {
@@ -1397,74 +1041,4 @@ fn absolute(repo: &Path, path: &Path) -> Result<PathBuf, GitError> {
 /// resolved), is `path`.
 fn same_path(listed: &Path, path: &Path) -> bool {
     listed == path || fs::canonicalize(path).is_ok_and(|resolved| resolved == listed)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn text(out: Bounded) -> String {
-        out.finish().text
-    }
-
-    #[test]
-    fn path_lists_follow_the_text_after_a_blank_line() {
-        let mut out = Bounded::new(usize::MAX);
-        out.push(b" a.txt | 1 +\n 1 file changed, 1 insertion(+)\n");
-        out.push_list("Untracked files:", &[Path::new("new/"), Path::new("u.txt")]);
-        assert_eq!(
-            text(out),
-            " a.txt | 1 +\n 1 file changed, 1 insertion(+)\n\nUntracked files:\n  new/\n  u.txt\n"
-        );
-    }
-
-    #[test]
-    fn an_empty_path_list_adds_nothing() {
-        let mut out = Bounded::new(usize::MAX);
-        out.push_list("Untracked files:", &[]);
-        assert_eq!(text(out), "");
-        let mut out = Bounded::new(usize::MAX);
-        out.push_list("Untracked files:", &[Path::new("u.txt")]);
-        assert_eq!(text(out), "Untracked files:\n  u.txt\n");
-    }
-
-    #[test]
-    fn long_path_lists_are_capped() {
-        let names: Vec<String> = (0..MAX_UNTRACKED_FILES + 3)
-            .map(|i| format!("f{i}"))
-            .collect();
-        let paths: Vec<&Path> = names.iter().map(Path::new).collect();
-        let mut out = Bounded::new(usize::MAX);
-        out.push_list("Untracked files:", &paths);
-        let text = text(out);
-        assert_eq!(text.lines().count(), 1 + MAX_UNTRACKED_FILES + 1);
-        assert!(text.ends_with("  ... and 3 more\n"));
-    }
-
-    #[test]
-    fn bounded_text_is_cut_at_a_line_break() {
-        let mut out = Bounded::new(10);
-        assert_eq!(out.room(), 10);
-        out.push(b"one\ntwo\nthree\n");
-        assert!(out.is_full());
-        assert_eq!(
-            out.finish(),
-            DiffOutput {
-                text: "one\ntwo\n".into(),
-                truncated: true,
-            }
-        );
-        let mut out = Bounded::new(10);
-        out.push(b"one\n");
-        assert!(!out.is_full());
-        assert!(!out.finish().truncated);
-    }
-
-    #[test]
-    fn relative_paths_are_resolved_against_the_repository() {
-        let path = absolute(Path::new("/work/volee"), Path::new("../wt/feat")).unwrap();
-        assert_eq!(path, Path::new("/work/volee/../wt/feat"));
-        let path = absolute(Path::new("/work/volee"), Path::new("/elsewhere")).unwrap();
-        assert_eq!(path, Path::new("/elsewhere"));
-    }
 }

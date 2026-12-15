@@ -21,17 +21,14 @@ impl Agent {
     fn new() -> Self {
         let sandbox = Sandbox::new();
         let (clone, origin) = sandbox.cloned("volee");
-        let worktree = sandbox.path("wt/feat");
-        let created = sandbox
-            .cli()
-            .add_worktree(&clone, &worktree, "feat", "main")
-            .expect("create the agent's worktree");
+        let worktree = sandbox.worktree(&clone, "wt/feat", "feat", "main");
+        let start = sandbox.head(&worktree);
         Self {
             sandbox,
             clone,
             origin,
             worktree,
-            start: created.start_commit,
+            start,
         }
     }
 
@@ -441,11 +438,7 @@ fn a_repository_without_commits_reports_its_staged_files() {
 fn a_repository_without_a_remote_says_so_and_proves_a_local_merge() {
     let sandbox = Sandbox::new();
     let repo = sandbox.repo("local");
-    let worktree = sandbox.path("wt/local-feat");
-    sandbox
-        .cli()
-        .add_worktree(&repo, &worktree, "feat", "main")
-        .expect("create the agent's worktree");
+    let worktree = sandbox.worktree(&repo, "wt/local-feat", "feat", "main");
     let check = |unmerged_tip: Option<&str>| {
         let query = DeliveryQuery {
             branch: "feat",
@@ -490,11 +483,7 @@ fn a_repository_without_a_remote_says_so_and_proves_a_local_merge() {
 fn a_squash_in_a_repository_without_a_remote_is_not_a_merge_volee_can_prove() {
     let sandbox = Sandbox::new();
     let repo = sandbox.repo("local");
-    let worktree = sandbox.path("wt/local-feat");
-    sandbox
-        .cli()
-        .add_worktree(&repo, &worktree, "feat", "main")
-        .expect("create the agent's worktree");
+    let worktree = sandbox.worktree(&repo, "wt/local-feat", "feat", "main");
     sandbox.commit(&worktree, "a.rs", "a\n", "Add a.rs");
     let query = |unmerged_tip| DeliveryQuery {
         branch: "feat",

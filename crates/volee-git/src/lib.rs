@@ -4,8 +4,8 @@
 //! ([ADR 0010]): which repository, worktree and branch a directory belongs
 //! to, the worktrees of a repository, and the delivery evidence of an agent's
 //! work (commits, uncommitted changes, diff size, push and merge state) that
-//! the cleanup rule of [ADR 0011] relies on. It also creates and removes the
-//! worktrees volee launches agents in, and fetches.
+//! the cleanup rule of [ADR 0011] relies on. Once the person agreed to a
+//! work, it also merges it and removes its worktree.
 //!
 //! [`GitCli`] implements the trait by running the `git` executable, so every
 //! answer is the one the user's own git would give, configuration included.
@@ -18,8 +18,6 @@
 //!   never refresh the index of a worktree an agent is working in.
 //! - [`Git::remove_worktree`] never forces and refuses to remove anything
 //!   that would lose work; nothing in this crate ever deletes a branch.
-//! - [`Git::add_worktree`] creates the branch only once its worktree exists,
-//!   so a failure never leaves a stray branch.
 //! - git never waits for a person: standard input is closed, credential and
 //!   ssh prompts are disabled, and every command has a timeout after which
 //!   git and everything it started are stopped.
@@ -29,8 +27,7 @@
 //! The methods that compare with a base branch (`main`, `develop`...)
 //! compare with `origin/<base>` when that remote-tracking branch exists,
 //! because agents branch from it and pull requests merge into it; the local
-//! branch is used otherwise. Fetch first (see [`Git::fetch`]) for fresh
-//! answers.
+//! branch is used otherwise.
 //!
 //! # Requirements
 //!
@@ -42,7 +39,7 @@
 //! ```no_run
 //! use std::path::Path;
 //!
-//! use volee_git::{DeliveryQuery, DiffFormat, Git, GitCli};
+//! use volee_git::{DeliveryQuery, Git, GitCli};
 //!
 //! # fn main() -> Result<(), volee_git::GitError> {
 //! let git = GitCli::new();
@@ -55,8 +52,7 @@
 //! };
 //! let report = git.delivery(worktree, &query)?;
 //! let summary = report.delivery.summary(); // "2 commits · not pushed"
-//! let stat = git.diff(worktree, "main", DiffFormat::Stat, 64 * 1024)?;
-//! # let _ = (summary, stat);
+//! # let _ = summary;
 //! # Ok(())
 //! # }
 //! ```
@@ -111,33 +107,6 @@ pub trait Git: Send + Sync {
     /// `develop` that exists as a local branch, otherwise `None`.
     fn default_branch(&self, repo: &Path) -> Result<Option<String>, GitError>;
 
-    /// Creates `branch` from `base` and checks it out in a new worktree at
-    /// `path`.
-    ///
-    /// The branch starts from `origin/<base>` when that remote-tracking
-    /// branch exists (fetch first), from `base` otherwise, and has no
-    /// upstream until the agent pushes it. A relative `path` is resolved
-    /// against `repo`.
-    ///
-    /// Refuses, before touching the repository, when `branch` is not a valid
-    /// branch name ([`GitError::InvalidBranchName`]), when it already exists
-    /// ([`GitError::BranchExists`]), when `path` already exists
-    /// ([`GitError::PathExists`]) or when `base` names no commit
-    /// ([`GitError::UnknownRevision`]).
-    ///
-    /// The worktree is created first, detached, and the branch only once the
-    /// worktree exists, so a failure never leaves a stray branch. When the
-    /// worktree exists but a later step failed (a failing hook, or a
-    /// checkout stopped at its timeout), the error is
-    /// [`GitError::WorktreeIncomplete`].
-    fn add_worktree(
-        &self,
-        repo: &Path,
-        path: &Path,
-        branch: &str,
-        base: &str,
-    ) -> Result<NewWorktree, GitError>;
-
     /// Removes the worktree at `path` from the repository that contains
     /// `repo`. A relative `path` is resolved against `repo`.
     ///
@@ -153,19 +122,8 @@ pub trait Git: Send + Sync {
     /// contains submodules, reported as [`GitError::Failed`].
     ///
     /// Call this only once the cleanup rule
-    /// ([`tidy_verdict`](volee_core::delivery::tidy_verdict)) allows it.
+    /// allows it.
     fn remove_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError>;
-
-    /// Unlocks the worktree at `path` (`git worktree unlock`), which a
-    /// harness may leave locked after its session. Does nothing when it is
-    /// not locked; refuses, with [`GitError::RemovalRefused`], a path that is
-    /// not a linked worktree of the repository. A relative `path` is resolved
-    /// against `repo`.
-    ///
-    /// Unlocking deletes nothing, but it lifts a protection: call it only
-    /// right before [`Git::remove_worktree`], once the cleanup rule allows
-    /// the removal.
-    fn unlock_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError>;
 
     /// The delivery evidence of an agent's branch, checked out in
     /// `worktree`, compared with its base branch (see
@@ -183,8 +141,7 @@ pub trait Git: Send + Sync {
     /// - `diff`: what the branch changes against its merge base with the base
     ///   branch. When the branch is checked out, the working tree is
     ///   compared, so uncommitted changes to tracked files count too.
-    ///   Untracked files make the tree dirty and are shown by [`Git::diff`],
-    ///   but are not counted here.
+    ///   Untracked files make the tree dirty, but are not counted here.
     /// - `push`: commits of the branch missing from its upstream, or from
     ///   `origin/<branch>` when it was pushed without setting an upstream.
     ///   An upstream that is a local branch does not count.
@@ -221,29 +178,6 @@ pub trait Git: Send + Sync {
         query: &DeliveryQuery<'_>,
     ) -> Result<DeliveryReport, GitError>;
 
-    /// The changes in `worktree` against the merge base with `base`, as text
-    /// for a person to read, in at most `max_bytes` bytes.
-    ///
-    /// This is `git diff <merge-base>`: committed and uncommitted changes to
-    /// tracked files. Untracked files that are not ignored come after it, so
-    /// the files an agent created are visible: listed in
-    /// [`DiffFormat::Stat`], shown as new-file diffs in
-    /// [`DiffFormat::Patch`]. Implementations may cap how many untracked
-    /// files they show, and then say how many were left out.
-    ///
-    /// Without a merge base (before the first commit, or for unrelated
-    /// histories), everything is compared with the empty tree. The output is
-    /// meant for display: bytes that are not UTF-8 are replaced, and text
-    /// past `max_bytes` is cut at a line break and flagged as
-    /// [truncated](DiffOutput::truncated).
-    fn diff(
-        &self,
-        worktree: &Path,
-        base: &str,
-        format: DiffFormat,
-        max_bytes: usize,
-    ) -> Result<DiffOutput, GitError>;
-
     /// Merges `branch` into `base` in the main checkout of the repository
     /// that contains `repo`, with a merge commit (`git merge --no-ff`), and
     /// returns that commit. A branch that is already part of `base` is left
@@ -260,15 +194,6 @@ pub trait Git: Send + Sync {
     /// `git merge --abort`, so the checkout is as it was, and reported the
     /// same way. Never forces, never deletes a branch.
     fn merge(&self, repo: &Path, branch: &str, base: &str) -> Result<String, GitError>;
-
-    /// Fetches `origin` quietly and without prompting, and forgets the
-    /// remote-tracking branches deleted on the remote, so a push state never
-    /// relies on a branch that is gone.
-    ///
-    /// Does nothing when the repository has no `origin` remote, so callers
-    /// can fetch before [`Git::add_worktree`] or [`Git::delivery`] without
-    /// special-casing local-only repositories.
-    fn fetch(&self, repo: &Path) -> Result<(), GitError>;
 
     /// The repository `origin` points to on its forge, as `owner/name` (from
     /// `git remote get-url origin`, which applies `url.*.insteadOf`); `None`
@@ -439,15 +364,6 @@ pub struct WorktreeInfo {
     pub prunable: Option<String>,
 }
 
-/// A worktree created by [`Git::add_worktree`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct NewWorktree {
-    /// What the branch was created from: `origin/<base>` or `<base>`.
-    pub start_point: String,
-    /// The commit the branch starts at.
-    pub start_commit: String,
-}
-
 /// What [`Git::delivery`] is asked about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DeliveryQuery<'a> {
@@ -464,9 +380,7 @@ pub struct DeliveryQuery<'a> {
 /// from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeliveryReport {
-    /// The evidence, ready for a
-    /// [`DeliveryUpdated`](volee_core::event::EventKind::DeliveryUpdated)
-    /// event.
+    /// The evidence.
     pub delivery: Delivery,
     /// What the worktree has checked out.
     pub head: Head,
@@ -502,29 +416,6 @@ pub struct Head {
     pub commit: Option<String>,
 }
 
-/// How much of a diff [`Git::diff`] returns.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum DiffFormat {
-    /// One line per changed file and a summary (`git diff --stat`), then the
-    /// untracked files.
-    #[default]
-    Stat,
-    /// The full unified diff, then the content of the untracked files as
-    /// new-file diffs.
-    Patch,
-}
-
-/// The text returned by [`Git::diff`].
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DiffOutput {
-    /// The diff, for display.
-    pub text: String,
-    /// Whether the diff was longer than the limit asked for and `text` holds
-    /// only its beginning, cut at a line break.
-    pub truncated: bool,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -539,10 +430,6 @@ mod tests {
 
     #[test]
     fn types_round_trip_through_serde() {
-        assert_eq!(
-            serde_json::to_string(&DiffFormat::Patch).unwrap(),
-            "\"patch\""
-        );
         let worktree = WorktreeInfo {
             path: PathBuf::from("/work/volee"),
             branch: Some("feat/git".into()),

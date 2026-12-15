@@ -8,11 +8,11 @@
 //! are not here: they live in the rules files.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 mod repos;
 
@@ -68,13 +68,24 @@ pub enum ConfigError {
     },
 }
 
+/// A setting volee accepts and does not read, so that a file that has it
+/// still loads.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ignored;
+
+impl<'de> Deserialize<'de> for Ignored {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        IgnoredAny::deserialize(deserializer).map(|_| Self)
+    }
+}
+
 /// The whole configuration.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
-    /// Defaults for the agents volee launches.
+    /// How volee watches the agents.
     pub agents: AgentDefaults,
-    /// Repositories volee may launch agents in, by name: those of this
+    /// The repositories volee knows, by name: those of this
     /// file and, once loaded, those of `repos.json` beside it.
     pub repos: BTreeMap<String, Repo>,
     /// The names in `repos` that come from `repos.json`.
@@ -91,10 +102,10 @@ pub struct Config {
     /// home directory, to see one written since.
     #[serde(skip)]
     pub absent: Option<(PathBuf, PathBuf)>,
-    /// Messaging settings.
-    pub messages: Messages,
-    /// What the daemon does with git in the background.
-    pub git: GitSettings,
+    /// Accepted and ignored: a `config.lua` with a `messages` table loads.
+    pub messages: Ignored,
+    /// Accepted and ignored: a `config.lua` with a `git` table loads.
+    pub git: Ignored,
     /// Where the daemon receives Claude Code's hooks.
     pub hooks: Hooks,
     /// The AI pre-review of finished work.
@@ -247,72 +258,7 @@ impl Default for Hooks {
     }
 }
 
-/// What the daemon does with git in the background.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct GitSettings {
-    /// Which repositories the daemon fetches.
-    pub fetch: Fetch,
-}
-
-/// Which repositories the daemon fetches in the background (`git fetch
-/// --prune origin`, at most every five minutes), so that push states and
-/// merges reflect the remote.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Fetch {
-    /// The repositories of agents volee launched: their remote is part of
-    /// the work volee started.
-    #[default]
-    Launched,
-    /// Also the repositories of sessions volee discovered but did not
-    /// launch.
-    All,
-    /// None: evidence compares with what your own fetches brought.
-    Never,
-}
-
-impl Fetch {
-    /// Whether the repository of an agent may be fetched, given whether
-    /// volee launched the agent.
-    pub const fn allows(self, launched_by_volee: bool) -> bool {
-        match self {
-            Self::Launched => launched_by_volee,
-            Self::All => true,
-            Self::Never => false,
-        }
-    }
-}
-
-impl fmt::Display for Fetch {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Launched => "launched",
-            Self::All => "all",
-            Self::Never => "never",
-        })
-    }
-}
-
-/// Messaging settings.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Messages {
-    /// Whether volee may summarize threads with a model. Off unless the
-    /// person turns it on: each summary runs the harness with their account.
-    pub summaries: bool,
-    /// The model for summaries; `haiku` when unset.
-    pub summary_model: Option<String>,
-}
-
-impl Messages {
-    /// The model summaries use.
-    pub fn summary_model(&self) -> &str {
-        self.summary_model.as_deref().unwrap_or("haiku")
-    }
-}
-
-/// Defaults for the agents volee launches.
+/// How volee watches the agents.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AgentDefaults {
@@ -327,7 +273,7 @@ impl Default for AgentDefaults {
     }
 }
 
-/// A repository volee may launch agents in.
+/// A repository volee knows.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Repo {
@@ -723,7 +669,6 @@ mod tests {
     #[test]
     fn an_empty_file_is_the_defaults() {
         assert_eq!(parse("return {}").unwrap(), Config::default());
-        assert_eq!(Config::default().git.fetch, Fetch::Launched);
     }
 
     #[test]
@@ -740,26 +685,9 @@ mod tests {
     }
 
     #[test]
-    fn background_fetches_follow_the_setting() {
-        let fetch = |word: &str| {
-            parse(&format!("return {{ git = {{ fetch = '{word}' }} }}"))
-                .unwrap()
-                .git
-                .fetch
-        };
-        assert_eq!(fetch("all"), Fetch::All);
-        assert_eq!(fetch("never"), Fetch::Never);
-        assert_eq!(fetch("launched"), Fetch::Launched);
-        // Repositories of agents volee launched, and only those, by default.
-        assert!(Fetch::Launched.allows(true));
-        assert!(!Fetch::Launched.allows(false));
-        assert!(Fetch::All.allows(false));
-        assert!(!Fetch::Never.allows(true));
-        let error = parse("return { git = { fetch = 'sometimes' } }")
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("sometimes"), "{error}");
-        assert!(parse("return { git = { fetch = true } }").is_err());
+    fn tables_volee_no_longer_reads_are_accepted() {
+        let config = parse("return { messages = { summaries = true }, git = { fetch = 'all' } }");
+        assert_eq!(config.unwrap(), Config::default());
     }
 
     #[test]

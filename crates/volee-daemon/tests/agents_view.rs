@@ -19,9 +19,8 @@ use volee_core::reconcile::ListedSession;
 use volee_core::state::{AgentState, InputRequest};
 use volee_daemon::{AgentsViewConfig, Config, Daemon, EvidenceSources, ManualClock};
 use volee_git::{
-    BaseGuess, BranchHead, DeliveryQuery, DeliveryReport, DiffFormat, DiffOutput, Fingerprint,
-    Forge, ForgeStatus, Git, GitCli, GitError, MergeMethod, NewWorktree, RepoInfo, RepoSlug,
-    WorktreeInfo,
+    BaseGuess, BranchHead, DeliveryQuery, DeliveryReport, Fingerprint, Forge, ForgeStatus, Git,
+    GitCli, GitError, MergeMethod, RepoInfo, RepoSlug, WorktreeInfo,
 };
 use volee_harness::Harness;
 use volee_proto::client::{Client, ClientError};
@@ -48,20 +47,8 @@ impl Git for CountingGit {
     fn default_branch(&self, repo: &Path) -> Result<Option<String>, GitError> {
         self.inner.default_branch(repo)
     }
-    fn add_worktree(
-        &self,
-        repo: &Path,
-        path: &Path,
-        branch: &str,
-        base: &str,
-    ) -> Result<NewWorktree, GitError> {
-        self.inner.add_worktree(repo, path, branch, base)
-    }
     fn remove_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError> {
         self.inner.remove_worktree(repo, path)
-    }
-    fn unlock_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError> {
-        self.inner.unlock_worktree(repo, path)
     }
     fn delivery(
         &self,
@@ -70,20 +57,8 @@ impl Git for CountingGit {
     ) -> Result<DeliveryReport, GitError> {
         self.inner.delivery(worktree, query)
     }
-    fn diff(
-        &self,
-        worktree: &Path,
-        base: &str,
-        format: DiffFormat,
-        max_bytes: usize,
-    ) -> Result<DiffOutput, GitError> {
-        self.inner.diff(worktree, base, format, max_bytes)
-    }
     fn merge(&self, repo: &Path, branch: &str, base: &str) -> Result<String, GitError> {
         self.inner.merge(repo, branch, base)
-    }
-    fn fetch(&self, repo: &Path) -> Result<(), GitError> {
-        self.inner.fetch(repo)
     }
     fn origin(&self, repo: &Path) -> Result<Option<RepoSlug>, GitError> {
         self.inner.origin(repo)

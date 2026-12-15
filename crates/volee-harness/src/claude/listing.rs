@@ -130,7 +130,7 @@ pub fn parse_listing(stdout: &[u8]) -> Result<Listing, ParseError> {
 /// | `state` | volee state |
 /// | --- | --- |
 /// | `working` | working |
-/// | `blocked` | needs input, with [`input_request`] of `waitingFor` (or "blocked" when absent) |
+/// | `blocked` | needs input, with `input_request` of `waitingFor` (or "blocked" when absent) |
 /// | `done` | done while the process is alive ("ready for the next prompt"), stopped otherwise |
 /// | `failed` | failed |
 /// | `stopped` | stopped |
@@ -141,7 +141,7 @@ pub fn parse_listing(stdout: &[u8]) -> Result<Listing, ParseError> {
 /// | `status` | volee state |
 /// | --- | --- |
 /// | `busy` | working |
-/// | `waiting` | needs input, with [`input_request`] of `waitingFor` (or "waiting" when absent) |
+/// | `waiting` | needs input, with `input_request` of `waitingFor` (or "waiting" when absent) |
 /// | `idle` | idle |
 /// | none | idle while the process is alive, stopped otherwise |
 pub fn session_state(
@@ -180,7 +180,7 @@ pub fn session_state(
 /// `permission prompt` is a permission (the tool is not reported), `input
 /// needed` a question, `dialog open` a dialog; anything else, such as
 /// `sandbox request` or `worker request`, is kept as is.
-pub fn input_request(waiting_for: &str) -> InputRequest {
+fn input_request(waiting_for: &str) -> InputRequest {
     match waiting_for.trim() {
         "permission prompt" => InputRequest::Permission { tool: None },
         "input needed" => InputRequest::Question,

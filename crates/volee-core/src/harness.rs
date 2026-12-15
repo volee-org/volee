@@ -56,21 +56,6 @@ impl fmt::Display for SessionKey {
     }
 }
 
-/// How a session came to belong to an agent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum SessionOrigin {
-    /// The session was started by volee for this agent.
-    Started,
-    /// The session continues a previous session of the same agent in place.
-    Resumed,
-    /// The session is a copy of a previous session of the same agent, with a
-    /// new id and the same conversation.
-    Forked,
-    /// volee found the session already running.
-    Discovered,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

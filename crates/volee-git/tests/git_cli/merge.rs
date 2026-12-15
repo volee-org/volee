@@ -21,11 +21,7 @@ impl Work {
     fn new() -> Self {
         let sandbox = Sandbox::new();
         let repo = sandbox.repo("alpha");
-        let worktree = sandbox.path("wt/feat");
-        sandbox
-            .cli()
-            .add_worktree(&repo, &worktree, "feat", "main")
-            .expect("create the agent's worktree");
+        let worktree = sandbox.worktree(&repo, "wt/feat", "feat", "main");
         let tip = sandbox.commit(
             &worktree,
             "invoices.rs",

@@ -1,6 +1,6 @@
 [package]
 name = "volee-core"
-description = "Domain model of volee: agents, sessions, messages and missions, with no IO."
+description = "The types the crates of volee share, with no IO."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,7 +14,6 @@ categories = ["development-tools"]
 [dependencies]
 serde.workspace = true
 thiserror.workspace = true
-ulid.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

@@ -48,18 +48,6 @@ pub enum GitError {
         /// What was wrong with the output.
         detail: String,
     },
-    /// A worktree was not created because its branch already exists.
-    #[error("branch `{branch}` already exists")]
-    BranchExists {
-        /// The branch.
-        branch: String,
-    },
-    /// A worktree was not created because its directory already exists.
-    #[error("`{}` already exists", .path.display())]
-    PathExists {
-        /// The directory.
-        path: PathBuf,
-    },
     /// The name cannot be used for a branch.
     #[error("`{name}` is not a valid branch name")]
     InvalidBranchName {
@@ -90,17 +78,6 @@ pub enum GitError {
         checkout: PathBuf,
         /// Why not.
         reason: MergeRefusal,
-    },
-    /// Creating a worktree failed after git had created it: the worktree is
-    /// still there, but the operation did not complete (no branch, a failing
-    /// hook, or a checkout stopped at its timeout).
-    #[error("the worktree at `{}` was created, but not completed: {source}", .path.display())]
-    WorktreeIncomplete {
-        /// The worktree that exists.
-        path: PathBuf,
-        /// The step that failed.
-        #[source]
-        source: Box<GitError>,
     },
     /// A file system operation done around git failed.
     #[error("could not {action} `{}`: {source}", .path.display())]
@@ -272,12 +249,12 @@ mod tests {
     #[test]
     fn a_timeout_says_how_long_git_was_given() {
         let error = GitError::TimedOut {
-            command: "git fetch --quiet origin".into(),
+            command: "git merge --no-ff feat".into(),
             timeout: Duration::from_secs(300),
         };
         assert_eq!(
             error.to_string(),
-            "`git fetch --quiet origin` did not finish within 300s and was stopped"
+            "`git merge --no-ff feat` did not finish within 300s and was stopped"
         );
     }
 
@@ -321,22 +298,5 @@ mod tests {
                 format!("refusing to remove `/work/wt`: {expected}")
             );
         }
-    }
-
-    #[test]
-    fn an_incomplete_worktree_says_it_exists() {
-        let error = GitError::WorktreeIncomplete {
-            path: "/work/wt".into(),
-            source: Box::new(GitError::Failed {
-                command: "git switch".into(),
-                code: Some(1),
-                stderr: String::new(),
-            }),
-        };
-        assert_eq!(
-            error.to_string(),
-            "the worktree at `/work/wt` was created, but not completed: \
-             `git switch` failed with exit code 1"
-        );
     }
 }

@@ -2247,7 +2247,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
- "ulid",
 ]
 
 [[package]]
@@ -2295,7 +2294,6 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tracing",
- "ulid",
  "volee-core",
 ]
 

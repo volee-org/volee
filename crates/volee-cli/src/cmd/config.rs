@@ -111,7 +111,6 @@ pub(crate) fn check() -> Result<()> {
     if let Some(warning) = &config.repos_warning {
         println!("warning: {}", printable(warning));
     }
-    println!("  background fetch  {}", config.git.fetch);
     if config.repos.is_empty() {
         println!(
             "  repositories      none (add one with `{} repos add <path>`)",

@@ -20,17 +20,6 @@ return {
   --   },
   -- },
 
-  messages = {
-    -- summaries = true,
-    -- summary_model = "haiku",
-  },
-
-  git = {
-    -- Which repositories the daemon fetches in the background:
-    -- "launched" (default), "all" or "never".
-    -- fetch = "launched",
-  },
-
   review = {
     -- The AI pre-review of finished work (Claude Code's /code-review).
     -- The model and the number of reviewers come from rules.lua.
