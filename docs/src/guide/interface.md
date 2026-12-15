@@ -108,6 +108,12 @@ the worktrees of your repositories: `c` removes one, only when its work is
 proven to have landed, its tree is clean and no agent is in it. The branch is
 always kept.
 
+These lists follow on their own. When the selected line of Messages leaves
+(merged, answered), the line that takes its place is selected. Worktrees is
+read again when an agent ends, moves or changes its branch, never on a timer;
+what you do with git alone, outside any agent, shows when you open the view
+again. A removal says "working…" until it is done, then its row leaves.
+
 ## In the browser
 
 `volee ui` opens the inbox in your browser. It is a page served by the daemon

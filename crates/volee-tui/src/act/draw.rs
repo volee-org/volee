@@ -963,7 +963,9 @@ fn worktrees(app: &App, buffer: &mut Buffer, area: Rect) {
             let base = shown_base(row.base.as_deref(), row.base_source.as_deref());
             let _ = write!(state, "into {base} ");
         }
+        let removing = app.act.removing.as_ref() == Some(&row.path);
         let (said, color) = match (&row.kept_because, &row.delivered) {
+            _ if removing => ("working…".to_owned(), theme::YELLOW),
             (None, Some(proof)) => (format!("can go: {proof}"), theme::GREEN),
             (Some(why), _) => (why.clone(), theme::DIM),
             (None, None) => (String::new(), theme::DIM),

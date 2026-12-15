@@ -158,6 +158,16 @@ pub struct Act {
     pub(crate) journal: Vec<JournalLine>,
     pub(crate) worktrees: WorktreeList,
     pub(crate) worktrees_read: bool,
+    /// The worktrees are being read; `again` when what they depend on moved
+    /// since that read was asked.
+    reading: bool,
+    again: bool,
+    /// The worktree being removed, until the daemon answers.
+    pub(crate) removing: Option<PathBuf>,
+    /// A worktree removed while a read was on its way, which may still list it.
+    removed: Option<PathBuf>,
+    /// The line of Messages the selection was on, and its place.
+    line: Option<(String, usize)>,
     /// The row of the journal or of the worktrees, the file of the work.
     pub(crate) cursor: usize,
     /// How far a long text is scrolled.
@@ -257,12 +267,43 @@ impl App {
     /// Starts the 500 ms again when the request under the cursor is another
     /// one. Called after every key, click and snapshot.
     pub(crate) fn arm(&mut self) {
+        self.follow_lines();
         let id = self.request().map(|card| card.id.clone());
         match (id, &self.act.armed) {
             (Some(id), Some((armed, _))) if *armed == id => {}
             (Some(id), _) => self.act.armed = Some((id, self.now)),
             (None, _) => self.act.armed = None,
         }
+    }
+
+    /// When the selected line of Messages leaves the list (merged, answered,
+    /// read), the line that took its place is selected.
+    pub(crate) fn follow_lines(&mut self) {
+        if self.view != View::Messages || !matches!(self.act.mode, Mode::None) {
+            return;
+        }
+        let ids = self.messages();
+        if let Some((id, at)) = &self.act.line
+            && self.selected.as_ref() == Some(id)
+            && !ids.contains(id)
+            && let Some(next) = ids.get((*at).min(ids.len().saturating_sub(1)))
+        {
+            self.selected = Some(next.clone());
+        }
+        if let Some(at) = ids.iter().position(|id| Some(id) == self.selected.as_ref()) {
+            self.act.line = self.selected.clone().map(|id| (id, at));
+        }
+    }
+
+    /// Asks for the worktrees, one read at a time: what moves while one runs
+    /// asks for another when it answers.
+    pub(crate) fn read_worktrees(&mut self) -> Option<Effect> {
+        if self.act.reading {
+            self.act.again = true;
+            return None;
+        }
+        self.act.reading = true;
+        Some(Effect::Call(Call::Worktrees))
     }
 
     fn armed(&self, id: &str) -> bool {
@@ -628,6 +669,8 @@ impl App {
                 }))
             }
             'e' | 'E' => self.edit(None, Some(row.path), None, 1),
+            // One removal at a time.
+            'c' if self.act.removing.is_some() => None,
             'c' => {
                 match row.kept_because {
                     Some(why) => self.told("kept", &format!("Not removed: {why}.")),
@@ -877,7 +920,7 @@ impl App {
             Mode::Merge { session, tip, base } => {
                 if code == KeyCode::Char('y') && !offline {
                     self.act.mode = Mode::Work(session.clone());
-                    self.act.busy = Some("merging…");
+                    self.act.busy = Some("working… merging");
                     return Some(Some(Effect::Call(Call::Merge(session, tip, base))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
@@ -888,7 +931,8 @@ impl App {
             Mode::Tidy { repo, path, .. } => {
                 if code == KeyCode::Char('y') && !offline {
                     self.close();
-                    self.act.busy = Some("removing the worktree…");
+                    self.act.busy = Some("working… removing the worktree");
+                    self.act.removing = Some(path.clone());
                     return Some(Some(Effect::Call(Call::Tidy(repo, path))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
@@ -1043,6 +1087,20 @@ impl App {
         match reply {
             Reply::Acted { title, acted } => {
                 self.act.busy = None;
+                if title == "tidy"
+                    && let Some(path) = self.act.removing.take()
+                    && acted.ok
+                {
+                    // It leaves now, not when the list is next read.
+                    self.act.worktrees.rows.retain(|row| row.path != path);
+                    let bottom = self.act.worktrees.rows.len().saturating_sub(1);
+                    if self.view == View::Worktrees {
+                        self.act.cursor = self.act.cursor.min(bottom);
+                    }
+                    if self.act.reading {
+                        self.act.removed = Some(path);
+                    }
+                }
                 if !acted.ok || !acted.message.is_empty() {
                     self.told(title, &acted.message);
                 }
@@ -1051,7 +1109,7 @@ impl App {
                     return Some(Effect::Call(Call::Work(session.clone())));
                 }
                 if self.view == View::Worktrees {
-                    return Some(Effect::Call(Call::Worktrees));
+                    return self.read_worktrees();
                 }
             }
             Reply::Work(work) => {
@@ -1080,17 +1138,32 @@ impl App {
                         .min(self.act.journal.len().saturating_sub(1));
                 }
             }
-            Reply::Worktrees(list) => {
+            Reply::Worktrees(mut list) => {
+                self.act.reading = false;
+                if let Some(path) = self.act.removed.take() {
+                    list.rows.retain(|row| row.path != path);
+                }
+                let on = self.worktree().map(|row| row.path.clone());
                 self.act.worktrees = list;
                 self.act.worktrees_read = true;
                 if self.view == View::Worktrees {
-                    let bottom = self.act.worktrees.rows.len().saturating_sub(1);
-                    self.act.cursor = self.act.cursor.min(bottom);
+                    // The same worktree, else the line that took its place.
+                    let rows = &self.act.worktrees.rows;
+                    self.act.cursor = rows
+                        .iter()
+                        .position(|row| Some(&row.path) == on.as_ref())
+                        .unwrap_or_else(|| self.act.cursor.min(rows.len().saturating_sub(1)));
+                }
+                if std::mem::take(&mut self.act.again) && self.view == View::Worktrees {
+                    return self.read_worktrees();
                 }
             }
             Reply::Settings(settings) => self.act.settings = settings,
             Reply::Failed(why) => {
                 self.act.busy = None;
+                self.act.removing = None;
+                self.act.reading = false;
+                self.act.again = false;
                 self.told("the daemon", &why);
             }
         }
@@ -1102,7 +1175,7 @@ impl App {
         self.act.cursor = 0;
         match self.view {
             View::Journal => Some(Effect::Call(Call::Journal)),
-            View::Worktrees => Some(Effect::Call(Call::Worktrees)),
+            View::Worktrees => self.read_worktrees(),
             View::Messages => {
                 let ids = self.messages();
                 if !ids.iter().any(|id| Some(id) == self.selected.as_ref())

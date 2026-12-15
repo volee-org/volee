@@ -483,3 +483,142 @@ fn the_request_windows() {
     keys(&mut app, "3");
     insta::assert_snapshot!("messages_100x30", screen(&mut app));
 }
+
+#[test]
+fn the_cursor_of_messages_takes_the_place_of_a_line_that_left() {
+    let mut snapshot = snapshot();
+    let mut app = app_with(snapshot.clone());
+    keys(&mut app, "3");
+    let before = app.messages();
+    assert!(before.len() > 1, "{before:?}");
+    assert_eq!(app.selected.as_ref(), before.first());
+    let finished: Vec<String> = app
+        .column()
+        .1
+        .iter()
+        .map(|a| a.session_id.clone())
+        .collect();
+    let merged = finished.first().unwrap().clone();
+    while app.selected.as_ref() != Some(&merged) {
+        keys(&mut app, "j");
+    }
+    let at = before.iter().position(|id| *id == merged).unwrap();
+    // Its work is read, then merged from the card: the card stays.
+    keys(&mut app, "o");
+    for agent in &mut snapshot.agents {
+        if agent.session_id == merged {
+            agent.finished = false;
+        }
+    }
+    app.take(snapshot);
+    assert_eq!(app.selected.as_ref(), Some(&merged), "the card is open");
+    key(&mut app, KeyCode::Esc);
+    let after = app.messages();
+    assert!(!after.contains(&merged));
+    assert_eq!(app.selected.as_ref(), after.get(at.min(after.len() - 1)));
+    assert!(screen(&mut app).contains('▸'), "a line is highlighted");
+}
+
+#[test]
+fn a_line_that_leaves_while_nothing_is_open_hands_over_the_cursor_at_once() {
+    let mut snapshot = snapshot();
+    let mut app = app_with(snapshot.clone());
+    keys(&mut app, "3");
+    let before = app.messages();
+    // Its session is gone altogether, not only off the list.
+    let gone = before[0].clone();
+    assert_eq!(app.selected.as_ref(), Some(&gone));
+    snapshot.agents.retain(|a| a.session_id != gone);
+    snapshot.decisions.retain(|d| d.session_id != gone);
+    app.take(snapshot);
+    assert_eq!(app.selected.as_ref(), app.messages().first());
+}
+
+fn worktree_row(name: &str) -> WorktreeRow {
+    WorktreeRow {
+        repo: "/w/shop".into(),
+        repo_name: "shop".to_owned(),
+        path: format!("/w/shop-{name}").into(),
+        branch: Some(name.to_owned()),
+        base: Some("main".to_owned()),
+        delivered: Some("merged into main".to_owned()),
+        ..WorktreeRow::default()
+    }
+}
+
+fn worktree_list(names: &[&str]) -> Reply {
+    Reply::Worktrees(WorktreeList {
+        rows: names.iter().map(|name| worktree_row(name)).collect(),
+        errors: vec![],
+    })
+}
+
+#[test]
+fn worktrees_are_read_again_only_when_an_agent_in_one_moves() {
+    let read = Some(Effect::Call(Call::Worktrees));
+    let mut snapshot = snapshot();
+    let mut app = app_with(snapshot.clone());
+    assert_eq!(keys(&mut app, "5"), read);
+    app.reply(worktree_list(&["done"]));
+    assert_eq!(app.refresh(), None, "no timer reads them");
+
+    // What an agent is doing changes no row.
+    snapshot.agents[0].doing = Some("Read the readme".to_owned());
+    assert_eq!(app.take(snapshot.clone()), None);
+    // Its end does.
+    snapshot.agents[0].alive = false;
+    assert_eq!(app.take(snapshot.clone()), read);
+    // While that read runs, another change waits for its answer.
+    snapshot.agents[0].branch = Some("elsewhere".to_owned());
+    assert_eq!(app.take(snapshot.clone()), None);
+    assert_eq!(app.reply(worktree_list(&["done"])), read);
+    assert_eq!(app.reply(worktree_list(&["done"])), None);
+
+    // Elsewhere, nothing is read: entering the view reads.
+    keys(&mut app, "1");
+    snapshot.agents[0].alive = true;
+    assert_eq!(app.take(snapshot), None);
+}
+
+#[test]
+fn a_removal_says_it_works_and_the_row_leaves_when_it_is_done() {
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(worktree_list(&["done", "next"]));
+    screen(&mut app);
+    keys(&mut app, "c");
+    assert!(keys(&mut app, "y").is_some());
+    insta::assert_snapshot!("tidy_working_100x30", screen(&mut app));
+    assert_eq!(keys(&mut app, "c"), None, "one removal at a time");
+    app.reply(Reply::Acted {
+        title: "tidy",
+        acted: Acted {
+            ok: true,
+            message: "Removed; the branch done is kept".to_owned(),
+        },
+    });
+    key(&mut app, KeyCode::Esc);
+    let shown = screen(&mut app);
+    assert!(!shown.contains("done"), "{shown}");
+    assert!(!shown.contains("working…"), "{shown}");
+    assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("next"));
+}
+
+#[test]
+fn a_refused_removal_keeps_the_row() {
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(worktree_list(&["done"]));
+    screen(&mut app);
+    keys(&mut app, "cy");
+    app.reply(Reply::Acted {
+        title: "tidy",
+        acted: Acted {
+            ok: false,
+            message: "Kept: locked".to_owned(),
+        },
+    });
+    key(&mut app, KeyCode::Esc);
+    let shown = screen(&mut app);
+    assert!(shown.contains("can go: merged into main"), "{shown}");
+}

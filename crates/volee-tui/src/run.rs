@@ -167,11 +167,11 @@ pub fn run(options: &Options) -> Result<(), RunError> {
                 }
                 Message::Input(_) => None,
                 Message::Snapshot(snapshot) => {
-                    app.take(*snapshot);
+                    let effect = app.take(*snapshot);
                     if app.act.settings.editors.is_empty() {
                         fetch_settings(&options.socket, &sender);
                     }
-                    None
+                    effect
                 }
                 Message::Reply(reply) => app.reply(*reply),
                 Message::Lost => {

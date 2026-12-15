@@ -2,13 +2,14 @@
 //! what has to happen outside is returned as an [`Effect`].
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::{Position, Rect};
 use volee_core::state::{AgentState, InputRequest};
-use volee_proto::ui::{DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Act, Call, Open};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
@@ -292,6 +293,29 @@ pub struct App {
     pub(crate) motion: Motion,
 }
 
+/// Who runs where, on which branch, and what git says of it.
+type InWorktree<'a> = (&'a str, bool, &'a Path, Option<&'a str>, Option<Changes>);
+
+/// What of the agents a row of Worktrees depends on. Not what an agent is
+/// doing.
+fn in_worktrees(snapshot: &Snapshot) -> Vec<InWorktree<'_>> {
+    let mut facts: Vec<_> = snapshot
+        .agents
+        .iter()
+        .map(|agent| {
+            (
+                agent.session_id.as_str(),
+                agent.alive,
+                agent.cwd.as_path(),
+                agent.branch.as_deref(),
+                agent.changes,
+            )
+        })
+        .collect();
+    facts.sort_unstable_by_key(|fact| fact.0);
+    facts
+}
+
 /// How long an ended subagent stays on screen.
 pub(crate) const SUBAGENT_LINGER_MS: i64 = 5 * 60_000;
 
@@ -304,10 +328,16 @@ impl App {
         }
     }
 
-    /// Takes a new snapshot; the first one selects what is most urgent.
-    pub fn take(&mut self, snapshot: Snapshot) {
+    /// Takes a new snapshot; the first one selects what is most urgent. What
+    /// it returns reads again what is on screen and no longer true.
+    pub fn take(&mut self, snapshot: Snapshot) -> Option<Effect> {
+        // Nothing is polled: the worktrees are read when an agent that
+        // could be in one, or could change one, moved.
+        let moved = in_worktrees(&self.snapshot) != in_worktrees(&snapshot);
         self.snapshot = snapshot;
         self.connection = Connection::Online;
+        // Before the selection of an agent that is gone moves elsewhere.
+        self.follow_lines();
         let asked = self
             .selected
             .as_deref()
@@ -328,6 +358,9 @@ impl App {
         }
         self.observe();
         self.settle();
+        (moved && self.view == View::Worktrees)
+            .then(|| self.read_worktrees())
+            .flatten()
     }
 
     /// The daemon went away.
