@@ -26,6 +26,9 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
 
     /// The person's home directory, to write `~`.
     fn home(&self) -> PathBuf;
+    /// Opens the Claude Code session that proposes a setup in a new tab:
+    /// what to tell the person, or why there is none.
+    fn open_claude(&self) -> Result<Vec<String>, String>;
     /// How the person calls this program.
     fn command(&self) -> &str;
 

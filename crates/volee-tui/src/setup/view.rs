@@ -276,7 +276,7 @@ fn content(
         Step::Looking | Step::Found => {
             dim(
                 &mut keys,
-                "↵ see the proposal   + add a path   c check again   D demo   esc skip",
+                "↵ proposal   + add a path   c check again   s with Claude   D demo   esc skip",
             );
             (
                 "welcome to volee · what it found",
@@ -310,7 +310,7 @@ fn content(
             );
             dim(
                 &mut keys,
-                "c check again                              esc close",
+                "c check again   s set up with Claude       esc close",
             );
             ("setup · repositories", lines, cursor, keys)
         }

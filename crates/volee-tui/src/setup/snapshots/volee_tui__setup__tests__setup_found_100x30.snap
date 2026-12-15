@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
-  ┃  ↵ see the proposal   + add a path   c check again   D demo   esc skip                       ┃
+  ┃  ↵ proposal   + add a path   c check again   s with Claude   D demo   esc skip               ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   SETUP   1 of 2 · found                                                         ↵ next   esc skip

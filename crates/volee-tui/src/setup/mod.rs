@@ -79,6 +79,8 @@ pub enum Ask {
     Forget(String),
     /// Write (`true`) or remove the hooks of a repository.
     Hooks(PathBuf, bool),
+    /// Open the setup session of Claude Code.
+    Claude,
 }
 
 /// What comes back.
@@ -90,6 +92,8 @@ pub enum Reply {
     Wrote(Vec<(Task, Result<(), String>)>),
     /// One change of the repositories screen.
     Changed(Result<String, String>),
+    /// The setup session: what to tell the person, or why there is none.
+    Claude(Result<Vec<String>, String>),
 }
 
 /// What a key asked for.
@@ -246,6 +250,11 @@ impl Wizard {
                 self.step = Step::Done;
                 None
             }
+            // Opened, the setup makes way for its report (`App::setup_said`).
+            Reply::Claude(said) => {
+                self.note = said.err();
+                None
+            }
             Reply::Changed(said) => {
                 self.note = Some(said.unwrap_or_else(|why| why));
                 self.busy = true;
@@ -366,6 +375,12 @@ impl Wizard {
             KeyCode::Up | KeyCode::Char('k') => self.cursor = self.cursor.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => {
                 self.cursor = (self.cursor + 1).min(self.lines().saturating_sub(1));
+            }
+            KeyCode::Char('s')
+                if matches!(self.step, Step::Found | Step::Repositories)
+                    && self.found.as_ref().is_some_and(|f| f.claude.supported) =>
+            {
+                return self.ask(Ask::Claude);
             }
             KeyCode::Char('c') if self.step != Step::Done => {
                 return self.ask(Ask::Detect(self.typed.clone()));

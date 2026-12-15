@@ -69,6 +69,10 @@ impl SetupHost for Host {
         home()
     }
 
+    fn open_claude(&self) -> Result<Vec<String>, String> {
+        super::setup::open_in_tab().map_err(|e| said(&e))
+    }
+
     fn command(&self) -> &str {
         &self.command
     }

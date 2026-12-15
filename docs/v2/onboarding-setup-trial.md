@@ -84,7 +84,7 @@ volee propose -- volee doctor --project ~/sandbox/alpha
   `propose`, then Enter in the pane. This is what the accepted note asks
   (manual mode); allowing `propose` and `setup --detect` for that session
   would leave only Enter.
-- `[n]` prints the commands. It is to open the setup screens (step 2) once they
-  are there.
+- `[n]` printed the commands. It now opens the setup screens (step 2), and
+  still prints them where the output is not a terminal.
 - A new tab coming to the front was not seen: no client was attached to the
   trial's sessions.

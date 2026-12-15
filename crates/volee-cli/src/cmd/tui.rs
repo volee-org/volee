@@ -8,7 +8,12 @@ use anyhow::{Context, Result, bail};
 use crate::connect::{connect_or_start, paths};
 
 pub(crate) fn run() -> ExitCode {
-    crate::report(open())
+    crate::report(open(false))
+}
+
+/// The interface with the setup open: `volee setup` without AI.
+pub(crate) fn setup() -> Result<()> {
+    open(true)
 }
 
 /// `volee demo`: no daemon is started, nothing is read.
@@ -30,7 +35,7 @@ fn needs_a_terminal() -> Result<()> {
     Ok(())
 }
 
-fn open() -> Result<()> {
+fn open(setup: bool) -> Result<()> {
     needs_a_terminal()?;
     let paths = paths()?;
     // Starts the daemon when none runs and checks that it speaks this
@@ -52,6 +57,7 @@ fn open() -> Result<()> {
             command.clone(),
         ))),
         command,
+        setup,
     })?;
     Ok(())
 }

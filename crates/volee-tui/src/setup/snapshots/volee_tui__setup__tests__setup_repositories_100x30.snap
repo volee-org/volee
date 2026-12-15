@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃  + add   space hooks on/off (shows the change first)   x forget                              ┃
-  ┃  c check again                              esc close                                        ┃
+  ┃  c check again   s set up with Claude       esc close                                        ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   SETUP   api                                                      + add   space hooks   esc close

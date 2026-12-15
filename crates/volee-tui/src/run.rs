@@ -60,6 +60,8 @@ pub struct Options {
     pub theme: Option<String>,
     /// What the setup reads and writes; `None` in the demo, which has none.
     pub host: Option<Arc<dyn SetupHost>>,
+    /// Open the setup at start, first run or not.
+    pub setup: bool,
 }
 
 /// Why the interface stopped on its own.
@@ -128,6 +130,7 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         settings,
         theme,
         host: None,
+        setup: false,
     };
     interface(&nothing, true)
 }
@@ -188,7 +191,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         app.host.clone_from(&options.host);
         // Once, at the first run without a `config.lua`.
         if let Some(host) = &options.host
-            && host.first_run()
+            && (options.setup || host.first_run())
             && let Some(Effect::Setup(ask)) = app.open_setup()
         {
             host.mark_seen();
@@ -828,7 +831,7 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
 fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
     let (host, sender) = (Arc::clone(host), sender.clone());
     thread::spawn(move || {
-        let changes = !matches!(ask, Ask::Detect(_));
+        let changes = !matches!(ask, Ask::Detect(_) | Ask::Claude);
         let reply = match ask {
             Ask::Detect(typed) => SetupReply::Found(Box::new(host.detect(&typed))),
             Ask::Write(tasks) => SetupReply::Wrote(
@@ -846,6 +849,7 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                     })
                     .collect(),
             ),
+            Ask::Claude => SetupReply::Claude(host.open_claude()),
             Ask::Add(path) => SetupReply::Changed(
                 host.add_repository(&path)
                     .map(|said| said.lines().next().unwrap_or_default().to_owned()),

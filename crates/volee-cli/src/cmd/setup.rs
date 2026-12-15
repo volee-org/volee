@@ -13,7 +13,7 @@ use volee_config::with_tilde;
 use volee_harness::SystemRunner;
 use volee_mux::Vars;
 use volee_setup::{Detection, Input, Repository, SettingsFile};
-use volee_tui::launch::{SETUP_NAME, SetupSession, new_session_id};
+use volee_tui::launch::{SETUP_MODEL, SETUP_NAME, SetupSession, new_session_id};
 
 use super::repos::home;
 use crate::connect::paths;
@@ -230,32 +230,83 @@ fn by_hand(found: &Detection, typed: &str) -> String {
     out
 }
 
+fn supported(found: &Detection) -> Result<()> {
+    let claude = &found.claude;
+    if claude.supported {
+        return Ok(());
+    }
+    match &claude.version {
+        None => bail!("Claude Code is needed: {}", claude.how),
+        Some(version) => bail!(
+            "Claude Code {version} is too old, {} or later is needed (`claude update`)",
+            claude.minimum
+        ),
+    }
+}
+
+/// How the session runs volee, and what a command it proposes starts with.
+fn typed_of(input: &Input) -> Result<(String, String)> {
+    let env = &input.env;
+    let program = std::env::current_exe().context("cannot find this program")?;
+    let word = program_word(env, &program, &input.command);
+    let typed = quoted(&typed_words(
+        env,
+        &word,
+        &input.config_file,
+        plain_config_file(env, &word).as_deref(),
+    ));
+    Ok((volee_mux::shell::quote(&word), typed))
+}
+
+/// The setup session, before anything happens.
+fn session(input: Input, found: &Detection, model: String) -> Result<SetupSession> {
+    let (volee, typed) = typed_of(&input)?;
+    let claude = volee_mux::find_program(&found.claude.program, &input.env).map_or_else(
+        || found.claude.program.clone(),
+        |path| path.display().to_string(),
+    );
+    Ok(SetupSession {
+        claude,
+        model,
+        cwd: input.cwd,
+        brief: paths()?
+            .state_dir
+            .join("briefs")
+            .join(format!("setup-{}.md", new_session_id())),
+        volee,
+        typed,
+        env: input.env,
+    })
+}
+
+/// The setup session in a new tab, asked for from the interface, which holds
+/// the terminal: there is no running it here.
+pub(crate) fn open_in_tab() -> Result<Vec<String>> {
+    let (input, found) = look()?;
+    supported(&found)?;
+    let adapters = volee_mux::detect(&home(), &input.env);
+    let Some(multiplexer) = volee_mux::current(&adapters, &input.env) else {
+        bail!(
+            "No multiplexer here to open a tab in: run `{} setup` in a terminal.",
+            input.command
+        );
+    };
+    let done = session(input, &found, SETUP_MODEL.to_owned())?.open_tab(multiplexer);
+    if !done.ok {
+        bail!("{}", done.report.lines.join(" "));
+    }
+    Ok(done.report.lines)
+}
+
 /// `volee setup`: shows what was found, asks, then opens the session.
 pub(crate) fn open(model: String) -> Result<()> {
     let (input, found) = look()?;
-    let claude = &found.claude;
-    if !claude.supported {
-        match &claude.version {
-            None => bail!("Claude Code is needed: {}", claude.how),
-            Some(version) => bail!(
-                "Claude Code {version} is too old, {} or later is needed (`claude update`)",
-                claude.minimum
-            ),
-        }
-    }
-    let env = input.env;
-    let home = home();
-    let adapters = volee_mux::detect(&home, &env);
+    supported(&found)?;
+    let env = input.env.clone();
+    let adapters = volee_mux::detect(&home(), &env);
     let here = volee_mux::current(&adapters, &env);
     let multiplexer = here.map(|a| if a.name() == "rex" { "Rex" } else { a.name() });
-    let program = std::env::current_exe().context("cannot find this program")?;
-    let word = program_word(&env, &program, &input.command);
-    let typed = quoted(&typed_words(
-        &env,
-        &word,
-        &input.config_file,
-        plain_config_file(&env, &word).as_deref(),
-    ));
+    let typed = typed_of(&input)?.1;
 
     print!("{}", offer(&found, multiplexer, &model));
     print!("\nOpen it? [y] yes   [n] the same setup without AI   [q] quit: ");
@@ -269,6 +320,11 @@ pub(crate) fn open(model: String) -> Result<()> {
     match answer.trim() {
         "y" | "yes" => {}
         "n" | "no" => {
+            // The same setup on screens; only the commands where there is no
+            // screen to draw them on.
+            if std::io::stdout().is_terminal() {
+                return super::tui::setup();
+            }
             print!("\n{}", by_hand(&found, &typed));
             return Ok(());
         }
@@ -283,20 +339,7 @@ pub(crate) fn open(model: String) -> Result<()> {
     if let Err(error) = super::launch::start_daemon() {
         eprintln!("warning: the daemon did not start: {error:#}");
     }
-    let claude = volee_mux::find_program(&claude.program, &env)
-        .map_or_else(|| claude.program.clone(), |path| path.display().to_string());
-    let session = SetupSession {
-        claude,
-        model,
-        cwd: input.cwd,
-        brief: paths()?
-            .state_dir
-            .join("briefs")
-            .join(format!("setup-{}.md", new_session_id())),
-        volee: volee_mux::shell::quote(&word),
-        typed,
-        env,
-    };
+    let session = session(input, &found, model)?;
     if let Some(multiplexer) = here {
         let done = session.open_tab(multiplexer);
         let text = done.report.lines.join("\n");

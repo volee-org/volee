@@ -26,6 +26,9 @@ screens, the repositories screen and the path field of `+`.
 | `+` dialog: path typed, `tab` completes, a haiku worker starts in its worktree and answers | pass |
 | The daemon receives the hooks of the worker, and of a `claude` run by hand in the repository whose file the setup wrote | pass |
 | `doctor --remove --project` removes the file the setup created | pass |
+| From the first screen `D` plays the demo and `q` comes back to it; `esc` shows the empty tree, whose `S` reopens the setup | pass |
+| `volee setup` then `n` opens these screens | pass |
+| `s` opens the Claude Code setup session in a new tmux tab (haiku for the trial), which asks before it reads | pass |
 
 ## Found and fixed
 

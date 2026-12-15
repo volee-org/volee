@@ -159,6 +159,10 @@ impl SetupHost for Fake {
     fn home(&self) -> PathBuf {
         PathBuf::from(HOME)
     }
+    fn open_claude(&self) -> Result<Vec<String>, String> {
+        self.did("claude".to_owned());
+        Ok(vec!["started in a new tab".to_owned()])
+    }
     fn command(&self) -> &'static str {
         "volee"
     }
@@ -255,6 +259,7 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
                 })
                 .collect(),
         ),
+        Ask::Claude => Reply::Claude(host.open_claude()),
         Ask::Add(path) => Reply::Changed(host.add_repository(&path)),
         Ask::Forget(name) => Reply::Changed(host.forget_repository(&name)),
         Ask::Hooks(path, on) => Reply::Changed(
@@ -573,4 +578,17 @@ fn the_first_screen_opens_the_demo_and_stays_under_it() {
     assert_eq!(press(&mut app, &[KeyCode::Char('D')]), Some(Effect::Demo));
     assert_eq!(step(&app), Some(Step::Found));
     assert_eq!(done(&host), Vec::<String>::new());
+}
+
+#[test]
+fn s_opens_the_session_of_claude_and_says_so() {
+    for configured in [false, true] {
+        let (mut app, host) = opened(configured);
+        let effect = press(&mut app, &[KeyCode::Char('s')]);
+        answer(&mut app, &host, effect);
+        assert_eq!(step(&app), None);
+        let shown = screen(&mut app, 100, 30);
+        assert!(shown.contains("started in a new tab"), "{shown}");
+        assert_eq!(done(&host), ["claude"]);
+    }
 }
