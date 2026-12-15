@@ -13,7 +13,7 @@ get the answer, without blocking on a terminal nobody watches.
 ## Decision
 
 - `volee mcp --join <name> [--harness <kind>]` is an MCP server with two
-  tools. `ask_human` takes a question and, optionally, two to six short
+  tools. `ask_human` takes a question and two to six short
   answers to offer. `read_answers` returns what the person answered.
 - The asker is its name, its harness and the directory the server runs in,
   which is what the person wrote in that harness's configuration. The same

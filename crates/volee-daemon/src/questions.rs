@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use tokio::sync::watch;
-use volee_proto::questions::{Answered, AskParams, Asked, Asker, MAX_OPTIONS};
+use volee_proto::questions::{Answered, AskParams, Asked, Asker, MAX_OPTIONS, MIN_OPTIONS};
 use volee_proto::ui::{DecisionCard, DecisionKind};
 use volee_store::{Question, Store};
 
@@ -60,9 +60,12 @@ impl Questions {
                 "a question has from 1 to {MAX_QUESTION} characters"
             )));
         }
-        if options.len() > MAX_OPTIONS || options.iter().any(|o| o.chars().count() > MAX_OPTION) {
+        if !(MIN_OPTIONS..=MAX_OPTIONS).contains(&options.len())
+            || options.iter().any(|o| o.chars().count() > MAX_OPTION)
+        {
             return Err(DaemonError::InvalidParams(format!(
-                "a question offers at most {MAX_OPTIONS} answers of {MAX_OPTION} characters"
+                "a question offers from {MIN_OPTIONS} to {MAX_OPTIONS} answers of at most \
+                 {MAX_OPTION} characters"
             )));
         }
         if params.asker.name.trim().is_empty() {
@@ -145,5 +148,80 @@ pub(crate) fn card(question: &Question) -> DecisionCard {
         created_at: question.asked_at,
         expires_at: 0,
         asked_by: Some(question.asker.name.clone()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    fn questions() -> Questions {
+        Questions::new(Store::open_in_memory().unwrap())
+    }
+
+    fn ask(question: &str, options: &[&str]) -> AskParams {
+        AskParams {
+            asker: Asker {
+                name: "reviewer".into(),
+                harness: "codex".into(),
+                cwd: PathBuf::from("/work"),
+            },
+            question: question.into(),
+            options: options.iter().map(|o| (*o).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn two_to_six_answers_are_accepted() {
+        let questions = questions();
+        for count in MIN_OPTIONS..=MAX_OPTIONS {
+            let options: Vec<String> = (0..count).map(|n| format!("answer {n}")).collect();
+            let options: Vec<&str> = options.iter().map(String::as_str).collect();
+            assert!(
+                questions.ask(&ask("Ship it?", &options), 1).is_ok(),
+                "{count}"
+            );
+        }
+    }
+
+    #[test]
+    fn fewer_than_two_or_more_than_six_answers_are_refused() {
+        let questions = questions();
+        assert!(questions.ask(&ask("Ship it?", &[]), 1).is_err());
+        assert!(questions.ask(&ask("Ship it?", &["yes"]), 1).is_err());
+        // Blank answers do not count.
+        assert!(questions.ask(&ask("Ship it?", &["yes", "  "]), 1).is_err());
+        let seven = ["a", "b", "c", "d", "e", "f", "g"];
+        assert!(questions.ask(&ask("Ship it?", &seven), 1).is_err());
+    }
+
+    #[test]
+    fn the_length_limits_are_enforced() {
+        let questions = questions();
+        let long_option = "x".repeat(MAX_OPTION + 1);
+        assert!(
+            questions
+                .ask(&ask("Ship it?", &["yes", &long_option]), 1)
+                .is_err()
+        );
+        let edge_option = "x".repeat(MAX_OPTION);
+        assert!(
+            questions
+                .ask(&ask("Ship it?", &["yes", &edge_option]), 1)
+                .is_ok()
+        );
+        assert!(
+            questions
+                .ask(&ask(&"q".repeat(MAX_QUESTION + 1), &["yes", "no"]), 1)
+                .is_err()
+        );
+        assert!(
+            questions
+                .ask(&ask(&"q".repeat(MAX_QUESTION), &["yes", "no"]), 1)
+                .is_ok()
+        );
+        assert!(questions.ask(&ask("   ", &["yes", "no"]), 1).is_err());
     }
 }

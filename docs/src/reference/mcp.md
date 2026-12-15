@@ -38,8 +38,8 @@ The server starts the daemon when it is not running.
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
-| `question` | string | Up to 4000 characters. You may read it hours later, so it should be complete. |
-| `options` | list of strings | The answers to choose from: two to six, a few words each. At most six of 200 characters are accepted. |
+| `question` | string | One to 4000 characters. You may read it hours later, so it should be complete. |
+| `options` | list of strings | The answers to choose from: two to six, a few words each, at most 200 characters each. Any other count, or a longer answer, is refused. |
 
 ## Answering
 

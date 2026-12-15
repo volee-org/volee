@@ -24,9 +24,12 @@ pub struct AskParams {
     pub asker: Asker,
     /// The question.
     pub question: String,
-    /// The answers it offers, at most [`MAX_OPTIONS`].
+    /// The answers it offers: from [`MIN_OPTIONS`] to [`MAX_OPTIONS`].
     pub options: Vec<String>,
 }
+
+/// The fewest answers a question offers.
+pub const MIN_OPTIONS: usize = 2;
 
 /// The most answers a question offers.
 pub const MAX_OPTIONS: usize = 6;
