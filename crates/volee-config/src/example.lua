@@ -72,8 +72,9 @@ return {
 
   hooks = {
     -- The port on 127.0.0.1 where the daemon receives Claude Code's hooks.
-    -- `volee doctor` writes it into the hook settings: run it again after a
-    -- change.
+    -- Unset, volee takes 47835 or, when it is taken, a free port, and
+    -- remembers it (`volee doctor` says which). `volee doctor` writes it into
+    -- the hook settings: run it again after a change.
     -- port = 47835,
 
     -- Seconds a permission request waits for your decision in volee.

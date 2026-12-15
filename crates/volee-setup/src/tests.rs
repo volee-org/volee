@@ -88,6 +88,16 @@ impl World {
     }
 
     fn detect(&self, cwd: &Path, claude: &'static str, sessions: &[(&str, &Path)]) -> Detection {
+        self.detect_in(cwd, claude, sessions, None)
+    }
+
+    fn detect_in(
+        &self,
+        cwd: &Path,
+        claude: &'static str,
+        sessions: &[(&str, &Path)],
+        state_dir: Option<PathBuf>,
+    ) -> Detection {
         let sessions: Vec<_> = sessions
             .iter()
             .enumerate()
@@ -102,6 +112,7 @@ impl World {
             config_file: self.home.join(".config/volee/config.lua"),
             command: "volee-dev".to_owned(),
             typed: Vec::new(),
+            state_dir,
         };
         let programs = Programs {
             claude,
@@ -261,4 +272,17 @@ fn an_old_or_missing_claude_code_is_said() {
     assert_eq!(missing.claude.version, None);
     assert_eq!(missing.claude.how, "claude is not on the PATH");
     assert!(missing.sessions.problem.is_some());
+}
+
+#[test]
+fn the_setup_expects_hooks_on_the_port_the_daemon_remembered() {
+    let world = World::new();
+    let api = world.repository("code/api");
+    let state = world.home.join("state");
+    World::write(&state.join("hook-port"), "51234 free\n");
+    World::write(&api.join(".claude/settings.local.json"), &hooks(51234));
+    let found = world.detect_in(&api, "2.1.400", &[], Some(state));
+    assert_eq!(found.configuration.hook_port, 51234);
+    assert!(found.configuration.hook_port_why.contains("taken"));
+    assert!(repo(&found, "api").settings[1].volee_ports.contains(&51234));
 }

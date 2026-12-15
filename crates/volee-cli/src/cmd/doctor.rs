@@ -23,6 +23,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value, json};
+use volee_config::hook_port::{Asker, HookPort};
 use volee_harness::Version;
 use volee_harness::claude::MINIMUM_VERSION;
 use volee_proto::paths::Paths;
@@ -95,7 +96,8 @@ pub(crate) struct Options {
 
 pub(crate) fn run(options: &Options) -> Result<()> {
     let paths = paths()?;
-    let (port, mut holds) = settings(&paths);
+    let (hook_port, mut holds) = settings(&paths)?;
+    let port = hook_port.port;
     let cwd = std::env::current_dir().context("cannot read the current directory")?;
     let target = settings_file(options, &cwd);
     let created = paths.state_dir.join(CREATED_FILE);
@@ -104,6 +106,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     }
     // The checks are worth reading even when there is nowhere to write.
     report_environment(&paths);
+    println!("  port     {port}: {}", hook_port.why());
     // How long a question is held is a rule (`held_question_timeout`): the
     // project's own, then the personal one. A user-wide file has no project.
     let project = match &target {
@@ -221,11 +224,11 @@ fn report_rules(rules: &volee_rules::Rules) {
 
 /// The holds a project's hooks are written with: the configuration's, and the
 /// question delay of the project's rules.
-fn holds_of(paths: &Paths, project: &Path) -> (u16, Holds) {
-    let (port, mut holds) = settings(paths);
+fn holds_of(paths: &Paths, project: &Path) -> Result<(u16, Holds)> {
+    let (port, mut holds) = settings(paths)?;
     let rules = volee_rules::Rules::load(Some(project), Some(&paths.config_dir));
     holds.question_delay = rules.settings().held_question_timeout().as_secs();
-    (port, holds)
+    Ok((port.port, holds))
 }
 
 /// The settings file of the repository at `project`, as `doctor --project`
@@ -242,7 +245,7 @@ fn project_file(project: &Path, remove: bool) -> Result<PathBuf> {
 /// What `doctor --project` does, without printing: for the setup screens.
 pub(crate) fn hooks_on(paths: &Paths, project: &Path) -> Result<()> {
     let target = project_file(project, false)?;
-    let (port, holds) = holds_of(paths, project);
+    let (port, holds) = holds_of(paths, project)?;
     let token = hook_token::read_or_create(&paths.hook_token_file())
         .with_context(|| format!("cannot create {}", paths.hook_token_file().display()))?;
     let list = paths.state_dir.join(CREATED_FILE);
@@ -258,7 +261,7 @@ pub(crate) fn hooks_off(paths: &Paths, project: &Path) -> Result<()> {
 /// The file as [`hooks_on`] would write it, its token not shown.
 pub(crate) fn hooks_preview(paths: &Paths, project: &Path) -> Result<String> {
     let target = project_file(project, false)?;
-    let (port, holds) = holds_of(paths, project);
+    let (port, holds) = holds_of(paths, project)?;
     let merged = with_hooks(read_settings(&target)?, port, holds, "<a token>")?;
     Ok(serde_json::to_string_pretty(&merged)?)
 }
@@ -270,29 +273,27 @@ pub(crate) const fn hook_events() -> usize {
 
 /// The hook port and the holds, from the configuration (defaults when it
 /// cannot be read).
-fn settings(paths: &Paths) -> (u16, Holds) {
+fn settings(paths: &Paths) -> Result<(HookPort, Holds)> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
-    volee_config::Config::load(&paths.config_file(), &home).map_or(
-        (volee_config::DEFAULT_HOOK_PORT, Holds::default()),
-        |config| {
-            (
-                config.hooks.port,
-                Holds {
-                    permission_timeout: config.hooks.permission_timeout,
-                    ..Holds::default()
-                },
-            )
-        },
-    )
+    let hooks = volee_config::Config::load(&paths.config_file(), &home)
+        .map(|config| config.hooks)
+        .unwrap_or_default();
+    let port = volee_config::hook_port::resolve(&hooks, &paths.state_dir, Asker::Client)?;
+    let holds = Holds {
+        permission_timeout: hooks.permission_timeout,
+        ..Holds::default()
+    };
+    Ok((port, holds))
 }
 
 /// The hooks file volee gives, with `--settings`, to the sessions it
 /// launches: a new worktree has not got the repository's local settings. It
 /// lives in volee's own state directory and touches no file of the person.
 pub(crate) fn launch_settings(paths: &Paths) -> Result<PathBuf> {
-    let (port, mut holds) = settings(paths);
+    let (port, mut holds) = settings(paths)?;
+    let port = port.port;
     let rules = volee_rules::Rules::load(None, Some(&paths.config_dir));
     holds.question_delay = rules.settings().held_question_timeout().as_secs();
     let token = hook_token::read_or_create(&paths.hook_token_file())

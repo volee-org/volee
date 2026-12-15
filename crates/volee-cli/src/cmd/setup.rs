@@ -21,12 +21,14 @@ use crate::table::align;
 use crate::text::{one_line, printable};
 
 fn look() -> Result<(Input, Detection)> {
+    let paths = paths()?;
     let input = Input {
         env: volee_mux::process_env(),
         cwd: std::env::current_dir().context("cannot read the current directory")?,
-        config_file: paths()?.config_file(),
+        config_file: paths.config_file(),
         command: super::name(),
         typed: Vec::new(),
+        state_dir: Some(paths.state_dir),
     };
     let found = volee_setup::detect(&input, &SystemRunner);
     Ok((input, found))
@@ -641,6 +643,7 @@ mod tests {
             cwd: dir.path().to_owned(),
             config_file: dir.path().join("config.lua"),
             command: "volee".to_owned(),
+            state_dir: None,
         };
         volee_setup::detect(&input, &SystemRunner)
     }

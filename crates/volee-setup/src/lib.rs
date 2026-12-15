@@ -42,6 +42,9 @@ pub struct Input {
     pub command: String,
     /// Repositories the person typed the path of.
     pub typed: Vec<PathBuf>,
+    /// volee's state directory, where the hook port in use is remembered.
+    /// Without it, the port of `config.lua` or the default is assumed.
+    pub state_dir: Option<PathBuf>,
 }
 
 /// Everything found.
@@ -95,6 +98,8 @@ pub struct Configuration {
     pub repos_file: String,
     /// The port hooks are expected to post to.
     pub hook_port: u16,
+    /// Why that port.
+    pub hook_port_why: String,
 }
 
 /// The sessions Claude Code lists.
@@ -122,15 +127,39 @@ pub struct Session {
     pub hooks: &'static str,
 }
 
+/// Puts the hook port actually in use in `config` and says why. The choice is
+/// remembered in the state directory the first time (see
+/// [`volee_config::hook_port`]).
+fn hook_port_in_use(input: &Input, config: &mut Config, problems: &mut Vec<String>) -> String {
+    let Some(state_dir) = &input.state_dir else {
+        return "the default, or `hooks.port` of config.lua".to_owned();
+    };
+    match volee_config::hook_port::resolve(
+        &config.hooks,
+        state_dir,
+        volee_config::hook_port::Asker::Client,
+    ) {
+        Ok(chosen) => {
+            config.hooks.port = chosen.port;
+            chosen.why()
+        }
+        Err(error) => {
+            problems.push(error.to_string());
+            "not found".to_owned()
+        }
+    }
+}
+
 /// Looks at the machine. Nothing is written.
 pub fn detect(input: &Input, runner: &dyn CommandRunner) -> Detection {
     let home = PathBuf::from(input.env.get("HOME").cloned().unwrap_or_default());
     let mut problems = Vec::new();
-    let config = Config::load(&input.config_file, &home).unwrap_or_else(|error| {
+    let mut config = Config::load(&input.config_file, &home).unwrap_or_else(|error| {
         problems.push(error.to_string());
         Config::default().with_added(&input.config_file, &home)
     });
     problems.extend(config.repos_warning.clone());
+    let hook_port_why = hook_port_in_use(input, &mut config, &mut problems);
 
     let user_settings = if home.as_os_str().is_empty() {
         SettingsFile::default()
@@ -169,6 +198,7 @@ pub fn detect(input: &Input, runner: &dyn CommandRunner) -> Detection {
                 .display()
                 .to_string(),
             hook_port: config.hooks.port,
+            hook_port_why,
         },
         user_settings,
         sessions: Sessions {

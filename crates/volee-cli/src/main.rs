@@ -510,7 +510,10 @@ mod tests {
             if arg.is_hide_set() || matches!(arg.get_id().as_str(), "help" | "version") {
                 continue;
             }
-            if arg.get_help().is_none_or(|h| h.to_string().trim().is_empty()) {
+            if arg
+                .get_help()
+                .is_none_or(|h| h.to_string().trim().is_empty())
+            {
                 found.push(format!("{path} argument `{}`", arg.get_id()));
             }
         }
@@ -519,7 +522,10 @@ mod tests {
                 continue;
             }
             let path = format!("{path} {}", sub.get_name());
-            if sub.get_about().is_none_or(|a| a.to_string().trim().is_empty()) {
+            if sub
+                .get_about()
+                .is_none_or(|a| a.to_string().trim().is_empty())
+            {
                 found.push(format!("{path} (subcommand)"));
             }
             undocumented(sub, &path, found);

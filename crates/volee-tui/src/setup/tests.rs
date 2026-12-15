@@ -122,6 +122,7 @@ pub(crate) fn machine(configured: bool) -> Detection {
             exists: configured,
             repos_file: format!("{HOME}/.config/volee/repos.json"),
             hook_port: 47835,
+            hook_port_why: "the default".to_owned(),
         },
         user_settings: SettingsFile::default(),
         sessions: Sessions {

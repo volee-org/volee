@@ -62,6 +62,7 @@ impl SetupHost for Host {
             config_file: self.paths.config_file(),
             command: self.command.clone(),
             typed: typed.to_vec(),
+            state_dir: Some(self.paths.state_dir.clone()),
         };
         volee_setup::detect(&input, &SystemRunner)
     }

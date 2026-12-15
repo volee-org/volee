@@ -93,7 +93,7 @@ merged by itself on it, and a refused merge asks you to set `base`.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `port` | `47835` | The port on `127.0.0.1` where the daemon receives Claude Code's hooks. |
+| `port` | unset | The port on `127.0.0.1` where the daemon receives Claude Code's hooks. Unset, the daemon takes `47835` or, when that is taken, a free port, and remembers the choice in `hook-port` in the state directory so that it stays the same across restarts. `volee doctor` says which port is in use and why; the setup and `volee doctor` write that port into the hook settings. Set it to choose; a port you set that is taken stops the daemon. |
 | `permission_timeout` | `3600` | Seconds a permission request waits for your decision; afterwards only Claude Code's own dialog remains. |
 
 Both are written into the hook settings by `volee doctor`: run it again after a

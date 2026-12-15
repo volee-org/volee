@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
+pub mod hook_port;
 mod repos;
 
 pub use repos::{
@@ -233,14 +234,45 @@ impl Default for Notifications {
 /// Where the daemon receives Claude Code's `http` hooks. It listens on the
 /// loopback interface only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(from = "HooksFile")]
 pub struct Hooks {
-    /// The TCP port on 127.0.0.1.
+    /// The TCP port on 127.0.0.1: the one `config.lua` names, else the default
+    /// (see [`hook_port`] for the port actually used).
     pub port: u16,
+    /// Whether `config.lua` names the port. When it does not, the daemon takes
+    /// [`DEFAULT_HOOK_PORT`] or, that being taken, a free one, and remembers it.
+    pub port_configured: bool,
     /// How long, in seconds, a permission request is held for the person to
     /// decide. `volee doctor` writes it as the hook's timeout;
     /// when it runs out, Claude Code asks in the terminal as usual.
     pub permission_timeout: u64,
+}
+
+/// `hooks = { ... }` as written.
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct HooksFile {
+    port: Option<u16>,
+    permission_timeout: u64,
+}
+
+impl Default for HooksFile {
+    fn default() -> Self {
+        Self {
+            port: None,
+            permission_timeout: DEFAULT_PERMISSION_TIMEOUT,
+        }
+    }
+}
+
+impl From<HooksFile> for Hooks {
+    fn from(file: HooksFile) -> Self {
+        Self {
+            port: file.port.unwrap_or(DEFAULT_HOOK_PORT),
+            port_configured: file.port.is_some(),
+            permission_timeout: file.permission_timeout,
+        }
+    }
 }
 
 /// The default hold of a permission request, in seconds.
@@ -251,10 +283,7 @@ pub const DEFAULT_HOOK_PORT: u16 = 47835;
 
 impl Default for Hooks {
     fn default() -> Self {
-        Self {
-            port: DEFAULT_HOOK_PORT,
-            permission_timeout: DEFAULT_PERMISSION_TIMEOUT,
-        }
+        HooksFile::default().into()
     }
 }
 
@@ -720,6 +749,23 @@ mod tests {
         assert!(Config::default().notifications.enabled);
         let off = parse("return { notifications = { enabled = false } }").unwrap();
         assert!(!off.notifications.enabled);
+    }
+
+    #[test]
+    fn the_hook_port_says_whether_it_was_set() {
+        assert!(!Config::default().hooks.port_configured);
+        assert!(
+            !parse("return { hooks = { permission_timeout = 5 } }")
+                .unwrap()
+                .hooks
+                .port_configured
+        );
+        assert!(
+            parse("return { hooks = { port = 4000 } }")
+                .unwrap()
+                .hooks
+                .port_configured
+        );
     }
 
     #[test]

@@ -88,8 +88,14 @@ fn hook_server(paths: &Paths) -> Result<volee_daemon::HookServerConfig> {
     let token = crate::hook_token::read_or_create(&paths.hook_token_file())
         .with_context(|| format!("cannot read {}", paths.hook_token_file().display()))?;
     let hooks = settings(paths).hooks;
+    let port = volee_config::hook_port::resolve(
+        &hooks,
+        &paths.state_dir,
+        volee_config::hook_port::Asker::Daemon,
+    )?;
+    tracing::info!(port = port.port, "hook port: {}", port.why());
     Ok(volee_daemon::HookServerConfig {
-        addr: std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, hooks.port)),
+        addr: std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port.port)),
         token,
         database: paths.database(),
         hold: volee_daemon::HoldSettings {

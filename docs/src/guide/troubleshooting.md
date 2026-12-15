@@ -25,9 +25,12 @@ its directory; restart it.
 
 ## The daemon does not start
 
-The log says why. `cannot listen for hooks on 127.0.0.1:47835` means the port
-is taken: set another [`hooks.port`](configuration.md#hooks) and run
-`volee doctor` again where you installed hooks.
+The log says why. Without a `hooks.port`, volee takes `47835` or, when it is
+taken, a free port and remembers it (`volee doctor` says which, and why). When
+you set [`hooks.port`](configuration.md#hooks) yourself, `cannot listen for
+hooks on 127.0.0.1:...` means that port is taken: set another and run
+`volee doctor` again where you installed hooks. `cannot find a port` means no
+port at all could be bound on `127.0.0.1`.
 
 ## `config.lua` is ignored
 
