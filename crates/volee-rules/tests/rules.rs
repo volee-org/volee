@@ -33,7 +33,7 @@ fn change(files: &[(&str, u32, u32)]) -> Change {
         tests_touched: true,
         migrations: false,
         agent: "claude".into(),
-        developer: "jeff".into(),
+        developer: "ada".into(),
     }
 }
 
@@ -276,7 +276,7 @@ fn a_personal_function_replaces_the_repo_function_and_can_wrap_it() {
         "local base = ...
          return { risk = function(c)
            local level, reasons = base.risk(c)
-           if c.developer == 'jeff' then return 'low', { 'jeff knows this code' } end
+           if c.developer == 'ada' then return 'low', { 'ada knows this code' } end
            return level, reasons
          end }",
     );

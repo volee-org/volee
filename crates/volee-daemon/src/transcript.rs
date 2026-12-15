@@ -946,8 +946,8 @@ mod tests {
     #[test]
     fn project_directory_names_follow_claude_code() {
         assert_eq!(
-            encode_cwd(Path::new("/Users/a/Dev/my.repo/.claude/worktrees/x")),
-            "-Users-a-Dev-my-repo--claude-worktrees-x"
+            encode_cwd(Path::new("/home/you/code/my.repo/.claude/worktrees/x")),
+            "-home-you-code-my-repo--claude-worktrees-x"
         );
     }
 

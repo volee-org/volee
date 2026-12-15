@@ -75,7 +75,7 @@ mod tests {
             "https://github.com/volee-org/volee.git",
             "https://github.com/volee-org/volee",
             "https://github.com/volee-org/volee/",
-            "https://jeff@github.com/volee-org/volee.git",
+            "https://you@github.com/volee-org/volee.git",
             "ssh://git@github.com/volee-org/volee.git",
             "ssh://git@github.com:22/volee-org/volee.git",
             "git://github.example.com/volee-org/volee.git",

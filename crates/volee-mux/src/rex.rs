@@ -886,11 +886,11 @@ mod tests {
 
     #[test]
     fn the_server_address_escapes_spaces() {
-        let path = Path::new("/Users/me/Library/Application Support/rex/server.sock");
+        let path = Path::new("/Users/you/Library/Application Support/rex/server.sock");
         let address = escape(path);
         assert_eq!(
             address,
-            "/Users/me/Library/Application%20Support/rex/server.sock"
+            "/Users/you/Library/Application%20Support/rex/server.sock"
         );
         assert_eq!(unescape(&address), path.to_string_lossy());
     }

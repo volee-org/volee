@@ -246,7 +246,7 @@ mod tests {
         vec![
             (
                 "PATH".to_owned(),
-                "/Users/me/.local/bin:/usr/bin".to_owned(),
+                "/Users/you/.local/bin:/usr/bin".to_owned(),
             ),
             ("VOLEE_STATE_DIR".to_owned(), "/tmp/a&b".to_owned()),
         ]
@@ -255,15 +255,15 @@ mod tests {
     #[test]
     fn the_launchd_agent_runs_the_daemon_once_with_the_shell_path() {
         let plist = launchd_plist(
-            Path::new("/Users/me/.local/bin/volee"),
+            Path::new("/Users/you/.local/bin/volee"),
             &env(),
             Path::new("/state/daemon.log"),
         );
         assert!(plist.contains("<string>org.volee.daemon</string>"));
-        assert!(plist.contains("<string>/Users/me/.local/bin/volee</string>\n        <string>daemon</string>\n        <string>run</string>"));
+        assert!(plist.contains("<string>/Users/you/.local/bin/volee</string>\n        <string>daemon</string>\n        <string>run</string>"));
         assert!(
             plist.contains(
-                "<key>PATH</key>\n        <string>/Users/me/.local/bin:/usr/bin</string>"
+                "<key>PATH</key>\n        <string>/Users/you/.local/bin:/usr/bin</string>"
             )
         );
         assert!(plist.contains("<string>/tmp/a&amp;b</string>"), "escaped");
@@ -276,11 +276,13 @@ mod tests {
 
     #[test]
     fn the_systemd_unit_runs_the_daemon_at_login() {
-        let unit = systemd_unit(Path::new("/home/me/.local/bin/volee"), &env());
+        let unit = systemd_unit(Path::new("/home/you/.local/bin/volee"), &env());
         assert!(
-            unit.contains("ExecStart=\"/home/me/.local/bin/volee\" daemon run\nKillMode=process\n")
+            unit.contains(
+                "ExecStart=\"/home/you/.local/bin/volee\" daemon run\nKillMode=process\n"
+            )
         );
-        assert!(unit.contains("Environment=\"PATH=/Users/me/.local/bin:/usr/bin\"\n"));
+        assert!(unit.contains("Environment=\"PATH=/Users/you/.local/bin:/usr/bin\"\n"));
         assert!(unit.contains("WantedBy=default.target"));
     }
 }
