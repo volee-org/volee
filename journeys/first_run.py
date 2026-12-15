@@ -59,16 +59,24 @@ def run(j):
               ui.sees("what volee would write", j.config_file))
     lines = ui.screen().splitlines()
     config = next((line for line in lines if j.config_file in line), "")
-    hooks = next((line for line in lines if "/beta/.claude/settings.local.json" in line), "")
+    hooks = next((line for line in lines if "] beta " in line), "")
     j.check("a new config.lua is ticked", "[x]" in config and "new file" in config,
             config.strip(" ┃"))
-    j.check("the hooks of the session's repository are ticked",
-            "[x]" in hooks and "ignored ✓" in hooks, hooks.strip(" ┃"))
+    j.check("the session's repository is one ticked line: listed and hooked",
+            "[x]" in hooks and "config.lua + hooks" in hooks, hooks.strip(" ┃"))
+    # The file of its hooks is said under the line the arrows are on.
+    for _ in range(6):
+        if any("▸" in line and "] beta " in line for line in ui.screen().splitlines()):
+            break
+        ui.keys("Down", pause=0.2)
+    j.check("its hooks file is said to be ignored by git",
+            ui.sees("/beta/.claude/settings.local.json", "ignored ✓"), ui.screen()[-700:])
+    lines = ui.screen().splitlines()
     # Two lines and no more: `y` would otherwise write in a repository the journey
     # does not put back.
     ticked = [line.strip(" ┃") for line in lines if "[x]" in line]
     j.require("nothing else is ticked",
-              len(ticked) == 3 and all(j.config_file in line or "beta" in line
+              len(ticked) == 2 and all(j.config_file in line or "beta" in line
                                        for line in ticked), ticked)
     nothing_written("with the proposal on screen")
 

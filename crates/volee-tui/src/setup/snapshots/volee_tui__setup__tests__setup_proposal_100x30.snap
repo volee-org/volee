@@ -7,22 +7,22 @@ expression: "screen(&mut app, 100, 30)"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
   ┏━ what volee would write · space takes or leaves a line ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  ▸ [x] ~/.config/volee/config.lua                       new file                             ┃
-  ┃        with the repositories ticked here (o shows the file):                                 ┃
-  ┃        [x] api           ~/code/api                          a session runs there            ┃
-  ┃        [x] web           ~/code/web                          a session runs there            ┃
-  ┃        [ ] docs          ~/code/docs                         beside api                      ┃
+  ┃        lists the repositories ticked below (o shows the file)                                ┃
+  ┃                                                                                              ┃
+  ┃  REPOSITORIES  one tick: listed in config.lua, hooks written                                 ┃
+  ┃    [x] api           ~/code/api                          config.lua + hooks                  ┃
+  ┃    [x] web           ~/code/web                          config.lua + hooks                  ┃
+  ┃    [ ] docs          ~/code/docs                         no session there                    ┃
   ┃                                                                                              ┃
   ┃    [ ] review every finished work with Claude (haiku, uses your quota)                       ┃
   ┃                                                                                              ┃
-  ┃  Hooks: they bring an agent's permissions and questions into volee.                          ┃
-  ┃    [x] ~/code/api/.claude/settings.local.json           new file · ignored ✓                 ┃
-  ┃        + hooks: 16 events posted to http://127.0.0.1:47835                                   ┃
-  ┃        + a token, in clear in that file                                                      ┃
-  ┃    [x] ~/code/web/.claude/settings.local.json           2 hooks of yours kept · ignored ✓    ┃
-  ┃    [ ] ~/code/docs/.claude/settings.local.json          no session there                     ┃
-  ┃                                                                                              ┃
   ┃  Nothing else is touched. ~/.claude is only read.                                            ┃
   ┃  Sessions already open read their hooks when they next start.                                ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃

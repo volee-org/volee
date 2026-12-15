@@ -384,10 +384,31 @@ impl Wizard {
 
     fn lines(&self) -> usize {
         match self.step {
-            Step::Proposal => self.items.len(),
+            Step::Proposal => self.groups().len(),
             Step::Repositories => self.rows().len(),
             _ => 0,
         }
+    }
+
+    /// The lines of the proposal as the person sees and moves over them: one
+    /// per repository, where listing it in `config.lua` and writing its hooks
+    /// share the line. Each group holds the indexes of its items.
+    pub(crate) fn groups(&self) -> Vec<Vec<usize>> {
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        for (index, (item, _)) in self.items.iter().enumerate() {
+            let partner = match item {
+                Item::Hooks(at) => self
+                    .items
+                    .iter()
+                    .position(|(other, _)| *other == Item::Repository(*at)),
+                _ => None,
+            };
+            match partner.and_then(|p| groups.iter_mut().find(|g| g.contains(&p))) {
+                Some(group) => group.push(index),
+                None => groups.push(vec![index]),
+            }
+        }
+        groups
     }
 
     /// The repositories a new `config.lua` would list.
@@ -485,8 +506,12 @@ impl Wizard {
             }
             (Step::Found, KeyCode::Char('+')) => self.type_path(String::new(), &host.home()),
             (Step::Proposal, KeyCode::Char(' ')) => {
-                if let Some((_, ticked)) = self.items.get_mut(self.cursor) {
-                    *ticked = !*ticked;
+                // One key for the whole line: all off when all are on, else all on.
+                if let Some(group) = self.groups().get(self.cursor) {
+                    let on = !group.iter().all(|i| self.items[*i].1);
+                    for i in group {
+                        self.items[*i].1 = on;
+                    }
                 }
             }
             (Step::Proposal, KeyCode::Left) => {
@@ -551,7 +576,15 @@ impl Wizard {
         let Some(found) = &self.found else {
             return;
         };
-        let lines = match self.items.get(self.cursor) {
+        // On a repository line, the hooks are what has a file to show.
+        let at = self.groups().get(self.cursor).and_then(|group| {
+            group
+                .iter()
+                .find(|i| matches!(self.items[**i].0, Item::Hooks(_)))
+                .or(group.first())
+                .copied()
+        });
+        let lines = match at.and_then(|i| self.items.get(i)) {
             Some((Item::Config | Item::Repository(_) | Item::Review, _)) => {
                 view::config_text(self, &host.home(), host.command())
                     .lines()
