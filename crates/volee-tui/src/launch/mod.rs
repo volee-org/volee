@@ -331,7 +331,9 @@ fn launcher(setup: &Setup) -> String {
 fn follow(volee: &str) -> String {
     format!(
         "Follow what you launched. volee does not wake you: look when you are asked, or before \
-         you report.\n\
+         you report. Never wait for them with a background `Monitor`, a `sleep` loop or a \
+         scheduled wake-up: while one runs Claude Code keeps you `busy`, so you show as working \
+         and the mission cannot be closed. End your turn instead.\n\
          \x20 {volee} ls                  every agent: role, mission, state, repository, branch\n\
          \x20 {volee} agents              each branch against its base, and the finished work\n\
          \x20 {volee} mission ls --all    the missions, open and closed\n"

@@ -322,5 +322,11 @@ fn a_brief_describes_the_real_flow_and_no_tool_that_is_gone() {
         }
         assert!(brief.contains("(`m`, then `y`)"), "{brief}");
         assert!(brief.contains("closes the mission with `x`"), "{brief}");
+        // A background wait keeps Claude Code `busy` after the turn ended, so the
+        // coordinator would show as working and block closing the mission.
+        assert!(
+            brief.contains("Never wait for them with a background `Monitor`"),
+            "{brief}"
+        );
     }
 }
