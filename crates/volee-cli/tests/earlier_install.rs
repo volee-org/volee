@@ -38,7 +38,8 @@ impl Earlier {
         let connection = Connection::open(state.join("volee.db")).unwrap();
         connection
             .execute_batch(
-                "CREATE TABLE events (seq INTEGER PRIMARY KEY, at INTEGER, kind TEXT,
+                "PRAGMA journal_mode = WAL;
+                 CREATE TABLE events (seq INTEGER PRIMARY KEY, at INTEGER, kind TEXT,
                                       agent TEXT, payload TEXT);
                  CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
                  INSERT INTO events (at, kind, payload) VALUES (1, 'x', '{}');
@@ -84,6 +85,8 @@ impl Earlier {
         let mut found: Vec<String> = fs::read_dir(state)
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            // What SQLite makes beside a database in WAL mode to read it.
+            .filter(|name| name != "volee.db-wal" && name != "volee.db-shm")
             .collect();
         found.sort();
         let mut expected: Vec<&str> = ["volee.db", "volee.sock"]

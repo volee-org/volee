@@ -36,7 +36,7 @@ pub enum StoreError {
     /// never migrated, because that volee refuses a database a newer one
     /// changed.
     #[error(
-        "this database belongs to volee 0.18 or earlier ({events} events): it is left as it is. \
+        "this database belongs to volee 0.18 or earlier (events in its log: {events}): it is left as it is. \
          Unset VOLEE_STATE_DIR so that volee uses its own directory, or point it at another one"
     )]
     LegacyDatabase {
