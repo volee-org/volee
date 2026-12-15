@@ -13,6 +13,7 @@ No agent, no sandbox, no model.
 import json
 import os
 import re
+import subprocess
 import time
 
 import journey as J
@@ -144,6 +145,140 @@ def run(j):
     j.check("↵ in the picker changes nothing in tui.json", chosen() == "dracula", chosen())
     ui.keys("q")
     ui.sees("volee-ended 0")
+    rex_cases(j, printed)
+
+
+NOT_FOUND = "Rex themes · Rex not found"
+
+
+def rex_ids():
+    """The ids of the two themes chosen in the person's own Rex, if any. `defaults` reads the
+    person's preferences whatever HOME says, and the journey only reads: it gives its fixture
+    themes these ids, so that the fixture's entries can be chosen."""
+    found = []
+    for key in ("darkThemeID", "lightThemeID"):
+        done = subprocess.run(["/usr/bin/defaults", "read", "com.superlogical.rex",
+                               "Workspace." + key], capture_output=True, text=True, check=False)
+        found.append(done.stdout.strip() if done.returncode == 0 else "")
+    return found
+
+
+def rex_fixture(home, dark_id, light_id):
+    """A Rex.app of invented themes under the journey's own home: only its theme file."""
+    path = os.path.join(home, "Applications", "Rex.app", "Contents", "Resources",
+                        "SuperUI_SuperDesignTokens.bundle", "Contents", "Resources", "themes.json")
+
+    def theme(identifier, name, appearance, background, foreground):
+        return {"id": identifier, "name": name, "appearance": appearance,
+                "source": {"background": background, "foreground": foreground,
+                           "ansi": ["#000000", "#cc3333", "#33cc33", "#cccc33", "#3333cc",
+                                    "#cc33cc", "#33cccc", "#cccccc"]}}
+
+    J.write_text(path, json.dumps([
+        theme(dark_id, "Fixture Night", "dark", "#112233", "#abcdef"),
+        theme(light_id, "Fixture Day", "light", "#f0f0e0", "#223344")]))
+    return os.path.join(home, "Applications", "Rex.app")
+
+
+def walk(ui):
+    """Presses Down 14 times and returns how many different lines the cursor (`▸`) stood on;
+    0 if it ever stood on the greyed Rex line or on two lines at once."""
+    stood = set()
+    for _ in range(14):
+        ui.keys("Down", pause=0.25)
+        on = [line.split("┃")[1].strip() if "┃" in line else line.strip()
+              for line in ui.screen().splitlines() if "▸" in line]
+        if len(on) != 1 or NOT_FOUND in on[0]:
+            return 0
+        stood.add(on[0])
+    return len(stood)
+
+
+def rex_cases(j, printed):
+    """Without Rex the three Rex themes are one greyed line that cannot be chosen; with a Rex
+    they stay, each as available or with its reason."""
+    j.config()
+    j.volee("theme", "set", "auto")
+    app = os.path.join(j.home, "Applications", "Rex.app")
+    if os.path.isdir("/Applications/Rex.app"):
+        j.check("no Rex is installed under /Applications, so that `Rex not found` can be shown "
+                "(skipped: one is, and a journey does not hide it)", True)
+        return
+
+    # ---- Rex is not found: one greyed line ------------------------------------------------------
+    j.check("the journey's home holds no Rex.app", not os.path.exists(app))
+    listing = j.volee("theme", "ls").stdout
+    j.check("`theme ls` says once that Rex is not found, and lists no Rex entry",
+            listing.count(NOT_FOUND) == 1 and not re.search(r"^[ *] rex", listing, re.MULTILINE),
+            listing[-300:])
+    j.check("and it is the last line, with no id beside it", listing.splitlines()[-1].strip() == NOT_FOUND)
+    done = j.volee("theme", "set", "rex-dark")
+    j.check("`theme set rex-dark` is refused: Rex is not found", done.returncode == 1
+            and "Rex not found" in done.stderr and json.loads(J.read_text(os.path.join(j.config_dir, "tui.json"))).get("theme") == "auto",
+            done.stderr.strip())
+
+    ui = j.interface(cols=120, rows=34)
+    ui.sees("no agent yet", timeout=30)
+    ui.keys("T")
+    j.require("T opens the picker", ui.sees("theme", "Dracula"))
+    shown = ui.screen()
+    j.check("the picker has the one greyed line, and not three Rex entries",
+            shown.count(NOT_FOUND) == 1 and "Rex: dark" not in shown and "Rex: light" not in shown,
+            shown[-700:])
+    j.check("the cursor never rests on it: it walks the 12 themes and comes round",
+            walk(ui) == 12, "")
+    ui.keys("Escape")
+    ui.keys("q")
+    ui.sees("volee-ended 0")
+
+    os.remove(j.config_file)
+    ui = j.interface(cols=120, rows=34)
+    j.require("the guided start opens", ui.sees("welcome to volee", timeout=30))
+    ui.keys("Enter")
+    j.require("its colours step", ui.sees("the colors of volee", "Dracula"))
+    j.check("the colours step has the one greyed line too", ui.screen().count(NOT_FOUND) == 1
+            and "Rex: dark" not in ui.screen(), ui.screen()[-600:])
+    j.check("the cursor never rests on it there either: it walks the 12 themes and comes round",
+            walk(ui) == 12, "")
+    ui.keys("Escape")
+    ui.keys("Escape")
+    ui.keys("q")
+    ui.sees("volee-ended 0")
+    j.config()
+
+    # ---- a Rex is found: its three entries stay -------------------------------------------------------
+    dark_id, light_id = rex_ids()
+    chosen_in_rex = bool(dark_id and light_id)
+    rex_fixture(j.home, dark_id or "fixture-dark", light_id or "fixture-light")
+    listing = j.volee("theme", "ls").stdout
+    entries = [line for line in listing.splitlines() if re.match(r"^[ *] rex", line)]
+    j.check("with a Rex, `theme ls` lists its three entries again, and no greyed line",
+            [line.lstrip("* ").split()[0] for line in entries] == REX and NOT_FOUND not in listing,
+            listing[-400:])
+    if not chosen_in_rex:
+        j.check("a Rex with no theme chosen in it says why on each entry (none chosen in Rex)",
+                all("unavailable: none chosen in Rex" in line for line in entries), entries)
+        return
+    j.check("each entry is available",
+            all("unavailable" not in line for line in entries), entries)
+    j.check("their names are the Rex's, with `Rex:` before them",
+            any("Rex: Fixture Night" in line for line in entries)
+            and any("Rex: Fixture Day" in line for line in entries), entries)
+    done = j.volee("theme", "set", "rex-dark")
+    j.check("`theme set rex-dark` keeps it", done.returncode == 0, done.stderr.strip())
+    ui = j.interface(cols=120, rows=34)
+    ui.sees("no agent yet", timeout=30)
+    codes = colours(ui)
+    j.check("the interface starts in the Rex theme: its colours, none of the others'",
+            "38;2;171;205;239" in codes and codes not in printed.values(), codes[:120])
+    ui.keys("T")
+    j.check("the picker lists the three Rex entries, and no greyed line",
+            ui.sees("Rex: follow the terminal", "Rex: Fixture Night", "Rex: Fixture Day")
+            and NOT_FOUND not in ui.screen(), ui.screen()[-700:])
+    ui.keys("Escape")
+    ui.keys("q")
+    ui.sees("volee-ended 0")
+    j.volee("theme", "set", "auto")
 
 
 if __name__ == "__main__":
