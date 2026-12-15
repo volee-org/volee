@@ -1,0 +1,30 @@
+  VOLEE   [1 Tree]  2 All  3 Messages  4 Journal  5 Worktrees                                  demo
+ DEMO · invented agents · no daemon, no Claude, no quota · q leaves
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS                │ ┃                                                                       ┃
+│   ◆ lead             ● │ ┃   ◆ lead                              lead     ● working       31%    ┃
+│ ▾ MISSIONS             │ ┃   ├─ ◆ refunds                        mission  ● working       22%    ┃
+│   ◆ refunds          ● │ ┃   │  ├─ ◆ refunds-api                 worker   ● permission    48%    ┃
+│ ▾ ON THEIR OWN         │ ┃   │  └─ ◆ refunds-web                 worker   ● working       27%    ┃
+│   ○ notes              │ ┃   └─ ◆ docs-fix                       worker   ✓ finished       9%    ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃   A worker under a mission is launched by its coordinator.            ┃
+│                        │ ┃   docs-fix is finished: select it and press o to read it.             ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · refunds-api · asks a permission ───────────────────────────────────────── DEMO only ─╮
+│ Bash  make migrate                                                                               │
+│       Apply the refunds table to the local database                                              │
+│                                                                                                  │
+│ api · refunds-api · worker of refunds                                                            │
+│ y allow   a always: make *   n deny   t terminal   ↵ view                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+  DEMO     refunds-api                                           y allow   n deny   ? help   q leave

@@ -1,7 +1,8 @@
 # TUI mockups
 
 Drawings of the terminal interface proposed in
-[`../tui-framing.md`](../tui-framing.md). One plain text file per screen and
+[`../tui-framing.md`](../tui-framing.md) and, from 49, in
+[`../onboarding-framing.md`](../onboarding-framing.md). One plain text file per screen and
 state, as the TUI would draw it. The content is invented, except the agent's
 screen in 39 to 44, captured from a real test agent.
 
@@ -47,6 +48,11 @@ For the large screens, make the terminal 190 columns by 51 rows or more.
 | 39 to 42 | The live view of an agent inside volee: cut, narrow, typing, pane smaller than the view ([measurements](../live-view-measure.md)) |
 | 43, 44 | Live view: the pane is gone, the multiplexer does not answer |
 | 45 to 48 | `Enter` views the agent everywhere: with `p` for Rex, for tmux; the `view.back` setting; no multiplexer |
+| 49 to 51 | The guided start ([note](../onboarding-framing.md)): what volee found, what it would write, what it wrote |
+| 52, 53 | The empty tree that teaches; a new user's first sessions |
+| 54 to 57 | `+` with one line per choice: worker, mission, lead, a path to type |
+| 58, 59 | The setup reopened on repositories; the demo mode |
+| 60, 61 | `volee2 setup`: what it says before, and the Claude session proposing a command |
 | `reference-rex-cockpit-*` | the lab's demo, captured: the layout these screens follow (names replaced and the French interface roughly translated, same columns) |
 
 Colors are only in the `.ansi` files: red waits for you, green is done, blue

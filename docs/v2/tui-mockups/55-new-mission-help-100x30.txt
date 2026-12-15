@@ -1,0 +1,30 @@
+  VOLEE   [1 Tree]  2 All  3 Messages  4 Journal  5 Worktrees                                   rex
+ ✓ nothing waits for you
+────────────────────────────────────────────────────────────────────────────────────────────────────
+    ┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+    ┃                                                                                          ┃
+    ┃  ○ worker   one task in one repository, on its own branch. Say it in one sentence.       ┃
+    ┃▸ ● mission  one goal over several repositories. A coordinator splits it.                 ┃
+    ┃  ○ lead     a session you talk to. It starts the others and edits nothing.               ┃
+    ┃                                                                                          ┃
+    ┃    name          refunds                                                                 ┃
+    ┃  ▸ goal          A customer can ask for a refund from the order page.▏                   ┃
+    ┃    repositories  [x] api  [x] web  [ ] docs  + a path                                    ┃
+    ┃    lead          ‹ nobody ›                                                              ┃
+    ┃    coordinator   ‹ sonnet ›     effort  ‹ medium ›                                       ┃
+    ┃    its workers   ‹ sonnet ›     effort  ‹ medium ›                                       ┃
+    ┃                                                                                          ┃
+    ┃  You launch the mission; its coordinator launches one worker per task and reports.       ┃
+    ┃  Each worker spends your quota.                                                          ┃
+    ┃                                                                                          ┃
+    ┃  WILL RUN  in a new Rex tab "mission refunds"                                            ┃
+    ┃    claude --name refunds --model sonnet --disallowedTools=Edit,Write,NotebookEdit …      ┃
+    ┃                                                                                          ┃
+    ┃  tab next field   space tick   ↵ launch   esc cancel                                     ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+
+
+
+
+  NEW      mission                                                 tab field   ↵ launch   esc cancel

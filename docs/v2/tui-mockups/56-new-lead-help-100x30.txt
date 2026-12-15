@@ -1,0 +1,30 @@
+  VOLEE   [1 Tree]  2 All  3 Messages  4 Journal  5 Worktrees                                   rex
+ ✓ nothing waits for you
+────────────────────────────────────────────────────────────────────────────────────────────────────
+    ┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+    ┃                                                                                          ┃
+    ┃  ○ worker   one task in one repository, on its own branch. Say it in one sentence.       ┃
+    ┃  ○ mission  one goal over several repositories. A coordinator splits it.                 ┃
+    ┃▸ ● lead     a session you talk to. It starts the others and edits nothing.               ┃
+    ┃                                                                                          ┃
+    ┃    name         lead▏                                                                    ┃
+    ┃    directory    ‹ a path ›   ~/code                                                      ┃
+    ┃    first task                                                                            ┃
+    ┃    model        ‹ sonnet ›      effort  ‹ medium ›                                       ┃
+    ┃                                                                                          ┃
+    ┃  Take a lead when you would rather ask than launch: "fix the menu, then the refunds".    ┃
+    ┃  One lead is enough. You can launch workers yourself with or without it.                 ┃
+    ┃                                                                                          ┃
+    ┃  WILL RUN  in a new Rex tab                                                              ┃
+    ┃    claude --name lead --model sonnet --disallowedTools=Edit,Write,NotebookEdit …         ┃
+    ┃                                                                                          ┃
+    ┃  tab next field   ←→ change   ↵ launch   esc cancel                                      ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+
+
+
+
+
+
+  NEW      lead                                                    tab field   ↵ launch   esc cancel

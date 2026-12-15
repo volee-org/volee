@@ -1,0 +1,30 @@
+$ volee2 setup
+
+volee looked at this machine. Nothing was written.
+
+  Claude Code 2.1.347 · permission mode auto
+  multiplexer   Rex
+  repositories  api, web, docs
+  hooks         none
+
+The next step is a Claude Code session that asks how you work and proposes a setup.
+
+  model        sonnet
+  where        a new Rex tab, "volee setup"
+  it may       read; it cannot edit files (--disallowedTools)
+  it asks      before every command (--permission-mode manual)
+  it writes    nothing itself: each command is typed in a pane, you press Enter
+  it uses      your Claude account; names and paths above are sent to it
+
+Open it? [y] yes   [n] the same setup without AI   [q] quit: ▏
+
+
+
+
+
+
+
+
+
+
+

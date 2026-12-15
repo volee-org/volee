@@ -1,0 +1,30 @@
+  VOLEE   1 Tree  [2 All]  3 Messages  4 Journal  5 Worktrees                                   rex
+ ◉ 1 waits for you
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ ALL · most urgent first ────────────────────────────────────────────────────────────────────────╮
+│                                                                                                  │
+│  AGENT          REPOSITORY   BRANCH        STATE              CHANGES        FOR                 │
+│▸ ● web-ui       web          fix/menu      asks a permission                 2 min               │
+│  ● api-fix      api          main          working                           14 min              │
+│  ○ notes        ~/notes      -             idle                              1 h                 │
+│                                                                                                  │
+│  These are your Claude Code sessions, started as usual. When one needs you it turns              │
+│  red: answer in the panel below, or ↵ to see its screen.                                         │
+│  + starts an agent that volee can follow: a worker first, later a lead or a mission.             │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ ▸ web-ui · asks a permission ───────────────────────────────────────────────────── held 2 min ─╮
+│ Bash  npm install --save-dev vitest                                                              │
+│       Add the test runner                                                                        │
+│                                                                                                  │
+│ web · fix/menu                                                                                   │
+│ y allow   a always: npm install *   n deny   t terminal   ↵ view                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+  DECIDE   web-ui                                                 y allow   n deny   ↵ view   ? help
