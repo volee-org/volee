@@ -123,6 +123,22 @@ fn the_empty_tree_teaches() {
 }
 
 #[test]
+fn the_other_views_show_themselves_with_no_agent() {
+    for key in ['3', '4', '5'] {
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(nothing());
+        press(&mut app, &[KeyCode::Char(key)]);
+        let text = screen(&mut app, 100, 30);
+        assert!(
+            !text.contains("how volee arranges them"),
+            "view {key}:\n{text}"
+        );
+        insta::assert_snapshot!(format!("no_agent_view_{key}"), text);
+    }
+}
+
+#[test]
 fn a_new_user_opens_on_all_with_three_lines() {
     for (width, height) in SIZES {
         let mut app = App::new("volee");

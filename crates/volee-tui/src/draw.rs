@@ -78,6 +78,7 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
         };
         crate::setup::view::draw(wizard, &context, buffer, body);
     } else if app.snapshot.agents.is_empty()
+        && app.view == View::Tree
         && !asked
         && !kept
         && app.connection != Connection::Connecting
