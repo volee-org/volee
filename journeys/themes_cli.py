@@ -233,7 +233,10 @@ def rex_cases(j, printed):
 
     os.remove(j.config_file)
     ui = j.interface(cols=120, rows=34)
-    j.require("the guided start opens", ui.sees("welcome to volee", timeout=30))
+    # "welcome to volee" is also the title of "Looking at this machine", where Enter is not
+    # taken (the machine is being read): wait for what it found before going on.
+    j.require("the guided start opens and shows what it found",
+              ui.sees("welcome to volee · what it found", timeout=30))
     ui.keys("Enter")
     j.require("its colours step", ui.sees("the colors of volee", "Dracula"))
     j.check("the colours step has the one greyed line too", ui.screen().count(NOT_FOUND) == 1
