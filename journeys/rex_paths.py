@@ -121,7 +121,11 @@ def run(j):
               ui.sees("SUMMARY", "worktree-" + worker + " → main", "d diff", "m merge",
                       timeout=30))
     ui.show("the work at 80x24")
-    ui.keys(*["j"] * 10)
+    # The summary is the agent's own words: its length varies, so scroll until the commits.
+    for _ in range(8):
+        if ui.sees("COMMITS", timeout=1):
+            break
+        ui.keys(*["j"] * 5)
     j.check("j scrolls down to the commits (80x24 shows a few lines)",
             ui.sees("COMMITS", "feat: add the first line", timeout=10))
     tip = git("rev-parse", branch).stdout.strip()
