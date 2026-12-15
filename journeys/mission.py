@@ -17,6 +17,12 @@ import journey as J
 from common import claude_line, listed, new_lead, session_id, state
 
 
+def rail(ui):
+    """The text of the rail, the left column of the screen."""
+    return "\n".join(line.split("│")[1] if line.count("│") >= 2 else ""
+                     for line in ui.screen().splitlines())
+
+
 def run(j):
     sandbox = j.sandbox.path
     lead, mission, worker = j.prefix + "-boss", j.prefix + "-m", j.prefix + "-mw"
@@ -119,10 +125,14 @@ def run(j):
     ui.keys("1")
     j.check("the rail folds it into closed (1)", ui.sees("closed (1)"))
     ui.show("closed")
+    j.check("folded, its name is not in the rail", mission not in rail(ui))
     ui.keys(".")
-    j.check("`.` unfolds the closed missions", ui.sees(mission, timeout=10))
+    j.check("`.` unfolds the closed missions: its name and the day it closed",
+            j.wait(lambda: mission in rail(ui), 10) and time.strftime("%Y-%m-%d") in rail(ui),
+            rail(ui))
     ui.show("unfolded")
     ui.keys(".")
+    j.check("`.` folds them again", j.wait(lambda: mission not in rail(ui), 10))
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
 
