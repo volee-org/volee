@@ -43,6 +43,9 @@ The work of a mission is not checked against delivery evidence
 ([0011](0011-safety-and-delivery-evidence.md)) to close it, because closing
 destroys nothing; removing a worktree still needs that proof.
 
+An ended agent shows the branch it was last seen on while the daemon runs;
+after a restart it shows none.
+
 A session is recognised by its id. After `/clear` it has another one: the
 record then reads as ended and the new session is on its own.
 

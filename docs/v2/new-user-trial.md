@@ -123,6 +123,11 @@ the 0.x registry. Once its sessions ended, the mission, the lead and the three
 workers left the interface altogether, also with `.` (captures 80 to 83); only
 the Journal keeps a trace of the merges.
 
+Fixed afterwards: `x` closes a mission, its agents stay listed until then, and
+both commands read what the interface shows
+([ADR 0047](../src/adr/0047-a-mission-of-the-terminal-interface-is-closed-by-the-person.md),
+[trial](close-mission-trial.md)).
+
 ### D4. `volee2 doctor` writes hooks wherever it is run (medium)
 
 Run without `--project` from a directory that is not a repository (the folder
