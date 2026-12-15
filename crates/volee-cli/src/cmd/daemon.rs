@@ -1,6 +1,6 @@
 //! `volee daemon run | start | stop | status`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
@@ -12,6 +12,7 @@ use volee_harness::{ClaudeCode, Harness};
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, ForgeStatus, HarnessStatus, Shutdown, Status, StatusParams};
 use volee_proto::paths::Paths;
+use volee_proto::ui::{UiAgent, UiSubscribe};
 
 use crate::connect::{paths, spawn_daemon, wait_for_daemon};
 
@@ -175,12 +176,10 @@ pub(crate) async fn status() -> Result<()> {
         "volee daemon {} (pid {}), up {uptime}",
         status.version, status.pid
     );
-    println!("  agents   {}", status.agents);
+    println!("  agents   {}", agents_line(listed_agents(client).await));
     println!(
         "  events   {}",
-        status
-            .last_seq
-            .map_or_else(|| "none".to_owned(), |seq| seq.to_string())
+        events_line(stored_events(&paths.database()))
     );
     println!("  socket   {}", paths.socket.display());
     println!("  database {}", paths.database().display());
@@ -197,6 +196,45 @@ pub(crate) async fn status() -> Result<()> {
     }
     println!("  forge    {}", forge_line(status.forge.as_ref()));
     Ok(())
+}
+
+/// The agents `volee ls` lists: what the daemon sees now.
+async fn listed_agents(client: Client) -> Result<Vec<UiAgent>> {
+    let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
+    Ok(volee_tui::list::listed(&snapshot))
+}
+
+/// The hook events in the database, read as `volee events` reads them.
+fn stored_events(database: &Path) -> Result<u64> {
+    if !database.exists() {
+        return Ok(0);
+    }
+    Ok(volee_store::Store::open(database)?.hook_event_count()?)
+}
+
+fn agents_line(agents: Result<Vec<UiAgent>>) -> String {
+    match agents {
+        Ok(agents) if agents.is_empty() => "none".to_owned(),
+        Ok(agents) => {
+            let ended = agents.iter().filter(|agent| !agent.alive).count();
+            let running = agents.len() - ended;
+            if ended == 0 {
+                format!("{running} running")
+            } else {
+                format!("{running} running, {ended} ended")
+            }
+        }
+        Err(error) => format!("not listed: {error}"),
+    }
+}
+
+fn events_line(events: Result<u64>) -> String {
+    match events {
+        Ok(0) => "no hook event stored".to_owned(),
+        Ok(1) => "1 hook event stored".to_owned(),
+        Ok(count) => format!("{count} hook events stored"),
+        Err(error) => format!("not counted: {error:#}"),
+    }
 }
 
 /// What the `forge` line of `volee daemon status` says.
@@ -263,6 +301,27 @@ mod tests {
             forge_line(None),
             "gh not checked yet, ask again in a few seconds"
         );
+    }
+
+    #[test]
+    fn status_counts_the_listed_agents_and_the_stored_events() {
+        let agent = |alive| UiAgent {
+            alive,
+            ..UiAgent::default()
+        };
+        assert_eq!(agents_line(Ok(Vec::new())), "none");
+        assert_eq!(agents_line(Ok(vec![agent(true)])), "1 running");
+        assert_eq!(
+            agents_line(Ok(vec![agent(true), agent(false), agent(true)])),
+            "2 running, 1 ended"
+        );
+        assert_eq!(
+            agents_line(Err(anyhow::anyhow!("no Claude Code"))),
+            "not listed: no Claude Code"
+        );
+        assert_eq!(events_line(Ok(0)), "no hook event stored");
+        assert_eq!(events_line(Ok(1)), "1 hook event stored");
+        assert_eq!(events_line(Ok(71)), "71 hook events stored");
     }
 
     #[test]

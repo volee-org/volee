@@ -69,6 +69,14 @@ impl Store {
         Ok(seq)
     }
 
+    /// How many hook events are stored.
+    pub fn hook_event_count(&self) -> Result<u64, StoreError> {
+        let count: i64 =
+            self.connection
+                .query_row("SELECT count(*) FROM hook_events", [], |row| row.get(0))?;
+        Ok(u64::try_from(count).unwrap_or_default())
+    }
+
     /// The stored hook events matching `filter`, oldest first.
     pub fn hook_events(&self, filter: &HookFilter) -> Result<Vec<HookEvent>, StoreError> {
         let mut statement = self.connection.prepare_cached(
@@ -138,6 +146,18 @@ mod tests {
             cwd: Some("/work/alpha".into()),
             payload: format!("{{\"hook_event_name\":\"{name}\"}}"),
         }
+    }
+
+    #[test]
+    fn hook_events_are_counted() {
+        let store = Store::open_in_memory().unwrap();
+        assert_eq!(store.hook_event_count().unwrap(), 0);
+        for at in 1..=3 {
+            store
+                .append_hook_event(&event("Stop", Some("s1"), at))
+                .unwrap();
+        }
+        assert_eq!(store.hook_event_count().unwrap(), 3);
     }
 
     #[test]
