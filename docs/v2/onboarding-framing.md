@@ -1,9 +1,24 @@
 # volee v2: the guided start (framing note)
 
-Status: 2026-12-15. A proposal: **nothing is built** until Jeff says go.
-Screens are mockups [49 to 61](tui-mockups/README.md).
+Status: 2026-12-15. Accepted: Jeff answered the questions of section 9 and said
+to build. Nothing of it is built yet. Screens are mockups
+[49 to 61](tui-mockups/README.md).
 
-**Decided by Jeff on 2026-12-15:**
+**Decided by Jeff on 2026-12-15, on this note** (every recommendation):
+
+- Repositories added later go in `repos.json`; `config.lua` is written only when
+  there is none, and wins on the same name (question 1, A).
+- The setup opens by itself once, `esc` skips it, `S` reopens it (question 2, A).
+- Nothing is hidden: only the opening view and the hints change (question 3, A).
+- The AI session types each command, the person runs it (question 4, A).
+- Closing a mission is done, as its own task
+  ([ADR 0047](../src/adr/0047-a-mission-of-the-terminal-interface-is-closed-by-the-person.md))
+  (question 5).
+- The demo is a still scene that answers keys (question 6, A).
+- The AI review of every finished work is left unticked in the setup
+  (question 7, B).
+
+**Decided by Jeff on 2026-12-15, before this note:**
 
 - volee gets a guided start for new users: it teaches what a lead, a mission, a
   coordinator and a worker are, and offers a starting setup that detects the
@@ -77,8 +92,8 @@ Rules:
 - **An existing `config.lua` is never rewritten.** It is Lua, written by a
   person, possibly computed. Repositories added later go in `repos.json`, a list
   volee owns beside it; `config.lua` wins on the same name (question 1).
-- Hooks only in git repositories. `doctor` run elsewhere would no longer write
-  without asking (defect D4 of the trial).
+- Hooks only in git repositories. `doctor` run elsewhere no longer writes
+  without asking: defect D4 of the trial, fixed apart from this work (lot 4).
 - The daemon rereads the repositories without a restart, so that a held
   permission is not lost.
 - Sessions already open are listed with what to do to give them the hooks.
@@ -221,7 +236,6 @@ change, `x` forgets a repository added here (never one of `config.lua`).
 | `guide/configuration.md` | `repos.json`, what the setup writes; remove the same sentence |
 | `guide/interface.md` | `S`, `D`, the path field, what `+` offers with no repository |
 | `v2/day-of-use.md` | point to `volee2 setup` |
-| `crates/volee-config/src/example.lua` | remove the duplicated blocks (D5), since the setup writes a config |
 | an ADR | the setup writes only on agreement, never rewrites `config.lua`, and may open a Claude session |
 
 Screens and help print the name the program was run as (`volee2` here), so that a
@@ -239,11 +253,14 @@ Nothing runs when nothing happens.
 - The AI option is a session you opened; it costs what you say to it, and nothing
   once closed.
 
-## 7. Plan, after a go
+## 7. Plan
+
+Defects D4 (`doctor` outside a repository) and D5 (duplicated blocks of
+`example.lua`) of the trial are being fixed by lot 4, not by stage 1.
 
 | Step | Content | Proof |
 | --- | --- | --- |
-| 1 | detection (`setup --detect`), `repos`, `config init --repo`, `doctor` outside a repository | unit tests on fake homes and temporary repositories |
+| 1 | detection (`setup --detect`), `repos`, `config init --repo` | unit tests on fake homes and temporary repositories |
 | 2 | setup screens, repositories screen, path field, `+` texts | screen snapshots; a trial on an empty home in a sandbox |
 | 3 | empty tree, progressive discovery, demo | screen snapshots |
 | 4 | `volee2 setup` with Claude | a real trial with a small model: what was proposed, typed, not run |
@@ -259,9 +276,11 @@ Nothing runs when nothing happens.
 | The AI session runs a command by itself | manual permission mode, no edit tools, `propose`; your own `allow` rules remain the hole |
 | Reading `~/.claude/settings.json` breaks with a new Claude Code | two keys only, tolerant reader, an unreadable file is said and skipped |
 | Two places for repositories confuse | the screen says which, and `config check` lists both |
-| Teaching promises what does not exist | a mission cannot be closed today (D3): see question 5 |
+| Teaching promises what does not exist | closing a mission (D3) now exists (ADR 0047) |
 
 ## 9. Questions for Jeff
+
+Answered on 2026-12-15: the answers are at the top of this note.
 
 1. **Where do repositories added after the first run go?** A: in `repos.json`,
    a list volee owns; `config.lua` is written only when there is none. B: volee
@@ -275,7 +294,8 @@ Nothing runs when nothing happens.
    steps. Recommendation: **A**.
 4. **The AI session: who runs the commands?** A: it types them, you press `↵`.
    B: it runs them after Claude Code's permission dialog. Recommendation: **A**.
-5. **Closing a mission (D3)** is impossible today. A: fix it as its own task
+5. **Done by lot 3, [ADR 0047](../src/adr/0047-a-mission-of-the-terminal-interface-is-closed-by-the-person.md).**
+   **Closing a mission (D3)** was impossible. A: fix it as its own task
    before the teaching ships. B: ship and say in the glossary that a mission ends
    when its sessions do. Recommendation: **A**.
 6. **The demo.** A: a still scene that answers your keys. B: a scripted story
