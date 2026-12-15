@@ -355,7 +355,7 @@ impl Multiplexer for Rex {
             "focus": matches!(run, Run::Now),
             "layout": { "block": {
                 "flavor": "com.superlogical.terminal.shell",
-                "label": label,
+                "label": short_label(&label),
                 "options": options,
             } },
         });
@@ -453,6 +453,23 @@ impl Multiplexer for Rex {
         self.call(&["block", "close", "-s", &pane.session, &pane.id], "")
             .map(|_| ())
     }
+}
+
+/// The longest label Rex takes for a block, in bytes; a longer one refuses
+/// the whole layer.
+const LABEL: usize = 128;
+
+/// `label`, cut with an ellipsis to what Rex takes.
+fn short_label(label: &str) -> String {
+    if label.len() <= LABEL {
+        return label.to_owned();
+    }
+    let ellipsis = '…';
+    let mut end = LABEL - ellipsis.len_utf8();
+    while !label.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{ellipsis}", &label[..end])
 }
 
 /// `PATH=...` of this process, for a program the Rex server starts.
@@ -788,6 +805,13 @@ mod tests {
         let options = &layer["layout"]["block"]["options"];
         assert_eq!(options["initial_input"], "git commit -m 'a b'");
         assert!(options.get("command").is_none(), "nothing is run");
+    }
+
+    #[test]
+    fn a_long_command_gets_a_label_rex_takes() {
+        assert_eq!(short_label("run: git push"), "run: git push");
+        let long = short_label(&format!("run: {}é{}", "a".repeat(119), "b".repeat(80)));
+        assert!(long.len() <= LABEL && long.ends_with('…'), "{long}");
     }
 
     #[test]
