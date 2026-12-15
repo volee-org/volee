@@ -27,7 +27,8 @@ before contradicting one.
 | --- | --- |
 | `crates/volee-daemon` | The daemon: hook server, agents view, held decisions, rules host, review, actions (`actions/`), the web API (`web/`), the work screen (`work/`) |
 | `crates/volee-rules` | The sandboxed Lua engine (mlua), typed `Change` and `FinishedFacts`. Depends on no other volee crate. |
-| `crates/volee-config` | `config.lua` |
+| `crates/volee-config` | `config.lua`, and `repos.json`, the repository list volee owns |
+| `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`) |
 | `crates/volee-store` | SQLite: hook events, journal, comments, reviews, caches |
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |

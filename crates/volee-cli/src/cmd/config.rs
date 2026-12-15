@@ -2,11 +2,14 @@
 
 use std::fs::OpenOptions;
 use std::io::Write;
+use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
-use volee_config::{Config, EXAMPLE};
+use anyhow::{Context, Result, bail};
+use volee_config::{Config, EXAMPLE, repo_name, starting_config};
 
+use super::repos::{home, main_checkout};
 use crate::connect::paths;
+use crate::text::printable;
 
 /// Prints where the configuration file lives.
 pub(crate) fn path() -> Result<()> {
@@ -14,26 +17,66 @@ pub(crate) fn path() -> Result<()> {
     Ok(())
 }
 
-/// Writes the commented example, unless a file already exists.
-pub(crate) fn init() -> Result<()> {
+/// Writes the configuration file, unless it exists: the commented example,
+/// or, when repositories or the review are given, a file that says just that.
+pub(crate) fn init(repos: &[PathBuf], auto_review: bool) -> Result<()> {
+    let cwd = std::env::current_dir().context("cannot read the current directory")?;
     let path = paths()?.config_file();
+    let said = init_at(&path, &home(), &cwd, repos, auto_review, &super::name())?;
+    println!("{said}");
+    Ok(())
+}
+
+fn init_at(
+    path: &Path,
+    home: &Path,
+    cwd: &Path,
+    repos: &[PathBuf],
+    auto_review: bool,
+    command: &str,
+) -> Result<String> {
+    let asked = !repos.is_empty() || !auto_review;
+    let text = if asked {
+        let mut listed: Vec<(String, PathBuf)> = Vec::new();
+        for given in repos {
+            let found = main_checkout(cwd, given, home)?;
+            if listed.iter().all(|(_, known)| *known != found) {
+                let name = repo_name(&found, |taken| listed.iter().any(|(n, _)| n == taken));
+                listed.push((name, found));
+            }
+        }
+        starting_config(&listed, home, auto_review, command)
+    } else {
+        example(command)
+    };
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     }
-    let file = OpenOptions::new().write(true).create_new(true).open(&path);
-    match file {
+    match OpenOptions::new().write(true).create_new(true).open(path) {
         Ok(mut file) => {
-            file.write_all(example(&super::name()).as_bytes())
+            file.write_all(text.as_bytes())
                 .with_context(|| format!("cannot write {}", path.display()))?;
-            println!(
-                "Wrote {}. Edit it to add your repositories.",
-                path.display()
-            );
-            Ok(())
+            Ok(if asked {
+                format!("Wrote {}:\n\n{}", path.display(), printable(&text))
+            } else {
+                format!(
+                    "Wrote {}. Edit it to add your repositories.",
+                    path.display()
+                )
+            })
         }
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            println!("{} already exists; nothing changed.", path.display());
-            Ok(())
+            if asked {
+                bail!(
+                    "{} already exists and volee never rewrites it: nothing changed. Add a \
+                     repository with `{command} repos add <path>`",
+                    path.display()
+                );
+            }
+            Ok(format!(
+                "{} already exists; nothing changed.",
+                path.display()
+            ))
         }
         Err(error) => Err(error).with_context(|| format!("cannot create {}", path.display())),
     }
@@ -49,9 +92,7 @@ fn example(command: &str) -> String {
 pub(crate) fn check() -> Result<()> {
     let paths = paths()?;
     let file = paths.config_file();
-    let home = std::env::var_os("HOME")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_default();
+    let home = home();
     if let Some(legacy) = volee_config::legacy_file(&paths.config_dir) {
         println!(
             "warning: {}",
@@ -67,19 +108,26 @@ pub(crate) fn check() -> Result<()> {
             file.display()
         );
     }
+    if let Some(warning) = &config.repos_warning {
+        println!("warning: {}", printable(warning));
+    }
     println!("  background fetch  {}", config.git.fetch);
     if config.repos.is_empty() {
-        println!("  repositories      none (add entries to `repos`)");
+        println!(
+            "  repositories      none (add one with `{} repos add <path>`)",
+            super::name()
+        );
     }
-    for line in repository_lines(&config, std::path::Path::is_dir) {
+    for line in repository_lines(&config, Path::is_dir) {
         println!("{line}");
     }
     Ok(())
 }
 
-/// One line per repository, its path aligned after the longest name. `exists`
-/// tells whether a path is a folder on this machine.
-fn repository_lines(config: &Config, exists: impl Fn(&std::path::Path) -> bool) -> Vec<String> {
+/// One line per repository, its path aligned after the longest name, then the
+/// file it comes from. `exists` tells whether a path is a folder on this
+/// machine.
+pub(crate) fn repository_lines(config: &Config, exists: impl Fn(&Path) -> bool) -> Vec<String> {
     let width = config
         .repos
         .keys()
@@ -87,26 +135,71 @@ fn repository_lines(config: &Config, exists: impl Fn(&std::path::Path) -> bool) 
         .max()
         .unwrap_or(0)
         .max(12);
-    let mut lines = Vec::new();
-    for (name, repo) in &config.repos {
-        let missing = if exists(&repo.path) {
-            ""
-        } else {
-            "  (missing)"
-        };
-        lines.push(format!(
-            "  repo {name:<width$} {}{missing}",
-            repo.path.display()
-        ));
-    }
-    lines
+    let paths: Vec<String> = config
+        .repos
+        .values()
+        .map(|repo| printable(&repo.path.display().to_string()).into_owned())
+        .collect();
+    let longest = paths.iter().map(|p| p.chars().count()).max().unwrap_or(0);
+    config
+        .repos
+        .iter()
+        .zip(paths)
+        .map(|((name, repo), path)| {
+            let from = if config.added.contains(name) {
+                volee_config::REPOS_FILE
+            } else {
+                volee_config::CONFIG_FILE
+            };
+            let missing = if exists(&repo.path) {
+                ""
+            } else {
+                "  (missing)"
+            };
+            format!("  repo {name:<width$} {path:<longest$}  {from}{missing}")
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::fs;
 
     use super::*;
+    use crate::cmd::repos::tests::repository;
+
+    #[test]
+    fn init_writes_the_repositories_once_and_never_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().canonicalize().unwrap();
+        let file = home.join("config/config.lua");
+        let api = repository(&home, "api");
+        let web = repository(&home, "web");
+        let repos = [api.clone(), api.join("src"), web];
+        let init = |auto_review| init_at(&file, &home, &home, &repos, auto_review, "volee2");
+
+        let said = init(false).unwrap();
+        assert!(said.contains("path = \"~/code/api\""), "{said}");
+        let config = Config::load(&file, &home).unwrap();
+        assert_eq!(config.repos.keys().collect::<Vec<_>>(), ["api", "web"]);
+        assert!(!config.review.auto);
+
+        let before = fs::read_to_string(&file).unwrap();
+        let refused = init(true).unwrap_err().to_string();
+        assert!(refused.contains("`volee2 repos add <path>`"), "{refused}");
+        let plain = init_at(&file, &home, &home, &[], true, "volee2").unwrap();
+        assert!(plain.contains("already exists"), "{plain}");
+        assert_eq!(fs::read_to_string(&file).unwrap(), before);
+    }
+
+    #[test]
+    fn init_writes_nothing_when_a_directory_is_no_repository() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().to_owned();
+        let file = home.join("config.lua");
+        assert!(init_at(&file, &home, &home, &[PathBuf::from(".")], true, "volee").is_err());
+        assert!(!file.exists());
+    }
 
     #[test]
     fn the_example_is_written_with_the_typed_command() {
@@ -125,12 +218,14 @@ mod tests {
             Path::new("/home/ada"),
         )
         .unwrap();
+        let mut config = config;
+        config.added.insert("shop".to_owned());
         let lines = repository_lines(&config, |path| path != Path::new("/srv/sim"));
         assert_eq!(
             lines,
             [
-                "  repo shop                 /srv/shop",
-                "  repo simulateur-freelance /srv/sim  (missing)",
+                "  repo shop                 /srv/shop  repos.json",
+                "  repo simulateur-freelance /srv/sim   config.lua  (missing)",
             ]
         );
     }

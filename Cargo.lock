@@ -2220,6 +2220,7 @@ dependencies = [
  "volee-mux",
  "volee-proto",
  "volee-rules",
+ "volee-setup",
  "volee-store",
  "volee-tui",
 ]
@@ -2356,6 +2357,20 @@ dependencies = [
  "serde",
  "tempfile",
  "thiserror",
+]
+
+[[package]]
+name = "volee-setup"
+version = "0.18.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "volee-config",
+ "volee-core",
+ "volee-git",
+ "volee-harness",
+ "volee-mux",
 ]
 
 [[package]]

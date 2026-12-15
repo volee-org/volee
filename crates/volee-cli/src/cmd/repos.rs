@@ -1,0 +1,272 @@
+//! `volee repos ls | add | rm`: the repositories of `config.lua`, which volee
+//! never rewrites, and of `repos.json` beside it, which these commands write.
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use volee_config::{
+    CONFIG_FILE, Config, REPOS_FILE, read_added, repo_name, repos_file, write_added,
+};
+use volee_git::{Git, GitCli};
+
+use super::config::repository_lines;
+use crate::connect::paths;
+use crate::text::printable;
+
+pub(crate) fn home() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+}
+
+/// The main checkout of the repository the directory `given` is in, `given`
+/// being relative to `cwd` or starting with `~`.
+pub(crate) fn main_checkout(cwd: &Path, given: &Path, home: &Path) -> Result<PathBuf> {
+    let directory = match given.strip_prefix("~") {
+        Ok(rest) => home.join(rest),
+        Err(_) => cwd.join(given),
+    };
+    if !directory.is_dir() {
+        bail!("{} is not a directory", directory.display());
+    }
+    let info = GitCli::new()
+        .repo_info(&directory)
+        .with_context(|| format!("cannot read {}", directory.display()))?;
+    let Some(info) = info.filter(|info| info.main_checkout.join(".git").exists()) else {
+        bail!("{} is not in a git repository", directory.display());
+    };
+    info.main_checkout
+        .canonicalize()
+        .with_context(|| format!("cannot resolve {}", info.main_checkout.display()))
+}
+
+/// The configuration with both lists.
+fn load() -> Result<(PathBuf, Config)> {
+    let file = paths()?.config_file();
+    let config = Config::load(&file, &home())?;
+    Ok((file, config))
+}
+
+pub(crate) fn list() -> Result<()> {
+    let (file, config) = load()?;
+    if let Some(warning) = &config.repos_warning {
+        println!("warning: {}", printable(warning));
+    }
+    if config.repos.is_empty() {
+        println!(
+            "No repository listed. Add one with `{} repos add <path>`.",
+            super::name()
+        );
+    }
+    for line in repository_lines(&config, Path::is_dir) {
+        println!("{line}");
+    }
+    if let Some(dir) = file.parent() {
+        println!("{CONFIG_FILE} and {REPOS_FILE} are in {}", dir.display());
+    }
+    Ok(())
+}
+
+pub(crate) fn add(given: &Path) -> Result<()> {
+    let cwd = std::env::current_dir().context("cannot read the current directory")?;
+    let said = add_at(
+        &paths()?.config_file(),
+        &home(),
+        &cwd,
+        given,
+        &super::name(),
+    )?;
+    println!("{said}");
+    Ok(())
+}
+
+pub(crate) fn remove(name: &str) -> Result<()> {
+    let said = remove_at(&paths()?.config_file(), &home(), name, &super::name())?;
+    println!("{said}");
+    Ok(())
+}
+
+/// Lists the repository `given` is in; returns what to tell the person.
+/// `command` is how they call this program.
+fn add_at(
+    config_file: &Path,
+    home: &Path,
+    cwd: &Path,
+    given: &Path,
+    command: &str,
+) -> Result<String> {
+    let config = Config::load(config_file, home)?;
+    let path = main_checkout(cwd, given, home)?;
+    let shown = printable(&path.display().to_string()).into_owned();
+    if let Some((name, _)) = config.repo_at(&path) {
+        let from = if config.added.contains(name) {
+            REPOS_FILE
+        } else {
+            CONFIG_FILE
+        };
+        return Ok(format!(
+            "{shown} is already listed as {name} ({from}); nothing changed."
+        ));
+    }
+    // A list that cannot be read is never overwritten.
+    let file = repos_file(config_file);
+    let mut added = read_added(&file, home)?;
+    refuse_skipped(&added.skipped)?;
+    let name = repo_name(&path, |name| {
+        config.repos.contains_key(name) || added.repos.contains_key(name)
+    });
+    added.repos.insert(name.clone(), path);
+    write_added(&file, &added.repos)?;
+    Ok(format!(
+        "Added {name} ({shown}) to {}\nIts hooks are not written: `{command} doctor --project \
+         {shown}` does that.",
+        file.display()
+    ))
+}
+
+/// Forgets a repository of `repos.json`; returns what to tell the person.
+fn remove_at(config_file: &Path, home: &Path, name: &str, command: &str) -> Result<String> {
+    let config = Config::load(config_file, home)?;
+    let file = repos_file(config_file);
+    let mut added = read_added(&file, home)?;
+    let in_config = config.repos.contains_key(name) && !config.added.contains(name);
+    if added.repos.remove(name).is_none() {
+        if in_config {
+            bail!(
+                "{name} is listed in {CONFIG_FILE}, which volee never rewrites: remove it there \
+                 ({})",
+                config_file.display()
+            );
+        }
+        bail!(
+            "no repository is listed as `{}`; see `{command} repos ls`",
+            printable(name)
+        );
+    }
+    refuse_skipped(&added.skipped)?;
+    write_added(&file, &added.repos)?;
+    let still = if in_config {
+        format!("\n{CONFIG_FILE} still lists {name}.")
+    } else {
+        String::new()
+    };
+    Ok(format!(
+        "Removed {name} from {}. The repository itself is not touched.{still}",
+        file.display()
+    ))
+}
+
+/// Writing the list back would drop the entries that could not be read.
+fn refuse_skipped(skipped: &[String]) -> Result<()> {
+    if skipped.is_empty() {
+        return Ok(());
+    }
+    bail!(
+        "{}; fix it by hand first, so that writing the list loses nothing",
+        printable(&skipped.join("; "))
+    )
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use std::fs;
+
+    use super::*;
+
+    /// A home of its own with repositories in `code/`; git reads no
+    /// configuration of the person.
+    pub(crate) fn repository(home: &Path, name: &str) -> PathBuf {
+        let path = home.join("code").join(name);
+        fs::create_dir_all(path.join("src")).unwrap();
+        let init = std::process::Command::new("git")
+            .args(["init", "--quiet", "--initial-branch=main"])
+            .current_dir(&path)
+            .env("HOME", home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .status()
+            .unwrap();
+        assert!(init.success());
+        path
+    }
+
+    #[test]
+    fn repositories_are_added_once_and_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().canonicalize().unwrap();
+        let config_file = home.join("config/config.lua");
+        let web = repository(&home, "web");
+        let load = || Config::load(&config_file, &home).unwrap();
+
+        // From a directory inside it: the main checkout is what is listed.
+        let said = add_at(&config_file, &home, &web, Path::new("src"), "volee2").unwrap();
+        assert!(said.contains("Added web"), "{said}");
+        assert!(said.contains("`volee2 doctor --project"), "{said}");
+        assert_eq!(load().repos["web"].path, web);
+        assert!(!config_file.exists(), "config.lua is not created");
+
+        let again = add_at(
+            &config_file,
+            &home,
+            &home,
+            Path::new("~/code/web"),
+            "volee2",
+        )
+        .unwrap();
+        assert!(
+            again.contains("already listed as web (repos.json)"),
+            "{again}"
+        );
+
+        // Another directory of the same name gets a name of its own.
+        let other = repository(&home.join("old"), "web");
+        add_at(&config_file, &home, &home, &other, "volee2").unwrap();
+        assert_eq!(load().repos["web-2"].path, other);
+
+        remove_at(&config_file, &home, "web", "volee2").unwrap();
+        assert_eq!(load().repos.keys().collect::<Vec<_>>(), ["web-2"]);
+        assert!(web.join(".git").is_dir());
+        let unknown = remove_at(&config_file, &home, "web", "volee2").unwrap_err();
+        assert!(unknown.to_string().contains("`volee2 repos ls`"));
+    }
+
+    #[test]
+    fn config_lua_is_never_rewritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().canonicalize().unwrap();
+        let config_file = home.join("config.lua");
+        repository(&home, "api");
+        let text = "return { repos = { billing = { path = '~/code/api' } } }";
+        fs::write(&config_file, text).unwrap();
+        let said = add_at(&config_file, &home, &home, Path::new("code/api"), "volee").unwrap();
+        assert!(
+            said.contains("already listed as billing (config.lua)"),
+            "{said}"
+        );
+        let refused = remove_at(&config_file, &home, "billing", "volee").unwrap_err();
+        assert!(refused.to_string().contains("remove it there"), "{refused}");
+        assert_eq!(fs::read_to_string(&config_file).unwrap(), text);
+        assert!(!repos_file(&config_file).exists());
+    }
+
+    #[test]
+    fn what_cannot_be_read_or_is_no_repository_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().canonicalize().unwrap();
+        let config_file = home.join("config.lua");
+        let plain = home.join("notes");
+        fs::create_dir(&plain).unwrap();
+        for given in ["notes", "missing"] {
+            assert!(add_at(&config_file, &home, &home, Path::new(given), "volee").is_err());
+        }
+        repository(&home, "api");
+        for broken in ["{ nope", r#"{ "repos": { "a b": { "path": "/x" } } }"#] {
+            fs::write(repos_file(&config_file), broken).unwrap();
+            assert!(add_at(&config_file, &home, &home, Path::new("code/api"), "volee").is_err());
+            assert_eq!(
+                fs::read_to_string(repos_file(&config_file)).unwrap(),
+                broken
+            );
+        }
+    }
+}

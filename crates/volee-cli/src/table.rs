@@ -99,7 +99,7 @@ pub(crate) fn missions(registry: &Registry, missions: &[&Mission], now: Timestam
     align(&rows)
 }
 
-fn align<const N: usize>(rows: &[[String; N]]) -> String {
+pub(crate) fn align<const N: usize>(rows: &[[String; N]]) -> String {
     let mut widths = [0_usize; N];
     for row in rows {
         for (width, cell) in widths.iter_mut().zip(row) {

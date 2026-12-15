@@ -283,8 +283,23 @@ impl GitCli {
         Ok(self.is_ancestor(dir, &fork, &head)?.then_some(name))
     }
 
+    /// Whether git leaves `path`, relative to `dir`, out of the repository:
+    /// ignored and not tracked.
+    pub fn is_ignored(&self, dir: &Path, path: &Path) -> Result<bool, GitError> {
+        let completed = self
+            .git(dir)
+            .args(["check-ignore", "--quiet", "--"])
+            .arg(path)
+            .run()?;
+        match completed.code {
+            Some(0) => Ok(true),
+            Some(1) => Ok(false),
+            _ => Err(completed.failure()),
+        }
+    }
+
     /// The branch `origin/HEAD` names, when there is a remote that says.
-    fn remote_default(&self, dir: &Path) -> Result<Option<String>, GitError> {
+    pub fn remote_default(&self, dir: &Path) -> Result<Option<String>, GitError> {
         let origin_head = self
             .git(dir)
             .args(["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])

@@ -214,8 +214,8 @@ pub(crate) fn repository(config: &Config, cwd: &Path, input: &str) -> Result<Str
     let path = cwd.join(input);
     if !path.is_dir() {
         bail!(
-            "unknown repository `{input}`: it is not a [repos.<name>] of the configuration (see \
-             `{this} config check`) nor a directory",
+            "unknown repository `{input}`: it is not a listed repository (see `{this} repos ls`) \
+             nor a directory",
             this = crate::cmd::name()
         );
     }

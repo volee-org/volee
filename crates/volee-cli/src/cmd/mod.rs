@@ -16,6 +16,8 @@ pub(crate) mod ls;
 pub(crate) mod mcp;
 pub(crate) mod mission;
 pub(crate) mod msg;
+pub(crate) mod repos;
+pub(crate) mod setup;
 pub(crate) mod summary;
 pub(crate) mod tidy;
 pub(crate) mod tui;

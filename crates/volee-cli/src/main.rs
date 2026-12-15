@@ -33,6 +33,19 @@ enum Command {
     /// Show, create or check the configuration file.
     #[command(subcommand)]
     Config(ConfigCommand),
+    /// Look at this machine to set volee up, read only.
+    Setup {
+        /// Print what was found: Claude Code, the multiplexer, the open
+        /// sessions, the repositories and the hooks. Nothing is written.
+        #[arg(long, required = true)]
+        detect: bool,
+        /// As JSON.
+        #[arg(long, requires = "detect")]
+        json: bool,
+    },
+    /// List, add or remove the repositories volee knows.
+    #[command(subcommand)]
+    Repos(ReposCommand),
     /// Start, stop or inspect the background daemon.
     #[command(subcommand)]
     Daemon(DaemonCommand),
@@ -297,10 +310,34 @@ impl From<LaunchCommand> for cmd::launch::Asked {
 enum ConfigCommand {
     /// Print the path of the configuration file.
     Path,
-    /// Write a commented example, unless the file exists.
-    Init,
+    /// Write a commented example, unless the file exists. With --repo or
+    /// --no-auto-review, write a file that says just that.
+    Init {
+        /// A repository to list; repeatable.
+        #[arg(long = "repo", value_name = "DIR")]
+        repos: Vec<std::path::PathBuf>,
+        /// Do not review finished work on its own: it spends quota.
+        #[arg(long)]
+        no_auto_review: bool,
+    },
     /// Check the file and summarize what it sets.
     Check,
+}
+
+#[derive(Debug, Subcommand)]
+enum ReposCommand {
+    /// List the repositories, and which file each one comes from.
+    Ls,
+    /// Add a repository to repos.json, beside config.lua.
+    Add {
+        /// A directory of the repository; its main checkout is listed.
+        path: std::path::PathBuf,
+    },
+    /// Forget a repository added with `add`. One of config.lua stays.
+    Rm {
+        /// Its name, as `ls` prints it.
+        name: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -465,8 +502,17 @@ fn main() -> ExitCode {
         } => cmd::hook::run(&event, agent, timeout),
         Command::Config(command) => report(match command {
             ConfigCommand::Path => cmd::config::path(),
-            ConfigCommand::Init => cmd::config::init(),
+            ConfigCommand::Init {
+                repos,
+                no_auto_review,
+            } => cmd::config::init(&repos, !no_auto_review),
             ConfigCommand::Check => cmd::config::check(),
+        }),
+        Command::Setup { json, .. } => report(cmd::setup::detect(json)),
+        Command::Repos(command) => report(match command {
+            ReposCommand::Ls => cmd::repos::list(),
+            ReposCommand::Add { path } => cmd::repos::add(&path),
+            ReposCommand::Rm { name } => cmd::repos::remove(&name),
         }),
         Command::Doctor {
             project,
@@ -548,6 +594,8 @@ fn async_main(command: Command) -> ExitCode {
             },
             Command::Hook { .. }
             | Command::Config(_)
+            | Command::Setup { .. }
+            | Command::Repos(_)
             | Command::Doctor { .. }
             | Command::Ui { .. }
             | Command::Launch(_)
@@ -685,6 +733,30 @@ mod tests {
             Command::Diff { full: true, .. }
         ));
         assert!(Cli::try_parse_from(["volee", "diff"]).is_err());
+    }
+
+    #[test]
+    fn the_setup_commands_parse() {
+        assert!(matches!(
+            parse(&["volee", "setup", "--detect", "--json"]),
+            Command::Setup {
+                detect: true,
+                json: true
+            }
+        ));
+        assert!(
+            Cli::try_parse_from(["volee", "setup"]).is_err(),
+            "only the detection exists"
+        );
+        assert!(matches!(
+            parse(&["volee", "repos", "add", "../web"]),
+            Command::Repos(super::ReposCommand::Add { .. })
+        ));
+        assert!(matches!(
+            parse(&["volee", "config", "init", "--repo", "a", "--repo", "b", "--no-auto-review"]),
+            Command::Config(super::ConfigCommand::Init { repos, no_auto_review: true })
+                if repos.len() == 2
+        ));
     }
 
     #[test]

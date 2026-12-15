@@ -23,7 +23,10 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value, json};
+use volee_harness::Version;
 use volee_proto::paths::Paths;
+use volee_setup::MIN_CLAUDE;
+use volee_setup::hooks::is_volee_entry;
 
 use crate::connect::paths;
 use crate::hook_token;
@@ -130,10 +133,6 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     Ok(())
 }
 
-/// The oldest Claude Code volee v2 was measured with: hooks, `claude agents
-/// --json` and the held decisions behave as documented from there.
-const MIN_CLAUDE: (u64, u64, u64) = (2, 1, 330);
-
 /// Says what a first run needs and what is missing, one line each: `ok`,
 /// `MISSING` (volee cannot work without it) or `optional`. Nothing is
 /// changed here; every line that is not `ok` says what to do.
@@ -149,10 +148,9 @@ fn report_environment(paths: &Paths) {
             "  MISSING  {claude}: not found. Install Claude Code (https://code.claude.com); \
              volee only observes it."
         ),
-        Some(text) => match parse_version(&text) {
+        Some(text) => match Version::find_in(&text) {
             Some(version) if version < MIN_CLAUDE => println!(
-                "  MISSING  {claude} {text}: too old, {}.{}.{} or later is needed (`claude update`)",
-                MIN_CLAUDE.0, MIN_CLAUDE.1, MIN_CLAUDE.2
+                "  MISSING  {claude} {text}: too old, {MIN_CLAUDE} or later is needed (`claude update`)"
             ),
             _ => println!("  ok       {claude} {text}"),
         },
@@ -216,21 +214,6 @@ fn tool_version(program: &str) -> Option<String> {
     // "2.1.330 (Claude Code)", "git version 2.50.1", "gh version 2.80.0 (...)".
     let line = line.rsplit("version ").next().unwrap_or(line);
     Some(line.to_owned())
-}
-
-/// `(major, minor, patch)` from the first dotted number in `text`.
-fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
-    let word = text
-        .split_whitespace()
-        .find(|word| word.starts_with(|c: char| c.is_ascii_digit()))?;
-    let mut parts = word.split('.').map(|part| {
-        part.chars()
-            .take_while(char::is_ascii_digit)
-            .collect::<String>()
-            .parse::<u64>()
-            .ok()
-    });
-    Some((parts.next()??, parts.next()??, parts.next()??))
 }
 
 /// Says what is wrong with the rules files, one line each, with file and
@@ -499,28 +482,6 @@ fn save(target: &Path, settings: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Whether a hook entry (`{"matcher": ..., "hooks": [...]}`) is volee's: an
-/// `http` hook, or the `curl` command used where `http` is not accepted, that
-/// posts to a `/hooks/` path on the loopback interface.
-fn is_volee(entry: &Value) -> bool {
-    entry
-        .get("hooks")
-        .and_then(Value::as_array)
-        .is_some_and(|hooks| hooks.iter().any(is_volee_hook))
-}
-
-fn is_volee_hook(hook: &Value) -> bool {
-    let target = match hook.get("type").and_then(Value::as_str) {
-        Some("http") => hook.get("url"),
-        Some("command") => hook.get("command"),
-        _ => None,
-    };
-    target.and_then(Value::as_str).is_some_and(|text| {
-        text.contains("http://127.0.0.1:")
-            && (text.contains("/hooks/") || text.contains("/decide/"))
-    })
-}
-
 /// The hook for `event`. Claude Code accepts `http` hooks on every event but
 /// `SessionStart` (which takes `command` and `mcp_tool` only): there a `curl`
 /// command posts the same request. It exits 0 whatever happens and prints
@@ -626,7 +587,7 @@ fn without_hooks(mut settings: Value) -> Result<(Value, usize)> {
                 .as_array_mut()
                 .with_context(|| format!("`hooks.{event}` in the settings must be a list"))?;
             let before = list.len();
-            list.retain(|entry| !is_volee(entry));
+            list.retain(|entry| !is_volee_entry(entry));
             removed += before - list.len();
         }
         hooks.retain(|_, entries| entries.as_array().is_none_or(|list| !list.is_empty()));
@@ -699,15 +660,6 @@ mod tests {
         fs::write(&other, vec![1_u8; 4096]).unwrap();
         assert_eq!(legacy_database(&other), None);
         assert_eq!(legacy_database(&dir.path().join("missing.db")), None);
-    }
-
-    #[test]
-    fn versions_are_read_from_the_first_dotted_number() {
-        assert_eq!(parse_version("2.1.330 (Claude Code)"), Some((2, 1, 330)));
-        assert_eq!(parse_version("2.50.1"), Some((2, 50, 1)));
-        assert_eq!(parse_version("2.51.0-rc1"), Some((2, 51, 0)));
-        assert_eq!(parse_version("no number"), None);
-        assert!((2, 1, 329) < MIN_CLAUDE && (2, 1, 330) >= MIN_CLAUDE);
     }
 
     fn urls(settings: &Value, event: &str) -> Vec<String> {
