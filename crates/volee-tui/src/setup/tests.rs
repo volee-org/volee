@@ -26,6 +26,8 @@ pub(crate) struct Fake {
     pub(crate) first_run: bool,
     pub(crate) configured: Mutex<bool>,
     pub(crate) done: Mutex<Vec<String>>,
+    /// A session started in docs since, which reorders the repositories.
+    pub(crate) moved: Mutex<bool>,
 }
 
 impl Fake {
@@ -154,6 +156,14 @@ impl SetupHost for Fake {
             found
                 .repositories
                 .push(repository(name, "main", 0, None, 0));
+        }
+        if *self.moved.lock().unwrap() {
+            found.repositories.reverse();
+            for repository in &mut found.repositories {
+                if repository.name == "docs" {
+                    repository.sessions = 1;
+                }
+            }
         }
         found
     }
@@ -315,11 +325,12 @@ fn the_first_run_from_what_was_found_to_what_was_written() {
     let effect = press(&mut app, &[KeyCode::Char('y')]);
     answer(&mut app, &host, effect);
     insta::assert_snapshot!("setup_done_100x30", screen(&mut app, 100, 30));
-    // The review was left unticked, and no session runs in docs.
+    // The review was left unticked; no session runs in docs, which is
+    // neither listed nor hooked.
     assert_eq!(
         done(&host),
         [
-            "config api,web,docs review=false",
+            "config api,web review=false",
             "hooks on /home/ada/code/api",
             "hooks on /home/ada/code/web",
         ]
@@ -332,24 +343,29 @@ fn the_first_run_from_what_was_found_to_what_was_written() {
 fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
     let (mut app, host) = opened(false);
     press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    // Lines: config, review, api, web, docs.
-    press(
-        &mut app,
-        &[
-            KeyCode::Down,
-            KeyCode::Char(' '),
-            KeyCode::Down,
-            KeyCode::Char(' '),
-        ],
-    );
+    // Lines: config, the repositories api, web, docs, the review, then the
+    // hooks of api, web, docs. Take docs, leave web, take the review, leave
+    // the hooks of api.
+    let down = |app: &mut App, lines: usize| {
+        for _ in 0..lines {
+            press(app, &[KeyCode::Down]);
+        }
+        press(app, &[KeyCode::Char(' ')]);
+    };
+    down(&mut app, 2);
+    down(&mut app, 1);
+    down(&mut app, 1);
+    down(&mut app, 1);
+    // Back and forth, and a new look, keep what was chosen.
+    press(&mut app, &[KeyCode::Left]);
+    let effect = press(&mut app, &[KeyCode::Char('c')]);
+    answer(&mut app, &host, effect);
+    press(&mut app, &[KeyCode::Enter]);
     let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
     answer(&mut app, &host, effect);
     assert_eq!(
         done(&host),
-        [
-            "config api,web,docs review=true",
-            "hooks on /home/ada/code/web"
-        ]
+        ["config api,docs review=true", "hooks on /home/ada/code/web"]
     );
 }
 
@@ -410,7 +426,7 @@ fn a_typed_path_joins_the_proposal_and_a_wrong_one_is_refused() {
     }
     let effect = press(&mut app, &[KeyCode::Enter]);
     answer(&mut app, &host, effect);
-    assert_eq!(app.setup.as_ref().unwrap().listed().len(), 4);
+    assert_eq!(app.setup.as_ref().unwrap().listed().len(), 3);
     assert_eq!(done(&host), Vec::<String>::new(), "nothing is written yet");
 }
 
@@ -688,4 +704,44 @@ fn back_to_the_theme_step_shows_what_was_kept() {
     let Some(Effect::Setup(Ask::Detect(_))) = effect else {
         panic!("{effect:?}");
     };
+}
+
+#[test]
+fn a_typed_repository_is_ticked_and_no_other_without_a_session() {
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Char('+')]);
+    for c in "~/code/shop".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    let listed: Vec<String> = app
+        .setup
+        .as_ref()
+        .unwrap()
+        .listed()
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(listed, ["api", "web", "shop"]);
+}
+
+#[test]
+fn a_new_look_keeps_the_changes_and_follows_the_rest() {
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    // Leave api, then look again once a session started in docs.
+    press(&mut app, &[KeyCode::Down, KeyCode::Char(' ')]);
+    *host.moved.lock().unwrap() = true;
+    let effect = press(&mut app, &[KeyCode::Char('c')]);
+    answer(&mut app, &host, effect);
+    let listed: Vec<String> = app
+        .setup
+        .as_ref()
+        .unwrap()
+        .listed()
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(listed, ["docs", "web"]);
 }

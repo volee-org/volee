@@ -44,8 +44,10 @@ pub(crate) enum Step {
 /// One line of the proposal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Item {
-    /// A new `config.lua` with the repositories found.
+    /// A new `config.lua`.
     Config,
+    /// One repository of that file, by its place in the detection.
+    Repository(usize),
     /// The review of every finished work, a setting of that file.
     Review,
     /// The hooks of the repository at this place in the detection.
@@ -242,6 +244,7 @@ impl Wizard {
         match reply {
             Reply::Found(found) => {
                 let configured = found.configuration.exists;
+                let chosen = self.chosen();
                 self.found = Some(found);
                 match self.step {
                     Step::Looking => {
@@ -253,8 +256,11 @@ impl Wizard {
                         self.cursor = 0;
                         self.items = self.propose();
                     }
-                    Step::Found => self.items = self.propose(),
-                    Step::Theme | Step::Proposal | Step::Done | Step::Repositories => {}
+                    Step::Found | Step::Theme | Step::Proposal => {
+                        self.items = self.propose();
+                        self.choose(&chosen);
+                    }
+                    Step::Done | Step::Repositories => {}
                 }
                 self.cursor = self.cursor.min(self.lines().saturating_sub(1));
                 None
@@ -277,8 +283,50 @@ impl Wizard {
         }
     }
 
-    /// The proposal: a `config.lua` when there is none, the review it may
-    /// switch on, then the hooks of every repository that lacks them.
+    /// What a line is about, whatever its place after a new look.
+    fn about(&self, item: Item) -> (Item, Option<PathBuf>) {
+        let path = |at: usize| {
+            let found = self.found.as_deref()?;
+            Some(found.repositories.get(at)?.path.clone())
+        };
+        match item {
+            Item::Repository(at) => (Item::Repository(0), path(at)),
+            Item::Hooks(at) => (Item::Hooks(0), path(at)),
+            Item::Config | Item::Review | Item::Theme => (item, None),
+        }
+    }
+
+    /// The lines the person changed; the others follow what is found.
+    fn chosen(&self) -> Vec<((Item, Option<PathBuf>), bool)> {
+        let proposed = self.propose();
+        self.items
+            .iter()
+            .filter(|line| !proposed.contains(line))
+            .map(|(item, ticked)| (self.about(*item), *ticked))
+            .collect()
+    }
+
+    /// Keeps the person's ticks on the lines that are still there.
+    fn choose(&mut self, chosen: &[((Item, Option<PathBuf>), bool)]) {
+        let ticks: Vec<bool> = self
+            .items
+            .iter()
+            .map(|(item, ticked)| {
+                let about = self.about(*item);
+                chosen
+                    .iter()
+                    .find(|(was, _)| *was == about)
+                    .map_or(*ticked, |(_, was)| *was)
+            })
+            .collect();
+        for ((_, ticked), was) in self.items.iter_mut().zip(ticks) {
+            *ticked = was;
+        }
+    }
+
+    /// The proposal: a `config.lua` when there is none with its repositories,
+    /// the review it may switch on, then the hooks of every repository that
+    /// lacks them.
     fn propose(&self) -> Vec<(Item, bool)> {
         let Some(found) = &self.found else {
             return Vec::new();
@@ -286,6 +334,13 @@ impl Wizard {
         let mut items = Vec::new();
         if !found.configuration.exists {
             items.push((Item::Config, true));
+            // Ticked where a session runs, or where the person typed.
+            for (at, repository) in found.repositories.iter().enumerate() {
+                if repository.exists {
+                    let ticked = repository.sessions > 0 || self.typed.contains(&repository.path);
+                    items.push((Item::Repository(at), ticked));
+                }
+            }
             // Unticked: it spends quota, so it waits for a yes.
             items.push((Item::Review, false));
         }
@@ -328,10 +383,12 @@ impl Wizard {
     /// The repositories a new `config.lua` would list.
     pub(crate) fn listed(&self) -> Vec<(String, PathBuf)> {
         self.found.as_deref().map_or_else(Vec::new, |found| {
-            found
-                .repositories
+            self.items
                 .iter()
-                .filter(|r| r.exists)
+                .filter_map(|(item, ticked)| match item {
+                    Item::Repository(at) if *ticked => found.repositories.get(*at),
+                    _ => None,
+                })
                 .map(|r| (r.name.clone(), r.path.clone()))
                 .collect()
         })
@@ -356,7 +413,8 @@ impl Wizard {
                     repositories: self.listed(),
                     auto_review: self.review(),
                 }),
-                Item::Review => None,
+                // Lines of `config.lua`, not tasks of their own.
+                Item::Repository(_) | Item::Review => None,
                 Item::Hooks(at) => found.repositories.get(*at).map(|r| Task::Hooks {
                     name: r.name.clone(),
                     path: r.path.clone(),
@@ -484,7 +542,7 @@ impl Wizard {
             return;
         };
         let lines = match self.items.get(self.cursor) {
-            Some((Item::Config | Item::Review, _)) => {
+            Some((Item::Config | Item::Repository(_) | Item::Review, _)) => {
                 view::config_text(self, &host.home(), host.command())
                     .lines()
                     .map(str::to_owned)

@@ -29,6 +29,7 @@ screens, the repositories screen and the path field of `+`.
 | From the first screen `D` plays the demo and `q` comes back to it; `esc` shows the empty tree, whose `S` reopens the setup | pass |
 | `volee setup` then `n` opens these screens | pass |
 | `s` opens the Claude Code setup session in a new tmux tab (haiku for the trial), which asks before it reads | pass |
+| Each repository is a line of the proposal, ticked only where a session runs; one ticked by hand stays ticked after `c`; the `config.lua` written lists the ticked ones alone | pass |
 
 ## Found and fixed
 

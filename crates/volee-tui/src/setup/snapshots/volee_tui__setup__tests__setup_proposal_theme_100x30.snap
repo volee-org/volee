@@ -7,14 +7,10 @@ expression: "screen(&mut app, 100, 30)"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
   ┏━ what volee would write · space takes or leaves a line ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  ▸ [x] ~/.config/volee/config.lua                       new file                             ┃
-  ┃        + return {                                                                            ┃
-  ┃        +   repos = {                                                                         ┃
-  ┃        +     ["api"] = { path = "~/code/api" },                                              ┃
-  ┃        +     ["web"] = { path = "~/code/web" },                                              ┃
-  ┃        +     ["docs"] = { path = "~/code/docs" },                                            ┃
-  ┃        +   },                                                                                ┃
-  ┃        +   review = { auto = false },                                                        ┃
-  ┃        + }                                                                                   ┃
+  ┃        with the repositories ticked here (o shows the file):                                 ┃
+  ┃        [x] api           ~/code/api                          a session runs there            ┃
+  ┃        [x] web           ~/code/web                          a session runs there            ┃
+  ┃        [ ] docs          ~/code/docs                         beside api                      ┃
   ┃                                                                                              ┃
   ┃    [ ] review every finished work with Claude (haiku, uses your quota)                       ┃
   ┃                                                                                              ┃
@@ -27,8 +23,12 @@ expression: "screen(&mut app, 100, 30)"
   ┃    [x] ~/.config/volee/tui.json                         theme catppuccin-latte               ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
-  ┃  …                                                                                           ┃
+  ┃  Nothing else is touched. ~/.claude is only read.                                            ┃
+  ┃  Sessions already open read their hooks when they next start.                                ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃  space take/leave   o whole diff   ↵ write ticked   ← back   esc none                        ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   3 of 3 · 4 lines ticked                                      ↵ write   esc write nothing
+  SETUP   3 of 3 · 4 files to write                                    ↵ write   esc write nothing

@@ -7,7 +7,10 @@ expression: shown
 ────────────────────────────────────────────────────────────────────────────────
   ┏━ what volee would write · space takes or leaves a line ━━━━━━━━━━━━━━━━━━┓
   ┃  ▸ [x] ~/.config/volee/config.lua                       new file         ┃
-  ┃        + 3 repositories (o shows the file)                               ┃
+  ┃        with the repositories ticked here (o shows the file):             ┃
+  ┃        [x] api           ~/code/api              a session runs there    ┃
+  ┃        [x] web           ~/code/web              a session runs there    ┃
+  ┃        [ ] docs          ~/code/docs             beside api              ┃
   ┃                                                                          ┃
   ┃    [ ] review every finished work with Claude (haiku, uses your quota)   ┃
   ┃                                                                          ┃
@@ -18,11 +21,8 @@ expression: shown
   ┃    [x] ~/code/web/.claude/settings.local.json           2 hooks of you…  ┃
   ┃    [ ] ~/code/docs/.claude/settings.local.json          no session the…  ┃
   ┃                                                                          ┃
-  ┃  Nothing else is touched. ~/.claude is only read.                        ┃
-  ┃  Sessions already open read their hooks when they next start.            ┃
-  ┃                                                                          ┃
-  ┃                                                                          ┃
+  ┃  …                                                                       ┃
   ┃                                                                          ┃
   ┃  space take/leave   o whole diff   ↵ write ticked   ← back   esc none    ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   3 of 3 · 3 lines ticked                  ↵ write   esc write nothing
+  SETUP   3 of 3 · 3 files to write                ↵ write   esc write nothing

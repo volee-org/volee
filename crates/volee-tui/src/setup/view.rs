@@ -18,10 +18,6 @@ use crate::theme::{self, Look, bold, fg};
 /// How many sessions and repositories the first screen lists.
 const SESSIONS: usize = 4;
 const REPOSITORIES: usize = 5;
-/// How many lines of a new `config.lua` the proposal shows.
-const CONFIG_LINES: usize = 10;
-/// Under this many lines, the proposal only counts its repositories.
-const SHORT: usize = 20;
 
 type Lines = Vec<(String, Style)>;
 
@@ -284,9 +280,9 @@ fn footer(wizard: &Wizard, context: &Context<'_>, keys: Lines) -> Lines {
     match &wizard.prompt {
         Some(Prompt::Write) => {
             let count = wizard.tasks().len();
-            let what = if count == 1 { "line" } else { "lines" };
+            let what = if count == 1 { "file" } else { "files" };
             question(vec![(
-                format!("Write the {count} ticked {what}?"),
+                format!("Write {count} {what}?"),
                 bold(theme::YELLOW),
             )])
         }
@@ -374,7 +370,7 @@ fn content(
             ("the colors of volee", lines, cursor, keys)
         }
         Step::Proposal => {
-            let (lines, cursor) = proposal(wizard, found, context, room);
+            let (lines, cursor) = proposal(wizard, found, context, wide);
             dim(
                 &mut keys,
                 "space take/leave   o whole diff   ↵ write ticked   ← back   esc none",
@@ -595,12 +591,13 @@ fn proposal(
     wizard: &Wizard,
     found: &Detection,
     context: &Context<'_>,
-    room: usize,
+    wide: usize,
 ) -> (Lines, usize) {
     let mut lines = Lines::new();
     let mut cursor = 0;
     let mut hooks_said = false;
     let mut preview_said = false;
+    let mut writes_config = false;
     for (index, (item, ticked)) in wizard.items.iter().enumerate() {
         let selected = index == wizard.cursor;
         let pointer = if selected { "▸" } else { " " };
@@ -633,6 +630,7 @@ fn proposal(
                 if selected {
                     cursor = lines.len();
                 }
+                writes_config = *ticked;
                 let file = tilde(Path::new(&found.configuration.file), context);
                 lines.push((
                     format!(
@@ -642,29 +640,38 @@ fn proposal(
                     ),
                     style,
                 ));
-                if *ticked && room < SHORT {
-                    let count = wizard.listed().len();
-                    dim(
-                        &mut lines,
-                        format!("      + {count} repositories (o shows the file)"),
-                    );
-                } else if *ticked {
-                    let written = config_text(wizard, context.home, context.command);
-                    let body: Vec<&str> = written
-                        .lines()
-                        .skip_while(|line| !line.starts_with("return"))
-                        .filter(|line| !line.trim_start().starts_with("--"))
-                        .collect();
-                    for line in body.iter().take(CONFIG_LINES) {
-                        dim(&mut lines, format!("      + {line}"));
-                    }
-                    if body.len() > CONFIG_LINES {
-                        dim(&mut lines, "      + … (o shows all)");
-                    }
+                dim(
+                    &mut lines,
+                    "      with the repositories ticked here (o shows the file):",
+                );
+            }
+            Item::Repository(at) => {
+                let Some(repository) = found.repositories.get(*at) else {
+                    continue;
+                };
+                if selected {
+                    cursor = lines.len();
                 }
-                blank(&mut lines);
+                let path = wide.saturating_sub(48).clamp(16, 36);
+                // Without the file, its repositories go nowhere.
+                let style = if selected || writes_config {
+                    style
+                } else {
+                    fg(theme::DIM)
+                };
+                lines.push((
+                    format!(
+                        "    {pointer} {} {}{}{}",
+                        checkbox(*ticked),
+                        column(&repository.name, 14),
+                        path_column(&tilde(&repository.path, context), path),
+                        repository.seen.first().map_or("", String::as_str)
+                    ),
+                    style,
+                ));
             }
             Item::Review => {
+                blank(&mut lines);
                 if selected {
                     cursor = lines.len();
                 }
@@ -981,9 +988,9 @@ pub(crate) fn status(wizard: &Wizard) -> (String, &'static str) {
         Step::Theme => ("2 of 3 · colors".to_owned(), "↵ keep   esc skip"),
         Step::Proposal => {
             let count = wizard.tasks().len();
-            let what = if count == 1 { "line" } else { "lines" };
+            let what = if count == 1 { "file" } else { "files" };
             (
-                format!("3 of 3 · {count} {what} ticked"),
+                format!("3 of 3 · {count} {what} to write"),
                 "↵ write   esc write nothing",
             )
         }
