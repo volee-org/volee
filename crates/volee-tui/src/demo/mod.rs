@@ -194,6 +194,10 @@ impl App {
                 let work = self.work(&session)?.clone();
                 self.reply(Reply::Work(Box::new(work)))
             }
+            Call::MergeRead(session) => {
+                let work = self.work(&session)?.clone();
+                self.reply(Reply::MergeWork(Box::new(work)))
+            }
             Call::Review(session) => {
                 let review = scene::review();
                 self.work(&session)?.review = review.clone();

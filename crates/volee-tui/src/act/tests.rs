@@ -357,6 +357,21 @@ fn reading() -> App {
     app
 }
 
+/// `m` asks for a read made now; the confirmation is built from its reply.
+fn confirm(app: &mut App, fresh: WorkView) {
+    assert_eq!(
+        keys(app, "m"),
+        Some(Effect::Call(Call::MergeRead("docs-api".to_owned())))
+    );
+    app.reply(Reply::MergeWork(Box::new(fresh)));
+}
+
+fn guessed_again() -> WorkView {
+    let mut guessed = work();
+    guessed.base_source = Some("guess".to_owned());
+    guessed
+}
+
 #[test]
 fn a_guessed_base_is_said_on_the_work_and_on_the_merge_confirmation() {
     let mut app = reading();
@@ -364,7 +379,7 @@ fn a_guessed_base_is_said_on_the_work_and_on_the_merge_confirmation() {
     guessed.base_source = Some("guess".to_owned());
     app.reply(Reply::Work(Box::new(guessed)));
     assert!(screen(&mut app).contains("main (guess)"));
-    assert_eq!(keys(&mut app, "m"), None);
+    confirm(&mut app, guessed_again());
     insta::assert_snapshot!("merge_guess_100x30", screen(&mut app));
 }
 
@@ -372,7 +387,7 @@ fn a_guessed_base_is_said_on_the_work_and_on_the_merge_confirmation() {
 fn finished_work_is_read_then_merged_at_the_tip_that_was_read() {
     let mut app = reading();
     insta::assert_snapshot!("work_100x30", screen(&mut app));
-    assert_eq!(keys(&mut app, "m"), None);
+    confirm(&mut app, work());
     insta::assert_snapshot!("merge_100x30", screen(&mut app));
     // Only `y` merges.
     assert_eq!(key(&mut app, KeyCode::Enter), None);
@@ -688,12 +703,40 @@ fn an_older_read_of_the_work_never_replaces_a_newer_one() {
     let mut older = work();
     older.read_at = 1_000;
     app.reply(Reply::Work(Box::new(older)));
-    assert_eq!(keys(&mut app, "m"), None);
+    // The agent commits again and finishes; the screen still holds the old
+    // read when `m` is pressed, so the confirmation must come from a fresh one.
+    let mut fresh = work();
+    fresh.tip = Some("c0ffee0003".to_owned());
+    fresh.read_at = 3_000;
+    confirm(&mut app, fresh);
     assert_eq!(
         keys(&mut app, "y"),
         Some(Effect::Call(Call::Merge(
             "docs-api".to_owned(),
-            "c0ffee0002".to_owned(),
+            "c0ffee0003".to_owned(),
+            Some("main".to_owned())
+        )))
+    );
+}
+
+#[test]
+fn the_merge_confirmation_names_the_tip_read_at_m_not_the_one_on_screen() {
+    // Work read, new commit, finish event, list refreshed, then `m`.
+    let mut app = reading();
+    assert_eq!(
+        app.refresh(),
+        Some(Effect::Call(Call::Work("docs-api".to_owned())))
+    );
+    // No reply to that refresh has come back: the screen holds the first tip.
+    let mut fresh = work();
+    fresh.tip = Some("deadbeef02".to_owned());
+    fresh.read_at = 9_000;
+    confirm(&mut app, fresh);
+    assert_eq!(
+        keys(&mut app, "y"),
+        Some(Effect::Call(Call::Merge(
+            "docs-api".to_owned(),
+            "deadbeef02".to_owned(),
             Some("main".to_owned())
         )))
     );

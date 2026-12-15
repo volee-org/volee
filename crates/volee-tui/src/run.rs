@@ -571,6 +571,8 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 quick,
             )
             .map(|page| Reply::Journal(page.entries)),
+            Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
+                .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
                 blocking::call::<WorktreesList>(&socket, Empty {}, slow).map(Reply::Worktrees)
             }

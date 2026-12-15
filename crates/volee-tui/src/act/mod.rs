@@ -38,6 +38,9 @@ pub enum Call {
     Extend(String),
     /// An agent's finished work.
     Work(String),
+    /// The same read, asked by `m`: the merge confirmation is built from its
+    /// reply and from nothing held earlier.
+    MergeRead(String),
     /// Ask for the pre-review.
     Review(String),
     /// Merge the tip that was read.
@@ -68,6 +71,8 @@ pub enum Reply {
     },
     /// Finished work.
     Work(Box<WorkView>),
+    /// The read `m` asked for, which the merge confirmation is built from.
+    MergeWork(Box<WorkView>),
     /// The review of an agent.
     Review(String, ReviewView),
     /// The journal.
@@ -931,20 +936,10 @@ impl App {
                 match work {
                     // Read before merging: the first `m` opens the work.
                     None => Some(self.open_work(session)),
-                    Some(work) => match (&work.tip, work.mergeable) {
-                        (Some(tip), true) => {
-                            self.act.mode = Mode::Merge {
-                                session,
-                                tip: tip.clone(),
-                                base: work.base.clone(),
-                            };
-                            None
-                        }
-                        _ => {
-                            self.told("merge", "There is no finished commit to merge.");
-                            None
-                        }
-                    },
+                    // The confirmation is built from a read made now, never
+                    // from the one the last tick left on screen: the agent
+                    // may have committed since (see `Reply::MergeWork`).
+                    Some(_) => Some(Effect::Call(Call::MergeRead(session))),
                 }
             }
             'R' if self.mode_work().is_some() => {
@@ -1161,6 +1156,32 @@ impl App {
         }
     }
 
+    /// Opens the merge confirmation from the read `m` asked for, and from
+    /// that read alone: the tip it names is the one a merge must still find.
+    fn merge_window(&mut self, work: WorkView) {
+        if !matches!(&self.act.mode, Mode::Work(session) if *session == work.session_id) {
+            return;
+        }
+        let tip = work.tip.clone();
+        let (session, base) = (work.session_id.clone(), work.base.clone());
+        // The screen behind the window shows this read too, unless a newer
+        // one is already held.
+        let older = self
+            .act
+            .work
+            .as_ref()
+            .is_some_and(|held| held.session_id == session && held.read_at > work.read_at);
+        if !older {
+            self.act.work = Some(work);
+        }
+        // `m` was only taken for a card the interface shows as finished; the
+        // daemon checks it again when `y` merges, so this read gives the tip.
+        match tip {
+            Some(tip) => self.act.mode = Mode::Merge { session, tip, base },
+            None => self.told("merge", "There is no finished commit to merge."),
+        }
+    }
+
     /// What the daemon answered.
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
@@ -1204,6 +1225,7 @@ impl App {
                     self.act.work = Some(*work);
                 }
             }
+            Reply::MergeWork(work) => self.merge_window(*work),
             Reply::Review(session, review) => {
                 self.act.busy = None;
                 if let Some(message) = review.message.clone() {
