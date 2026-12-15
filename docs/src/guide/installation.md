@@ -56,10 +56,15 @@ cargo install --locked --git https://github.com/volee-org/volee volee-cli
 
 ## Test the installer without a release
 
-`scripts/install-local.sh [PREFIX]`, from a checkout, builds the release
-archive for this machine with [dist](https://opensource.axo.dev/cargo-dist/)
-and runs the real installer against it, served from `127.0.0.1`. Nothing is
-downloaded from GitHub and nothing is published.
+`scripts/install-local.sh [--command NAME] PREFIX`, from a checkout, builds the
+release archive for this machine with [dist](https://opensource.axo.dev/cargo-dist/)
+and runs the real installer against it, served from `127.0.0.1`, into
+`PREFIX/bin`. Nothing is downloaded from GitHub and nothing is published.
+
+With `--command NAME`, it also writes `PREFIX/bin/NAME`, a wrapper that runs
+that binary as a second volee: its configuration and state are in
+`PREFIX/home` (`VOLEE_LOCAL_HOME` moves them), and `VOLEE_COMMAND` is `NAME`.
+Give that installation its own `hooks.port` in `config.lua`.
 
 ## Where volee keeps its files
 

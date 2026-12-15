@@ -4,13 +4,81 @@
 # from a GitHub release and nothing is published: this is how the installer is
 # tested before a tag exists.
 #
-#   scripts/install-local.sh [PREFIX]
+#   scripts/install-local.sh [--command NAME] [--dry-run] PREFIX
 #
-# PREFIX is the directory the `volee` binary goes in (default
-# ~/.local/volee-v2/bin). It never touches PATH or a shell profile.
+# The `volee` binary goes in PREFIX/bin. It never touches PATH or a shell
+# profile.
+#
+# With --command NAME (any name but `volee`), PREFIX/bin/NAME is a wrapper
+# around that binary: a separate volee with its own configuration and state in
+# PREFIX/home, whose commands are written with NAME (VOLEE_COMMAND). A volee
+# installed elsewhere on the machine never shares its daemon or its database.
+# Without it, the binary is installed as it is, with no wrapper.
+#
+# --dry-run builds nothing and installs nothing: it only writes the wrapper,
+# to check it.
 set -eu
 
-prefix="${1:-$HOME/.local/volee-v2/bin}"
+usage() {
+    echo "usage: $0 [--command NAME] [--dry-run] PREFIX" >&2
+    exit 2
+}
+
+name=volee
+dry_run=""
+prefix=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --command)
+        [ $# -ge 2 ] || usage
+        name="$2"
+        shift 2
+        ;;
+    --dry-run)
+        dry_run=1
+        shift
+        ;;
+    -h | --help) usage ;;
+    -*) usage ;;
+    *)
+        [ -z "$prefix" ] || usage
+        prefix="$1"
+        shift
+        ;;
+    esac
+done
+[ -n "$prefix" ] || usage
+case "$name" in
+'' | */* | -*) echo "$0: not a command name: $name" >&2; exit 2 ;;
+esac
+bin="$prefix/bin"
+
+# The wrapper: the same binary with directories of its own.
+write_wrapper() {
+    cat >"$bin/$name" <<WRAPPER
+#!/bin/sh
+# A separate volee, with its own configuration and state.
+# VOLEE_LOCAL_HOME moves both (default $prefix/home).
+home="\${VOLEE_LOCAL_HOME:-$prefix/home}"
+VOLEE_CONFIG_DIR="\${VOLEE_CONFIG_DIR:-\$home/config}"
+VOLEE_STATE_DIR="\${VOLEE_STATE_DIR:-\$home/state}"
+VOLEE_SOCKET="\${VOLEE_SOCKET:-\$VOLEE_STATE_DIR/volee.sock}"
+VOLEE_COMMAND=$name
+export VOLEE_CONFIG_DIR VOLEE_STATE_DIR VOLEE_SOCKET VOLEE_COMMAND
+exec "\$(dirname "\$0")/volee" "\$@"
+WRAPPER
+    chmod +x "$bin/$name"
+    echo "installed $bin/$name (volee with its own directories in $prefix/home)"
+}
+
+if [ -n "$dry_run" ]; then
+    mkdir -p "$bin"
+    if [ "$name" != volee ]; then
+        write_wrapper
+    fi
+    exit 0
+fi
+
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
@@ -45,25 +113,12 @@ sleep 1
 # binary in PREFIX instead of ~/.local/bin; NO_MODIFY_PATH leaves the shell
 # profile alone.
 VOLEE_CLI_DOWNLOAD_URL="http://127.0.0.1:$port" \
-    VOLEE_CLI_INSTALL_DIR="$prefix" \
+    VOLEE_CLI_INSTALL_DIR="$bin" \
     VOLEE_CLI_NO_MODIFY_PATH=1 \
     sh "$work/volee-cli-installer.sh"
 
-"$prefix/volee" --version
+"$bin/volee" --version
 
-# `volee2`: the same binary with directories of its own, so that this build
-# and the volee installed on the machine never share a daemon or a database.
-cat >"$prefix/volee2" <<'WRAPPER'
-#!/bin/sh
-# A separate volee, with its own configuration and state.
-# VOLEE_V2_HOME moves both (default ~/.local/volee-v2/home).
-home="${VOLEE_V2_HOME:-$HOME/.local/volee-v2/home}"
-VOLEE_CONFIG_DIR="${VOLEE_CONFIG_DIR:-$home/config}"
-VOLEE_STATE_DIR="${VOLEE_STATE_DIR:-$home/state}"
-VOLEE_SOCKET="${VOLEE_SOCKET:-$VOLEE_STATE_DIR/volee.sock}"
-VOLEE_COMMAND=volee2
-export VOLEE_CONFIG_DIR VOLEE_STATE_DIR VOLEE_SOCKET VOLEE_COMMAND
-exec "$(dirname "$0")/volee" "$@"
-WRAPPER
-chmod +x "$prefix/volee2"
-echo "installed $prefix/volee2 (volee with its own directories)"
+if [ "$name" != volee ]; then
+    write_wrapper
+fi

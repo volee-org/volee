@@ -65,7 +65,8 @@ contain, without downloading anything from GitHub and without a `curl | sh`
 against a public URL:
 
 ```sh
-scripts/install-local.sh ~/somewhere/bin  # the prefix to install into
+scripts/install-local.sh ~/somewhere                          # PREFIX/bin/volee
+scripts/install-local.sh --command volee2 ~/.local/volee-v2   # and a wrapper, volee2
 ```
 
 The script runs `dist build --artifacts=local` for this
@@ -79,9 +80,13 @@ real one rather than a copy. One limit: the installer is generated without the
 archives' manifest, so it prints "no checksums to verify" here; in CI it is
 built after the archives and embeds them, hence the script's own check.
 
-Beside the binary the script writes a wrapper with directories of its own,
-which sets `VOLEE_COMMAND` so that the commands volee suggests call it, so a
-volee already installed is not touched. A wrapper of your own does the same
+`PREFIX` is required; the binary goes in `PREFIX/bin`. With `--command NAME`
+the script also writes `PREFIX/bin/NAME`, a wrapper that runs that binary with
+directories of its own under `PREFIX/home` (`config` and `state`, moved
+together by `VOLEE_LOCAL_HOME`) and sets `VOLEE_COMMAND=NAME` so that the
+commands volee suggests call it, so a volee already installed is not touched.
+`--dry-run` writes only the wrapper and builds nothing;
+`scripts/test-install-local.sh` uses it to check the wrapper. A wrapper of your own does the same
 with `VOLEE_CONFIG_DIR`, `VOLEE_STATE_DIR` and its own `hooks.port` in
 `config.lua`.
 
