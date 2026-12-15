@@ -317,8 +317,8 @@ enum DaemonCommand {
     /// Show whether the daemon runs, and its counters.
     Status,
     /// Start the daemon at login (a launchd agent on macOS, a systemd user
-    /// unit on Linux), so that agents a reboot interrupted come back on
-    /// their own.
+    /// unit on Linux), so that it receives Claude Code's hooks without
+    /// volee being opened first.
     Install {
         /// Only print the file and where it would go.
         #[arg(long)]

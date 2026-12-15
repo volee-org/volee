@@ -1,5 +1,5 @@
-//! `volee daemon install | uninstall`: start the daemon at login, so that
-//! agents a reboot interrupted come back without opening volee (ADR 0024).
+//! `volee daemon install | uninstall`: start the daemon at login, so that the
+//! hooks of Claude Code find it without opening volee first.
 //!
 //! volee never installs this on its own: the person runs the command. macOS
 //! gets a launchd agent, Linux a systemd user unit.
@@ -85,8 +85,8 @@ fn login_item() -> Result<LoginItem> {
         .map(PathBuf::from)
         .context("HOME is not set")?;
     let paths = crate::connect::paths()?;
-    // The daemon starts agents, which need the PATH of the person's shell
-    // (claude, git, gh), not the bare one of launchd or systemd.
+    // The daemon runs claude, git and gh, which it finds in the PATH of the
+    // person's shell, not the bare one of launchd or systemd.
     let path = std::env::var("PATH").unwrap_or_default();
     let env: Vec<(String, String)> = std::iter::once(("PATH".to_owned(), path))
         .chain(

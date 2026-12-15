@@ -43,12 +43,7 @@ pub(crate) fn detect(json: bool) -> Result<()> {
 }
 
 /// The variables that move volee's own files.
-const PLACE_VARIABLES: &[&str] = &[
-    "VOLEE_CONFIG_DIR",
-    "VOLEE_STATE_DIR",
-    "VOLEE_DATA_DIR",
-    "VOLEE_SOCKET",
-];
+const PLACE_VARIABLES: &[&str] = &["VOLEE_CONFIG_DIR", "VOLEE_STATE_DIR", "VOLEE_SOCKET"];
 
 /// The program a person types to run this volee: its name when the `PATH`
 /// gives this very one, else its path. A wrapper script named as the person
