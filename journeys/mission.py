@@ -19,8 +19,7 @@ from common import claude_line, listed, new_lead, session_id, state
 
 def rail(ui):
     """The text of the rail, the left column of the screen."""
-    return "\n".join(line.split("│")[1] if line.count("│") >= 2 else ""
-                     for line in ui.screen().splitlines())
+    return "\n".join(line[:34] for line in ui.screen().splitlines())
 
 
 def run(j):
@@ -125,14 +124,15 @@ def run(j):
     ui.keys("1")
     j.check("the rail folds it into closed (1)", ui.sees("closed (1)"))
     ui.show("closed")
-    j.check("folded, its name is not in the rail", mission not in rail(ui))
+    day = time.strftime("%Y-%m-%d")
+    j.check("folded, the closed line has no day under it", day not in rail(ui), rail(ui))
     ui.keys(".")
     j.check("`.` unfolds the closed missions: its name and the day it closed",
-            j.wait(lambda: mission in rail(ui), 10) and time.strftime("%Y-%m-%d") in rail(ui),
-            rail(ui))
+            j.wait(lambda: any(day in line and mission in line for line in rail(ui).splitlines()),
+                   10), rail(ui))
     ui.show("unfolded")
     ui.keys(".")
-    j.check("`.` folds them again", j.wait(lambda: mission not in rail(ui), 10))
+    j.check("`.` folds them again", j.wait(lambda: day not in rail(ui), 10))
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
 

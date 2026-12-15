@@ -15,7 +15,7 @@ import subprocess
 import time
 
 import journey as J
-from common import new_lead, processes, session_id
+from common import new_lead, processes, session_id, to_field
 
 
 def run(j):
@@ -33,7 +33,7 @@ def run(j):
             ui.sees("› " + sandbox + "/", "git repository"))
     ui.keys("Tab")
     j.check("tab completes the path", ui.sees("path         " + sandbox + "/"))
-    ui.keys("Down")  # Into the name; the path is a repository now.
+    j.require("tab leaves the path for the name", to_field(ui, "name"))
     ui.type(worker)
     ui.keys("Tab")
     ui.type("Reply with the single word ok. Use no tool.")
