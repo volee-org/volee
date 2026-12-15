@@ -73,15 +73,6 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// Open the web interface (the decision inbox) in the browser.
-    ///
-    /// It prints a link whose fragment carries the access token, so the page
-    /// can talk to the daemon. The link only works on this machine.
-    Ui {
-        /// Print the link without opening the browser.
-        #[arg(long)]
-        no_open: bool,
-    },
     /// Show an agent's changes against the branch it started from.
     Diff {
         /// The agent: its name, short id or id.
@@ -567,7 +558,6 @@ fn main() -> ExitCode {
             limit,
             json,
         } => report(cmd::events::run(session, limit, json)),
-        Command::Ui { no_open } => report(cmd::ui::run(no_open)),
         Command::Launch(command) => cmd::launch::run(command.into()),
         Command::Propose { command } => cmd::launch::propose(&command),
         Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
@@ -639,7 +629,6 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Setup { .. }
             | Command::Repos(_)
             | Command::Doctor { .. }
-            | Command::Ui { .. }
             | Command::Launch(_)
             | Command::Propose { .. }
             | Command::Theme(_)

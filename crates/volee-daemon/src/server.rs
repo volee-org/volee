@@ -88,9 +88,9 @@ pub(crate) struct Shared {
     /// The snapshot the terminal interface reads, set before the first
     /// connection when there is an agents view.
     pub(crate) ui: std::sync::OnceLock<Arc<crate::ui::Ui>>,
-    /// What the web routes and the socket's actions share, set when the hook
+    /// What the socket's actions use, set when the hook
     /// server starts.
-    pub(crate) web: std::sync::OnceLock<crate::web::Web>,
+    pub(crate) services: std::sync::OnceLock<crate::services::Services>,
     /// The connections that joined for agents of other harnesses (ADR 0014).
     pub(crate) presence: crate::join::Presence,
     /// Requests to read an agent's delivery evidence again now.
@@ -186,7 +186,7 @@ impl Daemon {
             paths: config.paths,
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
-            web: std::sync::OnceLock::new(),
+            services: std::sync::OnceLock::new(),
             presence: crate::join::Presence::default(),
             checks: crate::evidence::Checks::default(),
             forge: std::sync::Mutex::new(None),
@@ -338,7 +338,7 @@ async fn start_hook_server(
         DaemonError::Unavailable(format!("cannot open the hook database: {error}"))
     })?;
     tracing::info!(addr = ?listener.local_addr().ok(), "hook server ready");
-    // The web interface shares the listener, when there are agents to show.
+    // What can decide and act, when there are agents to show.
     let decisions = decisions.unwrap_or_else(|| crate::decisions::Decisions::new(hook_config.hold));
     let assessments = match crate::assess::Assessments::open(rules, &hook_config.database) {
         Ok(assessments) => Some(Arc::new(assessments)),
@@ -347,14 +347,16 @@ async fn start_hook_server(
             None
         }
     };
-    let mut web = agents.clone().map(|agents| {
-        crate::web::Web::detect(agents, decisions)
-            .with_reviews(reviews)
-            .with_assessments(assessments.clone())
+    let mut services = agents.clone().map(|agents| {
+        let mut services = crate::services::Services::detect(agents, decisions);
+        services.reviews = reviews;
+        services.assessments.clone_from(&assessments);
+        services
     });
-    // The actions on finished changes: merge, fix, comments, editors.
+    // The actions on finished changes: merge and fix requests.
     let mut merging = None;
-    if let (Some(web_ref), Some(assessments), Some(agents)) = (web.as_mut(), assessments, agents) {
+    if let (Some(found), Some(assessments), Some(agents)) = (services.as_mut(), assessments, agents)
+    {
         let methods = shared
             .settings
             .repos
@@ -387,7 +389,11 @@ async fn start_hook_server(
             },
             assessments,
             agents: Arc::clone(&agents),
-            projects: shared.fix.projects.clone().or_else(|| web_ref.projects()),
+            projects: shared
+                .fix
+                .projects
+                .clone()
+                .or_else(|| found.projects.clone()),
         };
         match crate::actions::Actions::open(parts, &hook_config.database) {
             Ok(actions) => {
@@ -397,18 +403,18 @@ async fn start_hook_server(
                     agents,
                     stop.clone(),
                 )));
-                *web_ref = web_ref.clone().with_actions(Some(actions));
+                found.actions = Some(actions);
             }
             Err(error) => tracing::warn!(%error, "the actions on finished changes are unavailable"),
         }
     }
-    if let Some(web) = &web {
-        let _ = shared.web.set(web.clone());
+    if let Some(services) = &services {
+        let _ = shared.services.set(services.clone());
     }
     Ok((
         Some(tokio::spawn(async move {
             if let Err(error) =
-                crate::hook_server::serve_with_web(listener, hook_config.token, store, web).await
+                crate::hook_server::serve_with(listener, hook_config.token, store, services).await
             {
                 tracing::error!(%error, "the hook server stopped");
             }

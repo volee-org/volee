@@ -1,4 +1,4 @@
-//! The Lua rules inside the daemon (v2, step 8).
+//! The Lua rules inside the daemon.
 //!
 //! Lua never runs on the async loop. One worker thread owns the loaded rules
 //! (one set per repository, plus the personal file alone) and answers
@@ -9,8 +9,9 @@
 //!
 //! The rules files are read again when they change: every request carries
 //! the files' modification stamp, and a poller notices a change while nobody
-//! asks and tells the interface. Evaluations are cached per repository and
-//! per change tip, for as long as the stamp holds.
+//! asks and tells the automatic merge. Evaluations are cached per repository and
+//! per change tip, for as long as the stamp holds. What is wrong with a file
+//! is written to the daemon's log when it is loaded.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -63,12 +64,6 @@ pub(crate) struct Report {
 pub(crate) struct Info {
     /// How long a held question waits.
     pub(crate) held_question_timeout: Duration,
-    /// Why the rules fell back to the safest outcome.
-    pub(crate) errors: Vec<RuleError>,
-    /// Probable typos, which are not errors.
-    pub(crate) warnings: Vec<String>,
-    /// The repository's file is present and not trusted.
-    pub(crate) restricted: bool,
     /// The person's editors (`editors` in the rules).
     pub(crate) editors: Vec<volee_rules::Editor>,
 }
@@ -79,13 +74,6 @@ enum Job {
         stamp: Stamp,
         change: Change,
         reply: SyncSender<Report>,
-    },
-    Layers {
-        root: PathBuf,
-        stamp: Stamp,
-        change: Change,
-        risk: RiskAssessment,
-        reply: SyncSender<Vec<Layer>>,
     },
     Finished {
         root: Option<PathBuf>,
@@ -115,11 +103,22 @@ impl Loaded {
             .is_none_or(|(loaded, _)| *loaded != stamp);
         if stale {
             let rules = Rules::load(root, Some(&self.config_dir));
-            tracing::debug!(
-                root = ?root,
-                errors = rules.errors().len(),
-                "the rules were loaded"
-            );
+            tracing::debug!(root = ?root, "the rules were loaded");
+            for error in rules.errors() {
+                tracing::warn!(%error, "a rules file fails: the safest answer is used");
+            }
+            for warning in rules.warnings() {
+                tracing::warn!("{warning}");
+            }
+            if let Some(root) = root
+                && rules.is_restricted()
+            {
+                tracing::warn!(
+                    root = %root.display(),
+                    "the repository's rules file is not trusted, so it can raise a risk but \
+                     never lower it (trusted_repos in your rules.lua)"
+                );
+            }
             self.by_root.insert(key.clone(), (stamp, rules));
         }
         &self.by_root[&key].1
@@ -146,17 +145,10 @@ impl Loaded {
                             .to_owned(),
                     };
                 }
+                for error in &evaluation.errors {
+                    tracing::warn!(%error, "a rule fails: the safest answer is used");
+                }
                 let _ = reply.send(Report { evaluation });
-            }
-            Job::Layers {
-                root,
-                stamp,
-                change,
-                risk,
-                reply,
-            } => {
-                let layers = self.rules(Some(&root), stamp).layers(&change, &risk).value;
-                let _ = reply.send(layers);
             }
             Job::Finished {
                 root,
@@ -171,9 +163,6 @@ impl Loaded {
                 let rules = self.rules(root.as_deref(), stamp);
                 let _ = reply.send(Info {
                     held_question_timeout: rules.settings().held_question_timeout(),
-                    errors: rules.errors().to_vec(),
-                    warnings: rules.warnings().to_vec(),
-                    restricted: rules.is_restricted(),
                     editors: rules.editors().to_vec(),
                 });
             }
@@ -376,21 +365,6 @@ impl RulesService {
         report
     }
 
-    /// The layers for `change` at `risk`, which may not be the risk the
-    /// rules computed (a person can set it). Every layer when the rules do
-    /// not answer in time. Blocking.
-    pub(crate) fn layers(&self, root: &Path, change: &Change, risk: &RiskAssessment) -> Vec<Layer> {
-        let stamp = self.stamp(Some(root));
-        self.ask(self.evaluate_timeout, |reply| Job::Layers {
-            root: root.to_path_buf(),
-            stamp,
-            change: change.clone(),
-            risk: risk.clone(),
-            reply,
-        })
-        .unwrap_or_else(|| Layer::ALL.to_vec())
-    }
-
     /// Whether an agent has finished work, by the `finished` rule or the
     /// built-in one (also the answer when the rules are late). Blocking.
     pub(crate) fn finished(&self, root: Option<&Path>, facts: &FinishedFacts) -> bool {
@@ -415,14 +389,6 @@ impl RulesService {
         })
         .unwrap_or_else(|| Info {
             held_question_timeout: Settings::default().held_question_timeout(),
-            errors: vec![RuleError {
-                file: None,
-                line: None,
-                function: None,
-                message: "the rules took too long to answer".to_owned(),
-            }],
-            warnings: Vec::new(),
-            restricted: false,
             editors: Vec::new(),
         })
     }
@@ -568,8 +534,6 @@ mod tests {
             "{error}"
         );
         assert_eq!(error.line, Some(2));
-        let info = service.info(Some(repo.path()));
-        assert_eq!(info.errors.len(), 1);
         // Fixed: back to the computed answer.
         write(
             &repo.path().join(".volee/rules.lua"),
@@ -577,7 +541,7 @@ mod tests {
         );
         let fixed = service.evaluate(repo.path(), "t", &change("README.md"));
         assert_eq!(fixed.evaluation.risk.level, Risk::Low);
-        assert_eq!(service.info(Some(repo.path())).errors, []);
+        assert_eq!(fixed.evaluation.errors, []);
     }
 
     #[test]

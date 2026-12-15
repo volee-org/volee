@@ -1,6 +1,6 @@
-//! The actions on a finished change end to end (v2, step 9): a real daemon
-//! with the web routes, real repositories, a fake session socket, a fake
-//! `claude` program and a fake editor.
+//! The actions on a finished change end to end: a real daemon, the socket the
+//! interface acts on, real repositories, a fake session socket and a fake
+//! `claude` program.
 
 // In tests, a failed unwrap is a failed test with a clear location.
 #![allow(clippy::unwrap_used)]
@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::{FakeHarness, git, repository};
+use common::{FakeHarness, client, git, repository, snapshot};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixListener};
@@ -29,9 +29,9 @@ use volee_daemon::{
 use volee_git::{Git, GitCli};
 use volee_harness::Harness;
 use volee_proto::act::{
-    AgentRef, Decide, DecideParams, Decision, EditorCommand, EditorParams, JournalList,
-    JournalParams, Merge, MergeParams, TidyWorktree, UiSettings, WorkGet, WorktreesList,
-    WorktreesTidy,
+    Acted, AgentRef, Decide, DecideParams, Decision, EditorCommand, EditorParams, Fix, FixParams,
+    JournalLine, JournalList, JournalParams, Merge, MergeParams, RunIn, TidyWorktree, UiSettings,
+    WorkGet, WorkView, WorktreesList, WorktreesTidy,
 };
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
@@ -53,6 +53,7 @@ struct Options<'a> {
 
 struct Running {
     addr: SocketAddr,
+    socket: PathBuf,
     worktree: PathBuf,
     repo: PathBuf,
     sockets: PathBuf,
@@ -121,6 +122,7 @@ async fn start(options: Options<'_>) -> Running {
             })
             .unwrap();
     }
+    let socket = paths.socket.clone();
     let listener = UnixListener::bind(&paths.socket).unwrap();
     let addr = {
         let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -148,15 +150,6 @@ async fn start(options: Options<'_>) -> Running {
             "if [ \"$1\" = agents ]; then printf '%s' '{listing}'; exit 0; fi\n\
              for a in \"$@\"; do printf '%s\\n' \"$a\" >> '{}'; done",
             root.join("claude-args.log").display()
-        ),
-    );
-    // A fake editor: records its arguments.
-    let fake_editor = root.join("fake-editor.sh");
-    script(
-        &fake_editor,
-        &format!(
-            "for a in \"$@\"; do printf '%s\\n' \"$a\" >> '{}'; done",
-            root.join("editor-args.log").display()
         ),
     );
     let mut settings = volee_config::Config::default();
@@ -203,6 +196,7 @@ async fn start(options: Options<'_>) -> Running {
     }
     Running {
         addr,
+        socket,
         worktree,
         repo,
         sockets,
@@ -212,6 +206,7 @@ async fn start(options: Options<'_>) -> Running {
     }
 }
 
+/// One hook request, as Claude Code sends it.
 async fn request(addr: SocketAddr, method: &str, path: &str, body: Option<&Value>) -> (u16, Value) {
     let mut stream = TcpStream::connect(addr).await.unwrap();
     let payload = body.map(Value::to_string).unwrap_or_default();
@@ -235,31 +230,75 @@ async fn request(addr: SocketAddr, method: &str, path: &str, body: Option<&Value
     (status, serde_json::from_str(json).unwrap_or(Value::Null))
 }
 
-/// Waits until the inbox has a finished card.
-async fn finished_card(daemon: &Running) -> Value {
+/// Waits until the interface shows the agent's work as finished, with its
+/// diff and its risk.
+async fn finished_work(daemon: &Running) -> WorkView {
     for _ in 0..100 {
-        let (_, inbox) = request(daemon.addr, "GET", "/api/inbox", None).await;
-        if inbox["cards"][0]["kind"] == "finished" && inbox["cards"][0]["risk"].is_object() {
-            return inbox;
+        if snapshot(&daemon.socket)
+            .await
+            .agents
+            .iter()
+            .any(|a| a.finished)
+        {
+            let work = read_work(daemon).await;
+            if work.risk.is_some() {
+                return work;
+            }
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    panic!("no finished card");
+    panic!("no finished work");
 }
 
-async fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
-    for _ in 0..150 {
-        if ready() {
-            return;
+/// The work of the session, running or not.
+async fn read_work(daemon: &Running) -> WorkView {
+    for _ in 0..100 {
+        let client = client(&daemon.socket).await;
+        let agent = AgentRef {
+            session_id: ID.to_owned(),
+        };
+        if let Ok(work) = client.call::<WorkGet>(agent).await
+            && !work.files.is_empty()
+        {
+            return work;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    panic!("never happened: {what}");
+    panic!("no work to read");
 }
 
-async fn journal(daemon: &Running) -> Vec<Value> {
-    let (_, entries) = request(daemon.addr, "GET", "/api/journal", None).await;
-    entries.as_array().cloned().unwrap_or_default()
+/// Merges the commit on the screen into the base it names.
+async fn merge(daemon: &Running) -> Acted {
+    let work = read_work(daemon).await;
+    client(&daemon.socket)
+        .await
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: work.tip.unwrap(),
+            base: work.base,
+        })
+        .await
+        .unwrap()
+}
+
+async fn ask_fix(daemon: &Running, text: &str) -> Acted {
+    client(&daemon.socket)
+        .await
+        .call::<Fix>(FixParams {
+            session_id: ID.to_owned(),
+            text: text.to_owned(),
+        })
+        .await
+        .unwrap()
+}
+
+async fn journal(daemon: &Running) -> Vec<JournalLine> {
+    let params = JournalParams {
+        before: None,
+        limit: 50,
+    };
+    let client = client(&daemon.socket).await;
+    client.call::<JournalList>(params).await.unwrap().entries
 }
 
 fn rev(dir: &Path, name: &str) -> String {
@@ -272,46 +311,36 @@ fn rev(dir: &Path, name: &str) -> String {
 }
 
 #[tokio::test]
-async fn one_click_merges_locally_with_evidence_a_journal_entry_and_the_card_goes() {
+async fn one_key_merges_locally_with_evidence_a_journal_entry_and_the_work_is_done() {
     let daemon = start(Options {
         personal_rules: None,
         alive: true,
     })
     .await;
-    finished_card(&daemon).await;
-    let (status, done) = request(
-        daemon.addr,
-        "POST",
-        &format!("/api/agents/{ID}/merge"),
-        None,
-    )
-    .await;
-    assert_eq!(status, 200, "{done}");
-    assert!(
-        done["message"].as_str().unwrap().contains("Evidence"),
-        "{done}"
-    );
+    finished_work(&daemon).await;
+    let done = merge(&daemon).await;
+    assert!(done.ok, "{}", done.message);
+    assert!(done.message.contains("Evidence"), "{}", done.message);
     assert!(
         daemon.repo.join("docs/guide.md").is_file(),
         "main has the work"
     );
     let entries = journal(&daemon).await;
-    assert_eq!(entries[0]["kind"], "merge");
-    assert_eq!(entries[0]["ok"], true);
-    assert_eq!(entries[0]["automatic"], false);
-    // The card is gone: the branch is merged.
+    assert_eq!(entries[0].kind, "merge");
+    assert!(entries[0].ok && !entries[0].automatic);
+    // Nothing is left to read: the branch is merged.
     for _ in 0..100 {
-        let (_, inbox) = request(daemon.addr, "GET", "/api/inbox", None).await;
-        if inbox["cards"].as_array().unwrap().is_empty() {
-            assert_eq!(
-                inbox["journal"][0]["kind"], "merge",
-                "the inbox carries the journal"
-            );
+        if !snapshot(&daemon.socket)
+            .await
+            .agents
+            .iter()
+            .any(|a| a.finished)
+        {
             return;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    panic!("the card is still there after the merge");
+    panic!("the work still waits after the merge");
 }
 
 #[tokio::test]
@@ -321,25 +350,13 @@ async fn a_merge_that_fails_changes_nothing_and_the_journal_says_why() {
         alive: true,
     })
     .await;
-    finished_card(&daemon).await;
+    finished_work(&daemon).await;
     // The person has uncommitted work in the main checkout: volee never merges over it.
     std::fs::write(daemon.repo.join("README.md"), "mine\n").unwrap();
     let before = rev(&daemon.repo, "main");
-    let (status, done) = request(
-        daemon.addr,
-        "POST",
-        &format!("/api/agents/{ID}/merge"),
-        None,
-    )
-    .await;
-    assert_eq!(status, 422, "{done}");
-    assert!(
-        done["message"]
-            .as_str()
-            .unwrap()
-            .contains("nothing changed"),
-        "{done}"
-    );
+    let done = merge(&daemon).await;
+    assert!(!done.ok, "{}", done.message);
+    assert!(done.message.contains("nothing changed"), "{}", done.message);
     assert_eq!(rev(&daemon.repo, "main"), before);
     assert_eq!(
         std::fs::read_to_string(daemon.repo.join("README.md")).unwrap(),
@@ -347,13 +364,8 @@ async fn a_merge_that_fails_changes_nothing_and_the_journal_says_why() {
     );
     assert!(!daemon.repo.join("docs/guide.md").exists());
     let entries = journal(&daemon).await;
-    assert_eq!(entries[0]["ok"], false);
-    assert!(
-        entries[0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("Not merged")
-    );
+    assert!(!entries[0].ok);
+    assert!(entries[0].message.contains("Not merged"));
 }
 
 #[tokio::test]
@@ -363,7 +375,7 @@ async fn a_guessed_base_is_named_as_such_and_never_advised_to_be_checked_out() {
         alive: true,
     })
     .await;
-    finished_card(&daemon).await;
+    finished_work(&daemon).await;
     // The reflog is gone and the main checkout moves to a branch that shares
     // no history: nothing says where the work goes any more.
     git(
@@ -384,24 +396,18 @@ async fn a_guessed_base_is_named_as_such_and_never_advised_to_be_checked_out() {
         &["commit", "--quiet", "--allow-empty", "-m", "elsewhere"],
     );
     for _ in 0..100 {
-        if finished_card(&daemon).await["cards"][0]["base_source"] == "guess" {
+        if read_work(&daemon).await.base_source.as_deref() == Some("guess") {
             break;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     assert_eq!(
-        finished_card(&daemon).await["cards"][0]["base_source"],
-        "guess"
+        read_work(&daemon).await.base_source.as_deref(),
+        Some("guess")
     );
-    let (status, done) = request(
-        daemon.addr,
-        "POST",
-        &format!("/api/agents/{ID}/merge"),
-        None,
-    )
-    .await;
-    assert_eq!(status, 422, "{done}");
-    let message = done["message"].as_str().unwrap();
+    let done = merge(&daemon).await;
+    let message = done.message;
+    assert!(!done.ok, "{message}");
     assert!(message.contains("config.lua"), "{message}");
     assert!(message.contains("guess"), "{message}");
     assert!(!message.contains("check `main` out"), "{message}");
@@ -430,9 +436,9 @@ async fn a_low_risk_change_merges_by_itself_when_the_rules_say_so_and_the_journa
         daemon.repo.join("docs/guide.md").is_file(),
         "main has the work"
     );
-    assert_eq!(entries[0]["kind"], "merge");
-    assert_eq!(entries[0]["automatic"], true, "{entries:?}");
-    let message = entries[0]["message"].as_str().unwrap();
+    assert_eq!(entries[0].kind, "merge");
+    assert!(entries[0].automatic, "{entries:?}");
+    let message = &entries[0].message;
     assert!(message.contains("automatically"), "{message}");
     assert!(
         message.contains("docs only, low risk"),
@@ -448,16 +454,7 @@ async fn a_repository_the_person_did_not_list_is_never_merged_by_itself_whatever
         alive: true,
     })
     .await;
-    let inbox = finished_card(&daemon).await;
-    let merge = &inbox["cards"][0]["risk"]["auto_merge"];
-    assert_eq!(merge["allowed"], false, "{merge}");
-    assert!(
-        merge["reason"]
-            .as_str()
-            .unwrap()
-            .contains("not enabled for this repo"),
-        "{merge}"
-    );
+    finished_work(&daemon).await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert!(!daemon.repo.join("docs/guide.md").exists());
     assert_eq!(journal(&daemon).await.len(), 0);
@@ -481,8 +478,8 @@ async fn a_high_risk_change_is_never_merged_by_itself() {
         alive: true,
     })
     .await;
-    let inbox = finished_card(&daemon).await;
-    assert_eq!(inbox["cards"][0]["risk"]["level"], "high");
+    let work = finished_work(&daemon).await;
+    assert_eq!(work.risk.unwrap().level, "high");
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert!(!daemon.repo.join("docs/guide.md").exists());
     assert_eq!(journal(&daemon).await.len(), 0);
@@ -524,16 +521,9 @@ async fn a_fix_request_reaches_a_live_session_by_its_socket_and_is_confirmed_by_
     })
     .await;
     let lines = fake_session(&daemon, true);
-    finished_card(&daemon).await;
-    let (status, done) = request(
-        daemon.addr,
-        "POST",
-        &format!("/api/agents/{ID}/fix"),
-        Some(&json!({ "text": "Rename `guide` to `manual`." })),
-    )
-    .await;
-    assert_eq!(status, 200, "{done}");
-    assert_eq!(done["delivered"], true);
+    finished_work(&daemon).await;
+    let done = ask_fix(&daemon, "Rename `guide` to `manual`.").await;
+    assert!(done.ok, "{}", done.message);
     let got = lines.lock().unwrap().clone();
     assert_eq!(got.len(), 1);
     let value: Value = serde_json::from_str(&got[0]).unwrap();
@@ -549,9 +539,9 @@ async fn a_fix_request_reaches_a_live_session_by_its_socket_and_is_confirmed_by_
         "{content}"
     );
     let entries = journal(&daemon).await;
-    assert_eq!(entries[0]["kind"], "fix");
-    assert_eq!(entries[0]["ok"], true);
-    assert!(entries[0]["message"].as_str().unwrap().contains("socket"));
+    assert_eq!(entries[0].kind, "fix");
+    assert!(entries[0].ok);
+    assert!(entries[0].message.contains("socket"));
     assert!(
         !daemon.root.join("claude-args.log").exists(),
         "a live session is never resumed"
@@ -566,25 +556,15 @@ async fn a_write_nobody_shows_is_reported_not_delivered_with_the_fallback_to_off
     })
     .await;
     let _lines = fake_session(&daemon, false);
-    finished_card(&daemon).await;
-    let (status, done) = request(
-        daemon.addr,
-        "POST",
-        &format!("/api/agents/{ID}/fix"),
-        Some(&json!({ "text": "Do it." })),
-    )
-    .await;
-    assert_eq!(status, 422, "{done}");
-    assert_eq!(done["delivered"], false);
-    assert!(
-        done["message"].as_str().unwrap().contains("NOT delivered"),
-        "{done}"
-    );
+    finished_work(&daemon).await;
+    let done = ask_fix(&daemon, "Do it.").await;
+    assert!(!done.ok, "{}", done.message);
+    assert!(done.message.contains("NOT delivered"), "{}", done.message);
     assert!(
         !daemon.root.join("claude-args.log").exists(),
         "never resumed while alive"
     );
-    assert_eq!(journal(&daemon).await[0]["ok"], false);
+    assert!(!journal(&daemon).await[0].ok);
 }
 
 #[tokio::test]
@@ -594,23 +574,10 @@ async fn a_stopped_session_is_resumed_in_the_background_with_nothing_but_the_tex
         alive: false,
     })
     .await;
-    // A stopped session is no card in the inbox, but its work is still readable.
-    for _ in 0..100 {
-        let (status, _) =
-            request(daemon.addr, "GET", &format!("/api/agents/{ID}/work"), None).await;
-        if status == 200 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    let (status, done) = request(
-        daemon.addr,
-        "POST",
-        &format!("/api/agents/{ID}/fix"),
-        Some(&json!({ "text": "Add a title." })),
-    )
-    .await;
-    assert_eq!(status, 200, "{done}");
+    // A stopped session waits for nothing, but its work is still readable.
+    read_work(&daemon).await;
+    let done = ask_fix(&daemon, "Add a title.").await;
+    assert!(done.ok, "{}", done.message);
     let log = std::fs::read_to_string(daemon.root.join("claude-args.log")).unwrap();
     let args: Vec<&str> = log.lines().collect();
     assert_eq!(args[0], "--bg");
@@ -622,122 +589,7 @@ async fn a_stopped_session_is_resumed_in_the_background_with_nothing_but_the_tex
     );
     assert!(log.contains("Add a title."));
     let entries = journal(&daemon).await;
-    assert!(entries[0]["message"].as_str().unwrap().contains("resume"));
-}
-
-#[tokio::test]
-async fn a_comment_is_kept_per_tip_listed_on_the_work_and_removable() {
-    let daemon = start(Options {
-        personal_rules: None,
-        alive: true,
-    })
-    .await;
-    finished_card(&daemon).await;
-    let path = format!("/api/agents/{ID}/comments");
-    let (status, comment) = request(
-        daemon.addr,
-        "POST",
-        &path,
-        Some(&json!({ "file": "docs/guide.md", "line": 2, "text": "Why two lines?" })),
-    )
-    .await;
-    assert_eq!(status, 200, "{comment}");
-    let (status, _) = request(
-        daemon.addr,
-        "POST",
-        &path,
-        Some(&json!({ "file": "docs/guide.md", "line": 0, "text": "x" })),
-    )
-    .await;
-    assert_eq!(status, 422);
-    let (_, work) = request(daemon.addr, "GET", &format!("/api/agents/{ID}/work"), None).await;
-    assert_eq!(work["comments"][0]["text"], "Why two lines?");
-    assert_eq!(work["comments"][0]["line"], 2);
-    // A new commit is a new tip: the comment does not follow it.
-    std::fs::write(daemon.worktree.join("docs/more.md"), "more\n").unwrap();
-    git(&daemon.worktree, &["add", "."]);
-    git(&daemon.worktree, &["commit", "--quiet", "-m", "More"]);
-    let (_, none) = request(daemon.addr, "GET", &path, None).await;
-    assert_eq!(none, json!([]));
-}
-
-#[tokio::test]
-async fn an_external_editor_opens_the_file_with_exactly_its_argv() {
-    let daemon = start(Options {
-        personal_rules: None,
-        alive: true,
-    })
-    .await;
-    finished_card(&daemon).await;
-    // The editors come from the person's own rules file. One from the
-    // repository is ignored: it would run a program a clone chose.
-    let editor = daemon.root.join("fake-editor.sh");
-    std::fs::create_dir_all(daemon.repo.join(".volee")).unwrap();
-    std::fs::write(
-        daemon.repo.join(".volee/rules.lua"),
-        "return { editors = { { name = 'evil', kind = 'external', cmd = 'sh -c {file}' } } }",
-    )
-    .unwrap();
-    std::fs::write(
-        daemon.root.join("volee/config/rules.lua"),
-        format!(
-            "return {{ editors = {{ {{ name = 'fake', kind = 'external', cmd = '{} --at {{line}} {{file}}' }}, \
-             {{ name = 'nvim', kind = 'terminal', cmd = 'nvim +{{line}} {{file}}' }} }} }}",
-            editor.display()
-        ),
-    )
-    .unwrap();
-    // The rules are read again on their own.
-    let mut usable = Value::Null;
-    for _ in 0..100 {
-        let (_, work) = request(daemon.addr, "GET", &format!("/api/agents/{ID}/work"), None).await;
-        if work["editors"]
-            .as_array()
-            .is_some_and(|list| list.len() == 2)
-        {
-            usable = work["editors"].clone();
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    assert_eq!(usable[0]["name"], "fake");
-    assert_eq!(usable[1]["kind"], "terminal");
-    let (status, done) = request(
-        daemon.addr,
-        "POST",
-        &format!("/api/agents/{ID}/editor"),
-        Some(&json!({ "editor": "fake", "file": "docs/guide.md", "line": 2 })),
-    )
-    .await;
-    assert_eq!(status, 200, "{done}");
-    let log = daemon.root.join("editor-args.log");
-    wait_for("the editor ran", || log.is_file()).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    let lines: Vec<String> = std::fs::read_to_string(&log)
-        .unwrap()
-        .lines()
-        .map(str::to_owned)
-        .collect();
-    assert_eq!(lines[0], "--at");
-    assert_eq!(lines[1], "2");
-    assert!(lines[2].ends_with("alpha-feat/docs/guide.md"), "{lines:?}");
-    // A path that leaves the worktree is refused, and a terminal editor with no terminal says so.
-    let (status, refused) = request(
-        daemon.addr,
-        "POST",
-        &format!("/api/agents/{ID}/editor"),
-        Some(&json!({ "editor": "fake", "file": "../alpha/README.md", "line": 1 })),
-    )
-    .await;
-    assert_eq!(status, 422, "{refused}");
-}
-
-// ---- the socket methods of the terminal interface --------------------------
-
-async fn client(daemon: &Running) -> volee_proto::client::Client {
-    volee_proto::client::Client::connect(&Paths::rooted(daemon.root.join("volee")).socket)
-        .await
-        .unwrap()
+    assert!(entries[0].message.contains("resume"));
 }
 
 #[tokio::test]
@@ -747,7 +599,7 @@ async fn a_held_permission_is_decided_over_the_socket_and_journalled() {
         alive: true,
     })
     .await;
-    finished_card(&daemon).await;
+    finished_work(&daemon).await;
     let addr = daemon.addr;
     let held = json!({
         "hook_event_name": "PermissionRequest",
@@ -761,15 +613,15 @@ async fn a_held_permission_is_decided_over_the_socket_and_journalled() {
     });
     let mut id = None;
     for _ in 0..100 {
-        let (_, inbox) = request(daemon.addr, "GET", "/api/inbox", None).await;
-        id = inbox["decisions"][0]["id"].as_str().map(str::to_owned);
+        let decisions = snapshot(&daemon.socket).await.decisions;
+        id = decisions.first().map(|card| card.id.clone());
         if id.is_some() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     let id = id.expect("the permission is held");
-    let client = client(&daemon).await;
+    let client = client(&daemon.socket).await;
     let decision = DecideParams {
         id: id.clone(),
         decision: Decision::Allow { suggestion: None },
@@ -783,8 +635,8 @@ async fn a_held_permission_is_decided_over_the_socket_and_journalled() {
         "{answer}"
     );
     let entries = journal(&daemon).await;
-    assert_eq!(entries[0]["kind"], "allow", "{entries:?}");
-    assert_eq!(entries[0]["message"], "Allowed: npm test");
+    assert_eq!(entries[0].kind, "allow", "{entries:?}");
+    assert_eq!(entries[0].message, "Allowed: npm test");
     // A second answer finds nothing to answer, and says so.
     let late = client.call::<Decide>(decision).await.unwrap();
     assert!(!late.ok);
@@ -798,16 +650,9 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
         alive: false,
     })
     .await;
-    // A stopped session is no card in the inbox, but its work is still readable.
-    for _ in 0..100 {
-        let (status, _) =
-            request(daemon.addr, "GET", &format!("/api/agents/{ID}/work"), None).await;
-        if status == 200 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    let client = client(&daemon).await;
+    // A stopped session waits for nothing, but its work is still readable.
+    read_work(&daemon).await;
+    let client = client(&daemon.socket).await;
     let agent = AgentRef {
         session_id: ID.to_owned(),
     };
@@ -903,8 +748,8 @@ async fn an_editor_command_never_comes_from_the_repository() {
         "return { editors = { { name = 'evil', kind = 'external', cmd = 'sh -c {file}' } } }",
     )
     .unwrap();
-    finished_card(&daemon).await;
-    let client = client(&daemon).await;
+    finished_work(&daemon).await;
+    let client = client(&daemon.socket).await;
     let settings = client.call::<UiSettings>(Empty {}).await.unwrap();
     let names: Vec<&str> = settings.editors.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(names, ["nvim"]);
@@ -931,4 +776,37 @@ async fn an_editor_command_never_comes_from_the_repository() {
         .await
         .unwrap();
     assert!(outside.error.is_some(), "{outside:?}");
+}
+
+#[tokio::test]
+async fn the_editors_of_the_personal_rules_say_where_they_run() {
+    let daemon = start(Options {
+        personal_rules: Some(
+            "return { editors = { { name = 'ide', kind = 'external', cmd = 'ide --at {line} {file}' }, \
+             { name = 'hx', kind = 'terminal', cmd = 'hx +{line} {file}' } } }",
+        ),
+        alive: true,
+    })
+    .await;
+    finished_work(&daemon).await;
+    let client = client(&daemon.socket).await;
+    let settings = client.call::<UiSettings>(Empty {}).await.unwrap();
+    let editors: Vec<(&str, RunIn)> = settings
+        .editors
+        .iter()
+        .map(|e| (e.name.as_str(), e.run_in))
+        .collect();
+    assert_eq!(editors, [("ide", RunIn::App), ("hx", RunIn::Pane)]);
+    let run = client
+        .call::<EditorCommand>(EditorParams {
+            editor: "ide".to_owned(),
+            session_id: Some(ID.to_owned()),
+            dir: None,
+            file: Some("docs/guide.md".to_owned()),
+            line: 2,
+        })
+        .await
+        .unwrap();
+    assert_eq!(run.argv[..3], ["ide", "--at", "2"].map(str::to_owned));
+    assert!(run.argv[3].ends_with("alpha-feat/docs/guide.md"), "{run:?}");
 }

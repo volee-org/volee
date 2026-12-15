@@ -1,5 +1,6 @@
 //! Held permission requests and questions end to end: a real daemon, real
-//! HTTP requests standing in for Claude Code's hooks, and the browser's API.
+//! HTTP requests standing in for Claude Code's hooks, and the socket the
+//! interface decides on.
 
 // In tests, a failed unwrap is a failed test with a clear location.
 #![allow(clippy::unwrap_used)]
@@ -7,10 +8,11 @@
 mod common;
 
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::FakeHarness;
+use common::{FakeHarness, client, snapshot};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixListener};
@@ -19,12 +21,16 @@ use volee_daemon::{
     MemoryLog,
 };
 use volee_harness::Harness;
+use volee_proto::act::{Decide, DecideParams, Decision};
+use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
+use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, UiSubscribe};
 
 const TOKEN: &str = "decisions-test-token";
 
 struct Running {
     addr: SocketAddr,
+    socket: PathBuf,
     harness: Arc<FakeHarness>,
     _dir: tempfile::TempDir,
 }
@@ -51,6 +57,7 @@ async fn start(permission_ms: u64, question_ms: u64) -> Running {
         probe.local_addr().unwrap()
     };
     let harness = Arc::new(FakeHarness::default());
+    let socket = paths.socket.clone();
     let config = Config {
         paths,
         log: Box::new(MemoryLog::with(vec![])),
@@ -84,6 +91,7 @@ async fn start(permission_ms: u64, question_ms: u64) -> Running {
     }
     Running {
         addr,
+        socket,
         harness,
         _dir: dir,
     }
@@ -130,29 +138,20 @@ fn hook(addr: SocketAddr, path: &str, body: Value) -> tokio::task::JoinHandle<(u
     tokio::spawn(async move { call(addr, "POST", &path, TOKEN, &body).await })
 }
 
-async fn inbox(addr: SocketAddr) -> Value {
-    let (status, body) = call(addr, "GET", "/api/inbox", TOKEN, &Value::Null).await;
-    assert_eq!(status, 200);
-    serde_json::from_str(&body).unwrap()
-}
-
-/// Waits until the inbox holds `count` decision cards, and returns them.
-async fn decisions(addr: SocketAddr, count: usize) -> Vec<Value> {
+/// Waits until the interface shows `count` decision cards, and returns them.
+async fn decisions(socket: &Path, count: usize) -> Vec<DecisionCard> {
     for _ in 0..100 {
-        let found = inbox(addr).await["decisions"].as_array().unwrap().clone();
+        let found = snapshot(socket).await.decisions;
         if found.len() == count {
             return found;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    panic!("the inbox never held {count} decision cards");
+    panic!("the interface never held {count} decision cards");
 }
 
-async fn first_id(addr: SocketAddr) -> String {
-    decisions(addr, 1).await[0]["id"]
-        .as_str()
-        .unwrap()
-        .to_owned()
+async fn first_id(socket: &Path) -> String {
+    decisions(socket, 1).await[0].id.clone()
 }
 
 fn permission_request(session: &str, command: &str) -> Value {
@@ -189,34 +188,52 @@ fn question_request(session: &str) -> Value {
     })
 }
 
-async fn decide(addr: SocketAddr, id: &str, body: Value) -> (u16, String) {
-    call(addr, "POST", &format!("/api/decisions/{id}"), TOKEN, &body).await
+/// What the person chose; whether there was something to choose.
+async fn decide(socket: &Path, id: &str, decision: Decision) -> bool {
+    client(socket)
+        .await
+        .call::<Decide>(DecideParams {
+            id: id.to_owned(),
+            decision,
+        })
+        .await
+        .unwrap()
+        .ok
+}
+
+fn allow(suggestion: Option<usize>) -> Decision {
+    Decision::Allow { suggestion }
+}
+
+fn deny(message: &str) -> Decision {
+    Decision::Deny {
+        message: Some(message.to_owned()),
+    }
+}
+
+fn answer(question: &str, answer: &str) -> Decision {
+    Decision::Answer {
+        answers: [(question.to_owned(), answer.to_owned())].into(),
+    }
 }
 
 #[tokio::test]
-async fn a_permission_is_held_until_the_browser_allows_it() {
+async fn a_permission_is_held_until_the_person_allows_it() {
     let daemon = start(10_000, 10_000).await;
     let held = hook(
         daemon.addr,
         "/hooks/PermissionRequest",
         permission_request("s1", "npm test"),
     );
-    let cards = decisions(daemon.addr, 1).await;
-    assert_eq!(cards[0]["kind"], "permission");
-    assert_eq!(cards[0]["tool_name"], "Bash");
-    assert_eq!(cards[0]["summary"], "npm test");
-    assert_eq!(cards[0]["session_id"], "s1");
-    assert_eq!(cards[0]["suggestions"][0]["index"], 0);
+    let cards = decisions(&daemon.socket, 1).await;
+    assert_eq!(cards[0].kind, DecisionKind::Permission);
+    assert_eq!(cards[0].tool_name, "Bash");
+    assert_eq!(cards[0].summary, "npm test");
+    assert_eq!(cards[0].session_id, "s1");
+    assert_eq!(cards[0].suggestions[0].index, 0);
     assert!(!held.is_finished(), "the request waits for the person");
 
-    let id = cards[0]["id"].as_str().unwrap();
-    let (status, _) = decide(
-        daemon.addr,
-        id,
-        json!({ "action": "allow", "suggestion": 0 }),
-    )
-    .await;
-    assert_eq!(status, 200);
+    assert!(decide(&daemon.socket, &cards[0].id, allow(Some(0))).await);
     let (status, body) = held.await.unwrap();
     assert_eq!(status, 200);
     let body: Value = serde_json::from_str(&body).unwrap();
@@ -226,7 +243,7 @@ async fn a_permission_is_held_until_the_browser_allows_it() {
         decision["updatedPermissions"][0]["rules"][0]["ruleContent"],
         "npm test"
     );
-    decisions(daemon.addr, 0).await;
+    decisions(&daemon.socket, 0).await;
 }
 
 #[tokio::test]
@@ -237,14 +254,8 @@ async fn a_permission_is_denied_with_a_message() {
         "/hooks/PermissionRequest",
         permission_request("s1", "rm -rf /"),
     );
-    let id = first_id(daemon.addr).await;
-    let (status, _) = decide(
-        daemon.addr,
-        &id,
-        json!({ "action": "deny", "message": "no way" }),
-    )
-    .await;
-    assert_eq!(status, 200);
+    let id = first_id(&daemon.socket).await;
+    assert!(decide(&daemon.socket, &id, deny("no way")).await);
     let (_, body) = held.await.unwrap();
     let body: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(body["hookSpecificOutput"]["decision"]["behavior"], "deny");
@@ -259,7 +270,7 @@ async fn answering_in_the_terminal_first_clears_the_card() {
         "/hooks/PermissionRequest",
         permission_request("s1", "ls"),
     );
-    let id = first_id(daemon.addr).await;
+    let id = first_id(&daemon.socket).await;
     // The tool ran: the terminal's dialog was answered.
     let (status, _) = call(
         daemon.addr,
@@ -277,9 +288,11 @@ async fn answering_in_the_terminal_first_clears_the_card() {
     assert_eq!(status, 200);
     let (status, body) = held.await.unwrap();
     assert_eq!((status, body.as_str()), (200, ""), "nothing is answered");
-    decisions(daemon.addr, 0).await;
-    let (status, _) = decide(daemon.addr, &id, json!({ "action": "allow" })).await;
-    assert_eq!(status, 404, "a late click finds nothing to decide");
+    decisions(&daemon.socket, 0).await;
+    assert!(
+        !decide(&daemon.socket, &id, allow(None)).await,
+        "a late key finds nothing to decide"
+    );
 }
 
 #[tokio::test]
@@ -290,10 +303,10 @@ async fn a_permission_nobody_decides_runs_out_and_the_terminal_keeps_its_dialog(
         "/hooks/PermissionRequest",
         permission_request("s1", "ls"),
     );
-    decisions(daemon.addr, 1).await;
+    decisions(&daemon.socket, 1).await;
     let (status, body) = held.await.unwrap();
     assert_eq!((status, body.as_str()), (200, ""));
-    decisions(daemon.addr, 0).await;
+    decisions(&daemon.socket, 0).await;
 }
 
 #[tokio::test]
@@ -314,9 +327,9 @@ async fn a_connection_closed_by_claude_code_clears_the_card() {
         )
         .await
         .unwrap();
-    decisions(daemon.addr, 1).await;
+    decisions(&daemon.socket, 1).await;
     drop(stream);
-    decisions(daemon.addr, 0).await;
+    decisions(&daemon.socket, 0).await;
 }
 
 #[tokio::test]
@@ -333,13 +346,7 @@ async fn what_the_terminal_keeps_is_not_held() {
     )
     .await;
     assert_eq!((status, body.as_str()), (200, ""));
-    assert_eq!(
-        inbox(daemon.addr).await["decisions"]
-            .as_array()
-            .unwrap()
-            .len(),
-        0
-    );
+    assert_eq!(snapshot(&daemon.socket).await.decisions, []);
 }
 
 #[tokio::test]
@@ -350,101 +357,76 @@ async fn a_wrong_decision_is_refused_and_keeps_the_card() {
         "/hooks/PermissionRequest",
         permission_request("s1", "ls"),
     );
-    let id = first_id(daemon.addr).await;
-    let (status, _) = call(
-        daemon.addr,
-        "POST",
-        &format!("/api/decisions/{id}"),
-        "wrong",
-        &json!({ "action": "allow" }),
-    )
-    .await;
-    assert_eq!(status, 401);
-    let (status, _) = decide(
-        daemon.addr,
-        &id,
-        json!({ "action": "allow", "suggestion": 7 }),
-    )
-    .await;
-    assert_eq!(status, 422);
-    let (status, _) = decide(
-        daemon.addr,
-        &id,
-        json!({ "action": "answer", "answers": {} }),
-    )
-    .await;
-    assert_eq!(status, 422);
-    let (status, _) = decide(daemon.addr, "nope", json!({ "action": "allow" })).await;
-    assert_eq!(status, 404);
-    assert_eq!(decisions(daemon.addr, 1).await.len(), 1);
-    decide(daemon.addr, &id, json!({ "action": "terminal" })).await;
+    let id = first_id(&daemon.socket).await;
+    assert!(!decide(&daemon.socket, &id, allow(Some(7))).await);
+    let empty = Decision::Answer {
+        answers: std::collections::BTreeMap::new(),
+    };
+    assert!(!decide(&daemon.socket, &id, empty).await);
+    assert!(!decide(&daemon.socket, "nope", allow(None)).await);
+    assert_eq!(decisions(&daemon.socket, 1).await.len(), 1);
+    decide(&daemon.socket, &id, Decision::Terminal).await;
     let (_, body) = held.await.unwrap();
     assert_eq!(body, "", "the terminal asks");
 }
 
-async fn until(stream: &mut TcpStream, seen: &mut String, from: usize, needle: &str) {
-    let mut buffer = [0_u8; 8192];
-    tokio::time::timeout(Duration::from_secs(10), async {
-        while !seen[from..].contains(needle) {
-            let n = stream.read(&mut buffer).await.unwrap();
-            assert!(n > 0, "the stream ended: {seen}");
-            seen.push_str(&String::from_utf8_lossy(&buffer[..n]));
-        }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("no {needle:?} in {seen:?}"));
-}
-
 #[tokio::test]
-async fn two_tabs_both_see_the_card_come_and_go() {
+async fn two_interfaces_both_see_the_card_come_and_go() {
     let daemon = start(10_000, 10_000).await;
-    let mut tabs = Vec::new();
+    let mut interfaces = Vec::new();
     for _ in 0..2 {
-        let mut stream = TcpStream::connect(daemon.addr).await.unwrap();
-        let request = format!(
-            "GET /api/events?token={TOKEN} HTTP/1.1\r\nHost: {}\r\nAccept: text/event-stream\r\n\r\n",
-            daemon.addr
-        );
-        stream.write_all(request.as_bytes()).await.unwrap();
-        tabs.push((stream, String::new()));
+        let mut client = client(&daemon.socket).await;
+        let updates = client.take_notifications().unwrap();
+        client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        interfaces.push((client, updates));
     }
     let held = hook(
         daemon.addr,
         "/hooks/PermissionRequest",
         permission_request("s1", "make"),
     );
-    for (stream, seen) in &mut tabs {
-        until(stream, seen, 0, "\"summary\":\"make\"").await;
+    for (_, updates) in &mut interfaces {
+        until(updates, |s| s.decisions.iter().any(|d| d.summary == "make")).await;
     }
-    let marks: Vec<usize> = tabs.iter().map(|(_, seen)| seen.len()).collect();
-    let id = first_id(daemon.addr).await;
-    decide(daemon.addr, &id, json!({ "action": "allow" })).await;
+    let id = first_id(&daemon.socket).await;
+    decide(&daemon.socket, &id, allow(None)).await;
     held.await.unwrap();
-    for ((stream, seen), mark) in tabs.iter_mut().zip(marks) {
-        // What the tab received after the card was there: no decision left.
-        until(stream, seen, mark, "\"decisions\":[]").await;
+    for (_, updates) in &mut interfaces {
+        until(updates, |s| s.decisions.is_empty()).await;
     }
 }
 
+/// Waits for a pushed snapshot that `wanted` accepts.
+async fn until(
+    updates: &mut tokio::sync::mpsc::UnboundedReceiver<volee_proto::rpc::Notification>,
+    wanted: impl Fn(&Snapshot) -> bool,
+) {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let notification = updates.recv().await.unwrap();
+            let snapshot: Snapshot = serde_json::from_value(notification.params).unwrap();
+            if wanted(&snapshot) {
+                return;
+            }
+        }
+    })
+    .await
+    .expect("no such snapshot");
+}
+
 #[tokio::test]
-async fn a_question_is_answered_from_the_browser_and_the_questions_are_echoed() {
+async fn a_question_is_answered_from_the_interface_and_the_questions_are_echoed() {
     let daemon = start(10_000, 10_000).await;
     let held = hook(
         daemon.addr,
         "/decide/AskUserQuestion",
         question_request("s1"),
     );
-    let cards = decisions(daemon.addr, 1).await;
-    assert_eq!(cards[0]["kind"], "question");
-    assert_eq!(cards[0]["questions"][0]["options"][1]["label"], "Blue");
-    let id = cards[0]["id"].as_str().unwrap();
-    let (status, _) = decide(
-        daemon.addr,
-        id,
-        json!({ "action": "answer", "answers": { "Which color?": "Blue" } }),
-    )
-    .await;
-    assert_eq!(status, 200);
+    let cards = decisions(&daemon.socket, 1).await;
+    assert_eq!(cards[0].kind, DecisionKind::Question);
+    assert_eq!(cards[0].questions[0]["options"][1]["label"], "Blue");
+    let blue = answer("Which color?", "Blue");
+    assert!(decide(&daemon.socket, &cards[0].id, blue).await);
     let (status, body) = held.await.unwrap();
     assert_eq!(status, 200);
     let body: Value = serde_json::from_str(&body).unwrap();
@@ -462,13 +444,8 @@ async fn a_question_can_be_denied_with_a_reason() {
         "/decide/AskUserQuestion",
         question_request("s1"),
     );
-    let id = first_id(daemon.addr).await;
-    decide(
-        daemon.addr,
-        &id,
-        json!({ "action": "deny", "message": "pick one yourself" }),
-    )
-    .await;
+    let id = first_id(&daemon.socket).await;
+    decide(&daemon.socket, &id, deny("pick one yourself")).await;
     let (_, body) = held.await.unwrap();
     let body: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(body["hookSpecificOutput"]["permissionDecision"], "deny");
@@ -487,12 +464,12 @@ async fn an_unanswered_question_goes_back_to_the_terminal_after_the_delay() {
         "/decide/AskUserQuestion",
         question_request("s1"),
     );
-    let cards = decisions(daemon.addr, 1).await;
-    assert!(cards[0]["expires_at"].as_i64().unwrap() > cards[0]["created_at"].as_i64().unwrap());
+    let cards = decisions(&daemon.socket, 1).await;
+    assert!(cards[0].expires_at > cards[0].created_at);
     let (status, body) = held.await.unwrap();
     assert_eq!((status, body.as_str()), (200, ""));
     assert!(started.elapsed() >= Duration::from_millis(250));
-    decisions(daemon.addr, 0).await;
+    decisions(&daemon.socket, 0).await;
 }
 
 #[tokio::test]
@@ -516,13 +493,7 @@ async fn a_hook_without_the_token_is_refused_and_holds_nothing() {
     )
     .await;
     assert_eq!(status, 401);
-    assert_eq!(
-        inbox(daemon.addr).await["decisions"]
-            .as_array()
-            .unwrap()
-            .len(),
-        0
-    );
+    assert_eq!(snapshot(&daemon.socket).await.decisions, []);
 }
 
 #[tokio::test]
@@ -546,13 +517,13 @@ async fn a_slow_reading_of_the_agents_never_delays_a_card() {
         "/hooks/PermissionRequest",
         permission_request("s1", "ls"),
     );
-    let id = first_id(daemon.addr).await;
+    let id = first_id(&daemon.socket).await;
     assert!(
         started.elapsed() < Duration::from_secs(2),
         "the card waited for the reading: {:?}",
         started.elapsed()
     );
-    decide(daemon.addr, &id, json!({ "action": "terminal" })).await;
+    decide(&daemon.socket, &id, Decision::Terminal).await;
     held.await.unwrap();
-    assert_eq!(decisions(daemon.addr, 0).await.len(), 0);
+    assert_eq!(decisions(&daemon.socket, 0).await.len(), 0);
 }

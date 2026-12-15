@@ -280,10 +280,6 @@ pub(crate) const fn hook_events() -> usize {
     EVENTS.len()
 }
 
-pub(crate) fn settings_port(paths: &Paths) -> u16 {
-    settings(paths).0
-}
-
 /// The hook port and the holds, from the configuration (defaults when it
 /// cannot be read).
 fn settings(paths: &Paths) -> (u16, Holds) {

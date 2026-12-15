@@ -1,13 +1,13 @@
-//! The hook server (v2, step 1): receives the events Claude Code posts through
+//! The hook server: receives the events Claude Code posts through
 //! `http` hooks and stores them.
 //!
 //! It decides nothing by itself. Every authenticated request whose body is a
 //! JSON object is stored as received and answered with an empty `200`, which
 //! Claude Code reads as "no opinion": the session goes on as if the hook did
-//! not exist. Two requests are the exception when the web interface is
-//! served: a `PermissionRequest` (`/hooks/PermissionRequest`) and the
+//! not exist. Two requests are the exception when the person can decide in the
+//! interface: a `PermissionRequest` (`/hooks/PermissionRequest`) and the
 //! `PreToolUse` of `AskUserQuestion` (`/decide/AskUserQuestion`) are held
-//! until the person decides in the browser (see `decisions.rs`). A request
+//! until they do (see `decisions.rs`). A request
 //! without the token is refused with `401`, a body that is not a JSON object
 //! with `400`. Claude Code treats any non-2xx answer, a
 //! refused connection and a timeout alike as a non-blocking error for these
@@ -71,15 +71,15 @@ pub async fn serve(listener: TcpListener, token: String, store: Store) -> std::i
     axum::serve(listener, router(token, store, None)).await
 }
 
-/// Serves hook requests and, when `web` is given, the web interface and its
-/// API on the same listener.
-pub(crate) async fn serve_with_web(
+/// Serves hook requests, holding the permissions and questions the person can
+/// decide when `services` are given.
+pub(crate) async fn serve_with(
     listener: TcpListener,
     token: String,
     store: Store,
-    web: Option<crate::web::Web>,
+    services: Option<crate::services::Services>,
 ) -> std::io::Result<()> {
-    axum::serve(listener, router(token, store, web)).await
+    axum::serve(listener, router(token, store, services.as_ref())).await
 }
 
 #[derive(Clone)]
@@ -88,7 +88,7 @@ struct Shared {
     store: Arc<Mutex<Store>>,
     /// Told when an event is stored, so that the agents are read again now.
     agents: Option<Arc<crate::agents_view::Agents>>,
-    /// The held requests; without the web interface nobody could decide, so
+    /// The held requests; without the services nobody could decide, so
     /// nothing is held.
     decisions: Option<Arc<crate::decisions::Decisions>>,
     /// The rules, which say how long a question is held in each repository.
@@ -114,25 +114,20 @@ async fn question_delay(shared: &Shared, session_id: &str) -> Option<std::time::
         .ok()
 }
 
-fn router(token: String, store: Store, web: Option<crate::web::Web>) -> Router {
-    let token: Arc<str> = token.into();
+fn router(token: String, store: Store, services: Option<&crate::services::Services>) -> Router {
     let shared = Shared {
-        token: Arc::clone(&token),
+        token: token.into(),
         store: Arc::new(Mutex::new(store)),
-        agents: web.as_ref().map(crate::web::Web::agents),
-        decisions: web.as_ref().map(crate::web::Web::decisions),
-        rules: web.as_ref().and_then(crate::web::Web::rules),
+        agents: services.map(|s| Arc::clone(&s.agents)),
+        decisions: services.map(|s| Arc::clone(&s.decisions)),
+        rules: services.and_then(crate::services::Services::rules),
     };
-    let hooks = Router::new()
+    Router::new()
         .route("/healthz", get(|| async { "ok" }))
         .route("/hooks/{event}", post(hook))
         .route("/decide/{tool}", post(decide))
         .layer(DefaultBodyLimit::max(MAX_BODY))
-        .with_state(shared);
-    match web {
-        Some(web) => hooks.merge(crate::web::router(token, web)),
-        None => hooks,
-    }
+        .with_state(shared)
 }
 
 async fn hook(
@@ -314,7 +309,7 @@ fn describe(path_event: &str, payload: &str) -> Option<NewHookEvent> {
     })
 }
 
-pub(crate) fn authorized(headers: &HeaderMap, token: &str) -> bool {
+fn authorized(headers: &HeaderMap, token: &str) -> bool {
     let Some(value) = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
@@ -328,7 +323,7 @@ pub(crate) fn authorized(headers: &HeaderMap, token: &str) -> bool {
 }
 
 /// Compares two byte strings without stopping at the first difference.
-pub(crate) fn same(a: &[u8], b: &[u8]) -> bool {
+fn same(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }

@@ -17,11 +17,6 @@ cd "$root"
 target="$(rustc -vV | sed -n 's/^host: //p')"
 echo "target: $target"
 
-# The daemon embeds ui/dist; a release build refuses to go on without it.
-if [ ! -f ui/dist/index.html ]; then
-    (cd ui && npm ci && npm run build)
-fi
-export VOLEE_REQUIRE_UI=1
 dist build --artifacts=local --target "$target"
 dist build --artifacts=global
 

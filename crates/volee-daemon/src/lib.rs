@@ -27,13 +27,13 @@ mod notify;
 mod review;
 mod rules;
 mod server;
+mod services;
 mod sqlite;
 mod state;
 mod support;
 mod tidy;
 mod transcript;
 mod ui;
-mod web;
 mod work;
 
 pub use actions::FixSources;

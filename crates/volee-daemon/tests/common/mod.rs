@@ -15,6 +15,9 @@ use volee_core::reconcile::{ListedSession, Listing};
 use volee_harness::{
     Capabilities, Completion, Harness, HarnessError, SpawnSpec, Spawned, Version, WorktreeRemoval,
 };
+use volee_proto::client::Client;
+use volee_proto::methods::Empty;
+use volee_proto::ui::{Snapshot, UiSubscribe};
 
 /// A harness whose listing the test sets, and which records launches and
 /// the actions on sessions (`logs`, `stop`, `attach`) with the handle each
@@ -400,4 +403,26 @@ pub(crate) fn recorded_worker(
         worktree,
         events,
     }
+}
+
+/// A connection to the daemon, as the terminal interface opens it.
+pub(crate) async fn client(socket: &Path) -> Client {
+    for _ in 0..100 {
+        if let Ok(client) = Client::connect(socket).await {
+            return client;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("no daemon on {}", socket.display());
+}
+
+/// What an interface opening now would show.
+pub(crate) async fn snapshot(socket: &Path) -> Snapshot {
+    for _ in 0..100 {
+        if let Ok(snapshot) = client(socket).await.call::<UiSubscribe>(Empty {}).await {
+            return snapshot;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("no snapshot");
 }

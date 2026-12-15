@@ -1,4 +1,4 @@
-//! The unified diff of a branch against its base, split per file and ordered
+//! The files a branch changes against its base, counted and ordered
 //! by what a reader should look at first.
 
 // Style lints that cost more than they give in this parsing code.
@@ -17,10 +17,6 @@ use std::process::Command;
 
 use serde::Serialize;
 
-/// A file's patch is cut at this many bytes.
-const MAX_PATCH: usize = 150_000;
-/// All the patches together are cut at this many bytes.
-const MAX_TOTAL: usize = 3_000_000;
 /// What `git diff` may print before volee stops reading it.
 const MAX_OUTPUT: usize = 12_000_000;
 
@@ -48,37 +44,14 @@ pub(crate) enum Category {
     Generated,
 }
 
-impl Category {
-    /// Whether the interface folds the file until asked.
-    pub(crate) fn collapsed(self) -> bool {
-        matches!(self, Self::Lock | Self::Generated)
-    }
-}
-
 /// One file of the diff.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct FileDiff {
     pub(crate) path: String,
-    /// Where a renamed file came from.
-    pub(crate) old_path: Option<String>,
     pub(crate) status: Status,
     pub(crate) insertions: u32,
     pub(crate) deletions: u32,
-    pub(crate) binary: bool,
     pub(crate) category: Category,
-    pub(crate) collapsed: bool,
-    /// The file's part of the unified diff, `diff --git` header included.
-    pub(crate) patch: String,
-    /// The patch was cut.
-    pub(crate) truncated: bool,
-}
-
-/// What `git diff` gave.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Diff {
-    pub(crate) files: Vec<FileDiff>,
-    /// `git diff` printed more than volee reads.
-    pub(crate) truncated: bool,
 }
 
 /// The output of `git <args>` in `cwd`, trimmed, when it succeeds.
@@ -111,7 +84,7 @@ fn revisions(cwd: &Path, base: &str, branch: &str) -> String {
 /// Runs the diff of `branch` against `base` in `cwd`: what the branch
 /// changed, plus uncommitted changes to tracked files when it is checked out
 /// there.
-pub(crate) fn run(cwd: &Path, base: &str, branch: &str) -> Result<Diff, String> {
+pub(crate) fn run(cwd: &Path, base: &str, branch: &str) -> Result<Vec<FileDiff>, String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(cwd)
@@ -131,20 +104,12 @@ pub(crate) fn run(cwd: &Path, base: &str, branch: &str) -> Result<Diff, String> 
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(format!("git diff failed: {}", stderr.trim()));
     }
-    let cut = output.stdout.len() > MAX_OUTPUT;
-    let bytes = if cut {
-        &output.stdout[..MAX_OUTPUT]
-    } else {
-        &output.stdout[..]
-    };
-    let mut diff = split(&String::from_utf8_lossy(bytes));
-    diff.truncated = cut;
-    Ok(diff)
+    let bytes = &output.stdout[..output.stdout.len().min(MAX_OUTPUT)];
+    Ok(split(&String::from_utf8_lossy(bytes)))
 }
 
-/// Splits a unified diff per file, sorts the files for reading and applies
-/// the size limits.
-pub(crate) fn split(unified: &str) -> Diff {
+/// Splits a unified diff per file and sorts the files for reading.
+pub(crate) fn split(unified: &str) -> Vec<FileDiff> {
     let mut chunks: Vec<Vec<&str>> = Vec::new();
     for line in unified.lines() {
         if line.starts_with("diff --git ") {
@@ -160,18 +125,7 @@ pub(crate) fn split(unified: &str) -> Diff {
             .then((b.insertions + b.deletions).cmp(&(a.insertions + a.deletions)))
             .then_with(|| a.path.cmp(&b.path))
     });
-    let mut total = 0;
-    for file in &mut files {
-        if total >= MAX_TOTAL {
-            file.patch.clear();
-            file.truncated = true;
-        }
-        total += file.patch.len();
-    }
-    Diff {
-        files,
-        truncated: false,
-    }
+    files
 }
 
 fn file_of(chunk: &[&str]) -> FileDiff {
@@ -179,7 +133,6 @@ fn file_of(chunk: &[&str]) -> FileDiff {
     let mut old_path = None;
     let mut new_path = None;
     let mut status = Status::Modified;
-    let mut binary = false;
     let (mut insertions, mut deletions) = (0, 0);
     let mut in_hunk = false;
     for line in chunk.iter().skip(1) {
@@ -206,8 +159,6 @@ fn file_of(chunk: &[&str]) -> FileDiff {
             new_path = Some(path.to_owned());
         } else if let Some(path) = line.strip_prefix("--- a/") {
             old_path.get_or_insert_with(|| path.to_owned());
-        } else if line.starts_with("Binary files ") || line.starts_with("GIT binary patch") {
-            binary = true;
         }
     }
     let path = new_path
@@ -219,32 +170,12 @@ fn file_of(chunk: &[&str]) -> FileDiff {
         })
         .or_else(|| header_path(header))
         .unwrap_or_else(|| "(unknown)".to_owned());
-    let old_path = old_path.filter(|old| *old != path);
-    let category = categorize(&path);
-    let mut patch = chunk.join("\n");
-    patch.push('\n');
-    let truncated = patch.len() > MAX_PATCH;
-    if truncated {
-        let mut cut = MAX_PATCH;
-        while !patch.is_char_boundary(cut) {
-            cut -= 1;
-        }
-        patch.truncate(cut);
-        if let Some(end) = patch.rfind('\n') {
-            patch.truncate(end + 1);
-        }
-    }
     FileDiff {
+        category: categorize(&path),
         path,
-        old_path,
         status,
         insertions,
         deletions,
-        binary,
-        category,
-        collapsed: category.collapsed(),
-        patch,
-        truncated,
     }
 }
 
@@ -340,7 +271,7 @@ diff --git a/img.png b/img.png\nnew file mode 100644\nBinary files /dev/null and
     #[test]
     fn files_are_split_counted_and_ordered_for_reading() {
         let diff = split(SAMPLE);
-        let order: Vec<&str> = diff.files.iter().map(|f| f.path.as_str()).collect();
+        let order: Vec<&str> = diff.iter().map(|f| f.path.as_str()).collect();
         // Source first (largest change first), then tests, docs, locks last.
         assert_eq!(
             order,
@@ -356,9 +287,9 @@ diff --git a/img.png b/img.png\nnew file mode 100644\nBinary files /dev/null and
     }
 
     #[test]
-    fn counts_statuses_and_flags_are_right() {
+    fn counts_and_statuses_are_right() {
         let diff = split(SAMPLE);
-        let get = |path: &str| diff.files.iter().find(|f| f.path == path).unwrap();
+        let get = |path: &str| diff.iter().find(|f| f.path == path).unwrap();
         let lib = get("src/lib.rs");
         assert_eq!(
             (lib.insertions, lib.deletions),
@@ -369,15 +300,8 @@ diff --git a/img.png b/img.png\nnew file mode 100644\nBinary files /dev/null and
         assert_eq!(get("tests/api.rs").status, Status::Added);
         assert_eq!(get("tests/api.rs").insertions, 2);
         assert_eq!(get("src/gone.rs").status, Status::Deleted);
-        let renamed = get("new.md");
-        assert_eq!(renamed.status, Status::Renamed);
-        assert_eq!(renamed.old_path.as_deref(), Some("old.md"));
-        assert!(get("img.png").binary);
-        let lock = get("Cargo.lock");
-        assert!(lock.collapsed);
-        assert_eq!(lock.category, Category::Lock);
-        assert!(!lib.collapsed);
-        assert!(lib.patch.starts_with("diff --git a/src/lib.rs"));
+        assert_eq!(get("new.md").status, Status::Renamed);
+        assert_eq!(get("Cargo.lock").category, Category::Lock);
     }
 
     #[test]
@@ -393,22 +317,6 @@ diff --git a/img.png b/img.png\nnew file mode 100644\nBinary files /dev/null and
         assert_eq!(categorize("ui/package-lock.json"), Category::Lock);
         assert_eq!(categorize("ui/dist/app.js"), Category::Generated);
         assert_eq!(categorize("static/app.min.js"), Category::Generated);
-    }
-
-    #[test]
-    fn a_huge_patch_is_cut_on_a_line() {
-        let mut text = String::from(
-            "diff --git a/big.rs b/big.rs\n--- a/big.rs\n+++ b/big.rs\n@@ -0,0 +1 @@\n",
-        );
-        for _ in 0..30_000 {
-            text.push_str("+let value = 1;\n");
-        }
-        let diff = split(&text);
-        let file = &diff.files[0];
-        assert!(file.truncated);
-        assert!(file.patch.len() <= MAX_PATCH);
-        assert!(file.patch.ends_with('\n'));
-        assert_eq!(file.insertions, 30_000, "counts come from the whole diff");
     }
 
     fn run_git(dir: &Path, args: &[&str]) {
@@ -437,26 +345,25 @@ diff --git a/img.png b/img.png\nnew file mode 100644\nBinary files /dev/null and
         run_git(&repo, &["add", "."]);
         run_git(&repo, &["commit", "-q", "-m", "add b"]);
         let committed = run(&repo, "main", "feat").unwrap();
-        assert_eq!(committed.files.len(), 1);
-        assert_eq!(committed.files[0].insertions, 1);
+        assert_eq!(committed.len(), 1);
+        assert_eq!(committed[0].insertions, 1);
         // The person saves a line in their editor: tracked, not committed.
         std::fs::write(repo.join("b.txt"), "two\nthree\n").unwrap();
         let saved = run(&repo, "main", "feat").unwrap();
-        assert_eq!(saved.files[0].insertions, 2, "the saved line shows");
-        assert!(saved.files[0].patch.contains("+three"));
+        assert_eq!(saved[0].insertions, 2, "the saved line shows");
         // From another checkout (the branch is not checked out here) only commits count.
         run_git(&repo, &["stash", "-q"]);
         run_git(&repo, &["switch", "-q", "main"]);
         std::fs::write(repo.join("a.txt"), "dirty\n").unwrap();
         let elsewhere = run(&repo, "main", "feat").unwrap();
-        assert_eq!(elsewhere.files.len(), 1);
-        assert_eq!(elsewhere.files[0].path, "b.txt");
-        assert_eq!(elsewhere.files[0].insertions, 1);
+        assert_eq!(elsewhere.len(), 1);
+        assert_eq!(elsewhere[0].path, "b.txt");
+        assert_eq!(elsewhere[0].insertions, 1);
     }
 
     #[test]
     fn an_empty_diff_has_no_files() {
-        assert!(split("").files.is_empty());
-        assert!(split("garbage\nlines\n").files.is_empty());
+        assert!(split("").is_empty());
+        assert!(split("garbage\nlines\n").is_empty());
     }
 }

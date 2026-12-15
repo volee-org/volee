@@ -1,11 +1,9 @@
-//! The finished-work card screen: what an agent did, in layers.
-//!
-//! `GET /api/agents/{id}/work` answers with [`Work`]: a one-line summary and
-//! the assistant's own, the plan followed, the open points, the files with
-//! the reason each was touched, the commands run, a Mermaid diagram of the
-//! change and the diff per file. Git is the source of truth for what
-//! changed; the transcript only says why and how. When the transcript cannot
-//! be read the screen still has everything git and the hooks know.
+//! What an agent did, for the person reading its finished work: a one-line
+//! summary and the assistant's own, the plan followed, the open points, the
+//! commits, the files changed and whether tests ran. Git is the source of
+//! truth for what changed; the transcript only says why and how. When the
+//! transcript cannot be read the screen still has everything git and the
+//! hooks know.
 
 // Style lints that cost more than they give in this parsing code.
 #![allow(
@@ -18,107 +16,60 @@
     clippy::case_sensitive_file_extension_comparisons
 )]
 
-pub(crate) mod diagram;
 pub(crate) mod diff;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use serde::Serialize;
 use volee_proto::methods::AgentCard;
 
-use crate::transcript::{self, Outcome, Plan, Prompt, StepStatus, Touch, Transcript, clip};
+use crate::transcript::{self, Outcome, Plan, StepStatus, Transcript, clip};
 use diff::{Category, FileDiff};
 
 /// The summary of the work.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Summary {
     /// One line.
     pub(crate) line: String,
     /// The assistant's final words, whole, when the transcript has them.
     pub(crate) text: Option<String>,
-    /// `transcript` or `git`.
-    pub(crate) source: &'static str,
-}
-
-/// Something the reader should know is left.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct OpenPoint {
-    /// `stated` (the agent said it) or `detected` (volee noticed it).
-    pub(crate) kind: &'static str,
-    pub(crate) text: String,
-}
-
-/// A file of the change.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct WorkFile {
-    #[serde(flatten)]
-    pub(crate) diff: FileDiff,
-    /// The tools that touched it, in order (`Edit`, `Write`...).
-    pub(crate) touched_by: Vec<String>,
-    /// What the assistant said just before it first touched the file.
-    pub(crate) why: Option<String>,
 }
 
 /// A commit of the branch.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Commit {
     pub(crate) sha: String,
     pub(crate) subject: String,
 }
 
-/// What the transcript gave, and how well.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct TranscriptInfo {
-    pub(crate) available: bool,
-    /// Why it is not, when it is not.
-    pub(crate) reason: Option<String>,
-    pub(crate) lines: usize,
-    pub(crate) skipped: usize,
-    pub(crate) prompts: Vec<Prompt>,
-}
-
 /// Whether tests ran.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Tests {
     pub(crate) ran: usize,
     /// Outcome of the last test run: `passed`, `failed`, or `unknown`.
     pub(crate) last: &'static str,
 }
 
-/// The diff and how it was read.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// What the diff was taken from.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DiffInfo {
     pub(crate) base: Option<String>,
-    /// How `base` is known (`guess`: nothing says).
-    pub(crate) base_source: Option<String>,
     pub(crate) branch: Option<String>,
     /// Why git could not give the diff.
     pub(crate) error: Option<String>,
-    pub(crate) truncated: bool,
-    pub(crate) files: u32,
-    pub(crate) insertions: u32,
-    pub(crate) deletions: u32,
 }
 
-/// The layers of the finished-work screen.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// What the finished-work screen shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Work {
-    pub(crate) id: String,
-    pub(crate) name: Option<String>,
-    pub(crate) transcript: TranscriptInfo,
     pub(crate) summary: Summary,
     pub(crate) plan: Option<Plan>,
-    pub(crate) open_points: Vec<OpenPoint>,
+    /// What is left, said by the agent or noticed by volee.
+    pub(crate) open_points: Vec<String>,
     pub(crate) commits: Vec<Commit>,
-    pub(crate) files: Vec<WorkFile>,
-    /// Files an editing tool touched that are not in the committed diff
-    /// (uncommitted, or changed back).
-    pub(crate) other_touched: Vec<String>,
-    pub(crate) commands: Vec<transcript::Command>,
+    pub(crate) files: Vec<FileDiff>,
     pub(crate) tests: Tests,
     pub(crate) diff: DiffInfo,
-    pub(crate) diagram: String,
 }
 
 /// Builds the screen of `agent`. `projects` is Claude Code's projects
@@ -138,84 +89,45 @@ pub(crate) fn build(agent: &AgentCard, projects: Option<&Path>) -> Work {
         .unwrap_or_default();
     let since = commits.first().and_then(|(_, _, at)| *at);
 
-    let (files_diff, diff_error, truncated) = match base.as_deref() {
-        None => (
-            Vec::new(),
-            Some("the base branch is not known".to_owned()),
-            false,
-        ),
+    let (files, error) = match base.as_deref() {
+        None => (Vec::new(), Some("the base branch is not known".to_owned())),
         Some(base) => match diff::run(&cwd, base, &head) {
-            Ok(done) => (done.files, None, done.truncated),
-            Err(why) => (Vec::new(), Some(why), false),
+            Ok(files) => (files, None),
+            Err(why) => (Vec::new(), Some(why)),
         },
     };
 
-    let transcript = projects
+    // Without a transcript the screen says what git and the hooks know.
+    let read = projects
         .and_then(|projects| transcript::locate(projects, &cwd, &agent.session_id))
         .ok_or(transcript::Unavailable::NotFound)
-        .and_then(|path| transcript::read(&path, since));
-    let (read, info) = match transcript {
-        Ok(read) => {
-            let info = TranscriptInfo {
-                available: true,
-                reason: None,
-                lines: read.lines,
-                skipped: read.skipped,
-                prompts: read.prompts.clone(),
-            };
-            (read, info)
-        }
-        Err(why) => (
-            Transcript::default(),
-            TranscriptInfo {
-                available: false,
-                reason: Some(why.to_string()),
-                lines: 0,
-                skipped: 0,
-                prompts: Vec::new(),
-            },
-        ),
-    };
+        .and_then(|path| transcript::read(&path, since))
+        .map_err(|why| tracing::debug!(%why, "no transcript for this work"))
+        .ok();
+    let available = read.is_some();
+    let read = read.unwrap_or_default();
 
-    let roots = [Some(cwd.as_path()), repo.map(|repo| repo.root.as_path())];
-    let files = files_of(files_diff, &read.touches, &roots);
-    let other_touched = untracked_touches(&files, &read.touches, &roots);
     let summary = summary_of(&read, &commits_view(&commits));
     let tests = tests_of(&read);
     let open_points = open_points(
         &read,
         &files,
-        info.available,
+        available,
         agent.git.as_ref().is_some_and(|git| git.dirty),
         &tests,
     );
-    let totals = files.iter().fold((0, 0), |(i, d), f| {
-        (i + f.diff.insertions, d + f.diff.deletions)
-    });
-    let diagram = diagram::mermaid(&files.iter().map(|f| f.diff.clone()).collect::<Vec<_>>());
     Work {
-        id: agent.session_id.clone(),
-        name: agent.name.clone(),
-        transcript: info,
         summary,
         plan: read.plan,
         open_points,
         commits: commits_view(&commits),
+        files,
+        tests,
         diff: DiffInfo {
-            base_source: repo.and_then(|repo| repo.base_source.clone()),
             base,
             branch,
-            error: diff_error,
-            truncated,
-            files: u32::try_from(files.len()).unwrap_or(u32::MAX),
-            insertions: totals.0,
-            deletions: totals.1,
+            error,
         },
-        files,
-        other_touched,
-        commands: read.commands,
-        tests,
-        diagram,
     }
 }
 
@@ -264,65 +176,11 @@ fn commits(cwd: &Path, base: &str, head: &str) -> Vec<(String, String, Option<i6
         .collect()
 }
 
-/// A path as the tool call gave it, relative to the checkout when it lies in
-/// one.
-fn relative(path: &str, roots: &[Option<&Path>]) -> String {
-    for root in roots.iter().flatten() {
-        if let Ok(rest) = Path::new(path).strip_prefix(root) {
-            return rest.to_string_lossy().into_owned();
-        }
-    }
-    path.to_owned()
-}
-
-/// Whether a touched path is this diff path: the same relative path, or an
-/// absolute path that ends with it (the transcript was written elsewhere).
-fn same_file(touched: &str, diff_path: &str, roots: &[Option<&Path>]) -> bool {
-    relative(touched, roots) == diff_path
-        || (touched.starts_with('/') && touched.ends_with(&format!("/{diff_path}")))
-}
-
-fn files_of(files: Vec<FileDiff>, touches: &[Touch], roots: &[Option<&Path>]) -> Vec<WorkFile> {
-    files
-        .into_iter()
-        .map(|diff| {
-            let own: Vec<&Touch> = touches
-                .iter()
-                .filter(|touch| same_file(&touch.path, &diff.path, roots))
-                .collect();
-            WorkFile {
-                touched_by: own.iter().map(|touch| touch.tool.clone()).collect(),
-                why: own.iter().find_map(|touch| touch.context.clone()),
-                diff,
-            }
-        })
-        .collect()
-}
-
-fn untracked_touches(
-    files: &[WorkFile],
-    touches: &[Touch],
-    roots: &[Option<&Path>],
-) -> Vec<String> {
-    let mut other: Vec<String> = Vec::new();
-    for touch in touches {
-        let known = files
-            .iter()
-            .any(|file| same_file(&touch.path, &file.diff.path, roots));
-        let path = relative(&touch.path, roots);
-        if !known && !other.contains(&path) {
-            other.push(path);
-        }
-    }
-    other
-}
-
 fn summary_of(read: &Transcript, commits: &[Commit]) -> Summary {
     if let Some(text) = &read.summary {
         return Summary {
             line: first_line(text),
             text: Some(text.clone()),
-            source: "transcript",
         };
     }
     let line = match commits {
@@ -339,11 +197,7 @@ fn summary_of(read: &Transcript, commits: &[Commit]) -> Summary {
             160,
         ),
     };
-    Summary {
-        line,
-        text: None,
-        source: "git",
-    }
+    Summary { line, text: None }
 }
 
 /// The first sentence of a text, without markdown decoration.
@@ -377,52 +231,34 @@ fn tests_of(read: &Transcript) -> Tests {
 
 fn open_points(
     read: &Transcript,
-    files: &[WorkFile],
+    files: &[FileDiff],
     transcript_ok: bool,
     dirty: bool,
     tests: &Tests,
-) -> Vec<OpenPoint> {
-    let mut points = Vec::new();
-    if let Some(text) = &read.summary {
-        for line in stated_points(text) {
-            points.push(OpenPoint {
-                kind: "stated",
-                text: line,
-            });
-        }
-    }
+) -> Vec<String> {
+    let mut points = read
+        .summary
+        .as_deref()
+        .map(stated_points)
+        .unwrap_or_default();
     if let Some(plan) = &read.plan
         && plan.source == transcript::PlanSource::Tasks
     {
         for step in &plan.steps {
             if matches!(step.status, StepStatus::Pending | StepStatus::InProgress) {
-                points.push(OpenPoint {
-                    kind: "detected",
-                    text: format!("Plan step not done: {}", step.text),
-                });
+                points.push(format!("Plan step not done: {}", step.text));
             }
         }
     }
     if tests.last == "failed" {
-        points.push(OpenPoint {
-            kind: "detected",
-            text: "The last test run failed.".to_owned(),
-        });
+        points.push("The last test run failed.".to_owned());
     }
-    let changes_code = files
-        .iter()
-        .any(|file| file.diff.category == Category::Source);
+    let changes_code = files.iter().any(|file| file.category == Category::Source);
     if transcript_ok && changes_code && tests.ran == 0 {
-        points.push(OpenPoint {
-            kind: "detected",
-            text: "Source changed and no test run is recorded in the transcript.".to_owned(),
-        });
+        points.push("Source changed and no test run is recorded in the transcript.".to_owned());
     }
     if dirty {
-        points.push(OpenPoint {
-            kind: "detected",
-            text: "The worktree has uncommitted changes that are not in this diff.".to_owned(),
-        });
+        points.push("The worktree has uncommitted changes that are not in this diff.".to_owned());
     }
     points
 }
@@ -609,20 +445,11 @@ mod tests {
     fn git_alone_gives_the_screen_when_there_is_no_transcript() {
         let dir = repo();
         let work = build(&card(dir.path(), "no-such-session", false), None);
-        assert!(!work.transcript.available);
-        assert!(
-            work.transcript
-                .reason
-                .as_deref()
-                .unwrap()
-                .contains("no transcript")
-        );
-        assert_eq!(work.summary.source, "git");
+        assert!(work.summary.text.is_none());
         assert_eq!(work.summary.line, "feat: add mul");
         assert!(work.plan.is_none());
         assert_eq!(work.commits.len(), 1);
-        assert_eq!(work.diff.files, 4);
-        let order: Vec<&str> = work.files.iter().map(|f| f.diff.path.as_str()).collect();
+        let order: Vec<&str> = work.files.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(
             order,
             [
@@ -632,19 +459,11 @@ mod tests {
                 "package-lock.json"
             ]
         );
-        assert!(work.files.iter().all(|f| f.why.is_none()));
-        assert!(work.files[3].diff.collapsed);
-        assert!(work.diagram.contains("flowchart LR"));
-        assert!(
-            work.diagram.contains("-->"),
-            "the added import is an edge: {}",
-            work.diagram
-        );
         assert!(work.diff.error.is_none());
     }
 
     #[test]
-    fn the_transcript_adds_why_plan_and_summary() {
+    fn the_transcript_adds_plan_open_points_and_summary() {
         let dir = repo();
         let projects = tempfile::tempdir().unwrap();
         let project = projects.path().join(transcript::encode_cwd(dir.path()));
@@ -669,22 +488,10 @@ mod tests {
         std::fs::write(project.join("sess-1.jsonl"), text).unwrap();
 
         let work = build(&card(dir.path(), "sess-1", true), Some(projects.path()));
-        assert!(work.transcript.available);
-        assert_eq!(work.summary.source, "transcript");
+        assert!(work.summary.text.is_some());
         assert_eq!(work.summary.line, "Done: mul works");
         assert_eq!(work.plan.as_ref().unwrap().steps.len(), 3);
-        let math = work
-            .files
-            .iter()
-            .find(|f| f.diff.path == "src/math.ts")
-            .unwrap();
-        assert_eq!(math.touched_by, ["Edit"]);
-        assert_eq!(
-            math.why.as_deref(),
-            Some("I add mul to the math module first.")
-        );
-        assert_eq!(work.other_touched, ["scratch.txt"]);
-        let points: Vec<&str> = work.open_points.iter().map(|p| p.text.as_str()).collect();
+        let points = &work.open_points;
         assert!(points.iter().any(|p| p.contains("did not run the linter")));
         assert!(points.iter().any(|p| p.contains("no test run is recorded")));
         assert!(points.iter().any(|p| p.contains("uncommitted")));
@@ -697,7 +504,7 @@ mod tests {
         let tests = tests_of(&read);
         assert!(tests.ran >= 1);
         let summary = summary_of(&read, &[]);
-        assert_eq!(summary.source, "transcript");
+        assert!(summary.text.is_some());
         assert!(!summary.line.is_empty());
     }
 
@@ -709,7 +516,6 @@ mod tests {
         let work = build(&agent, None);
         assert!(work.diff.error.as_deref().unwrap().contains("base"));
         assert!(work.files.is_empty());
-        assert!(work.diagram.contains("no file changed"));
     }
 
     #[test]

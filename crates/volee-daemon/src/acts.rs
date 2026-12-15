@@ -1,6 +1,5 @@
 //! The socket methods of `volee_proto::act`: what the terminal interface
-//! does. Each one calls the code the web routes call, so both doors behave
-//! the same; only the worktrees are new here.
+//! does. Each one calls the services the hook server shares.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -25,14 +24,14 @@ use crate::actions::Actions;
 use crate::error::DaemonError;
 use crate::review::{Requested, Target};
 use crate::server::Shared;
+use crate::services::Services;
 use crate::support::blocking;
-use crate::web::Web;
 
 /// The prefix of the card of a question asked with `ask_human`.
 const MESSAGE_PREFIX: &str = "msg:";
 
-fn web(shared: &Arc<Shared>) -> Result<Web, DaemonError> {
-    shared.web.get().cloned().ok_or_else(|| {
+fn services(shared: &Arc<Shared>) -> Result<Services, DaemonError> {
+    shared.services.get().cloned().ok_or_else(|| {
         DaemonError::Unavailable(format!(
             "this needs the hook server and Claude Code, see `{} daemon status`",
             volee_proto::command_name()
@@ -41,13 +40,13 @@ fn web(shared: &Arc<Shared>) -> Result<Web, DaemonError> {
 }
 
 fn actions(shared: &Arc<Shared>) -> Result<Arc<Actions>, DaemonError> {
-    web(shared)?.actions.ok_or_else(|| {
+    services(shared)?.actions.ok_or_else(|| {
         DaemonError::Unavailable("the actions are unavailable (no database)".to_owned())
     })
 }
 
 async fn agent(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
-    let view = web(shared)?.agents.latest().await;
+    let view = services(shared)?.agents.latest().await;
     view.agents
         .into_iter()
         .find(|agent| agent.session_id == session)
@@ -71,13 +70,15 @@ pub(crate) async fn decide(
     if let Some(id) = params.id.strip_prefix(MESSAGE_PREFIX) {
         return answer_message(shared, id, params.decision).await;
     }
-    let web = web(shared)?;
-    let card = web
+    let services = services(shared)?;
+    let card = services
         .decisions
         .cards()
         .into_iter()
         .find(|c| c.id == params.id);
-    let done = web.decisions.decide(&params.id, params.decision.clone());
+    let done = services
+        .decisions
+        .decide(&params.id, params.decision.clone());
     match done {
         Ok(()) => {
             if let Some(card) = card {
@@ -249,7 +250,7 @@ pub(crate) fn message_card(question: &Message, agent: Option<&Agent>) -> Decisio
 /// `decisions.extend`.
 pub(crate) fn extend(shared: &Arc<Shared>, params: &IdParams) -> Result<Extended, DaemonError> {
     Ok(Extended {
-        expires_at: web(shared)?.decisions.extend(&params.id),
+        expires_at: services(shared)?.decisions.extend(&params.id),
     })
 }
 
@@ -258,15 +259,15 @@ pub(crate) fn extend(shared: &Arc<Shared>, params: &IdParams) -> Result<Extended
 /// `work.get`.
 pub(crate) async fn work(shared: &Arc<Shared>, params: AgentRef) -> Result<WorkView, DaemonError> {
     let agent = agent(shared, &params.session_id).await?;
-    let web = web(shared)?;
-    blocking(move || build_view(&web, &agent)).await
+    let services = services(shared)?;
+    blocking(move || build_view(&services, &agent)).await
 }
 
-fn build_view(web: &Web, agent: &AgentCard) -> WorkView {
-    let work = crate::work::build(agent, web.projects.as_deref());
+fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
+    let work = crate::work::build(agent, services.projects.as_deref());
     let target = Target::of(agent);
     let tip = target.as_ref().and_then(Target::tip);
-    let risk = web
+    let risk = services
         .assessments
         .as_ref()
         .zip(target.as_ref())
@@ -308,7 +309,7 @@ fn build_view(web: &Web, agent: &AgentCard) -> WorkView {
         tip,
         summary: work.summary.text.clone().unwrap_or(work.summary.line),
         plan,
-        open_points: work.open_points.into_iter().map(|p| p.text).collect(),
+        open_points: work.open_points,
         commits: work
             .commits
             .iter()
@@ -318,19 +319,19 @@ fn build_view(web: &Web, agent: &AgentCard) -> WorkView {
             .files
             .into_iter()
             .map(|file| ChangedFile {
-                status: spelled(&file.diff.status)
+                status: spelled(&file.status)
                     .chars()
                     .next()
                     .map(|c| c.to_ascii_uppercase().to_string())
                     .unwrap_or_default(),
-                path: file.diff.path,
-                insertions: file.diff.insertions,
-                deletions: file.diff.deletions,
+                path: file.path,
+                insertions: file.insertions,
+                deletions: file.deletions,
             })
             .collect(),
         tests,
         risk,
-        review: review_view(web, target.as_ref(), None),
+        review: review_view(services, target.as_ref(), None),
         pull_request: agent
             .git
             .as_ref()
@@ -357,8 +358,12 @@ mod erased {
     }
 }
 
-fn review_view(web: &Web, target: Option<&Target>, message: Option<String>) -> ReviewView {
-    let Some(reviews) = web.reviews.as_ref() else {
+fn review_view(
+    services: &Services,
+    target: Option<&Target>,
+    message: Option<String>,
+) -> ReviewView {
+    let Some(reviews) = services.reviews.as_ref() else {
         return ReviewView {
             status: "disabled".to_owned(),
             message,
@@ -420,8 +425,8 @@ pub(crate) async fn review_get(
     params: AgentRef,
 ) -> Result<ReviewView, DaemonError> {
     let target = review_target(shared, &params.session_id).await?;
-    let web = web(shared)?;
-    blocking(move || review_view(&web, Some(&target), None)).await
+    let services = services(shared)?;
+    blocking(move || review_view(&services, Some(&target), None)).await
 }
 
 /// `review.request`.
@@ -430,11 +435,11 @@ pub(crate) async fn review_request(
     params: AgentRef,
 ) -> Result<ReviewView, DaemonError> {
     let target = review_target(shared, &params.session_id).await?;
-    let web = web(shared)?;
+    let services = services(shared)?;
     let handle = tokio::runtime::Handle::current();
     blocking(move || {
-        let Some(reviews) = web.reviews.clone() else {
-            return review_view(&web, Some(&target), None);
+        let Some(reviews) = services.reviews.clone() else {
+            return review_view(&services, Some(&target), None);
         };
         // A failed review is asked again; a finished one is kept.
         let retry = reviews
@@ -442,13 +447,13 @@ pub(crate) async fn review_request(
             .is_some_and(|review| review.status == "failed");
         // A queued review says so itself: its status is "running".
         let said = match reviews.request(&handle, &target, retry) {
-            Requested::Queued => return review_view(&web, Some(&target), None),
+            Requested::Queued => return review_view(&services, Some(&target), None),
             Requested::Exists => "this tip has a review already",
             Requested::Skipped => "the rules skip the review of this change (0 reviewers)",
             Requested::Disabled => "reviews are switched off (review.enabled in config.lua)",
             Requested::NoTip => "the branch has no tip",
         };
-        review_view(&web, Some(&target), Some(said.to_owned()))
+        review_view(&services, Some(&target), Some(said.to_owned()))
     })
     .await
 }
@@ -468,7 +473,7 @@ pub(crate) async fn set_risk(
         }
     };
     let target = review_target(shared, &params.session_id).await?;
-    let Some(assessments) = web(shared)?.assessments else {
+    let Some(assessments) = services(shared)?.assessments else {
         return Ok(acted(false, "the risk of changes is unavailable"));
     };
     blocking(move || match assessments.set_override(&target, level) {
@@ -528,9 +533,9 @@ fn editors(shared: &Arc<Shared>) -> Vec<volee_config::EditorEntry> {
         return own.clone();
     }
     let rules = shared
-        .web
+        .services
         .get()
-        .and_then(Web::rules)
+        .and_then(Services::rules)
         .map(|rules| rules.info(None).editors)
         .unwrap_or_default();
     if !rules.is_empty() {
@@ -720,8 +725,8 @@ struct Facts {
 }
 
 async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
-    let web = web(shared)?;
-    let view = web.agents.latest().await;
+    let services = services(shared)?;
+    let view = services.agents.latest().await;
     let mut repos = BTreeMap::new();
     let mut live = Vec::new();
     for agent in &view.agents {

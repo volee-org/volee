@@ -23,4 +23,3 @@ pub(crate) mod summary;
 pub(crate) mod theme;
 pub(crate) mod tidy;
 pub(crate) mod tui;
-pub(crate) mod ui;

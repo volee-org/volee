@@ -32,10 +32,9 @@ volee-tui = { path = "crates/volee-tui", version = "0.18.0" }
 # External crates. Keep this list sorted.
 alacritty_terminal = { version = "0.26.0", default-features = false }
 anyhow = "1.0.104"
-axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
 clap = { version = "4.6.7", features = ["derive", "string", "wrap_help"] }
 clap_complete = "4.6.11"
-futures-util = { version = "0.3.34", default-features = false }
 insta = { version = "1.49.0", features = ["json"] }
 mlua = { version = "0.12.2", default-features = false, features = ["lua54", "vendored", "serialize", "send"] }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm_0_29", "layout-cache"] }

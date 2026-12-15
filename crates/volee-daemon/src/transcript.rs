@@ -41,15 +41,11 @@ use serde_json::Value;
 const MAX_LINE: usize = 4 * 1024 * 1024;
 /// A transcript larger than this is not read.
 const MAX_FILE: u64 = 512 * 1024 * 1024;
-/// How much of a command's output is kept.
-const TAIL: usize = 400;
 
 /// A prompt the person typed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Prompt {
     pub(crate) text: String,
-    /// Milliseconds since the Unix epoch, when the line says.
-    pub(crate) at: Option<i64>,
 }
 
 /// How far a plan step is.
@@ -64,7 +60,7 @@ pub(crate) enum StepStatus {
 }
 
 /// One step of the plan.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Step {
     pub(crate) text: String,
     pub(crate) status: StepStatus,
@@ -83,22 +79,10 @@ pub(crate) enum PlanSource {
 }
 
 /// The plan followed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Plan {
     pub(crate) source: PlanSource,
     pub(crate) steps: Vec<Step>,
-    /// The plan's own text, for plan mode.
-    pub(crate) text: Option<String>,
-}
-
-/// A file an editing tool touched.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct Touch {
-    /// The path as the tool call gave it (usually absolute).
-    pub(crate) path: String,
-    pub(crate) tool: String,
-    /// What the assistant said just before the call, shortened.
-    pub(crate) context: Option<String>,
 }
 
 /// How a command ended.
@@ -112,23 +96,18 @@ pub(crate) enum Outcome {
 }
 
 /// A shell command the agent ran.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Command {
-    pub(crate) command: String,
-    pub(crate) description: Option<String>,
     /// Whether it looks like a test run.
     pub(crate) is_test: bool,
     pub(crate) outcome: Outcome,
-    /// The end of its output, shortened.
-    pub(crate) tail: Option<String>,
 }
 
 /// What the transcript says of the work.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Transcript {
     pub(crate) prompts: Vec<Prompt>,
     pub(crate) plan: Option<Plan>,
-    pub(crate) touches: Vec<Touch>,
     pub(crate) commands: Vec<Command>,
     /// The assistant's last words after its last tool call.
     pub(crate) summary: Option<String>,
@@ -339,6 +318,11 @@ pub(crate) fn read(path: &Path, since: Option<i64>) -> Result<Transcript, Unavai
     let mut transcript = reduce(&events, since);
     transcript.lines = lines;
     transcript.skipped = skipped;
+    tracing::debug!(
+        lines = transcript.lines,
+        skipped = transcript.skipped,
+        "a transcript was read"
+    );
     Ok(transcript)
 }
 
@@ -379,9 +363,7 @@ enum Event {
     ToolUse {
         id: String,
         name: String,
-        path: Option<String>,
         command: Option<String>,
-        description: Option<String>,
         /// Kept only for the tools that carry the plan.
         input: Option<Value>,
     },
@@ -518,16 +500,13 @@ fn collect_assistant(content: Option<&Value>, events: &mut Vec<Event>) -> bool {
             Some("tool_use") => {
                 let name = str_of(block, "name").unwrap_or_default();
                 let input = block.get("input");
-                let field = |key: &str| input.and_then(|i| str_of(i, key));
                 let carries_plan = matches!(
                     name.as_str(),
                     "TodoWrite" | "TaskCreate" | "TaskUpdate" | "ExitPlanMode"
                 );
                 events.push(Event::ToolUse {
                     id: str_of(block, "id").unwrap_or_default(),
-                    path: field("file_path").or_else(|| field("notebook_path")),
-                    command: field("command"),
-                    description: field("description"),
+                    command: input.and_then(|i| str_of(i, "command")),
                     input: input.filter(|_| carries_plan).cloned(),
                     name,
                 });
@@ -619,86 +598,65 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
         }
     }
 
-    let mut last_text: Option<&str> = None;
     let mut todos: Option<Vec<Step>> = None;
     let mut tasks: Vec<(String, Step)> = Vec::new();
     let mut plan_text: Option<String> = None;
     for event in window {
         match event {
-            Event::Prompt { text, at } => transcript.prompts.push(Prompt {
+            Event::Prompt { text, .. } => transcript.prompts.push(Prompt {
                 text: clip(text, 600),
-                at: *at,
             }),
-            Event::Text { text } => last_text = Some(text),
-            Event::ToolResult { .. } => {}
+            Event::Text { .. } | Event::ToolResult { .. } => {}
             Event::ToolUse {
                 id,
                 name,
-                path,
                 command,
-                description,
                 input,
-            } => {
-                match name.as_str() {
-                    "Edit" | "Write" | "MultiEdit" | "NotebookEdit" => {
-                        if let Some(path) = path {
-                            transcript.touches.push(Touch {
-                                path: path.clone(),
-                                tool: name.clone(),
-                                context: last_text.map(|text| clip(text.trim(), 240)),
-                            });
-                        }
+            } => match name.as_str() {
+                "Bash" => {
+                    if let Some(command) = command {
+                        transcript
+                            .commands
+                            .push(command_of(command, results.get(id.as_str()).copied()));
                     }
-                    "Bash" => {
-                        if let Some(command) = command {
-                            transcript.commands.push(command_of(
-                                command,
-                                description.as_deref(),
-                                results.get(id.as_str()).copied(),
+                }
+                "TodoWrite" => {
+                    if let Some(list) = input.as_ref().and_then(todo_steps) {
+                        todos = Some(list);
+                    }
+                }
+                "TaskCreate" => {
+                    if let Some(input) = input {
+                        let subject = str_of(input, "subject")
+                            .or_else(|| str_of(input, "content"))
+                            .or_else(|| str_of(input, "description"));
+                        if let Some(text) = subject {
+                            let made = results.get(id.as_str()).map(|(_, t)| *t);
+                            let task_id = made
+                                .and_then(task_number)
+                                .unwrap_or_else(|| (tasks.len() + 1).to_string());
+                            tasks.push((
+                                task_id,
+                                Step {
+                                    text,
+                                    status: StepStatus::Pending,
+                                },
                             ));
                         }
                     }
-                    "TodoWrite" => {
-                        if let Some(list) = input.as_ref().and_then(todo_steps) {
-                            todos = Some(list);
-                        }
-                    }
-                    "TaskCreate" => {
-                        if let Some(input) = input {
-                            let subject = str_of(input, "subject")
-                                .or_else(|| str_of(input, "content"))
-                                .or_else(|| str_of(input, "description"));
-                            if let Some(text) = subject {
-                                let made = results.get(id.as_str()).map(|(_, t)| *t);
-                                let task_id = made
-                                    .and_then(task_number)
-                                    .unwrap_or_else(|| (tasks.len() + 1).to_string());
-                                tasks.push((
-                                    task_id,
-                                    Step {
-                                        text,
-                                        status: StepStatus::Pending,
-                                    },
-                                ));
-                            }
-                        }
-                    }
-                    "TaskUpdate" => {
-                        if let Some(input) = input {
-                            update_task(&mut tasks, input);
-                        }
-                    }
-                    "ExitPlanMode" => {
-                        if let Some(text) = input.as_ref().and_then(|i| str_of(i, "plan")) {
-                            plan_text = Some(text);
-                        }
-                    }
-                    _ => {}
                 }
-                // What the assistant said before a call explains that call
-                // only; the next text starts a fresh explanation.
-                last_text = None;
-            }
+                "TaskUpdate" => {
+                    if let Some(input) = input {
+                        update_task(&mut tasks, input);
+                    }
+                }
+                "ExitPlanMode" => {
+                    if let Some(text) = input.as_ref().and_then(|i| str_of(i, "plan")) {
+                        plan_text = Some(text);
+                    }
+                }
+                _ => {}
+            },
         }
     }
 
@@ -707,13 +665,11 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
         Some(Plan {
             source: PlanSource::Tasks,
             steps,
-            text: plan_text,
         })
     } else if !tasks.is_empty() {
         Some(Plan {
             source: PlanSource::Tasks,
             steps: tasks.into_iter().map(|(_, step)| step).collect(),
-            text: plan_text,
         })
     } else if let Some(text) = plan_text {
         let steps = numbered_steps(&text)
@@ -728,7 +684,6 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
                     status: StepStatus::Unknown,
                 })
                 .collect(),
-            text: Some(text),
         })
     } else {
         transcript
@@ -745,7 +700,6 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
                         status: StepStatus::Unknown,
                     })
                     .collect(),
-                text: None,
             })
     };
     transcript
@@ -787,23 +741,20 @@ fn final_text(window: &[Event]) -> Option<String> {
     Some(parts.join("\n\n").trim().to_owned()).filter(|text| !text.is_empty())
 }
 
-fn command_of(command: &str, description: Option<&str>, result: Option<(bool, &str)>) -> Command {
-    let (outcome, tail) = match result {
-        None => (Outcome::Unknown, None),
+fn command_of(command: &str, result: Option<(bool, &str)>) -> Command {
+    let outcome = match result {
+        None => Outcome::Unknown,
         Some((is_error, text)) => {
-            let failed = is_error || exit_code(text).is_some_and(|code| code != 0);
-            (
-                if failed { Outcome::Failed } else { Outcome::Ok },
-                Some(tail_of(text)).filter(|tail| !tail.is_empty()),
-            )
+            if is_error || exit_code(text).is_some_and(|code| code != 0) {
+                Outcome::Failed
+            } else {
+                Outcome::Ok
+            }
         }
     };
     Command {
-        command: clip(command, 400),
-        description: description.map(|d| clip(d, 200)),
         is_test: looks_like_test(command),
         outcome,
-        tail,
     }
 }
 
@@ -812,16 +763,6 @@ fn exit_code(text: &str) -> Option<i32> {
     let rest = text.trim_start().strip_prefix("Exit code ")?;
     let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
     digits.parse().ok()
-}
-
-fn tail_of(text: &str) -> String {
-    let trimmed = text.trim_end();
-    let count = trimmed.chars().count();
-    if count <= TAIL {
-        return trimmed.to_owned();
-    }
-    let skip = count - TAIL;
-    format!("...{}", trimmed.chars().skip(skip).collect::<String>())
 }
 
 /// Whether a shell command looks like a test run.
@@ -1035,22 +976,10 @@ mod tests {
     }
 
     #[test]
-    fn real_transcript_files_commands_and_summary() {
+    fn real_transcript_commands_and_summary() {
         let t = read_str(REAL, Some(0));
-        let paths: Vec<&str> = t.touches.iter().map(|touch| touch.path.as_str()).collect();
-        assert!(paths.iter().any(|p| p.ends_with("src/math.ts")));
-        assert!(paths.iter().any(|p| p.ends_with("tests/math.test.ts")));
-        assert!(paths.iter().any(|p| p.ends_with("README.md")));
-        assert!(t.touches.iter().all(|touch| touch.tool == "Edit"));
-        assert!(
-            t.touches[0]
-                .context
-                .as_deref()
-                .is_some_and(|c| !c.is_empty())
-        );
         let tests: Vec<&Command> = t.commands.iter().filter(|c| c.is_test).collect();
         assert!(!tests.is_empty(), "a bun test run is a test");
-        assert!(t.commands.iter().any(|c| c.command.starts_with("git add")));
         assert!(t.commands.iter().all(|c| c.outcome != Outcome::Unknown));
         let summary = t.summary.expect("a final summary");
         assert!(summary.len() > 20);
@@ -1157,7 +1086,6 @@ mod tests {
         let plan = read_str(&text, None).plan.unwrap();
         assert_eq!(plan.source, PlanSource::PlanMode);
         assert_eq!(plan.steps.len(), 3);
-        assert!(plan.text.unwrap().starts_with("## Plan"));
     }
 
     #[test]
@@ -1176,7 +1104,6 @@ mod tests {
         let t = read_str(&text, None);
         assert!(t.commands[0].is_test);
         assert_eq!(t.commands[0].outcome, Outcome::Failed);
-        assert!(t.commands[0].tail.as_deref().unwrap().contains("failures"));
         assert_eq!(t.commands[1].outcome, Outcome::Failed);
         assert!(!t.commands[1].is_test);
     }
@@ -1200,7 +1127,6 @@ mod tests {
         assert_eq!(t.prompts.len(), 1);
         assert_eq!(t.summary.as_deref(), Some("done."));
         assert!(t.skipped >= 5);
-        assert!(t.touches.is_empty());
     }
 
     #[test]
@@ -1225,7 +1151,7 @@ mod tests {
             "type": "assistant", "isSidechain": true,
             "message": {"content": [{"type": "tool_use", "id": "x", "name": "Write", "input": {"file_path": "/a/b.rs", "content": "..."}}]}}));
         let t = read_str(&[user("hi", "2026-01-01T00:00:00Z"), side].join("\n"), None);
-        assert!(t.touches.is_empty());
+        assert_eq!((t.prompts.len(), t.summary), (1, None));
     }
 
     #[test]

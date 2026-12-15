@@ -24,7 +24,7 @@ mod seq;
 pub mod spool;
 mod store;
 
-pub use actions::{JournalEntry, NewJournalEntry, StoredComment};
+pub use actions::{JournalEntry, NewJournalEntry};
 pub use branches::CachedPullRequest;
 pub use error::StoreError;
 pub use hooks::{HookEvent, HookFilter, NewHookEvent};

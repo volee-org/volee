@@ -1,6 +1,5 @@
-//! What the person does on a finished change (v2, step 9): merge it, ask the
-//! agent for a fix, comment a line, open a file in their own editor. Every
-//! action goes into a journal the interface shows. See ADR 0041.
+//! What the person does on a finished change: merge it or ask the agent for a
+//! fix. Every action goes into a journal the interface shows. See ADR 0041.
 
 pub(crate) mod editor;
 pub(crate) mod fix;
@@ -16,13 +15,12 @@ use tokio::sync::watch;
 use volee_core::state::AgentState;
 use volee_git::{Forge, Git, MergeMethod};
 use volee_proto::methods::AgentCard;
-use volee_rules::{EditorKind, Risk};
-use volee_store::{JournalEntry, NewJournalEntry, Store, StoredComment};
+use volee_rules::Risk;
+use volee_store::{JournalEntry, NewJournalEntry, Store};
 
 use crate::agents_view::Agents;
 use crate::assess::Assessments;
 use crate::review::Target;
-use crate::web::terminal::{Target as TerminalTarget, Terminal};
 
 /// Where fix requests go and are confirmed, when it is not where Claude
 /// Code puts it: for tests and unusual installations. The default (every
@@ -43,9 +41,6 @@ pub struct FixSources {
 pub(crate) struct Done {
     pub(crate) ok: bool,
     pub(crate) message: String,
-    /// For a fix: the text, so the interface can offer it to copy when it
-    /// was not delivered.
-    pub(crate) delivered: Option<bool>,
 }
 
 fn now() -> i64 {
@@ -56,7 +51,7 @@ fn now() -> i64 {
         })
 }
 
-/// The actions, and the store of comments and journal they write to.
+/// The actions, and the store of the journal they write to.
 pub(crate) struct Actions {
     store: Mutex<Store>,
     git: Option<Arc<dyn Git>>,
@@ -113,8 +108,7 @@ impl Actions {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Tells the interface something changed (the journal is part of what
-    /// it shows) and reads the agents again.
+    /// Reads the agents again after an action.
     fn changed(&self) {
         self.assessments.rules().notify();
         self.agents.nudge();
@@ -158,68 +152,6 @@ impl Actions {
         self.lock().journal(limit).unwrap_or_default()
     }
 
-    // ---- comments -------------------------------------------------------
-
-    /// The comments on the branch's current tip.
-    pub(crate) fn comments(&self, target: &Target) -> Vec<StoredComment> {
-        let Some(tip) = target.tip() else {
-            return Vec::new();
-        };
-        self.lock()
-            .comments(&target.repo_key(), &tip)
-            .unwrap_or_default()
-    }
-
-    /// Adds a comment on a line of the branch's current tip.
-    pub(crate) fn add_comment(
-        &self,
-        target: &Target,
-        file: &str,
-        line: u32,
-        text: &str,
-    ) -> Result<StoredComment, String> {
-        let text = text.trim();
-        if text.is_empty() || file.is_empty() || line == 0 {
-            return Err("a comment needs a file, a line and a text".to_owned());
-        }
-        let tip = target.tip().ok_or("the branch has no tip")?;
-        let at = now();
-        let id = self
-            .lock()
-            .add_comment(&target.repo_key(), &tip, file, line, text, at)
-            .map_err(|error| error.to_string())?;
-        self.write(
-            target,
-            &tip,
-            "comment",
-            true,
-            false,
-            &format!("Commented {file}:{line}"),
-        );
-        Ok(StoredComment {
-            id,
-            file: file.to_owned(),
-            line,
-            text: text.to_owned(),
-            created_at: at,
-        })
-    }
-
-    /// Removes a comment of the branch's current tip.
-    pub(crate) fn delete_comment(&self, target: &Target, id: i64) -> bool {
-        let Some(tip) = target.tip() else {
-            return false;
-        };
-        let removed = self
-            .lock()
-            .delete_comment(&target.repo_key(), &tip, id)
-            .unwrap_or(false);
-        if removed {
-            self.changed();
-        }
-        removed
-    }
-
     // ---- merge ----------------------------------------------------------
 
     fn method_of(&self, target: &Target) -> Option<MergeMethod> {
@@ -233,11 +165,7 @@ impl Actions {
     /// does it by itself because a rule said so. Blocking.
     pub(crate) fn merge(&self, agent: &AgentCard, rule: Option<&str>) -> Done {
         let automatic = rule.is_some();
-        let fail = |message: String| Done {
-            ok: false,
-            message,
-            delivered: None,
-        };
+        let fail = |message: String| Done { ok: false, message };
         let Some(target) = Target::of(agent) else {
             return fail("this agent has no branch and base to merge".to_owned());
         };
@@ -270,11 +198,7 @@ impl Actions {
                     None => merged.message,
                 };
                 self.write(&target, &tip, "merge", true, automatic, &message);
-                Done {
-                    ok: true,
-                    message,
-                    delivered: None,
-                }
+                Done { ok: true, message }
             }
             Err(why) => {
                 let message = format!("Not merged, nothing changed: {why}");
@@ -335,7 +259,6 @@ impl Actions {
             return Done {
                 ok: false,
                 message: "there is nothing to send".to_owned(),
-                delivered: Some(false),
             };
         }
         let nonce = format!(
@@ -399,70 +322,7 @@ impl Actions {
             let tip = target.tip().unwrap_or_default();
             self.write(target, &tip, "fix", ok, false, &said);
         }
-        Done {
-            ok,
-            message: said,
-            delivered: Some(ok),
-        }
-    }
-
-    // ---- editor ---------------------------------------------------------
-
-    /// Opens `file` at `line` in the editor called `name`. Blocking.
-    pub(crate) fn open_editor(
-        &self,
-        agent: &AgentCard,
-        terminal: Option<&Arc<dyn Terminal>>,
-        name: &str,
-        file: &str,
-        line: u32,
-    ) -> Done {
-        let fail = |message: String| Done {
-            ok: false,
-            message,
-            delivered: None,
-        };
-        let Some(repo) = agent.repo.as_ref() else {
-            return fail("this agent is not in a repository".to_owned());
-        };
-        let worktree = repo.worktree.clone().unwrap_or_else(|| agent.cwd.clone());
-        let editors = self.assessments.rules().info(Some(&repo.root)).editors;
-        let resolved = match editor::resolve(&editors, name, &worktree, &repo.name, file, line) {
-            Ok(resolved) => resolved,
-            Err(why) => return fail(why),
-        };
-        let opened = match resolved.kind {
-            EditorKind::External => editor::run_external(&resolved),
-            EditorKind::Terminal => match terminal.filter(|terminal| terminal.available()) {
-                Some(terminal) => terminal.open_command(
-                    &TerminalTarget {
-                        pid: agent.pid,
-                        cwd: agent.cwd.clone(),
-                    },
-                    &resolved.cwd,
-                    &resolved.argv,
-                ),
-                None => Err("no terminal program found to open a terminal editor in".to_owned()),
-            },
-        };
-        let (ok, message) = match opened {
-            Ok(message) => (true, format!("{message}: {file}:{line}")),
-            Err(why) => (false, format!("Could not open {file} in {name}: {why}")),
-        };
-        if let Some(target) = Target::of(agent) {
-            let tip = target.tip().unwrap_or_default();
-            self.write(&target, &tip, "editor", ok, false, &message);
-        }
-        Done {
-            ok,
-            message,
-            delivered: None,
-        }
-    }
-
-    /// The editors the person set, for a repository.
-    pub(crate) fn editors(&self, root: &Path) -> Vec<volee_rules::Editor> {
-        self.assessments.rules().info(Some(root)).editors
+        Done { ok, message: said }
     }
 }
 
