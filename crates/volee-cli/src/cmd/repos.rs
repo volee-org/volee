@@ -88,7 +88,7 @@ pub(crate) fn remove(name: &str) -> Result<()> {
 
 /// Lists the repository `given` is in; returns what to tell the person.
 /// `command` is how they call this program.
-fn add_at(
+pub(crate) fn add_at(
     config_file: &Path,
     home: &Path,
     cwd: &Path,
@@ -125,7 +125,12 @@ fn add_at(
 }
 
 /// Forgets a repository of `repos.json`; returns what to tell the person.
-fn remove_at(config_file: &Path, home: &Path, name: &str, command: &str) -> Result<String> {
+pub(crate) fn remove_at(
+    config_file: &Path,
+    home: &Path,
+    name: &str,
+    command: &str,
+) -> Result<String> {
     let config = Config::load(config_file, home)?;
     let file = repos_file(config_file);
     let mut added = read_added(&file, home)?;

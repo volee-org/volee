@@ -12,7 +12,7 @@ use crate::theme::{self, bold, fg};
 /// Draws the dialog over the screen. `place` is where volee runs.
 pub(crate) fn draw(form: &Form, setup: &Setup, place: Where, buffer: &mut Buffer, area: Rect) {
     let width = 92.min(area.width.saturating_sub(2));
-    let height = 22.min(area.height.saturating_sub(2));
+    let height = 24.min(area.height.saturating_sub(2));
     let at = Rect::new(
         area.x + (area.width - width) / 2,
         area.y + (area.height - height) / 2,
@@ -26,14 +26,22 @@ pub(crate) fn draw(form: &Form, setup: &Setup, place: Where, buffer: &mut Buffer
     }
     let inside = boxed(buffer, at, "new", Frame::Focused);
     let room = usize::from(inside.width.saturating_sub(4));
-    let mut lines = body(form, setup, place, room);
     // The keys stay on screen, whatever else does not fit.
-    let keys = if form.current() == Field::Repositories {
-        "tab next field   ←→ move   space tick   ↵ launch   esc cancel"
-    } else {
-        "tab next field   ←→ change   ↵ launch   esc cancel"
+    let tall = usize::from(inside.height.saturating_sub(1));
+    let mut lines = body(form, setup, place, room, true);
+    if lines.len() > tall {
+        lines = body(form, setup, place, room, false);
+    }
+    lines.truncate(tall);
+    let keys = match form.current() {
+        Field::Repositories => "tab next field   ←→ move   space tick   ↵ launch   esc cancel",
+        Field::Path if form.kind == Kind::Mission => {
+            "tab complete, then add   ↑↓ suggestion   ↵ add   esc cancel"
+        }
+        Field::Path => "tab complete, then next field   ↑↓ suggestion   ↵ launch   esc cancel",
+        Field::Remember => "tab next field   space tick   ↵ launch   esc cancel",
+        _ => "tab next field   ←→ change   ↵ launch   esc cancel",
     };
-    lines.truncate(usize::from(inside.height.saturating_sub(1)));
     for (y, (line, style)) in (inside.y..).zip(lines) {
         put(
             buffer,
@@ -54,21 +62,73 @@ pub(crate) fn draw(form: &Form, setup: &Setup, place: Where, buffer: &mut Buffer
     );
 }
 
-/// The three things that can be launched, the chosen one in brackets.
-fn tabs(chosen: Kind) -> String {
-    [Kind::Worker, Kind::Mission, Kind::Lead]
-        .map(|kind| {
-            if kind == chosen {
-                format!("[{}]", kind.word())
-            } else {
-                format!(" {} ", kind.word())
-            }
-        })
-        .join("  ")
+/// The three things that can be launched, each with its line.
+fn choices(form: &Form, room: usize) -> Vec<(String, Style)> {
+    [
+        (
+            Kind::Worker,
+            "one task in one repository, on its own branch.",
+            " Say it in one sentence.",
+        ),
+        (
+            Kind::Mission,
+            "one goal over several repositories. A coordinator splits it.",
+            "",
+        ),
+        (
+            Kind::Lead,
+            "a session you talk to. It starts the others and edits nothing.",
+            "",
+        ),
+    ]
+    .map(|(kind, line, more)| {
+        let chosen = kind == form.kind;
+        let pointer = if chosen && form.current() == Field::Kind {
+            "▸"
+        } else {
+            " "
+        };
+        let dot = if chosen { "●" } else { "○" };
+        let mut text = format!("{pointer} {dot} {:<9}{line}", kind.word());
+        if text.chars().count() + more.len() <= room {
+            text.push_str(more);
+        }
+        let style = if chosen {
+            bold(theme::LAVENDER)
+        } else {
+            fg(theme::DIM)
+        };
+        (text, style)
+    })
+    .into()
 }
 
-#[allow(clippy::too_many_lines)] // One dialog, field by field.
-fn body(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(String, Style)> {
+/// What the chosen kind costs and when to take it, two lines at most.
+fn about(kind: Kind) -> [&'static str; 2] {
+    match kind {
+        Kind::Worker => [
+            "One session, the cheapest: take it when the task fits in one sentence.",
+            "It gets volee's hooks. The repository's files are not changed.",
+        ],
+        Kind::Mission => [
+            "You launch the mission; its coordinator launches one worker per task and reports.",
+            "Each worker spends your quota.",
+        ],
+        Kind::Lead => [
+            "Take a lead to ask rather than launch: \"fix the menu, then the refunds\".",
+            "One lead is enough. You can launch workers yourself with or without it.",
+        ],
+    }
+}
+
+#[allow(clippy::too_many_lines)] // One field per arm, read from top to bottom.
+fn body(
+    form: &Form,
+    setup: &Setup,
+    place: Where,
+    room: usize,
+    explained: bool,
+) -> Vec<(String, Style)> {
     let marked = |field: Field| if form.current() == field { "▸" } else { " " };
     let style = |field: Field| {
         if form.current() == field {
@@ -97,42 +157,78 @@ fn body(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(String, S
         .checked_sub(1)
         .and_then(|at| form.unders().get(at).map(|u| u.1.clone()))
         .unwrap_or_else(|| "nobody".to_owned());
-    let mut lines = vec![
-        (
-            format!("{} {}", marked(Field::Kind), tabs(form.kind)),
-            style(Field::Kind),
-        ),
-        (String::new(), fg(theme::TEXT)),
-    ];
+    let mut lines = choices(form, room);
+    lines.push((String::new(), fg(theme::TEXT)));
     for field in form.fields() {
-        lines.push(match field {
-            Field::Kind => continue,
+        match field {
+            Field::Kind => {}
             Field::Repository => {
                 let label = if form.kind == Kind::Lead {
                     "directory"
                 } else {
                     "repository"
                 };
-                let value = form
-                    .repos
-                    .get(form.repo)
-                    .map_or_else(|| "none".to_owned(), |r| r.name.clone());
-                line(field, label, pick(&value))
+                let value = match form.choice() {
+                    None => pick("choose"),
+                    Some(at) => match form.repos.get(at) {
+                        Some(repo) => format!(
+                            "{}   {}",
+                            pick(&repo.name),
+                            volee_config::with_tilde(&repo.path, &form.home)
+                        ),
+                        None => pick("a path"),
+                    },
+                };
+                lines.push(line(field, label, value));
             }
-            Field::Name => line(field, "name", typed(field, &form.name)),
+            Field::Path => {
+                lines.push(line(field, "path", typed(field, form.typed())));
+                for (index, suggestion) in form.suggestions.iter().enumerate() {
+                    let pointer = if index == form.suggestion { "›" } else { " " };
+                    let what = if suggestion.repository {
+                        "git repository"
+                    } else {
+                        "not a repository"
+                    };
+                    lines.push((
+                        format!("               {pointer} {:<36}  {what}", suggestion.text),
+                        fg(theme::DIM),
+                    ));
+                }
+            }
+            Field::Remember => {
+                let tick = if form.remember { "x" } else { " " };
+                let what = match (form.kind, form.typed_path()) {
+                    (Kind::Worker, Some(path)) => {
+                        let name = volee_config::repo_name(&path, |_| false);
+                        format!("remember this repository as \"{name}\"")
+                    }
+                    (Kind::Worker, None) => "remember this repository".to_owned(),
+                    _ => "remember the repositories added by their path".to_owned(),
+                };
+                lines.push((format!("{} [{tick}] {what}", marked(field)), style(field)));
+            }
+            Field::Name => lines.push(line(field, "name", typed(field, &form.name))),
             Field::Task => {
                 let label = match form.kind {
-                    Kind::Mission => "objective",
+                    Kind::Mission => "goal",
                     Kind::Lead => "first task",
                     Kind::Worker => "task",
                 };
-                line(field, label, typed(field, &form.task))
+                lines.push(line(field, label, typed(field, &form.task)));
             }
-            Field::Under => line(field, "under", pick(&under)),
+            Field::Under => lines.push(line(field, "under", pick(&under))),
             Field::Repositories => {
                 // The ticks around the one the arrows are on.
                 let from = form.tick.saturating_sub(2);
-                let ticks = form
+                let here = |i: usize| {
+                    if i == form.tick && form.current() == field {
+                        "›"
+                    } else {
+                        ""
+                    }
+                };
+                let mut ticks: Vec<String> = form
                     .repos
                     .iter()
                     .zip(&form.ticked)
@@ -140,18 +236,13 @@ fn body(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(String, S
                     .skip(from)
                     .map(|(i, (repo, ticked))| {
                         let tick = if *ticked { "x" } else { " " };
-                        let here = if i == form.tick && form.current() == field {
-                            "›"
-                        } else {
-                            ""
-                        };
-                        format!("{here}[{tick}] {}", repo.name)
+                        format!("{}[{tick}] {}", here(i), repo.name)
                     })
-                    .collect::<Vec<_>>()
-                    .join("  ");
-                line(field, "repositories", ticks)
+                    .collect();
+                ticks.push(format!("{}+ a path", here(form.repos.len())));
+                lines.push(line(field, "repositories", ticks.join("  ")));
             }
-            Field::Model => line(
+            Field::Model => lines.push(line(
                 field,
                 if form.kind == Kind::Mission {
                     "coordinator"
@@ -159,19 +250,35 @@ fn body(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(String, S
                     "model"
                 },
                 pick(MODELS[form.model]),
-            ),
-            Field::Effort => line(field, "effort", pick(EFFORTS[form.effort])),
-            Field::WorkerModel => line(
-                field,
-                "its workers",
-                pick(form.worker_models()[form.worker_model]),
-            ),
-            Field::WorkerEffort => line(
-                field,
-                "their effort",
-                pick(form.worker_efforts()[form.worker_effort]),
-            ),
-        });
+            )),
+            Field::Effort => lines.push(line(field, "effort", pick(EFFORTS[form.effort]))),
+            Field::WorkerModel => {
+                lines.push(line(
+                    field,
+                    "its workers",
+                    pick(form.worker_models()[form.worker_model]),
+                ));
+            }
+            Field::WorkerEffort => {
+                lines.push(line(
+                    field,
+                    "their effort",
+                    pick(form.worker_efforts()[form.worker_effort]),
+                ));
+            }
+        }
+    }
+    if explained {
+        lines.push((String::new(), fg(theme::TEXT)));
+        if form.kind != Kind::Mission && form.choice().is_none() {
+            lines.push((
+                "Nothing is chosen for you: with no repository picked, ↵ launches nothing."
+                    .to_owned(),
+                fg(theme::DIM),
+            ));
+        } else {
+            lines.extend(about(form.kind).map(|l| (l.to_owned(), fg(theme::DIM))));
+        }
     }
     lines.extend(will_run(form, setup, place, room));
     if let Some(why) = &form.refused {
@@ -200,7 +307,7 @@ fn will_run(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(Strin
             }
             let chars: Vec<char> = command.chars().collect();
             let width = room.saturating_sub(2).max(1);
-            lines.extend(chars.chunks(width).take(3).map(|c| {
+            lines.extend(chars.chunks(width).take(2).map(|c| {
                 (
                     format!("  {}", c.iter().collect::<String>()),
                     fg(theme::DIM),

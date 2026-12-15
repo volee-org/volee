@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ setup · nothing has been written
+────────────────────────────────────────────────────────────────────────────────
+  ┏━ what volee would write · space takes or leaves a line ━━━━━━━━━━━━━━━━━━┓
+  ┃  ▸ [x] ~/.config/volee/config.lua                       new file         ┃
+  ┃        + 3 repositories (o shows the file)                               ┃
+  ┃                                                                          ┃
+  ┃    [ ] review every finished work with Claude (haiku, uses your quota)   ┃
+  ┃                                                                          ┃
+  ┃  Hooks: they bring an agent's permissions and questions into volee.      ┃
+  ┃    [x] ~/code/api/.claude/settings.local.json           new file · ign…  ┃
+  ┃        + hooks: 16 events posted to http://127.0.0.1:47835               ┃
+  ┃        + a token, in clear in that file                                  ┃
+  ┃    [x] ~/code/web/.claude/settings.local.json           2 hooks of you…  ┃
+  ┃    [ ] ~/code/docs/.claude/settings.local.json          no session the…  ┃
+  ┃                                                                          ┃
+  ┃  Nothing else is touched. ~/.claude is only read.                        ┃
+  ┃  Sessions already open read their hooks when they next start.            ┃
+  ┃                                                                          ┃
+  ┃                                                                          ┃
+  ┃                                                                          ┃
+  ┃  space take/leave   o whole diff   ↵ write ticked   ← back   esc none    ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   2 of 2 · 3 lines ticked                  ↵ write   esc write nothing

@@ -142,6 +142,7 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str) {
             "  . / + T      show what ended, filter, new agent, theme",
             text,
         ),
+        ("  S            setup: what volee found, repositories", text),
         (
             "  x            close the mission of the agent selected",
             text,

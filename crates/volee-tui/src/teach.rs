@@ -48,19 +48,16 @@ fn outline() -> Vec<String> {
     ]
 }
 
-fn start(command: &str, width: usize) -> Vec<String> {
-    let mut lines = windows::wrap(
-        "Start small: run claude in a repository, as you always do. It shows up here. \
-         A lead and missions can wait. For its questions to come to you, the repository \
-         needs volee's hooks:",
-        width.min(80),
-    );
-    lines.push(format!("  {command} doctor --project <repository>"));
-    lines
+fn start(width: usize) -> Vec<String> {
+    windows::wrap(
+        "Start small: run claude in a repository, as you always do. It shows up here, \
+         and its questions come to you. A lead and missions can wait.",
+        width.min(84),
+    )
 }
 
 /// The box of the Tree while no session is open.
-pub(crate) fn empty_tree(app: &App, buffer: &mut Buffer, body: Rect) {
+pub(crate) fn empty_tree(buffer: &mut Buffer, body: Rect) {
     let mut art: Vec<String> = DRAWING.iter().map(|&line| line.to_owned()).collect();
     let fixed = 9; // blanks, the text, the keys and the frame
     if body.width < DRAWING_WIDTH + 4 || body.height < 13 + fixed {
@@ -70,14 +67,10 @@ pub(crate) fn empty_tree(app: &App, buffer: &mut Buffer, body: Rect) {
     lines.extend(art.into_iter().map(|line| (line, true)));
     lines.push((String::new(), false));
     let width = usize::from(body.width.saturating_sub(8).min(88));
-    lines.extend(
-        start(&app.command, width)
-            .into_iter()
-            .map(|line| (line, false)),
-    );
+    lines.extend(start(width).into_iter().map(|line| (line, false)));
     lines.push((String::new(), false));
     lines.push((
-        "+ start an agent      D demo      ? keys      q quit".to_owned(),
+        "+ start an agent      S setup and repositories      D demo      ? keys".to_owned(),
         false,
     ));
     let height = u16::try_from(lines.len() + 3).unwrap_or(u16::MAX);

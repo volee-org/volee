@@ -17,6 +17,7 @@ fn setup() -> Setup {
             },
         ],
         socket: "/state/volee.sock".into(),
+        here: "/code".into(),
         env: [
             ("PATH", "/usr/bin"),
             ("VOLEE_STATE_DIR", "/state"),

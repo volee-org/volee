@@ -17,25 +17,10 @@ use crate::connect::{connect_or_start, paths};
 pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
     let env = volee_mux::process_env();
     let home = PathBuf::from(env.get("HOME").cloned().unwrap_or_default());
-    let config = volee_config::Config::load(&paths.config_file(), &home).unwrap_or_else(|_| {
-        volee_config::Config::default().with_added(&paths.config_file(), &home)
-    });
+    let config = load(paths, &home);
     let claude = &config.claude.command;
     let claude = volee_mux::find_program(claude, &env)
         .map_or_else(|| claude.clone(), |path| path.display().to_string());
-    let mut repos: Vec<Repo> = config
-        .repos
-        .iter()
-        .map(|(name, repo)| Repo {
-            name: name.clone(),
-            path: repo.path.clone(),
-        })
-        .collect();
-    for repo in lab_repos(&home) {
-        if !repos.iter().any(|r| r.name == repo.name) {
-            repos.push(repo);
-        }
-    }
     Ok(Setup {
         program: std::env::current_exe()
             .context("cannot find this program")?
@@ -44,10 +29,39 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         claude,
         settings: Some(doctor::launch_settings(paths)?),
         briefs: paths.state_dir.join("briefs"),
-        repos,
+        repos: listed(&config, &home),
         socket: paths.socket.clone(),
+        here: std::env::current_dir().unwrap_or_default(),
         env,
     })
+}
+
+/// volee's configuration; a file that does not load leaves the defaults.
+fn load(paths: &Paths, home: &Path) -> volee_config::Config {
+    volee_config::Config::load(&paths.config_file(), home)
+        .unwrap_or_else(|_| volee_config::Config::default().with_added(&paths.config_file(), home))
+}
+
+/// The repositories something can be launched in, as they are now.
+pub(crate) fn repositories(paths: &Paths, home: &Path) -> Vec<Repo> {
+    listed(&load(paths, home), home)
+}
+
+fn listed(config: &volee_config::Config, home: &Path) -> Vec<Repo> {
+    let mut repos: Vec<Repo> = config
+        .repos
+        .iter()
+        .map(|(name, repo)| Repo {
+            name: name.clone(),
+            path: repo.path.clone(),
+        })
+        .collect();
+    for repo in lab_repos(home) {
+        if !repos.iter().any(|r| r.name == repo.name) {
+            repos.push(repo);
+        }
+    }
+    repos
 }
 
 /// The repositories of rex-cockpit's list, read only, as a fallback for the
@@ -121,6 +135,7 @@ fn perform(asked: Asked) -> Result<()> {
         name: asked.name,
         task: asked.task,
         repos,
+        remember: Vec::new(),
         mission: asked.mission,
         // Typed by an agent in its session, that session is who asks.
         parent: setup.env.get("CLAUDE_CODE_SESSION_ID").cloned(),

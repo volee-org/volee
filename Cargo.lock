@@ -2425,10 +2425,12 @@ dependencies = [
  "thiserror",
  "tracing",
  "unicode-width",
+ "volee-config",
  "volee-core",
  "volee-live",
  "volee-mux",
  "volee-proto",
+ "volee-setup",
 ]
 
 [[package]]

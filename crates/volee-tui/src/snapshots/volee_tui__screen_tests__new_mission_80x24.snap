@@ -4,24 +4,24 @@ expression: "screen(&mut app, 80, 24)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
  ┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓…
-─┃  ▸  worker   [mission]   lead                                              ┃─
-┏┃                                                                            ┃┓
+─┃    ○ worker   one task in one repository, on its own branch.               ┃─
+┏┃  ▸ ● mission  one goal over several repositories. A coordinator splits i…  ┃┓
+┃┃    ○ lead     a session you talk to. It starts the others and edits noth…  ┃┃
+┃┃                                                                            ┃┃
 ┃┃    name                                                                    ┃┃
-┃┃    objective                                                               ┃┃
+┃┃    goal                                                                    ┃┃
 ┃┃    under        ‹ nobody ›                                                 ┃┃
-┃┃    repositories [x] api  [ ] web                                           ┃┃
+┃┃    repositories [ ] api  [ ] web  + a path                                 ┃┃
 ┃┃    coordinator  ‹ sonnet ›                                                 ┃┃
 ┃┃    effort       ‹ medium ›                                                 ┃┃
 ┃┃    its workers  ‹ sonnet ›                                                 ┃┃
 ┃┃    their effort ‹ medium ›                                                 ┃┃
 ┃┃                                                                            ┃┃
-┃┃  WILL RUN  no multiplexer here: a Claude background session                ┃┃
-┃┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with…  ┃┃
-┗┃                                                                            ┃┛
-╭┃                                                                            ┃╮
+┗┃  You launch the mission; its coordinator launches one worker per task an…  ┃┛
+╭┃  Each worker spends your quota.                                            ┃╮
 │┃                                                                            ┃│
-│┃                                                                            ┃│
-│┃                                                                            ┃│
+│┃  WILL RUN  no multiplexer here: a Claude background session                ┃│
+│┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with…  ┃│
 │┃                                                                            ┃│
 │┃  tab next field   ←→ change   ↵ launch   esc cancel                        ┃│
 ╰┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╯

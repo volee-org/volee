@@ -101,6 +101,7 @@ impl World {
             cwd: cwd.to_owned(),
             config_file: self.home.join(".config/volee/config.lua"),
             command: "volee2".to_owned(),
+            typed: Vec::new(),
         };
         let programs = Programs {
             claude,

@@ -6,6 +6,7 @@ expression: "screen(&mut app, width, height)"
  ✓ nothing waits for you · no session open
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 
+
    ┏━ no agent yet · how volee arranges them ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
    ┃                                                                                            ┃
    ┃                                  you                                                       ┃
@@ -22,13 +23,12 @@ expression: "screen(&mut app, width, height)"
    ┃        │ in api     │     │ in web     │                                                   ┃
    ┃        ╰────────────╯     ╰────────────╯                                                   ┃
    ┃                                                                                            ┃
-   ┃  Start small: run claude in a repository, as you always do. It shows up here. A            ┃
-   ┃  lead and missions can wait. For its questions to come to you, the repository              ┃
-   ┃  needs volee's hooks:                                                                      ┃
-   ┃    volee doctor --project <repository>                                                     ┃
+   ┃  Start small: run claude in a repository, as you always do. It shows up here, and its      ┃
+   ┃  questions come to you. A lead and missions can wait.                                      ┃
    ┃                                                                                            ┃
-   ┃  + start an agent      D demo      ? keys      q quit                                      ┃
+   ┃  + start an agent      S setup and repositories      D demo      ? keys                    ┃
    ┃                                                                                            ┃
    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
-  TREE   no agent                                                          + new   ? help   q quit
+
+  TREE   no agent                                                + new   S setup   ? help   q quit

@@ -68,12 +68,23 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
     let body = Rect::new(area.x, area.y + 3, area.width, area.height - 4);
     let asked = !app.snapshot.decisions.is_empty();
     let kept = !app.closed_missions().is_empty();
-    if app.snapshot.agents.is_empty() && !asked && !kept && app.connection != Connection::Connecting
+    if let Some(wizard) = &app.setup {
+        let home = app.host.as_ref().map(|h| h.home()).unwrap_or_default();
+        let context = crate::setup::view::Context {
+            home: &home,
+            command: &app.command,
+            hook_events: app.host.as_ref().map_or(0, |h| h.hook_events()),
+        };
+        crate::setup::view::draw(wizard, &context, buffer, body);
+    } else if app.snapshot.agents.is_empty()
+        && !asked
+        && !kept
+        && app.connection != Connection::Connecting
     {
         // Nothing under a window: two frames one inside the other are noise.
         if app.snapshot.error.is_none() && app.snapshot.updated_at.is_some() {
             if app.overlay.is_none() {
-                crate::teach::empty_tree(app, buffer, body);
+                crate::teach::empty_tree(buffer, body);
             }
         } else {
             windows::first_run(app, buffer, body);
@@ -91,7 +102,9 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
         main(app, buffer, body);
     }
     status(app, buffer, Rect::new(area.x, status_y, area.width, 1));
-    act::draw::overlay(app, buffer, area);
+    if app.setup.is_none() {
+        act::draw::overlay(app, buffer, area);
+    }
     if app.overlay.is_some() {
         windows::overlay(app, buffer, area);
     }
@@ -270,6 +283,7 @@ fn top(app: &App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
+#[allow(clippy::too_many_lines)] // One line, read from left to right.
 fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
     if !banner(app, buffer, area) {
         counts(app, buffer, area);
@@ -296,6 +310,17 @@ fn banner(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
         }
         Connection::Connecting => return true,
         Connection::Online => {}
+    }
+    if app.setup.as_ref().is_some_and(|s| s.nothing_written()) {
+        put(
+            buffer,
+            area.x + 1,
+            area.y,
+            area.width - 1,
+            "setup · nothing has been written",
+            fg(theme::DIM),
+        );
+        return true;
     }
     if app.demo.is_some() {
         put(
@@ -947,7 +972,39 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
     }
 }
 
+/// The status line while the setup is open.
+fn setup_status(wizard: &crate::setup::Wizard, buffer: &mut Buffer, area: Rect) {
+    let x = put(
+        buffer,
+        area.x + 1,
+        area.y,
+        12,
+        " SETUP ",
+        badge(theme::YELLOW),
+    ) + 2;
+    let (subject, keys) = crate::setup::view::status(wizard);
+    let x = put(buffer, x, area.y, area.width / 2, &subject, fg(theme::TEXT)) + 2;
+    let width = u16::try_from(keys.width()).unwrap_or(0);
+    let at = area.right().saturating_sub(width + 2).max(x);
+    put(
+        buffer,
+        at,
+        area.y,
+        area.right().saturating_sub(at),
+        keys,
+        fg(theme::DIM),
+    );
+}
+
+#[allow(clippy::too_many_lines)] // One line, its keys chosen from top to bottom.
 fn status(app: &App, buffer: &mut Buffer, area: Rect) {
+    if let Some(wizard) = &app.setup
+        && app.overlay.is_none()
+        && !matches!(app.connection, Connection::Offline(_))
+    {
+        setup_status(wizard, buffer, area);
+        return;
+    }
     let acting = act::draw::status(app).filter(|_| app.overlay.is_none());
     // A new user's line carries four keys at most.
     let newcomer = app.newcomer()
@@ -1015,6 +1072,8 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
             DecisionKind::Question => &["o answer", "↵ view", "? help", "q quit"],
         };
         keys.extend(line.iter().map(|&key| key.to_owned()));
+    } else if app.snapshot.agents.is_empty() && app.view == View::Tree {
+        keys.extend(["+ new", "S setup", "? help", "q quit"].map(str::to_owned));
     } else if newcomer {
         keys.extend(["↵ view", "+ new", "? help", "q quit"].map(str::to_owned));
     } else {

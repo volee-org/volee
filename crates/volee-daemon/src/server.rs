@@ -305,7 +305,7 @@ fn open_reviews(
         Duration::from_secs(settings.timeout),
     ));
     match crate::review::Reviews::open(settings, Arc::clone(rules), database, reviewer) {
-        Ok(reviews) => Some(Arc::new(reviews)),
+        Ok(reviews) => Some(Arc::new(reviews.following(shared.settings.clone()))),
         Err(error) => {
             tracing::warn!(%error, "the AI pre-review is unavailable");
             None

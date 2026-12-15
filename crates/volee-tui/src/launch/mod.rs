@@ -7,6 +7,7 @@
 //! test can read it. [`launch()`] performs it.
 
 mod form;
+pub(crate) mod paths;
 mod run;
 mod setup;
 mod view;
@@ -85,6 +86,8 @@ pub struct Request {
     pub task: String,
     /// Where it works: one repository, several for a mission.
     pub repos: Vec<Repo>,
+    /// Repositories typed by their path, to list for next time.
+    pub remember: Vec<PathBuf>,
     /// The mission a worker is part of.
     pub mission: Option<String>,
     /// The session that asks.
@@ -115,6 +118,8 @@ pub struct Setup {
     pub repos: Vec<Repo>,
     /// The daemon's socket, for the records.
     pub socket: PathBuf,
+    /// Where volee was started.
+    pub here: PathBuf,
     /// The client's own variables.
     pub env: Vars,
 }

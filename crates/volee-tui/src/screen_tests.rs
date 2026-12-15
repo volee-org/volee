@@ -285,6 +285,12 @@ fn launching() -> crate::launch::Setup {
 fn plus_opens_the_dialog_and_enter_asks_for_the_launch() {
     let mut app = app();
     app.launching = launching();
+    // The repository the selected card is in, so that it is preselected.
+    app.launching
+        .repos
+        .push(crate::launch::Repo::at(std::path::Path::new(
+            "/work/shop-api",
+        )));
     screen(&mut app, 100, 30);
     press(&mut app, &[KeyCode::Char('+')]);
     insta::assert_snapshot!("new_worker_100x30", screen(&mut app, 100, 30));
@@ -314,10 +320,8 @@ fn a_mission_on_a_small_screen() {
     app.launching = launching();
     app.inside = None;
     screen(&mut app, 80, 24);
-    press(
-        &mut app,
-        &[KeyCode::Char('+'), KeyCode::Up, KeyCode::Up, KeyCode::Right],
-    );
+    // No repository preselected: the dialog opens on it, one up is the kind.
+    press(&mut app, &[KeyCode::Char('+'), KeyCode::Up, KeyCode::Right]);
     insta::assert_snapshot!("new_mission_80x24", screen(&mut app, 80, 24));
 }
 

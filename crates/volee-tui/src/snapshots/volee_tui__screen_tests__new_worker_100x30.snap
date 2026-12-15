@@ -5,30 +5,30 @@ expression: "screen(&mut app, 100, 30)"
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
  ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ ┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
-│   ┃    [worker]   mission    lead                                                            ┃%  ┃
-│   ┃                                                                                          ┃%  ┃
-│ ▾ ┃    repository   ‹ api ›                                                                  ┃%  ┃
-│   ┃  ▸ name         ▏                                                                        ┃%  ┃
+╭─ R┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━┓
+│ ▾ ┃    ● worker   one task in one repository, on its own branch. Say it in one sentence.     ┃   ┃
+│   ┃    ○ mission  one goal over several repositories. A coordinator splits it.               ┃%  ┃
+│   ┃    ○ lead     a session you talk to. It starts the others and edits nothing.             ┃%  ┃
+│ ▾ ┃                                                                                          ┃%  ┃
+│   ┃    repository   ‹ shop-api ›   /work/shop-api                                            ┃%  ┃
+│   ┃  ▸ name         ▏                                                                        ┃   ┃
 │   ┃    task                                                                                  ┃   ┃
-│   ┃    under        ‹ nobody ›                                                               ┃   ┃
-│ ▾ ┃    model        ‹ sonnet ›                                                               ┃%  ┃
-│   ┃    effort       ‹ medium ›                                                               ┃%  ┃
+│ ▾ ┃    under        ‹ nobody ›                                                               ┃%  ┃
+│   ┃    model        ‹ sonnet ›                                                               ┃%  ┃
+│   ┃    effort       ‹ medium ›                                                               ┃   ┃
+│ ▾ ┃                                                                                          ┃   ┃
+│   ┃  One session, the cheapest: take it when the task fits in one sentence.                  ┃   ┃
+│   ┃  It gets volee's hooks. The repository's files are not changed.                          ┃   ┃
 │   ┃                                                                                          ┃   ┃
-│ ▾ ┃  WILL RUN  in a new Rex tab                                                              ┃   ┃
-│   ┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-` n…  ┃   ┃
-│   ┃                                                                                          ┃   ┃
-│   ┃                                                                                          ┃   ┃
-│   ┃                                                                                          ┃   ┃
-╰─ ?┃                                                                                          ┃ ━━┛
+│   ┃  WILL RUN  in a new Rex tab                                                              ┃   ┃
+╰─ ?┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-` n…  ┃ ━━┛
 ╭─ ▸┃                                                                                          ┃n ─╮
 │ Ba┃                                                                                          ┃   │
 │   ┃                                                                                          ┃   │
 │ y ┃                                                                                          ┃   │
+│   ┃                                                                                          ┃   │
 │   ┃  tab next field   ←→ change   ↵ launch   esc cancel                                      ┃   │
-│   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
-│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ sh┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   NEW   api-orders                                                                       esc close

@@ -44,10 +44,12 @@ pub struct Input {
     pub config_file: PathBuf,
     /// How the person calls volee.
     pub command: String,
+    /// Repositories the person typed the path of.
+    pub typed: Vec<PathBuf>,
 }
 
 /// Everything found.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Detection {
     /// Claude Code.
     pub claude: Claude,
@@ -70,7 +72,7 @@ pub struct Detection {
 }
 
 /// Claude Code, as found.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Claude {
     /// The program asked for, `claude` unless configured otherwise.
     pub program: String,
@@ -87,7 +89,7 @@ pub struct Claude {
 }
 
 /// volee's own files.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Configuration {
     /// `config.lua`.
     pub file: String,
@@ -100,7 +102,7 @@ pub struct Configuration {
 }
 
 /// The sessions Claude Code lists.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Sessions {
     /// The command they come from.
     pub how: String,
@@ -111,7 +113,7 @@ pub struct Sessions {
 }
 
 /// One open session.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Session {
     /// Its name, when it has one.
     pub name: Option<String>,

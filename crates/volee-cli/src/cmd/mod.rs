@@ -18,6 +18,7 @@ pub(crate) mod mission;
 pub(crate) mod msg;
 pub(crate) mod repos;
 pub(crate) mod setup;
+pub(crate) mod setup_host;
 pub(crate) mod summary;
 pub(crate) mod theme;
 pub(crate) mod tidy;

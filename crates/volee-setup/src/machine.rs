@@ -24,7 +24,7 @@ const MULTIPLEXERS: &[(&str, &str, &str)] = &[
 ];
 
 /// One multiplexer.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Multiplexer {
     /// Its name.
     pub name: &'static str,
@@ -37,7 +37,7 @@ pub struct Multiplexer {
 }
 
 /// One program.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Tool {
     /// Its name.
     pub name: String,

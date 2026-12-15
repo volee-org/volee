@@ -7,6 +7,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -32,7 +33,8 @@ use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe
 
 use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Overlay, Report};
-use crate::launch::{self, Setup};
+use crate::launch::{self, Repo, Setup};
+use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
 use crate::theme::{self, Look};
 use crate::{act, draw, end, live, see};
 
@@ -56,6 +58,8 @@ pub struct Options {
     pub settings: PathBuf,
     /// The `theme` of `config.lua`.
     pub theme: Option<String>,
+    /// What the setup reads and writes; `None` in the demo, which has none.
+    pub host: Option<Arc<dyn SetupHost>>,
 }
 
 /// Why the interface stopped on its own.
@@ -81,6 +85,10 @@ enum Message {
     There(String, live::Sight),
     /// Whether this session can be ended, and how.
     CanEnd(String, Result<end::Target, String>),
+    /// What the setup asked for.
+    Setup(Box<SetupReply>),
+    /// The repositories after a change of the list.
+    Repositories(Vec<Repo>),
 }
 
 /// A program that takes this terminal: the interface steps aside for it.
@@ -119,6 +127,7 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         launching: Setup::default(),
         settings,
         theme,
+        host: None,
     };
     interface(&nothing, true)
 }
@@ -176,6 +185,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     });
     if !alone {
         call(&Call::Journal, &options.socket, &sender);
+        app.host.clone_from(&options.host);
+        // Once, at the first run without a `config.lua`.
+        if let Some(host) = &options.host
+            && host.first_run()
+            && let Some(Effect::Setup(ask)) = app.open_setup()
+        {
+            host.mark_seen();
+            set_up(host, ask, &sender);
+        }
         fetch_settings(&options.socket, &sender);
     }
 
@@ -246,6 +264,11 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     }
                     None
                 }
+                Message::Setup(reply) => app.setup_said(*reply),
+                Message::Repositories(repos) => {
+                    app.launching.repos = repos;
+                    None
+                }
                 Message::There(session, sight) => {
                     app.seen(&session, sight);
                     None
@@ -304,7 +327,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         view.send(input);
                     }
                 }
-                Some(Effect::Launch(request)) => start(&app, *request, &home, &sender),
+                Some(Effect::Launch(request)) => {
+                    start(&app, *request, &home, &sender);
+                }
+                Some(Effect::Setup(ask)) => {
+                    if let Some(host) = &options.host {
+                        set_up(host, ask, &sender);
+                    }
+                }
                 Some(Effect::CheckEnd(session)) => {
                     check_end(&app, session, &options.socket, &home, &sender);
                 }
@@ -765,16 +795,77 @@ fn finish(app: &App, session: &str, target: end::Target, sender: &Sender<Message
 fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Message>) {
     let (setup, place) = (app.launching.clone(), app.launches_in());
     let (home, sender) = (home.to_owned(), sender.clone());
+    let host = app.host.clone();
     thread::spawn(move || {
         let adapters = volee_mux::detect(&home, &setup.env);
-        let report = match launch::plan(&request, &setup, &launch::new_session_id(), place) {
+        // Listed before the launch, so that the daemon knows the repository
+        // of the new session.
+        let mut said = Vec::new();
+        if let Some(host) = host {
+            for path in &request.remember {
+                said.push(host.add_repository(path).unwrap_or_else(|why| why));
+            }
+            if !request.remember.is_empty() {
+                let _ = sender.send(Message::Repositories(host.repositories()));
+            }
+        }
+        let mut report = match launch::plan(&request, &setup, &launch::new_session_id(), place) {
             Ok(plan) => launch::launch(&plan, &setup, &adapters).report,
             Err(why) => Report {
                 title: format!("new {}", request.kind.word()),
                 lines: vec![why],
             },
         };
+        report.lines.extend(
+            said.iter()
+                .filter_map(|line| line.lines().next().map(str::to_owned)),
+        );
         let _ = sender.send(Message::Saw(report));
+    });
+}
+
+/// What the setup asked for, off the loop: it runs programs and writes.
+fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
+    let (host, sender) = (Arc::clone(host), sender.clone());
+    thread::spawn(move || {
+        let changes = !matches!(ask, Ask::Detect(_));
+        let reply = match ask {
+            Ask::Detect(typed) => SetupReply::Found(Box::new(host.detect(&typed))),
+            Ask::Write(tasks) => SetupReply::Wrote(
+                tasks
+                    .into_iter()
+                    .map(|task| {
+                        let outcome = match &task {
+                            Task::Config {
+                                repositories,
+                                auto_review,
+                            } => host.write_config(repositories, *auto_review).map(drop),
+                            Task::Hooks { path, .. } => host.write_hooks(path),
+                        };
+                        (task, outcome)
+                    })
+                    .collect(),
+            ),
+            Ask::Add(path) => SetupReply::Changed(
+                host.add_repository(&path)
+                    .map(|said| said.lines().next().unwrap_or_default().to_owned()),
+            ),
+            Ask::Forget(name) => SetupReply::Changed(
+                host.forget_repository(&name)
+                    .map(|said| said.lines().next().unwrap_or_default().to_owned()),
+            ),
+            Ask::Hooks(path, on) => SetupReply::Changed(if on {
+                host.write_hooks(&path)
+                    .map(|()| "Hooks written. Sessions read them when they start.".to_owned())
+            } else {
+                host.remove_hooks(&path)
+                    .map(|()| "Hooks removed.".to_owned())
+            }),
+        };
+        if changes {
+            let _ = sender.send(Message::Repositories(host.repositories()));
+        }
+        let _ = sender.send(Message::Setup(Box::new(reply)));
     });
 }
 

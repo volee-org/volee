@@ -44,10 +44,14 @@ fn open() -> Result<()> {
     let command = super::name();
     volee_tui::run(&volee_tui::Options {
         socket: paths.socket.clone(),
-        command,
         launching: super::launch::setup(&paths)?,
         settings: super::theme::file(&paths),
         theme: super::theme::configured(&paths),
+        host: Some(std::sync::Arc::new(super::setup_host::Host::new(
+            paths,
+            command.clone(),
+        ))),
+        command,
     })?;
     Ok(())
 }

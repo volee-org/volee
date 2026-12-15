@@ -18,7 +18,7 @@ use crate::{Input, Listed, Session};
 const HOOKS_FILE: &str = ".claude/settings.local.json";
 
 /// One repository.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Repository {
     /// Its listed name, else the one it would be listed under.
     pub name: String,
@@ -115,6 +115,8 @@ impl Candidates {
     }
 }
 
+// One source of candidates after another, then what each one is.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn find(
     input: &Input,
     home: &Path,
@@ -164,6 +166,12 @@ pub(crate) fn find(
     {
         candidates.see(&tree.main, format!("{} was started in it", input.command));
         seeds.insert(tree.main);
+    }
+
+    for typed in &input.typed {
+        if let Some(tree) = tree_of(&git, typed, problems) {
+            candidates.see(&tree.main, "you typed its path".to_owned());
+        }
     }
 
     for seed in &seeds {

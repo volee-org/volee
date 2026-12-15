@@ -1,7 +1,11 @@
-//! The dialog of `+`: its fields and what the keys do to them. No IO.
+//! The dialog of `+`: its fields and what the keys do to them. The only IO
+//! is listing the directories that complete a typed path.
+
+use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::KeyCode;
 
+use super::paths::{self, Suggestion};
 use super::{EFFORTS, ITS_CHOICE, Kind, LEAD_EFFORTS, LEAD_MODELS, MODELS, Repo, Request};
 
 /// Who a new agent can be put under.
@@ -18,6 +22,10 @@ pub struct Parents {
 pub(crate) enum Field {
     Kind,
     Repository,
+    /// The typed path, when the repository is "a path".
+    Path,
+    /// Whether the typed repository is listed for next time.
+    Remember,
     Name,
     Task,
     Under,
@@ -37,6 +45,8 @@ pub enum FormKey {
     Cancel,
     /// Launch what it says.
     Launch,
+    /// Add the typed path to the repositories of the mission.
+    AddPath,
 }
 
 /// The state of the dialog.
@@ -45,12 +55,24 @@ pub struct Form {
     pub(crate) kind: Kind,
     pub(crate) field: usize,
     pub(crate) repos: Vec<Repo>,
-    /// The repository of a worker or a lead.
-    pub(crate) repo: usize,
+    /// The repository of a worker or a lead: a place in `repos`, its length
+    /// for "a path", `None` while nothing is chosen.
+    pub(crate) repo: Option<usize>,
     /// The ticked repositories of a mission.
     pub(crate) ticked: Vec<bool>,
-    /// The tick the arrows are on.
+    /// The tick the arrows are on; the length of `repos` is "+ a path".
     pub(crate) tick: usize,
+    /// The typed repository of a worker or a mission.
+    pub(crate) path: String,
+    /// The typed directory of a lead, at first where volee runs.
+    pub(crate) directory: String,
+    pub(crate) suggestions: Vec<Suggestion>,
+    pub(crate) suggestion: usize,
+    /// Whether a typed repository is listed in `repos.json` when launched.
+    pub(crate) remember: bool,
+    /// Repositories of a mission added by their path in this dialog.
+    pub(crate) added: Vec<PathBuf>,
+    pub(crate) home: PathBuf,
     pub(crate) name: String,
     pub(crate) task: String,
     pub(crate) parents: Parents,
@@ -74,25 +96,72 @@ fn turn(at: usize, by: isize, len: usize) -> usize {
 }
 
 impl Form {
-    /// An empty dialog. `repo` is the repository to start on.
-    pub fn new(repos: Vec<Repo>, parents: Parents, repo: Option<&str>) -> Self {
-        let at = repo
-            .and_then(|name| repos.iter().position(|r| r.name == name))
-            .unwrap_or(0);
+    /// An empty dialog. `repo` is the repository the selected agent is in:
+    /// nothing else is preselected. `here` is where volee runs.
+    pub fn new(
+        repos: Vec<Repo>,
+        parents: Parents,
+        repo: Option<&str>,
+        home: &Path,
+        here: &Path,
+    ) -> Self {
+        let at = repo.and_then(|name| repos.iter().position(|r| r.name == name));
+        // With no repository listed, a path is the only choice.
+        let chosen = at.or_else(|| repos.is_empty().then_some(0));
         Self {
-            ticked: repos.iter().enumerate().map(|(i, _)| i == at).collect(),
-            repo: at,
-            tick: at,
+            ticked: (0..repos.len()).map(|i| at == Some(i)).collect(),
+            repo: chosen,
+            tick: at.unwrap_or(0),
             repos,
             parents,
-            field: 2,
+            // On the name; on what is missing when the repository is.
+            field: match at {
+                Some(_) => 2,
+                None if chosen.is_some() => 2,
+                None => 1,
+            },
+            directory: volee_config::with_tilde(here, home),
+            remember: true,
+            home: home.to_owned(),
             ..Self::default()
+        }
+    }
+
+    /// The repository a worker or a lead is on; a lead starts on a path.
+    pub(crate) fn choice(&self) -> Option<usize> {
+        self.repo
+            .or_else(|| (self.kind == Kind::Lead).then_some(self.repos.len()))
+    }
+
+    /// Whether a path is being asked for.
+    pub(crate) fn by_path(&self) -> bool {
+        match self.kind {
+            Kind::Mission => self.tick == self.repos.len(),
+            Kind::Worker | Kind::Lead => self.choice() == Some(self.repos.len()),
+        }
+    }
+
+    /// The typed path of the chosen kind.
+    pub(crate) fn typed(&self) -> &str {
+        if self.kind == Kind::Lead {
+            &self.directory
+        } else {
+            &self.path
+        }
+    }
+
+    fn typed_mut(&mut self) -> &mut String {
+        if self.kind == Kind::Lead {
+            &mut self.directory
+        } else {
+            &mut self.path
         }
     }
 
     /// The fields of the chosen kind, in order.
     pub(crate) fn fields(&self) -> Vec<Field> {
-        match self.kind {
+        let by_path = self.by_path();
+        let mut fields = match self.kind {
             Kind::Worker => vec![
                 Field::Kind,
                 Field::Repository,
@@ -123,7 +192,27 @@ impl Form {
                 Field::WorkerModel,
                 Field::WorkerEffort,
             ],
+        };
+        if by_path
+            && let Some(at) = fields
+                .iter()
+                .position(|f| matches!(f, Field::Repository | Field::Repositories))
+        {
+            fields.insert(at + 1, Field::Path);
         }
+        // A repository already listed has nothing to remember.
+        let listed = self
+            .typed_path()
+            .is_some_and(|path| self.repos.iter().any(|repo| repo.path == path));
+        let remembers = match self.kind {
+            Kind::Worker => by_path && !listed,
+            Kind::Mission => !self.added.is_empty(),
+            Kind::Lead => false,
+        };
+        if remembers {
+            fields.push(Field::Remember);
+        }
+        fields
     }
 
     pub(crate) fn current(&self) -> Field {
@@ -147,6 +236,37 @@ impl Form {
         } else {
             &EFFORTS
         }
+    }
+
+    /// Lists the directories that complete the path as it now is.
+    fn list(&mut self) {
+        self.suggestions = if self.current() == Field::Path {
+            paths::suggest(self.typed(), &self.home)
+        } else {
+            Vec::new()
+        };
+        self.suggestion = 0;
+    }
+
+    /// The repository at `path` joins the list of a mission, ticked.
+    pub(crate) fn add_repository(&mut self, repo: Repo) {
+        let at = if let Some(at) = self.repos.iter().position(|r| r.path == repo.path) {
+            at
+        } else {
+            self.added.push(repo.path.clone());
+            self.repos.push(repo);
+            self.ticked.push(false);
+            self.repos.len() - 1
+        };
+        self.ticked[at] = true;
+        self.path.clear();
+        self.tick = at;
+        self.field = self
+            .fields()
+            .iter()
+            .position(|f| *f == Field::Repositories)
+            .unwrap_or(0);
+        self.list();
     }
 
     /// Who a new agent can be under: missions for a worker, then leads.
@@ -181,8 +301,15 @@ impl Form {
                 self.worker_model = 0;
                 self.worker_effort = 0;
             }
-            Field::Repository => self.repo = turn(self.repo, by, self.repos.len()),
-            Field::Repositories => self.tick = turn(self.tick, by, self.repos.len()),
+            Field::Repository => {
+                let count = self.repos.len() + 1;
+                self.repo = Some(match self.choice() {
+                    Some(at) => turn(at, by, count),
+                    None if by > 0 => 0,
+                    None => count - 1,
+                });
+            }
+            Field::Repositories => self.tick = turn(self.tick, by, self.repos.len() + 1),
             Field::Under => self.under = turn(self.under, by, self.unders().len() + 1),
             Field::Model => self.model = turn(self.model, by, MODELS.len()),
             Field::Effort => self.effort = turn(self.effort, by, EFFORTS.len()),
@@ -192,7 +319,7 @@ impl Form {
             Field::WorkerEffort => {
                 self.worker_effort = turn(self.worker_effort, by, self.worker_efforts().len());
             }
-            Field::Name | Field::Task => {}
+            Field::Name | Field::Task | Field::Path | Field::Remember => {}
         }
     }
 
@@ -200,35 +327,86 @@ impl Form {
     pub fn key(&mut self, key: KeyCode) -> FormKey {
         self.refused = None;
         let fields = self.fields().len();
+        let on = self.current();
+        let go = |form: &mut Self, by: isize| {
+            form.field = turn(form.field, by, fields);
+            form.list();
+        };
         match key {
             KeyCode::Esc => return FormKey::Cancel,
+            KeyCode::Enter if on == Field::Path && self.kind == Kind::Mission => {
+                return FormKey::AddPath;
+            }
             KeyCode::Enter => return FormKey::Launch,
-            KeyCode::Tab | KeyCode::Down => self.field = turn(self.field, 1, fields),
-            KeyCode::BackTab | KeyCode::Up => self.field = turn(self.field, -1, fields),
+            KeyCode::Tab if on == Field::Path => {
+                match paths::complete(self.typed(), &self.suggestions, self.suggestion, &self.home)
+                {
+                    Some(completed) => {
+                        *self.typed_mut() = completed;
+                        self.list();
+                    }
+                    None if self.kind == Kind::Mission && !self.path.is_empty() => {
+                        return FormKey::AddPath;
+                    }
+                    None => go(self, 1),
+                }
+            }
+            KeyCode::Up if on == Field::Path && self.suggestion > 0 => self.suggestion -= 1,
+            KeyCode::Down if on == Field::Path && self.suggestion + 1 < self.suggestions.len() => {
+                self.suggestion += 1;
+            }
+            KeyCode::Tab | KeyCode::Down => go(self, 1),
+            KeyCode::BackTab | KeyCode::Up => go(self, -1),
             KeyCode::Left => self.change(-1),
             KeyCode::Right => self.change(1),
-            KeyCode::Char(' ') if self.current() == Field::Repositories => {
-                if let Some(ticked) = self.ticked.get_mut(self.tick) {
+            KeyCode::Char(' ') if on == Field::Repositories => {
+                if self.tick == self.repos.len() {
+                    // "+ a path" is not a box: it opens the path below.
+                    go(self, 1);
+                } else if let Some(ticked) = self.ticked.get_mut(self.tick) {
                     *ticked = !*ticked;
                 }
             }
-            KeyCode::Char(c) => match self.current() {
+            KeyCode::Char(' ') if on == Field::Remember => self.remember = !self.remember,
+            KeyCode::Char(c) => match on {
                 Field::Name => self.name.push(if c == ' ' { '-' } else { c }),
                 Field::Task => self.task.push(c),
+                Field::Path => {
+                    self.typed_mut().push(c);
+                    self.list();
+                }
                 _ => {}
             },
-            KeyCode::Backspace => match self.current() {
+            KeyCode::Backspace => match on {
                 Field::Name => {
                     self.name.pop();
                 }
                 Field::Task => {
                     self.task.pop();
                 }
+                Field::Path => {
+                    self.typed_mut().pop();
+                    self.list();
+                }
                 _ => {}
             },
             _ => {}
         }
         FormKey::Filling
+    }
+
+    /// The repository of the typed path, as written: the program that
+    /// launches finds its main checkout.
+    pub(crate) fn typed_path(&self) -> Option<PathBuf> {
+        let typed = self.typed().trim();
+        (!typed.is_empty()).then(|| {
+            // The `/` a completion ends with is not part of the name.
+            let typed = typed
+                .strip_suffix('/')
+                .filter(|t| !t.is_empty())
+                .unwrap_or(typed);
+            paths::expand(typed, &self.home)
+        })
     }
 
     /// What the dialog asks for.
@@ -242,15 +420,36 @@ impl Form {
                 .get(at)
                 .map(|(mission, _, id)| (mission.clone(), id.clone()))
         });
+        let mut remember = Vec::new();
         let repos = if self.kind == Kind::Mission {
-            self.repos
+            let ticked: Vec<Repo> = self
+                .repos
                 .iter()
                 .zip(&self.ticked)
                 .filter(|(_, ticked)| **ticked)
                 .map(|(repo, _)| repo.clone())
-                .collect()
+                .collect();
+            if self.remember {
+                remember = self
+                    .added
+                    .iter()
+                    .filter(|path| ticked.iter().any(|r| r.path == **path))
+                    .cloned()
+                    .collect();
+            }
+            ticked
+        } else if self.by_path() {
+            let path = self.typed_path();
+            if self.remember && self.fields().contains(&Field::Remember) {
+                remember.extend(path.clone());
+            }
+            path.map(|path| Repo::at(&path)).into_iter().collect()
         } else {
-            self.repos.get(self.repo).cloned().into_iter().collect()
+            self.choice()
+                .and_then(|at| self.repos.get(at))
+                .cloned()
+                .into_iter()
+                .collect()
         };
         let coordinates = self.kind != Kind::Worker;
         Request {
@@ -258,6 +457,7 @@ impl Form {
             name: self.name.clone(),
             task: self.task.clone(),
             repos,
+            remember,
             mission: under.as_ref().and_then(|(mission, _)| mission.clone()),
             parent: under.map(|(_, id)| id),
             model: chosen(&MODELS, self.model),
@@ -283,13 +483,19 @@ mod tests {
 
     fn form() -> Form {
         let repos = ["/code/api", "/code/web"]
-            .map(|path| Repo::at(std::path::Path::new(path)))
+            .map(|path| Repo::at(Path::new(path)))
             .to_vec();
         let parents = Parents {
             missions: vec![("refunds".into(), "s-mission".into())],
             leads: vec![("boss".into(), "s-lead".into())],
         };
-        Form::new(repos, parents, Some("web"))
+        Form::new(
+            repos,
+            parents,
+            Some("web"),
+            Path::new("/home/me"),
+            Path::new("/home/me/code"),
+        )
     }
 
     fn keys(form: &mut Form, keys: &[KeyCode]) {

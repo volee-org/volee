@@ -15,20 +15,20 @@ expression: "screen(&mut app, 100, 30)"
 │              ┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃    ✓ 3 min   ┃
 │ ▾ ON THEIR OW┃    tab esc      next zone, rail    ← →  fold its section           ┃hed      38%  ┃
 │   ○ try-ratat┃    . / + T      show what ended, filter, new agent, theme          ┃ng       22%  ┃
-│              ┃    x            close the mission of the agent selected            ┃              ┃
-│ ▾ BACKGROUND ┃    X            end the agent selected (asks first)                ┃              ┃
-│   ● nightly-d┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
+│              ┃    S            setup: what volee found, repositories              ┃              ┃
+│ ▾ BACKGROUND ┃    x            close the mission of the agent selected            ┃              ┃
+│   ● nightly-d┃    X            end the agent selected (asks first)                ┃              ┃
+│              ┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
 │              ┃  A PERMISSION OR A QUESTION                                        ┃              ┃
 │              ┃    o            read the whole of it, answer it                    ┃              ┃
-│              ┃    y a n        allow once, always, deny                           ┃              ┃
-╰─ ? keys ─────┃    r t          deny with a reason, leave it to the terminal       ┃en · . show ━━┛
-╭─ ▸ worker · a┃  FINISHED WORK                                                     ┃───── 12 min ─╮
-│ Bash  pytest ┃    o d r        read it, open the diff, ask for a review           ┃              │
-│       Run the┃    f m R        ask for a fix, merge, set the risk                 ┃              │
-│ y allow once ┃    e E          editor: the file, the worktree                     ┃              │
+╰─ ? keys ─────┃    y a n        allow once, always, deny                           ┃en · . show ━━┛
+╭─ ▸ worker · a┃    r t          deny with a reason, leave it to the terminal       ┃───── 12 min ─╮
+│ Bash  pytest ┃  FINISHED WORK                                                     ┃              │
+│       Run the┃    o d r        read it, open the diff, ask for a review           ┃              │
+│ y allow once ┃    f m R        ask for a fix, merge, set the risk                 ┃              │
+│              ┃    e E          editor: the file, the worktree                     ┃              │
 │              ┃  No key decides in the first half second.         esc closes       ┃              │
-│              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              │
-│ shop-api · feat/orders · worker of checkout-v2                                                   │
+│ shop-api · fe┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              │
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   api-orders                                                                      esc close

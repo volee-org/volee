@@ -2,7 +2,8 @@
 //! what has to happen outside is returned as an [`Effect`].
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -14,6 +15,7 @@ use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, S
 use crate::act::{Act, Call, Open};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
 use crate::motion::Motion;
+use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Wizard};
 
 /// One of the five views.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -242,6 +244,8 @@ pub enum Effect {
     KeepLook(crate::theme::settings::Settings),
     /// Open an editor or the diff tool.
     Open(Open),
+    /// Read or write for the setup.
+    Setup(Ask),
 }
 
 /// Where a click selects an agent, filled by the last drawing.
@@ -295,6 +299,10 @@ pub struct App {
     pub now: i64,
     /// What launching needs.
     pub launching: Setup,
+    /// What the setup screens read and write; without it `S` does nothing.
+    pub host: Option<Arc<dyn SetupHost>>,
+    /// The setup, over the views while it is open.
+    pub(crate) setup: Option<Box<Wizard>>,
     /// The width of the last drawing.
     pub(crate) width: u16,
     /// Whether the last drawing showed the Tree as an outline.
@@ -789,8 +797,73 @@ impl App {
                 .map(|a| (Self::name(a), a.session_id.clone()))
                 .collect(),
         };
-        let repo = self.selected_agent().and_then(|a| a.repo.clone());
-        Form::new(repos, parents, repo.as_deref())
+        // Only the repository the selected card is in; nothing is guessed.
+        let repo = self.selected_agent().and_then(|agent| {
+            let name = agent.repo.clone()?;
+            repos
+                .iter()
+                .find(|r| r.name == name)
+                .or_else(|| repos.iter().find(|r| agent.cwd.starts_with(&r.path)))
+                .map(|r| r.name.clone())
+        });
+        let home = self.launching.env.get("HOME").cloned().unwrap_or_default();
+        Form::new(
+            repos,
+            parents,
+            repo.as_deref(),
+            Path::new(&home),
+            &self.launching.here,
+        )
+    }
+
+    /// Opens the setup, which first looks at the machine.
+    pub fn open_setup(&mut self) -> Option<Effect> {
+        self.host.as_ref()?;
+        let (wizard, ask) = Wizard::new();
+        self.setup = Some(Box::new(wizard));
+        self.overlay = None;
+        Some(Effect::Setup(ask))
+    }
+
+    /// What the machine answered; ignored once the setup is closed.
+    pub(crate) fn setup_said(&mut self, reply: SetupReply) -> Option<Effect> {
+        self.setup.as_mut()?.take(reply).map(Effect::Setup)
+    }
+
+    fn setup_key(&mut self, key: KeyCode) -> Option<Effect> {
+        let host = Arc::clone(self.host.as_ref()?);
+        match self.setup.as_mut()?.key(key, host.as_ref()) {
+            Outcome::Stay => None,
+            Outcome::Close => {
+                self.setup = None;
+                None
+            }
+            Outcome::Quit => Some(Effect::Quit),
+            Outcome::Demo => Some(Effect::Demo),
+            Outcome::Ask(ask) => Some(Effect::Setup(ask)),
+        }
+    }
+
+    /// The repository at `path`: the listed one, else one named after its
+    /// directory.
+    fn repository_at(&self, path: PathBuf) -> Repo {
+        let listed = &self.launching.repos;
+        listed
+            .iter()
+            .find(|r| r.path == path)
+            .cloned()
+            .unwrap_or_else(|| Repo {
+                name: volee_config::repo_name(&path, |name| listed.iter().any(|r| r.name == name)),
+                path,
+            })
+    }
+
+    /// The main checkout of a typed path.
+    fn main_checkout(&self, path: &Path) -> Result<PathBuf, String> {
+        match &self.host {
+            Some(host) => host.main_checkout(path),
+            None => Ok(path.to_owned()),
+        }
     }
 
     pub(crate) fn form_key(&mut self, key: KeyCode) -> Option<Effect> {
@@ -798,14 +871,55 @@ impl App {
         let Some(Overlay::New(form)) = &mut self.overlay else {
             return None;
         };
-        match form.key(key) {
+        let asked = form.key(key);
+        // What only the machine can say about a typed path.
+        let typed = form.typed_path();
+        let (by_path, kind) = (form.by_path(), form.kind);
+        let main = match (&asked, typed) {
+            (FormKey::AddPath, Some(path)) => Some(self.main_checkout(&path)),
+            (FormKey::Launch, Some(path)) if by_path && kind == launch::Kind::Worker => {
+                Some(self.main_checkout(&path))
+            }
+            (FormKey::Launch, Some(path)) if by_path && kind == launch::Kind::Lead => Some(
+                path.is_dir()
+                    .then(|| path.clone())
+                    .ok_or_else(|| format!("{} is not a directory", path.display())),
+            ),
+            _ => None,
+        };
+        let main = main.map(|found| found.map(|path| self.repository_at(path)));
+        let Some(Overlay::New(form)) = &mut self.overlay else {
+            return None;
+        };
+        match asked {
             FormKey::Filling => None,
             FormKey::Cancel => {
                 self.overlay = None;
                 None
             }
+            FormKey::AddPath => {
+                match main {
+                    Some(Ok(repo)) => form.add_repository(repo),
+                    Some(Err(why)) => form.refuse(why),
+                    None => form.refuse("type the path of a repository".to_owned()),
+                }
+                None
+            }
             FormKey::Launch => {
-                let request = form.request();
+                let mut request = form.request();
+                match main {
+                    Some(Ok(repo)) => {
+                        if !request.remember.is_empty() {
+                            request.remember = vec![repo.path.clone()];
+                        }
+                        request.repos = vec![repo];
+                    }
+                    Some(Err(why)) => {
+                        form.refuse(why);
+                        return None;
+                    }
+                    None => {}
+                }
                 // What would be refused stays in the dialog.
                 if let Err(why) = launch::plan(&request, &self.launching, "…", place) {
                     form.refuse(why);
@@ -841,8 +955,11 @@ impl App {
         if control && key.code == KeyCode::Char('c') {
             return Some(Effect::Quit);
         }
-        if control && (self.filtering || self.overlay.is_some()) {
+        if control && (self.filtering || self.overlay.is_some() || self.setup.is_some()) {
             return None;
+        }
+        if self.setup.is_some() && self.overlay.is_none() {
+            return self.setup_key(key.code);
         }
         if self.filtering {
             match key.code {
@@ -904,6 +1021,7 @@ impl App {
             KeyCode::Char('D') if self.demo.is_none() && self.snapshot.agents.is_empty() => {
                 return Some(Effect::Demo);
             }
+            KeyCode::Char('S') => return self.open_setup(),
             KeyCode::Char('+') => {
                 if matches!(self.connection, Connection::Online) {
                     self.overlay = Some(Overlay::New(Box::new(self.new_form())));

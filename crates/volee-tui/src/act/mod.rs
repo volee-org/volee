@@ -639,6 +639,12 @@ impl App {
             self.filter.push_str(clean.trim_end_matches('\n'));
             return None;
         }
+        if self.overlay.is_none()
+            && let (Some(setup), Some(host)) = (&mut self.setup, &self.host)
+        {
+            setup.paste(&clean, host.as_ref());
+            return None;
+        }
         // The launch dialog reads keys: a pasted line break must not launch.
         if matches!(self.overlay, Some(Overlay::New(_))) {
             for c in clean.trim_end_matches('\n').chars() {

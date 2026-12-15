@@ -87,6 +87,10 @@ pub struct Config {
     /// `repos.json` and the home directory, to read the list again.
     #[serde(skip)]
     pub repos_source: Option<(PathBuf, PathBuf)>,
+    /// The `config.lua` that was not there when this was loaded, and the
+    /// home directory, to see one written since.
+    #[serde(skip)]
+    pub absent: Option<(PathBuf, PathBuf)>,
     /// Messaging settings.
     pub messages: Messages,
     /// What the daemon does with git in the background.
@@ -424,7 +428,9 @@ impl Config {
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return Ok(Self::default().with_added(path, home));
+                let mut config = Self::default().with_added(path, home);
+                config.absent = Some((path.to_owned(), home.to_owned()));
+                return Ok(config);
             }
             Err(source) => {
                 return Err(ConfigError::Read {
@@ -474,6 +480,9 @@ impl Config {
     /// `repos.json` read again, so that the daemon sees an addition without a
     /// restart. A list that cannot be read keeps what was loaded.
     pub fn current_repos(&self) -> BTreeMap<String, Repo> {
+        if let Some(written) = self.written_since() {
+            return written.repos;
+        }
         let Some(added) = self
             .repos_source
             .as_ref()
@@ -488,6 +497,23 @@ impl Config {
         now.repos.retain(|name, _| !self.added.contains(name));
         now.merge(added.repos);
         now.repos
+    }
+
+    /// The `config.lua` written since this configuration was loaded without
+    /// one, as the setup does: the daemon goes by it without a restart, so
+    /// that a held request is not lost. A file that does not load is left
+    /// for the next start to report.
+    fn written_since(&self) -> Option<Self> {
+        let (file, home) = self.absent.as_ref()?;
+        file.is_file()
+            .then(|| Self::load(file, home).ok())
+            .flatten()
+    }
+
+    /// `review.auto` as it is now.
+    pub fn auto_review_now(&self) -> bool {
+        self.written_since()
+            .map_or(self.review.auto, |written| written.review.auto)
     }
 
     /// Runs configuration text. `path` only names the file in errors.
@@ -866,6 +892,28 @@ mod tests {
     }
 
     #[test]
+    fn a_config_written_after_the_start_is_followed() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(CONFIG_FILE);
+        let config = Config::load(&file, Path::new("/home/ada")).unwrap();
+        assert!(config.auto_review_now(), "the default");
+        assert!(config.current_repos().is_empty());
+        let repos = [("api".to_owned(), PathBuf::from("/home/ada/api"))];
+        std::fs::write(
+            &file,
+            starting_config(&repos, Path::new("/home/ada"), false, "volee"),
+        )
+        .unwrap();
+        // The person said no review: the daemon must not start one.
+        assert!(!config.auto_review_now());
+        assert_eq!(config.current_repos()["api"].path, repos[0].1);
+        // A file that does not load changes nothing.
+        std::fs::write(&file, "return {").unwrap();
+        assert!(config.auto_review_now());
+        assert!(config.current_repos().is_empty());
+    }
+
+    #[test]
     fn a_missing_file_is_the_defaults() {
         let dir = tempfile::tempdir().unwrap();
         let config = Config::load(&dir.path().join("none.lua"), dir.path()).unwrap();
@@ -875,6 +923,7 @@ mod tests {
     /// A loaded configuration also remembers where `repos.json` is.
     fn without_source(mut config: Config) -> Config {
         config.repos_source = None;
+        config.absent = None;
         config
     }
 

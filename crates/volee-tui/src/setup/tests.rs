@@ -1,0 +1,576 @@
+//! The setup against a machine of its own: no file, no program.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use volee_setup::{
+    Claude, Configuration, Detection, Multiplexer, Repository, Session, Sessions, SettingsFile,
+    Tool,
+};
+
+use super::{Ask, Reply, SetupHost, Step, Task};
+use crate::app::{App, Effect, Overlay};
+use crate::draw::draw;
+use crate::fixture::{NOW, snapshot};
+use crate::launch::Repo;
+
+const HOME: &str = "/home/ada";
+
+/// A machine as the tests want it, and what was asked to be written.
+#[derive(Debug, Default)]
+pub(crate) struct Fake {
+    pub(crate) first_run: bool,
+    pub(crate) configured: Mutex<bool>,
+    pub(crate) done: Mutex<Vec<String>>,
+}
+
+impl Fake {
+    fn did(&self, what: String) {
+        self.done.lock().unwrap().push(what);
+    }
+}
+
+fn local(path: &str, exists: bool, others: usize) -> Vec<SettingsFile> {
+    let file = |name: &str| SettingsFile {
+        file: format!("{path}/.claude/{name}"),
+        ..SettingsFile::default()
+    };
+    let mut mine = file("settings.local.json");
+    mine.exists = exists;
+    mine.others = others;
+    vec![file("settings.json"), mine]
+}
+
+fn repository(
+    name: &str,
+    branch: &str,
+    sessions: usize,
+    listed_in: Option<&'static str>,
+    others: usize,
+) -> Repository {
+    let path = format!("{HOME}/code/{name}");
+    Repository {
+        settings: local(&path, others > 0, others),
+        name: name.to_owned(),
+        path: PathBuf::from(path),
+        exists: true,
+        listed_in,
+        seen: vec![if sessions > 0 {
+            "a session runs there".to_owned()
+        } else {
+            "beside api".to_owned()
+        }],
+        sessions,
+        default_branch: Some(branch.to_owned()),
+        default_branch_from: Some("origin/HEAD"),
+        hooks_file_ignored: Some(true),
+    }
+}
+
+fn session(name: &str, directory: &str, status: &'static str, hooks: &'static str) -> Session {
+    Session {
+        name: Some(name.to_owned()),
+        directory: format!("{HOME}/{directory}"),
+        status,
+        hooks,
+    }
+}
+
+/// The machine of the mockups: two sessions in two repositories, one beside.
+pub(crate) fn machine(configured: bool) -> Detection {
+    let listed = |from: &'static str| configured.then_some(from);
+    Detection {
+        claude: Claude {
+            program: "claude".to_owned(),
+            version: Some("2.1.347".to_owned()),
+            supported: true,
+            minimum: "2.1.330".to_owned(),
+            how: "`claude --version`".to_owned(),
+            permission_mode: Some("auto".to_owned()),
+        },
+        multiplexers: vec![
+            Multiplexer {
+                name: "Rex",
+                runs_in: true,
+                installed: true,
+                how: "REX_BLOCK is set".to_owned(),
+            },
+            Multiplexer {
+                name: "tmux",
+                runs_in: false,
+                installed: true,
+                how: "on the PATH".to_owned(),
+            },
+        ],
+        tools: [("git", true), ("gh", false), ("delta", true)]
+            .map(|(name, found)| Tool {
+                name: name.to_owned(),
+                found,
+                version: None,
+                how: String::new(),
+            })
+            .into(),
+        editors: Vec::new(),
+        configuration: Configuration {
+            file: format!("{HOME}/.config/volee/config.lua"),
+            exists: configured,
+            repos_file: format!("{HOME}/.config/volee/repos.json"),
+            hook_port: 47835,
+        },
+        user_settings: SettingsFile::default(),
+        sessions: Sessions {
+            how: "`claude agents --json`".to_owned(),
+            problem: None,
+            list: vec![
+                session("api-fix", "code/api", "working", "no"),
+                session("web-ui", "code/web", "waits for you", "no"),
+                session("notes", "notes", "idle", "not a repository"),
+            ],
+        },
+        repositories: vec![
+            repository("api", "main", 1, listed("config.lua"), 0),
+            repository("web", "develop", 1, listed("repos.json"), 2),
+            repository("docs", "main", 0, None, 0),
+        ],
+        problems: Vec::new(),
+    }
+}
+
+impl SetupHost for Fake {
+    fn first_run(&self) -> bool {
+        self.first_run
+    }
+    fn mark_seen(&self) {
+        self.did("seen".to_owned());
+    }
+    fn detect(&self, typed: &[PathBuf]) -> Detection {
+        let mut found = machine(*self.configured.lock().unwrap());
+        for path in typed {
+            let name = path.file_name().unwrap().to_str().unwrap();
+            found
+                .repositories
+                .push(repository(name, "main", 0, None, 0));
+        }
+        found
+    }
+    fn home(&self) -> PathBuf {
+        PathBuf::from(HOME)
+    }
+    fn command(&self) -> &'static str {
+        "volee"
+    }
+    fn hook_events(&self) -> usize {
+        16
+    }
+    fn hooks_preview(&self, _: &Path) -> Result<String, String> {
+        Ok("{\n  \"hooks\": {}\n}".to_owned())
+    }
+    fn write_config(
+        &self,
+        repositories: &[(String, PathBuf)],
+        auto_review: bool,
+    ) -> Result<PathBuf, String> {
+        let names: Vec<_> = repositories.iter().map(|r| r.0.as_str()).collect();
+        self.did(format!("config {} review={auto_review}", names.join(",")));
+        Ok(PathBuf::from(HOME).join(".config/volee/config.lua"))
+    }
+    fn write_hooks(&self, repository: &Path) -> Result<(), String> {
+        self.did(format!("hooks on {}", repository.display()));
+        Ok(())
+    }
+    fn remove_hooks(&self, repository: &Path) -> Result<(), String> {
+        self.did(format!("hooks off {}", repository.display()));
+        Ok(())
+    }
+    fn add_repository(&self, path: &Path) -> Result<String, String> {
+        self.did(format!("add {}", path.display()));
+        Ok(format!("Added {}", path.display()))
+    }
+    fn forget_repository(&self, name: &str) -> Result<String, String> {
+        self.did(format!("forget {name}"));
+        Ok(format!("Removed {name}"))
+    }
+    fn repositories(&self) -> Vec<Repo> {
+        Vec::new()
+    }
+    fn main_checkout(&self, path: &Path) -> Result<PathBuf, String> {
+        if path.starts_with(format!("{HOME}/code")) {
+            Ok(path.to_owned())
+        } else {
+            Err(format!("{} is not in a git repository", path.display()))
+        }
+    }
+}
+
+fn app(host: &Arc<Fake>) -> App {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.inside = Some("rex");
+    app.take(snapshot());
+    app.host = Some(Arc::clone(host) as Arc<dyn SetupHost>);
+    app.launching.env.insert("HOME".to_owned(), HOME.to_owned());
+    app
+}
+
+fn screen(app: &mut App, width: u16, height: u16) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    draw(app, &mut buffer);
+    (0..height)
+        .map(|y| {
+            let line: String = (0..width).map(|x| buffer[(x, y)].symbol()).collect();
+            line.trim_end().to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
+    keys.iter().fold(None, |_, key| {
+        app.key(KeyEvent::new(*key, KeyModifiers::NONE))
+    })
+}
+
+/// Does what the loop does with an effect of the setup, at once.
+fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
+    let Some(Effect::Setup(ask)) = effect else {
+        panic!("expected the setup to ask something, got {effect:?}");
+    };
+    let reply = match ask {
+        Ask::Detect(typed) => Reply::Found(Box::new(host.detect(&typed))),
+        Ask::Write(tasks) => Reply::Wrote(
+            tasks
+                .into_iter()
+                .map(|task| {
+                    let done = match &task {
+                        Task::Config {
+                            repositories,
+                            auto_review,
+                        } => host.write_config(repositories, *auto_review).map(drop),
+                        Task::Hooks { path, .. } => host.write_hooks(path),
+                    };
+                    (task, done)
+                })
+                .collect(),
+        ),
+        Ask::Add(path) => Reply::Changed(host.add_repository(&path)),
+        Ask::Forget(name) => Reply::Changed(host.forget_repository(&name)),
+        Ask::Hooks(path, on) => Reply::Changed(
+            if on {
+                host.write_hooks(&path)
+            } else {
+                host.remove_hooks(&path)
+            }
+            .map(|()| "done".to_owned()),
+        ),
+    };
+    if let Some(next) = app.setup_said(reply) {
+        answer(app, host, Some(next));
+    }
+}
+
+fn opened(configured: bool) -> (App, Arc<Fake>) {
+    let host = Arc::new(Fake {
+        configured: Mutex::new(configured),
+        ..Fake::default()
+    });
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    answer(&mut app, &host, effect);
+    (app, host)
+}
+
+fn done(host: &Fake) -> Vec<String> {
+    host.done.lock().unwrap().clone()
+}
+
+fn step(app: &App) -> Option<Step> {
+    app.setup.as_ref().map(|s| s.step)
+}
+
+#[test]
+fn the_first_run_from_what_was_found_to_what_was_written() {
+    let (mut app, host) = opened(false);
+    insta::assert_snapshot!("setup_found_100x30", screen(&mut app, 100, 30));
+    press(&mut app, &[KeyCode::Enter]);
+    insta::assert_snapshot!("setup_proposal_100x30", screen(&mut app, 100, 30));
+    // `↵` then `y`: nothing is written by the first one.
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    assert_eq!(done(&host), Vec::<String>::new());
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    insta::assert_snapshot!("setup_done_100x30", screen(&mut app, 100, 30));
+    // The review was left unticked, and no session runs in docs.
+    assert_eq!(
+        done(&host),
+        [
+            "config api,web,docs review=false",
+            "hooks on /home/ada/code/api",
+            "hooks on /home/ada/code/web",
+        ]
+    );
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), None);
+}
+
+#[test]
+fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter]);
+    // Lines: config, review, api, web, docs.
+    press(
+        &mut app,
+        &[
+            KeyCode::Down,
+            KeyCode::Char(' '),
+            KeyCode::Down,
+            KeyCode::Char(' '),
+        ],
+    );
+    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert_eq!(
+        done(&host),
+        [
+            "config api,web,docs review=true",
+            "hooks on /home/ada/code/web"
+        ]
+    );
+}
+
+#[test]
+fn esc_writes_nothing_at_any_step() {
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Esc]);
+    assert_eq!(step(&app), None);
+    let (mut app, _) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    // Any key but `y` leaves the question, `esc` then leaves the setup.
+    press(&mut app, &[KeyCode::Char('n')]);
+    assert_eq!(step(&app), Some(Step::Proposal));
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Found));
+    press(&mut app, &[KeyCode::Esc]);
+    assert_eq!(step(&app), None);
+    assert_eq!(done(&host), Vec::<String>::new());
+}
+
+#[test]
+fn a_hooks_file_git_would_commit_is_unticked_and_said() {
+    let (mut app, _) = opened(false);
+    let wizard = app.setup.as_mut().unwrap();
+    wizard.found.as_mut().unwrap().repositories[0].hooks_file_ignored = Some(false);
+    wizard.step = Step::Looking;
+    let found = wizard.found.take().unwrap();
+    app.setup_said(Reply::Found(found));
+    press(&mut app, &[KeyCode::Enter]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("git does not ignore this file"), "{shown}");
+    let tasks = app.setup.as_ref().unwrap().tasks();
+    assert!(
+        !tasks
+            .iter()
+            .any(|t| matches!(t, Task::Hooks { name, .. } if name == "api")),
+        "{tasks:?}"
+    );
+}
+
+#[test]
+fn a_typed_path_joins_the_proposal_and_a_wrong_one_is_refused() {
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Char('+')]);
+    for c in "/tmp/x".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Enter]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("is not in a git repository"), "{shown}");
+    for _ in 0..6 {
+        press(&mut app, &[KeyCode::Backspace]);
+    }
+    for c in "~/code/shop".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    assert_eq!(app.setup.as_ref().unwrap().listed().len(), 4);
+    assert_eq!(done(&host), Vec::<String>::new(), "nothing is written yet");
+}
+
+#[test]
+fn with_a_configuration_the_setup_is_the_list_of_repositories() {
+    let (mut app, host) = opened(true);
+    assert_eq!(step(&app), Some(Step::Repositories));
+    insta::assert_snapshot!("setup_repositories_100x30", screen(&mut app, 100, 30));
+    // api is in config.lua: volee never takes it out.
+    press(&mut app, &[KeyCode::Char('x')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("never rewrites"), "{shown}");
+    // web was added here: `x` asks first.
+    press(&mut app, &[KeyCode::Down, KeyCode::Char('x')]);
+    assert_eq!(done(&host), Vec::<String>::new());
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    // The hooks of a line are shown before they are written.
+    press(&mut app, &[KeyCode::Char(' ')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("Write volee's hooks of web"), "{shown}");
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    // docs is seen and not listed: `+` offers its path.
+    press(&mut app, &[KeyCode::Down, KeyCode::Char('+')]);
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    assert_eq!(
+        done(&host),
+        [
+            "forget web",
+            "hooks on /home/ada/code/web",
+            "add /home/ada/code/docs"
+        ]
+    );
+}
+
+#[test]
+fn an_old_claude_code_is_said_and_nothing_is_proposed() {
+    let (mut app, host) = opened(false);
+    let claude = &mut app.setup.as_mut().unwrap().found.as_mut().unwrap().claude;
+    claude.supported = false;
+    claude.version = Some("2.1.1".to_owned());
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Found));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("2.1.330 or later"), "{shown}");
+    assert_eq!(done(&host), Vec::<String>::new());
+}
+
+#[test]
+fn plus_takes_only_the_repository_of_the_selected_card() {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    app.launching.repos = ["api", "web", "zoo"]
+        .map(|name| Repo::at(Path::new(&format!("{HOME}/code/{name}"))))
+        .into();
+    screen(&mut app, 100, 30);
+    // A card in no listed repository: nothing is chosen.
+    app.selected = None;
+    press(&mut app, &[KeyCode::Char('+')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("‹ choose ›"), "{shown}");
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "cart".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "Do it".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("choose a repository"), "{shown}");
+}
+
+#[test]
+fn a_worker_is_launched_in_a_typed_repository_that_is_remembered() {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    // A machine with no agent and no repository listed.
+    app.take(volee_proto::ui::Snapshot::default());
+    screen(&mut app, 100, 30);
+    press(&mut app, &[KeyCode::Char('+')]);
+    // With no repository listed, the path is what is asked.
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("‹ a path ›"), "{shown}");
+    for c in "~/code/blog".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    insta::assert_snapshot!("new_path_100x30", screen(&mut app, 100, 30));
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "intro".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "Write it".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    let Some(Effect::Launch(request)) = press(&mut app, &[KeyCode::Enter]) else {
+        panic!("not launched: {}", screen(&mut app, 100, 30));
+    };
+    let path = PathBuf::from(format!("{HOME}/code/blog"));
+    assert_eq!(request.repos, [Repo::at(&path)]);
+    assert_eq!(request.remember, [path]);
+}
+
+#[test]
+fn a_mission_adds_a_repository_by_its_path_and_ticks_it() {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    app.launching.repos = ["api", "web"]
+        .map(|name| Repo::at(Path::new(&format!("{HOME}/code/{name}"))))
+        .into();
+    screen(&mut app, 100, 30);
+    app.selected = None;
+    press(&mut app, &[KeyCode::Char('+')]);
+    // From the repository to the kind, then a mission.
+    press(&mut app, &[KeyCode::BackTab, KeyCode::Right]);
+    press(&mut app, &[KeyCode::Tab; 4]);
+    // Past api and web: "+ a path".
+    press(
+        &mut app,
+        &[KeyCode::Right, KeyCode::Right, KeyCode::Char(' ')],
+    );
+    for c in "~/code/shop".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Enter]);
+    let Some(Overlay::New(form)) = &app.overlay else {
+        panic!("the dialog closed");
+    };
+    let request = form.request();
+    let path = PathBuf::from(format!("{HOME}/code/shop"));
+    assert_eq!(request.repos, [Repo::at(&path)]);
+    assert_eq!(request.remember, [path]);
+}
+
+#[test]
+fn the_setup_at_a_small_size_keeps_its_keys() {
+    let (mut app, _) = opened(false);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("esc skip"), "{shown}");
+    press(&mut app, &[KeyCode::Enter]);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("esc none"), "{shown}");
+    insta::assert_snapshot!("setup_proposal_80x24", shown);
+}
+
+#[test]
+fn a_typed_path_already_listed_is_not_remembered_again() {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    app.take(volee_proto::ui::Snapshot::default());
+    app.launching.repos = vec![Repo::at(Path::new(&format!("{HOME}/code/api")))];
+    screen(&mut app, 100, 30);
+    press(&mut app, &[KeyCode::Char('+')]);
+    // Nothing chosen: the focus is on the repository, past api is a path.
+    press(&mut app, &[KeyCode::Left, KeyCode::Tab]);
+    for c in "~/code/api".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    let shown = screen(&mut app, 100, 30);
+    assert!(!shown.contains("remember this repository"), "{shown}");
+    let Some(Overlay::New(form)) = &app.overlay else {
+        panic!("the dialog closed");
+    };
+    assert_eq!(form.request().remember, Vec::<PathBuf>::new());
+}
+
+#[test]
+fn the_first_screen_opens_the_demo_and_stays_under_it() {
+    let (mut app, host) = opened(false);
+    assert_eq!(press(&mut app, &[KeyCode::Char('D')]), Some(Effect::Demo));
+    assert_eq!(step(&app), Some(Step::Found));
+    assert_eq!(done(&host), Vec::<String>::new());
+}

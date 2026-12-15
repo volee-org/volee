@@ -26,6 +26,7 @@ fn look() -> Result<(Input, Detection)> {
         cwd: std::env::current_dir().context("cannot read the current directory")?,
         config_file: paths()?.config_file(),
         command: super::name(),
+        typed: Vec::new(),
     };
     let found = volee_setup::detect(&input, &SystemRunner);
     Ok((input, found))
@@ -592,6 +593,7 @@ mod tests {
     fn found() -> Detection {
         let dir = tempfile::tempdir().unwrap();
         let input = Input {
+            typed: Vec::new(),
             env: Vars::from([("HOME".to_owned(), dir.path().display().to_string())]),
             cwd: dir.path().to_owned(),
             config_file: dir.path().join("config.lua"),

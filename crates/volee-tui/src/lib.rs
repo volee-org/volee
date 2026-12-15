@@ -9,6 +9,7 @@
 //! - `live`: the live view of an agent inside volee.
 //! - `teach` and `demo`: what a new user is shown, and an invented machine.
 //! - [`launch`]: starting a worker, a mission or a lead, proposing a command.
+//! - [`setup`]: the first run and the list of repositories.
 //! - [`run()`]: the terminal, the daemon connection and the loop.
 //!
 //! The loop is asleep until a key, a resize or a snapshot arrives, and writes
@@ -31,6 +32,7 @@ mod motion;
 mod picker;
 mod run;
 pub mod see;
+pub mod setup;
 mod teach;
 pub mod theme;
 mod tree;
@@ -41,3 +43,4 @@ mod fixture;
 mod screen_tests;
 
 pub use run::{Options, RunError, demo, run};
+pub use setup::SetupHost;

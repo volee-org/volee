@@ -231,6 +231,55 @@ fn report_rules(rules: &volee_rules::Rules) {
     }
 }
 
+/// The holds a project's hooks are written with: the configuration's, and the
+/// question delay of the project's rules.
+fn holds_of(paths: &Paths, project: &Path) -> (u16, Holds) {
+    let (port, mut holds) = settings(paths);
+    let rules = volee_rules::Rules::load(Some(project), Some(&paths.config_dir));
+    holds.question_delay = rules.settings().held_question_timeout().as_secs();
+    (port, holds)
+}
+
+/// The settings file of the repository at `project`, as `doctor --project`
+/// takes it: only inside a git repository.
+fn project_file(project: &Path, remove: bool) -> Result<PathBuf> {
+    let options = Options {
+        project: Some(project.to_owned()),
+        user: false,
+        remove,
+    };
+    settings_file(&options, project)
+}
+
+/// What `doctor --project` does, without printing: for the setup screens.
+pub(crate) fn hooks_on(paths: &Paths, project: &Path) -> Result<()> {
+    let target = project_file(project, false)?;
+    let (port, holds) = holds_of(paths, project);
+    let token = hook_token::read_or_create(&paths.hook_token_file())
+        .with_context(|| format!("cannot create {}", paths.hook_token_file().display()))?;
+    let list = paths.state_dir.join(CREATED_FILE);
+    install(&target, port, holds, &token, &list)
+}
+
+/// What `doctor --remove --project` does, without printing.
+pub(crate) fn hooks_off(paths: &Paths, project: &Path) -> Result<()> {
+    let target = project_file(project, true)?;
+    uninstall(&target, &paths.state_dir.join(CREATED_FILE)).map(drop)
+}
+
+/// The file as [`hooks_on`] would write it, its token not shown.
+pub(crate) fn hooks_preview(paths: &Paths, project: &Path) -> Result<String> {
+    let target = project_file(project, false)?;
+    let (port, holds) = holds_of(paths, project);
+    let merged = with_hooks(read_settings(&target)?, port, holds, "<a token>")?;
+    Ok(serde_json::to_string_pretty(&merged)?)
+}
+
+/// How many events volee's hooks post.
+pub(crate) const fn hook_events() -> usize {
+    EVENTS.len()
+}
+
 pub(crate) fn settings_port(paths: &Paths) -> u16 {
     settings(paths).0
 }
@@ -340,14 +389,7 @@ fn write_created(list: &Path, created: Map<String, Value>) -> Result<()> {
     save(list, &Value::Object(created))
 }
 
-fn write(
-    target: &Path,
-    port: u16,
-    holds: Holds,
-    token: &str,
-    user: bool,
-    list: &Path,
-) -> Result<()> {
+fn install(target: &Path, port: u16, holds: Holds, token: &str, list: &Path) -> Result<()> {
     let existed = target.exists();
     let made_directory = target.parent().is_some_and(|parent| !parent.exists());
     let existing = read_settings(target)?;
@@ -363,6 +405,18 @@ fn write(
         // A file without volee's hooks is not the one volee created there.
         write_created(list, created)?;
     }
+    Ok(())
+}
+
+fn write(
+    target: &Path,
+    port: u16,
+    holds: Holds,
+    token: &str,
+    user: bool,
+    list: &Path,
+) -> Result<()> {
+    install(target, port, holds, token, list)?;
     println!("Wrote volee's hooks to {}", target.display());
     println!("  events   {}", EVENTS.join(", "));
     println!("  url      http://127.0.0.1:{port}/hooks/<event>");
@@ -389,48 +443,65 @@ fn write(
 }
 
 fn remove(target: &Path, list: &Path) -> Result<()> {
+    for line in uninstall(target, list)? {
+        println!("{line}");
+    }
+    Ok(())
+}
+
+/// Takes volee's hooks out of `target`; returns what to tell the person.
+fn uninstall(target: &Path, list: &Path) -> Result<Vec<String>> {
     if !target.exists() {
-        println!("{} does not exist: nothing to remove.", target.display());
-        return Ok(());
+        return Ok(vec![format!(
+            "{} does not exist: nothing to remove.",
+            target.display()
+        )]);
     }
     let existing = read_settings(target)?;
     let (cleaned, removed) = without_hooks(existing)?;
     if removed == 0 {
-        println!("No volee hook in {}: nothing to remove.", target.display());
-        return Ok(());
+        return Ok(vec![format!(
+            "No volee hook in {}: nothing to remove.",
+            target.display()
+        )]);
     }
+    let mut said = Vec::new();
     let empty = cleaned.as_object().is_some_and(Map::is_empty);
     let mut created = read_created(list);
     let made = created.remove(&target.display().to_string());
     if let (true, Some(made_directory)) = (empty, &made) {
         fs::remove_file(target).with_context(|| format!("cannot remove {}", target.display()))?;
-        println!(
+        said.push(format!(
             "Removed {removed} volee hook entries, and {}: volee had created it and nothing \
              else was in it.",
             target.display()
-        );
+        ));
         if made_directory.as_bool() == Some(true)
             && let Some(parent) = target.parent()
             && fs::remove_dir(parent).is_ok()
         {
-            println!("Removed {} too, which was empty.", parent.display());
+            said.push(format!(
+                "Removed {} too, which was empty.",
+                parent.display()
+            ));
         }
     } else {
         save(target, &cleaned)?;
-        println!(
+        said.push(format!(
             "Removed {removed} volee hook entries from {}",
             target.display()
-        );
+        ));
         if empty {
-            println!(
+            said.push(
                 "It now holds an empty object. volee cannot tell who created it, so it stays."
+                    .to_owned(),
             );
         }
     }
     if made.is_some() {
         write_created(list, created)?;
     }
-    Ok(())
+    Ok(said)
 }
 
 /// The settings in `target`, or an empty object when there are none yet. A
