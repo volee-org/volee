@@ -32,6 +32,27 @@ before `↵` runs it. It opens in a new tab of the multiplexer volee runs in
 repositories offered are those of `config.lua`. See
 [`volee launch`](cli.md#launching) for the same from a shell.
 
+### Closing a mission
+
+A mission volee launched stays on screen until you close it: its coordinator,
+its workers and the lead that asked for it are still listed after their
+sessions ended, as **ended**. Select the coordinator or one of the workers and
+press `x`. A window names the agents and offers a line that says how the
+mission ended, filled with the first line of its objective: change it, then
+`↵`. `esc` cancels.
+
+It is refused, with the reason, while one of its agents (or a subagent of one)
+is working, or waits for you: a permission, a question, an error, or finished
+work you have not opened.
+
+Closing marks the mission with the day and that line, and nothing else: no
+session is stopped, no branch is deleted or merged, no worktree is removed
+(tidy them from Worktrees). A session still running goes on, on its own.
+
+Closed missions fold into a `closed (N)` line under **MISSIONS** in the rail:
+`↵` on it, or `.`, lists them with their day and line. From a shell,
+[`volee mission ls`](cli.md#what-volee-sees) says the same.
+
 For what volee did not launch, the lead and mission links are read from the registry of
 rex-cockpit (`~/.local/state/rex-cockpit/agents.json`, read only;
 `VOLEE_LAB_REGISTRY` names another file, or none when empty). The model and the

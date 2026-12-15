@@ -44,7 +44,11 @@ hooks already.
 | `y` `a` `n` `r` `t` | permission: allow, always, deny, deny with a reason, leave to the terminal |
 | `space`, `↵` | a multiple-choice question: tick, send |
 | `d` `r` `f` `m` `e` `E` `R` | finished work: diff, review, fix request, merge, edit file, edit worktree, risk |
-| `+` `.` `?` `q` | new agent, show ended, help, quit (the daemon keeps running) |
+| `x` | close the mission of the selected agent (asks for a line first; refused while it works or waits for you) |
+| `+` `.` `?` `q` | new agent, show ended and closed missions, help, quit (the daemon keeps running) |
+
+From a shell, `volee2 ls` lists the agents and `volee2 mission ls` the open
+missions (`--all` adds the closed ones).
 
 ## Settings worth knowing (`volee2 config init`, then restart the daemon)
 

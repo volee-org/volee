@@ -82,8 +82,17 @@ volee events --session <id> --limit 50 --json
 `volee events` reads the database directly, so it works with the daemon
 stopped. An `<agent>` is a name, a short id or an id.
 
-`volee ls` lists the agents of the 0.x registry (the ones that need you first);
-for Claude Code sessions use `volee agents`.
+```sh
+volee ls                    # the agents of the terminal interface, the ones that need you first
+volee mission ls            # the open missions; --all adds the closed ones
+```
+
+Both take `--json`, and start the daemon when none runs. `volee ls` lists what
+the interface lists: the running sessions, and the ended ones of an open
+mission. A mission is closed from the interface
+([Closing a mission](interface.md#closing-a-mission)). Finished work not yet
+merged shows as `finished` here: what you opened in the interface is known
+only there.
 
 ## Tidying
 
@@ -127,7 +136,7 @@ v2.0.0.
 volee msg send <to> "text"      # a message from you to an agent
 volee msg questions             # the questions agents asked you (ask_human), with their offered answers
 volee msg answer <question|agent> <number or words>
-volee mission new|ls|show|abort|close
+volee mission new|show|abort|close   # missions of the 0.x registry, which `mission ls` no longer lists
 volee summary <mission|agent>   # a model's summary of a thread (off unless messages.summaries is set)
 volee mcp --agent <id> | --join <name>   # the MCP server of an agent, started by a harness
 volee hook <event> --agent <id>          # called by hooks of agents the old tool launched; not for people
