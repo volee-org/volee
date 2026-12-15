@@ -109,10 +109,11 @@ def run(j, rex=False):
             j.wait(lambda: "/model [model]" in agent_screen(agent), 10))
     for _ in range(3):
         ui.keys("ctrl+u")
-        if j.wait(lambda: prompt_line(agent) == "❯", 3):
+        # What may stay after "❯" is Claude Code's own suggestion for the next prompt.
+        if j.wait(lambda: "/mode" not in (prompt_line(agent) or "/mode"), 3):
             break
     j.check("Ctrl+U empties the line again (agent's pane)",
-            prompt_line(agent) == "❯", prompt_line(agent))
+            "/mode" not in (prompt_line(agent) or "/mode"), prompt_line(agent))
     ui.keys("shift+Tab")
     j.check("Shift+Tab changes the permission mode (agent's pane)",
             j.wait(lambda: "accept edits on" in agent_screen(agent), 10))

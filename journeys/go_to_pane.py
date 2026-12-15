@@ -76,8 +76,14 @@ def run(j):
     # The window wraps its lines where the session's name makes it: compare without
     # spaces, line breaks and borders.
     said = "".join(ch for ch in rex_ui.screen() if ch.isalnum() or ch == "-")
-    j.check("because Remote Control is off, and which session to open",
-            "RemoteControl" in said and "Openthesession" in said, rex_ui.screen())
+    # Rex asks the app to show the session, which needs Remote Control; it says so when
+    # an app shows the session, and says no app does when the app has not listed the new
+    # session yet. Either way volee names the session to open.
+    reasons = {"RemoteControl": "Remote Control is off", "NoRexappshowsthissession": "no app shows it"}
+    why = [text for key, text in reasons.items() if key in said]
+    j.check("it gives Rex's reason, and which session to open",
+            bool(why) and "Openthesession" in said, why or rex_ui.screen())
+    j.say("reason seen: {}".format(why))
     j.check("the session to open is the agent's",
             "rc-test-journey-{}-agent-rexone".format(j.id) in said)
     rex_ui.keys("Escape")
