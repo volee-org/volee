@@ -1,0 +1,92 @@
+"""Narrow terminal and silent hooks: the rail is a panel under 100 columns, and a session whose
+hooks go to a port no daemon listens on is told why.
+
+volee runs in 90 columns. The rail is not on screen: `tab` opens it as a panel and `tab`
+closes it (`esc` opens it too). A real haiku session whose project settings send their hooks
+to a port nobody listens on asks for a permission in its own terminal: volee cannot hold it,
+and says why, with the port the hooks use, the port of the daemon and the command to run
+(`volee doctor --project ...`). Proved by the process table, the transcript and the
+settings file, never by what the agent says.
+
+    python3 journeys/narrow_and_hooks.py
+"""
+import os
+
+import journey as J
+
+PROMPT = ("Use the Bash tool to run exactly this command, once: touch trials/{} . "
+          "Do nothing else, whatever the result.")
+
+
+def run(j):
+    os.makedirs(j.sandbox.trials, exist_ok=True)
+    j.config()
+    j.require("the journey's daemon starts", j.start_daemon())
+    name = j.prefix + "-silent.txt"
+    dead = J.free_port()
+    while dead == j.port:
+        dead = J.free_port()
+
+    # The project's hooks go to a port nobody listens on: volee's own file, with another
+    # port. The harness gives the file back as it was.
+    written = J.read_text(j.hook_settings())
+    j.require("volee doctor wrote hooks for the journey's port",
+              ":{}/".format(j.port) in (written or ""))
+    J.write_text(j.sandbox.hooks_file, written.replace(":{}/".format(j.port), ":{}/".format(dead)))
+    j.check("the project's settings now name a dead port, and the daemon's is not among them",
+            ":{}/".format(dead) in J.read_text(j.sandbox.hooks_file)
+            and ":{}/".format(j.port) not in J.read_text(j.sandbox.hooks_file))
+
+    ui = j.interface(cols=90, rows=30)
+    j.require("volee is up", ui.sees("no agent", "? help"))
+    ui.show("90 columns, nobody yet")
+    j.check("under 100 columns the rail is not drawn: no RAIL frame", ui.lacks("RAIL", timeout=2))
+
+    # No hooks of its own: only what the project's settings say.
+    agent = j.agent("silent", PROMPT.format(name), hooks=False)
+    j.require("volee lists the session", ui.sees(agent.name[:14], timeout=60))
+    j.check("the session waits for a permission in its own terminal: the command has not run",
+            j.wait(lambda: any(call["result"] is None for call in agent.tool_calls("Bash")), 90, 1)
+            and not os.path.exists(os.path.join(j.sandbox.trials, name)))
+    j.check("the daemon stored no hook event for it", j.events(agent.session_id) == [])
+
+    # The rail panel: `esc` and `tab` open it, and the status line names `esc` to close it.
+    j.require("the agent is on the list", ui.sees(agent.name))
+    ui.keys("Escape")
+    j.check("esc opens the rail as a panel", ui.sees("RAIL", timeout=5))
+    j.check("the status line names the key that closes it", ui.sees("esc close"))
+    ui.keys("Escape")
+    j.check("the key it names, esc, closes the panel", ui.lacks("RAIL", timeout=5))
+    ui.keys("Tab")
+    j.check("tab opens the rail panel (under 100 columns)", ui.sees("RAIL", timeout=5))
+    j.check("the status line names esc to close it, tab opened it", ui.sees("esc close"))
+    ui.show("the rail panel opened by tab")
+    ui.keys("Tab")
+    j.check("tab closes it", ui.lacks("RAIL", timeout=5))
+    ui.keys("Tab")
+    j.check("and opens it again", ui.sees("RAIL", timeout=5))
+    ui.keys("Enter")
+    j.check("↵ closes it with the agent chosen", ui.lacks("RAIL", timeout=5))
+    j.check("and does not open the live view", ui.lacks("keys go to", timeout=2))
+
+    # The lead.
+    j.check("the panel says the session waits in its terminal",
+            ui.sees("Waits for", "in its terminal", timeout=60))
+    j.check("it says its hooks do not reach volee, with both ports",
+            ui.sees("hooks do not reach volee", "port {}".format(dead),
+                    "listens on {}".format(j.port), timeout=30))
+    shown = ui.screen()
+    j.check("and the command to run, doctor, for the project",
+            "volee doctor --project" in shown and j.sandbox.name in shown)
+    j.check("and what to do next, whole: then restart the session",
+            "restart the session" in shown, [l for l in shown.splitlines() if "doctor" in l])
+    ui.show("the lead")
+    j.check("the token in the settings file is not shown",
+            "Bearer" not in ui.screen() and "token" not in ui.screen().lower().replace(
+                "token-", ""))
+    ui.keys("q")
+    j.check("q quits", ui.sees("volee-ended 0"))
+
+
+if __name__ == "__main__":
+    J.main("narrow-and-hooks", run, sandbox="alpha", description=__doc__)
