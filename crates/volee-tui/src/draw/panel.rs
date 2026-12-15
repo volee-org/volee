@@ -302,7 +302,9 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         ("changes", changes(agent), theme::TEXT),
         (
             "where",
-            if agent.background {
+            if !agent.alive {
+                String::new()
+            } else if agent.background {
                 "background".to_owned()
             } else {
                 app.panes

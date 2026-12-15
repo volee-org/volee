@@ -9,7 +9,7 @@ mod hooks;
 mod lab;
 mod records;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -42,6 +42,13 @@ const SETTLE: Duration = Duration::from_millis(100);
 const CLOSED: u32 = 50;
 /// The longest summary kept of a closed mission.
 const SUMMARY: usize = 200;
+/// What was last read of a session that was listed.
+#[derive(Default)]
+struct Seen {
+    repo: Option<String>,
+    branch: Option<String>,
+}
+
 /// A launched session that is not listed and said nothing for this long has
 /// ended: a new one is listed well before that.
 const SILENT_MS: i64 = 60_000;
@@ -71,8 +78,9 @@ struct Sources {
     store: Option<Mutex<Store>>,
     /// Where each session's transcript is, and what it said when last read.
     transcripts: Mutex<HashMap<String, CachedMeta>>,
-    /// The launched sessions this daemon saw listed: once one is not, it ended.
-    listed: Mutex<HashSet<String>>,
+    /// The launched sessions this daemon saw listed: once one is not, it
+    /// ended, and keeps the repository and the branch it was last seen on.
+    listed: Mutex<HashMap<String, Seen>>,
 }
 
 #[derive(Clone)]
@@ -504,12 +512,16 @@ impl Sources {
     fn ended(&self, launches: &[LaunchRecord], agents: &[UiAgent]) -> Vec<UiAgent> {
         let is_listed = |id: &str| agents.iter().any(|a| a.session_id == id);
         let mut listed = self.listed.lock().unwrap_or_else(PoisonError::into_inner);
-        listed.extend(
-            launches
-                .iter()
-                .filter_map(|r| r.session_id.clone())
-                .filter(|id| is_listed(id)),
-        );
+        for id in launches.iter().filter_map(|r| r.session_id.as_deref()) {
+            if let Some(agent) = agents.iter().find(|a| a.session_id == id) {
+                let seen = listed.entry(id.to_owned()).or_default();
+                // A read without git facts does not forget the ones known.
+                if agent.repo.is_some() {
+                    seen.repo.clone_from(&agent.repo);
+                    seen.branch.clone_from(&agent.branch);
+                }
+            }
+        }
         let now = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
@@ -532,7 +544,8 @@ impl Sources {
                         .ok()
                 })
                 .and_then(|mut events| events.pop());
-            let over = listed.contains(session)
+            let known = listed.get(session);
+            let over = known.is_some()
                 || last.as_ref().is_some_and(|event| {
                     event.event == "SessionEnd" || now - event.received_at > SILENT_MS
                 });
@@ -558,10 +571,13 @@ impl Sources {
                 name: Some(record.name.clone()),
                 state: Some(AgentState::Stopped),
                 since: at,
-                repo: record
-                    .cwd
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned()),
+                repo: known.and_then(|seen| seen.repo.clone()).or_else(|| {
+                    record
+                        .cwd
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                }),
+                branch: known.and_then(|seen| seen.branch.clone()),
                 cwd,
                 model: meta.as_ref().map(|m| m.model.clone()),
                 context_percent: meta.map(|m| m.context_percent),

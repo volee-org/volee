@@ -300,7 +300,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
     std::fs::create_dir_all(&paths.state_dir).unwrap();
     let database = paths.database();
     let work = root.join("shop");
-    std::fs::create_dir_all(&work).unwrap();
+    common::repository(&work);
 
     let listed = |id: &str, name: &str| ListedSession {
         alive: true,
@@ -328,6 +328,11 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
         spool: None,
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
+            git: Some(Arc::new(
+                volee_git::GitCli::new()
+                    .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                    .env("GIT_CONFIG_NOSYSTEM", "1"),
+            )),
             refresh_interval: Duration::from_secs(3_600),
             ..EvidenceSources::default()
         },
@@ -381,7 +386,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
             .unwrap();
     }
     let open = until(&mut updates, |s| {
-        s.agents.len() == 3 && s.agents.iter().all(|a| a.kept)
+        s.agents.len() == 3 && s.agents.iter().all(|a| a.kept && a.branch.is_some())
     })
     .await;
     assert_eq!(open.missions.len(), 1);
@@ -399,6 +404,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
     assert_eq!(worker.place, Place::Worker);
     assert_eq!(worker.parent.as_deref(), Some("s-mission"));
     assert_eq!(worker.repo.as_deref(), Some("shop"));
+    assert_eq!(worker.branch.as_deref(), Some("main"));
     assert!(worker.kept);
 
     let close = CloseMissionParams {
