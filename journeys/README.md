@@ -1,0 +1,132 @@
+# Journeys
+
+What a person does with volee, done for real: the terminal interface driven by keyboard,
+with real Claude Code sessions behind it. They are the release gate
+([RELEASING.md](../RELEASING.md)): no version ships unless they all pass. They are not
+tests, and they never run in CI.
+
+## Running them
+
+```sh
+python3 journeys/run.py                        # build volee, run every journey
+python3 journeys/run.py --only permission      # some of them (repeatable)
+python3 journeys/run.py --repeat 3             # three times in a row
+python3 journeys/run.py --volee path/to/volee  # a binary that is already built
+python3 journeys/permission.py                 # one journey on its own
+```
+
+Each check prints `PASS` or `FAIL`, and the exit status is 0 only when every check of
+every journey passed. When a check fails, every window the journey had is printed before
+it is closed. `--keep` leaves them running: `tmux -L volee-journey-<id> attach`.
+
+Needed: Python 3.9 or later (standard library only), `cargo`, `tmux`, a signed-in Claude
+Code, and the sandbox repositories `alpha`, `beta` and `gamma` in
+`~/Developer/Labs/cockpit-sandbox`, each with a `main` branch and trusted by Claude Code
+once. Rex only for a journey that opens a Rex session. The agents are `haiku` sessions
+(`--model` changes it): a full run spends a little quota.
+
+## What each covers
+
+| Journey | Sandbox | Agents | What a person does |
+| --- | --- | --- | --- |
+| `cli` | none | none | every `--help`; `--version`, completions, `config`, `repos`, `theme`, `daemon`, `ls`, `agents`, `events`, `mission ls`, `setup --detect`, `doctor` |
+| `first-run` | beta | one idle | the setup opens on an empty home, shows what it found, proposes, writes only after Enter then `y`, and does not come back |
+| `permission` | gamma | one, two requests | a card waits, `y` allows, `n` denies; proved by the transcript, the disk and the stored events |
+
+Not covered yet: questions, finished work (read, review, merge), the live view and `p`,
+launching from `+`, `X`, `x`, the worktrees view, themes (`T`), `S`, `s`, `D`.
+
+## What a journey is isolated from
+
+Each run has a directory of its own under `/tmp` with the home, `config.lua`, database,
+socket and hook port of its volee, a private tmux server, and notifications and the
+automatic review off. Nothing of yours is read into it:
+
+- `claude` on the PATH of volee is a shim: it gives Claude Code your real home (its
+  sign-in is there) and filters `claude agents --json` to the sessions of this run, so
+  that no other session of the machine is ever listed, typed to or ended.
+- The sessions a journey starts read the sandbox's settings and volee's hooks, never
+  `~/.claude/settings.json`. The hooks are in a file of the run, given with `--settings`.
+- `VOLEE_COMMAND` is the absolute path of a wrapper, `bin/volee` in the run's directory,
+  that sets the whole environment again. volee types that word into new panes, whose
+  shell has the machine's PATH: it can only reach the binary under test and its files.
+- Every run ends with two checks: the installed volee (`~/.local/volee-v2`) was never
+  started, and its files, `~/.config/volee` and `~/.local/state/volee/daemon` did not
+  change. What a daemon you left running writes (database, logs) is not watched. If you
+  open your own volee during a run, these checks can fail: close it and run again.
+
+Your own volee daemon, if one runs, sees the journey's sessions like any other session
+of the machine, for the time of the run.
+
+A run never listens on port 47835. The one exception in words only: the first-run
+journey writes, then removes, hooks that name that default port in `beta`, because that
+is what a first run proposes. No session of the journey reads them.
+
+## Writing a journey
+
+A file `journeys/<name>.py`, added to `JOURNEYS` in `run.py`:
+
+```python
+"""One line: what a person does. Then how, in a few lines.
+
+    python3 journeys/my_journey.py
+"""
+import journey as J
+
+
+def run(j):
+    j.require("the daemon starts", j.start_daemon())
+    agent = j.agent("ask", "Use the Bash tool to run exactly: touch x. Nothing else.")
+    ui = j.interface()                      # `volee` in a 200x50 tmux window
+    j.require("a card comes up", ui.card("y allow once"))
+    ui.keys("y")
+    j.check("the command got its result",
+            j.wait(lambda: any(c["result"] is not None for c in agent.tool_calls("Bash")), 30))
+
+
+if __name__ == "__main__":
+    J.main("my-journey", run, sandbox="alpha", description=__doc__)
+```
+
+What the harness gives (`journey.py`):
+
+| | |
+| --- | --- |
+| `j.check(what, passed, seen="")` | one `PASS`/`FAIL` line; returns `passed` |
+| `j.require(...)` | the same, and the journey ends if it fails |
+| `j.wait(ready, timeout)` | polls until `ready()` is true |
+| `j.config(extra)` | rewrites `config.lua`; `extra` is Lua table entries, `"agents = { poll_interval = 2 },"` |
+| `j.start_daemon()`, `j.stop_daemon()`, `j.volee(*args)`, `j.events(session_id)` | the volee under test |
+| `j.interface(*args)`, `j.rex_interface(*args)` | `volee` in tmux, or in a Rex session (80x24) |
+| `j.window(command)`, `j.windows()` | another window; every window, including those volee opened |
+| `pane.keys("y", "Enter", "Escape", "ctrl+q")`, `pane.type(text)` | keys and text |
+| `pane.sees(a, b, timeout=15)`, `pane.lacks(a)`, `pane.card(a)` | waiting for the screen |
+| `pane.screen()`, `pane.ansi()`, `pane.still()`, `pane.show(title)` | reading it |
+| `j.agent(label, prompt, mode="manual")` | a real session in the sandbox, named `<prefix>-<label>` |
+| `agent.tool_calls("Bash")`, `agent.prompts()`, `agent.listed()`, `agent.resting()` | what reached it, from its transcript and `claude agents` |
+| `j.prefix`, `j.sandbox.path`, `j.sandbox.trials`, `j.scratch_repository(name)` | names and places |
+
+Rules that keep a journey reliable and the machine clean:
+
+- **Prove with what cannot be made up**: the transcript (`agent.tool_calls`,
+  `agent.prompts`), the files on disk, git, `j.events`. Never with the words of an
+  agent's answer.
+- **Name everything with `j.prefix`**: files under `trials/`, workers, missions and
+  leads launched from the interface. The journey only sees, and only removes, sessions
+  and branches that carry it. Ask a lead or a coordinator, in its task, to name what it
+  launches that way.
+- **A merge adds only files under `trials/`**. The harness checks it, removes the
+  journey's worktrees and branches, and never touches what was there before. A branch
+  is dropped with `git branch -D` only while `main` has not moved: a journey that
+  merges and also leaves a branch unmerged must delete that branch itself, before it
+  merges, or the last check fails.
+- **Cards ignore decision keys for half a second** after they appear: use `pane.card()`.
+- **Two journeys may run at once only on different sandboxes**; a second one on the same
+  repository waits.
+- An agent's prompt may be in vim mode: type and press `Enter`, never `Escape`.
+- A screen with an agent at work is animated: `pane.still()` is for a screen at rest.
+- A tmux window is 200x50, a detached Rex session 80x24, where the header and the
+  cards show less.
+- Do not run `volee daemon run` or any command before `j.config()` has a port of its own
+  (the journey writes it at start). `first-run` removes it on purpose, after its daemon
+  started.

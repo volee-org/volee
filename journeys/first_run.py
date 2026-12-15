@@ -1,0 +1,115 @@
+"""First run: an empty home, and the setup that proposes what to write.
+
+The setup opens by itself, says what it found on the machine, proposes a config.lua and
+the hooks of the repository a session runs in, and writes them only after Enter then y.
+No model is asked anything: one idle haiku session is there to be found.
+
+    python3 journeys/first_run.py
+"""
+import glob
+import json
+import os
+
+import journey as J
+
+
+def run(j):
+    box = j.sandbox
+    others = [path for path in glob.glob(os.path.join(J.SANDBOXES, "*"))
+              if os.path.realpath(path) != box.path]
+
+    # An empty home has no config.lua, so its daemon would listen on volee's default
+    # port, where the person's own daemon may be. The journey's daemon starts with a
+    # config.lua that sets only a free port, which is then removed: what the interface
+    # sees is a first run.
+    j.require("a daemon of the journey starts, on a hook port of its own", j.start_daemon(),
+              "port {}".format(j.port))
+    os.remove(j.config_file)
+
+    def nothing_written(when):
+        config = os.path.exists(j.config_file)
+        hooks = J.read_text(box.hooks_file) != box.hooks_before
+        j.check("nothing is written " + when, not config and not hooks,
+                "config.lua {} · hooks {}".format("written" if config else "absent",
+                                                 "changed" if hooks else "unchanged"))
+
+    # `project` only: the session never reads the hooks the setup writes.
+    agent = j.agent("seen", hooks=False, sources="project")
+    ui = j.interface(cwd=box.path)
+    j.require("the setup opens by itself on an empty home",
+              ui.sees("welcome to volee · what it found", timeout=30))
+    j.require("it finds the session that is open", ui.sees(agent.name, timeout=30))
+
+    lines = ui.screen().splitlines()
+    session = next((line for line in lines if agent.name in line), "")
+    repository = next((line for line in lines if "a session runs there" in line), "")
+    j.check("it says which Claude Code and multiplexer it found",
+            any("✓ Claude Code" in line for line in lines)
+            and any("tmux (volee runs in it)" in line for line in lines))
+    j.check("the session has no hooks yet", "beta" in session and " no " in session,
+            session.strip(" ┃"))
+    j.check("its repository is listed, seen because a session runs there",
+            "beta" in repository, repository.strip(" ┃"))
+    nothing_written("while the machine is shown")
+
+    ui.keys("Enter")
+    j.require("Enter shows what volee would write",
+              ui.sees("what volee would write", j.config_file))
+    lines = ui.screen().splitlines()
+    config = next((line for line in lines if j.config_file in line), "")
+    hooks = next((line for line in lines if "/beta/.claude/settings.local.json" in line), "")
+    j.check("a new config.lua is ticked", "[x]" in config and "new file" in config,
+            config.strip(" ┃"))
+    j.check("the hooks of the session's repository are ticked",
+            "[x]" in hooks and "ignored ✓" in hooks, hooks.strip(" ┃"))
+    # Two lines and no more: `y` would otherwise write in a repository the journey
+    # does not put back.
+    j.require("nothing else is ticked", ui.sees("2 lines ticked"))
+    nothing_written("with the proposal on screen")
+
+    ui.keys("Enter")
+    j.require("Enter asks before writing", ui.sees("Write the 2 ticked lines?"))
+    nothing_written("while the question waits")
+    ui.keys("n")
+    j.check("another key than y takes the question away", ui.lacks("Write the 2 ticked lines?"))
+    nothing_written("after that key")
+
+    ui.keys("Enter")
+    j.require("the question comes back", ui.sees("Write the 2 ticked lines?"))
+    ui.keys("y")
+    j.require("y writes and says so", ui.sees("✓ wrote", "✓ hooks in beta", timeout=30))
+
+    written = J.read_text(j.config_file) or ""
+    j.check("config.lua lists the repository", box.path in written)
+    checked = j.volee("config", "check")
+    j.check("`volee config check` accepts it",
+            checked.returncode == 0 and "is valid" in checked.stdout,
+            (checked.stdout + checked.stderr).strip()[:200])
+    token = (J.read_text(os.path.join(j.state_dir, "hook-token")) or "").strip()
+    try:
+        entry = json.loads(J.read_text(box.hooks_file))["hooks"]["PermissionRequest"][0]["hooks"][0]
+    except (TypeError, KeyError, IndexError, json.JSONDecodeError):
+        entry = {}
+    j.check("the repository's hooks post to a volee hook server, with this volee's token",
+            str(entry.get("url", "")).endswith("/hooks/PermissionRequest") and token
+            and entry.get("headers", {}).get("Authorization") == "Bearer " + token,
+            entry.get("url"))
+    reached = [path for path in others
+               if token and token in (J.read_text(
+                   os.path.join(path, ".claude", "settings.local.json")) or "")]
+    j.check("no other repository got hooks", not reached, reached or "")
+
+    ui.keys("Enter")
+    j.check("Enter closes the setup on the sessions",
+            ui.lacks("what volee would write") and ui.sees(agent.name, "daemon ok"))
+    ui.keys("q")
+    j.require("q quits", ui.sees("volee-ended 0"))
+
+    again = j.interface(cwd=box.path)
+    j.require("volee opens again", again.sees(agent.name, "daemon ok", timeout=30))
+    j.check("the setup does not open by itself a second time",
+            "welcome to volee" not in (again.still(quiet=2) or again.screen()))
+
+
+if __name__ == "__main__":
+    J.main("first-run", run, sandbox="beta", description=__doc__)
