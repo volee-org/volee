@@ -32,6 +32,8 @@ def tree(*roots):
         for directory, folders, files in os.walk(root):
             found[directory + "/"] = ""
             for name in files:
+                if name == "maintenance.lock":
+                    continue  # git's own background maintenance, after the journey's commit.
                 path = os.path.join(directory, name)
                 if os.path.islink(path):
                     found[path] = "link"
