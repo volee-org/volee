@@ -1,21 +1,26 @@
-//! `volee setup --detect`: what volee finds on this machine, printed. It
-//! writes nothing and starts no daemon.
+//! `volee setup`: what volee finds on this machine, printed, then on the
+//! person's yes a Claude Code session that proposes a setup. `--detect` only
+//! prints. It writes no setting itself; `--detect` starts no daemon.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
-use std::path::Path;
+use std::io::{IsTerminal as _, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use volee_config::with_tilde;
 use volee_harness::SystemRunner;
+use volee_mux::Vars;
 use volee_setup::{Detection, Input, Repository, SettingsFile};
+use volee_tui::launch::{SETUP_NAME, SetupSession, new_session_id};
 
 use super::repos::home;
 use crate::connect::paths;
 use crate::table::align;
 use crate::text::{one_line, printable};
 
-pub(crate) fn detect(json: bool) -> Result<()> {
+fn look() -> Result<(Input, Detection)> {
     let input = Input {
         env: volee_mux::process_env(),
         cwd: std::env::current_dir().context("cannot read the current directory")?,
@@ -23,10 +28,291 @@ pub(crate) fn detect(json: bool) -> Result<()> {
         command: super::name(),
     };
     let found = volee_setup::detect(&input, &SystemRunner);
+    Ok((input, found))
+}
+
+pub(crate) fn detect(json: bool) -> Result<()> {
+    let (_, found) = look()?;
     if json {
         println!("{}", serde_json::to_string_pretty(&found)?);
     } else {
         print!("{}", render(&found, &home()));
+    }
+    Ok(())
+}
+
+/// The variables that move volee's own files.
+const PLACE_VARIABLES: &[&str] = &[
+    "VOLEE_CONFIG_DIR",
+    "VOLEE_STATE_DIR",
+    "VOLEE_DATA_DIR",
+    "VOLEE_SOCKET",
+];
+
+/// The program a person types to run this volee: its name when the `PATH`
+/// gives this very one, else its path. A wrapper script named as the person
+/// calls volee, beside the program, stands for it.
+fn program_word(env: &Vars, program: &Path, name: &str) -> String {
+    let beside = program.with_file_name(name);
+    let ours = if beside.is_file() { &beside } else { program };
+    let resolved = |path: &Path| std::fs::canonicalize(path).ok();
+    match volee_mux::find_program(name, env) {
+        Some(found) if resolved(&found).is_some() && resolved(&found) == resolved(ours) => {
+            name.to_owned()
+        }
+        _ => ours.display().to_string(),
+    }
+}
+
+/// The words that run the same volee on the same files from another shell: a
+/// pane volee proposes a command in does not have the variables of this one.
+/// `plain` is the configuration file `word` uses without any of them.
+fn typed_words(env: &Vars, word: &str, config_file: &Path, plain: Option<&Path>) -> Vec<String> {
+    if plain == Some(config_file) {
+        return vec![word.to_owned()];
+    }
+    let carried: Vec<String> = PLACE_VARIABLES
+        .iter()
+        .chain([&"VOLEE_COMMAND"])
+        .filter_map(|name| env.get(*name).map(|value| format!("{name}={value}")))
+        .collect();
+    let mut words = Vec::new();
+    if !carried.is_empty() {
+        words.push("env".to_owned());
+        words.extend(carried);
+    }
+    words.push(word.to_owned());
+    words
+}
+
+/// `<word> config path` with none of volee's variables: it reads and writes
+/// nothing.
+fn plain_config_file(env: &Vars, word: &str) -> Option<PathBuf> {
+    let program = volee_mux::find_program(word, env).unwrap_or_else(|| PathBuf::from(word));
+    let mut command = Command::new(program);
+    command.args(["config", "path"]);
+    for name in env.keys().filter(|name| name.starts_with("VOLEE_")) {
+        command.env_remove(name);
+    }
+    let output = command.output().ok().filter(|o| o.status.success())?;
+    let text = String::from_utf8(output.stdout).ok()?;
+    Some(PathBuf::from(text.trim_end_matches('\n')))
+}
+
+fn quoted(words: &[String]) -> String {
+    words
+        .iter()
+        .map(|word| volee_mux::shell::quote(word))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// How many repositories the offer names.
+const NAMED: usize = 5;
+
+/// Some names, or how many more there are.
+fn named(names: &[String]) -> String {
+    let mut text = names
+        .iter()
+        .take(NAMED)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    if names.len() > NAMED {
+        let _ = write!(text, " and {} more", names.len() - NAMED);
+    }
+    if text.is_empty() {
+        "none seen".to_owned()
+    } else {
+        text
+    }
+}
+
+/// What was found and what the session may do, before the question.
+/// `multiplexer` is the one volee runs in, as people write its name.
+fn offer(found: &Detection, multiplexer: Option<&str>, model: &str) -> String {
+    let mut out = String::from("volee looked at this machine. Nothing was written.\n\n");
+    let claude = &found.claude;
+    let mode = claude.permission_mode.as_deref().unwrap_or("not set");
+    let version = claude.version.as_deref().unwrap_or("?");
+    let hooked: Vec<String> = found
+        .repositories
+        .iter()
+        .filter(|repo| repo.settings.iter().any(|file| file.volee > 0))
+        .map(|repo| cell(&repo.name))
+        .collect();
+    let repositories: Vec<String> = found.repositories.iter().map(|r| cell(&r.name)).collect();
+    line(
+        &mut out,
+        "  Claude Code",
+        &format!("{version} · permission mode {mode}"),
+    );
+    line(&mut out, "  multiplexer", multiplexer.unwrap_or("none"));
+    line(&mut out, "  repositories", &named(&repositories));
+    line(
+        &mut out,
+        "  sessions",
+        &match found.sessions.list.len() {
+            0 => "none open".to_owned(),
+            count => format!("{count} open"),
+        },
+    );
+    line(
+        &mut out,
+        "  hooks",
+        &if hooked.is_empty() {
+            "none".to_owned()
+        } else {
+            format!("in {}", named(&hooked))
+        },
+    );
+    out.push_str("\nNext, a Claude Code session asks how you work and proposes a setup.\n\n");
+    line(&mut out, "  model", model);
+    line(
+        &mut out,
+        "  where",
+        &multiplexer.map_or_else(
+            || "this terminal".to_owned(),
+            |name| format!("a new {name} tab, \"{SETUP_NAME}\""),
+        ),
+    );
+    line(
+        &mut out,
+        "  it may",
+        "read; it cannot edit files (--disallowedTools)",
+    );
+    line(
+        &mut out,
+        "  it asks",
+        "before your commands run (--permission-mode manual);",
+    );
+    line(&mut out, "", "your own allow rules still apply");
+    line(
+        &mut out,
+        "  it writes",
+        if multiplexer.is_some() {
+            "nothing itself: each command is typed in a pane, you press Enter"
+        } else {
+            "nothing itself: it prints each command, you run it"
+        },
+    );
+    line(
+        &mut out,
+        "  it uses",
+        "your Claude account; names and paths above are sent to it",
+    );
+    out
+}
+
+/// The same setup by hand: the commands, for the repositories where a session
+/// runs.
+fn by_hand(found: &Detection, typed: &str) -> String {
+    let paths: Vec<String> = found
+        .repositories
+        .iter()
+        .filter(|repo| repo.sessions > 0 && repo.exists)
+        .map(|repo| volee_mux::shell::quote(&printable(&repo.path.display().to_string())))
+        .collect();
+    let paths = if paths.is_empty() {
+        vec!["<repository>".to_owned()]
+    } else {
+        paths
+    };
+    let mut out = String::from("No AI. To set volee up by hand:\n\n");
+    if found.configuration.exists {
+        for path in &paths {
+            let _ = writeln!(out, "  {typed} repos add {path}");
+        }
+    } else {
+        let repos = paths.join(" --repo ");
+        let _ = writeln!(out, "  {typed} config init --repo {repos} --no-auto-review");
+    }
+    for path in &paths {
+        let _ = writeln!(out, "  {typed} doctor --project {path}");
+    }
+    let _ = writeln!(out, "  {typed}");
+    out
+}
+
+/// `volee setup`: shows what was found, asks, then opens the session.
+pub(crate) fn open(model: String) -> Result<()> {
+    let (input, found) = look()?;
+    let claude = &found.claude;
+    if !claude.supported {
+        match &claude.version {
+            None => bail!("Claude Code is needed: {}", claude.how),
+            Some(version) => bail!(
+                "Claude Code {version} is too old, {} or later is needed (`claude update`)",
+                claude.minimum
+            ),
+        }
+    }
+    let env = input.env;
+    let home = home();
+    let adapters = volee_mux::detect(&home, &env);
+    let here = volee_mux::current(&adapters, &env);
+    let multiplexer = here.map(|a| if a.name() == "rex" { "Rex" } else { a.name() });
+    let program = std::env::current_exe().context("cannot find this program")?;
+    let word = program_word(&env, &program, &input.command);
+    let typed = quoted(&typed_words(
+        &env,
+        &word,
+        &input.config_file,
+        plain_config_file(&env, &word).as_deref(),
+    ));
+
+    print!("{}", offer(&found, multiplexer, &model));
+    print!("\nOpen it? [y] yes   [n] the same setup without AI   [q] quit: ");
+    std::io::stdout().flush()?;
+    if !std::io::stdin().is_terminal() {
+        println!();
+        bail!("nothing was opened: answer from a terminal");
+    }
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    match answer.trim() {
+        "y" | "yes" => {}
+        "n" | "no" => {
+            print!("\n{}", by_hand(&found, &typed));
+            return Ok(());
+        }
+        _ => {
+            println!("Nothing was opened.");
+            return Ok(());
+        }
+    }
+
+    // The hooks the session proposes post to the daemon, and take effect in
+    // sessions already running, this one among them.
+    if let Err(error) = super::launch::start_daemon() {
+        eprintln!("warning: the daemon did not start: {error:#}");
+    }
+    let claude = volee_mux::find_program(&claude.program, &env)
+        .map_or_else(|| claude.program.clone(), |path| path.display().to_string());
+    let session = SetupSession {
+        claude,
+        model,
+        cwd: input.cwd,
+        brief: paths()?
+            .state_dir
+            .join("briefs")
+            .join(format!("setup-{}.md", new_session_id())),
+        volee: volee_mux::shell::quote(&word),
+        typed,
+        env,
+    };
+    if let Some(multiplexer) = here {
+        let done = session.open_tab(multiplexer);
+        let text = done.report.lines.join("\n");
+        if !done.ok {
+            bail!("{text}");
+        }
+        println!("{}", printable(&text));
+    } else {
+        let status = session.run_here().context("cannot start Claude Code")?;
+        if !status.success() {
+            bail!("Claude Code ended with {status}");
+        }
     }
     Ok(())
 }
@@ -241,5 +527,109 @@ fn hooks_summary(files: &[SettingsFile]) -> String {
         "none".to_owned()
     } else {
         parts.join(", ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use super::*;
+
+    fn executable(path: &Path) {
+        fs::write(path, "#!/bin/sh\n").unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[test]
+    fn the_typed_program_is_this_one_or_its_wrapper() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mine, other) = (dir.path().join("mine"), dir.path().join("other"));
+        fs::create_dir_all(&mine).unwrap();
+        fs::create_dir_all(&other).unwrap();
+        let program = mine.join("volee");
+        executable(&program);
+        executable(&other.join("volee"));
+        let path = |dir: &Path| Vars::from([("PATH".to_owned(), dir.display().to_string())]);
+        assert_eq!(program_word(&path(&mine), &program, "volee"), "volee");
+        // Another volee is first on the PATH: the name would run it.
+        assert_eq!(
+            program_word(&path(&other), &program, "volee"),
+            program.display().to_string()
+        );
+        let wrapper = mine.join("tower");
+        executable(&wrapper);
+        assert_eq!(program_word(&path(&mine), &program, "tower"), "tower");
+        assert_eq!(
+            program_word(&path(&other), &program, "tower"),
+            wrapper.display().to_string()
+        );
+    }
+
+    #[test]
+    fn a_proposed_command_keeps_the_directories_of_this_shell() {
+        let env = Vars::from([
+            ("VOLEE_CONFIG_DIR".to_owned(), "/trial/config".to_owned()),
+            ("VOLEE_STATE_DIR".to_owned(), "/trial/state".to_owned()),
+            ("VOLEE_LOG".to_owned(), "debug".to_owned()),
+        ]);
+        let file = Path::new("/trial/config/config.lua");
+        let usual = Path::new("/home/ada/.config/volee/config.lua");
+        assert_eq!(
+            typed_words(&env, "volee", file, Some(usual)),
+            [
+                "env",
+                "VOLEE_CONFIG_DIR=/trial/config",
+                "VOLEE_STATE_DIR=/trial/state",
+                "volee"
+            ]
+        );
+        // A wrapper that finds the same files needs none of them.
+        assert_eq!(typed_words(&env, "volee", file, Some(file)), ["volee"]);
+    }
+
+    fn found() -> Detection {
+        let dir = tempfile::tempdir().unwrap();
+        let input = Input {
+            env: Vars::from([("HOME".to_owned(), dir.path().display().to_string())]),
+            cwd: dir.path().to_owned(),
+            config_file: dir.path().join("config.lua"),
+            command: "volee".to_owned(),
+        };
+        volee_setup::detect(&input, &SystemRunner)
+    }
+
+    #[test]
+    fn the_offer_says_where_the_session_opens_and_what_it_may_do() {
+        let found = found();
+        let tab = offer(&found, Some("Rex"), "sonnet");
+        assert!(tab.contains("a new Rex tab, \"volee setup\""), "{tab}");
+        assert!(tab.contains("typed in a pane, you press Enter"), "{tab}");
+        assert!(tab.contains("it cannot edit files"), "{tab}");
+        let alone = offer(&found, None, "haiku");
+        assert!(alone.contains("this terminal"), "{alone}");
+        assert!(alone.contains("it prints each command"), "{alone}");
+        assert!(alone.contains("haiku"), "{alone}");
+    }
+
+    #[test]
+    fn without_ai_the_commands_are_printed() {
+        let text = by_hand(&found(), "volee");
+        assert!(
+            text.contains("volee config init --repo <repository> --no-auto-review"),
+            "{text}"
+        );
+        assert!(
+            text.contains("volee doctor --project <repository>"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn many_repositories_are_counted() {
+        let names: Vec<String> = (0..7).map(|n| format!("r{n}")).collect();
+        assert_eq!(named(&names), "r0, r1, r2, r3, r4 and 2 more");
+        assert_eq!(named(&[]), "none seen");
     }
 }

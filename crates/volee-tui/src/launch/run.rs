@@ -21,7 +21,7 @@ const FETCH: Duration = Duration::from_secs(20);
 /// How long `claude --bg` may take to start a session.
 const BACKGROUND: Duration = Duration::from_secs(60);
 /// How long a new tab is watched: a command that fails at once closes it.
-const SETTLE: Duration = Duration::from_millis(1500);
+pub(super) const SETTLE: Duration = Duration::from_millis(1500);
 
 /// What a launch or a proposal ended as.
 #[derive(Clone, Debug)]
@@ -79,7 +79,7 @@ fn close(setup: &Setup, id: &str) {
     }
 }
 
-fn write_brief(path: &Path, text: &str) -> Result<(), String> {
+pub(super) fn write_brief(path: &Path, text: &str) -> Result<(), String> {
     let failed = |error: std::io::Error| format!("cannot write {}: {error}", path.display());
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(failed)?;
@@ -181,13 +181,13 @@ fn in_tab(
 }
 
 /// The name of a multiplexer as people write it.
-fn spoken(name: &str) -> &str {
+pub(super) fn spoken(name: &str) -> &str {
     if name == "rex" { "Rex" } else { name }
 }
 
 /// The variables of a client that runs inside a Claude Code session are about
 /// that session, not about the one that starts.
-fn about_a_session(name: &str) -> bool {
+pub(super) fn about_a_session(name: &str) -> bool {
     name == "CLAUDECODE"
         || name == "CLAUDE_PID"
         || name == "CLAUDE_EFFORT"

@@ -36,15 +36,19 @@ enum Command {
     /// Try the interface on an invented machine: the same screens and keys,
     /// with no daemon, no Claude Code and no quota. Nothing is written.
     Demo,
-    /// Look at this machine to set volee up, read only.
+    /// Set volee up with the help of a Claude Code session: it asks how you
+    /// work and proposes each change, which you run.
     Setup {
-        /// Print what was found: Claude Code, the multiplexer, the open
+        /// Only print what was found: Claude Code, the multiplexer, the open
         /// sessions, the repositories and the hooks. Nothing is written.
-        #[arg(long, required = true)]
+        #[arg(long)]
         detect: bool,
         /// As JSON.
         #[arg(long, requires = "detect")]
         json: bool,
+        /// The model of the session.
+        #[arg(long, conflicts_with = "detect", default_value = volee_tui::launch::SETUP_MODEL)]
+        model: String,
     },
     /// List, add or remove the repositories volee knows.
     #[command(subcommand)]
@@ -535,7 +539,15 @@ fn main() -> ExitCode {
             ConfigCommand::Check => cmd::config::check(),
         }),
         Command::Demo => cmd::tui::demo(),
-        Command::Setup { json, .. } => report(cmd::setup::detect(json)),
+        Command::Setup {
+            detect,
+            json,
+            model,
+        } => report(if detect {
+            cmd::setup::detect(json)
+        } else {
+            cmd::setup::open(model)
+        }),
         Command::Repos(command) => report(match command {
             ReposCommand::Ls => cmd::repos::list(),
             ReposCommand::Add { path } => cmd::repos::add(&path),
@@ -772,13 +784,16 @@ mod tests {
             parse(&["volee", "setup", "--detect", "--json"]),
             Command::Setup {
                 detect: true,
-                json: true
+                json: true,
+                ..
             }
         ));
-        assert!(
-            Cli::try_parse_from(["volee", "setup"]).is_err(),
-            "only the detection exists"
-        );
+        assert!(matches!(
+            parse(&["volee", "setup"]),
+            Command::Setup { detect: false, model, .. } if model == "sonnet"
+        ));
+        assert!(Cli::try_parse_from(["volee", "setup", "--json"]).is_err());
+        assert!(Cli::try_parse_from(["volee", "setup", "--detect", "--model", "haiku"]).is_err());
         assert!(matches!(
             parse(&["volee", "repos", "add", "../web"]),
             Command::Repos(super::ReposCommand::Add { .. })

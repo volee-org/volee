@@ -157,7 +157,7 @@ fn adapters(setup: &Setup) -> Vec<Box<dyn volee_mux::Multiplexer>> {
 }
 
 /// Starts the daemon when none runs: it keeps the records.
-fn start_daemon() -> Result<()> {
+pub(super) fn start_daemon() -> Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
