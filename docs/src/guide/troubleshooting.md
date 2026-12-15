@@ -1,0 +1,76 @@
+# Troubleshooting
+
+Start with `volee daemon status` and `volee doctor`: they say what is missing.
+The daemon's log is `~/.local/state/volee/daemon/logs/daemon.log`;
+`VOLEE_LOG=debug` makes a daemon started with it say more.
+
+## An agent does not appear
+
+volee shows what `claude agents --json` lists: check that the session is there.
+A `claude -p` run is not an agent. A session that ended is hidden: `.` shows
+what ended.
+
+## An agent appears, but its permissions and questions stay in its terminal
+
+Its hooks are missing or were added after it started. Run `volee doctor` at the
+root of its repository (or `--user`), then restart the session. Sessions that
+volee launched carry the hooks by themselves.
+
+## `↵` does not open the agent's screen
+
+The [live view](interface.md#the-live-view) works for agents in Rex and tmux
+panes found for sure. volee says where the agent is otherwise. A session that
+started before the hooks were installed is found by its process or guessed from
+its directory; restart it.
+
+## The daemon does not start
+
+The log says why. `cannot listen for hooks on 127.0.0.1:47835` means the port
+is taken: set another [`hooks.port`](configuration.md#hooks) and run
+`volee doctor` again where you installed hooks.
+
+## `config.lua` is ignored
+
+The daemon says so in its log and uses the defaults when the file fails.
+`volee config check` shows the file and line.
+
+## A rules file is broken
+
+volee then gives every change the safest answer (high risk, no automatic
+merge) and says so. `volee doctor` shows the file and line.
+
+## A merge is refused
+
+The message says why. The common cases: no open pull request at the branch's
+tip (push and open one); the main checkout is not on the base branch or has
+uncommitted changes (for a repository without GitHub); a guessed base that is
+not the one you want ([set it](configuration.md#the-base-branch)).
+
+## A worktree cannot be removed
+
+Worktrees says why: an agent is in it, it has uncommitted changes, it is locked,
+or nothing proves its work landed. volee does not force it; `git worktree
+remove` is yours to run.
+
+# Questions
+
+**Does volee read my code or send it anywhere?** volee runs on your machine and
+listens on the loopback interface only. It runs your `git` and `gh`, and Claude
+Code for reviews and resumed sessions, which use your account as usual.
+
+**Does it change my Claude Code settings?** Only the file you name with
+`volee doctor` (or agree to in the setup), and only its own entries.
+
+**Do agents have to be started by volee?** No. Every Claude Code session of the
+machine is listed. Those volee launched also know their place (worker, mission,
+lead).
+
+**What happens if volee is not running?** Claude Code behaves as usual: a hook
+that cannot reach the daemon does not block it.
+
+**Can agents of other AIs use it?** They can
+[ask you a question](../reference/mcp.md). volee does not observe them
+otherwise.
+
+**Does quitting the interface stop anything?** No: the daemon keeps running,
+and agents are not volee's processes.

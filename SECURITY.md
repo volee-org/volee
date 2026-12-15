@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-volee is in early development. During the 0.x series, only the latest release
-receives security fixes.
+volee is in early development. While its version is below 1.0, only the latest
+release receives security fixes.
 
 | Version        | Supported |
 | -------------- | --------- |
@@ -45,16 +45,23 @@ give us a reasonable amount of time to ship a fix before you disclose publicly.
 
 ## Security model
 
-- The daemon listens on a Unix socket that only the current user can read and
-  write.
-- volee never edits your Claude Code settings.
-- volee launches every agent with an explicit permission mode: `manual`
-  unless you configure another, and never `bypassPermissions`.
-- volee never deletes branches.
-- Cleanup of worktrees and branches requires evidence that the work was
-  delivered, or that nothing was ever done in the worktree (a launch that
-  failed before its session started, ADR 0016). volee reuses such a
-  worktree only for the same launch run again, never one that holds work.
+- The daemon listens on a Unix socket that only the current user can open, and
+  on the loopback interface for Claude Code's hooks, which carry a per-install
+  token.
+- volee writes Claude Code settings only into the file you name with
+  `volee doctor`, or agree to in the guided start, and only its own entries.
+- The daemon starts no agent and types into no terminal. The client starts an
+  agent when you, or a lead you started, ask. A command volee proposes is typed
+  at a prompt and not run. In the live view, your keys go to the agent's pane
+  while the view is open.
+- A permission or a question is decided by you. When volee cannot answer,
+  Claude Code asks in its own terminal.
+- volee merges when you confirm it, or by an automatic merge you turned on for
+  that repository, which never applies to a high risk change.
+- volee never deletes branches, and removes a worktree only when you ask and
+  there is evidence that nothing in it would be lost.
+- A repository's rules file is not trusted: it can raise the risk of a change,
+  never lower it, and cannot turn automatic merging on or define a command.
 
 If you find a way to break one of these properties, please report it as a
 vulnerability.
@@ -63,20 +70,14 @@ vulnerability.
 
 These follow from the design and are not vulnerabilities:
 
-- **Every process that runs as you.** The daemon accepts any process that
-  can open its socket, and takes the caller's word for who it acts for. Any
-  program you run can therefore act as you: send messages in your name, answer
-  agents' questions, launch, stop or tidy agents, and abort or close
-  missions. That includes a command an agent runs with its shell tool, such
-  as `volee msg send` or `volee mission close --force`. The MCP server volee
-  gives an agent always acts for that agent; only a process that talks to
-  the socket directly can claim another identity. Guard the socket as you
-  guard your shell.
-- **The MCP tools of the agents volee launches.** Their settings allow every
-  volee tool (`mcp__volee`) without a permission prompt, so that a background
-  agent never stalls on asking to send a message or a report. A mission's
-  coordinator can therefore launch workers, and close its mission once
-  volee sees every worker delivered, without asking you. It launches at
-  most `[missions] max_workers` agents (8 by default), only in the
-  repositories the mission names. The workers it launches get the same
-  permission mode and tools as any agent volee launches.
+- **Every process that runs as you.** The daemon accepts any process that can
+  open its socket. A program you run, including a command an agent runs with
+  its shell tool, can therefore do what you can do in the interface: answer a
+  held request, merge, remove a worktree, close a mission. Guard the socket as
+  you guard your shell.
+- **The hook token** sits in the settings file that holds the hooks, readable
+  by you. Whoever reads it can post events and show false requests.
+- **The multiplexer.** Showing a pane and relaying keys goes through Rex or
+  tmux, which any process of yours can drive too.
+- **Your tools.** volee runs your `git`, `gh`, `claude` and the editor and diff
+  commands of your configuration, with your sign-ins.

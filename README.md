@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-**A control tower for your Claude Code agents: it tells you what needs a decision, and lets you decide with as little reading as the risk allows.**
+**A control tower for your coding agents, in your terminal.**
 
 [![CI](https://github.com/volee-org/volee/actions/workflows/ci.yml/badge.svg)](https://github.com/volee-org/volee/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-volee--org.github.io-8839ef)](https://volee-org.github.io/volee/)
@@ -16,84 +16,106 @@
 
 </div>
 
-> [!NOTE]
-> This is volee v2, a restart on the `v2` branch. It is not released yet: the
-> latest release (0.18) is a different tool, a terminal interface that owned
-> the agents' terminals. The [roadmap](https://volee-org.github.io/volee/project/roadmap.html)
-> says what remains before v2.0.0.
-
-## Why
-
 You run several Claude Code agents at once, across repositories. The scarce
 resource is no longer typing, it is attention: every agent produces work to
 read, questions to answer and permissions to grant, at moments you do not
-choose. The two ways to fail are rubber-stamping (approve everything) and
-overload (read everything).
+choose. volee watches them all, shows who works for whom, and puts what needs
+you one key away.
 
-volee watches your agents and puts what needs you in one **decision inbox**, a
-page in your browser served by a small local daemon:
+```text
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                             demo
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃   ◆ lead                                             lead      ⠴ working     31%  ┃
+│   ◆ lead             ◉ │ ┃   ├─ ◆ refunds                                       mission   ⠴ working     22%  ┃
+│                        │ ┃ ▸ │  ├─ ● refunds-api                                worker    ◉ permission  48%  ┃
+│ ▾ MISSIONS ─────────── │ ┃   │  │  ╰─ ◆ Explore: how orders are paid                              ⠴ 3 min   ┃
+│   ◆ refunds          ◉ │ ┃   │  ╰─ ⠴ refunds-web                                worker    ⠴ working     27%  ┃
+│                        │ ┃   ╰─ ● docs-fix                                      worker    ✓ finished     9%  ┃
+│ ▾ ON THEIR OWN ─────── │ ┃                                                                                   ┃
+│   ○ notes            ○ │ ┃  A worker under a mission is launched by its coordinator.                         ┃
+│   ◉ search-spike     ◉ │ ┃  docs-fix is finished: select it and press o to read it.                          ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · refunds-api · permission ───────────────────────────────────────────────────────────────────────────╮
+│ Bash  make migrate                                                                                              │
+│       Apply the refunds table to the local database                                                             │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                                   │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
 
-- **A permission** an agent asks for: allow once, allow with a rule Claude Code
-  suggested, or deny with a reason the model reads.
-- **A question** an agent asks: pick one of the proposed answers or write your
-  own, without going to the terminal.
-- **Finished work**: read it in layers (summary, plan, open points, AI review,
-  diagram, guided diff), only as deep as its risk asks, then merge, ask for a
-  fix, comment a line or open the file in your own editor.
+This is `volee demo`: the interface on invented agents, with no setup.
 
-![A low risk change in the inbox](docs/src/images/rules-3-low-inbox.png)
+## What you get
 
-## How it works
+- **Every agent on one screen.** Leads, missions, workers and subagents as a
+  tree, or one line each with the most urgent first: state, branch, changes,
+  model, context used.
+- **Decisions without leaving the screen.** Allow or deny a permission, answer
+  a question, read finished work with its risk and an AI review, then merge or
+  ask for a fix.
+- **An agent's screen inside volee.** `↵` opens its Rex or tmux pane, your
+  keys go to it, `ctrl+q` comes back.
+- **Work handed out from the same place.** `+` starts a worker, a mission or a
+  lead, each on its own branch.
+- **Your rules, in Lua.** What is risky, who reviews it, what may merge by
+  itself.
 
-volee **observes** Claude Code. It never holds an agent's terminal, and starts
-one only when you ask. In the terminal interface, `↵` opens an agent's Rex or
-tmux pane inside volee and your keys go to it while it is open; `ctrl+q` comes
-back.
-
-- Claude Code posts its **hooks** over `http` to the daemon on `127.0.0.1`.
-  A permission or a question is held until you decide in the browser, then
-  answered through the hook's response; if you answer in the terminal first,
-  the card goes away.
-- The daemon lists sessions with `claude agents --json`, reads git in each
-  session's directory and reads the transcript for the plan and the reasons.
-  Git is the truth, the transcript is commentary, and when a transcript cannot
-  be read the screen says so and shows what git and the hooks know.
-- Your **rules** are Lua: `config.lua` for the machine and `rules.lua` (one per
-  repository, one personal) for risk, the layers shown, the review plan and
-  automatic merge. A broken file falls back to the safest rule: full read, no
-  automatic merge.
-- The **AI review** is Claude Code's own `/code-review`, shown as an opinion on
-  the card, never as a gate.
-- Merging is done by the daemon with delivery evidence and a journal line;
-  automatic merge exists for low risk changes, in the repositories you list.
-- An optional adapter (Rex) focuses an agent's terminal from the page.
-
-Read the [architecture overview](https://volee-org.github.io/volee/architecture/overview.html)
-and the [design decisions](https://volee-org.github.io/volee/adr/README.html).
+volee **observes** Claude Code through its hooks, `claude agents --json`, git
+and `gh`. The daemon never starts an agent and never holds a terminal.
 
 ## Install
 
-v2 is not released yet, so there is no public install line to copy. Build it
-from source (Rust 1.90 or later, and Node 24 for the web interface):
+macOS or Linux, with [Claude Code](https://code.claude.com) 2.1.330 or later
+and git 2.40 or later.
 
 ```sh
-git clone --branch v2 https://github.com/volee-org/volee
-cd volee
-(cd ui && npm ci && npm run build)   # the interface the binary embeds
-cargo build --release -p volee-cli   # target/release/volee
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
 ```
 
-Or test the installer from a local build, without a release and without
-downloading anything: `scripts/install-local.sh [PREFIX]` (needs dist, Rust and
-Node). The [installation guide](https://volee-org.github.io/volee/guide/installation.html)
-covers both.
+Or from source, with Rust 1.90 or later:
 
-volee supports macOS and Linux and needs [Claude Code](https://code.claude.com)
-2.1.330 (the version v2 was measured on; it needs hooks over `http` and
-`claude agents --json`).
+```sh
+cargo install --locked --git https://github.com/volee-org/volee volee-cli
+```
 
-Then, in the [getting started guide](https://volee-org.github.io/volee/guide/getting-started.html):
-start the daemon, run `volee doctor` in a project, run `volee ui`.
+## First run
+
+```sh
+volee
+```
+
+The first time, volee looks at your machine, shows what it found and proposes
+what to write: a configuration file, and its hooks in the repositories you
+pick. Nothing is written before you agree. Claude Code reads hooks when a
+session starts, so restart the sessions that were open.
+
+`volee setup` does the same with a Claude Code session that asks you a few
+questions, and `volee demo` shows the interface without touching anything.
+
+## Keys
+
+| Key | |
+| --- | --- |
+| `?` | every key of the screen you are on |
+| `1` to `5` | Tree, All, Messages, Journal, Worktrees |
+| `↑↓←→` or `hjkl` | move |
+| `↵` | view the agent inside volee (`ctrl+q` back) |
+| `p` | go to its pane in Rex or tmux |
+| `o` | open: the whole request, or the finished work |
+| `y` `a` `n` | allow once, always, deny |
+| `+` | new worker, mission or lead |
+| `S` | setup and repositories |
+| `q` | quit (the daemon keeps running) |
+
+## Documentation
+
+[volee-org.github.io/volee](https://volee-org.github.io/volee/):
+[getting started](https://volee-org.github.io/volee/guide/getting-started.html),
+[the interface](https://volee-org.github.io/volee/guide/interface.html),
+[configuration](https://volee-org.github.io/volee/guide/configuration.html),
+[rules](https://volee-org.github.io/volee/reference/rules.html),
+[architecture](https://volee-org.github.io/volee/architecture/overview.html)
+and [design decisions](https://volee-org.github.io/volee/adr/README.html).
 
 ## Contributing
 

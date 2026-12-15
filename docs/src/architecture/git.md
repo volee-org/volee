@@ -1,7 +1,7 @@
 # Git
 
 volee reads repositories through the `Git` trait of the `volee-git` crate
-([ADR 0010](../adr/0010-git-access.md)). Its implementation runs your own
+([ADR 0005](../adr/0005-git-through-the-cli.md)). Its implementation runs your own
 `git` executable, so volee sees what you see, your configuration included.
 Code that depends on git is tested against a fake implementation of the
 trait; the implementation itself is tested against real temporary
@@ -24,18 +24,20 @@ repositories, also under a deliberately hostile git configuration.
   files are always looked for, submodule changes always count, and diffs are
   produced without colors, external diff programs, relative paths or custom
   prefixes.
-- Queries time out after 30 seconds, creating or removing a worktree after 10
-  minutes, a fetch after 5 minutes. A command that times out is stopped with
+- Queries time out after 30 seconds, commands that write after 10 minutes. A
+  command that times out is stopped with
   everything it started: SIGTERM first, so git can remove its lock files and
   half-made worktrees, then SIGKILL two seconds later. At most four commands
   run at the same time.
-- A fetch forgets remote branches deleted on the remote (`--prune`) and does
-  not overwrite `FETCH_HEAD`.
+- The daemon never fetches: what you fetched is what it sees.
+  `volee launch worker` runs `git fetch origin` before the worker starts, so
+  that it branches from a recent base.
 
 ## The base branch
 
-Which branch that is follows one rule for the whole of volee,
-[ADR 0046](../adr/0046-the-base-of-a-branch-follows-one-rule.md).
+Which branch that is follows one rule for the whole of volee
+([the rule](../guide/configuration.md#the-base-branch),
+[ADR 0018](../adr/0018-base-of-a-branch.md)).
 
 Delivery evidence compares an agent's branch with its base branch (`main`,
 `develop`...). volee uses `origin/<base>` when that remote-tracking branch
@@ -44,7 +46,7 @@ local branch otherwise.
 
 ## Delivery evidence
 
-[ADR 0011](../adr/0011-safety-and-delivery-evidence.md) lets volee remove a
+[ADR 0006](../adr/0006-delivery-evidence.md) lets volee remove a
 worktree only on evidence. The evidence describes the agent's branch, not
 wherever its worktree happens to point: when `HEAD` is detached or another
 branch is checked out, volee says so and still reports on the branch. Here is
@@ -62,8 +64,8 @@ Proving a merge needs memory. A branch whose commits were merged has no commit
 left that its base branch lacks, exactly like a branch that never had any. So
 the evidence records the last tip seen with commits of its own
 (`unmerged_tip`), and the next check, given that memory, reports the work as
-merged once that commit is part of the base branch. The daemon keeps the
-memory in its `delivery-updated` events. Some consequences are worth knowing:
+merged once that commit is part of the base branch. The daemon keeps that
+memory in its database. Some consequences are worth knowing:
 
 - A branch never seen with commits of its own is never "merged", even though
   its tip is in the base branch: fast-forwarding an empty branch to a newer
@@ -78,18 +80,16 @@ memory in its `delivery-updated` events. Some consequences are worth knowing:
 
 - **The agents view** reads git for every session whose directory is in a
   repository, with one cheap `git status` per reading and a full reading only
-  when something changed (see [the overview](overview.md#agents-and-finished-work)):
-  repository, worktree, branch, base, commits ahead and behind, uncommitted
-  changes, merged or not, diff summary.
-- **The work screen** reads the diff when you open it, and again after you opened
-  an editor.
-- **Merge and tidy** read the delivery evidence just before and just after they
-  act.
+  when something changed (see [the daemon](daemon.md#agents)): repository,
+  worktree, branch, base, commits ahead and behind, uncommitted changes,
+  merged or not, diff summary.
+- **The work screen** reads the diff when you open it, and again after you
+  opened an editor.
+- **Merge and worktree removal** read the delivery evidence just before and
+  just after they act.
 - git and the forge never run under the daemon's state lock or on a request
-  path that waits for them: they run on background threads, four at a time and
-  one job per agent. A failure is logged and the next trigger tries again.
-- Fetching is the `[git] fetch` setting, and does not apply to the sessions you
-  started ([Configuration](../guide/configuration.md#git)).
+  path that waits for them: they run on background threads, at most four git
+  commands at a time. A failure is logged and the next trigger tries again.
 
 ## Pull requests
 
@@ -122,7 +122,7 @@ part of it, until the next look-up finds them in it.
 ## Merging
 
 A merge is the one place volee changes a repository
-([ADR 0041](../adr/0041-actions-on-a-finished-change-and-how-a-fix-reaches-the-agent.md)).
+([ADR 0013](../adr/0013-merge-and-fix-requests.md)).
 A repository whose `origin` is on a forge gets its pull request merged through
 `gh` (a draft is marked ready; the method is the repository's `merge` setting,
 else the first one the forge allows). Any other repository gets a merge commit of
@@ -133,7 +133,8 @@ forge again, and a merge that cannot be shown is reported as failed.
 
 ## Removing a worktree
 
-`volee tidy` never forces. It refuses to remove the main checkout, a locked
+Removing a worktree is asked for in the
+[Worktrees view](../guide/interface.md), and volee never forces it. It refuses to remove the main checkout, a locked
 worktree, a worktree with uncommitted changes or untracked files, and a detached
 `HEAD` that no branch, tag or remote-tracking branch contains, since those
 commits would be lost with the worktree. Ignored files, such as build outputs,

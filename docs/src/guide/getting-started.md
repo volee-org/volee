@@ -1,116 +1,94 @@
 # Getting started
 
-This takes about five minutes. You need volee installed (see
-[Installation](installation.md)), Claude Code 2.1.330 or later, and a
-repository where you run Claude Code.
+This takes a few minutes. You need volee installed
+([Installation](installation.md)) and a repository where you run Claude Code.
 
-## 1. Start the daemon
-
-```sh
-volee daemon start
-volee daemon status
-```
-
-The daemon is a small local process. It receives Claude Code's hooks on
-`127.0.0.1` (port 47835 by default), keeps what it learns in SQLite, and
-serves the inbox. `volee daemon status` says whether it runs, and whether it
-found Claude Code and `gh`.
-
-## 2. Hook Claude Code to the daemon
-
-Claude Code only tells volee what happens if its settings say where to post.
-In the project you work in:
+To look before touching anything:
 
 ```sh
-cd ~/code/my-project
-volee doctor
+volee demo
 ```
 
-`volee doctor` writes the hook entries into that project's
-`.claude/settings.local.json` (the file Claude Code keeps out of version
-control) and checks that the daemon answers. It prints what it wrote, never
-touches another file, and keeps every other setting and every hook that is not
-volee's. It writes a project's file only inside a git repository: from
-elsewhere, or from a folder inside one, it writes nothing and tells you the
-`--project` to give. To cover every project of your user in one go, run
-`volee doctor --user`, which writes `~/.claude/settings.json` instead.
-`volee doctor --remove` takes the entries out again, and deletes the file if
-`doctor` had created it and nothing else is in it.
+It shows the interface on invented agents, with no daemon, no Claude Code and
+no cost. `q` leaves.
 
-Hooks are read when a session starts: sessions that were already open keep
-working without volee until they restart.
-
-## 3. Open the inbox
+## The first run
 
 ```sh
-volee ui
+volee
 ```
 
-This opens a page in your browser at `http://127.0.0.1:47835/`. The link
-carries a token in its fragment, so the page can talk to the daemon, and only
-works on this machine. Keep the tab open: it updates by itself.
+With no `config.lua`, volee opens its **setup** once, in five steps.
 
-With nothing to decide it says "Nothing needs you". Start a Claude Code
-session in the project and ask it for something that needs a permission, for
-example to run a shell command. A permission card appears within a second,
-with the tool and its input. Allow it from the page: the agent goes on, and you
-did not touch its terminal.
+1. **Looking.** It reads, and changes nothing: the version of Claude Code, its
+   permission mode, the hooks already there, the multiplexer you are in, the
+   sessions running, the repositories they work in (and their neighbours),
+   `git`, `gh`, `delta` and your editors.
+2. **Found.** What it saw. `+` adds a repository by its path.
+3. **Colors.** The list of themes, previewed on the whole screen. `↵` keeps
+   one, `esc` skips.
+4. **Proposal.** What it would write, one line each: a `config.lua` when there
+   is none, with one line per repository under it, the colors you chose, the
+   automatic AI review of finished work, and volee's hooks in each repository.
+   Repositories are ticked only where a session runs or where you typed the
+   path; `space` ticks or unticks a line. `o` reads a change in full. `↵` then
+   `y` writes.
+5. **Done.** What was written, and how to undo it.
 
-## 4. See what a finished change looks like
+`esc` closes it at any step, `S` opens it again later: once a `config.lua`
+exists, `S` lists your repositories, where `+` adds one, `space` turns its
+hooks on or off and `x` forgets one.
 
-Ask an agent to make a small change in a git worktree (for example
-`claude --worktree my-change`) and commit it. When it stops, a **finished work**
-card appears. **Read the work** opens it in layers; the
-[interface guide](interface.md) walks through them. Merging is one click, or
-none, if you decided so in your [rules](../reference/rules.md).
+**Claude Code reads hooks when a session starts.** Restart the sessions that
+were already open, or volee only lists them.
 
-## 5. Tune it
-
-Nothing here is required, and the defaults are cautious:
+## With Claude's help
 
 ```sh
-volee config init     # a commented config.lua: the machine's settings
+volee setup
 ```
 
-Then write a `rules.lua` to say what is risky in your repositories:
+It prints what it found and asks: with AI, a Claude Code session opens, reads
+what volee detected, asks you a few questions and types each change as a
+command in a pane of its own, **which you run with Enter**. It runs in manual
+permission mode, has no editing tools and uses your Claude account (Sonnet,
+or `--model`). Answer `n` for the same setup without AI, or run
+`volee setup --detect` to only see what volee finds.
+
+## See it work
+
+Start `claude` in one of your repositories and ask for something that needs a
+permission, such as running a shell command. In volee:
+
+- the agent appears within seconds, **working**, then waiting;
+- select it: the panel at the bottom shows the request. `y` allows it once,
+  `n` denies it, `o` reads all of it;
+- the agent goes on, and you did not touch its terminal. `↵` shows you its
+  screen if you want to see.
+
+When an agent has committed on a branch and stops, it shows as **finished**.
+`o` opens the work: what was done, its risk, the files, the review. `d` reads
+the diff and `m` merges. See
+[decisions and finished work](decisions.md).
+
+## Hand out work
+
+`+` starts a **worker** (one task, one repository, its own branch), a
+**mission** (one goal over several repositories) or a **lead** (a session you
+talk to, which starts the others). See [Concepts](concepts.md).
+
+## Tune it
+
+Nothing here is required, and the defaults are cautious. A `rules.lua` says
+what is risky in your repositories:
 
 ```lua
 -- ~/.config/volee/rules.lua
 return {
   sensitive_paths = { "src/payments/**", "infra/**" },
-  auto_merge = true,                   -- only where you list it, see below
-  auto_merge_repos = { "~/code/docs-site" },
+  auto_merge = true,                        -- only in the repositories listed below
+  auto_merge_repos = { "/home/me/code/docs" }, -- full paths
 }
 ```
 
-The [rules reference](../reference/rules.md) has every setting.
-`volee doctor` reports errors in the rules files, and the page shows a banner
-when one is broken.
-
-## From the command line
-
-The inbox is the main screen, but everything it knows is reachable from the
-shell:
-
-```sh
-volee agents          # Claude Code's sessions, their state and finished work
-volee events          # the hook events the daemon stored
-volee diff <agent>    # an agent's changes against its base branch
-```
-
-See the [command line reference](cli.md).
-
-## What volee never does
-
-- It never holds an agent's terminal, and starts one only when you ask. It
-  types into an agent only in the [live view](interface.md#in-the-terminal),
-  what you type there, while it is open.
-- It never edits your Claude Code settings except the one file `volee doctor`
-  names, and only on your command.
-- It never answers a permission or a question without you, unless you wrote a
-  rule that merges low risk changes in a repository you listed. A question or a
-  permission nobody answers is handed back to Claude Code's own dialog in the
-  terminal.
-- It never deletes a branch, and never forces a merge.
-- It never sends anything off your machine: the daemon listens on the loopback
-  interface only. (The AI review runs Claude Code itself, with your account.)
+See [rules](../reference/rules.md) and [configuration](configuration.md).

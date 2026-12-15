@@ -15,8 +15,10 @@ questions, or writes by itself, loses them or their trust.
 - The first run without a `config.lua` opens the setup once: it looks, shows
   what it found, proposes, and writes only what the person agreed to.
   Looking is read only.
-- The proposal is short: a `config.lua` when there is none, the automatic AI
-  review, and the hooks of each repository. volee never rewrites an existing
+- The proposal is short: a `config.lua` when there is none, the colors chosen
+  on the step before, the automatic AI review, and the hooks of each
+  repository. Every repository is a line of its own, ticked only where a
+  session runs or where the person typed its path. volee never rewrites an existing
   `config.lua`: repositories added later go to `repos.json`, a file volee
   owns, and `config.lua` wins over it.
 - No base branch is written: the one rule of

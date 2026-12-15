@@ -1,56 +1,46 @@
 # Introduction
 
-volee is a **control tower for your Claude Code agents**. You run several
-agents at once, across repositories. The scarce resource is no longer typing,
-it is attention: every agent produces work to read, questions to answer and
-permissions to grant, at moments you do not choose. volee watches them, puts
-what needs a decision in one inbox in your browser, and lets you decide with as
-little reading as the risk allows.
+volee is a **control tower for your coding agents**, in your terminal. You run
+several Claude Code agents at once, across repositories. The scarce resource is
+no longer typing, it is attention: every agent produces work to read, questions
+to answer and permissions to grant, at moments you do not choose.
 
-> [!NOTE]
-> This documentation describes volee v2, which is not released yet. The latest
-> release, 0.18, was a different tool (a terminal interface that launched agents
-> and owned their terminals). The [roadmap](project/roadmap.md) says what
-> remains before v2.0.0. The decisions of 0.x stay in the
-> [decision list](adr/README.md), marked as superseded where v2 replaced them.
+volee watches them all, shows who works for whom, and puts what needs you one
+key away:
 
-![A low risk change in the inbox](images/rules-3-low-inbox.png)
+- **Every agent on one screen.** Leads, missions, workers and subagents as a
+  tree, or one line each with the most urgent first.
+- **Decisions in place.** A permission (allow, deny, with a reason), a question
+  (the proposed answers, or your own words), finished work (what was done, its
+  risk, an AI review, then merge or ask for a fix).
+- **The agent's own screen** when you need it, inside volee or in its pane.
+- **Work handed out** from the same interface: a worker, a mission, a lead.
+- **Your rules**, in Lua: what is risky, how it is reviewed, what may merge by
+  itself.
 
-## What you get
+## How it works
 
-- **One inbox with three kinds of card.** A **permission** (allow once, allow
-  with a rule Claude Code suggested, deny with a reason), a **question**
-  (proposed answers first, or your own words) and **finished work**.
-- **Finished work read in layers.** One line of summary, then the plan the
-  agent followed, its open points, an AI review, a diagram of the change and the
-  diff ordered for reading. Each layer opens only if the risk asks for it.
-- **Risk you can tune.** Rules in Lua, per repository and per person, decide the
-  risk of a change (sensitive paths, migrations, dependencies, size, untested
-  code) and with it the layers shown, the review plan and whether a merge may be
-  automatic.
-- **Actions.** Merge, ask the agent for a fix, comment a line (it becomes the fix
-  request), open the file in your own editor. Every action is written to a
-  journal.
-- **An opinion, never a gate.** The review is Claude Code's own `/code-review`.
+A small daemon observes Claude Code through its hooks,
+`claude agents --json`, git and `gh`. The terminal interface is a client of
+that daemon. A decision goes back to Claude Code through the response of the
+hook that asked for it.
 
-## What volee does not do
-
-volee **observes**. It does not launch agents, hold their terminals or type
-into them. Claude Code reports what happens through its own hooks, and a
-decision goes back through the hook's response. The only thing volee writes to
-a session is a fix request you ask for, through Claude Code's documented
-messaging socket or a background resume, never keys typed into a terminal.
+The daemon never starts an agent, never holds a terminal and never types into
+one. An agent starts only when you ask, and the only keys volee ever relays are
+the ones you type in the [live view](guide/interface.md#the-live-view), while
+it is open. Nothing leaves your machine but what Claude Code, git and `gh`
+send themselves.
 
 ## Where to go next
 
-- [Installation](guide/installation.md), then [Getting started](guide/getting-started.md):
-  start the daemon, hook it to Claude Code, open the inbox.
-- [Concepts](guide/concepts.md): the words used on the page.
-- [The interface](guide/interface.md): each card and screen.
-- [Configuration](guide/configuration.md) and [Rules files](reference/rules.md):
-  `config.lua` and `rules.lua`.
-- [Architecture overview](architecture/overview.md): how the parts fit, and why
-  the [decisions](adr/README.md) were taken.
+- [Installation](guide/installation.md), then
+  [Getting started](guide/getting-started.md).
+- [Concepts](guide/concepts.md): the words used on screen.
+- [The interface](guide/interface.md) and
+  [decisions and finished work](guide/decisions.md).
+- [Configuration](guide/configuration.md) and [rules](reference/rules.md).
+- [Architecture](architecture/overview.md) and the
+  [design decisions](adr/index.html).
 
-volee is open source, MIT OR Apache-2.0, built in the open at
+volee is open source, MIT OR Apache-2.0, at
 [github.com/volee-org/volee](https://github.com/volee-org/volee).

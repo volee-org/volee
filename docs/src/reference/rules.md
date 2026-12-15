@@ -1,8 +1,8 @@
 # Rules files (Lua)
 
 volee decides how much care a change needs from a Lua file. Most people only
-fill in a table of settings. Functions are there for the special cases. See
-[ADR 0037](../adr/0037-lua-config-and-rules.md) for why.
+fill in a table of settings. Functions are there for the special cases.
+([ADR 0009](../adr/0009-lua-config-and-rules.md) says why.)
 
 ## Where the files live
 
@@ -12,15 +12,15 @@ fill in a table of settings. Functions are there for the special cases. See
 | `<config dir>/rules.lua` | You, on every repository. Not committed. |
 
 Both are optional, and neither is `config.lua`: the machine's settings
-(ports, repositories, the review command) live in
+(ports, repositories, the Claude Code command) live in
 [`config.lua`](../guide/configuration.md), which a repository can never
-supply. The rules files are reloaded live when they change. The **merge
-order** is: built-in defaults, then the
-repository file, then your personal file.
+supply. `<config dir>` is `~/.config/volee` unless you moved it. The rules
+files are reloaded when they change. They apply in this order: built-in
+defaults, then the repository's file, then your personal file.
 
 - A scalar (`auto_merge = true`) or a function in a later file replaces the
   earlier one.
-- A table of settings (`size`, `review`, `layers`) merges key by key, so you
+- A table of settings (`size`, `review`) merges key by key, so you
   can change one threshold.
 - A list (`sensitive_paths`) replaces the earlier list. An empty list clears
   it. To extend instead, use the table your file receives (below).
@@ -49,11 +49,6 @@ return {
     untested_lines = 50,                            -- no test touched: medium
   },
   review = { model = "haiku", reviewers = 1, high_reviewers = 2 },
-  layers = {                                        -- what the card shows
-    low    = { "summary", "diff" },
-    medium = { "summary", "review", "diff" },
-    high   = { "summary", "plan", "review", "diagram", "diff" },
-  },
   auto_merge = false,            -- true: a LOW risk change may merge by itself
   held_question_timeout = "15m", -- seconds (900) or "30s", "15m", "2h"
   editors = {
@@ -73,11 +68,11 @@ types are errors.
 one character. A pattern without `/` matches the file name at any depth
 (`Cargo.lock`). A trailing `/` means everything below.
 
-**Editors**: `terminal` editors open in a terminal pane, `external` ones are
-just run. The command is split into words first and the placeholders `{file}`
-(absolute path), `{line}`, `{dir}` (worktree) and `{repo}` are filled after,
-so paths with spaces or shell characters stay one argument. Use quotes in the
-template to group words.
+**Editors**: a `terminal` editor opens in a terminal pane, an `external` one
+opens its own window. The command is split into words first and the
+placeholders `{file}` (absolute path), `{line}`, `{dir}` (worktree) and
+`{repo}` are filled after, so a path with spaces or shell characters stays one
+argument. Use quotes in the command to group words.
 
 ## Functions
 
@@ -87,8 +82,7 @@ the settings.
 | Function | Receives | Returns |
 | --- | --- | --- |
 | `risk(change)` | the change | `"low"\|"medium"\|"high"` and optionally a list of reasons (`return "high", { "touches billing" }`) |
-| `layers(change, risk, reasons)` | the change, the level, the reasons | a list of layers |
-| `review(change, risk, reasons)` | same | `{ model = "sonnet", reviewers = 2 }` (missing keys take the settings) |
+| `review(change, risk, reasons)` | the change, the level, the reasons | `{ model = "sonnet", reviewers = 2 }` (missing keys take the settings) |
 | `auto_merge(change, risk, reasons)` | same | `true\|false` and optionally a reason |
 | `finished(facts)` | what Rust knows about an agent | `true\|false` |
 
@@ -118,11 +112,12 @@ be able to merge work in a repository you never thought of. Automatic merging
 therefore runs **only in the repositories you list** in the **personal** file,
 by their main checkout. The default is none, whatever `auto_merge` answers;
 a repository's own file cannot list itself. For an unlisted repository the
-card says "auto merge not enabled for this repo".
+card says "auto merge not enabled for this repo". Write each path in full:
+`~` is not expanded here.
 
 ```lua
 return {
-  auto_merge_repos = { "/Users/me/code/docs-site" },
+  auto_merge_repos = { "/home/me/code/docs" },
   auto_merge = function(change, risk)
     if risk == "low" and volee.touches(change, "docs/**") then
       return true, "docs only, low risk"
@@ -134,26 +129,25 @@ return {
 
 In a listed repository, when `auto_merge` allows a change (low risk, trust
 rules respected), the daemon merges it **by itself once the agent finished**,
-once per branch tip, and the journal on the inbox says it was a rule and gives
+once per branch tip, and the [journal](../guide/interface.md) says it was a rule and gives
 the reason you returned. To turn it off for one repository, take it out of the
-list; there is no switch in the interface.
+list; there is no switch in the interface. A base branch that volee only
+[guessed](../guide/configuration.md#the-base-branch) is never merged into by
+itself.
 
-The merge itself is the one-click merge of the work screen: a pull request
-through `gh` when the repository's `origin` is on GitHub (method from the
+The merge itself is the [merge of the work screen](../guide/decisions.md): a
+pull request through `gh` when the repository's `origin` is on GitHub (method from the
 repository's `merge` in `config.lua`), else a merge commit into the base in
 the main checkout, which must be clean. See
-[ADR 0041](../adr/0041-actions-on-a-finished-change-and-how-a-fix-reaches-the-agent.md).
+[ADR 0013](../adr/0013-merge-and-fix-requests.md).
 
 ### Editors
 
-Editors are commands, so they come only from your **personal** `rules.lua` (or
-`config.lua`): `editors` in a repository's `.volee/rules.lua` is ignored with a
-warning, even in a trusted repository.
-
-`editors` feed the "Open in ..." buttons on a file header and on a diff line
-(click a line number). A `terminal` editor opens in a floating pane of the
-agent's Rex session (and is hidden when Rex is not there); an `external` one
-is just run, with the worktree as its working directory.
+Editors are commands, so they come only from your **personal** files:
+`editors` in a repository's `.volee/rules.lua` is ignored with a warning, even
+in a trusted repository. The interface opens a file with `e` and a worktree
+with `E`. `editors` in [`config.lua`](../guide/configuration.md#diff-and-editors),
+when set, replaces the list of your rules file.
 
 ## Helpers
 
@@ -164,7 +158,7 @@ is just run, with the worktree as its working directory.
 | `volee.touches(change, glob_or_list)` | the first matching path, or `nil` |
 | `volee.settings()` | the merged settings as a table |
 | `volee.default.risk(change)` | level, reasons computed from the settings |
-| `volee.default.layers(risk)`, `.review(risk)`, `.auto_merge(risk)` | the computed defaults |
+| `volee.default.review(risk)`, `.auto_merge(risk)` | the computed defaults |
 
 `os.time`, `os.clock`, `os.date`, and the `table`, `string`, `utf8` and `math`
 libraries are available. Nothing else is: no `io`, `require`, `load`,
@@ -182,14 +176,14 @@ without it (your own rules alone). Then:
 - `auto_merge` is your own rules' answer: a repository can never turn
   automatic merging on, whatever its file says (the card says so);
 - `editors` is ignored: an editor is a command run on your machine;
-- everything else it sets (layers, review, the held question delay) applies.
+- everything else it sets (review, the held question delay) applies.
 
 You opt in from your own file, which a repository cannot write:
 
 ```lua
 return {
   trust_repo_rules = true,                    -- every repository
-  trusted_repos = { "/Users/me/code/shop" },  -- or only these roots
+  trusted_repos = { "/home/me/code/shop" },  -- or only these roots
 }
 ```
 
@@ -199,7 +193,7 @@ A repository's file that tries to set either key is ignored.
 
 A file that fails to load (cannot be read, syntax error, does not return a
 table, invalid settings, runs out of budget) makes **every answer the safest
-one**: high risk, no automatic merge, every layer, at least two reviewers.
+one**: high risk, no automatic merge, at least two reviewers.
 The error is shown with its file and line, for example
 `/repo/.volee/rules.lua:12: attempt to index a nil value`. A function that
 fails when called makes that one answer the safest and is reported with its

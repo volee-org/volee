@@ -39,8 +39,8 @@ Each release contains these files:
 | `source.tar.gz` | The source tree at the tag |
 | `dist-manifest.json` | Machine-readable description of the release |
 
-Each archive holds `volee`, `README.md`, `CHANGELOG.md`, `LICENSE-MIT` and
-`LICENSE-APACHE`. The installer puts `volee` in `$XDG_BIN_HOME`, else
+Each archive holds `volee`, `README.md`, `CHANGELOG.md`, `LICENSE-MIT`,
+`LICENSE-APACHE` and `THIRD-PARTY-NOTICES.md`. The installer puts `volee` in `$XDG_BIN_HOME`, else
 `$XDG_DATA_HOME/../bin`, else `~/.local/bin`, and adds that directory to
 `PATH` in the shell profile when it is missing.
 
@@ -58,15 +58,6 @@ CI installs the dist version pinned in `dist-workspace.toml`
 version locally: another one may generate a different workflow and make
 `dist plan` report `release.yml` as out of date.
 
-The web interface is part of the binary. `crates/volee-daemon/build.rs`
-embeds `ui/dist`, which is not committed, so dist builds it first: the
-`github-build-setup` setting of `dist-workspace.toml` inserts the steps of
-`.github/build-setup.yml` (Node, `npm ci && npm run build` in `ui/`, then
-`VOLEE_REQUIRE_UI=1`) before every build job. With `VOLEE_REQUIRE_UI=1` a
-missing bundle is a build error, so a release can never ship the stub page.
-`cargo install --git` has no such step: install from a checkout
-(installation guide, "From source").
-
 ## Test the installer locally
 
 Before tagging, exercise the exact installer and archive a release would
@@ -74,11 +65,10 @@ contain, without downloading anything from GitHub and without a `curl | sh`
 against a public URL:
 
 ```sh
-scripts/install-local.sh                  # prefix: ~/.local/volee-v2/bin
-scripts/install-local.sh ~/somewhere/bin  # or another prefix
+scripts/install-local.sh ~/somewhere/bin  # the prefix to install into
 ```
 
-The script builds the interface, runs `dist build --artifacts=local` for this
+The script runs `dist build --artifacts=local` for this
 machine's target and `dist build --artifacts=global` for the installer, checks
 the archive's SHA-256, serves both on `127.0.0.1` with `python3 -m
 http.server`, and runs the dist installer with
@@ -89,47 +79,30 @@ real one rather than a copy. One limit: the installer is generated without the
 archives' manifest, so it prints "no checksums to verify" here; in CI it is
 built after the archives and embeds them, hence the script's own check.
 
-To try volee without touching an existing install, give it its own directories
-(`VOLEE_CONFIG_DIR`, `VOLEE_STATE_DIR`, `VOLEE_DATA_DIR`, `VOLEE_SOCKET`) and
-its own `hooks.port` in `config.lua`.
+Beside the binary the script writes a wrapper with directories of its own,
+which sets `VOLEE_COMMAND` so that the commands volee suggests call it, so a
+volee already installed is not touched. A wrapper of your own does the same
+with `VOLEE_CONFIG_DIR`, `VOLEE_STATE_DIR` and its own `hooks.port` in
+`config.lua`.
 
 ## Release procedure
 
-The commands below release `0.2.0`: replace it with your version.
-
-> [!NOTE]
-> **v0.1.0**, the first release, needs no version change: the workspace is
-> already at `0.1.0`. Skip `cargo set-version` in step 2.
+The commands below release `X.Y.Z`: replace it with your version.
 
 ### 0. Run the journeys (the gate before a tag)
 
-A release ships only what a person can do with it. From the release commit,
-on a machine with a signed-in Claude Code, Chrome and the journeys' own repository
-(`~/Developer/Labs/cockpit-sandbox/volee-journeys`, created by the run; Claude
-Code must trust it once, the run says how; see [journeys/README.md](journeys/README.md)):
-
-```sh
-node journeys/run.mjs
-```
-
-It installs volee from a local artifact (see
-[Test the installer locally](#test-the-installer-locally)), then drives the
-installed binary and the real web interface with real `haiku` sessions: install
-and `volee doctor`, a card, permissions allowed and denied, questions answered
-and left to time out, finished work read in layers with the pre-review, risk
-from `rules.lua`, a fix asked (live agent and stopped session), a comment, a
-merge by one click, an automatic merge, an editor, and `volee doctor --remove`.
-**Every check must pass** (`N/N checks`, exit code 0). Delivery is proved by
-git, transcripts and stored hook events, never by words in an agent's answer; a
-failure caused by the model is rerun, one caused by volee is fixed first. Never
-run it against `~/.local/bin` or an existing daemon: it uses its own prefix,
-port and directories. The journeys never run in CI.
-
-`v2.0.0` is tagged only after Jeff's explicit go.
+A release ships only what a person can do with it. The [journeys](journeys/README.md)
+are scripts that drive the real terminal interface by keyboard, with real
+Claude Code agents, in a sandbox repository. From the release commit, on a
+machine with a signed-in Claude Code, run them as their README says. **Every
+check must pass.** Delivery is proved by git, transcripts and stored events,
+never by words in an agent's answer; a failure caused by the model is rerun,
+one caused by volee is fixed first. They use their own directories, port and
+daemon, and never run in CI.
 
 ### 1. Choose the version
 
-volee follows [Semantic Versioning](https://semver.org). While it is 0.x, a
+volee follows [Semantic Versioning](https://semver.org). While the version is below 1.0, a
 release with a new feature or a breaking change bumps the minor version
 (0.1.0 to 0.2.0) and a release with only fixes bumps the patch version (0.2.0
 to 0.2.1). git-cliff applies these rules to the commit types since the last
@@ -138,16 +111,16 @@ tag:
 ```sh
 git switch main
 git pull --ff-only
-git cliff --bumped-version      # prints for example v0.2.0
+git cliff --bumped-version      # prints for example vX.Y.Z
 ```
 
 ### 2. Prepare the release branch
 
 ```sh
-git switch -c release/v0.2.0
-cargo set-version --workspace 0.2.0
-git cliff --tag v0.2.0 -o CHANGELOG.md
-dist plan                       # optional: must announce v0.2.0
+git switch -c release/vX.Y.Z
+cargo set-version --workspace X.Y.Z
+git cliff --tag vX.Y.Z -o CHANGELOG.md
+dist plan                       # optional: must announce vX.Y.Z
 ```
 
 `cargo set-version` changes the workspace version, the version of every
@@ -187,10 +160,10 @@ from the history, which would silently undo the edit. Fix an entry in
 ### 3. Open the release pull request
 
 ```sh
-git commit -am "chore: release v0.2.0"
-git push -u origin release/v0.2.0
+git commit -am "chore: release vX.Y.Z"
+git push -u origin release/vX.Y.Z
 gh pr create --repo volee-org/volee --base main \
-  --title "chore: release v0.2.0" --body "Release v0.2.0: version bump and changelog."
+  --title "chore: release vX.Y.Z" --body "Release vX.Y.Z: version bump and changelog."
 ```
 
 The pull request runs CI and the `plan` job of the Release workflow. Review
@@ -200,22 +173,22 @@ green.
 Merge nothing else between generating the changelog and tagging: a pull
 request merged in between would ship in the release without appearing in its
 notes. If one lands, rebase the release branch on `main` and rerun
-`git cliff --tag v0.2.0 -o CHANGELOG.md` before merging.
+`git cliff --tag vX.Y.Z -o CHANGELOG.md` before merging.
 
 ### 4. Tag the merged commit
 
 ```sh
 git switch main
 git pull --ff-only
-git log -1 --oneline            # must be: chore: release v0.2.0 (#NN)
-git tag -s v0.2.0 -m "volee v0.2.0"
-git push origin v0.2.0
+git log -1 --oneline            # must be: chore: release vX.Y.Z (#NN)
+git tag -s vX.Y.Z -m "volee vX.Y.Z"
+git push origin vX.Y.Z
 ```
 
 `git tag -s` signs the tag with your GPG or SSH signing key; GitHub shows it
 as verified when that key is added to your account as a signing key. Without
-a signing key, create an annotated tag instead: `git tag -a v0.2.0 -m "volee
-v0.2.0"`.
+a signing key, create an annotated tag instead: `git tag -a vX.Y.Z -m "volee
+vX.Y.Z"`.
 
 Tag the squash commit on `main`, never the release branch, and use exactly
 `v` followed by the version in `Cargo.toml`: the `plan` job refuses a tag that
@@ -235,16 +208,16 @@ the GitHub release and uploads the files) and `announce`.
 ### 6. Verify the release
 
 ```sh
-gh release view v0.2.0 --repo volee-org/volee
+gh release view vX.Y.Z --repo volee-org/volee
 ```
 
-Check the title (`0.2.0 - <date>`), the notes (the changelog section, then the
+Check the title (`X.Y.Z - <date>`), the notes (the changelog section, then the
 install instructions) and the files listed above. Then install it as a user
 would. On macOS:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/download/v0.2.0/volee-cli-installer.sh | sh
-volee --version                 # volee 0.2.0
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/download/vX.Y.Z/volee-cli-installer.sh | sh
+volee --version                 # volee X.Y.Z
 ```
 
 On Linux, in a throwaway container (add `--platform linux/amd64` or
@@ -253,7 +226,7 @@ On Linux, in a throwaway container (add `--platform linux/amd64` or
 ```sh
 docker run --rm ubuntu:24.04 sh -c '
   apt-get update -qq && apt-get install -y -qq ca-certificates curl xz-utils >/dev/null &&
-  curl --proto "=https" --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/download/v0.2.0/volee-cli-installer.sh | sh &&
+  curl --proto "=https" --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/download/vX.Y.Z/volee-cli-installer.sh | sh &&
   ~/.local/bin/volee --version'
 ```
 
@@ -266,7 +239,7 @@ and the README still describe what was released.
   transient failure (runner, network), rerun the failed jobs:
   `gh run rerun <run-id> --failed`. If the code or the configuration must
   change, fix it on `main` with a pull request, delete the tag
-  (`git push origin :refs/tags/v0.2.0` and `git tag -d v0.2.0`) and tag the
+  (`git push origin :refs/tags/vX.Y.Z` and `git tag -d vX.Y.Z`) and tag the
   new commit (step 4). Moving a tag is acceptable only while no release uses
   it.
 - **The release is published but broken.** Do not move or delete the tag:
@@ -278,9 +251,9 @@ and the README still describe what was released.
 
 ## Pre-releases
 
-A version with a pre-release suffix, such as `0.2.0-rc.1`, follows the same
-procedure (`cargo set-version --workspace 0.2.0-rc.1`,
-`git cliff --tag v0.2.0-rc.1 -o CHANGELOG.md`, tag `v0.2.0-rc.1`), and dist
+A version with a pre-release suffix, such as `X.Y.Z-rc.1`, follows the same
+procedure (`cargo set-version --workspace X.Y.Z-rc.1`,
+`git cliff --tag vX.Y.Z-rc.1 -o CHANGELOG.md`, tag `vX.Y.Z-rc.1`), and dist
 marks its GitHub release as a pre-release. The `releases/latest` download URL
 used in the documentation skips pre-releases. git-cliff only gives stable
 versions a section of their own (`tag_pattern` in `cliff.toml`), so the

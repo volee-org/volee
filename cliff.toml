@@ -102,7 +102,7 @@ topo_order = false
 sort_commits = "oldest"
 
 [bump]
-# While volee is 0.x: a feature bumps the minor version, a breaking change
+# While volee is below 1.0: a feature bumps the minor version, a breaking change
 # bumps the minor version too (not 1.0.0), a fix bumps the patch version.
 features_always_bump_minor = true
 breaking_always_bump_major = false

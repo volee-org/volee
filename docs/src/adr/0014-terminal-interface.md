@@ -28,5 +28,5 @@ adapter for is not an error: the interface says where the agent is.
 
 ## Alternatives considered
 
-- **A page in a browser.** Moves the person out of the terminal where their
+- **A graphical interface.** Moves the person out of the terminal where their
   agents are, and adds a second toolchain to the project.

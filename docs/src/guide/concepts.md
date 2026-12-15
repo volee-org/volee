@@ -1,81 +1,82 @@
 # Concepts
 
-volee uses a handful of words with precise meanings. Knowing them makes the
-inbox and the documentation easier to read.
-
 ## Agent
 
-A Claude Code session that volee sees through `claude agents --json`: an
-interactive session in a terminal or a background session. An agent has a
-name, a **state** (working, idle, blocked or waiting for you), a working
-directory and, when that directory is in a git repository, a **branch** and the
-**base branch** its work goes into (see
-[the base branch](configuration.md#the-base-branch)). An agent is not a terminal and not a process
-volee owns: volee never starts one. A `claude -p` run does not appear, because
-Claude Code does not list it.
+A Claude Code session that volee sees through `claude agents --json`: in a
+terminal or in the background. It has a name, a state, a repository, a branch,
+the [base](#base) of that branch, its model and how much of its context it has
+used (read from its transcript, so an estimate). volee recognises a session by
+its id, not by the terminal or the process it is in. A `claude -p` run is not an
+agent: Claude Code does not list it.
 
-## Card
+A **subagent** is what an agent starts inside its own session, to do part of
+its work. It is shown under its agent.
 
-One thing in the inbox that needs you. There are three kinds:
+## Who works for whom
 
-| Card | What triggers it | What you decide |
-| --- | --- | --- |
-| **Permission** | Claude Code asks permission to use a tool (`PermissionRequest` hook) | Allow once, allow with one of the rules Claude Code suggests, or deny with a message the model reads |
-| **Question** | The agent asks you to choose or write (`AskUserQuestion`) | Pick the proposed answers or write your own |
-| **Finished work** | The agent stopped and its branch holds commits that are not in the base branch | Read it, then merge, ask for a fix, comment, or leave it |
+| Role | What it is |
+| --- | --- |
+| **Worker** | One session, one task, one repository, on its own branch and worktree |
+| **Mission** | One goal that needs more than one task, usually over several repositories |
+| **Coordinator** | The session that runs a mission: it splits the goal, launches the workers and follows them. It edits no file |
+| **Lead** | A session you talk to: it starts workers and missions, and edits no file |
+| **On their own** | Sessions you started yourself. **Background** holds those in Claude Code's background |
 
-An agent that waits for something volee cannot hold (a dialog of another kind)
-shows as a plain **waiting** card. Every other running agent is only counted.
+volee knows these links for what it launched (from `+` or `volee launch`). A
+session started by hand is on its own, unless an
+[external agent registry](../reference/environment.md#external-agent-registry)
+you named says who it works for.
 
-## Held decision
+## States
 
-A permission or a question that volee holds open: the hook request stays
-unanswered until you decide on the page. Claude Code shows its own dialog in
-the terminal at the same time for a permission, and whoever answers first wins;
-the card goes in every case. A question is held for a short time (ten minutes by
-default, `held_question_timeout` in your rules), then handed back to the
-terminal. "Ask in terminal" hands either kind back at once. If the daemon stops,
-Claude Code asks in the terminal: nothing is decided and nothing is lost.
+| State | Meaning |
+| --- | --- |
+| `permission` | A tool waits for your permission |
+| `question` | It asked you something |
+| `waits for you` | Something else in its terminal waits for you |
+| `failed` | It stopped on an error, such as a rate limit, and needs you |
+| `working` | Running a turn |
+| `1 wait`, `2 wait` | Idle itself while agents under it wait for you |
+| `finished` | It stopped and left commits to read |
+| `idle` | Alive, nothing to do |
+| `ended` | Its session ended |
 
-## Risk and layers
+Once its work is merged, an agent shows `merged → <base> <commit>`.
 
-Every finished change gets a **risk** (`low`, `medium` or `high`) with the
-reasons, computed by your [rules](../reference/rules.md) from the paths touched,
-the size, migrations, dependency files, untested code and review findings. The
-risk picks the **layers** the work screen opens with, the review plan (the
-model and how many reviewers) and whether a merge may be automatic. You can
-raise or lower the risk of a change by hand on its card; the choice lasts until
-the next commit.
+## Base
 
-## Layers
+The branch an agent's work is compared with and merged into. volee finds it by
+one rule, used on every screen: `repos.<name>.base` of `config.lua`, else what
+git records (the branch tracked, the reflog, the main checkout), else the
+default branch of `origin`, else a **guess**, shown as such and never merged
+into by itself. See [the base branch](configuration.md#the-base-branch).
 
-A finished change is read in layers, each opened only if needed: the summary,
-the AI review, the plan followed, the open points, the files and why, a diagram
-of the change and the guided diff.
+## Decision
 
-## Pre-review
+A **permission** or a **question** that volee holds open: Claude Code's hook
+waits for your answer. For a permission, Claude Code shows its own dialog at
+the same time and whoever answers first wins. A question is held for a while
+(ten minutes by default), then handed back to the terminal. If the daemon
+stops, Claude Code asks in the terminal: nothing is decided and nothing is
+lost.
 
-Claude Code's own `/code-review`, run read-only in the agent's worktree when
-finished work appears. Its findings are an **opinion**, shown on the card and
-under the lines of the diff. They never block a merge by themselves.
+## Finished work, risk and review
 
-## Journal
-
-Every action volee takes for you (a merge, a fix request, an editor opened) and
-every merge it did by itself writes one line: what, which branch and tip,
-whether it worked, whether it was you or a rule, and a sentence. It is the only
-place an automatic action is visible.
+An agent has **finished work** when it stopped, is not busy and its branch holds
+commits its base does not. volee gives the change a **risk** (`low`, `medium`,
+`high`) with the reasons, from your [rules](../reference/rules.md): paths
+touched, size, migrations, dependency files, code changed without a test. The
+**pre-review** is Claude Code's own `/code-review`, run read-only: an opinion,
+never a gate.
 
 ## Delivery evidence
 
-What volee can prove about an agent's work: commits since the base, whether
-the branch is pushed, whether its pull request was merged, whether its tip is
-part of the base. Merging and tidying rely on evidence, never on the absence of
-a window or a process. See [Git](../architecture/git.md).
+What can be proven about a piece of work: its branch is part of the base, its
+pull request is merged, or volee merged it. A worktree is removed only with
+that proof, and the absence of a session is never one.
 
-## Rules and configuration
+## Journal
 
-Two Lua files, on purpose: `config.lua` holds the machine's settings and is read
-when the daemon starts; `rules.lua` (one per repository, one personal) holds
-decisions about a change and is reloaded live. See
-[Configuration](configuration.md) and [Rules files](../reference/rules.md).
+Every action volee takes (a decision, a merge, a fix request, a worktree
+removed) writes one line, saying whether it was you or a rule. It is the only
+place an automatic action is visible.
