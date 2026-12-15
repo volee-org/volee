@@ -1,6 +1,7 @@
 """What several journeys do the same way: read the process table, `volee ls`, and fill
 the dialog of `+`. Not a journey."""
 import json
+import os
 import re
 import subprocess
 
@@ -67,3 +68,33 @@ def new_lead(j, ui, name, task, model_steps=2, worker_model_steps=3, worker_effo
     ui.keys("Tab", "Tab")  # Its effort is left; then its workers' model.
     ui.keys(*["Right"] * worker_model_steps)
     ui.keys("Tab", *["Right"] * worker_effort_steps)
+
+
+def new_mission(j, ui, name, goal, sandbox, under_steps=1):
+    """Fills `+` as a mission, opened with the repository of the selected agent ticked:
+    its goal, put under the lead (`under_steps` right of nobody), the box of the
+    repository unticked and ticked again, haiku and low for the coordinator and for its
+    workers. Returns just before the final Enter."""
+    ui.keys("+")
+    j.require("the dialog opens", ui.sees("● worker"))
+    ui.keys("BTab", "BTab", "Right")
+    j.require("it is a mission", ui.sees("● mission"))
+    j.require("the cursor can go to the name", to_field(ui, "name"))
+    ui.type(name)
+    j.require("then to the goal", to_field(ui, "goal"))
+    if goal:
+        ui.type(goal)
+    j.require("then to who it is under", to_field(ui, "under"))
+    ui.keys(*["Right"] * under_steps)
+    j.require("then to the repositories", to_field(ui, "repositories"))
+    base = os.path.basename(sandbox)
+    j.check("the selected agent's repository is ticked", ui.sees("[x] " + base))
+    ui.keys("Space")
+    j.check("space unticks it", ui.sees("[ ] " + base))
+    ui.keys("Space")
+    j.check("and ticks it again", ui.sees("[x] " + base))
+    j.require("then to the coordinator's model", to_field(ui, "coordinator"))
+    ui.keys("Right", "Right")
+    ui.keys("Tab", "Right")  # its effort: medium -> low
+    ui.keys("Tab", "Right", "Right")  # its workers' model: sonnet -> haiku
+    ui.keys("Tab", "Right")  # their effort
