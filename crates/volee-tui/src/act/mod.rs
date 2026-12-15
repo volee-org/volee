@@ -934,12 +934,21 @@ impl App {
                     .as_ref()
                     .filter(|w| w.session_id == session && self.mode_work().is_some());
                 match work {
-                    // Read before merging: the first `m` opens the work.
-                    None => Some(self.open_work(session)),
-                    // The confirmation is built from a read made now, never
-                    // from the one the last tick left on screen: the agent
-                    // may have committed since (see `Reply::MergeWork`).
-                    Some(_) => Some(Effect::Call(Call::MergeRead(session))),
+                    // Read before merging: the first `m` on a line opens the
+                    // work, and says so.
+                    None if self.mode_work().is_none() => {
+                        self.note =
+                            Some("Reading the work first: press m again to merge it.".to_owned());
+                        Some(self.open_work(session))
+                    }
+                    // The work screen is open: `m` asks at once, and the
+                    // confirmation is built from a read made now, never from
+                    // the one the last tick left on screen: the agent may
+                    // have committed since (see `Reply::MergeWork`).
+                    _ => {
+                        self.act.busy = Some("reading the work to merge…");
+                        Some(Effect::Call(Call::MergeRead(session)))
+                    }
                 }
             }
             'R' if self.mode_work().is_some() => {
@@ -1159,6 +1168,7 @@ impl App {
     /// Opens the merge confirmation from the read `m` asked for, and from
     /// that read alone: the tip it names is the one a merge must still find.
     fn merge_window(&mut self, work: WorkView) {
+        self.act.busy = None;
         if !matches!(&self.act.mode, Mode::Work(session) if *session == work.session_id) {
             return;
         }

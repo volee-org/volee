@@ -422,6 +422,45 @@ fn merge_from_the_list_reads_the_work_first() {
 }
 
 #[test]
+fn the_first_m_on_a_line_says_it_reads_the_work_first() {
+    let mut app = app();
+    app.selected = Some("docs-api".to_owned());
+    keys(&mut app, "m");
+    assert!(
+        app.note
+            .as_deref()
+            .is_some_and(|note| note.contains("press m again"))
+    );
+}
+
+#[test]
+fn m_on_the_work_screen_asks_at_once_even_before_the_work_arrived() {
+    let mut app = app();
+    app.selected = Some("docs-api".to_owned());
+    keys(&mut app, "o");
+    // The read of `o` is still on its way: `m` is not lost, and the window
+    // says it is working.
+    assert_eq!(
+        keys(&mut app, "m"),
+        Some(Effect::Call(Call::MergeRead("docs-api".to_owned())))
+    );
+    assert!(app.act.busy.is_some());
+    app.reply(Reply::MergeWork(Box::new(work())));
+    assert!(app.act.busy.is_none());
+    assert!(matches!(app.act.mode, Mode::Merge { .. }));
+}
+
+#[test]
+fn m_on_the_open_work_says_it_is_reading_until_the_confirmation_opens() {
+    let mut app = reading();
+    assert_eq!(
+        keys(&mut app, "m"),
+        Some(Effect::Call(Call::MergeRead("docs-api".to_owned())))
+    );
+    assert!(app.act.busy.is_some());
+}
+
+#[test]
 fn a_fix_request_is_typed_and_sent() {
     let mut app = reading();
     keys(&mut app, "ffix the link");
