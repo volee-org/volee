@@ -345,6 +345,81 @@ fn work() -> WorkView {
     }
 }
 
+/// The work screen at 80x24, as the Rex journey sees it.
+fn screen_80x24(app: &mut App) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, 80, 24));
+    draw(app, &mut buffer);
+    (0..24)
+        .map(|y| {
+            let line: String = (0..80).map(|x| buffer[(x, y)].symbol()).collect();
+            line.trim_end().to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The work of a finished agent whose summary has `extra` more lines.
+fn long_work(extra: usize) -> App {
+    let mut app = app();
+    app.selected = Some("docs-api".to_owned());
+    keys(&mut app, "o");
+    let mut long = work();
+    long.review.findings.clear();
+    long.summary = (0..6 + extra)
+        .map(|n| format!("line {n}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    long.commits = vec!["feat: add the first line".to_owned()];
+    app.reply(Reply::Work(Box::new(long)));
+    screen_80x24(&mut app);
+    app
+}
+
+fn commit_under_its_title(shown: &str) -> bool {
+    shown
+        .split_once("COMMITS")
+        .is_some_and(|(_, below)| below.contains("feat: add the first line"))
+}
+
+/// Why the journey rex-paths failed on 669ed78 ("11 more lines"): its old loop
+/// pressed `j` five at a time and stopped on the title COMMITS, which can sit on
+/// the last visible row with the commit one row below. `j` itself is exact:
+/// scrolling one line at a time always brings the commit into view.
+#[test]
+fn j_brings_the_commits_into_view_for_any_summary_length() {
+    let mut old_fails = Vec::new();
+    for extra in 0..30 {
+        // The old journey: batches of five, stop as soon as the title shows.
+        let mut app = long_work(extra);
+        for _ in 0..8 {
+            if screen_80x24(&mut app).contains("COMMITS") {
+                break;
+            }
+            for _ in 0..5 {
+                keys(&mut app, "j");
+            }
+        }
+        if !commit_under_its_title(&screen_80x24(&mut app)) {
+            old_fails.push(extra);
+        }
+        // The fixed journey: one line at a time until the commit shows under its title.
+        let mut app = long_work(extra);
+        for _ in 0..40 {
+            if commit_under_its_title(&screen_80x24(&mut app)) {
+                break;
+            }
+            keys(&mut app, "j");
+        }
+        assert!(
+            commit_under_its_title(&screen_80x24(&mut app)),
+            "extra {extra}: {}",
+            screen_80x24(&mut app)
+        );
+    }
+    assert!(!old_fails.is_empty(), "the old loop never failed");
+    eprintln!("old loop fails for extra = {old_fails:?}");
+}
+
 fn reading() -> App {
     let mut app = app();
     app.selected = Some("docs-api".to_owned());
