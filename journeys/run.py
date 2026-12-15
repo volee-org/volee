@@ -22,7 +22,8 @@ JOURNEYS = ["cli", "first-run", "permission", "question", "finished-work", "upgr
             "demo", "end-agent", "screens", "live-view", "live-view-rex", "setup-screens",
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
-            "animations"]
+            "animations",
+            "agent-registry", "launch", "mission"]
 
 
 def main():

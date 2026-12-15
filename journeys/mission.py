@@ -1,0 +1,131 @@
+"""Mission: a lead starts a mission, the Tree shows it, and only the person closes it.
+
+A lead (haiku) is started from `+` and told to run one `volee launch mission`. Its
+coordinator starts one worker in the sandbox, whose task takes a minute. While the
+worker works, `x` on the mission is refused with the reason; once every agent rests
+it is accepted, the mission folds into `closed (1)` and unfolds. Ended agents stay
+listed as ended while the mission is open. Everything is proved from `volee ls`,
+`volee mission ls --all`, the disk and the screen, never from what an agent says.
+
+    python3 journeys/mission.py
+"""
+import json
+import os
+import time
+
+import journey as J
+from common import claude_line, listed, new_lead, session_id, state
+
+
+def run(j):
+    sandbox = j.sandbox.path
+    lead, mission, worker = j.prefix + "-boss", j.prefix + "-m", j.prefix + "-mw"
+    done = os.path.join(sandbox, ".claude", "worktrees", worker, "trials", worker + ".txt")
+    j.require("the journey's daemon starts", j.start_daemon())
+    ui = j.interface()
+    j.require("the Tree is up", ui.sees("1 Tree"))
+
+    task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
+            '{} "Launch exactly one worker named {} in the repository {} with this task: run '
+            'this Bash command: python3 -c \'import time; time.sleep(100)\' , then create the file trials/{}.txt containing ok. Nothing else." '
+            '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
+            ).format(j.binary, mission, worker, sandbox, worker, sandbox)
+    new_lead(j, ui, lead, task)
+    ui.keys("Enter")
+    line = j.wait(lambda: claude_line(lead), 60)
+    j.require("the lead's claude process runs", line)
+    j.ids.append(session_id(line))
+    j._write_allowed()
+    ui.keys("Escape")
+
+    # ---- the mission appears: lead > mission > worker -------------------------
+    def tree():
+        agents = listed(j)
+        return agents if all(n in agents for n in (lead, mission, worker)) else None
+    agents = j.wait(tree, 240, 2)
+    j.require("volee lists the lead, the coordinator and the worker", agents,
+              sorted(listed(j)))
+    boss, coordinator, working = agents[lead], agents[mission], agents[worker]
+    j.check("the places are lead, mission and worker",
+            (boss["place"], coordinator["place"], working["place"]) == ("lead", "mission", "worker"),
+            (boss["place"], coordinator["place"], working["place"]))
+    j.check("the coordinator reports to the lead, the worker to the coordinator",
+            coordinator["parent"] == boss["session_id"]
+            and working["parent"] == coordinator["session_id"]
+            and working["mission"] == mission and coordinator["mission"] == mission)
+    for name in (mission, worker):
+        j.ids.append(agents[name]["session_id"])
+    j._write_allowed()
+    j.check("the worker works in a worktree of its own named after it",
+            working["branch"] == "worktree-" + worker, working["branch"])
+    ui.keys("1")
+    j.check("the Tree shows the three as cards, with the header counting them",
+            ui.sees("leads 1", "missions 1", "workers 1")
+            and ui.sees("TREE", lead, mission, worker, timeout=30))
+    ui.show("lead > mission > worker")
+
+    # ---- x is refused while the worker works ----------------------------------
+    j.require("the worker is working",
+              j.wait(lambda: state(listed(j).get(worker)) == "working", 120))
+    ui.keys("/")
+    ui.type(worker)
+    ui.keys("Enter")
+    ui.keys("x")
+    j.check("x is refused with the reason: the worker is working",
+            ui.sees("Not closed, nothing changed", worker + " is working"))
+    ui.show("x refused")
+    ui.keys("Escape")
+    j.check("the mission is still open",
+            mission in (j.volee("mission", "ls").stdout))
+
+    # ---- all rest: the worker made its file ------------------------------------
+    j.check("the worker made its file in its worktree", j.wait(lambda: os.path.exists(done), 200, 2))
+
+    def resting():
+        by = listed(j)
+        return all(state(by.get(n)) == "idle" for n in (lead, mission, worker))
+    j.require("the three agents rest", j.wait(resting, 240, 2),
+              {n: state(a) for n, a in listed(j).items()})
+
+    # ---- an agent ends: it stays, as ended, while the mission is open ----------
+    ui.keys("X")
+    j.check("X asks before it ends the worker", ui.sees("end " + worker + "?", "y yes"))
+    time.sleep(1)  # A decision key is ignored for half a second after a window opens.
+    ui.keys("y")
+    j.check("the worker's session ends", j.wait(
+        lambda: not listed(j).get(worker, {}).get("alive", True), 60))
+    j.check("it stays listed by volee while the mission is open",
+            worker in listed(j) and listed(j)[worker]["mission"] == mission)
+    ui.keys("2")
+    j.check("the All view still shows it, as ended", ui.sees(worker, "ended", timeout=20))
+    ui.show("the worker ended")
+
+    # ---- x is accepted when nothing works --------------------------------------
+    ui.keys("Escape")
+    ui.keys("x")
+    j.check("x opens the close window", ui.sees("close mission " + mission))
+    ui.show("close window")
+    ui.keys("Enter")
+    j.check("the mission is closed: `volee mission ls` no longer lists it",
+            j.wait(lambda: mission not in j.volee("mission", "ls").stdout, 20))
+    every = j.volee("mission", "ls", "--all")
+    j.check("`volee mission ls --all` lists it, closed",
+            mission in every.stdout and "CLOSED" in every.stdout, every.stdout[:300])
+    data = json.loads(j.volee("mission", "ls", "--all", "--json").stdout or "[]")
+    j.check("and so does its JSON", any(m.get("name") == mission and m.get("closed_on")
+                                        for m in data), data)
+    j.check("`volee ls` still names the mission", mission in j.volee("ls").stdout)
+    ui.keys("Escape", "Escape")
+    ui.keys("1")
+    j.check("the rail folds it into closed (1)", ui.sees("closed (1)"))
+    ui.show("closed")
+    ui.keys(".")
+    j.check("`.` unfolds the closed missions", ui.sees(mission, timeout=10))
+    ui.show("unfolded")
+    ui.keys(".")
+    ui.keys("q")
+    j.check("q quits", ui.sees("volee-ended 0"))
+
+
+if __name__ == "__main__":
+    J.main("mission", run, sandbox="beta", description=__doc__)

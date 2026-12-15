@@ -567,7 +567,10 @@ class Journey:
         lines.append('exec {} "$@"'.format(shlex.quote(self.binary)))
         write_text(self.command, "\n".join(lines) + "\n")
         os.chmod(self.command, 0o755)
-        os.symlink(self.command, os.path.join(bin_dir, "volee2"))
+        link = os.path.join(bin_dir, "volee2")
+        if os.path.lexists(link):
+            os.remove(link)  # Written again after a journey changed its environment.
+        os.symlink(self.command, link)
 
     def _volee_environment(self):
         return dict(self.person,
