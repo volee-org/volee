@@ -4,9 +4,14 @@ volee in either, a few more keys, a paste, and the way to open an agent from the
 Nothing here is a journey. `journey.py` stays as it is: the extra keys are added to its
 tables, and the Rex agent is made the way `Journey.agent` makes a tmux one.
 """
+import fcntl
 import json
 import os
+import pty
 import stat
+import struct
+import subprocess
+import termios
 import time
 import uuid
 
@@ -76,7 +81,7 @@ def claude_command(j, name, session_id, mode="manual", prompt=None, worktree=Non
     return command
 
 
-def start_agent(j, label, rex=False, shell=False, **options):
+def start_agent(j, label, rex=False, shell=False, into=None, **options):
     """A real Claude Code session in the sandbox, in a tmux window or in a Rex session of
     its own, named `<prefix>-<label>`. With `shell`, a shell stays in the pane when
     Claude Code leaves it."""
@@ -87,7 +92,9 @@ def start_agent(j, label, rex=False, shell=False, **options):
     command = claude_command(j, name, session_id, **options)
     if shell:
         command = ["sh", "-c", '"$@"; exec sh', "sh", *command]
-    if rex:
+    if rex and into is not None:
+        pane = rex_beside(j, into, command, cwd=j.sandbox.path)
+    elif rex:
         pane = rex_session(j, "agent-" + label, command, cwd=j.sandbox.path)
     else:
         pane = j.window(command, name=label)
@@ -126,6 +133,55 @@ def link_rex(j):
             os.symlink(os.path.join(J.REAL_HOME, relative), link)
 
 
+def rex_beside(j, pane, command, cwd=None):
+    """A new block of `pane`'s Rex session, beside it and not focused, running `command`."""
+    pairs = ["{}={}".format(key, j.env[key]) for key in ("PATH", "SHELL", "TERM", "LANG")]
+    done = j.run(["rex", "split", "-s", pane.session, "-b", pane.block, "--split=right",
+                  "--focus=false", "--json", "--cwd", cwd or j.workdir, "--",
+                  "/usr/bin/env", *pairs, *command], env=j.person)
+    if done.returncode != 0:
+        raise RuntimeError("rex: " + done.stderr.strip())
+    return J.RexPane(j, pane.session, json.loads(done.stdout)["block_ids"][0])
+
+
+def rex_focused(j, session):
+    """The block that has the focus in the first window of the Rex session."""
+    done = j.run(["rex", "window", "ls", "-s", session, "--json"], env=j.person)
+    try:
+        return json.loads(done.stdout)["windows"][0]["focused_block_id"]
+    except (ValueError, KeyError, IndexError):
+        return None
+
+
+class Client:
+    """A tmux client attached to the journey's private server, on a pty of its own: what
+    `p` switches. Without one the server has nothing to switch."""
+
+    def __init__(self, j, cols=200, rows=50):
+        self.journey = j
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        self.master = master
+        self.process = subprocess.Popen(
+            ["tmux", "-L", j.tmux_name, "-f", "/dev/null", "attach", "-t", "j"],
+            stdin=slave, stdout=slave, stderr=slave, env=j.env, close_fds=True)
+        os.close(slave)
+        j.wait(self.window, 10)
+
+    def window(self):
+        """The window the client shows, as tmux says it."""
+        listed = self.journey.tmux("list-clients", "-F", "#{window_id}").stdout.split()
+        return listed[0] if listed else None
+
+    def show(self, pane):
+        self.journey.tmux("select-window", "-t", pane.window)
+
+    def close(self):
+        self.process.kill()
+        self.process.wait()
+        os.close(self.master)
+
+
 def start_ui(j, rex=False, *args):
     """volee, in a tmux window or in a Rex session."""
     link_rex(j)
@@ -143,9 +199,15 @@ def working(agent):
     return bool(session) and session.get("status") not in ("idle", None, "")
 
 
+def clear_filter(ui):
+    """Clears the filter an earlier look left. Not with a bare Esc: under 100 columns it
+    opens the rail over the view."""
+    ui.keys("/", "Escape")
+
+
 def open_view(j, ui, agent):
     """Selects the agent in the list, by filter, and opens its live view with Enter."""
-    ui.keys("Escape")  # clears a filter kept by an earlier view
+    clear_filter(ui)
     ui.keys("/")
     ui.type(agent.name)
     ui.keys("Enter")

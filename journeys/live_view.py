@@ -99,10 +99,10 @@ def run(j, rex=False):
     j.require("the agent answers", K.rest(j, agent))
 
     # ---- Tab, Shift+Tab ------------------------------------------------------------------
-    ui.type("/hel")
+    ui.type("/mode")
     ui.keys("Tab")
     j.check("Tab completes the slash command (agent's pane)",
-            j.wait(lambda: "/help [command]" in agent_screen(agent), 10))
+            j.wait(lambda: "/model [model]" in agent_screen(agent), 10))
     ui.keys("ctrl+u")
     j.check("Ctrl+U empties the line again (agent's pane)",
             j.wait(lambda: prompt_line(agent) == "❯", 10), prompt_line(agent))
@@ -213,7 +213,7 @@ def leaves(j, rex, ui, shell):
     label = "left" if shell else "gone"
     agent = K.start_agent(j, label, rex=rex, shell=shell)
     j.require("the {} agent rests".format(label), K.rest(j, agent))
-    ui.keys("Escape")  # clears the filter an earlier view left
+    K.clear_filter(ui)  # the filter an earlier view left
     j.require("volee lists it", ui.sees(agent.name, timeout=40))
     j.require("its view opens ({})".format(label), K.open_view(j, ui, agent))
     # The agent quits by itself, typed in its own pane, not through volee.
