@@ -771,10 +771,11 @@ class Journey:
             self.hooks_json = os.path.join(path, ".claude", "settings.local.json")
         return self.hooks_json
 
-    def agent(self, label, prompt=None, mode="manual", hooks=True, sources="project,local"):
+    def agent(self, label, prompt=None, mode="manual", hooks=True, sources="project,local",
+              extra=()):
         """Starts a real Claude Code session in the sandbox, in a window of its own,
         as a person would in their terminal, and waits until it is listed. It is
-        named `<prefix>-<label>`. `sources` are the settings it reads beside
+        named `<prefix>-<label>`. `extra` is more `claude` arguments (`-w <name>`). `sources` are the settings it reads beside
         volee's hooks: never `user`, the person's own."""
         name = self.prefix + "-" + label
         session_id = str(uuid.uuid4())
@@ -784,6 +785,7 @@ class Journey:
                    "--permission-mode", mode, "--setting-sources", sources]
         if hooks:
             command += ["--settings", self.hook_settings()]
+        command += list(extra)
         if prompt:
             command += ["--", prompt]
         pane = self.window(command, name=label)
