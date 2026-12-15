@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use ratatui::crossterm::event::KeyCode;
 
 use super::paths::{self, Suggestion};
-use super::{EFFORTS, ITS_CHOICE, Kind, LEAD_EFFORTS, LEAD_MODELS, MODELS, Repo, Request};
+use super::{EFFORTS, ITS_CHOICE, Kind, LEAD_EFFORTS, LEAD_MODELS, MODELS, Repo, Request, Taken};
 
 /// Who a new agent can be put under.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -84,6 +84,8 @@ pub struct Form {
     pub(crate) worker_effort: usize,
     /// Why the last Enter was refused.
     pub(crate) refused: Option<String>,
+    /// A free name offered after a refusal for a name in use: Tab takes it.
+    pub(crate) offered: Option<String>,
 }
 
 fn turn(at: usize, by: isize, len: usize) -> usize {
@@ -326,6 +328,12 @@ impl Form {
     /// A key press.
     pub fn key(&mut self, key: KeyCode) -> FormKey {
         self.refused = None;
+        if let Some(offered) = self.offered.take()
+            && key == KeyCode::Tab
+        {
+            self.name = offered;
+            return FormKey::Filling;
+        }
         let fields = self.fields().len();
         let on = self.current();
         let go = |form: &mut Self, by: isize| {
@@ -474,6 +482,13 @@ impl Form {
     /// Says why Enter did not launch.
     pub fn refuse(&mut self, why: String) {
         self.refused = Some(why);
+        self.offered = None;
+    }
+
+    /// Says that the name is in use and offers a free one, which Tab takes.
+    pub fn refuse_name(&mut self, taken: Taken) {
+        self.refused = Some(format!("{}. Tab uses {}", taken.why, taken.instead));
+        self.offered = Some(taken.instead);
     }
 }
 
@@ -580,5 +595,27 @@ mod tests {
         let mut form = form();
         assert_eq!(form.key(KeyCode::Enter), FormKey::Launch);
         assert_eq!(form.key(KeyCode::Esc), FormKey::Cancel);
+    }
+
+    #[test]
+    fn tab_takes_the_name_offered_after_a_refusal_and_any_other_key_drops_it() {
+        let mut form = form();
+        form.name = "cart".into();
+        let taken = || Taken {
+            why: "a worker cart is already running in api".into(),
+            instead: "cart-2".into(),
+        };
+        form.refuse_name(taken());
+        assert!(form.refused.as_deref().unwrap().contains("Tab uses cart-2"));
+        assert_eq!(form.key(KeyCode::Tab), FormKey::Filling);
+        assert_eq!(form.name, "cart-2");
+        assert_eq!(form.refused, None);
+        // Not Tab: the offer is gone and Tab moves on as usual.
+        form.refuse_name(taken());
+        form.key(KeyCode::Left);
+        let field = form.field;
+        form.key(KeyCode::Tab);
+        assert_eq!(form.name, "cart-2");
+        assert_ne!(form.field, field);
     }
 }

@@ -29,6 +29,7 @@ fn setup() -> Setup {
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .into(),
+        ..Setup::default()
     }
 }
 
@@ -218,4 +219,81 @@ fn a_task_that_looks_like_a_flag_stays_the_prompt() {
     request.task = "--help".into();
     let plan = plan(&request, &setup(), "i", Where::Background).unwrap();
     assert_eq!(plan.argv[plan.argv.len() - 2..], words(&["--", "--help"]));
+}
+
+fn busy(place: Place, name: &str, repo: &str) -> BusyAgent {
+    BusyAgent {
+        place,
+        name: name.into(),
+        repo: Some(repo.into()),
+        cwd: PathBuf::from("/code")
+            .join(repo)
+            .join(".claude/worktrees")
+            .join(name),
+    }
+}
+
+#[test]
+fn a_worker_whose_name_a_live_agent_holds_in_that_repository_is_refused() {
+    let mut taken_setup = setup();
+    taken_setup.busy.agents = vec![busy(Place::Worker, "cart", "api")];
+    let why = plan(&worker(), &taken_setup, "id", Where::Tab("tmux")).unwrap_err();
+    assert!(why.contains("already running in api"), "{why}");
+    assert!(why.contains("use cart-2"), "{why}");
+    let found = taken(&worker(), &taken_setup).unwrap();
+    assert_eq!(found.instead, "cart-2");
+    // The same name in another repository is another worktree.
+    let mut elsewhere = worker();
+    elsewhere.repos = vec![setup().repos[1].clone()];
+    assert!(plan(&elsewhere, &taken_setup, "id", Where::Tab("tmux")).is_ok());
+    // And an agent that is gone holds nothing: it is not in `busy`.
+    assert!(plan(&worker(), &setup(), "id", Where::Tab("tmux")).is_ok());
+}
+
+#[test]
+fn the_offered_name_is_free_too() {
+    let mut taken_setup = setup();
+    taken_setup.busy.agents = vec![
+        busy(Place::Worker, "cart", "api"),
+        busy(Place::Worker, "cart-2", "api"),
+    ];
+    assert_eq!(taken(&worker(), &taken_setup).unwrap().instead, "cart-3");
+}
+
+#[test]
+fn a_worker_whose_worktree_exists_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(root.path().join(".claude/worktrees/cart")).unwrap();
+    let mut request = worker();
+    request.repos = vec![Repo::at(root.path())];
+    let why = plan(&request, &setup(), "id", Where::Background).unwrap_err();
+    assert!(why.contains("worktree cart already exists"), "{why}");
+}
+
+#[test]
+fn a_mission_already_open_and_a_live_lead_of_that_name_are_refused() {
+    let mut taken_setup = setup();
+    taken_setup.busy.missions = vec!["refunds".into()];
+    taken_setup.busy.agents = vec![busy(Place::Lead, "boss", "api")];
+    let mission = Request {
+        kind: Kind::Mission,
+        name: "refunds".into(),
+        task: "Do it".into(),
+        repos: vec![setup().repos[0].clone()],
+        ..Request::default()
+    };
+    let why = plan(&mission, &taken_setup, "id", Where::Background).unwrap_err();
+    assert!(why.contains("mission refunds is already open"), "{why}");
+    assert!(why.contains("use refunds-2"), "{why}");
+    let lead = Request {
+        kind: Kind::Lead,
+        name: "boss".into(),
+        repos: vec![setup().repos[0].clone()],
+        ..Request::default()
+    };
+    let why = plan(&lead, &taken_setup, "id", Where::Background).unwrap_err();
+    assert!(why.contains("lead boss is already running"), "{why}");
+    // A closed mission's name is free again.
+    taken_setup.busy.missions.clear();
+    assert!(plan(&mission, &taken_setup, "id", Where::Background).is_ok());
 }

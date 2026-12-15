@@ -33,6 +33,7 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         socket: paths.socket.clone(),
         here: std::env::current_dir().unwrap_or_default(),
         env,
+        busy: launch::Busy::default(),
     })
 }
 
@@ -79,7 +80,9 @@ pub(crate) fn run(asked: Asked) -> ExitCode {
 fn perform(asked: Asked) -> Result<()> {
     let paths = paths()?;
     start_daemon()?;
-    let setup = setup(&paths)?;
+    let mut setup = setup(&paths)?;
+    // What runs now, so that a name is never used twice.
+    setup.busy = launch::Busy::of(&running()?);
     let here = std::env::current_dir().context("cannot read the current directory")?;
     let repos = if asked.repos.is_empty() {
         vec![Repo::at(&here)]
@@ -111,6 +114,14 @@ fn perform(asked: Asked) -> Result<()> {
     let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
         .map_err(anyhow::Error::msg)?;
     say(&launch::launch(&plan, &setup, &adapters))
+}
+
+fn running() -> Result<volee_proto::ui::Snapshot> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .context("cannot start the async runtime")?
+        .block_on(crate::connect::snapshot())
 }
 
 pub(crate) fn propose(command: &[String]) -> ExitCode {
@@ -192,5 +203,33 @@ mod tests {
             .map(|repo| repo.name)
             .collect();
         assert_eq!(names, ["added", "mine"]);
+    }
+
+    #[test]
+    fn a_name_in_use_is_an_error_and_a_failing_exit_code() {
+        let setup = Setup {
+            busy: launch::Busy {
+                missions: vec!["refunds".to_owned()],
+                ..launch::Busy::default()
+            },
+            ..Setup::default()
+        };
+        let request = Request {
+            kind: Kind::Mission,
+            name: "refunds".to_owned(),
+            task: "Do it".to_owned(),
+            repos: vec![Repo::at(Path::new("/code/api"))],
+            ..Request::default()
+        };
+        let result = launch::plan(&request, &setup, "id", Where::Background)
+            .map_err(anyhow::Error::msg)
+            .map(|_| ());
+        let why = format!("{:#}", result.as_ref().unwrap_err());
+        assert!(why.contains("mission refunds is already open"), "{why}");
+        assert!(why.contains("use refunds-2"), "{why}");
+        assert_ne!(
+            format!("{:?}", crate::report(result)),
+            format!("{:?}", ExitCode::SUCCESS)
+        );
     }
 }

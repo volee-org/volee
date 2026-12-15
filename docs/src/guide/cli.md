@@ -84,6 +84,12 @@ volee launch lead <name> ["<first task>"] [--repo <repository>]
 `mission` and `lead` also take `--model`, `--effort`, `--worker-model` and
 `--worker-effort`. A `<repository>` is a name volee knows or a directory.
 
+A name is never used twice: nothing starts, the reason is printed and the exit
+code is not zero when the name of a worker is a live worker's in that repository
+(or its worktree exists), when a mission is already open under that name, or
+when a live lead has it. The message ends with a free name, such as `cart-2`,
+to run again with.
+
 The session opens in a new tab of the multiplexer the command runs in, else as
 a background session. A lead and a coordinator are told to launch with these
 commands, so that what they start lands beside them.

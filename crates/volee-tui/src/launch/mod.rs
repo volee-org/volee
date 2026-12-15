@@ -122,6 +122,121 @@ pub struct Setup {
     pub here: PathBuf,
     /// The client's own variables.
     pub env: Vars,
+    /// What already runs, so that a name is never used twice.
+    pub busy: Busy,
+}
+
+/// What runs now and cannot be started a second time: the live agents and
+/// the open missions, as the daemon lists them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Busy {
+    /// The live agents: role, name and where they work.
+    pub agents: Vec<BusyAgent>,
+    /// The names of the open missions.
+    pub missions: Vec<String>,
+}
+
+/// A live agent that holds a name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BusyAgent {
+    /// Worker, mission coordinator or lead.
+    pub place: Place,
+    /// Its name.
+    pub name: String,
+    /// The repository it is in, when it is known.
+    pub repo: Option<String>,
+    /// Its working directory.
+    pub cwd: PathBuf,
+}
+
+impl Busy {
+    /// What `snapshot` says runs.
+    pub fn of(snapshot: &volee_proto::ui::Snapshot) -> Self {
+        Self {
+            agents: snapshot
+                .agents
+                .iter()
+                .filter(|agent| agent.alive)
+                .filter_map(|agent| {
+                    Some(BusyAgent {
+                        place: agent.place,
+                        name: agent.name.clone()?,
+                        repo: agent.repo.clone(),
+                        cwd: agent.cwd.clone(),
+                    })
+                })
+                .collect(),
+            missions: snapshot
+                .missions
+                .iter()
+                .filter(|mission| mission.closed_on.is_none())
+                .map(|mission| mission.name.clone())
+                .collect(),
+        }
+    }
+}
+
+/// A name that is already used, why, and a free one to use instead.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Taken {
+    /// One sentence for the person.
+    pub why: String,
+    /// A free name.
+    pub instead: String,
+}
+
+/// Whether `request` would use a name that is already in use: a worker whose
+/// worktree, hence branch, is a live agent's or exists, a mission that is
+/// already open, a lead with the name of a live one. Nothing is started
+/// before this passes.
+pub fn taken(request: &Request, setup: &Setup) -> Option<Taken> {
+    let name = request.name.as_str();
+    let why = why_taken(request, setup, name)?;
+    let instead = (2..100)
+        .map(|n| format!("{name}-{n}"))
+        .find(|candidate| {
+            check_name(candidate).is_ok() && why_taken(request, setup, candidate).is_none()
+        })
+        .unwrap_or_else(|| format!("{name}-{}", std::process::id()));
+    Some(Taken { why, instead })
+}
+
+fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
+    let busy = &setup.busy;
+    match request.kind {
+        Kind::Worker => {
+            let repo = request.repos.first()?;
+            let there = |agent: &BusyAgent| {
+                agent.repo.as_deref() == Some(repo.name.as_str())
+                    || agent.cwd.starts_with(&repo.path)
+            };
+            if busy
+                .agents
+                .iter()
+                .any(|a| a.place == Place::Worker && a.name == name && there(a))
+            {
+                return Some(format!(
+                    "a worker {name} is already running in {}: its worktree and branch are taken",
+                    repo.name
+                ));
+            }
+            repo.path
+                .join(".claude/worktrees")
+                .join(name)
+                .exists()
+                .then(|| format!("the worktree {name} already exists in {}", repo.name))
+        }
+        Kind::Mission => busy
+            .missions
+            .iter()
+            .any(|m| m == name)
+            .then(|| format!("a mission {name} is already open")),
+        Kind::Lead => busy
+            .agents
+            .iter()
+            .any(|a| a.place == Place::Lead && a.name == name)
+            .then(|| format!("a lead {name} is already running")),
+    }
 }
 
 /// Where the new session runs.
@@ -322,6 +437,9 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
 /// `place` is where volee runs. Refusals are one sentence for the person.
 pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<Plan, String> {
     check_name(&request.name)?;
+    if let Some(taken) = taken(request, setup) {
+        return Err(format!("{}; use {}", taken.why, taken.instead));
+    }
     let first = request
         .repos
         .first()

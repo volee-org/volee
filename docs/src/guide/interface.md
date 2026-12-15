@@ -101,6 +101,14 @@ Claude Code background session. Claude Code asks to trust a directory it never
 worked in: answer it there. [`volee launch`](cli.md#launching) does the same
 from a shell.
 
+A name is never used twice. Before anything starts, volee refuses a worker
+whose name is already a live worker's in that repository (it would be the same
+worktree and branch, two agents editing the same files) or whose worktree
+already exists, a mission whose name is an open mission, and a lead whose name
+is a live lead's. The dialog says why in one line, in red, and offers a free
+name such as `cart-2`: `Tab` puts it in the name field, then `↵` launches. Any
+other key drops the offer.
+
 ## Closing a mission
 
 A mission stays on screen until you close it: its coordinator, its workers and

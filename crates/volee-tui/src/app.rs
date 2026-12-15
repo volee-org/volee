@@ -361,6 +361,7 @@ impl App {
         // Nothing is polled: the worktrees are read when an agent that
         // could be in one, or could change one, moved.
         let moved = in_worktrees(&self.snapshot) != in_worktrees(&snapshot);
+        self.launching.busy = launch::Busy::of(&snapshot);
         self.snapshot = snapshot;
         self.connection = Connection::Online;
         // Before the selection of an agent that is gone moves elsewhere.
@@ -959,6 +960,10 @@ impl App {
                     None => {}
                 }
                 // What would be refused stays in the dialog.
+                if let Some(taken) = launch::taken(&request, &self.launching) {
+                    form.refuse_name(taken);
+                    return None;
+                }
                 if let Err(why) = launch::plan(&request, &self.launching, "…", place) {
                     form.refuse(why);
                     return None;
