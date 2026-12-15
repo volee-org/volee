@@ -3,9 +3,9 @@
 //! IO: what must be read or written is returned as an [`Ask`], and comes back
 //! as a [`Reply`]. Nothing is written without `↵` then `y`.
 //!
-//! The steps run one after the other from [`Step::Found`]. A step added
+//! The steps run one after the other from `Step::Found`. A step added
 //! between the first screen and the proposal (the choice of a theme) is
-//! returned by [`Wizard::after_found`] and drawn in [`view::draw`].
+//! returned by `Wizard::after_found` and drawn in `view::draw`.
 
 pub(crate) mod host;
 pub(crate) mod view;
