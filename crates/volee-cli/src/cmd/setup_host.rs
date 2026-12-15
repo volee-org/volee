@@ -145,7 +145,6 @@ mod tests {
         let paths = Paths {
             config_dir: root.join("config"),
             state_dir: root.join("state"),
-            data_dir: root.join("data"),
             socket: root.join("volee.sock"),
         };
         Host::new(paths, "volee".to_owned())

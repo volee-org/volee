@@ -151,11 +151,10 @@ def directories(root):
         "TERM": "xterm-256color",
         "VOLEE_CONFIG_DIR": f"{root}/config",
         "VOLEE_STATE_DIR": f"{root}/state",
-        "VOLEE_DATA_DIR": f"{root}/data",
         "VOLEE_SOCKET": f"{root}/v.sock",
         "VOLEE_LAB_REGISTRY": "",
     }
-    for name in ("config", "state", "data"):
+    for name in ("config", "state"):
         os.makedirs(f"{root}/{name}")
     return env
 
