@@ -5,7 +5,6 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::editor::Editor;
-use crate::types::Layer;
 
 /// A duration written as seconds (`600`) or text (`"30s"`, `"10m"`, `"2h"`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -95,28 +94,6 @@ impl Default for ReviewSetting {
     }
 }
 
-/// The layers of the card shown at each risk level.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct LayersSetting {
-    /// Layers for a low risk change.
-    pub low: Vec<Layer>,
-    /// Layers for a medium risk change.
-    pub medium: Vec<Layer>,
-    /// Layers for a high risk change.
-    pub high: Vec<Layer>,
-}
-
-impl Default for LayersSetting {
-    fn default() -> Self {
-        Self {
-            low: vec![Layer::Summary, Layer::Diff],
-            medium: vec![Layer::Summary, Layer::Review, Layer::Diff],
-            high: Layer::ALL.to_vec(),
-        }
-    }
-}
-
 /// Everything a rules file can set without writing a function. Missing keys
 /// take the defaults below.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -132,8 +109,6 @@ pub struct Settings {
     pub size: SizeSetting,
     /// The pre-review.
     pub review: ReviewSetting,
-    /// The card layers per risk level.
-    pub layers: LayersSetting,
     /// Whether a low risk change may merge without asking. Off by default.
     pub auto_merge: bool,
     /// How long a held question waits before it gives up.
@@ -177,7 +152,6 @@ impl Default for Settings {
             ]),
             size: SizeSetting::default(),
             review: ReviewSetting::default(),
-            layers: LayersSetting::default(),
             auto_merge: false,
             held_question_timeout: DurationSetting::Seconds(600.0),
             editors: Vec::new(),
@@ -233,13 +207,12 @@ impl Settings {
 }
 
 /// The top-level keys a rules file may hold.
-pub(crate) const SETTING_KEYS: [&str; 12] = [
+pub(crate) const SETTING_KEYS: [&str; 11] = [
     "sensitive_paths",
     "migration_paths",
     "dependency_paths",
     "size",
     "review",
-    "layers",
     "auto_merge",
     "held_question_timeout",
     "editors",
@@ -249,4 +222,4 @@ pub(crate) const SETTING_KEYS: [&str; 12] = [
 ];
 
 /// The rule functions a rules file may define.
-pub(crate) const FUNCTION_KEYS: [&str; 5] = ["risk", "layers", "review", "auto_merge", "finished"];
+pub(crate) const FUNCTION_KEYS: [&str; 4] = ["risk", "review", "auto_merge", "finished"];

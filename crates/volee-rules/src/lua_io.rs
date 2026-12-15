@@ -11,7 +11,7 @@ use crate::engine::{Evaluated, Source};
 use crate::error::RuleError;
 use crate::sandbox::Sandbox;
 use crate::settings::{FUNCTION_KEYS, SETTING_KEYS, Settings};
-use crate::types::{Change, ChangeView, Layer, MergeDecision, ReviewPlan, Risk, RiskAssessment};
+use crate::types::{Change, ChangeView, MergeDecision, ReviewPlan, Risk, RiskAssessment};
 
 pub(crate) fn read_source(path: &Path) -> Result<Option<Source>, RuleError> {
     let name = path.display().to_string();
@@ -171,7 +171,7 @@ pub(crate) fn change_value(lua: &Lua, change: &Change) -> mlua::Result<Value> {
     lua.to_value(&ChangeView::from(change))
 }
 
-/// The arguments of `layers`, `review` and `auto_merge`: the change, the
+/// The arguments of `review` and `auto_merge`: the change, the
 /// risk level as a word, and the reasons as a list.
 pub(crate) fn risk_args(
     lua: &Lua,
@@ -269,20 +269,6 @@ pub(crate) fn parse_risk(values: MultiValue) -> Result<RiskAssessment, String> {
             describe(other.as_ref())
         )),
     }
-}
-
-pub(crate) fn parse_layers(values: MultiValue) -> Result<Vec<Layer>, String> {
-    let names = string_list(values.into_iter().next(), "layers")?;
-    let mut layers = Vec::new();
-    for name in names {
-        let layer = Layer::parse(&name).ok_or_else(|| {
-            format!("unknown layer {name:?} (summary, plan, review, diagram, diff)")
-        })?;
-        if !layers.contains(&layer) {
-            layers.push(layer);
-        }
-    }
-    Ok(layers)
 }
 
 pub(crate) fn parse_review(

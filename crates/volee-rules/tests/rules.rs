@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use volee_rules::{Change, FileChange, FinishedFacts, Layer, Limits, Risk, Rules, Source};
+use volee_rules::{Change, FileChange, FinishedFacts, Limits, Risk, Rules, Source};
 
 fn rules(repo: &str) -> Rules {
     Rules::from_sources(Some(Source::new("repo/.volee/rules.lua", repo)), None)
@@ -42,7 +42,6 @@ fn assert_safest(rules: &Rules, expected_in_error: &str) {
     let e = rules.evaluate(&c);
     assert_eq!(e.risk.level, Risk::High);
     assert!(!e.merge.allowed);
-    assert_eq!(e.layers, Layer::ALL);
     assert!(e.review.reviewers >= 2);
     let all = e
         .errors
@@ -337,7 +336,6 @@ fn with_no_file_the_defaults_come_from_rust() {
     let r = Rules::from_sources(None, None);
     let small = r.evaluate(&change(&[("src/a.rs", 5, 1)]));
     assert_eq!(small.risk.level, Risk::Low);
-    assert_eq!(small.layers, [Layer::Summary, Layer::Diff]);
     assert_eq!(
         (small.review.model.as_str(), small.review.reviewers),
         ("haiku", 1)
@@ -347,7 +345,6 @@ fn with_no_file_the_defaults_come_from_rust() {
 
     let big = r.evaluate(&change(&[("src/a.rs", 900, 10)]));
     assert_eq!(big.risk.level, Risk::High);
-    assert_eq!(big.layers, Layer::ALL);
     assert_eq!(big.review.reviewers, 2);
 }
 
@@ -358,11 +355,9 @@ fn settings_alone_drive_the_defaults() {
              sensitive_paths = { "src/billing/**" },
              auto_merge = true,
              review = { model = "sonnet", reviewers = 0, high_reviewers = 3 },
-             layers = { low = { "diff" } },
            }"#,
     );
     let low = r.evaluate(&change(&[("docs/a.md", 3, 0)]));
-    assert_eq!(low.layers, [Layer::Diff]);
     assert_eq!(low.review.reviewers, 0);
     assert!(low.merge.allowed);
     let high = r.evaluate(&change(&[("src/billing/x.rs", 3, 0)]));
@@ -382,17 +377,12 @@ fn a_function_may_start_from_the_default_and_adjust() {
                end
                return level, reasons
              end,
-             layers = function(c, risk, reasons)
-               if risk == "low" then return { "diff" } end
-               return volee.default.layers(risk)
-             end,
              review = function(c, risk) return { reviewers = 5 } end,
              auto_merge = function(c, risk) return risk == "low", "small and trusted" end,
            }"#,
     );
     let e = r.evaluate(&change(&[("a.rs", 1, 0)]));
     assert_eq!(e.risk.reasons, ["agent is trusted"]);
-    assert_eq!(e.layers, [Layer::Diff]);
     assert_eq!((e.review.model.as_str(), e.review.reviewers), ("haiku", 5));
     assert!(e.merge.allowed);
     assert_eq!(e.merge.reason, "small and trusted");
@@ -528,7 +518,6 @@ fn a_file_that_does_not_return_a_table_is_an_error() {
 fn bad_settings_are_an_error_not_a_silent_default() {
     for bad in [
         r#"return { size = { medium_lines = "many" } }"#,
-        r#"return { layers = { low = { "nonsense" } } }"#,
         r#"return { auto_merge = "yes" }"#,
         r#"return { risk = "high" }"#,
     ] {
@@ -557,11 +546,6 @@ fn each_function_that_fails_answers_the_safest_for_its_own_question() {
     let out = r.risk(&c);
     assert_eq!(out.value.level, Risk::High);
     assert!(out.error.unwrap().to_string().contains("boom"));
-
-    let r = rules("return { layers = function(c, r) return { 'diff', 'oops' } end }");
-    let out = r.layers(&c, &low);
-    assert_eq!(out.value, Layer::ALL);
-    assert!(out.error.unwrap().message.contains("oops"));
 
     let r = rules("return { review = function(c, r) return nil end }");
     let out = r.review(&c, &low);
@@ -667,7 +651,6 @@ fn a_realistic_rules_file_decides_as_written() {
     assert_eq!(payments.risk.level, Risk::High);
     assert!(payments.risk.reasons[0].contains("src/payments/charge.rs"));
     assert!(!payments.merge.allowed);
-    assert_eq!(payments.layers, Layer::ALL);
     assert_eq!(payments.review.reviewers, 2);
 
     let mut migration = change(&[("db/migrations/0042.sql", 10, 0)]);

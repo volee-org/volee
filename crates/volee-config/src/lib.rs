@@ -4,7 +4,7 @@
 //! the same sandbox as the rules files. Every setting is optional, a missing
 //! file means the defaults, and unknown keys are errors: a typo becomes a
 //! clear message instead of a setting that silently does nothing. The
-//! decisions about changes (risk, layers, merge, the held question delay)
+//! decisions about changes (risk, merge, the held question delay)
 //! are not here: they live in the rules files.
 
 use std::collections::{BTreeMap, BTreeSet};

@@ -39,7 +39,7 @@ method!(
     Extended
 );
 method!(
-    /// An agent's finished work, in layers.
+    /// An agent's finished work.
     WorkGet,
     "work.get",
     AgentRef,

@@ -11,7 +11,7 @@ pub struct RuleError {
     pub file: Option<String>,
     /// The line in that file.
     pub line: Option<u32>,
-    /// The rule function that failed (`risk`, `layers`...), if it was one.
+    /// The rule function that failed (`risk`, `review`...), if it was one.
     pub function: Option<String>,
     /// What went wrong.
     pub message: String,

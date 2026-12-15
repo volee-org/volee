@@ -259,17 +259,6 @@ fn install_volee(lua: &Lua, shared: &SharedSettings) -> mlua::Result<()> {
     )?;
     let cell = Arc::clone(shared);
     default.set(
-        "layers",
-        lua.create_function(move |_, risk: String| {
-            let risk = parse_risk(&risk)?;
-            Ok(defaults::layers(&current(&cell), risk)
-                .into_iter()
-                .map(|l| l.as_str().to_owned())
-                .collect::<Vec<_>>())
-        })?,
-    )?;
-    let cell = Arc::clone(shared);
-    default.set(
         "review",
         lua.create_function(move |lua, risk: String| {
             let risk = parse_risk(&risk)?;

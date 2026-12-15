@@ -9,12 +9,12 @@ use crate::defaults::{self, safest};
 use crate::editor::Editor;
 use crate::error::RuleError;
 use crate::lua_io::{
-    change_value, describe, fail, load_sources, located, parse_layers, parse_merge, parse_review,
-    parse_risk, read_source, risk_args,
+    change_value, describe, fail, load_sources, located, parse_merge, parse_review, parse_risk,
+    read_source, risk_args,
 };
 use crate::sandbox::{Limits, Sandbox};
 use crate::settings::Settings;
-use crate::types::{Change, FinishedFacts, Layer, MergeDecision, ReviewPlan, Risk, RiskAssessment};
+use crate::types::{Change, FinishedFacts, MergeDecision, ReviewPlan, Risk, RiskAssessment};
 
 /// Where a repository keeps its rules, relative to its root.
 pub const REPO_RULES_PATH: &str = ".volee/rules.lua";
@@ -57,8 +57,6 @@ pub struct Evaluated<T> {
 pub struct Evaluation {
     /// The risk level and its reasons.
     pub risk: RiskAssessment,
-    /// The card layers to show.
-    pub layers: Vec<Layer>,
     /// The pre-review to run.
     pub review: ReviewPlan,
     /// Whether to merge without asking.
@@ -75,7 +73,7 @@ pub struct Evaluation {
 ///
 /// **Merge order**: built-in defaults, then the repository file, then the
 /// personal file. Scalars and functions of a later file replace the earlier
-/// ones; tables (`size`, `review`, `layers`) merge key by key; lists replace
+/// ones; tables (`size`, `review`) merge key by key; lists replace
 /// the earlier list, except `editors`, which merges by `name`. The personal
 /// file receives the table merged so far as its first argument (`local base
 /// = ...`) to extend lists or wrap functions.
@@ -267,17 +265,6 @@ impl Rules {
         (out, raised)
     }
 
-    /// The card layers for a change at a risk level.
-    pub fn layers(&self, change: &Change, risk: &RiskAssessment) -> Evaluated<Vec<Layer>> {
-        self.run(
-            "layers",
-            |lua| risk_args(lua, change, risk),
-            parse_layers,
-            || defaults::layers(&self.settings, risk.level),
-            safest::layers,
-        )
-    }
-
     /// The pre-review for a change at a risk level.
     pub fn review(&self, change: &Change, risk: &RiskAssessment) -> Evaluated<ReviewPlan> {
         let fallback = defaults::review(&self.settings, risk.level);
@@ -362,10 +349,9 @@ impl Rules {
         out
     }
 
-    /// Risk, layers, review and merge for one change.
+    /// Risk, review and merge for one change.
     pub fn evaluate(&self, change: &Change) -> Evaluation {
         let (risk, raised) = self.risk_with_floor(change);
-        let layers = self.layers(change, &risk.value);
         let review = self.review(change, &risk.value);
         let (merge, ignored) = self.auto_merge_noted(change, &risk.value);
         let mut notes = Vec::new();
@@ -384,14 +370,13 @@ impl Rules {
         let errors = if self.is_degraded() {
             self.load_errors.clone()
         } else {
-            [risk.error, layers.error, review.error, merge.error]
+            [risk.error, review.error, merge.error]
                 .into_iter()
                 .flatten()
                 .collect()
         };
         Evaluation {
             risk: risk.value,
-            layers: layers.value,
             review: review.value,
             merge: merge.value,
             errors,

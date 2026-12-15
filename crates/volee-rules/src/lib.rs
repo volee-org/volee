@@ -3,7 +3,7 @@
 //! Rust owns the facts and the effects; Lua only decides. A rules file is a
 //! Lua chunk that returns a table: readable settings (sensitive paths, size
 //! thresholds, review model, editor commands...) and, for special cases,
-//! optional functions (`risk`, `layers`, `review`, `auto_merge`, `finished`).
+//! optional functions (`risk`, `review`, `auto_merge`, `finished`).
 //! Whatever a file leaves out is computed in Rust from its settings, so most
 //! people never write Lua.
 //!
@@ -43,7 +43,7 @@ pub use engine::{Evaluated, Evaluation, PERSONAL_RULES_FILE, REPO_RULES_PATH, Ru
 pub use error::RuleError;
 pub use glob::glob_match;
 pub use sandbox::Limits;
-pub use settings::{DurationSetting, LayersSetting, ReviewSetting, Settings, SizeSetting};
+pub use settings::{DurationSetting, ReviewSetting, Settings, SizeSetting};
 pub use types::{
-    Change, FileChange, FinishedFacts, Layer, MergeDecision, ReviewPlan, Risk, RiskAssessment,
+    Change, FileChange, FinishedFacts, MergeDecision, ReviewPlan, Risk, RiskAssessment,
 };

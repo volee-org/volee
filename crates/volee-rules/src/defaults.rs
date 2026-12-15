@@ -3,7 +3,7 @@
 
 use crate::glob::glob_match;
 use crate::settings::Settings;
-use crate::types::{Change, FinishedFacts, Layer, MergeDecision, ReviewPlan, Risk, RiskAssessment};
+use crate::types::{Change, FinishedFacts, MergeDecision, ReviewPlan, Risk, RiskAssessment};
 
 const MAX_REASONS: usize = 5;
 
@@ -77,15 +77,6 @@ pub(crate) fn risk(settings: &Settings, change: &Change) -> RiskAssessment {
     RiskAssessment { level, reasons }
 }
 
-/// The default layers for a risk level.
-pub(crate) fn layers(settings: &Settings, risk: Risk) -> Vec<Layer> {
-    match risk {
-        Risk::Low => settings.layers.low.clone(),
-        Risk::Medium => settings.layers.medium.clone(),
-        Risk::High => settings.layers.high.clone(),
-    }
-}
-
 /// The default review: the configured model, more reviewers when high risk.
 pub(crate) fn review(settings: &Settings, risk: Risk) -> ReviewPlan {
     let reviewers = if risk == Risk::High {
@@ -131,20 +122,16 @@ pub(crate) fn finished(facts: &FinishedFacts) -> bool {
         && facts.unique_commits > 0
 }
 
-/// The outcome after a failure: high risk, no automatic merge, every layer,
+/// The outcome after a failure: high risk, no automatic merge,
 /// at least two reviewers.
 pub(crate) mod safest {
-    use super::{Layer, MergeDecision, ReviewPlan, Risk, RiskAssessment, Settings};
+    use super::{MergeDecision, ReviewPlan, Risk, RiskAssessment, Settings};
 
     pub(crate) fn risk(why: &str) -> RiskAssessment {
         RiskAssessment {
             level: Risk::High,
             reasons: vec![format!("rules failed, safest outcome: {why}")],
         }
-    }
-
-    pub(crate) fn layers() -> Vec<Layer> {
-        Layer::ALL.to_vec()
     }
 
     pub(crate) fn review(settings: &Settings) -> ReviewPlan {

@@ -1,6 +1,6 @@
 [package]
 name = "volee-rules"
-description = "The Lua rules of volee: risk, layers, review, automatic merge and finished work, decided by a sandboxed Lua file."
+description = "The Lua rules of volee: risk, review, automatic merge and finished work, decided by a sandboxed Lua file."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

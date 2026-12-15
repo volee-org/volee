@@ -142,48 +142,6 @@ pub struct RiskAssessment {
     pub reasons: Vec<String>,
 }
 
-/// A part of the card the person is shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Layer {
-    /// What was done and why.
-    Summary,
-    /// The plan the agent followed.
-    Plan,
-    /// The AI review opinion.
-    Review,
-    /// The diagram of the change.
-    Diagram,
-    /// The guided diff.
-    Diff,
-}
-
-impl Layer {
-    /// Every layer, in display order.
-    pub const ALL: [Layer; 5] = [
-        Layer::Summary,
-        Layer::Plan,
-        Layer::Review,
-        Layer::Diagram,
-        Layer::Diff,
-    ];
-
-    pub(crate) fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|l| l.as_str() == text)
-    }
-
-    /// The word Lua sees and returns.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Summary => "summary",
-            Self::Plan => "plan",
-            Self::Review => "review",
-            Self::Diagram => "diagram",
-            Self::Diff => "diff",
-        }
-    }
-}
-
 /// How the pre-review runs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewPlan {

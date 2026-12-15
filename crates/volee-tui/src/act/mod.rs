@@ -36,7 +36,7 @@ pub enum Call {
     Decide(String, Decision),
     /// More time for a question.
     Extend(String),
-    /// The layers of an agent's finished work.
+    /// An agent's finished work.
     Work(String),
     /// Ask for the pre-review.
     Review(String),

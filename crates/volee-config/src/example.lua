@@ -1,7 +1,7 @@
 -- volee configuration (Lua). Every setting is optional.
 -- The file returns a table and runs in the same sandbox as the rules.
 -- Docs: https://volee-org.github.io/volee/guide/configuration.html
--- Decisions about a change (risk, layers, merge, how long a question is
+-- Decisions about a change (risk, merge, how long a question is
 -- held) are not here: they live in rules.lua next to this file.
 
 return {

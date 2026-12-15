@@ -4,7 +4,7 @@
 //! (one set per repository, plus the personal file alone) and answers
 //! requests over a channel; a caller waits for the answer for a limited time
 //! and treats a late answer as the safest outcome (high risk, no automatic
-//! merge, every layer). A worker that overran is abandoned and replaced, so
+//! merge). A worker that overran is abandoned and replaced, so
 //! one pathological pattern cannot stall the daemon.
 //!
 //! The rules files are read again when they change: every request carries
@@ -21,7 +21,7 @@ use std::time::{Duration, SystemTime};
 
 use tokio::sync::watch;
 use volee_rules::{
-    Change, Evaluation, FinishedFacts, Layer, MergeDecision, PERSONAL_RULES_FILE, REPO_RULES_PATH,
+    Change, Evaluation, FinishedFacts, MergeDecision, PERSONAL_RULES_FILE, REPO_RULES_PATH,
     ReviewPlan, Risk, RiskAssessment, RuleError, Rules, Settings,
 };
 
@@ -223,7 +223,6 @@ fn safest(why: &str) -> Report {
                 level: Risk::High,
                 reasons: vec![why.to_owned()],
             },
-            layers: Layer::ALL.to_vec(),
             review: ReviewPlan {
                 model: Settings::default().review.model,
                 reviewers: 2,
@@ -327,7 +326,7 @@ impl RulesService {
         }
     }
 
-    /// Risk, layers, review plan and merge decision for the change at `tip`
+    /// Risk, review plan and merge decision for the change at `tip`
     /// of the repository at `root`. Cached per repository and tip while the
     /// rules files stay the same. Blocking.
     pub(crate) fn evaluate(&self, root: &Path, tip: &str, change: &Change) -> Arc<Report> {
@@ -560,7 +559,6 @@ mod tests {
         let late = service.evaluate(repo.path(), "t", &change("README.md"));
         assert_eq!(late.evaluation.risk.level, Risk::High);
         assert!(!late.evaluation.merge.allowed);
-        assert_eq!(late.evaluation.layers, Layer::ALL);
         assert!(late.evaluation.errors[0].message.contains("too long"));
         // The late answer was not cached, and a fresh worker answers the
         // next question: with time to spare it is the rule's answer.
