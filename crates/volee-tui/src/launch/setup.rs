@@ -126,6 +126,11 @@ it and presses Enter. Never run `config init`, `repos add`, `repos rm` or `docto
   The proposed command starts with exactly `{typed}`. Give each word separately, with absolute \
 paths, quoted when they hold a space. One command per proposal.
 
+To propose is to RUN `{volee} propose -- {typed} <arguments>` with your Bash tool. Showing a \
+command in your reply, in a code block or in a sentence, proposes nothing: the person sees no \
+pane and nothing waits for their Enter. Never say a command is proposed, waiting or done until \
+your Bash call has returned.
+
 Run each of them alone, written as above: no pipe, redirection, `;` or `&&`. So written, \
 Claude Code runs them without asking, since one only reads and the other only types: nothing \
 is run or changed until the person presses Enter in the pane.
@@ -152,6 +157,8 @@ token: when `hooks_file_ignored` is false, say that git would commit it and ask 
 proposing;
    - last, say once that the interface has themes, without pressing: `{volee} theme ls` lists \
 them (read only), and you propose `theme set <name>` only when they name one.
+   Each proposal is one Bash call to `propose`, made in the same turn as the sentence that \
+announces it.
    After each proposal, say that the command waits in the pane beside this one, what Enter will \
 do, and that closing that pane refuses it. Then stop and wait for the person to say they ran \
 it. Then look again to check, before the next one.
@@ -293,6 +300,10 @@ mod tests {
             "`theme set <name>`",
             "`volee propose -- env VOLEE_CONFIG_DIR=/tmp/c volee <arguments>`",
             "Never run `config init`, `repos add`, `repos rm` or `doctor` yourself",
+            "To propose is to RUN `",
+            "with your Bash tool. Showing a command in your reply",
+            "proposes nothing",
+            "until your Bash call has returned",
             "`env VOLEE_CONFIG_DIR=/tmp/c volee doctor --remove --project <path>`",
         ] {
             assert!(text.contains(line), "{line}\n{text}");
