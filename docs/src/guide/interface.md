@@ -10,8 +10,7 @@ are on, and the bar at the bottom shows those that work right now.
 - **The second line**: what waits for you, and how many agents there are.
 - **The rail**, on the left: **Leads**, **Missions**, **On their own** and
   **Background**, one line per agent with its state. `←` and `→` fold a
-  section. Under 100 columns it is a panel over the view, opened with `tab` or
-  `esc`.
+  section. Under 100 columns it is a panel over the view, opened with `esc`.
 - **The view**, in the middle.
 - **For you**, on the right of the Tree from 150 columns: what waits for you,
   then what is finished.
@@ -41,7 +40,7 @@ Everywhere:
 | --- | --- |
 | `↑↓←→` or `hjkl` | Move, along the links of the tree |
 | `g`, `G` | First, last |
-| `tab`, `shift+tab` | Next, previous zone |
+| `tab`, `shift+tab` | Next, previous zone (rail, view, For you) |
 | `esc` | Clear the filter, else go to the rail |
 | `/` | Filter; `↵` keeps it, `esc` clears it |
 | `.` | Show or hide what ended |
@@ -82,11 +81,18 @@ multiplexer, and says in one line why when it cannot.
 | **Lead** | A session you talk to: it starts the others |
 
 Fields: the repository (a name, or a path you type, completed with `tab`), the
-name, the task or objective, the parent, the model and the effort, and for a
+name, the task or objective, **under** (the mission or lead it works for, or
+`nobody`), the model and the effort, and for a
 mission or a lead the model and effort of the workers it starts (`its choice`
 lets a lead pick for each). `tab` moves to the next field, `←` `→` change a
 choice, `space` ticks the repositories of a mission. The dialog shows the
 command before `↵` runs it; `esc` cancels.
+
+The model cycles through `sonnet` (the one it starts on), `opus`, `haiku` and
+`default`, and the effort through `medium` (the start), `low`, `high` and
+`default`. `default` passes nothing, so Claude Code uses its own setting. The same
+choices apply to the workers a mission or a lead starts; for a lead they start
+on `its choice`.
 
 The session opens in a new tab of the multiplexer volee runs in, else as a
 Claude Code background session. Claude Code asks to trust a directory it never

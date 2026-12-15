@@ -12,7 +12,10 @@
   (`less` otherwise).
 - Optional: Rex, tmux or herdr, see [Multiplexers](multiplexers.md).
 
-`volee doctor` checks the machine and says what is missing.
+`volee doctor` prints what a first run needs (Claude Code, `git`, `gh`, the
+configuration) and what is missing, then **writes volee's hooks** into
+`.claude/settings.local.json` of the repository you are in, and checks that
+the daemon answers. See [Hooks](#hooks).
 
 ## With the installer
 
@@ -78,6 +81,27 @@ With its own directories, and its own `hooks.port` in `config.lua`, a second
 volee runs beside the first. When a wrapper script does that, set
 `VOLEE_COMMAND` in it to the wrapper's name, so that the commands volee prints
 and proposes are ones you can type.
+
+## Hooks
+
+Claude Code reports to volee through hooks. `volee doctor` writes them:
+
+| Command | What it writes |
+| --- | --- |
+| `volee doctor` | `.claude/settings.local.json` of the current directory, which must be the root of a git repository |
+| `volee doctor --project <dir>` | the same file in that repository, from anywhere |
+| `volee doctor --user` | `~/.claude/settings.json` instead: every Claude Code session of this user reports |
+| `volee doctor --remove` | takes volee's hooks out of the file the same options name |
+
+It adds one entry for each of 16 events (`SessionStart`, `PermissionRequest`,
+`Stop`...), each posting to the daemon's local port with volee's token, and
+leaves every other setting and hook as it is. Claude Code keeps
+`settings.local.json` out of version control, since it holds the token.
+Running it again replaces volee's entries. Claude Code reads hooks when a
+session starts: restart the sessions that were open.
+
+The [guided start](getting-started.md#the-first-run) does the same for the
+repositories you tick, and asks first.
 
 ## Shell completions
 

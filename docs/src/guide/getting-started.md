@@ -18,22 +18,28 @@ no cost. `q` leaves.
 volee
 ```
 
-With no `config.lua`, volee opens its **setup** once, in five steps.
+With no `config.lua`, volee opens its **setup** once. It first looks at the
+machine, read only and instantly, then goes through three numbered steps and a
+last screen. The status line at the bottom says where you are.
 
-1. **Looking.** It reads, and changes nothing: the version of Claude Code, its
+1. **Found** (`1 of 3`). What it saw: the version of Claude Code, its
    permission mode, the hooks already there, the multiplexer you are in, the
    sessions running, the repositories they work in (and their neighbours),
-   `git`, `gh`, `delta` and your editors.
-2. **Found.** What it saw. `+` adds a repository by its path.
-3. **Colors.** The list of themes, previewed on the whole screen. `↵` keeps
-   one, `esc` skips.
-4. **Proposal.** What it would write, one line each: a `config.lua` when there
-   is none, with one line per repository under it, the colors you chose, the
-   automatic AI review of finished work, and volee's hooks in each repository.
-   Repositories are ticked only where a session runs or where you typed the
-   path; `space` ticks or unticks a line. `o` reads a change in full. `↵` then
-   `y` writes.
-5. **Done.** What was written, and how to undo it.
+   `git`, `gh`, `delta` and your editors. Nothing is changed. `+` adds a
+   repository by its path, `c` looks again, `s` sets up with Claude's help (see
+   below), `D` opens the demo, `↵` goes on.
+2. **Colors** (`2 of 3`). The list of themes, previewed on the whole screen.
+   `↵` keeps one, `b` paints the theme's background, `←` goes back.
+3. **Proposal** (`3 of 3`). What it would write, one line each: a `config.lua`
+   when there is none, with one line per repository under it, the colors you
+   chose, the automatic AI review of finished work (it uses your Claude
+   quota), and volee's hooks in each repository. Repositories are ticked only
+   where a session runs or where you typed the path; `space` ticks or unticks
+   a line, `o` reads a change in full (the file opens as a viewer: `↵` there
+   does not write). `↵` then `y` writes; `esc` writes nothing.
+4. **Done**. What was written, which sessions started before their hooks and
+   must be restarted, and how to undo it (`volee doctor --remove --project
+   <repository>`).
 
 `esc` closes it at any step, `S` opens it again later: once a `config.lua`
 exists, `S` lists your repositories, where `+` adds one, `space` turns its
@@ -57,8 +63,18 @@ or `--model`). Answer `n` for the same setup without AI, or run
 
 ## See it work
 
-Start `claude` in one of your repositories and ask for something that needs a
-permission, such as running a shell command. In volee:
+Start `claude` in one of the repositories you ticked, in a permission mode
+that asks. **In Claude Code's `auto` mode, which is the default for many
+people, Claude Code decides permissions itself and none ever reaches volee.**
+To see a request in volee, start the session with
+
+```sh
+claude --permission-mode default
+```
+
+(or set `permissions.defaultMode` to `default` in your Claude Code settings;
+the setup's first screen shows the mode it found). Then ask for something that
+needs a permission, such as running a shell command. In volee:
 
 - the agent appears within seconds, **working**, then waiting;
 - select it: the panel at the bottom shows the request. `y` allows it once,
