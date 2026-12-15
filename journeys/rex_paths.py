@@ -122,12 +122,18 @@ def run(j):
                       timeout=30))
     ui.show("the work at 80x24")
     # The summary is the agent's own words: its length varies, so scroll until the commits.
-    for _ in range(8):
-        if ui.sees("COMMITS", timeout=1):
+    # Stop when the commit line shows UNDER its title: the title can land on the last row with
+    # the line itself one row below (a summary whose remainder is 1 mod 5 lines: the gate failed
+    # that way on 669ed78, "11 more lines"), and the summary may quote the subject above.
+    def commit_in_view():
+        screen = ui.screen()
+        return "COMMITS" in screen and "feat: add the first line" in screen.split("COMMITS", 1)[1]
+
+    for _ in range(40):
+        if commit_in_view():
             break
-        ui.keys(*["j"] * 5)
-    j.check("j scrolls down to the commits (80x24 shows a few lines)",
-            ui.sees("COMMITS", "feat: add the first line", timeout=10))
+        ui.keys("j", pause=0.1)
+    j.check("j scrolls down to the commits (80x24 shows a few lines)", commit_in_view())
     tip = git("rev-parse", branch).stdout.strip()
     ui.keys("m")
     j.require("m asks for a confirmation", ui.sees("merge", "into main", timeout=15))
