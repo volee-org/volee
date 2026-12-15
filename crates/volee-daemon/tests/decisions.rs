@@ -18,7 +18,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixListener};
 use volee_daemon::{
     AgentsViewConfig, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig, ManualClock,
-    MemoryLog,
 };
 use volee_harness::Harness;
 use volee_proto::act::{Decide, DecideParams, Decision};
@@ -60,13 +59,10 @@ async fn start(permission_ms: u64, question_ms: u64) -> Running {
     let socket = paths.socket.clone();
     let config = Config {
         paths,
-        log: Box::new(MemoryLog::with(vec![])),
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
-        spool: None,
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
-            refresh_interval: Duration::from_secs(3_600),
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {

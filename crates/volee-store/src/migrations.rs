@@ -149,6 +149,21 @@ const MIGRATIONS: &[&str] = &[
         closed_at INTEGER NOT NULL
     );
     ",
+    // 9: the questions agents ask the person with `ask_human`.
+    "
+    CREATE TABLE questions (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        asked_by    TEXT    NOT NULL,
+        harness     TEXT    NOT NULL,
+        cwd         TEXT    NOT NULL,
+        question    TEXT    NOT NULL,
+        options     TEXT    NOT NULL,
+        asked_at    INTEGER NOT NULL,
+        answer      TEXT,
+        answered_at INTEGER,
+        read_at     INTEGER
+    );
+    ",
 ];
 
 /// The newest schema version this build understands.

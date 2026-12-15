@@ -61,10 +61,9 @@ cat >"$prefix/volee2" <<'WRAPPER'
 home="${VOLEE_V2_HOME:-$HOME/.local/volee-v2/home}"
 VOLEE_CONFIG_DIR="${VOLEE_CONFIG_DIR:-$home/config}"
 VOLEE_STATE_DIR="${VOLEE_STATE_DIR:-$home/state}"
-VOLEE_DATA_DIR="${VOLEE_DATA_DIR:-$home/data}"
 VOLEE_SOCKET="${VOLEE_SOCKET:-$VOLEE_STATE_DIR/volee.sock}"
 VOLEE_COMMAND=volee2
-export VOLEE_CONFIG_DIR VOLEE_STATE_DIR VOLEE_DATA_DIR VOLEE_SOCKET VOLEE_COMMAND
+export VOLEE_CONFIG_DIR VOLEE_STATE_DIR VOLEE_SOCKET VOLEE_COMMAND
 exec "$(dirname "$0")/volee" "$@"
 WRAPPER
 chmod +x "$prefix/volee2"

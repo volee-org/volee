@@ -21,7 +21,7 @@ use volee_core::reconcile::ListedSession;
 use volee_core::state::AgentState;
 use volee_daemon::{
     AgentsViewConfig, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig, ManualClock,
-    MemoryLog, UiFiles,
+    UiFiles,
 };
 use volee_harness::Harness;
 use volee_proto::client::Client;
@@ -119,13 +119,10 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
     let socket = paths.socket.clone();
     let config = Config {
         paths,
-        log: Box::new(MemoryLog::with(vec![])),
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
-        spool: None,
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
-            refresh_interval: Duration::from_secs(3_600),
             ui: UiFiles {
                 projects: Some(root.join("projects")),
                 lab_registry: Some(registry),
@@ -259,14 +256,11 @@ async fn the_first_snapshot_does_not_wait_for_git() {
         .env("GIT_CONFIG_NOSYSTEM", "1");
     let config = Config {
         paths,
-        log: Box::new(MemoryLog::with(vec![])),
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
-        spool: None,
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
             git: Some(Arc::new(git)),
-            refresh_interval: Duration::from_secs(3_600),
             ..EvidenceSources::default()
         },
         hook_server: None,
@@ -322,10 +316,8 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
     let socket = paths.socket.clone();
     let config = Config {
         paths,
-        log: Box::new(MemoryLog::with(vec![])),
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
-        spool: None,
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
             git: Some(Arc::new(
@@ -333,7 +325,6 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
                     .env("GIT_CONFIG_GLOBAL", "/dev/null")
                     .env("GIT_CONFIG_NOSYSTEM", "1"),
             )),
-            refresh_interval: Duration::from_secs(3_600),
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {

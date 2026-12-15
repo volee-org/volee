@@ -16,7 +16,6 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
-use volee_core::message::Party;
 use volee_core::state::AgentState;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, LaunchRecord};
@@ -148,23 +147,6 @@ async fn changed(receiver: &mut Option<watch::Receiver<u64>>) {
     }
 }
 
-/// The questions asked with `ask_human` that wait for the person.
-async fn questions(shared: &Shared) -> Vec<DecisionCard> {
-    let state = shared.state.lock().await;
-    let registry = state.registry();
-    registry
-        .unanswered_questions()
-        .into_iter()
-        .map(|question| {
-            let agent = match question.from {
-                Party::Agent(agent) => registry.agent(agent),
-                _ => None,
-            };
-            crate::acts::message_card(question, agent)
-        })
-        .collect()
-}
-
 // Each argument is one thing that wakes the loop or feeds the snapshot.
 /// The last reading of the agents. Before the first one is over, the listing
 /// is published before git is read, and that is worth showing.
@@ -196,16 +178,21 @@ async fn feed(
     let mut hooks = Some(agents.subscribe_hooks());
     let mut held = decisions.as_ref().map(|decisions| decisions.subscribe());
     let mut launched = Some(records);
-    // Every change of the registry: a question asked or answered.
-    let mut events = shared.state.lock().await.subscribe();
+    let mut asked = Some(shared.questions.subscribe());
     let mut revision = 0;
     let mut published = Snapshot::default();
     let mut told = Told::default();
     loop {
         // Seen now: what changes while building wakes the loop again.
-        for receiver in [&mut readings, &mut hooks, &mut held, &mut launched]
-            .into_iter()
-            .flatten()
+        for receiver in [
+            &mut readings,
+            &mut hooks,
+            &mut held,
+            &mut launched,
+            &mut asked,
+        ]
+        .into_iter()
+        .flatten()
         {
             receiver.borrow_and_update();
         }
@@ -214,7 +201,7 @@ async fn feed(
             .as_ref()
             .map(|decisions| decisions.cards())
             .unwrap_or_default();
-        cards.extend(questions(&shared).await);
+        cards.extend(shared.questions.cards());
         let reader = Arc::clone(&sources);
         let built = tokio::task::spawn_blocking(move || reader.snapshot(&view, cards)).await;
         match built {
@@ -246,9 +233,7 @@ async fn feed(
             () = changed(&mut hooks) => {}
             () = changed(&mut held) => {}
             () = changed(&mut launched) => {}
-            _ = events.recv() => {
-                while events.try_recv().is_ok() {}
-            }
+            () = changed(&mut asked) => {}
             _ = stop.changed() => return,
         }
         tokio::time::sleep(SETTLE).await;

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use volee_core::harness::HarnessKind;
 use volee_core::time::Elapsed;
-use volee_daemon::{Clock, Config, Daemon, EvidenceSources, SqliteLog, SystemClock};
+use volee_daemon::{Clock, Config, Daemon, EvidenceSources, SystemClock};
 use volee_git::{GhCli, GitCli};
 use volee_harness::{ClaudeCode, Harness};
 use volee_proto::client::Client;
@@ -22,8 +22,6 @@ pub(crate) async fn run() -> Result<()> {
     let paths = paths()?;
     std::fs::create_dir_all(&paths.state_dir)
         .with_context(|| format!("cannot create {}", paths.state_dir.display()))?;
-    let log = SqliteLog::open(&paths.database())
-        .with_context(|| format!("cannot open {}", paths.database().display()))?;
     let (harness, status) = detect_claude_code().await;
     if harness.is_some() {
         tracing::info!(version = ?status.version, "using Claude Code");
@@ -47,9 +45,7 @@ pub(crate) async fn run() -> Result<()> {
     let poll_interval = std::time::Duration::from_secs(settings(&paths).agents.poll_interval);
     let database = paths.database();
     let config = Config {
-        spool: Some(paths.spool_dir()),
         paths,
-        log: Box::new(log),
         clock: Arc::new(SystemClock),
         harnesses: vec![status],
         harness,

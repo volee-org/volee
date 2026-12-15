@@ -24,7 +24,7 @@ use volee_core::reconcile::ListedSession;
 use volee_core::state::AgentState;
 use volee_daemon::{
     AgentsViewConfig, Config, Daemon, EvidenceSources, FixSources, HoldSettings, HookServerConfig,
-    ManualClock, MemoryLog,
+    ManualClock,
 };
 use volee_git::{Git, GitCli};
 use volee_harness::Harness;
@@ -160,15 +160,12 @@ async fn start(options: Options<'_>) -> Running {
         .env("GIT_CONFIG_NOSYSTEM", "1");
     let config = Config {
         paths,
-        log: Box::new(MemoryLog::with(vec![])),
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
-        spool: None,
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
             git: Some(Arc::new(cli) as Arc<dyn Git>),
             settings,
-            refresh_interval: Duration::from_secs(3_600),
             fix: FixSources {
                 socket_dir: Some(sockets.clone()),
                 projects: Some(projects.clone()),

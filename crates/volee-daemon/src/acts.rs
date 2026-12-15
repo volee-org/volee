@@ -6,29 +6,24 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use volee_core::Agent;
 use volee_core::delivery::{PrState, PullRequest};
-use volee_core::ids::MessageId;
-use volee_core::message::{Message, MessageKind, Party};
 use volee_proto::act::{
     Acted, AgentRef, ChangedFile, DecideParams, Decision, EditorInfo, EditorParams, EditorRun,
     Extended, Finding, FixParams, IdParams, JournalLine, JournalPage, JournalParams, MergeParams,
     ReviewView, Risk, RiskParams, RunIn, Settings, TidyWorktree, WorkView, WorktreeList,
     WorktreeRow,
 };
-use volee_proto::methods::{AgentCard, SendParams};
-use volee_proto::ui::{DecisionCard, DecisionKind};
+use volee_proto::methods::AgentCard;
+use volee_proto::ui::DecisionCard;
 use volee_store::{JournalEntry, NewJournalEntry};
 
 use crate::actions::Actions;
 use crate::error::DaemonError;
+use crate::questions::CARD_PREFIX;
 use crate::review::{Requested, Target};
 use crate::server::Shared;
 use crate::services::Services;
 use crate::support::blocking;
-
-/// The prefix of the card of a question asked with `ask_human`.
-const MESSAGE_PREFIX: &str = "msg:";
 
 fn services(shared: &Arc<Shared>) -> Result<Services, DaemonError> {
     shared.services.get().cloned().ok_or_else(|| {
@@ -67,8 +62,8 @@ pub(crate) async fn decide(
     shared: &Arc<Shared>,
     params: DecideParams,
 ) -> Result<Acted, DaemonError> {
-    if let Some(id) = params.id.strip_prefix(MESSAGE_PREFIX) {
-        return answer_message(shared, id, params.decision).await;
+    if let Some(id) = params.id.strip_prefix(CARD_PREFIX) {
+        return answer_question(shared, id, params.decision).await;
     }
     let services = services(shared)?;
     let card = services
@@ -161,8 +156,9 @@ async fn record(shared: &Arc<Shared>, card: &DecisionCard, decision: &Decision) 
     .await;
 }
 
-/// The person's answer to an `ask_human` question, sent as their message.
-async fn answer_message(
+/// The person's answer to an `ask_human` question, which the agent reads
+/// when it next asks for its answers.
+async fn answer_question(
     shared: &Arc<Shared>,
     id: &str,
     decision: Decision,
@@ -180,71 +176,25 @@ async fn answer_message(
             ));
         }
     };
-    let id: MessageId = id
+    let id: i64 = id
         .parse()
-        .map_err(|_| DaemonError::InvalidParams("not a message id".to_owned()))?;
-    let question = {
-        let state = shared.state.lock().await;
-        state
-            .registry()
-            .unanswered_questions()
-            .into_iter()
-            .find(|message| message.id == id)
-            .cloned()
-    };
-    let Some(question) = question else {
+        .map_err(|_| DaemonError::InvalidParams("not a question id".to_owned()))?;
+    let Some(question) = shared.questions.open(id)? else {
         return Ok(acted(false, "this question is already answered"));
     };
-    crate::handlers::send_message(
-        shared,
-        SendParams {
-            from: Party::Human,
-            to: vec![question.from],
-            kind: MessageKind::Answer,
-            body: body.clone(),
-            refs: vec![],
-            in_reply_to: Some(question.id),
-            options: vec![],
-            thread: Some(question.thread),
-        },
-    )
-    .await?;
-    let card = message_card(&question, None);
+    if !shared.questions.answer(id, &body, shared.now())? {
+        return Ok(acted(false, "this question is already answered"));
+    }
+    let card = crate::questions::card(&question);
     record(
         shared,
         &card,
         &Decision::Answer {
-            answers: BTreeMap::from([(question.body.clone(), body)]),
+            answers: BTreeMap::from([(question.question.clone(), body)]),
         },
     )
     .await;
     Ok(acted(true, ""))
-}
-
-/// The card of an `ask_human` question: no countdown, it waits.
-pub(crate) fn message_card(question: &Message, agent: Option<&Agent>) -> DecisionCard {
-    let options: Vec<Value> = question
-        .options
-        .iter()
-        .map(|option| json!({ "label": option }))
-        .collect();
-    let session = agent.and_then(Agent::current_session).map_or_else(
-        || format!("ask:{}", question.id),
-        |link| link.key.id.clone(),
-    );
-    DecisionCard {
-        id: format!("{MESSAGE_PREFIX}{}", question.id),
-        kind: DecisionKind::Question,
-        session_id: session,
-        tool_name: "ask_human".to_owned(),
-        summary: question.body.lines().next().unwrap_or_default().to_owned(),
-        tool_input: Value::Null,
-        suggestions: Vec::new(),
-        questions: json!([{ "question": question.body, "options": options }]),
-        created_at: question.at.as_millis(),
-        expires_at: 0,
-        asked_by: Some(agent.map_or_else(|| "an agent".to_owned(), |a| a.name.clone())),
-    }
 }
 
 /// `decisions.extend`.

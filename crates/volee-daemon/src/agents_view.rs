@@ -122,9 +122,6 @@ pub(crate) struct Agents {
     /// (the listing and git), and whoever only wants the last one must not
     /// wait for it.
     published: Mutex<Option<AgentsView>>,
-    /// The last successful listing, for the agents a mission knows: they
-    /// follow it (see [`follow_listings`]), so Claude Code is asked once.
-    listings: watch::Sender<Option<Arc<Listing>>>,
 }
 
 impl std::fmt::Debug for Agents {
@@ -175,13 +172,7 @@ impl Agents {
             nudge: Notify::new(),
             hooked: watch::channel(0).0,
             published: Mutex::new(None),
-            listings: watch::channel(None).0,
         }
-    }
-
-    /// A receiver of the listings the poller reads.
-    pub(crate) fn listings(&self) -> watch::Receiver<Option<Arc<Listing>>> {
-        self.listings.subscribe()
     }
 
     /// A receiver that wakes each time a reading changed the cards or the
@@ -252,7 +243,6 @@ impl Agents {
             tracing::info!("listing Claude Code's sessions works again");
         }
         inner.failing = false;
-        self.listings.send_replace(Some(Arc::new(listing.clone())));
         // git can take seconds over many sessions: the first reading shows
         // who is there at once, and what git says when it is read.
         if inner.read_count == 0 && self.sources.git.is_some() {
@@ -383,40 +373,6 @@ pub(crate) async fn poll(agents: Arc<Agents>, interval: Duration, mut stop: watc
                 tokio::time::sleep(NUDGE_DELAY).await;
             }
             _ = stop.changed() => return,
-        }
-    }
-}
-
-/// Applies each listing the agents view reads to the agents a mission knows
-/// (the registry), until `stop` says so. It creates no agent: the view is
-/// the one list of sessions.
-pub(crate) async fn follow_listings(
-    shared: Arc<crate::server::Shared>,
-    agents: Arc<Agents>,
-    mut stop: watch::Receiver<bool>,
-) {
-    let mut listings = agents.listings();
-    loop {
-        tokio::select! {
-            changed = listings.changed() => {
-                if changed.is_err() {
-                    return;
-                }
-            }
-            _ = stop.changed() => return,
-        }
-        let Some(listing) = listings.borrow_and_update().clone() else {
-            continue;
-        };
-        let mut state = shared.state.lock().await;
-        let events = volee_core::reconcile::reconcile(state.registry(), &listing, state.now());
-        if events.is_empty() {
-            continue;
-        }
-        let count = events.len();
-        match state.commit(events) {
-            Ok(_) => tracing::debug!(events = count, "the listing moved the agents of missions"),
-            Err(error) => tracing::error!(%error, "cannot apply the listing to the agents"),
         }
     }
 }

@@ -1,8 +1,8 @@
 //! Text written by agents, or read from the repositories they work in, made
 //! safe to print in the person's terminal.
 //!
-//! Agents choose their own words: a worker's name (through `spawn_worker`), a
-//! message, a report, an evidence line. Printed as they are, the control
+//! Agents choose their own words: a session's name, a commit subject, the
+//! tool input of a request. Printed as they are, the control
 //! characters in them would reach the terminal as commands: an escape
 //! sequence can move the cursor, rewrite what is on screen, change the window
 //! title or write to the clipboard. The bidirectional formatting characters

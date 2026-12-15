@@ -7,16 +7,12 @@
 mod cmd;
 mod connect;
 mod hook_token;
-mod resolve;
 mod table;
 mod text;
 
 use std::process::ExitCode;
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
-use volee_core::AgentId;
-use volee_core::message::MessageKind;
-use volee_core::mission::MissionKind;
 
 /// See what your coding agents did and decide, with as little reading as the
 /// risk allows.
@@ -73,14 +69,6 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// Show an agent's changes against the branch it started from.
-    Diff {
-        /// The agent: its name, short id or id.
-        agent: String,
-        /// The full patch instead of a summary by file.
-        #[arg(long)]
-        full: bool,
-    },
     /// Write the hook settings that make Claude Code post its events to the
     /// daemon, and check that the daemon answers.
     Doctor {
@@ -108,56 +96,19 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Stop listing an agent that no longer runs; its sessions, worktree and
-    /// branch stay as they are.
-    Forget {
-        /// The agent: its name, short id or id.
-        agent: String,
-    },
-    /// Remove the worktree of an agent whose work landed; its branch is kept.
-    Tidy {
-        /// The agent: its name, short id or id.
-        #[arg(required_unless_present = "all", conflicts_with = "all")]
-        agent: Option<String>,
-        /// Every agent volee launched whose evidence allows it.
-        #[arg(long)]
-        all: bool,
-        /// Only say what would be removed and what kept.
-        #[arg(long)]
-        dry_run: bool,
-    },
-    /// Send messages to agents.
-    #[command(subcommand)]
-    Msg(MsgCommand),
-    /// Summarize a mission's thread, or your thread with an agent, with a
-    /// model. Off unless `summaries = true` under `[messages]`.
-    Summary {
-        /// A mission (title, short id or id) or an agent (name, short id or
-        /// id).
-        target: String,
-    },
-    /// Start, follow, abort or close missions across repositories.
+    /// List the missions: one goal over one or more repositories.
     #[command(subcommand)]
     Mission(MissionCommand),
-    /// Serve the MCP tools of an agent over stdio. Harnesses start this:
-    /// with --agent for the agents volee launches, with --join to bring an
-    /// agent of another harness (Codex CLI, Gemini CLI...) into volee.
+    /// Serve the `ask_human` tool over stdio, for an agent of any harness
+    /// (Codex CLI, Gemini CLI...) to ask you a question.
     Mcp {
-        /// The agent the server speaks for.
-        #[arg(long, required_unless_present = "join", conflicts_with = "join")]
-        agent: Option<AgentId>,
-        /// Join volee as an agent of another harness, under this name. The
-        /// same name, harness and directory find the same agent again.
+        /// The name you read next to its questions. The same name, harness
+        /// and directory find their answers again.
         #[arg(long, value_name = "NAME")]
-        join: Option<String>,
-        /// With --join: the harness it runs in, such as codex or gemini-cli.
-        #[arg(long, requires = "join", default_value = "other")]
+        join: String,
+        /// The harness it runs in, such as codex or gemini-cli.
+        #[arg(long, default_value = "other")]
         harness: String,
-        /// With --join: an open mission to take part in (its title, short id
-        /// or id), so that its members and this agent can write to each
-        /// other.
-        #[arg(long, requires = "join", conflicts_with = "agent")]
-        mission: Option<String>,
     },
     /// Print the completion script of a shell (bash, elvish, fish,
     /// powershell or zsh); the installation guide says where to put it.
@@ -179,17 +130,11 @@ enum Command {
         #[arg(required = true, trailing_var_arg = true)]
         command: Vec<String>,
     },
-    /// Called by the hooks of agents volee launched. Not for people.
+    /// Kept for sessions whose hooks an earlier volee wrote: does nothing.
     #[command(hide = true)]
     Hook {
-        /// The hook event in kebab case, or `wait`.
-        event: String,
-        /// The agent the hook belongs to.
-        #[arg(long)]
-        agent: AgentId,
-        /// For `wait`: how long to wait for a message, in seconds.
-        #[arg(long, default_value_t = 3_600)]
-        timeout: u64,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
     },
 }
 
@@ -384,48 +329,8 @@ enum DaemonCommand {
 }
 
 #[derive(Debug, Subcommand)]
-enum MsgCommand {
-    /// Send a message from you to an agent.
-    Send {
-        /// The recipient: an agent's name, its short id (as the `ls` command prints it) or its id.
-        to: String,
-        /// The message.
-        body: String,
-        /// What the message is for.
-        #[arg(long, value_enum, default_value_t = Kind::Note)]
-        kind: Kind,
-    },
-    /// List the questions agents asked you that you have not answered, with
-    /// the answers each one offers.
-    Questions,
-    /// Answer a question an agent asked you.
-    Answer {
-        /// The question: its id as `msg questions` prints it, or the agent
-        /// that asked it.
-        question: String,
-        /// Your answer: the number or the words of one of the answers the
-        /// question offers, or your own words.
-        answer: String,
-    },
-}
-
-#[derive(Debug, Subcommand)]
 enum MissionCommand {
-    /// Start a mission: one goal, carried out across one or more repositories.
-    New {
-        /// A short title.
-        title: String,
-        /// The goal, as the coordinator will read it.
-        goal: String,
-        /// A repository: a name from the configuration, or a directory.
-        /// Repeat the option or separate names with commas.
-        #[arg(long = "repo", short, required = true, value_delimiter = ',')]
-        repos: Vec<String>,
-        /// What the mission delivers.
-        #[arg(long, value_enum, default_value_t = MissionKindArg::Change)]
-        kind: MissionKindArg,
-    },
-    /// List the open missions of the interface.
+    /// List the open missions.
     Ls {
         /// Include closed missions.
         #[arg(long)]
@@ -434,67 +339,6 @@ enum MissionCommand {
         #[arg(long)]
         json: bool,
     },
-    /// Show a mission: its agents, the verdicts on its workers, and its thread.
-    Show {
-        /// The mission: its title, short id or id.
-        mission: String,
-    },
-    /// Abort a mission. Its agents are told to stop; nothing is deleted.
-    Abort {
-        /// The mission: its title, short id or id.
-        mission: String,
-        /// Why, told to the agents.
-        #[arg(long)]
-        reason: Option<String>,
-    },
-    /// Close a mission once every worker delivered.
-    Close {
-        /// The mission: its title, short id or id.
-        mission: String,
-        /// Close it even if some workers have not delivered.
-        #[arg(long)]
-        force: bool,
-    },
-}
-
-/// What a mission delivers.
-#[derive(Debug, Clone, Copy, clap::ValueEnum)]
-enum MissionKindArg {
-    /// Branches and pull requests.
-    Change,
-    /// Reports.
-    Analysis,
-}
-
-impl From<MissionKindArg> for MissionKind {
-    fn from(kind: MissionKindArg) -> Self {
-        match kind {
-            MissionKindArg::Change => Self::Change,
-            MissionKindArg::Analysis => Self::Analysis,
-        }
-    }
-}
-
-/// Message kinds a person sends from the command line.
-#[derive(Debug, Clone, Copy, clap::ValueEnum)]
-enum Kind {
-    Note,
-    Question,
-    Answer,
-    Contract,
-    Alert,
-}
-
-impl From<Kind> for MessageKind {
-    fn from(kind: Kind) -> Self {
-        match kind {
-            Kind::Note => Self::Note,
-            Kind::Question => Self::Question,
-            Kind::Answer => Self::Answer,
-            Kind::Contract => Self::Contract,
-            Kind::Alert => Self::Alert,
-        }
-    }
 }
 
 /// The command line, called as the person calls it: in the usage lines,
@@ -515,12 +359,7 @@ fn main() -> ExitCode {
         return cmd::tui::run();
     };
     match command {
-        // Hooks run dozens of times per turn: no async runtime, no logging setup.
-        Command::Hook {
-            event,
-            agent,
-            timeout,
-        } => cmd::hook::run(&event, agent, timeout),
+        Command::Hook { .. } => cmd::hook::run(),
         Command::Config(command) => report(match command {
             ConfigCommand::Path => cmd::config::path(),
             ConfigCommand::Init {
@@ -592,32 +431,10 @@ fn async_main(command: Command) -> ExitCode {
             Command::Daemon(DaemonCommand::Uninstall) => cmd::login::uninstall(),
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents { json, all } => cmd::agents::run(json, all).await,
-            Command::Diff { agent, full } => cmd::agent::diff(&agent, full).await,
-            Command::Forget { agent } => cmd::agent::forget(&agent).await,
-            Command::Tidy {
-                agent,
-                all,
-                dry_run,
-            } => cmd::tidy::run(agent.as_deref(), all, dry_run).await,
-            Command::Msg(MsgCommand::Send { to, body, kind }) => {
-                cmd::msg::send(&to, body, kind.into()).await
+            Command::Mission(MissionCommand::Ls { all, json }) => {
+                cmd::mission::list(all, json).await
             }
-            Command::Msg(MsgCommand::Questions) => cmd::msg::questions().await,
-            Command::Msg(MsgCommand::Answer { question, answer }) => {
-                cmd::msg::answer(&question, &answer).await
-            }
-            Command::Mission(command) => mission(command).await,
-            Command::Summary { target } => cmd::summary::run(&target).await,
-            Command::Mcp {
-                agent,
-                join,
-                harness,
-                mission,
-            } => match (agent, join) {
-                (Some(agent), _) => cmd::mcp::run(agent).await,
-                (None, Some(name)) => cmd::mcp::join(&name, &harness, mission.as_deref()).await,
-                (None, None) => unreachable!("clap requires --agent or --join"),
-            },
+            Command::Mcp { join, harness } => cmd::mcp::join(&join, &harness).await,
             Command::Completions { shell } => match completions(shell, &mut std::io::stdout()) {
                 // The reader stopped early (`| head`): nothing to report.
                 Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
@@ -637,29 +454,6 @@ fn async_main(command: Command) -> ExitCode {
             }
         }
     })
-}
-
-async fn mission(command: MissionCommand) -> anyhow::Result<()> {
-    match command {
-        MissionCommand::New {
-            title,
-            goal,
-            repos,
-            kind,
-        } => {
-            cmd::mission::new(cmd::mission::NewMission {
-                title,
-                goal,
-                kind: kind.into(),
-                repos,
-            })
-            .await
-        }
-        MissionCommand::Ls { all, json } => cmd::mission::list(all, json).await,
-        MissionCommand::Show { mission } => cmd::mission::show(&mission).await,
-        MissionCommand::Abort { mission, reason } => cmd::mission::abort(&mission, reason).await,
-        MissionCommand::Close { mission, force } => cmd::mission::close(&mission, force).await,
-    }
 }
 
 fn report(result: anyhow::Result<()>) -> ExitCode {
@@ -741,7 +535,7 @@ mod tests {
         let mut script = Vec::new();
         super::completions(clap_complete::Shell::Fish, &mut script).unwrap();
         let script = String::from_utf8(script).unwrap();
-        for command in ["mission", "forget", "completions"] {
+        for command in ["mission", "repos", "completions"] {
             assert!(script.contains(command), "{command}");
         }
     }
@@ -751,20 +545,8 @@ mod tests {
     }
 
     #[test]
-    fn agent_commands_take_an_agent_as_people_type_it() {
-        assert!(
-            Cli::try_parse_from(["volee"]).unwrap().command.is_none(),
-            "no subcommand opens the interface"
-        );
-        assert!(matches!(
-            parse(&["volee", "diff", "alpha"]),
-            Command::Diff { agent, full: false } if agent == "alpha"
-        ));
-        assert!(matches!(
-            parse(&["volee", "diff", "alpha", "--full"]),
-            Command::Diff { full: true, .. }
-        ));
-        assert!(Cli::try_parse_from(["volee", "diff"]).is_err());
+    fn no_subcommand_opens_the_interface() {
+        assert!(Cli::try_parse_from(["volee"]).unwrap().command.is_none());
     }
 
     #[test]
@@ -795,58 +577,28 @@ mod tests {
     }
 
     #[test]
-    fn tidy_takes_one_agent_or_all_of_them() {
+    fn mcp_joins_under_a_name() {
         assert!(matches!(
-            parse(&["volee", "tidy", "alpha"]),
-            Command::Tidy { agent: Some(agent), all: false, dry_run: false } if agent == "alpha"
+            parse(&["volee", "mcp", "--join", "infra"]),
+            Command::Mcp { join, harness } if join == "infra" && harness == "other"
         ));
-        assert!(matches!(
-            parse(&["volee", "tidy", "--all", "--dry-run"]),
-            Command::Tidy {
-                agent: None,
-                all: true,
-                dry_run: true
-            }
-        ));
-        assert!(Cli::try_parse_from(["volee", "tidy"]).is_err());
-        assert!(Cli::try_parse_from(["volee", "tidy", "alpha", "--all"]).is_err());
-        assert!(
-            Cli::try_parse_from(["volee", "tidy", "alpha", "--force"]).is_err(),
-            "there is no way to force a removal"
-        );
+        assert!(Cli::try_parse_from(["volee", "mcp"]).is_err());
     }
 
     #[test]
-    fn mcp_serves_an_agent_volee_knows_or_joins_one() {
-        let id = "ag_01jc5x8m3kq7v2c4b9e0f1g2h3";
-        assert!(matches!(
-            parse(&["volee", "mcp", "--agent", id]),
-            Command::Mcp {
-                agent: Some(_),
-                join: None,
-                ..
-            }
-        ));
-        assert!(matches!(
-            parse(&["volee", "mcp", "--join", "infra"]),
-            Command::Mcp { agent: None, join: Some(name), harness, mission: None }
-                if name == "infra" && harness == "other"
-        ));
-        assert!(matches!(
-            parse(&[
-                "volee", "mcp", "--join", "docs", "--harness", "gemini-cli", "--mission", "Invoicing",
-            ]),
-            Command::Mcp { join: Some(_), harness, mission: Some(mission), .. }
-                if harness == "gemini-cli" && mission == "Invoicing"
-        ));
-        assert!(
-            Cli::try_parse_from(["volee", "mcp"]).is_err(),
-            "one or the other"
-        );
-        assert!(Cli::try_parse_from(["volee", "mcp", "--agent", id, "--join", "x"]).is_err());
-        assert!(
-            Cli::try_parse_from(["volee", "mcp", "--agent", id, "--mission", "x"]).is_err(),
-            "only a joined agent picks its mission"
-        );
+    fn hooks_of_an_earlier_volee_are_accepted_whatever_they_say() {
+        let hooks: [&[&str]; 2] = [
+            &[
+                "volee",
+                "hook",
+                "stop",
+                "--agent",
+                "ag_01jc5x8m3kq7v2c4b9e0f1g2h3",
+            ],
+            &["volee", "hook", "wait", "--agent", "x", "--timeout", "3600"],
+        ];
+        for args in hooks {
+            assert!(matches!(parse(args), Command::Hook { .. }), "{args:?}");
+        }
     }
 }

@@ -90,14 +90,9 @@ fn login_item() -> Result<LoginItem> {
     let path = std::env::var("PATH").unwrap_or_default();
     let env: Vec<(String, String)> = std::iter::once(("PATH".to_owned(), path))
         .chain(
-            [
-                "VOLEE_STATE_DIR",
-                "VOLEE_CONFIG_DIR",
-                "VOLEE_DATA_DIR",
-                "VOLEE_SOCKET",
-            ]
-            .iter()
-            .filter_map(|name| Some(((*name).to_owned(), std::env::var(name).ok()?))),
+            ["VOLEE_STATE_DIR", "VOLEE_CONFIG_DIR", "VOLEE_SOCKET"]
+                .iter()
+                .filter_map(|name| Some(((*name).to_owned(), std::env::var(name).ok()?))),
         )
         .collect();
     if cfg!(target_os = "macos") {

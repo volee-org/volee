@@ -17,7 +17,7 @@ use volee_core::delivery::{ChecksState, PrState, PullRequest};
 use volee_core::harness::SessionKey;
 use volee_core::reconcile::ListedSession;
 use volee_core::state::{AgentState, InputRequest};
-use volee_daemon::{AgentsViewConfig, Config, Daemon, EvidenceSources, ManualClock, MemoryLog};
+use volee_daemon::{AgentsViewConfig, Config, Daemon, EvidenceSources, ManualClock};
 use volee_git::{
     BaseGuess, BranchHead, DeliveryQuery, DeliveryReport, DiffFormat, DiffOutput, Fingerprint,
     Forge, ForgeStatus, Git, GitCli, GitError, MergeMethod, NewWorktree, RepoInfo, RepoSlug,
@@ -267,15 +267,12 @@ fn start_configured(
     }
     let config = Config {
         paths,
-        log: Box::new(MemoryLog::with(vec![])),
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
-        spool: None,
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
             git: Some(Arc::clone(&counting) as Arc<dyn Git>),
             forge: forge.map(|forge| forge as Arc<dyn Forge>),
-            refresh_interval: Duration::from_secs(3_600),
             settings,
             ..EvidenceSources::default()
         },

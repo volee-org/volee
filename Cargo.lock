@@ -2320,10 +2320,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror",
  "tokio",
- "ulid",
- "volee-config",
  "volee-core",
  "volee-daemon",
  "volee-proto",
@@ -2385,8 +2382,6 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tracing",
- "ulid",
- "volee-core",
 ]
 
 [[package]]

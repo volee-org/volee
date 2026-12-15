@@ -3,26 +3,16 @@
 
 use std::path::PathBuf;
 
-use volee_core::AgentId;
-
 /// Every location volee uses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Paths {
     /// Configuration: `config.toml`, themes.
     pub config_dir: PathBuf,
-    /// State: database, logs, spool, per-agent files.
+    /// State: database, logs, hook token.
     pub state_dir: PathBuf,
-    /// Data: worktrees created by volee.
-    pub data_dir: PathBuf,
     /// The daemon socket.
     pub socket: PathBuf,
 }
-
-/// The environment variable that names the agent a shell belongs to: volee
-/// sets it, to the agent's identifier, in the sessions of the agents it
-/// launches. The commands that speak for the person (answering a question,
-/// closing a mission) refuse to run where it is set.
-pub const AGENT_ENV: &str = "VOLEE_AGENT";
 
 /// The environment variable a wrapper sets to the name it was called by.
 pub const COMMAND_ENV: &str = "VOLEE_COMMAND";
@@ -51,7 +41,6 @@ impl Paths {
     /// | --- | --- |
     /// | config | `VOLEE_CONFIG_DIR`, `$XDG_CONFIG_HOME/volee`, `~/.config/volee` |
     /// | state | `VOLEE_STATE_DIR`, `$XDG_STATE_HOME/volee`, `~/.local/state/volee` |
-    /// | data | `VOLEE_DATA_DIR`, `$XDG_DATA_HOME/volee`, `~/.local/share/volee` |
     /// | socket | `VOLEE_SOCKET`, `$XDG_RUNTIME_DIR/volee.sock`, `<state>/volee.sock` |
     pub fn resolve(env: impl Fn(&str) -> Option<String>) -> Result<Self, NoHome> {
         let var = |name: &str| {
@@ -69,14 +58,12 @@ impl Paths {
         };
         let config_dir = pick("VOLEE_CONFIG_DIR", "XDG_CONFIG_HOME", ".config/volee")?;
         let state_dir = pick("VOLEE_STATE_DIR", "XDG_STATE_HOME", ".local/state/volee")?;
-        let data_dir = pick("VOLEE_DATA_DIR", "XDG_DATA_HOME", ".local/share/volee")?;
         let socket = var("VOLEE_SOCKET")
             .or_else(|| var("XDG_RUNTIME_DIR").map(|dir| dir.join("volee.sock")))
             .unwrap_or_else(|| state_dir.join("volee.sock"));
         Ok(Self {
             config_dir,
             state_dir,
-            data_dir,
             socket,
         })
     }
@@ -92,7 +79,6 @@ impl Paths {
         Self {
             config_dir: root.join("config"),
             state_dir: root.join("state"),
-            data_dir: root.join("data"),
             socket: root.join("volee.sock"),
         }
     }
@@ -102,7 +88,7 @@ impl Paths {
         self.config_dir.join("config.lua")
     }
 
-    /// The event database.
+    /// The database.
     pub fn database(&self) -> PathBuf {
         self.state_dir.join("volee.db")
     }
@@ -114,11 +100,6 @@ impl Paths {
         self.state_dir.join("hook-token")
     }
 
-    /// The spool used by hooks when the daemon is unreachable.
-    pub fn spool_dir(&self) -> PathBuf {
-        self.state_dir.join("spool")
-    }
-
     /// The daemon's logs.
     pub fn log_dir(&self) -> PathBuf {
         self.state_dir.join("logs")
@@ -127,16 +108,6 @@ impl Paths {
     /// The lock that keeps a single daemon running.
     pub fn lock_file(&self) -> PathBuf {
         self.state_dir.join("daemon.lock")
-    }
-
-    /// Per-agent files: hook settings, MCP configuration.
-    pub fn agent_dir(&self, agent: AgentId) -> PathBuf {
-        self.state_dir.join("agents").join(agent.to_string())
-    }
-
-    /// Where volee creates worktrees for a repository.
-    pub fn worktrees_dir(&self, repo: &str) -> PathBuf {
-        self.data_dir.join("worktrees").join(repo)
     }
 }
 
@@ -160,10 +131,6 @@ mod tests {
         assert_eq!(
             paths.state_dir,
             PathBuf::from("/home/ada/.local/state/volee")
-        );
-        assert_eq!(
-            paths.data_dir,
-            PathBuf::from("/home/ada/.local/share/volee")
         );
         assert_eq!(
             paths.socket,

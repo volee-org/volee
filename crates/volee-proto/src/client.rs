@@ -12,7 +12,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{Mutex, mpsc, oneshot};
 use tokio::task::JoinHandle;
 
-use crate::methods::{EVENTS_APPENDED, Method, SeqEvent};
+use crate::methods::Method;
 use crate::rpc::{Id, Incoming, Notification, Outcome, Request, RpcError, Version2};
 
 /// Why a call failed.
@@ -44,7 +44,7 @@ pub enum ClientError {
 type Pending = Arc<std::sync::Mutex<HashMap<u64, oneshot::Sender<Outcome>>>>;
 
 /// A connection to the daemon. Calls may run concurrently; notifications
-/// (such as new events after [`Subscribe`](crate::methods::Subscribe)) are
+/// (such as new snapshots after [`UiSubscribe`](crate::ui::UiSubscribe)) are
 /// delivered on a separate channel.
 #[derive(Debug)]
 pub struct Client {
@@ -118,13 +118,6 @@ impl Drop for Client {
     fn drop(&mut self) {
         self.reader.abort();
     }
-}
-
-/// Decodes an [`EVENTS_APPENDED`] notification.
-pub fn appended_event(notification: &Notification) -> Option<SeqEvent> {
-    (notification.method == EVENTS_APPENDED)
-        .then(|| serde_json::from_value(notification.params.clone()).ok())
-        .flatten()
 }
 
 async fn read_loop(

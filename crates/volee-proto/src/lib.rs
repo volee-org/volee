@@ -10,8 +10,7 @@
 //! - [`paths`]: where the socket, the database and the logs live.
 //! - [`client`]: an async client for the interface, the CLI and the MCP
 //!   server.
-//! - [`replica`]: the daemon's events as a gap-free feed, and a registry
-//!   kept up to date from it.
+//! - [`questions`]: what an agent asks the person with `ask_human`.
 //! - [`ui`]: the snapshot an interface draws, and where an agent runs.
 //! - [`records`]: what volee remembers of the sessions it launched.
 //! - [`blocking`]: a minimal synchronous client for hook commands, which must
@@ -22,8 +21,8 @@ pub mod blocking;
 pub mod client;
 pub mod methods;
 pub mod paths;
+pub mod questions;
 pub mod records;
-pub mod replica;
 pub mod rpc;
 pub mod ui;
 
@@ -31,4 +30,4 @@ pub use paths::command_name;
 
 /// The protocol version. A client and a daemon with different versions
 /// refuse to talk to each other with a clear message.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
