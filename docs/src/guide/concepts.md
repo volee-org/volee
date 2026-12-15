@@ -82,6 +82,9 @@ that proof, and the absence of a session is never one.
 
 ## Journal
 
-Every action volee takes (a decision, a merge, a fix request, a worktree
-removed) writes one line, saying whether it was you or a rule. It is the only
-place an automatic action is visible.
+Each of these writes one line, saying whether it was you or a rule: a
+permission you allowed, denied or left to the terminal, a question you
+answered, a merge (done or refused), a fix request (delivered or not) and a
+worktree removed. Ending an agent, closing a mission, opening an editor and
+line comments write no line. It is the only place an automatic merge is
+visible.

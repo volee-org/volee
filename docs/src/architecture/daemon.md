@@ -104,8 +104,9 @@ said, when it can be read.
 ## Actions
 
 Merge, fix request, editor command, worktree removal and line comments
-([ADR 0013](../adr/0013-merge-and-fix-requests.md)). Each is recorded in the
-journal. git and the forge run on background threads, never on a request path
+([ADR 0013](../adr/0013-merge-and-fix-requests.md)). Merges, fix requests and
+worktree removals are recorded in the journal, as are decisions on permissions
+and questions; editor commands and line comments are not. git and the forge run on background threads, never on a request path
 that waits for them.
 
 ## Leads and missions
