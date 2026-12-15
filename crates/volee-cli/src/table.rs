@@ -21,7 +21,9 @@ pub(crate) fn glyph(state: &AgentState) -> &'static str {
     }
 }
 
-/// Renders agents as an aligned table, one line per agent.
+/// Renders agents as an aligned table, one line per agent. No command prints
+/// this table of 0.x any more; it is removed only with the person's consent.
+#[allow(dead_code)]
 pub(crate) fn agents(agents: &[&Agent], now: Timestamp) -> String {
     let header = [
         "",
@@ -50,7 +52,10 @@ pub(crate) fn agents(agents: &[&Agent], now: Timestamp) -> String {
     align(&rows)
 }
 
-/// Renders missions as an aligned table, one line per mission.
+/// Renders missions as an aligned table, one line per mission. No command
+/// prints this table of 0.x any more; it is removed only with the person's
+/// consent.
+#[allow(dead_code)]
 pub(crate) fn missions(registry: &Registry, missions: &[&Mission], now: Timestamp) -> String {
     let header = [
         "STATUS", "MISSION", "ID", "KIND", "WORKERS", "SINCE", "REPOS",

@@ -8,9 +8,20 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use volee_proto::PROTOCOL_VERSION;
 use volee_proto::client::{Client, ClientError};
-use volee_proto::methods::{Status, StatusParams};
+use volee_proto::methods::{Empty, Status, StatusParams};
 use volee_proto::paths::Paths;
 use volee_proto::rpc;
+use volee_proto::ui::{Snapshot, UiSubscribe};
+
+/// What the interface shows, read once, from a daemon started when none runs.
+pub(crate) async fn snapshot() -> Result<Snapshot> {
+    let client = connect_or_start().await?;
+    let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
+    if let Some(error) = &snapshot.error {
+        eprintln!("warning: {}", crate::text::printable(error));
+    }
+    Ok(snapshot)
+}
 
 /// How long to wait for a freshly started daemon to accept connections.
 const STARTUP: Duration = Duration::from_secs(5);

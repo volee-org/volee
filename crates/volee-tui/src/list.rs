@@ -1,0 +1,206 @@
+//! What `volee ls` and `volee mission ls` print: the daemon's snapshot, with
+//! the words and the order of the interface.
+
+use std::fmt::Write as _;
+
+use unicode_width::UnicodeWidthStr;
+use volee_proto::ui::{MissionCard, Snapshot, UiAgent};
+
+use crate::app::App;
+use crate::draw::{fit, place_of, role};
+
+/// The interface's state, from one snapshot: nothing filtered, nothing read.
+fn read(snapshot: &Snapshot) -> App {
+    let mut app = App::new("volee");
+    app.take(snapshot.clone());
+    app
+}
+
+/// The agents the interface lists, the ones that need the person first.
+pub fn listed(snapshot: &Snapshot) -> Vec<UiAgent> {
+    read(snapshot).urgent().into_iter().cloned().collect()
+}
+
+/// One line per listed agent. `command` is how this program is called.
+pub fn agents(snapshot: &Snapshot, command: &str) -> String {
+    let app = read(snapshot);
+    let rows: Vec<[String; 6]> = app
+        .urgent()
+        .into_iter()
+        .map(|agent| {
+            [
+                App::name(agent),
+                role(agent).to_owned(),
+                agent.mission.clone().unwrap_or_default(),
+                app.status(agent).words(),
+                place_of(agent),
+                agent.branch.clone().unwrap_or_default(),
+            ]
+        })
+        .collect();
+    if rows.is_empty() {
+        return format!("No agents. Open `{command}` and press + to start one.\n");
+    }
+    table(
+        ["NAME", "ROLE", "MISSION", "STATE", "REPOSITORY", "BRANCH"],
+        &rows,
+    )
+}
+
+/// The open missions, and the closed ones when `all`, else how many there
+/// are.
+pub fn missions(snapshot: &Snapshot, all: bool, command: &str) -> String {
+    let (closed, open): (Vec<&MissionCard>, Vec<&MissionCard>) = snapshot
+        .missions
+        .iter()
+        .partition(|m| m.closed_on.is_some());
+    let mut out = String::new();
+    if open.is_empty() {
+        let _ = writeln!(
+            out,
+            "No open missions. Start one with `{command} launch mission <name> \
+             \"<objective>\" --repo <repository>`, or with + in `{command}`."
+        );
+    } else {
+        let rows: Vec<[String; 3]> = open
+            .iter()
+            .map(|mission| {
+                let agents: Vec<&UiAgent> = snapshot
+                    .agents
+                    .iter()
+                    .filter(|a| a.mission.as_ref() == Some(&mission.name))
+                    .collect();
+                let ended = agents.iter().filter(|a| !a.alive).count();
+                let count = if ended == 0 {
+                    agents.len().to_string()
+                } else {
+                    format!("{} ({ended} ended)", agents.len())
+                };
+                let objective = mission.objective.as_deref().unwrap_or_default();
+                [
+                    mission.name.clone(),
+                    count,
+                    fit(objective.lines().next().unwrap_or_default(), 70),
+                ]
+            })
+            .collect();
+        out.push_str(&table(["MISSION", "AGENTS", "OBJECTIVE"], &rows));
+    }
+    if closed.is_empty() {
+        return out;
+    }
+    if !all {
+        let _ = writeln!(
+            out,
+            "closed ({}): `{command} mission ls --all` lists them.",
+            closed.len()
+        );
+        return out;
+    }
+    let rows: Vec<[String; 3]> = closed
+        .iter()
+        .map(|mission| {
+            [
+                mission.closed_on.clone().unwrap_or_default(),
+                mission.name.clone(),
+                mission.summary.clone().unwrap_or_default(),
+            ]
+        })
+        .collect();
+    out.push('\n');
+    out.push_str(&table(["CLOSED", "MISSION", "SUMMARY"], &rows));
+    out
+}
+
+/// Aligned columns. Names and lines come from agents: no control character
+/// reaches the terminal.
+fn table<const N: usize>(header: [&str; N], rows: &[[String; N]]) -> String {
+    let rows: Vec<[String; N]> = std::iter::once(header.map(str::to_owned))
+        .chain(
+            rows.iter()
+                .map(|row| std::array::from_fn(|i| fit(&row[i], 200))),
+        )
+        .collect();
+    let widths: [usize; N] =
+        std::array::from_fn(|i| rows.iter().map(|row| row[i].width()).max().unwrap_or(0));
+    let mut out = String::new();
+    for row in &rows {
+        let mut line = String::new();
+        for (cell, width) in row.iter().zip(widths) {
+            let _ = write!(line, "{cell}{}  ", " ".repeat(width - cell.width()));
+        }
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixture::snapshot;
+
+    fn with_missions() -> Snapshot {
+        let mut snapshot = snapshot();
+        for agent in &mut snapshot.agents {
+            if agent.session_id == "web-checkout" {
+                agent.alive = false;
+                agent.kept = true;
+                agent.name = Some("web\u{1b}[31m".to_owned());
+            }
+        }
+        snapshot.missions = vec![
+            MissionCard {
+                name: "checkout-v2".into(),
+                objective: Some("Sell more than one thing per cart\nand more".into()),
+                ..MissionCard::default()
+            },
+            MissionCard {
+                name: "login".into(),
+                closed_on: Some("2027-01-02".into()),
+                summary: Some("Passkeys".into()),
+                ..MissionCard::default()
+            },
+        ];
+        snapshot
+    }
+
+    #[test]
+    fn the_agents_the_most_urgent_first_and_the_ones_a_mission_keeps() {
+        let text = agents(&with_missions(), "volee2");
+        let names: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.split_whitespace().next())
+            .collect();
+        assert_eq!(&names[..2], ["NAME", "api-orders"]);
+        assert!(text.contains("ended"), "{text}");
+        assert!(!text.contains('\u{1b}'), "{text}");
+        assert!(!text.contains("old-fix"), "an ended session on its own");
+        assert_eq!(
+            agents(&Snapshot::default(), "volee2"),
+            "No agents. Open `volee2` and press + to start one.\n"
+        );
+    }
+
+    #[test]
+    fn missions_open_then_closed_on_request() {
+        let text = missions(&with_missions(), false, "volee2");
+        assert_eq!(
+            text,
+            "MISSION      AGENTS       OBJECTIVE\n\
+             checkout-v2  4 (1 ended)  Sell more than one thing per cart\n\
+             closed (1): `volee2 mission ls --all` lists them.\n"
+        );
+        let all = missions(&with_missions(), true, "volee2");
+        assert!(
+            all.ends_with("CLOSED      MISSION  SUMMARY\n2027-01-02  login    Passkeys\n"),
+            "{all}"
+        );
+        let none = missions(&Snapshot::default(), false, "volee2");
+        assert!(none.starts_with("No open missions."), "{none}");
+        assert!(
+            !none.contains("volee mission") && !none.contains("`volee "),
+            "{none}"
+        );
+    }
+}

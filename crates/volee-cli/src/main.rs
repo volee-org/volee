@@ -36,7 +36,7 @@ enum Command {
     /// Start, stop or inspect the background daemon.
     #[command(subcommand)]
     Daemon(DaemonCommand),
-    /// List every agent, the ones that need you first.
+    /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
         #[arg(long)]
@@ -367,9 +367,9 @@ enum MissionCommand {
         #[arg(long, value_enum, default_value_t = MissionKindArg::Change)]
         kind: MissionKindArg,
     },
-    /// List open missions.
+    /// List the open missions of the interface.
     Ls {
-        /// Include closed and aborted missions.
+        /// Include closed missions.
         #[arg(long)]
         all: bool,
         /// Print JSON instead of a table.

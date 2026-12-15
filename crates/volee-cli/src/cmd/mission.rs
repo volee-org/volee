@@ -17,7 +17,7 @@ use volee_proto::methods::{
 };
 use volee_proto::rpc;
 
-use crate::connect::{connect_or_start, paths};
+use crate::connect::{connect_or_start, paths, snapshot};
 use crate::{resolve, table, text};
 
 /// What `volee mission new` asks for.
@@ -124,25 +124,20 @@ async fn no_coordinator(client: &Client, mission: MissionId) -> String {
     }
 }
 
-/// Lists missions, open ones only unless `all`.
+/// Lists the missions of the interface, open ones only unless `all`.
 pub(crate) async fn list(all: bool, json: bool) -> Result<()> {
-    let registry = resolve::registry(&connect_or_start().await?).await?;
-    let mut missions: Vec<&Mission> = registry
-        .missions()
-        .filter(|mission| all || !mission.status.is_over())
-        .collect();
-    missions.sort_by_key(|mission| std::cmp::Reverse(mission.created_at));
+    let snapshot = snapshot().await?;
     if json {
+        let missions: Vec<_> = snapshot
+            .missions
+            .iter()
+            .filter(|m| all || m.closed_on.is_none())
+            .collect();
         println!("{}", serde_json::to_string_pretty(&missions)?);
-    } else if missions.is_empty() {
-        println!(
-            "No {}missions. Start one with `volee mission new <title> <goal> --repo <repo>`.",
-            if all { "" } else { "open " }
-        );
     } else {
         print!(
             "{}",
-            table::missions(&registry, &missions, SystemClock.now())
+            volee_tui::list::missions(&snapshot, all, &super::name())
         );
     }
     Ok(())

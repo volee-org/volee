@@ -1,27 +1,17 @@
-//! `volee ls`: every agent, the ones that need you first.
+//! `volee ls`: every agent of the interface, the ones that need you first.
 
-use anyhow::{Context, Result};
-use volee_core::{Event, Registry};
-use volee_daemon::{Clock, SystemClock};
-use volee_proto::methods::{EventsSince, SinceParams};
+use anyhow::Result;
 
-use crate::connect::connect_or_start;
-use crate::table;
+use crate::connect::snapshot;
 
 /// Prints the agents as a table, or as JSON with `--json`.
 pub(crate) async fn run(json: bool) -> Result<()> {
-    let client = connect_or_start().await?;
-    let batch = client.call::<EventsSince>(SinceParams::default()).await?;
-    let events: Vec<Event> = batch.events.into_iter().map(|e| e.event).collect();
-    let registry = Registry::from_events(&events)
-        .context("the daemon sent events that do not fit together")?;
-    let agents = registry.agents_by_urgency();
+    let snapshot = snapshot().await?;
     if json {
+        let agents = volee_tui::list::listed(&snapshot);
         println!("{}", serde_json::to_string_pretty(&agents)?);
-    } else if agents.is_empty() {
-        println!("No mission agents. `volee agents` lists every Claude Code session.");
     } else {
-        print!("{}", table::agents(&agents, SystemClock.now()));
+        print!("{}", volee_tui::list::agents(&snapshot, &super::name()));
     }
     Ok(())
 }
