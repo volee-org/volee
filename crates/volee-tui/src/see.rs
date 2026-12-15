@@ -62,7 +62,9 @@ pub fn see(
                         format!("{name} is in {multiplexer}, which no terminal was showing."),
                         format!("Opened here, in a floating {here} pane."),
                     ],
-                    None => vec!["Attach to it with:".to_owned(), format!("  {command}")],
+                    None => vec![format!(
+                        "No {multiplexer} client shows {name}'s session: attach with {command}"
+                    )],
                 }
             }
             Err(error) => vec![
@@ -254,6 +256,22 @@ mod tests {
         );
         assert!(
             said.contains("a guess") && said.contains("\"shop\""),
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn a_pane_no_client_shows_is_one_line_with_the_command() {
+        let said = report(
+            Fake(
+                Ok(Some(How::Variable)),
+                Shown::AttachWith("tmux -S /tmp/t attach -t %6".into()),
+            ),
+            &PaneInfo::default(),
+        );
+        assert_eq!(said.lines().count(), 1, "{said}");
+        assert!(
+            said.contains("attach with tmux -S /tmp/t attach -t %6"),
             "{said}"
         );
     }
