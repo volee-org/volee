@@ -15,7 +15,9 @@ one tolerant module.
 | **`/code-review`** | Findings on a branch | The pre-review |
 | **The session's messaging socket, or `claude --bg --resume`** | A way to say something to a session | A fix request you ask for |
 
-volee never types into a terminal, and Claude Code has no public API for it.
+The daemon never types into a terminal, and Claude Code has no public API for
+it. The terminal interface does, through the multiplexer, only for what you type
+in its live view ([ADR 0045](../adr/0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md)).
 
 ## Hooks
 

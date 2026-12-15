@@ -68,9 +68,9 @@ Not in v2.0.0, and each needs a decision first:
 
 ## Not planned
 
-- Launching agents, holding their terminals or typing into them. volee observes.
-- A terminal interface. The page is where reading a diff, a plan or a schema
-  belongs.
+- Holding the agents' terminals. volee observes: it starts an agent only when
+  you ask, and types into one only in the live view of the terminal interface,
+  what you type there.
 - Merging when nobody decided, in a repository you did not list, or a high risk
   change.
 

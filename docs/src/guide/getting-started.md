@@ -99,7 +99,9 @@ See the [command line reference](cli.md).
 
 ## What volee never does
 
-- It never starts an agent, holds a terminal or types into one.
+- It never holds an agent's terminal, and starts one only when you ask. It
+  types into an agent only in the [live view](interface.md#in-the-terminal),
+  what you type there, while it is open.
 - It never edits your Claude Code settings except the one file `volee doctor`
   names, and only on your command.
 - It never answers a permission or a question without you, unless you wrote a

@@ -7,9 +7,22 @@ when none runs. It shows every Claude Code session of the machine: the **Tree**
 (leads, missions, workers, subagents) and **All** (one line per agent, the most
 urgent first), with each one's state, branch, changes, model and context.
 
-It reads no screen and types into no agent. `↵` goes to the agent's real
-terminal (in Rex, tmux or herdr), or says where it is. `?` lists the keys, and
+`↵` opens the agent inside volee: its screen as it is now, and what you type
+goes to it. The agent stays in its Rex or tmux pane, which volee neither moves
+nor resizes. `ctrl+q` comes back to the tree ([`view.back`](configuration.md#view)
+changes the key). volee reads a screen and relays keys only while that view is
+open, and only in a pane it found for sure, by the variables of the session or
+the agent's process: a pane guessed from its directory is never read nor typed
+into. For an agent it cannot view, `↵` says where it is, or goes to its pane in
+herdr.
+
+`p` goes to the agent's pane in Rex or tmux, when volee runs in that
+multiplexer too; otherwise it says in one line why not. `?` lists the keys, and
 the bar at the bottom shows those that work right now.
+
+This view is the one place where volee reads a screen and types into an agent
+([ADR 0045](../adr/0045-a-live-view-of-an-agents-pane-in-the-terminal-interface.md)).
+In tmux, `shift+enter` reaches the agent only with `set -g extended-keys on`.
 
 `+` starts a **worker** (one task in one repository, in a worktree of its
 own), a **mission** (an objective over several repositories, led by a
@@ -24,7 +37,8 @@ rex-cockpit (`~/.local/state/rex-cockpit/agents.json`, read only;
 `VOLEE_LAB_REGISTRY` names another file, or none when empty). The model and the
 context are estimates read from the session's transcript. Sessions started
 before volee's hooks were written again (`volee doctor`) do not say which pane
-they are in: `↵` then finds them by process or directory.
+they are in: volee then finds them by process, or guesses from their directory,
+and a guessed pane is not viewed.
 
 ### Deciding from the terminal
 

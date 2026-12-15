@@ -45,9 +45,10 @@ page in your browser served by a small local daemon:
 
 ## How it works
 
-volee **observes** Claude Code. It never starts an agent, holds a terminal or
-types into one. (In the terminal interface, the live view shows an agent's
-Rex or tmux pane and passes your keys to it while it is open.)
+volee **observes** Claude Code. It never holds an agent's terminal, and starts
+one only when you ask. In the terminal interface, `↵` opens an agent's Rex or
+tmux pane inside volee and your keys go to it while it is open; `ctrl+q` comes
+back.
 
 - Claude Code posts its **hooks** over `http` to the daemon on `127.0.0.1`.
   A permission or a question is held until you decide in the browser, then
