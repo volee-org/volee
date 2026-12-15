@@ -47,11 +47,13 @@ changed. No new view.
 | Step | What the person sees | What is written |
 | --- | --- | --- |
 | 1. `volee2` | the daemon starts; with no `config.lua`, the **setup** opens once on what it found (49) | a `setup-seen` marker in volee's state directory |
-| 2. `↵` | the **proposal**, line by line, each one taken or left (50) | nothing |
-| 3. `↵` then `y` | what was written, what to restart, how to undo (51) | only the ticked lines |
+| 2. `↵` | the **colors**, previewed on the whole screen: `↵` keeps one, `esc` skips (added with the themes) | nothing |
+| 2b. `↵` or `esc` | the **proposal**, line by line, each one taken or left (50) | nothing |
+| 3. `↵` then `y` | what was written, what to restart, how to undo (51) | only the ticked lines, `tui.json` among them when a theme was chosen |
 | 4. | their sessions, and the request that waits (53), or the empty tree that teaches (52) | nothing |
 
-`esc` at steps 1 to 3 writes nothing and lands on step 4. The setup never opens
+`esc` at steps 1 to 3 writes nothing and lands on step 4 (on the colors it
+only skips them). The setup never opens
 by itself again; `S` reopens it at any time.
 
 ### 2.1 What is detected, and how

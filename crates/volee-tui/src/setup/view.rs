@@ -12,7 +12,8 @@ use volee_setup::{Detection, Multiplexer, Repository};
 
 use super::{Hooks, Item, Prompt, Step, Task, Wizard, hooks_of};
 use crate::draw::{Frame, boxed, put, windows};
-use crate::theme::{self, bold, fg};
+use crate::theme::settings::FILE;
+use crate::theme::{self, Look, bold, fg};
 
 /// How many sessions and repositories the first screen lists.
 const SESSIONS: usize = 4;
@@ -29,6 +30,76 @@ pub(crate) struct Context<'a> {
     pub(crate) home: &'a Path,
     pub(crate) command: &'a str,
     pub(crate) hook_events: usize,
+    /// The themes and the one on screen.
+    pub(crate) look: &'a Look,
+}
+
+/// The width of the sample of a theme, at the right of the list.
+const SAMPLE_WIDTH: u16 = 34;
+
+/// Where the sample starts in a window of `width` columns; `None` when the
+/// window has no room for it.
+fn sample_from(width: u16) -> Option<u16> {
+    let from = width.saturating_sub(SAMPLE_WIDTH).min(52);
+    (from >= 38).then_some(from)
+}
+
+/// The themes, the one on screen marked.
+fn themes(wizard: &Wizard, context: &Context<'_>, names: usize) -> (Lines, usize) {
+    let mut lines = Lines::new();
+    let mut cursor = 0;
+    blank(&mut lines);
+    let at = wizard.theme.as_ref().map_or(0, |step| step.at);
+    for (index, theme) in context.look.themes().iter().enumerate() {
+        let selected = index == at;
+        let pointer = if selected { "▸" } else { " " };
+        let style = if selected {
+            cursor = lines.len();
+            bold(theme::LAVENDER)
+        } else if theme.unavailable.is_some() {
+            fg(theme::DIM)
+        } else {
+            fg(theme::TEXT)
+        };
+        // The sample is at the right of the longest names.
+        let name = theme.unavailable.map_or_else(
+            || theme.name.clone(),
+            |why| format!("{} · {why}", theme.name),
+        );
+        lines.push((
+            format!("{pointer} {}", crate::draw::fit(&name, names)),
+            style,
+        ));
+    }
+    blank(&mut lines);
+    dim(
+        &mut lines,
+        format!("background: {}", context.look.background_words()),
+    );
+    dim(&mut lines, "Change it at any time with T.");
+    (lines, cursor)
+}
+
+/// What the colors say, as the views use them.
+fn sample() -> Lines {
+    vec![
+        (
+            "◆ checkout-v2          mission".to_owned(),
+            fg(theme::MAUVE),
+        ),
+        (
+            "◉ api-orders           permission".to_owned(),
+            fg(theme::RED),
+        ),
+        ("● web-checkout         working".to_owned(), fg(theme::BLUE)),
+        (
+            "✓ docs-api             finished".to_owned(),
+            fg(theme::GREEN),
+        ),
+        ("○ try-ratatui          idle".to_owned(), fg(theme::DIM)),
+        ("! a warning".to_owned(), fg(theme::PEACH)),
+        ("y yes   any other key no".to_owned(), bold(theme::YELLOW)),
+    ]
 }
 
 /// The `config.lua` the proposal would write.
@@ -129,6 +200,13 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
         .bottom()
         .saturating_sub(u16::try_from(keys.len()).unwrap_or(1));
     write(buffer, inside, at, &keys);
+    if wizard.step == Step::Theme
+        && let Some(from) = sample_from(inside.width)
+    {
+        let x = inside.x + from;
+        let area = Rect::new(x, inside.y + 1, SAMPLE_WIDTH, inside.height - 1);
+        write(buffer, area, area.y, &sample());
+    }
     match &wizard.prompt {
         Some(Prompt::Path {
             text,
@@ -276,7 +354,7 @@ fn content(
         Step::Looking | Step::Found => {
             dim(
                 &mut keys,
-                "↵ proposal   + add a path   c check again   s with Claude   D demo   esc skip",
+                "↵ colors   + add a path   c check again   s with Claude   D demo   esc skip",
             );
             (
                 "welcome to volee · what it found",
@@ -284,6 +362,16 @@ fn content(
                 0,
                 keys,
             )
+        }
+        Step::Theme => {
+            let width = u16::try_from(wide + 2).unwrap_or(u16::MAX);
+            let names = sample_from(width).map_or(wide, |from| usize::from(from) - 4);
+            let (lines, cursor) = themes(wizard, context, names);
+            dim(
+                &mut keys,
+                "↑↓ look   ↵ keep   b background   ← back   esc skip",
+            );
+            ("the colors of volee", lines, cursor, keys)
         }
         Step::Proposal => {
             let (lines, cursor) = proposal(wizard, found, context, room);
@@ -522,6 +610,25 @@ fn proposal(
             fg(theme::TEXT)
         };
         match item {
+            Item::Theme => {
+                if selected {
+                    cursor = lines.len();
+                }
+                let file = Path::new(&found.configuration.file).with_file_name(FILE);
+                let name = wizard
+                    .chosen_theme()
+                    .and_then(|c| c.theme.clone())
+                    .unwrap_or_default();
+                lines.push((
+                    format!(
+                        "{pointer} {} {}theme {name}",
+                        checkbox(*ticked),
+                        path_column(&tilde(&file, context), 49)
+                    ),
+                    style,
+                ));
+                blank(&mut lines);
+            }
             Item::Config => {
                 if selected {
                     cursor = lines.len();
@@ -657,6 +764,20 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
     let mut written = Vec::new();
     for (task, outcome) in &wizard.wrote {
         match (task, outcome) {
+            (Task::Theme(chosen), Ok(())) => {
+                let file = Path::new(&found.configuration.file).with_file_name(FILE);
+                let name = chosen.theme.as_deref().unwrap_or_default();
+                text(
+                    &mut lines,
+                    format!(
+                        "✓ wrote {} theme {name}",
+                        path_column(&tilde(&file, context), 45)
+                    ),
+                );
+            }
+            (Task::Theme(_), Err(why)) => {
+                lines.push((format!("✗ {FILE}: {why}"), fg(theme::RED)));
+            }
             (Task::Config { repositories, .. }, Ok(())) => {
                 let count = repositories.len();
                 let what = if count == 1 {
@@ -856,12 +977,13 @@ fn repositories(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (L
 pub(crate) fn status(wizard: &Wizard) -> (String, &'static str) {
     match wizard.step {
         Step::Looking => ("looking".to_owned(), "esc skip"),
-        Step::Found => ("1 of 2 · found".to_owned(), "↵ next   esc skip"),
+        Step::Found => ("1 of 3 · found".to_owned(), "↵ next   esc skip"),
+        Step::Theme => ("2 of 3 · colors".to_owned(), "↵ keep   esc skip"),
         Step::Proposal => {
             let count = wizard.tasks().len();
             let what = if count == 1 { "line" } else { "lines" };
             (
-                format!("2 of 2 · {count} {what} ticked"),
+                format!("3 of 3 · {count} {what} ticked"),
                 "↵ write   esc write nothing",
             )
         }

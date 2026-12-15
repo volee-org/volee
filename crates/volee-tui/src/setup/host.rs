@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use volee_setup::Detection;
 
 use crate::launch::Repo;
+use crate::theme::settings::Settings;
 
 /// The machine and volee's files. Every method may touch the disk or run a
 /// program; only [`detect`](Self::detect) is slow enough to be run off the
@@ -45,6 +46,9 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
         repositories: &[(String, PathBuf)],
         auto_review: bool,
     ) -> Result<PathBuf, String>;
+
+    /// Writes the theme chosen in volee's own `tui.json`.
+    fn write_theme(&self, chosen: &Settings) -> Result<(), String>;
 
     /// Writes volee's hooks in the repository's local settings.
     fn write_hooks(&self, repository: &Path) -> Result<(), String>;

@@ -20,13 +20,9 @@ pub struct Picker {
 }
 
 impl App {
-    /// Opens the picker on the theme in use. The guided start may call it too.
+    /// Opens the picker on the theme in use.
     pub fn choose_theme(&mut self) {
-        let themes = self.look.themes();
-        let at = themes
-            .iter()
-            .position(|t| t.id == self.look.theme && t.unavailable.is_none())
-            .unwrap_or(0);
+        let at = self.look.position();
         self.overlay = Some(Overlay::Themes(Picker {
             at,
             theme: self.look.theme.clone(),
@@ -35,29 +31,9 @@ impl App {
     }
 
     pub(crate) fn picker_key(&mut self, mut picker: Picker, code: KeyCode) -> Option<Effect> {
-        let themes = self.look.themes();
-        // What cannot be chosen is passed over.
-        let can: Vec<usize> = (0..themes.len())
-            .filter(|at| themes[*at].unavailable.is_none())
-            .collect();
-        let (first, last) = (can[0], can[can.len() - 1]);
-        let to = match code {
-            KeyCode::Up | KeyCode::Char('k') => can
-                .iter()
-                .rev()
-                .find(|at| **at < picker.at)
-                .map_or(last, |at| *at),
-            KeyCode::Down | KeyCode::Char('j') => can
-                .iter()
-                .find(|at| **at > picker.at)
-                .map_or(first, |at| *at),
-            KeyCode::Char('g') => first,
-            KeyCode::Char('G') => last,
+        match code {
             KeyCode::Char('b') => {
-                self.look.background = match self.look.background {
-                    Background::Terminal => Background::Theme,
-                    Background::Theme => Background::Terminal,
-                };
+                self.look.toggle_background();
                 return None;
             }
             KeyCode::Enter => return Some(self.keep_theme(&picker)),
@@ -68,8 +44,10 @@ impl App {
                 return None;
             }
             KeyCode::Char('q') => return Some(Effect::Quit),
-            _ => return None,
-        };
+            _ => {}
+        }
+        let to = self.look.moved(picker.at, code)?;
+        let themes = self.look.themes();
         picker.at = to;
         self.look.theme.clone_from(&themes[to].id);
         self.overlay = Some(Overlay::Themes(picker));
@@ -100,13 +78,7 @@ pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) 
     let width = WIDTH.min(area.width);
     let inner = usize::from(width.saturating_sub(4));
     let mut foot = Vec::new();
-    let background = if app.look.background == Background::Theme {
-        "the theme's"
-    } else if app.look.painted() {
-        "the theme's (unreadable on the terminal's)"
-    } else {
-        "the terminal's"
-    };
+    let background = app.look.background_words();
     foot.extend(wrap(&format!("b  background: {background}"), inner));
     // Said of the theme kept, not of the one looked at.
     let kept = Look {

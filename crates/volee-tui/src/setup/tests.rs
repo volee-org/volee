@@ -16,6 +16,7 @@ use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
 use crate::launch::Repo;
+use crate::theme::settings::Settings;
 
 const HOME: &str = "/home/ada";
 
@@ -181,6 +182,11 @@ impl SetupHost for Fake {
         self.did(format!("config {} review={auto_review}", names.join(",")));
         Ok(PathBuf::from(HOME).join(".config/volee/config.lua"))
     }
+    fn write_theme(&self, chosen: &Settings) -> Result<(), String> {
+        let theme = chosen.theme.as_deref().unwrap_or("-");
+        self.did(format!("theme {theme}"));
+        Ok(())
+    }
     fn write_hooks(&self, repository: &Path) -> Result<(), String> {
         self.did(format!("hooks on {}", repository.display()));
         Ok(())
@@ -254,6 +260,7 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
                             auto_review,
                         } => host.write_config(repositories, *auto_review).map(drop),
                         Task::Hooks { path, .. } => host.write_hooks(path),
+                        Task::Theme(chosen) => host.write_theme(chosen),
                     };
                     (task, done)
                 })
@@ -300,7 +307,7 @@ fn step(app: &App) -> Option<Step> {
 fn the_first_run_from_what_was_found_to_what_was_written() {
     let (mut app, host) = opened(false);
     insta::assert_snapshot!("setup_found_100x30", screen(&mut app, 100, 30));
-    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
     insta::assert_snapshot!("setup_proposal_100x30", screen(&mut app, 100, 30));
     // `↵` then `y`: nothing is written by the first one.
     assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
@@ -324,7 +331,7 @@ fn the_first_run_from_what_was_found_to_what_was_written() {
 #[test]
 fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
     let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
     // Lines: config, review, api, web, docs.
     press(
         &mut app,
@@ -352,10 +359,12 @@ fn esc_writes_nothing_at_any_step() {
     press(&mut app, &[KeyCode::Esc]);
     assert_eq!(step(&app), None);
     let (mut app, _) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter, KeyCode::Enter]);
     // Any key but `y` leaves the question, `esc` then leaves the setup.
     press(&mut app, &[KeyCode::Char('n')]);
     assert_eq!(step(&app), Some(Step::Proposal));
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Theme));
     press(&mut app, &[KeyCode::Left]);
     assert_eq!(step(&app), Some(Step::Found));
     press(&mut app, &[KeyCode::Esc]);
@@ -371,7 +380,7 @@ fn a_hooks_file_git_would_commit_is_unticked_and_said() {
     wizard.step = Step::Looking;
     let found = wizard.found.take().unwrap();
     app.setup_said(Reply::Found(found));
-    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("git does not ignore this file"), "{shown}");
     let tasks = app.setup.as_ref().unwrap().tasks();
@@ -545,7 +554,7 @@ fn the_setup_at_a_small_size_keeps_its_keys() {
     let (mut app, _) = opened(false);
     let shown = screen(&mut app, 80, 24);
     assert!(shown.contains("esc skip"), "{shown}");
-    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
     let shown = screen(&mut app, 80, 24);
     assert!(shown.contains("esc none"), "{shown}");
     insta::assert_snapshot!("setup_proposal_80x24", shown);
@@ -591,4 +600,92 @@ fn s_opens_the_session_of_claude_and_says_so() {
         assert!(shown.contains("started in a new tab"), "{shown}");
         assert_eq!(done(&host), ["claude"]);
     }
+}
+
+#[test]
+fn the_theme_step_previews_and_writes_only_with_the_rest() {
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    insta::assert_snapshot!("setup_theme_100x30", screen(&mut app, 100, 30));
+    insta::assert_snapshot!("setup_theme_80x24", screen(&mut app, 80, 24));
+    press(&mut app, &[KeyCode::Down, KeyCode::Down]);
+    assert_eq!(app.look.theme, "catppuccin-latte");
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Proposal));
+    assert_eq!(app.look.theme, "catppuccin-latte");
+    insta::assert_snapshot!("setup_proposal_theme_100x30", screen(&mut app, 100, 30));
+    assert_eq!(done(&host), Vec::<String>::new(), "nothing before `y`");
+    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert_eq!(done(&host).last().unwrap(), "theme catppuccin-latte");
+    insta::assert_snapshot!("setup_done_theme_100x30", screen(&mut app, 100, 30));
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.look.theme, "catppuccin-latte");
+}
+
+#[test]
+fn a_theme_that_is_not_written_is_given_back() {
+    // `esc` on the step: nothing chosen.
+    let (mut app, _) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Esc]);
+    assert_eq!(step(&app), Some(Step::Proposal));
+    assert_eq!(app.look.theme, "auto");
+    let theme = |app: &App| {
+        app.setup
+            .as_ref()
+            .unwrap()
+            .tasks()
+            .iter()
+            .any(|t| matches!(t, Task::Theme(_)))
+    };
+    assert!(!theme(&app));
+
+    // Kept, then the setup left without writing.
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    assert_eq!(app.look.theme, "classic");
+    press(&mut app, &[KeyCode::Esc]);
+    assert_eq!(step(&app), None);
+    assert_eq!(app.look.theme, "auto");
+    assert_eq!(done(&host), Vec::<String>::new());
+
+    // Kept, then its line unticked: the colors and the task follow.
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    for _ in 0..9 {
+        press(&mut app, &[KeyCode::Down]);
+    }
+    press(&mut app, &[KeyCode::Char(' ')]);
+    assert_eq!(app.look.theme, "auto");
+    assert!(!theme(&app));
+    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert!(!done(&host).iter().any(|d| d.starts_with("theme")));
+    assert_eq!(app.look.theme, "auto");
+}
+
+#[test]
+fn back_to_the_theme_step_shows_what_was_kept() {
+    let (mut app, _) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    assert_eq!(app.look.theme, "classic");
+    // And back to the first screen, what was there.
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(app.look.theme, "auto");
+    // Forward again, the cursor and the colors still agree.
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.look.theme, "classic");
+    // Skipped, then back: the cursor is on the colors shown.
+    press(&mut app, &[KeyCode::Down, KeyCode::Esc, KeyCode::Left]);
+    assert_eq!(app.look.theme, "auto");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("▸ Follow the terminal"), "{shown}");
+    // Checking the machine again keeps the choice.
+    let effect = press(&mut app, &[KeyCode::Char('c')]);
+    let Some(Effect::Setup(Ask::Detect(_))) = effect else {
+        panic!("{effect:?}");
+    };
 }

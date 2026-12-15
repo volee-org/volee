@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: "screen(&mut app, 100, 30)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ setup · nothing has been written
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┏━ what volee would write · space takes or leaves a line ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃  ▸ [x] ~/.config/volee/config.lua                       new file                             ┃
+  ┃        + return {                                                                            ┃
+  ┃        +   repos = {                                                                         ┃
+  ┃        +     ["api"] = { path = "~/code/api" },                                              ┃
+  ┃        +     ["web"] = { path = "~/code/web" },                                              ┃
+  ┃        +     ["docs"] = { path = "~/code/docs" },                                            ┃
+  ┃        +   },                                                                                ┃
+  ┃        +   review = { auto = false },                                                        ┃
+  ┃        + }                                                                                   ┃
+  ┃                                                                                              ┃
+  ┃    [ ] review every finished work with Claude (haiku, uses your quota)                       ┃
+  ┃                                                                                              ┃
+  ┃  Hooks: they bring an agent's permissions and questions into volee.                          ┃
+  ┃    [x] ~/code/api/.claude/settings.local.json           new file · ignored ✓                 ┃
+  ┃        + hooks: 16 events posted to http://127.0.0.1:47835                                   ┃
+  ┃        + a token, in clear in that file                                                      ┃
+  ┃    [x] ~/code/web/.claude/settings.local.json           2 hooks of yours kept · ignored ✓    ┃
+  ┃    [ ] ~/code/docs/.claude/settings.local.json          no session there                     ┃
+  ┃    [x] ~/.config/volee/tui.json                         theme catppuccin-latte               ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  …                                                                                           ┃
+  ┃                                                                                              ┃
+  ┃  space take/leave   o whole diff   ↵ write ticked   ← back   esc none                        ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   3 of 3 · 4 lines ticked                                      ↵ write   esc write nothing

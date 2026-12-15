@@ -59,6 +59,11 @@ written to `tui.json`, a file volee owns beside `config.lua`. From a shell,
 `volee theme ls` and `volee theme set <name>` do the same. A `theme` in
 [`config.lua`](configuration.md#theme) wins over both, and the list says so.
 
+The guided start asks too, on its second screen: the list, a sample of what the
+colors say, `↵` to keep and `esc` to skip. A theme chosen there is one line of
+the proposal: `tui.json` is written by `y` with the rest, and leaving the setup
+without writing it gives the colors back.
+
 The default, **Follow the terminal**, asks the terminal for its background when
 volee starts (the OSC 11 question, then `COLORFGBG`, then dark) and takes
 **Classic**, the colors volee always had, on a dark one, or **Catppuccin

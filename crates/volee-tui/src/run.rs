@@ -844,6 +844,7 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                                 auto_review,
                             } => host.write_config(repositories, *auto_review).map(drop),
                             Task::Hooks { path, .. } => host.write_hooks(path),
+                            Task::Theme(chosen) => host.write_theme(chosen),
                         };
                         (task, outcome)
                     })

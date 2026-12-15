@@ -15,7 +15,7 @@ use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, S
 use crate::act::{Act, Call, Open};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
 use crate::motion::Motion;
-use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Wizard};
+use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
 
 /// One of the five views.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -829,22 +829,38 @@ impl App {
     pub(crate) fn setup_said(&mut self, reply: SetupReply) -> Option<Effect> {
         self.setup.as_ref()?;
         if let SetupReply::Claude(Ok(lines)) = reply {
-            self.setup = None;
+            self.close_setup();
             self.overlay = Some(Overlay::Told(Report {
                 title: launch::SETUP_NAME.to_owned(),
                 lines,
             }));
             return None;
         }
-        self.setup.as_mut()?.take(reply).map(Effect::Setup)
+        let wizard = self.setup.as_mut()?;
+        let next = wizard.take(reply);
+        wizard.follow_theme(&mut self.look);
+        next.map(Effect::Setup)
+    }
+
+    fn close_setup(&mut self) {
+        if let Some(mut wizard) = self.setup.take() {
+            wizard.drop_theme(&mut self.look);
+        }
     }
 
     fn setup_key(&mut self, key: KeyCode) -> Option<Effect> {
         let host = Arc::clone(self.host.as_ref()?);
-        match self.setup.as_mut()?.key(key, host.as_ref()) {
+        let wizard = self.setup.as_mut()?;
+        let outcome = if wizard.step == Step::Theme && wizard.theme_key(key, &mut self.look) {
+            Outcome::Stay
+        } else {
+            wizard.key(key, host.as_ref())
+        };
+        wizard.follow_theme(&mut self.look);
+        match outcome {
             Outcome::Stay => None,
             Outcome::Close => {
-                self.setup = None;
+                self.close_setup();
                 None
             }
             Outcome::Quit => Some(Effect::Quit),

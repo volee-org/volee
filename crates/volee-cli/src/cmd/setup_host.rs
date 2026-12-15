@@ -11,6 +11,7 @@ use volee_proto::paths::Paths;
 use volee_setup::{Detection, Input};
 use volee_tui::SetupHost;
 use volee_tui::launch::Repo;
+use volee_tui::theme::settings;
 
 use super::repos::{add_at, home, main_checkout, remove_at};
 use super::{doctor, launch};
@@ -105,6 +106,12 @@ impl SetupHost for Host {
             .and_then(|mut opened| opened.write_all(text.as_bytes()))
             .map_err(|e| format!("cannot write {}: {e}", file.display()))?;
         Ok(file)
+    }
+
+    fn write_theme(&self, chosen: &settings::Settings) -> Result<(), String> {
+        let file = super::theme::file(&self.paths);
+        settings::save(&file, chosen)
+            .map_err(|error| format!("cannot write {}: {error}", file.display()))
     }
 
     fn write_hooks(&self, repository: &Path) -> Result<(), String> {

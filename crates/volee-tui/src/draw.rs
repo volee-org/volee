@@ -74,6 +74,7 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
             home: &home,
             command: &app.command,
             hook_events: app.host.as_ref().map_or(0, |h| h.hook_events()),
+            look: &app.look,
         };
         crate::setup::view::draw(wizard, &context, buffer, body);
     } else if app.snapshot.agents.is_empty()

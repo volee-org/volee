@@ -3,11 +3,12 @@
 //! IO: what must be read or written is returned as an [`Ask`], and comes back
 //! as a [`Reply`]. Nothing is written without `↵` then `y`.
 //!
-//! The steps run one after the other from `Step::Found`. A step added
-//! between the first screen and the proposal (the choice of a theme) is
-//! returned by `Wizard::after_found` and drawn in `view::draw`.
+//! The steps run one after the other from `Step::Found`. The theme chosen
+//! between the first screen and the proposal is previewed at once and written
+//! with the rest, never before (`theme` holds it).
 
 pub(crate) mod host;
+mod theme;
 pub(crate) mod view;
 
 #[cfg(test)]
@@ -19,7 +20,9 @@ use ratatui::crossterm::event::KeyCode;
 use volee_setup::{Detection, Repository};
 
 use crate::launch::paths::{self, Suggestion};
+use crate::theme::settings::Settings;
 pub use host::SetupHost;
+pub(crate) use theme::ThemeStep;
 
 /// Where the setup is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +31,8 @@ pub(crate) enum Step {
     Looking,
     /// What was found.
     Found,
+    /// The choice of the colors.
+    Theme,
     /// What would be written.
     Proposal,
     /// What was written.
@@ -45,6 +50,8 @@ pub(crate) enum Item {
     Review,
     /// The hooks of the repository at this place in the detection.
     Hooks(usize),
+    /// The theme chosen, in `tui.json`.
+    Theme,
 }
 
 /// One thing to write.
@@ -64,6 +71,8 @@ pub enum Task {
         /// Its main checkout.
         path: PathBuf,
     },
+    /// The theme chosen, in `tui.json`.
+    Theme(Settings),
 }
 
 /// What the setup asks of the machine.
@@ -187,6 +196,8 @@ pub struct Wizard {
     pub(crate) prompt: Option<Prompt>,
     /// What was written, once it was.
     pub(crate) wrote: Vec<(Task, Result<(), String>)>,
+    /// The theme step, once it was shown.
+    pub(crate) theme: Option<ThemeStep>,
     /// One line to say until the next key.
     pub(crate) note: Option<String>,
     /// Whether something is being read or written.
@@ -204,22 +215,25 @@ impl Wizard {
             items: Vec::new(),
             prompt: None,
             wrote: Vec::new(),
+            theme: None,
             note: None,
             busy: true,
         };
         (wizard, Ask::Detect(Vec::new()))
     }
 
-    /// The step after the first screen. A screen added before the proposal
-    /// (the choice of a theme) is returned here.
+    /// The step after the first screen.
     #[allow(clippy::unused_self)] // A later step will depend on the state.
     fn after_found(&self) -> Step {
-        Step::Proposal
+        Step::Theme
     }
 
     /// Whether nothing was written in this run of the setup.
     pub(crate) fn nothing_written(&self) -> bool {
-        matches!(self.step, Step::Looking | Step::Found | Step::Proposal)
+        matches!(
+            self.step,
+            Step::Looking | Step::Found | Step::Theme | Step::Proposal
+        )
     }
 
     /// Takes what came back; what it returns is asked next.
@@ -240,7 +254,7 @@ impl Wizard {
                         self.items = self.propose();
                     }
                     Step::Found => self.items = self.propose(),
-                    Step::Proposal | Step::Done | Step::Repositories => {}
+                    Step::Theme | Step::Proposal | Step::Done | Step::Repositories => {}
                 }
                 self.cursor = self.cursor.min(self.lines().saturating_sub(1));
                 None
@@ -285,6 +299,9 @@ impl Wizard {
                     && repository.hooks_file_ignored == Some(true);
                 items.push((Item::Hooks(at), ticked));
             }
+        }
+        if self.chosen_theme().is_some() {
+            items.push((Item::Theme, true));
         }
         items
     }
@@ -344,6 +361,7 @@ impl Wizard {
                     name: r.name.clone(),
                     path: r.path.clone(),
                 }),
+                Item::Theme => self.chosen_theme().cloned().map(Task::Theme),
             })
             .collect()
     }
@@ -393,6 +411,10 @@ impl Wizard {
     fn step_key(&mut self, key: KeyCode, host: &dyn SetupHost) -> Outcome {
         match (self.step, key) {
             (Step::Found, KeyCode::Enter) => self.go_on(),
+            (Step::Theme, KeyCode::Left) => {
+                self.step = Step::Found;
+                self.cursor = 0;
+            }
             (Step::Found, KeyCode::Char('+')) => self.type_path(String::new(), &host.home()),
             (Step::Proposal, KeyCode::Char(' ')) => {
                 if let Some((_, ticked)) = self.items.get_mut(self.cursor) {
@@ -400,7 +422,7 @@ impl Wizard {
                 }
             }
             (Step::Proposal, KeyCode::Left) => {
-                self.step = Step::Found;
+                self.step = Step::Theme;
                 self.cursor = 0;
             }
             (Step::Proposal, KeyCode::Char('o')) => self.read_whole(host),
@@ -467,6 +489,16 @@ impl Wizard {
                     .lines()
                     .map(str::to_owned)
                     .collect()
+            }
+            Some((Item::Theme, _)) => {
+                let Some(chosen) = self.chosen_theme() else {
+                    return;
+                };
+                let name = chosen.theme.as_deref().unwrap_or_default();
+                vec![format!(
+                    "{}: theme = \"{name}\"",
+                    crate::theme::settings::FILE
+                )]
             }
             Some((Item::Hooks(at), _)) => {
                 let Some(repository) = found.repositories.get(*at) else {

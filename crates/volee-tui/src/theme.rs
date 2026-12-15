@@ -16,6 +16,7 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 
@@ -312,6 +313,57 @@ impl Look {
             "theme \"{}\": {why}, following the terminal",
             self.theme
         ))
+    }
+
+    /// The line of the theme in use, the first when it cannot be had.
+    pub(crate) fn position(&self) -> usize {
+        self.themes()
+            .iter()
+            .position(|t| t.id == self.theme && t.unavailable.is_none())
+            .unwrap_or(0)
+    }
+
+    /// Where `key` moves the cursor of a list of themes from `at`, what cannot
+    /// be chosen passed over; `None` for another key.
+    pub(crate) fn moved(&self, at: usize, key: KeyCode) -> Option<usize> {
+        let can: Vec<usize> = self
+            .themes()
+            .iter()
+            .enumerate()
+            .filter(|(_, theme)| theme.unavailable.is_none())
+            .map(|(at, _)| at)
+            .collect();
+        let (first, last) = (*can.first()?, *can.last()?);
+        Some(match key {
+            KeyCode::Up | KeyCode::Char('k') => {
+                can.iter().rev().find(|i| **i < at).map_or(last, |i| *i)
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                can.iter().find(|i| **i > at).map_or(first, |i| *i)
+            }
+            KeyCode::Char('g') => first,
+            KeyCode::Char('G') => last,
+            _ => return None,
+        })
+    }
+
+    /// The other background.
+    pub(crate) fn toggle_background(&mut self) {
+        self.background = match self.background {
+            Background::Terminal => Background::Theme,
+            Background::Theme => Background::Terminal,
+        };
+    }
+
+    /// Whose background is on screen, in words.
+    pub(crate) fn background_words(&self) -> &'static str {
+        if self.background == Background::Theme {
+            "the theme's"
+        } else if self.painted() {
+            "the theme's (unreadable on the terminal's)"
+        } else {
+            "the terminal's"
+        }
     }
 
     /// Whether the theme's background is painted: asked for, or needed because
