@@ -673,3 +673,50 @@ fn the_hooks_lead_wraps_instead_of_being_cut() {
         insta::assert_snapshot!(format!("hooks_lead_{columns}x{rows}"), shown);
     }
 }
+
+/// A worker started with `+` and no parent: nothing is above it.
+fn with_loose_worker() -> App {
+    let mut snapshot = snapshot();
+    let mut loose = snapshot
+        .agents
+        .iter()
+        .find(|a| a.session_id == "web-checkout")
+        .unwrap()
+        .clone();
+    loose.session_id = "loose-worker".to_owned();
+    loose.name = Some("loose-worker".to_owned());
+    loose.parent = None;
+    loose.mission = None;
+    snapshot.agents.push(loose);
+    let mut app = App::new("volee-dev");
+    app.now = NOW;
+    app.take(snapshot);
+    app
+}
+
+#[test]
+fn a_worker_with_nobody_above_it_is_in_the_rail_and_its_tree_is_reachable() {
+    let mut app = with_loose_worker();
+    let wide = screen(&mut app, 190, 50);
+    insta::assert_snapshot!("loose_worker_100x30", screen(&mut app, 100, 30));
+    let rail: Vec<String> = app
+        .section(crate::app::Section::Own)
+        .iter()
+        .map(|a| a.session_id.clone())
+        .collect();
+    assert!(rail.contains(&"loose-worker".to_owned()), "{rail:?}");
+    assert!(wide.contains("loose-worker"), "{wide}");
+    // Selected, it is the root of the Tree, side by side with the others.
+    app.selected = Some("loose-worker".to_owned());
+    let rows = crate::tree::rows(&app);
+    assert!(
+        rows.iter().any(|r| r.id.as_deref() == Some("loose-worker")),
+        "{rows:?}"
+    );
+    // A worker under a mission still hangs from it and is not a rail line.
+    assert!(!rail.contains(&"web-checkout".to_owned()), "{rail:?}");
+    // Folding the section folds the worker with the sessions on their own.
+    app.zone = crate::app::Zone::Rail;
+    press(&mut app, &[KeyCode::Left]);
+    assert!(app.folded.contains(&crate::app::Section::Own));
+}

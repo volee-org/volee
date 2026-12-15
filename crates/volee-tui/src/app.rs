@@ -90,13 +90,16 @@ impl Section {
         }
     }
 
-    pub(crate) fn of(agent: &UiAgent) -> Option<Self> {
+    /// The section of an agent, `orphan` when nothing listed is above it. A
+    /// worker under another agent is reached through that agent; one with
+    /// nobody above it is on its own like a session nobody launched.
+    pub(crate) fn of(agent: &UiAgent, orphan: bool) -> Option<Self> {
         match agent.place {
             Place::Lead => Some(Self::Leads),
             Place::Mission => Some(Self::Missions),
-            Place::Worker => None,
-            Place::Own if agent.background => Some(Self::Background),
-            Place::Own => Some(Self::Own),
+            Place::Worker if !orphan => None,
+            Place::Worker | Place::Own if agent.background => Some(Self::Background),
+            Place::Worker | Place::Own => Some(Self::Own),
         }
     }
 }
@@ -570,13 +573,18 @@ impl App {
         agents
     }
 
+    /// The section of the rail an agent is in, if it has a line there.
+    pub(crate) fn section_of(&self, agent: &UiAgent) -> Option<Section> {
+        Section::of(agent, crate::tree::parent_of(self, agent).is_none())
+    }
+
     /// The listed agents of a section of the rail, by name.
     pub(crate) fn section(&self, section: Section) -> Vec<&UiAgent> {
         let mut agents: Vec<&UiAgent> = self
             .snapshot
             .agents
             .iter()
-            .filter(|a| Section::of(a) == Some(section) && self.shown(a))
+            .filter(|a| self.section_of(a) == Some(section) && self.shown(a))
             .collect();
         agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
         agents
@@ -696,7 +704,7 @@ impl App {
                 self.closed_open = key == KeyCode::Right;
             }
             KeyCode::Left | KeyCode::Right if on_rail => {
-                let section = self.selected_agent().and_then(Section::of);
+                let section = self.selected_agent().and_then(|a| self.section_of(a));
                 if key == KeyCode::Left {
                     self.folded.extend(section);
                 } else if let Some(section) = section {

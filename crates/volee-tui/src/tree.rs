@@ -17,7 +17,7 @@ pub(crate) struct Row {
     pub(crate) links: String,
 }
 
-fn parent_of<'a>(app: &'a App, agent: &UiAgent) -> Option<&'a UiAgent> {
+pub(crate) fn parent_of<'a>(app: &'a App, agent: &UiAgent) -> Option<&'a UiAgent> {
     app.agent(agent.parent.as_deref()?).filter(|p| app.shown(p))
 }
 
@@ -49,7 +49,9 @@ pub(crate) fn children<'a>(app: &'a App, agent: &UiAgent) -> Vec<&'a UiAgent> {
 /// Whether the agent is one of the sessions that hang from nothing and hold
 /// nothing: they are shown side by side.
 fn alone(app: &App, agent: &UiAgent) -> bool {
-    agent.place == Place::Own && parent_of(app, agent).is_none() && children(app, agent).is_empty()
+    matches!(agent.place, Place::Own | Place::Worker)
+        && parent_of(app, agent).is_none()
+        && children(app, agent).is_empty()
 }
 
 /// The roots on screen: the tree of the selection, or every session on its

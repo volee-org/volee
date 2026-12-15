@@ -20,7 +20,7 @@ its work. It is shown under its agent.
 | **Mission** | One goal that needs more than one task, usually over several repositories |
 | **Coordinator** | The session that runs a mission: it splits the goal, launches the workers and follows them. It edits no file |
 | **Lead** | A session you talk to: it starts workers and missions, and edits no file |
-| **On their own** | Sessions you started yourself. **Background** holds those in Claude Code's background |
+| **On their own** | Sessions you started yourself, and workers launched with nobody above them (`+` with no parent). **Background** holds those in Claude Code's background |
 
 volee knows these links for what it launched (from `+` or `volee launch`). A
 session started by hand is on its own, unless an

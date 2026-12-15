@@ -9,8 +9,10 @@ are on, and the bar at the bottom shows those that work right now.
 - **The top line**: the five views, and whether the daemon answers.
 - **The second line**: what waits for you, and how many agents there are.
 - **The rail**, on the left: **Leads**, **Missions**, **On their own** and
-  **Background**, one line per agent with its state. `←` and `→` fold a
-  section. Under 100 columns it is a panel over the view, opened with `esc`.
+  **Background**, one line per agent with its state (a worker with nobody
+  above it is on its own; one under a mission is reached through the mission's
+  Tree). `←` and `→` fold a section. Under 100 columns it is a panel over the
+  view, opened with `esc`.
 - **The view**, in the middle.
 - **For you**, on the right of the Tree from 150 columns: what waits for you,
   then what is finished.
