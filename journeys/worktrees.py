@@ -177,11 +177,21 @@ def run(j):
     j.check("the Journal says it was removed and the branch kept",
             ui.sees("Removed the worktree", "is kept", timeout=15))
 
-    # ---- with no agent left, the screen still lists the worktrees ----------------------
+    # ---- with no agent left, the views still show themselves ---------------------------
     end(j, ui, witness.name)
     ui.keys("5")
-    j.check("with no agent at all, the Worktrees screen still lists the worktrees",
-            ui.sees("WORKTREES", "the main checkout", timeout=20), ui.screen()[:1500])
+    j.check("with no agent at all, the Worktrees screen is still the Worktrees screen",
+            ui.sees("WORKTREES", timeout=20) and "no agent yet" not in ui.screen(),
+            ui.screen()[:800])
+    for key, title in (("3", "Messages"), ("4", "Journal")):
+        ui.keys(key)
+        j.check("and so is " + title, ui.sees(title.upper(), timeout=10)
+                and "no agent yet" not in ui.screen())
+    added = j.volee("repos", "add", sandbox)
+    ui.keys("4", "5")  # The list is read again when the view is opened.
+    j.check("the repository is known only through agents: listed by `repos add` it stays",
+            added.returncode == 0 and ui.sees("the main checkout", timeout=30),
+            added.stdout + added.stderr + ui.screen()[:1200])
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
 
