@@ -53,7 +53,9 @@ def run(j):
     nothing_written("while the machine is shown")
 
     ui.keys("Enter")
-    j.require("Enter shows what volee would write",
+    j.require("Enter offers the colors, with a preview", ui.sees("the colors of volee"))
+    ui.keys("Enter")
+    j.require("Enter keeps them and shows what volee would write",
               ui.sees("what volee would write", j.config_file))
     lines = ui.screen().splitlines()
     config = next((line for line in lines if j.config_file in line), "")
