@@ -237,6 +237,7 @@ Upgrading: volee starts with a fresh state in ~/.local/state/volee/daemon and ne
 - **tui**: Say how to reach the kind of a new agent, and that workers follow Claude Code's permission mode
 - The guided start of 0.19, ADR 0023 and the AI detection
 - **journeys**: Say command-hooks proves the account file wiring
+- **setup**: Name the search bounds in words, not as links to private constants
 
 ### refactor
 
