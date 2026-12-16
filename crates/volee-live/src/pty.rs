@@ -167,15 +167,8 @@ mod unix {
         Ok(())
     }
 
-    pub(super) fn serve(
-        program: &Program,
-        size: Size,
-        receiver: &Receiver<Message>,
-        emit: &mut dyn FnMut(Update),
-    ) -> Result<(), String> {
-        if program.argv.is_empty() || size.columns == 0 || size.rows == 0 {
-            return Err("there is nothing to run".to_owned());
-        }
+    /// The program on a new pseudo-terminal of `size`.
+    fn spawn(program: &Program, size: Size) -> Result<Pty, String> {
         let mut words = command(program).into_iter();
         let first = words.next().unwrap_or_default();
         let mut env: HashMap<String, String> = program.env.iter().cloned().collect();
@@ -189,8 +182,45 @@ mod unix {
             drain_on_exit: false,
             env,
         };
-        let mut pty = tty::new(&options, window(size), 0)
-            .map_err(|error| format!("cannot start {}: {error}", program.argv[0]))?;
+        tty::new(&options, window(size), 0)
+            .map_err(|error| format!("cannot start {}: {error}", program.argv[0]))
+    }
+
+    /// What the program printed, into the emulator; why it ended, when it did.
+    fn read_all<L: EventListener>(
+        pty: &mut Pty,
+        term: &mut Term<L>,
+        parser: &mut Processor<StdSyncHandler>,
+        buffer: &mut [u8],
+    ) -> (bool, Option<String>) {
+        let mut printed = false;
+        loop {
+            match pty.reader().read(buffer) {
+                Ok(0) => return (printed, Some(CLOSED.to_owned())),
+                Ok(n) => {
+                    parser.advance(term, &buffer[..n]);
+                    printed = true;
+                }
+                Err(error) if error.kind() == ErrorKind::WouldBlock => return (printed, None),
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                // Linux says so when the other side is gone.
+                Err(_) => return (printed, Some(CLOSED.to_owned())),
+            }
+        }
+    }
+
+    const CLOSED: &str = "the program closed its terminal";
+
+    pub(super) fn serve(
+        program: &Program,
+        size: Size,
+        receiver: &Receiver<Message>,
+        emit: &mut dyn FnMut(Update),
+    ) -> Result<(), String> {
+        if program.argv.is_empty() || size.columns == 0 || size.rows == 0 {
+            return Err("there is nothing to run".to_owned());
+        }
+        let mut pty = spawn(program, size)?;
 
         let (questions, asked) = mpsc::channel();
         let grid = screen::Size(usize::from(size.columns), usize::from(size.rows));
@@ -209,27 +239,12 @@ mod unix {
         let mut buffer = vec![0u8; 64 * 1024];
         let mut ended: Option<String> = None;
         loop {
-            // What the program printed.
-            loop {
-                match pty.reader().read(&mut buffer) {
-                    Ok(0) => {
-                        ended = Some("the program closed its terminal".to_owned());
-                        break;
-                    }
-                    Ok(n) => {
-                        parser.advance(&mut term, &buffer[..n]);
-                        dirty = true;
-                        last_output = Instant::now();
-                    }
-                    Err(error) if error.kind() == ErrorKind::WouldBlock => break,
-                    Err(error) if error.kind() == ErrorKind::Interrupted => {}
-                    // Linux says so when the other side is gone.
-                    Err(_) => {
-                        ended = Some("the program closed its terminal".to_owned());
-                        break;
-                    }
-                }
+            let (printed, over) = read_all(&mut pty, &mut term, &mut parser, &mut buffer);
+            if printed {
+                dirty = true;
+                last_output = Instant::now();
             }
+            ended = ended.or(over);
             // What the terminal is asked: the answers go back to the program.
             for event in asked.try_iter() {
                 let answer = match event {

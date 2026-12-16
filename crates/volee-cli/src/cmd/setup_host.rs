@@ -9,11 +9,11 @@ use volee_config::starting_config;
 use volee_harness::SystemRunner;
 use volee_proto::paths::Paths;
 use volee_setup::{Detection, Input, Progress, agents};
-use volee_tui::AgentLink;
 use volee_tui::SetupHost;
 use volee_tui::launch::Repo;
 use volee_tui::launch::SETUP_NAME;
 use volee_tui::theme::settings;
+use volee_tui::{AgentLink, Launched};
 
 use super::agent_hooks;
 use super::launch;
@@ -86,8 +86,8 @@ impl SetupHost for Host {
         home()
     }
 
-    fn open_claude(&self) -> Result<Vec<String>, String> {
-        super::setup::open_in_tab().map_err(|e| said(&e))
+    fn open_claude(&self) -> Result<Launched, String> {
+        super::setup::start().map_err(|e| said(&e))
     }
 
     fn command(&self) -> &str {

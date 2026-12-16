@@ -19,6 +19,7 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::ui::Place;
 
 pub use form::{Form, FormKey, Parents};
+pub(crate) use run::about_a_session;
 pub use run::{Done, launch, new_session_id, propose};
 pub use setup::{SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
 pub(crate) use view::draw;
@@ -244,7 +245,8 @@ fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
 pub enum Where {
     /// A new tab of the multiplexer volee runs in.
     Tab(&'static str),
-    /// Claude Code's background: there is no multiplexer.
+    /// Claude Code's background: the session lives there, and volee opens it
+    /// in a terminal of its own (ADR 0036).
     Background,
 }
 

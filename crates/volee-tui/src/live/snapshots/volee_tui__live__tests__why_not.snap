@@ -8,5 +8,5 @@ Not in your multiplexer: the agent is on another tmux server. ↵ views it here.
 Not in your multiplexer: volee-dev runs in Rex, the agent is in herdr. ↵ goes to its pane.
 Its Rex pane is only a guess (same directory). ↵ says where it is.
 A multiplexer did not answer: the pane is not found. ↵ tries again.
-It runs in the background, with no pane. ↵ says how to attach.
+It runs in Claude Code's background, with no pane. ↵ opens it here, in volee.
 No pane found for this agent. ↵ says where it is.

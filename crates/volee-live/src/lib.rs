@@ -178,5 +178,6 @@ pub fn run(inbox: Inbox, target: &Target, emit: &mut dyn FnMut(Update)) {
 /// thread. Dropping the handle closes the terminal, and the program gets a
 /// hangup.
 pub fn run_program(inbox: Inbox, program: &Program, size: Size, emit: &mut dyn FnMut(Update)) {
-    pty::serve(program, size, &inbox.receiver, emit);
+    let Inbox { receiver, .. } = inbox;
+    pty::serve(program, size, &receiver, emit);
 }

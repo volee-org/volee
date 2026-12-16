@@ -34,6 +34,7 @@ mod run;
 pub mod see;
 pub mod setup;
 mod teach;
+pub mod terminal;
 pub mod theme;
 mod tree;
 
@@ -43,4 +44,4 @@ mod fixture;
 mod screen_tests;
 
 pub use run::{Options, RunError, demo, run};
-pub use setup::{AgentLink, SetupHost};
+pub use setup::{AgentLink, Launched, SetupHost};

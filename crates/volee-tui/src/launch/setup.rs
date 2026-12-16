@@ -21,7 +21,7 @@ use volee_config::with_tilde;
 use volee_mux::{Multiplexer, Shown, Vars};
 use volee_setup::Detection;
 
-use super::run::{SETTLE, about_a_session, spoken, write_brief};
+use super::run::{SETTLE, about_a_session, background, spoken, write_brief};
 use super::{Done, forwarded};
 use crate::app::Report;
 
@@ -309,6 +309,7 @@ to ignore and why, and what is left to do. volee's own screen shows the result w
                 title: title.clone(),
                 lines,
             },
+            open: None,
         };
         if let Err(why) = write_brief(&self.brief, &self.instructions()) {
             return done(false, vec![why]);
@@ -341,6 +342,43 @@ to ignore and why, and what is left to do. volee's own screen shows the result w
         }
         lines.push("If Claude Code asks to trust the directory, answer it there.".to_owned());
         done(true, lines)
+    }
+
+    /// Starts the session in Claude Code's background, with exactly the
+    /// arguments of a tab, when there is no multiplexer to open a tab in. It
+    /// comes back with what to open: volee shows the session in a terminal of
+    /// its own.
+    pub fn start_background(&self) -> Done {
+        let title = SETUP_NAME.to_owned();
+        let failed = |why: String| Done {
+            ok: false,
+            report: Report {
+                title: title.clone(),
+                lines: vec![why],
+            },
+            open: None,
+        };
+        if let Err(why) = write_brief(&self.brief, &self.instructions()) {
+            return failed(why);
+        }
+        let env: Vec<(String, String)> = forwarded(&self.env);
+        let id = match background(&self.argv(), &self.cwd, &env, &self.env) {
+            Ok(id) => id,
+            Err(why) => return failed(why),
+        };
+        let attach =
+            crate::terminal::attach_background(&self.claude, &id, &self.cwd, SETUP_NAME, None);
+        Done {
+            ok: true,
+            report: Report {
+                title,
+                lines: vec![
+                    format!("✓ started in Claude Code's background, {id}"),
+                    format!("To attach in another terminal:  claude attach {id}"),
+                ],
+            },
+            open: Some(attach),
+        }
     }
 
     /// Runs the session in this terminal, when there is no multiplexer, and

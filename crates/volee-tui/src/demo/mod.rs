@@ -108,7 +108,11 @@ impl App {
                     None
                 }
                 // The demo writes nothing: a theme tried here is not kept.
-                Effect::Relay(_) | Effect::Demo | Effect::KeepLook(_) | Effect::Setup(_) => None,
+                Effect::Relay(_)
+                | Effect::Demo
+                | Effect::KeepLook(_)
+                | Effect::Setup(_)
+                | Effect::Terminal(..) => None,
             };
         }
         self.arm();

@@ -35,6 +35,7 @@ use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::launch::{self, Repo, Setup};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
+use crate::terminal::Attach;
 use crate::theme::{self, Look};
 use crate::{act, draw, end, live, see};
 
@@ -82,6 +83,9 @@ enum Message {
     Lost,
     Refused(String),
     Saw(Report),
+    /// A session started in Claude Code's background: it opens in volee's own
+    /// terminal.
+    Opened(Box<Attach>),
     Reply(Box<Reply>),
     /// From the view opened with this number.
     Live(u64, live::Said),
@@ -286,6 +290,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     app.overlay = Some(Overlay::Told(report));
                     None
                 }
+                Message::Opened(attach) => Some(app.open_terminal(*attach, None)),
             };
             match effect {
                 // In the demo, `q` leaves it and not volee.
@@ -319,12 +324,30 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     view = Some(live::io::open(
                         &options.socket,
                         &home,
-                        session,
-                        name,
+                        live::io::Opening {
+                            session,
+                            name,
+                            claude: app.launching.claude.clone(),
+                            size: view_size(terminal.size().ok()),
+                        },
                         move |said| {
                             let _ = feed.send(Message::Live(number, said));
                         },
                     ));
+                }
+                Some(Effect::Terminal(attach, then)) => {
+                    views += 1;
+                    let (number, feed) = (views, sender.clone());
+                    view = Some(live::io::open_program(
+                        attach.program,
+                        view_size(terminal.size().ok()),
+                        move |said| {
+                            let _ = feed.send(Message::Live(number, said));
+                        },
+                    ));
+                    if let (Some(ask), Some(host)) = (then, &options.host) {
+                        set_up(host, ask, &sender);
+                    }
                 }
                 Some(Effect::Relay(input)) => {
                     if let Some(view) = &view {
@@ -427,6 +450,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 let _ = locator.send(session.clone());
             }
         }
+        // A terminal of volee's own is as big as the view, and follows it.
+        if let (Some(handle), Some(live)) = (&view, app.live.as_mut())
+            && live.own
+        {
+            let wanted = view_size(Some(size));
+            if live.sized != Some(wanted) {
+                live.sized = Some(wanted);
+                handle.resize(wanted);
+            }
+        }
         let mut next = Buffer::empty(Rect::new(0, 0, size.width, size.height));
         let shown = front(&mut demo, &mut app);
         draw::draw(shown, &mut next);
@@ -474,6 +507,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     }
     ratatui::restore();
     result
+}
+
+/// The size of a terminal of volee's own: what the view leaves of the screen,
+/// under its header and above its bottom line.
+fn view_size(screen: Option<ratatui::layout::Size>) -> volee_live::Size {
+    let screen = screen.unwrap_or(ratatui::layout::Size::new(80, 24));
+    volee_live::Size {
+        columns: screen.width.max(2),
+        rows: screen.height.saturating_sub(2).max(1),
+    }
 }
 
 /// A demo to show over `app`, in its theme.
@@ -836,8 +879,13 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
                 let _ = sender.send(Message::Repositories(host.repositories()));
             }
         }
+        let mut open = None;
         let mut report = match launch::plan(&request, &setup, &launch::new_session_id(), place) {
-            Ok(plan) => launch::launch(&plan, &setup, &adapters).report,
+            Ok(plan) => {
+                let done = launch::launch(&plan, &setup, &adapters);
+                open = done.open;
+                done.report
+            }
             Err(why) => Report {
                 title: format!("new {}", request.kind.word()),
                 lines: vec![why],
@@ -847,7 +895,12 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
             said.iter()
                 .filter_map(|line| line.lines().next().map(str::to_owned)),
         );
-        let _ = sender.send(Message::Saw(report));
+        // A session started in Claude Code's background opens at once, as a
+        // multiplexer switches to the new tab: no report to read first.
+        let _ = match open {
+            Some(attach) => sender.send(Message::Opened(Box::new(attach))),
+            None => sender.send(Message::Saw(report)),
+        };
     });
 }
 

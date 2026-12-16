@@ -197,6 +197,8 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
             let status = app.status(agent);
             (status.glyph(), status.words(), color(status))
         }
+        // A terminal of volee's own is not always an agent of the daemon yet.
+        (_, None) if view.own => ("▸", "terminal".to_owned(), theme::GREEN.into()),
         (_, None) => ("◌", "gone".to_owned(), theme::DIM.into()),
     };
     x = put(
@@ -303,6 +305,7 @@ fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
             why,
             "↵ back to the tree".to_owned(),
         ),
+        Phase::Gone(why) if view.own => ("the program ended", why, "↵ back to the tree".to_owned()),
         Phase::Gone(why) => ("the pane is gone", why, "↵ back to the tree".to_owned()),
         Phase::Unreachable(why) => (
             "cannot read this pane",

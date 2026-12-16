@@ -23,7 +23,7 @@ use volee_setup::proposal::Proposal;
 use volee_setup::{Ai, Detection, Progress, Repository};
 
 use crate::theme::settings::Settings;
-pub use host::{AgentLink, SetupHost};
+pub use host::{AgentLink, Launched, SetupHost};
 pub(crate) use theme::ThemeStep;
 
 /// Where the setup is.
@@ -119,7 +119,7 @@ pub enum Reply {
     /// One change of the projects screen.
     Changed(Result<String, String>),
     /// The AI's session: what to tell the person, or why there is none.
-    Claude(Result<Vec<String>, String>),
+    Claude(Result<Launched, String>),
     /// How the session is doing.
     Followed(Box<Progress>),
 }
@@ -264,8 +264,8 @@ impl Wizard {
                 None
             }
             // The session works: volee follows it.
-            Reply::Claude(Ok(lines)) => {
-                self.told = lines;
+            Reply::Claude(Ok(launched)) => {
+                self.told = launched.lines;
                 self.step = Step::Following;
                 self.cursor = 0;
                 self.seen_session = false;

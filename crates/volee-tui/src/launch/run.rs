@@ -13,6 +13,7 @@ use volee_proto::records::{CloseParams, LaunchRecord, RecordsClose, RecordsPut};
 
 use super::{Plan, Setup, Where};
 use crate::app::Report;
+use crate::terminal::{self, Attach};
 
 /// How long the daemon has to take a record.
 const RECORD: Duration = Duration::from_secs(5);
@@ -30,12 +31,16 @@ pub struct Done {
     pub ok: bool,
     /// What to tell the person.
     pub report: Report,
+    /// A session to open in volee's own terminal, now that it started in
+    /// Claude Code's background.
+    pub open: Option<Attach>,
 }
 
 fn done(title: String, ok: bool, lines: Vec<String>) -> Done {
     Done {
         ok,
         report: Report { title, lines },
+        open: None,
     }
 }
 
@@ -130,9 +135,11 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
         Where::Background => in_background(plan, setup),
     };
     match outcome {
-        Ok(mut lines) => {
+        Ok((mut lines, open)) => {
             lines.extend(note);
-            done(title, true, lines)
+            let mut ended = done(title, true, lines);
+            ended.open = open;
+            ended
         }
         Err(why) => {
             close(setup, &plan.record.id);
@@ -149,11 +156,10 @@ fn kind(plan: &Plan) -> &'static str {
     }
 }
 
-fn in_tab(
-    plan: &Plan,
-    adapters: &[Box<dyn Multiplexer>],
-    name: &str,
-) -> Result<Vec<String>, String> {
+/// What a placed session says, and what to open for it in volee.
+type Placed = (Vec<String>, Option<Attach>);
+
+fn in_tab(plan: &Plan, adapters: &[Box<dyn Multiplexer>], name: &str) -> Result<Placed, String> {
     let adapter = adapters
         .iter()
         .find(|a| a.name() == name)
@@ -173,11 +179,14 @@ fn in_tab(
             plan.shown()
         ));
     }
-    Ok(vec![
-        format!("✓ started in a new {} tab, \"{tab}\"", spoken(name)),
-        format!("directory  {}", plan.cwd.display()),
-        "If Claude Code asks to trust the directory, answer it there.".to_owned(),
-    ])
+    Ok((
+        vec![
+            format!("✓ started in a new {} tab, \"{tab}\"", spoken(name)),
+            format!("directory  {}", plan.cwd.display()),
+            "If Claude Code asks to trust the directory, answer it there.".to_owned(),
+        ],
+        None,
+    ))
 }
 
 /// The name of a multiplexer as people write it.
@@ -187,39 +196,57 @@ pub(super) fn spoken(name: &str) -> &str {
 
 /// The variables of a client that runs inside a Claude Code session are about
 /// that session, not about the one that starts.
-pub(super) fn about_a_session(name: &str) -> bool {
+pub(crate) fn about_a_session(name: &str) -> bool {
     name == "CLAUDECODE"
         || name == "CLAUDE_PID"
         || name == "CLAUDE_EFFORT"
         || name.starts_with("CLAUDE_CODE_")
 }
 
-fn in_background(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> {
-    let mut command = Command::new(&plan.argv[0]);
+/// Starts `argv` (a `claude` command) with `--bg` and returns the short id
+/// Claude Code gives the session. `client` is volee's own environment: what
+/// is about the session volee runs in is not passed on.
+pub(super) fn background(
+    argv: &[String],
+    cwd: &Path,
+    env: &[(String, String)],
+    client: &volee_mux::Vars,
+) -> Result<String, String> {
+    let mut command = Command::new(&argv[0]);
     command
         .arg("--bg")
-        .args(&plan.argv[1..])
-        .current_dir(&plan.cwd)
-        .envs(plan.env.iter().map(|(k, v)| (k, v)));
-    for name in setup.env.keys().filter(|n| about_a_session(n)) {
+        .args(&argv[1..])
+        .current_dir(cwd)
+        .envs(env.iter().map(|(k, v)| (k, v)));
+    for name in client.keys().filter(|n| about_a_session(n)) {
         command.env_remove(name);
     }
     let out = exec::run(command, "", BACKGROUND)?;
-    let id = background_id(&out)
-        .ok_or_else(|| format!("claude did not say the session it started: {}", out.trim()))?;
+    background_id(&out)
+        .ok_or_else(|| format!("claude did not say the session it started: {}", out.trim()))
+}
+
+fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
+    let id = background(&plan.argv, &plan.cwd, &plan.env, &setup.env)?;
     let mut record = plan.record.clone();
     record.session_id = session_of(&plan.argv[0], &id);
     if record.session_id.is_none() {
         tracing::warn!(id, "the background session is not listed yet");
     }
+    let session = record.session_id.clone();
     if let Err(why) = put(setup, record) {
         tracing::warn!(why, "cannot record the background session's id");
     }
-    Ok(vec![
-        format!("✓ started in Claude Code's background, {id}"),
-        format!("directory  {}", plan.cwd.display()),
-        format!("To attach:  claude attach {id}"),
-    ])
+    let attach =
+        terminal::attach_background(&plan.argv[0], &id, &plan.cwd, &plan.record.name, session);
+    Ok((
+        vec![
+            format!("✓ started in Claude Code's background, {id}"),
+            format!("directory  {}", plan.cwd.display()),
+            format!("To attach in another terminal:  claude attach {id}"),
+        ],
+        Some(attach),
+    ))
 }
 
 /// The short id in `backgrounded · 28ea197e · name`.

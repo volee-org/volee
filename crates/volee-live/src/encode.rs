@@ -147,12 +147,11 @@ fn legacy_char(c: char, key: Key) -> Vec<u8> {
         '8' | '?' => Some(0x7f),
         _ => None,
     });
-    match control.flatten() {
-        Some(byte) => out.push(byte),
-        None => {
-            let mut buffer = [0u8; 4];
-            out.extend_from_slice(c.encode_utf8(&mut buffer).as_bytes());
-        }
+    if let Some(byte) = control.flatten() {
+        out.push(byte);
+    } else {
+        let mut buffer = [0u8; 4];
+        out.extend_from_slice(c.encode_utf8(&mut buffer).as_bytes());
     }
     out
 }
@@ -295,7 +294,7 @@ mod tests {
             column: 4,
             row: 2,
         };
-        assert!(bytes(&wheel, TermMode::NONE).is_empty());
+        assert_eq!(bytes(&wheel, TermMode::NONE), Vec::<u8>::new());
         let sgr = TermMode::MOUSE_REPORT_CLICK | TermMode::SGR_MOUSE;
         assert_eq!(text(&wheel, sgr), "\x1b[<64;5;3M");
         assert_eq!(
