@@ -243,13 +243,8 @@ fn footer(wizard: &Wizard, keys: Lines) -> Lines {
     };
     match &wizard.prompt {
         Some(Prompt::Write) => {
-            let count = if wizard.step == Step::Projects {
-                let count = wizard.tick_count();
-                format!("List {count} {}?", plural(count, "project", "projects"))
-            } else {
-                let count = wizard.tasks().len();
-                format!("Write {count} {}?", plural(count, "change", "changes"))
-            };
+            let count = wizard.tasks().len();
+            let count = format!("Write {count} {}?", plural(count, "change", "changes"));
             question(vec![(count, bold(theme::YELLOW))])
         }
         Some(Prompt::Add { name, .. }) => question(vec![(
@@ -345,7 +340,7 @@ fn content(
             let (lines, cursor) = projects(wizard, context);
             dim(
                 &mut keys,
-                "space take/leave   ↵ list ticked   ← back   esc skip",
+                "space take/leave   Z ignore   ↵ validate   ← back   esc skip",
             );
             (
                 "your projects · space takes or leaves one",
@@ -559,7 +554,7 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
         let (what, more) = match item {
             Item::Agents => (
                 format!("connect volee to {}", connect_names(wizard)),
-                "hooks in its own settings: volee hears every session of it",
+                "volee sees when a session waits for you, and you answer from here",
             ),
             Item::Review => (
                 "review every finished work with Claude (haiku, uses your quota)".to_owned(),
@@ -617,7 +612,7 @@ fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
             }
             (Task::Agents, Ok(())) => Some(("✓ volee is connected".to_owned(), fg(theme::DIM))),
             (Task::Theme(_), Ok(())) => Some(("✓ colors kept".to_owned(), fg(theme::DIM))),
-            (Task::Project { .. }, Ok(())) => None,
+            (Task::Project { .. } | Task::Ignore { .. }, Ok(())) => None,
         })
     {
         lines.push(line);
@@ -749,7 +744,11 @@ fn projects(wizard: &Wizard, context: &Context<'_>) -> (Lines, usize) {
         lines.push((
             format!(
                 "{pointer} {} {}{}{}",
-                checkbox(wizard.ticked(repository)),
+                if wizard.is_ignored(repository) {
+                    "[✗]"
+                } else {
+                    checkbox(wizard.ticked(repository))
+                },
                 column(&repository.name, 14),
                 path_column(&tilde(&repository.path, context), 34),
                 repository.seen.last().map_or("", String::as_str)
@@ -760,7 +759,7 @@ fn projects(wizard: &Wizard, context: &Context<'_>) -> (Lines, usize) {
     blank(&mut lines);
     dim(
         &mut lines,
-        "Only the name and the path are written, in repos.json beside config.lua.",
+        "↵ lists the ticked, and ignores the [✗]: their sessions are hidden.",
     );
     (lines, cursor)
 }
@@ -768,6 +767,7 @@ fn projects(wizard: &Wizard, context: &Context<'_>) -> (Lines, usize) {
 fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
     let mut lines = Lines::new();
     let mut listed = Vec::new();
+    let mut ignored = Vec::new();
     for (task, outcome) in &wizard.wrote {
         match (task, outcome) {
             (Task::Theme(chosen), Ok(())) => {
@@ -787,6 +787,10 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
             }
             (Task::Agents, Ok(())) => text(&mut lines, "✓ volee is connected to your agents"),
             (Task::Project { name, .. }, Ok(())) => listed.push(name.as_str()),
+            (Task::Ignore { name, .. }, Ok(())) => ignored.push(name.as_str()),
+            (Task::Ignore { name, .. }, Err(why)) => {
+                lines.push((format!("✗ ignoring {name}: {why}"), fg(theme::RED)));
+            }
             (Task::Theme(_), Err(why)) => {
                 lines.push((format!("✗ {FILE}: {why}"), fg(theme::RED)));
             }
@@ -803,6 +807,12 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
     }
     if !listed.is_empty() {
         text(&mut lines, format!("✓ listed {}", list(&listed)));
+    }
+    if !ignored.is_empty() {
+        text(
+            &mut lines,
+            format!("✓ ignored {}: their sessions are hidden", list(&ignored)),
+        );
     }
     blank(&mut lines);
     head(&mut lines, "PROJECTS VOLEE KNOWS");
@@ -831,13 +841,13 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
         "Sessions already open are followed from their next turn.",
     );
     blank(&mut lines);
-    text(
-        &mut lines,
-        format!(
-            "Undo      {} agents remove, and {} repos rm <name>",
-            context.command, context.command
-        ),
-    );
+    text(&mut lines, {
+        let name = Path::new(&context.command).file_name().map_or_else(
+            || context.command.to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+        format!("Undo      {name} agents remove, and {name} repos rm <name>")
+    });
     text(
         &mut lines,
         "Again     S, on any screen: this setup, with what has changed",
@@ -955,7 +965,7 @@ fn step_status(wizard: &Wizard) -> (String, &'static str) {
             "↵ open its session   m by hand",
         ),
         Step::Following => ("your AI is working".to_owned(), "↵ result   esc close"),
-        Step::Projects => ("your projects".to_owned(), "↵ list ticked   esc skip"),
+        Step::Projects => ("your projects".to_owned(), "↵ validate   esc skip"),
         Step::Done => ("done".to_owned(), "↵ close"),
         Step::Known => (
             wizard

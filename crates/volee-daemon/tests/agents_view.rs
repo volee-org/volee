@@ -947,7 +947,7 @@ async fn an_ignored_project_has_no_card_in_its_worktrees_either_until_it_is_rest
         .await
         .unwrap();
     assert!(done.ok, "{}", done.message);
-    assert!(view(&daemon).await.agents.is_empty());
+    assert_eq!(view(&daemon).await.agents.len(), 0);
     let done = client
         .call::<ProjectsRestore>(ProjectRef {
             path: daemon.repo.canonicalize().unwrap(),

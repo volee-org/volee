@@ -865,14 +865,20 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
     assert_eq!(keys(&mut app, "Z"), None);
     let window = screen(&mut app);
     assert!(window.contains("ignore the project"), "{window}");
-    assert!(window.contains("are hidden and their events are ignored"), "{window}");
+    assert!(
+        window.contains("are hidden and their events are ignored"),
+        "{window}"
+    );
     insta::assert_snapshot!("ignore_100x30", window);
     // Another key than y sends nothing.
     assert_eq!(keys(&mut app, "n"), None);
     assert!(!screen(&mut app).contains("ignore the project"));
     keys(&mut app, "Z");
     let sent = keys(&mut app, "y");
-    assert!(matches!(sent, Some(Effect::Call(Call::Ignore(_)))), "{sent:?}");
+    assert!(
+        matches!(sent, Some(Effect::Call(Call::Ignore(_)))),
+        "{sent:?}"
+    );
 
     // The projects window.
     assert_eq!(keys(&mut app, "P"), Some(Effect::Call(Call::Projects)));

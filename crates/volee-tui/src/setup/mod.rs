@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ratatui::crossterm::event::KeyCode;
+use volee_setup::proposal::Proposal;
 use volee_setup::{Ai, Detection, Progress, Repository};
 
 use crate::theme::settings::Settings;
@@ -77,6 +78,15 @@ pub enum Task {
         name: String,
         /// Its main checkout.
         path: PathBuf,
+    },
+    /// A project volee ignores from now on.
+    Ignore {
+        /// Its name, to say what happened.
+        name: String,
+        /// Its main checkout.
+        path: PathBuf,
+        /// Why.
+        reason: String,
     },
 }
 
@@ -158,6 +168,13 @@ pub struct Wizard {
     /// The projects the person ticked or left, by path; the others follow what
     /// is found.
     chosen: HashMap<PathBuf, bool>,
+    /// The projects the person ignores (`Z`) or takes back, by path; the
+    /// others follow what the AI proposed to ignore.
+    ignoring: HashMap<PathBuf, bool>,
+    /// What the AI proposed, once it did.
+    proposal: Option<Proposal>,
+    /// The rows of that proposal.
+    proposed: Vec<Repository>,
     pub(crate) prompt: Option<Prompt>,
     /// What was written, once it was.
     pub(crate) wrote: Vec<(Task, Result<(), String>)>,
@@ -187,6 +204,9 @@ impl Wizard {
             cursor: 0,
             items: Vec::new(),
             chosen: HashMap::new(),
+            ignoring: HashMap::new(),
+            proposal: None,
+            proposed: Vec::new(),
             prompt: None,
             wrote: Vec::new(),
             theme: None,
@@ -228,7 +248,7 @@ impl Wizard {
                 let failed = wrote.iter().any(|(_, outcome)| outcome.is_err());
                 let projects = wrote
                     .iter()
-                    .any(|(task, _)| matches!(task, Task::Project { .. }));
+                    .any(|(task, _)| matches!(task, Task::Project { .. } | Task::Ignore { .. }));
                 self.wrote = wrote;
                 self.cursor = 0;
                 if projects || failed {
@@ -260,8 +280,21 @@ impl Wizard {
                 self.listed = progress.listed;
                 self.session = progress.session;
                 self.seen_session |= progress.session.is_some();
+                if progress.proposal != self.proposal {
+                    self.proposed = progress
+                        .proposal
+                        .iter()
+                        .flat_map(|p| p.projects.iter().chain(&p.ignore))
+                        .map(proposed_row)
+                        .collect();
+                    self.proposal = progress.proposal;
+                }
                 let over = self.seen_session && matches!(progress.session, None | Some("ended"));
-                Some(if over { self.finish() } else { Ask::Follow })
+                Some(if over {
+                    self.after_session()
+                } else {
+                    Ask::Follow
+                })
             }
             Reply::Changed(said) => {
                 self.note = Some(said.unwrap_or_else(|why| why));
@@ -269,6 +302,18 @@ impl Wizard {
                 Some(Ask::Detect)
             }
         }
+    }
+
+    /// The session is over: what the AI proposed is shown to be validated;
+    /// without a proposal, the last screen.
+    fn after_session(&mut self) -> Ask {
+        if self.proposed.is_empty() {
+            return self.finish();
+        }
+        self.step = Step::Projects;
+        self.cursor = 0;
+        self.busy = true;
+        Ask::Detect
     }
 
     /// The last screen, once the machine is read again.
@@ -325,6 +370,14 @@ impl Wizard {
     /// The projects the person may take: the ones not listed yet that an AI
     /// worked in or left a mark in, a session runs in, or volee started in.
     pub(crate) fn candidates(&self) -> Vec<&Repository> {
+        if !self.proposed.is_empty() {
+            // What the AI proposed, minus what is listed already.
+            return self
+                .proposed
+                .iter()
+                .filter(|r| r.exists && !self.is_listed(&r.path))
+                .collect();
+        }
         self.found.as_deref().map_or_else(Vec::new, |found| {
             found
                 .repositories
@@ -335,9 +388,38 @@ impl Wizard {
         })
     }
 
+    fn is_listed(&self, path: &std::path::Path) -> bool {
+        self.listed.iter().any(|(_, listed)| listed == path)
+            || self.found.as_deref().is_some_and(|found| {
+                found
+                    .repositories
+                    .iter()
+                    .any(|r| r.path == path && r.listed_in.is_some())
+            })
+    }
+
+    /// Whether the project is to be ignored: the AI said so and the person
+    /// did not take it back, or the person pressed `Z`.
+    pub(crate) fn is_ignored(&self, repository: &Repository) -> bool {
+        self.ignoring
+            .get(&repository.path)
+            .copied()
+            .unwrap_or_else(|| {
+                self.proposal
+                    .as_ref()
+                    .is_some_and(|p| p.ignore.iter().any(|i| i.path == repository.path))
+            })
+    }
+
     /// Whether a project is ticked: where a session runs, where volee was
     /// started, or where an AI volee works with left its marks.
     pub(crate) fn ticked(&self, repository: &Repository) -> bool {
+        if self.is_ignored(repository) {
+            return false;
+        }
+        if !self.proposed.is_empty() {
+            return self.chosen.get(&repository.path).copied().unwrap_or(true);
+        }
         self.chosen
             .get(&repository.path)
             .copied()
@@ -351,11 +433,6 @@ impl Wizard {
                     || repository.started_here
                     || repository.ais.iter().any(|id| usable(id))
             })
-    }
-
-    /// The projects ticked.
-    pub(crate) fn tick_count(&self) -> usize {
-        self.candidates().iter().filter(|r| self.ticked(r)).count()
     }
 
     /// The projects volee lists, with where they are listed.
@@ -420,10 +497,19 @@ impl Wizard {
     pub(crate) fn project_tasks(&self) -> Vec<Task> {
         self.candidates()
             .into_iter()
-            .filter(|r| self.ticked(r))
-            .map(|r| Task::Project {
-                name: r.name.clone(),
-                path: r.path.clone(),
+            .filter_map(|r| {
+                if self.is_ignored(r) {
+                    Some(Task::Ignore {
+                        name: r.name.clone(),
+                        path: r.path.clone(),
+                        reason: r.seen.last().cloned().unwrap_or_default(),
+                    })
+                } else {
+                    self.ticked(r).then(|| Task::Project {
+                        name: r.name.clone(),
+                        path: r.path.clone(),
+                    })
+                }
             })
             .collect()
     }
@@ -493,19 +579,34 @@ impl Wizard {
                         .candidates()
                         .get(self.cursor)
                         .is_some_and(|r| self.ticked(r));
-                    self.chosen.insert(path, on);
+                    self.chosen.insert(path.clone(), on);
+                    // Taking a project back from the ignored ones.
+                    if on {
+                        self.ignoring.insert(path, false);
+                    }
                 }
             }
+            // `Z`: ignore the project, or take it back.
+            (Step::Projects, KeyCode::Char('Z')) => {
+                if let Some(path) = self.candidates().get(self.cursor).map(|r| r.path.clone()) {
+                    let now = self
+                        .candidates()
+                        .get(self.cursor)
+                        .is_some_and(|r| self.is_ignored(r));
+                    self.ignoring.insert(path, !now);
+                }
+            }
+            // The one Enter that validates the whole list.
             (Step::Projects, KeyCode::Enter) => {
                 if self.project_tasks().is_empty() {
                     self.note = Some("Nothing is ticked: nothing to list.".to_owned());
                 } else {
-                    self.prompt = Some(Prompt::Write);
+                    return self.write();
                 }
             }
             (Step::Following, KeyCode::Enter) => {
-                self.finish();
-                return Outcome::Ask(Ask::Detect);
+                let ask = self.after_session();
+                return Outcome::Ask(ask);
             }
             (Step::Done, KeyCode::Enter) => return Outcome::Close,
             (Step::Projects, KeyCode::Left) | (Step::Known, KeyCode::Char('s')) => {
@@ -588,7 +689,7 @@ impl Wizard {
                     "{} agents setup: hooks in the settings of each AI's account",
                     host.command()
                 )),
-                Task::Project { .. } => {}
+                Task::Project { .. } | Task::Ignore { .. } => {}
             }
             lines.push(String::new());
         }
@@ -643,5 +744,27 @@ impl Wizard {
             | Prompt::Connect
             | Prompt::Whole(_) => Outcome::Stay,
         }
+    }
+}
+
+/// A row for a project the AI proposed, with its reason.
+fn proposed_row(proposed: &volee_setup::proposal::Proposed) -> Repository {
+    Repository {
+        name: proposed
+            .path
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+        path: proposed.path.clone(),
+        exists: proposed.path.is_dir(),
+        listed_in: None,
+        seen: if proposed.note.is_empty() {
+            Vec::new()
+        } else {
+            vec![proposed.note.clone()]
+        },
+        sessions: 0,
+        started_here: false,
+        ais: Vec::new(),
+        marks: Vec::new(),
     }
 }

@@ -245,6 +245,10 @@ fn typed_of(input: &Input) -> Result<(String, String)> {
 
 /// The setup session, before anything happens.
 fn session(input: Input, found: &Detection, model: String) -> Result<SetupSession> {
+    // A new session starts from nothing: what an earlier one proposed is gone.
+    if let Some(state_dir) = &input.state_dir {
+        volee_setup::proposal::clear(state_dir);
+    }
     let (volee, typed) = typed_of(&input)?;
     let claude = volee_mux::find_program(&found.claude.program, &input.env).map_or_else(
         || found.claude.program.clone(),

@@ -170,6 +170,23 @@ impl SetupHost for Host {
         .map_err(|e| said(&e))
     }
 
+    fn ignore_project(&self, path: &Path, reason: &str) -> Result<String, String> {
+        let done = volee_proto::blocking::call::<volee_proto::act::ProjectsIgnore>(
+            &self.paths.socket,
+            volee_proto::act::IgnoreProject {
+                path: path.to_path_buf(),
+                reason: Some(reason.to_owned()).filter(|reason| !reason.is_empty()),
+            },
+            std::time::Duration::from_secs(5),
+        )
+        .map_err(|e| format!("the daemon did not answer: {e}"))?;
+        if done.ok {
+            Ok(done.message)
+        } else {
+            Err(done.message)
+        }
+    }
+
     fn forget_repository(&self, name: &str) -> Result<String, String> {
         remove_at(&self.paths.config_file(), &home(), name, &self.command).map_err(|e| said(&e))
     }

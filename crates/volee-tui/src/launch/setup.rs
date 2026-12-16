@@ -154,6 +154,14 @@ impl SetupSession {
             // `=`: it takes several values and would swallow the prompt.
             "--disallowedTools=Edit,Write,NotebookEdit".to_owned(),
         ];
+        // The home is read without a question each time (`ls`, `find`, `git
+        // rev-parse` and the read tools); what Claude Code keeps for itself
+        // stays closed. Nothing is written there: no edit tool, and every
+        // other command still asks.
+        if let Some(home) = self.env.get("HOME").filter(|home| !home.is_empty()) {
+            argv.push(format!("--add-dir={home}"));
+            argv.push("--disallowedTools=Read(~/.claude/**)".to_owned());
+        }
         argv.extend(
             self.allowed()
                 .into_iter()
@@ -174,7 +182,7 @@ impl SetupSession {
     pub fn instructions(&self) -> String {
         let Self {
             volee,
-            typed,
+            typed: _,
             found,
             ..
         } = self;
@@ -209,23 +217,22 @@ person works (the paths above show where), never the whole disk, never `node_mod
 ## Write here
 
 Nothing yourself. You have no edit tool, and you never write or change a file with a shell \
-command (no redirection, `tee`, `sed -i`, `cp`, `mkdir`, no `git` command that writes). Every \
-change is a command you propose: volee types it in a pane, not run, and the person reads it and \
-presses Enter. Propose one `repos add` for each project the person wants listed:
+command (no redirection, `tee`, `sed -i`, `cp`, `mkdir`, no `git` command that writes). You may \
+read anywhere under the person's home without asking. When you have looked, hand over the WHOLE \
+list in one command, once:
 
-`{volee} propose -- {typed} repos add <absolute path>`
+`{volee} propose --project <absolute path> --because <a few words> --project <absolute path> \
+--because <a few words> --ignore <absolute path> --because <why>`
 
-The proposed command starts with exactly `{typed}`. Give each word separately, with absolute \
-paths, quoted when they hold a space. One command per proposal. Skip what the detection shows \
-as listed already (`listed_in` is not null). Never propose `config init`, `doctor`, `theme` or \
-`repos rm`.
-
-To propose is to RUN `{volee} propose -- {typed} <arguments>` with your Bash tool. Showing a \
-command in your reply, in a code block or in a sentence, proposes nothing: the person sees no \
-pane and nothing waits for their Enter. Never say a command is proposed, waiting or done until \
-your Bash call has returned. Run each of them alone, written as above: no pipe, redirection, `;` \
-or `&&`. So written, Claude Code runs them without asking, since they only read or only type: \
-nothing is run or changed until the person presses Enter in the pane.
+`--project` is a project to list in volee, one per project, each with a short reason; `--ignore` \
+is a project volee should hide because it is a test, a copy, a fork or an archive, with its \
+reason (a trial folder of an AI tool, a sandbox, a scratch repository): propose it, never decide \
+for the person. Give absolute paths, quoted when they hold a space, existing directories only. \
+Skip what the detection shows as listed already (`listed_in` is not null). This command writes \
+nothing in volee's projects: volee shows the list on its own screen, one line per project, and the \
+person unticks, ignores and validates there with one Enter. Run it alone, exactly as written: no \
+pipe, redirection, `;` or `&&`. Run it again with the full list when something changes; it \
+replaces the last one. Never propose `config init`, `doctor`, `theme` or `repos rm`.
 
 ## Ask the person
 
@@ -236,19 +243,14 @@ which projects matter before you have looked: propose your list first.
 
 ## Check your work
 
-After the last proposal the person ran, run `{volee} setup --detect --json` and check that each \
-project they chose has `listed_in` set. Say which ones do not. After each proposal, say that the \
-command waits in the pane beside this one, what Enter will do, and that closing that pane refuses \
-it. Then stop and wait for the person to say they ran it.
-
-When `propose` says \"Not run\", nothing was typed: show the command it prints in a code block, \
-ask the person to run it in another terminal, and wait.
+Before you hand over the list, run `{volee} setup --detect --json` once and check that each path \
+exists and is not already listed. After the command returned, say in one line that the list is on \
+volee's screen and wait to be told it is done: the person validates there, you do not.
 
 ## Report
 
-Keep it short, eight lines at most: the projects listed (name and path), those left out and why, \
-and what is left to do. Then how to undo: `{typed} repos rm <name>` for a project, and that \
-`{typed}` opens the interface, where this report is shown when you are done.
+Keep it short, eight lines at most: the projects you proposed (name and path), those you proposed \
+to ignore and why, and what is left to do. volee's own screen shows the result when you are done.
 "
         )
     }
@@ -368,6 +370,20 @@ mod tests {
     }
 
     #[test]
+    fn the_home_is_read_without_asking_and_claude_own_folder_is_not() {
+        let mut with_home = session();
+        with_home
+            .env
+            .insert("HOME".to_owned(), "/home/ada".to_owned());
+        let argv = with_home.argv();
+        assert!(argv.contains(&"--add-dir=/home/ada".to_owned()), "{argv:?}");
+        assert!(argv.contains(&"--disallowedTools=Read(~/.claude/**)".to_owned()));
+        // Still no edit tool and still manual: only reads were opened.
+        assert!(argv.contains(&"--disallowedTools=Edit,Write,NotebookEdit".to_owned()));
+        assert!(argv.contains(&"manual".to_owned()));
+    }
+
+    #[test]
     fn the_instructions_follow_the_model_of_a_migration_prompt() {
         let text = session().instructions();
         for line in [
@@ -378,18 +394,14 @@ mod tests {
             "## Read these, and nothing else without saying why first",
             "never the whole disk, never `node_modules`",
             "## Write here",
-            "nothing is run or changed until the person presses Enter in the pane",
+            "hand over the WHOLE list in one command, once",
             "`volee setup --detect --json`",
-            "`volee propose -- env VOLEE_CONFIG_DIR=/tmp/c volee repos add <absolute path>`",
+            "`volee propose --project <absolute path> --because",
+            "--ignore <absolute path> --because <why>`",
+            "the person unticks, ignores and validates there with one Enter",
             "Never propose `config init`, `doctor`, `theme` or `repos rm`.",
-            "To propose is to RUN `",
-            "with your Bash tool. Showing a command in your reply",
-            "proposes nothing",
-            "until your Bash call has returned",
             "## Check your work",
-            "has `listed_in` set",
             "## Report",
-            "`env VOLEE_CONFIG_DIR=/tmp/c volee repos rm <name>`",
         ] {
             assert!(text.contains(line), "{line}\n{text}");
         }

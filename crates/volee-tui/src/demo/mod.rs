@@ -189,7 +189,7 @@ impl App {
         match call {
             Call::Decide(id, decision) => self.decided(&id, decision),
             // Nothing runs out in the demo.
-            Call::Extend(_) => None,
+            Call::Extend(_) | Call::Projects => None,
             Call::Work(session) => {
                 let work = self.work(&session)?.clone();
                 self.reply(Reply::Work(Box::new(work)))
@@ -255,7 +255,6 @@ impl App {
                 });
                 self.done("close", format!("Mission {name} is closed."))
             }
-            Call::Projects => None,
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }

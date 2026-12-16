@@ -508,6 +508,7 @@ fn fetch_settings(socket: &Path, sender: &Sender<Message>) {
 }
 
 /// Asks the daemon, off the loop.
+#[allow(clippy::too_many_lines)]
 fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
     let (asked, socket, sender) = (asked.clone(), socket.to_owned(), sender.clone());
     thread::spawn(move || {
@@ -880,6 +881,9 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
                             Task::Project { path, .. } => host.add_repository(path).map(drop),
+                            Task::Ignore { path, reason, .. } => {
+                                host.ignore_project(path, reason).map(drop)
+                            }
                         };
                         (task, outcome)
                     })

@@ -11,6 +11,7 @@ pub mod agents;
 pub mod ais;
 pub mod hooks;
 mod machine;
+pub mod proposal;
 mod repositories;
 #[cfg(test)]
 mod tests;
@@ -225,6 +226,8 @@ pub struct Progress {
     pub session: Option<&'static str>,
     /// The repositories listed in `config.lua` and `repos.json`.
     pub listed: Vec<(String, PathBuf)>,
+    /// What the AI proposed, when it did.
+    pub proposal: Option<proposal::Proposal>,
 }
 
 /// A light look, made again and again while the setup session works: only
@@ -249,7 +252,12 @@ pub fn follow(input: &Input, session: &str, runner: &dyn CommandRunner) -> Progr
         .map(|(name, repo)| (name.clone(), repo.path.clone()))
         .collect();
     listed.sort();
-    Progress { session, listed }
+    let proposal = input.state_dir.as_deref().and_then(proposal::read);
+    Progress {
+        session,
+        listed,
+        proposal,
+    }
 }
 
 fn claude(

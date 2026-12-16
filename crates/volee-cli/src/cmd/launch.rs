@@ -127,6 +127,21 @@ fn running() -> Result<volee_proto::ui::Snapshot> {
 pub(crate) fn propose(command: &[String]) -> ExitCode {
     crate::report((|| {
         let paths = paths()?;
+        if command
+            .first()
+            .is_some_and(|word| matches!(word.as_str(), "--project" | "--ignore"))
+        {
+            let proposal = proposal_of(command)?;
+            volee_setup::proposal::write(&paths.state_dir, &proposal)
+                .map_err(anyhow::Error::msg)?;
+            println!(
+                "Proposed {} project(s) and {} to ignore. Nothing is written: the setup screens \
+                 show them and the person validates with one Enter. Stop here and say so.",
+                proposal.projects.len(),
+                proposal.ignore.len()
+            );
+            return Ok(());
+        }
         let env = volee_mux::process_env();
         let setup = Setup {
             socket: paths.socket,
@@ -136,6 +151,52 @@ pub(crate) fn propose(command: &[String]) -> ExitCode {
         let here = std::env::current_dir().context("cannot read the current directory")?;
         say(&launch::propose(&setup, &adapters(&setup), &here, command))
     })())
+}
+
+/// `--project <path>` (repeated), `--ignore <path> --because <why>` (repeated):
+/// the whole list, once. Only existing absolute directories.
+fn proposal_of(words: &[String]) -> Result<volee_setup::proposal::Proposal> {
+    use volee_setup::proposal::{Proposal, Proposed};
+    let mut proposal = Proposal::default();
+    let mut words = words.iter();
+    let mut last_ignored = false;
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "--project" | "--ignore" => {
+                let path = PathBuf::from(words.next().context("a path must follow")?);
+                if !path.is_absolute() || !path.is_dir() {
+                    bail!("{} is not an existing absolute directory", path.display());
+                }
+                let entry = Proposed {
+                    path,
+                    note: String::new(),
+                };
+                if word == "--project" {
+                    proposal.projects.push(entry);
+                    last_ignored = false;
+                } else {
+                    proposal.ignore.push(entry);
+                    last_ignored = true;
+                }
+            }
+            "--because" => {
+                let why = words.next().context("a reason must follow")?.clone();
+                let entry = if last_ignored {
+                    proposal.ignore.last_mut()
+                } else {
+                    proposal.projects.last_mut()
+                };
+                entry
+                    .context("--because follows a --project or an --ignore")?
+                    .note = why;
+            }
+            other => bail!("unexpected `{other}`: use --project, --ignore and --because"),
+        }
+    }
+    if proposal.projects.is_empty() && proposal.ignore.is_empty() {
+        bail!("nothing proposed");
+    }
+    Ok(proposal)
 }
 
 fn adapters(setup: &Setup) -> Vec<Box<dyn volee_mux::Multiplexer>> {
@@ -231,5 +292,33 @@ mod tests {
             format!("{:?}", crate::report(result)),
             format!("{:?}", ExitCode::SUCCESS)
         );
+    }
+
+    #[test]
+    fn a_proposal_is_the_whole_list_in_one_command() {
+        let dir = tempfile::tempdir().unwrap();
+        let (api, trial) = (dir.path().join("api"), dir.path().join("trial"));
+        std::fs::create_dir_all(&api).unwrap();
+        std::fs::create_dir_all(&trial).unwrap();
+        let words =
+            |parts: &[&str]| -> Vec<String> { parts.iter().map(ToString::to_string).collect() };
+        let proposal = proposal_of(&words(&[
+            "--project",
+            api.to_str().unwrap(),
+            "--because",
+            "an API",
+            "--ignore",
+            trial.to_str().unwrap(),
+            "--because",
+            "a trial",
+        ]))
+        .unwrap();
+        assert_eq!(proposal.projects.len(), 1);
+        assert_eq!(proposal.projects[0].note, "an API");
+        assert_eq!(proposal.ignore[0].path, trial);
+        assert_eq!(proposal.ignore[0].note, "a trial");
+        assert!(proposal_of(&words(&["--project", "relative"])).is_err());
+        assert!(proposal_of(&words(&["--because", "x"])).is_err());
+        assert!(proposal_of(&words(&["--wat"])).is_err());
     }
 }

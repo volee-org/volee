@@ -32,6 +32,8 @@ pub(crate) struct Fake {
     pub(crate) unreadable: Mutex<Option<String>>,
     /// The next looks at the AI's session, the last one repeated.
     pub(crate) progress: Mutex<Vec<(Option<&'static str>, Vec<&'static str>)>>,
+    /// What the AI proposed, once it did.
+    pub(crate) proposal: Mutex<Option<volee_setup::proposal::Proposal>>,
 }
 
 impl Fake {
@@ -184,6 +186,7 @@ impl SetupHost for Fake {
             script.first().cloned().unwrap_or((None, Vec::new()))
         };
         Progress {
+            proposal: self.proposal.lock().unwrap().clone(),
             session,
             listed: listed
                 .into_iter()
@@ -236,6 +239,10 @@ impl SetupHost for Fake {
     fn add_repository(&self, path: &Path) -> Result<String, String> {
         self.did(format!("add {}", path.display()));
         Ok(format!("Added {}", path.display()))
+    }
+    fn ignore_project(&self, path: &Path, reason: &str) -> Result<String, String> {
+        self.did(format!("ignore {} ({reason})", path.display()));
+        Ok(format!("Ignored {}", path.display()))
     }
     fn forget_repository(&self, name: &str) -> Result<String, String> {
         self.did(format!("forget {name}"));
@@ -299,6 +306,9 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
                         Task::Agents => host.agents_setup().map(drop),
                         Task::Theme(chosen) => host.write_theme(chosen),
                         Task::Project { path, .. } => host.add_repository(path).map(drop),
+                        Task::Ignore { path, reason, .. } => {
+                            host.ignore_project(path, reason).map(drop)
+                        }
                     };
                     (task, done)
                 })
@@ -568,7 +578,7 @@ fn by_hand_the_projects_with_a_mark_of_a_usable_ai_are_ticked() {
         ],
     );
     let before = done(&host).len();
-    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
+    let effect = press(&mut app, &[KeyCode::Enter]);
     answer(&mut app, &host, effect);
     let added: Vec<String> = done(&host)[before..].to_vec();
     assert_eq!(
@@ -882,4 +892,62 @@ fn a_mission_adds_a_repository_by_its_path_and_ticks_it() {
     let path = PathBuf::from(format!("{HOME}/code/shop"));
     assert_eq!(request.repos, [Repo::at(&path)]);
     assert_eq!(request.remember, [path]);
+}
+
+#[test]
+fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
+    use volee_setup::proposal::{Proposal, Proposed};
+    let dir = tempfile::tempdir().unwrap();
+    let (api, web, trial) = (
+        dir.path().join("api"),
+        dir.path().join("web"),
+        dir.path().join("trial"),
+    );
+    for path in [&api, &web, &trial] {
+        std::fs::create_dir_all(path).unwrap();
+    }
+    let proposed = |path: &PathBuf, note: &str| Proposed {
+        path: path.clone(),
+        note: note.to_owned(),
+    };
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    *host.proposal.lock().unwrap() = Some(Proposal {
+        projects: vec![proposed(&api, "an API"), proposed(&web, "a front")],
+        ignore: vec![proposed(&trial, "a trial")],
+    });
+    *host.progress.lock().unwrap() = vec![(Some("working"), vec![]), (None, vec![])];
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(app.setup_said(Reply::Claude(host.open_claude())).is_some());
+    app.setup_said(Reply::Followed(Box::new(host.follow())));
+    // Nothing was written by the proposal alone.
+    assert_eq!(
+        done(&host),
+        ["config review=false", "agents setup", "claude"]
+    );
+    let Some(next) = app.setup_said(Reply::Followed(Box::new(host.follow()))) else {
+        panic!("the end asks for a new look");
+    };
+    assert_eq!(step(&app), Some(Step::Projects));
+    answer(&mut app, &host, Some(next));
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("an API") && shown.contains("a trial"),
+        "{shown}"
+    );
+    assert!(shown.contains("[✗] trial"), "{shown}");
+    // Leaving a line unticked and one more ignored, then ONE Enter.
+    press(&mut app, &[KeyCode::Char(' ')]);
+    press(&mut app, &[KeyCode::Down, KeyCode::Char('Z')]);
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    assert_eq!(
+        done(&host)[3..],
+        [
+            format!("ignore {} (a front)", web.display()),
+            format!("ignore {} (a trial)", trial.display()),
+        ]
+    );
+    assert_eq!(step(&app), Some(Step::Done));
 }

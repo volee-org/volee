@@ -1,6 +1,5 @@
 ---
 source: crates/volee-tui/src/setup/tests.rs
-assertion_line: 527
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
@@ -12,7 +11,7 @@ expression: "screen(&mut app, 100, 30)"
   ┃    [x] web           ~/code/web                        holds .claude                         ┃
   ┃    [ ] cli           ~/code/cli                        holds .codex                          ┃
   ┃                                                                                              ┃
-  ┃  Only the name and the path are written, in repos.json beside config.lua.                    ┃
+  ┃  ↵ lists the ticked, and ignores the [✗]: their sessions are hidden.                         ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
@@ -30,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
-  ┃  space take/leave   ↵ list ticked   ← back   esc skip                                        ┃
+  ┃  space take/leave   Z ignore   ↵ validate   ← back   esc skip                                ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   your projects                                                   ↵ list ticked   esc skip
+  SETUP   your projects                                                      ↵ validate   esc skip

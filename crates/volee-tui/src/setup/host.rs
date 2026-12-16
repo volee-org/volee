@@ -67,6 +67,9 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// already; returns what to tell the person.
     fn add_repository(&self, path: &Path) -> Result<String, String>;
 
+    /// Tells the daemon to ignore the project at `path`, with why.
+    fn ignore_project(&self, path: &Path, reason: &str) -> Result<String, String>;
+
     /// Forgets a repository of `repos.json`; returns what to tell the person.
     fn forget_repository(&self, name: &str) -> Result<String, String>;
 
