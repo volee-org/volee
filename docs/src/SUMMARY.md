@@ -49,6 +49,7 @@
   - [0019. A mission is closed by the person](adr/0019-closing-a-mission.md)
   - [0020. The person ends an agent from the interface](adr/0020-ending-an-agent.md)
   - [0021. The guided start writes nothing the person did not agree to](adr/0021-guided-start.md)
+  - [0023. The detection of AIs is neutral and may read the names of an AI's history folders](adr/0023-neutral-detection-of-ais.md)
   - [Template](adr/template.md)
 
 # Project

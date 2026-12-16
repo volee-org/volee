@@ -1,6 +1,6 @@
 # 0021. The guided start writes nothing the person did not agree to
 
-- Status: Accepted
+- Status: Accepted, partly replaced by [0023](0023-neutral-detection-of-ais.md) and the guided start of 0.19 (below)
 - Date: 2026-12-15
 
 ## Context
@@ -10,7 +10,26 @@ hooks in them, and both mean writing files. Someone who has just installed it
 does not yet know what a lead or a mission is. A setup that asks twenty
 questions, or writes by itself, loses them or their trust.
 
-## Decision
+## Update (0.19)
+
+Replaced: the proposal with a line per repository and the hooks written in
+each repository's `.claude/settings.local.json`; `+ add a path`; a
+`config.lua` that lists repositories. Kept: nothing is written without the
+person's `↵` then `y`, and volee never rewrites an existing `config.lua`.
+
+The guided start is now, like the first screens of a terminal that migrates
+your setup: the colors, two or three simple choices (connect the AIs found
+at the level of the account with `volee agents setup`, the automatic AI
+review), then an AI of the person's choice that finds the projects. volee
+opens a session of that AI (only Claude Code in 0.19, the others are named),
+gives it what the detection found, and follows it; the session proposes each
+project with `volee propose` and the person runs it. `config.lua` holds only
+the person's choices (never a list of projects); projects are in `repos.json`.
+A person with no AI ticks the projects volee saw (`m`). No key leaves a
+project out of the hooks: there is none per project any more, and unticking a
+project in the list is enough.
+
+## Decision (0.18, where not replaced above)
 
 - The first run without a `config.lua` opens the setup once: it looks, shows
   what it found, proposes, and writes only what the person agreed to.

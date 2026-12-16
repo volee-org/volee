@@ -19,51 +19,53 @@ volee
 ```
 
 With no `config.lua`, volee opens its **setup** once. It first looks at the
-machine, read only and instantly, then goes through three numbered steps and a
-last screen. The status line at the bottom says where you are.
+machine, read only and instantly, then asks for two or three simple choices,
+then offers an AI to find your projects. The status line at the bottom says
+where you are.
 
-1. **Found** (`1 of 3`). What it saw: the version of Claude Code, its
-   permission mode, the hooks already there, the multiplexer you are in, the
-   sessions running, the repositories they work in (and their neighbours),
-   `git`, `gh`, `delta` and your editors. Nothing is changed. `+` adds a
-   repository by its path, `c` looks again, `s` sets up with Claude's help (see
-   below), `D` opens the demo, `↵` goes on.
-2. **Colors** (`2 of 3`). The list of themes, previewed on the whole screen.
+1. **Found** (`1 of 4`). What it saw: the coding AIs on the machine (Claude
+   Code, and the others it only names: Codex, Gemini CLI, Cursor, OpenCode,
+   Aider), the multiplexer you are in, `git`, `gh`, `delta`, and how many
+   projects hold the marks of an AI (`CLAUDE.md`, `.claude/`, `.codex/`,
+   `GEMINI.md`...). Nothing is changed. `c` looks again, `D` opens the demo, `↵`
+   goes on.
+2. **Colors** (`2 of 4`). The list of themes, previewed on the whole screen.
    `↵` keeps one, `b` paints the theme's background, `←` goes back.
-3. **Proposal** (`3 of 3`). What it would write, one line each: a `config.lua`
-   when there is none, with one line per repository under it, the colors you
-   chose, the automatic AI review of finished work (it uses your Claude
-   quota), and volee's hooks in each repository. Repositories are ticked only
-   where a session runs, where you started volee, or where you typed the path;
-   `space` ticks or unticks a line, `o` reads a change in full (the file opens
-   as a viewer: any key closes it). `↵` then `y` writes; `esc` writes nothing.
-4. **Done**. What was written, which sessions started before their hooks and
-   must be restarted, and how to undo it (`volee doctor --remove --project
-   <repository>`).
+3. **Choices** (`3 of 4`). Two lines, ticked or not with `space`: connect volee
+   to the AIs it works with (today Claude Code: volee's hooks go in its own
+   settings, once, for every session of your account), and the automatic AI
+   review of finished work (off: it uses your Claude quota). A `config.lua`
+   holding only these choices is written when there is none. `o` reads the
+   files in full; `↵` then `y` writes, `esc` writes nothing.
+4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
+   in this version. `↵` opens a session of it in a new tab of your multiplexer
+   with a prompt that gives it what volee found. It looks at your disk with
+   you, asks when it hesitates, and **proposes** each project as a command typed
+   in a pane of its own, which you run with Enter. volee follows the session
+   and shows the result when it ends. `m` skips the AI: you tick the projects
+   volee saw yourself.
 
-`esc` closes it at any step, `S` opens it again later: once a `config.lua`
-exists, `S` lists your repositories, where `+` adds one, `space` turns its
-hooks on or off and `x` forgets one.
+`esc` closes the setup at any step, `S` opens it again later: once a
+`config.lua` exists, `S` lists your projects (`space` lists one that was only
+seen, `x` forgets one, `g` connects the AIs, `s` goes to the AI step).
+Projects go in `repos.json` beside `config.lua`, never in `config.lua`.
 
-**Claude Code reads hooks when a session starts.** Restart the sessions that
-were already open, or volee only lists them.
+To undo: `volee agents remove`, and `volee repos rm <name>` for a project.
 
-## With Claude's help
+## With Claude's help, from the command line
 
 ```sh
 volee setup
 ```
 
-It prints what it found and asks: with AI, a Claude Code session opens, reads
-what volee detected, asks you a few questions and types each change as a
-command in a pane of its own, **which you run with Enter**. It runs in manual
-permission mode, has no editing tools and uses your Claude account (Sonnet,
-or `--model`). Answer `n` for the same setup without AI, or run
-`volee setup --detect` to only see what volee finds.
+The same AI session without the screens: it prints what it found and asks
+before it opens. The session runs in manual permission mode, has no editing
+tools and uses your Claude account (Sonnet, or `--model`). Answer `n` for the
+screens, or run `volee setup --detect` to only see what volee finds.
 
 ## See it work
 
-Start `claude` in one of the repositories you ticked, in a permission mode
+Start `claude` in one of your projects, in a permission mode
 that asks. **In Claude Code's `auto` mode, which is the default for many
 people, Claude Code decides permissions itself and none ever reaches volee.**
 To see a request in volee, start the session with
