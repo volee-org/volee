@@ -7,7 +7,9 @@
 //! the screen when the multiplexer says it changed, and passes keys on while
 //! the agent is the program in front of the pane's terminal.
 
+mod encode;
 mod presence;
+mod pty;
 mod rex;
 mod screen;
 mod tmux;
@@ -17,6 +19,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use volee_mux::{Endpoint, Pane};
 
+pub use pty::{Program, Size};
 pub use screen::{Cell, Color, Frame, Style};
 
 /// The pane to view.
@@ -126,6 +129,14 @@ impl Handle {
     }
 }
 
+impl Handle {
+    /// Tells a terminal of volee's own (see [`run_program`]) that its view is
+    /// now `size`. A view of a pane ignores it: a pane is never resized.
+    pub fn resize(&self, size: Size) {
+        let _ = self.0.send(worker::Message::Resize(size));
+    }
+}
+
 impl Drop for Handle {
     fn drop(&mut self) {
         let _ = self.0.send(worker::Message::Stop);
@@ -160,4 +171,12 @@ pub fn run(inbox: Inbox, target: &Target, emit: &mut dyn FnMut(Update)) {
         }
         Err(fault) => emit(fault.into()),
     }
+}
+
+/// Runs `program` on a terminal of volee's own, `size` big, and views it until
+/// the handle is dropped or the program ends (ADR 0036). Blocks: give it a
+/// thread. Dropping the handle closes the terminal, and the program gets a
+/// hangup.
+pub fn run_program(inbox: Inbox, program: &Program, size: Size, emit: &mut dyn FnMut(Update)) {
+    pty::serve(program, size, &inbox.receiver, emit);
 }
