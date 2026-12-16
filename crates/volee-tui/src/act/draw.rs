@@ -310,8 +310,8 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
         (Some(_), _, _) => "↵ send   ^u clear   esc back to the choices",
         (None, true, true) => "space tick   ↵ send   t answer in its terminal   esc later",
         (None, true, false) => "space tick   ↵ send   esc later",
-        (None, false, true) => "↵ choose   1-9 move   t answer in its terminal   esc later",
-        (None, false, false) => "↵ choose   1-9 move   esc later",
+        (None, false, true) => "↵ send   1-9 go to a line   t answer in its terminal   esc later",
+        (None, false, false) => "↵ send   1-9 go to a line   esc later",
     };
     let footer = [(keys.to_owned(), fg(theme::LAVENDER))];
     let title = if card.expires_at > 0 {
