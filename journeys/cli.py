@@ -8,6 +8,7 @@ No model is asked anything and no sandbox is used: the repository is a throwaway
 import json
 import os
 import re
+import subprocess
 
 import journey as J
 
@@ -138,6 +139,23 @@ def run(j):
     j.check("and the file volee had made is gone", not os.path.exists(hooks))
     expect("writes nothing outside a repository", ["doctor", "--project", j.home], code=1,
            has=["not in a git repository"])
+
+    # The harness itself: a session never reads the person's own settings.
+    try:
+        J.check_sources("user,project")
+        refused = False
+    except ValueError as error:
+        refused = "never read" in str(error)
+    j.check("Journey.agent refuses the `user` setting source", refused)
+    J.check_sources("project,local")
+    shim = os.path.join(j.workdir, "bin", "claude")
+    for name, args in (("--setting-sources user,local", ["--setting-sources", "user,local"]),
+                       ("--setting-sources=user", ["--setting-sources=user"])):
+        done = subprocess.run([shim] + args, capture_output=True, text=True)
+        j.check("the claude shim refuses " + name,
+                done.returncode == 97 and "never read" in done.stderr, done.stderr.strip()[:120])
+    done = subprocess.run([shim, "--version"], capture_output=True, text=True)
+    j.check("and passes a harmless call", done.returncode == 0 and done.stdout.strip(), done.stdout[:40])
 
     expect("stops", ["daemon", "stop"], has=["Stopped"])
     expect("says it is not running", ["daemon", "status"], has=["not running"])
