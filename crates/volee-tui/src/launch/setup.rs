@@ -140,7 +140,11 @@ const READABLE: [&str; 9] = [
 
 /// What the session can never read, asked or not: keys, credentials, the
 /// configuration of the machine, Claude Code's own folder, environment files.
-const CLOSED: [&str; 9] = [
+///
+/// A pattern with no `~` is read from the directory the session works in, so
+/// `**/.env*` alone does not close an environment file of another folder of
+/// the home: the `~/**` forms do (proved by the `setup-read-refusal` journey).
+const CLOSED: [&str; 14] = [
     "Read(~/.claude/**)",
     "Read(~/.ssh/**)",
     "Read(~/.aws/**)",
@@ -150,6 +154,11 @@ const CLOSED: [&str; 9] = [
     "Read(~/Library/**)",
     "Read(**/.env*)",
     "Read(**/*.pem)",
+    "Read(~/**/.env*)",
+    "Read(~/**/*.pem)",
+    "Read(~/**/id_rsa*)",
+    "Read(~/**/id_ed25519*)",
+    "Read(~/**/*.key)",
 ];
 
 impl SetupSession {
@@ -437,6 +446,9 @@ mod tests {
             "Read(~/Library/**)",
             "Read(~/.claude/**)",
             "Read(**/.env*)",
+            "Read(~/**/.env*)",
+            "Read(~/**/*.pem)",
+            "Read(~/**/id_ed25519*)",
         ] {
             assert!(
                 argv.contains(&format!("--disallowedTools={rule}")),
