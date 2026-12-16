@@ -15,6 +15,7 @@ use volee_tui::launch::Repo;
 use volee_tui::launch::SETUP_NAME;
 use volee_tui::theme::settings;
 
+use super::agent_hooks;
 use super::launch;
 use super::repos::{add_at, home, main_checkout, remove_at};
 
@@ -35,23 +36,8 @@ impl Host {
 
     /// The home and the hook entries volee writes in an AI's own settings.
     fn wiring(&self) -> Result<(agents::Env, agents::Wiring), String> {
-        let program = std::env::current_exe().map_err(|e| format!("cannot find volee: {e}"))?;
-        let home = home();
-        let config =
-            volee_config::Config::load(&self.paths.config_file(), &home).unwrap_or_default();
-        let rules = volee_rules::Rules::load(None, Some(&self.paths.config_dir));
-        let env = agents::Env {
-            home,
-            vars: volee_mux::process_env(),
-        };
-        let wiring = agents::Wiring {
-            program,
-            state_dir: Some(self.paths.state_dir.clone()),
-            legacy_port: Some(config.hooks.port),
-            permission_timeout: config.hooks.permission_timeout,
-            question_timeout: rules.settings().held_question_timeout().as_secs(),
-        };
-        Ok((env, wiring))
+        let wiring = agent_hooks::wiring(&self.paths, None).map_err(|e| said(&e))?;
+        Ok((agent_hooks::env(), wiring))
     }
 
     fn input(&self) -> Input {
@@ -124,6 +110,7 @@ impl SetupHost for Host {
     fn agents_setup(&self) -> Result<String, String> {
         let (env, wiring) = self.wiring()?;
         let done = agents::setup(&env, &agents::Scope::Account, &wiring, None, false);
+        agent_hooks::note_created(&self.paths, &done, false).map_err(|e| said(&e))?;
         let mut said = Vec::new();
         for outcome in done {
             match outcome.change {

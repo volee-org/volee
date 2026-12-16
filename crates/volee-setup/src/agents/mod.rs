@@ -15,6 +15,8 @@
 
 mod claude;
 
+pub use claude::EVENTS as CLAUDE_EVENTS;
+
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -193,6 +195,31 @@ pub fn status(env: &Env, scope: &Scope, wiring: &Wiring, only: Option<Agent>) ->
             other => unwired(env, other),
         })
         .collect()
+}
+
+/// Claude Code's settings file as `setup` would leave it, for a person to read
+/// before agreeing.
+///
+/// # Errors
+///
+/// When the file cannot be read or is not a JSON object.
+pub fn preview(env: &Env, scope: &Scope, wiring: &Wiring) -> Result<String, String> {
+    claude::preview(env, scope, wiring)
+}
+
+/// The settings file of Claude Code for `scope`.
+#[must_use]
+pub fn claude_file(env: &Env, scope: &Scope) -> PathBuf {
+    claude::file(env, scope)
+}
+
+/// A settings document that holds only volee's hooks, for `claude --settings`:
+/// the sessions volee launches get the same entries, so that Claude Code,
+/// which runs one handler once however many files name it, hears each event
+/// once even when the account's file has them too.
+#[must_use]
+pub fn claude_launch_settings(wiring: &Wiring) -> serde_json::Value {
+    claude::launch_settings(wiring)
 }
 
 /// Adds volee's entries to the settings of every agent found (or of `only`,

@@ -13,7 +13,7 @@ use super::{Agent, Change, Env, Hooks, Outcome, Report, Scope, Wiring, found, re
 use crate::hooks::{is_volee_entry, legacy_port};
 
 /// The hook events volee asks Claude Code to relay.
-pub(super) const EVENTS: &[&str] = &[
+pub const EVENTS: &[&str] = &[
     "SessionStart",
     "SessionEnd",
     "UserPromptSubmit",
@@ -342,6 +342,21 @@ fn without(settings: &mut Value, wiring: &Wiring) -> Result<(usize, usize), Stri
         settings.as_object_mut().map(|root| root.remove("hooks"));
     }
     Ok((removed, other))
+}
+
+pub(super) fn launch_settings(wiring: &Wiring) -> Value {
+    let mut settings = json!({});
+    // Merging into an empty document cannot fail.
+    let _ = merged(&mut settings, wiring);
+    settings
+}
+
+/// The file as `setup` would leave it, for a person to read first.
+pub(super) fn preview(env: &Env, scope: &Scope, wiring: &Wiring) -> Result<String, String> {
+    let file = file(env, scope);
+    let mut settings = read(&file).map_err(|problem| format!("{} {problem}", file.display()))?;
+    merged(&mut settings, wiring)?;
+    serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())
 }
 
 pub(super) fn setup(env: &Env, scope: &Scope, wiring: &Wiring, dry_run: bool) -> Outcome {

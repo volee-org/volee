@@ -1,86 +1,33 @@
-//! `volee doctor`: writes the hook settings that make Claude Code post its
-//! events to the daemon, and checks that the daemon answers.
+//! `volee doctor`: sets up the hooks that make Claude Code relay its events to
+//! the daemon, and checks that the daemon answers. It is `volee agents setup`
+//! for Claude Code, with the checks of a first run (ADR 0022).
 //!
-//! The entries go to one settings file and nowhere else: the project's
-//! `.claude/settings.local.json` by default (Claude Code keeps that file out
-//! of version control), or `~/.claude/settings.json` only with `--user`.
-//! Everything else in the file is left as it is, and so is any hook that is
-//! not volee's; running the command again replaces volee's entries, so it is
-//! safe to repeat, and `--remove` takes them out.
+//! The entries go to one settings file and nowhere else: the main checkout's
+//! `.claude/settings.local.json` of a project (`--project`), or
+//! `~/.claude/settings.json` with `--user`. Everything else in the file is
+//! left as it is, and so is any hook that is not volee's; running the command
+//! again changes nothing, and `--remove` takes volee's entries out.
 //!
 //! A project's file is written only inside a git repository, and without
 //! `--project` only from the repository's own root: anywhere else the person
 //! says which project. The files volee creates are written down in its state
 //! directory, so that `--remove` can delete one that holds nothing else.
 
-use std::fmt::Write as _;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use serde_json::{Map, Value, json};
 use volee_config::hook_port::{Asker, HookPort};
 use volee_harness::Version;
 use volee_harness::claude::MINIMUM_VERSION;
 use volee_proto::paths::Paths;
-use volee_setup::hooks::is_volee_entry;
+use volee_setup::agents::{self, Agent, Scope};
 
+use super::agent_hooks;
 use crate::connect::paths;
-use crate::hook_token;
-
-/// The hook events volee asks Claude Code to post.
-const EVENTS: &[&str] = &[
-    "SessionStart",
-    "SessionEnd",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "PostToolUse",
-    "PostToolUseFailure",
-    "PermissionRequest",
-    "PermissionDenied",
-    "Notification",
-    "Stop",
-    "StopFailure",
-    "SubagentStart",
-    "SubagentStop",
-    "TaskCreated",
-    "TaskCompleted",
-    "PreCompact",
-];
-
-/// Seconds Claude Code waits for the daemon before it goes on without it.
-/// The daemon answers at once; a hung one must not stall a session.
-const HOOK_TIMEOUT: u64 = 5;
-
-/// How long Claude Code waits for the daemon to decide a request it holds.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Holds {
-    /// A permission request, in seconds: the hook's timeout.
-    pub(crate) permission_timeout: u64,
-    /// A question, in seconds: the daemon hands it back to the terminal
-    /// after this; the hook's timeout adds a margin.
-    pub(crate) question_delay: u64,
-}
-
-impl Default for Holds {
-    fn default() -> Self {
-        Self {
-            permission_timeout: volee_config::DEFAULT_PERMISSION_TIMEOUT,
-            question_delay: volee_rules::Settings::default()
-                .held_question_timeout()
-                .as_secs(),
-        }
-    }
-}
-
-/// Seconds added to a held question's delay in the hook's timeout, so that
-/// the daemon always hands the question back before Claude Code gives up,
-/// even after the person's typing extended the hold.
-const QUESTION_MARGIN: u64 = 15 + volee_proto::act::QUESTION_EXTENSION_SECS;
 
 /// What `volee doctor` was asked.
 #[derive(Debug)]
@@ -90,31 +37,51 @@ pub(crate) struct Options {
     pub(crate) project: Option<PathBuf>,
     /// Write `~/.claude/settings.json` instead.
     pub(crate) user: bool,
-    /// Remove volee's hooks instead of writing them.
+    /// Remove volee's hooks from that file instead of writing them.
     pub(crate) remove: bool,
 }
 
 pub(crate) fn run(options: &Options) -> Result<()> {
     let paths = paths()?;
-    let (hook_port, mut holds) = settings(&paths)?;
+    let hook_port = hook_port(&paths)?;
     let port = hook_port.port;
     let cwd = std::env::current_dir().context("cannot read the current directory")?;
     let target = settings_file(options, &cwd);
-    let created = paths.state_dir.join(CREATED_FILE);
+    let scope: Option<Scope> = target.as_ref().ok().map(|target| {
+        if options.user {
+            Scope::Account
+        } else {
+            // Claude Code reads the main checkout's file, whichever work tree
+            // the session is in.
+            let root = target
+                .parent()
+                .and_then(Path::parent)
+                .unwrap_or(target.as_path());
+            Scope::Project(agent_hooks::main_checkout(root).unwrap_or_else(|| root.to_owned()))
+        }
+    });
+    let env = agent_hooks::env();
     if options.remove {
-        return remove(&target?, &created);
+        let Some(scope) = scope else {
+            return Err(target.unwrap_err());
+        };
+        let wiring = agent_hooks::wiring(&paths, None)?;
+        for outcome in agents::remove(&env, &scope, &wiring, Some(Agent::Claude), false) {
+            println!("{}", agent_hooks::say(&outcome, false, false));
+            agent_hooks::tidy(&paths, &outcome)?;
+        }
+        return Ok(());
     }
     // The checks are worth reading even when there is nowhere to write.
     report_environment(&paths);
     println!("  port     {port}: {}", hook_port.why());
     // How long a question is held is a rule (`held_question_timeout`): the
     // project's own, then the personal one. A user-wide file has no project.
-    let project = match &target {
-        Ok(target) if !options.user => target.parent().and_then(Path::parent),
+    let project = match &scope {
+        Some(Scope::Project(root)) => Some(root.as_path()),
         _ => None,
     };
     let rules = volee_rules::Rules::load(project, Some(&paths.config_dir));
-    holds.question_delay = rules.settings().held_question_timeout().as_secs();
     report_rules(&rules);
     if let Some(legacy) = volee_config::legacy_file(&paths.config_dir) {
         println!(
@@ -122,18 +89,59 @@ pub(crate) fn run(options: &Options) -> Result<()> {
             volee_config::legacy_warning(&legacy, &super::name())
         );
     }
-    let target = match target {
-        Ok(target) => target,
-        Err(why) => {
-            report_daemon(port);
-            return Err(why);
-        }
+    let Some(scope) = scope.clone() else {
+        report_daemon(port);
+        return Err(target.unwrap_err());
     };
-    let token = hook_token::read_or_create(&paths.hook_token_file())
-        .with_context(|| format!("cannot create {}", paths.hook_token_file().display()))?;
-    write(&target, port, holds, &token, options.user, &created)?;
+    let wiring = agent_hooks::wiring(&paths, project)?;
+    let outcomes = agents::setup(&env, &scope, &wiring, Some(Agent::Claude), false);
+    agent_hooks::note_created(&paths, &outcomes, false)?;
+    for outcome in &outcomes {
+        println!("{}", agent_hooks::say(outcome, false, true));
+        if let agents::Change::Skipped(why) = &outcome.change {
+            bail!("{why}");
+        }
+    }
+    println!(
+        "  command  {} hook <Event>: finds the daemon of this home itself, exits 0 when there is none",
+        wiring.program.display()
+    );
+    println!(
+        "  held     PermissionRequest for up to {} s and AskUserQuestion for {} s, until you decide in volee; then the terminal asks",
+        wiring.permission_timeout,
+        wiring
+            .question_timeout
+            .saturating_sub(15 + volee_proto::act::QUESTION_EXTENSION_SECS)
+    );
+    if options.user {
+        println!(
+            "  scope    every Claude Code session of this user; a running one takes the hooks at \
+             its next turn. `{} doctor --user --remove` takes them out.",
+            super::name()
+        );
+    } else {
+        println!(
+            "  scope    sessions of this project, in any of its work trees; a running one takes \
+             the hooks at its next turn."
+        );
+    }
     report_daemon(port);
     Ok(())
+}
+
+/// The port the daemon of this home receives hooks on.
+fn hook_port(paths: &Paths) -> Result<HookPort> {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let hooks = volee_config::Config::load(&paths.config_file(), &home)
+        .map(|config| config.hooks)
+        .unwrap_or_default();
+    Ok(volee_config::hook_port::resolve(
+        &hooks,
+        &paths.state_dir,
+        Asker::Client,
+    )?)
 }
 
 /// Says what a first run needs and what is missing, one line each: `ok`,
@@ -222,38 +230,6 @@ fn report_rules(rules: &volee_rules::Rules) {
     }
 }
 
-/// The hook port and the holds, from the configuration (defaults when it
-/// cannot be read).
-fn settings(paths: &Paths) -> Result<(HookPort, Holds)> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    let hooks = volee_config::Config::load(&paths.config_file(), &home)
-        .map(|config| config.hooks)
-        .unwrap_or_default();
-    let port = volee_config::hook_port::resolve(&hooks, &paths.state_dir, Asker::Client)?;
-    let holds = Holds {
-        permission_timeout: hooks.permission_timeout,
-        ..Holds::default()
-    };
-    Ok((port, holds))
-}
-
-/// The hooks file volee gives, with `--settings`, to the sessions it
-/// launches: a new worktree has not got the repository's local settings. It
-/// lives in volee's own state directory and touches no file of the person.
-pub(crate) fn launch_settings(paths: &Paths) -> Result<PathBuf> {
-    let (port, mut holds) = settings(paths)?;
-    let port = port.port;
-    let rules = volee_rules::Rules::load(None, Some(&paths.config_dir));
-    holds.question_delay = rules.settings().held_question_timeout().as_secs();
-    let token = hook_token::read_or_create(&paths.hook_token_file())
-        .with_context(|| format!("cannot create {}", paths.hook_token_file().display()))?;
-    let target = paths.state_dir.join("launch-settings.json");
-    save(&target, &with_hooks(json!({}), port, holds, &token)?)?;
-    Ok(target)
-}
-
 /// The settings file the person means. A project's file holds the token: it
 /// is never written outside a git repository, and a project that is not the
 /// directory the person stands at the root of is named, not guessed. Removing
@@ -310,301 +286,6 @@ fn repository_root(directory: &Path) -> Option<PathBuf> {
     fs::canonicalize(root.trim_end_matches('\n')).ok()
 }
 
-/// The list, in the state directory, of the settings files volee created:
-/// path, and whether it created the `.claude` directory too.
-const CREATED_FILE: &str = "doctor-created.json";
-
-fn read_created(list: &Path) -> Map<String, Value> {
-    fs::read_to_string(list)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
-}
-
-fn write_created(list: &Path, created: Map<String, Value>) -> Result<()> {
-    save(list, &Value::Object(created))
-}
-
-fn install(target: &Path, port: u16, holds: Holds, token: &str, list: &Path) -> Result<()> {
-    let existed = target.exists();
-    let made_directory = target.parent().is_some_and(|parent| !parent.exists());
-    let existing = read_settings(target)?;
-    let ours = without_hooks(existing.clone())?.1 > 0;
-    let merged = with_hooks(existing, port, holds, token)?;
-    save(target, &merged)?;
-    let key = target.display().to_string();
-    let mut created = read_created(list);
-    if !existed {
-        created.insert(key, Value::Bool(made_directory));
-        write_created(list, created)?;
-    } else if !ours && created.remove(&key).is_some() {
-        // A file without volee's hooks is not the one volee created there.
-        write_created(list, created)?;
-    }
-    Ok(())
-}
-
-fn write(
-    target: &Path,
-    port: u16,
-    holds: Holds,
-    token: &str,
-    user: bool,
-    list: &Path,
-) -> Result<()> {
-    install(target, port, holds, token, list)?;
-    println!("Wrote volee's hooks to {}", target.display());
-    println!("  events   {}", EVENTS.join(", "));
-    println!("  url      http://127.0.0.1:{port}/hooks/<event>");
-    println!("  note     SessionStart takes no http hook: it runs a silent curl to the same url");
-    println!("  auth     Authorization: Bearer <token> (written in that file in clear)");
-    println!("  timeout  {HOOK_TIMEOUT} s; a daemon that is down never blocks a session");
-    println!(
-        "  held     PermissionRequest for up to {} s and AskUserQuestion for {} s, until you decide in volee; then the terminal asks",
-        holds.permission_timeout, holds.question_delay
-    );
-    if user {
-        println!(
-            "  scope    every Claude Code session of this user. `{} doctor --user --remove` \
-             takes them out.",
-            super::name()
-        );
-    } else {
-        println!(
-            "  scope    sessions started in this project. The file holds the token: Claude Code \
-             keeps `settings.local.json` out of git, check that yours does."
-        );
-    }
-    Ok(())
-}
-
-fn remove(target: &Path, list: &Path) -> Result<()> {
-    for line in uninstall(target, list)? {
-        println!("{line}");
-    }
-    Ok(())
-}
-
-/// Takes volee's hooks out of `target`; returns what to tell the person.
-fn uninstall(target: &Path, list: &Path) -> Result<Vec<String>> {
-    if !target.exists() {
-        return Ok(vec![format!(
-            "{} does not exist: nothing to remove.",
-            target.display()
-        )]);
-    }
-    let existing = read_settings(target)?;
-    let (cleaned, removed) = without_hooks(existing)?;
-    if removed == 0 {
-        return Ok(vec![format!(
-            "No volee hook in {}: nothing to remove.",
-            target.display()
-        )]);
-    }
-    let mut said = Vec::new();
-    let empty = cleaned.as_object().is_some_and(Map::is_empty);
-    let mut created = read_created(list);
-    let made = created.remove(&target.display().to_string());
-    if let (true, Some(made_directory)) = (empty, &made) {
-        fs::remove_file(target).with_context(|| format!("cannot remove {}", target.display()))?;
-        said.push(format!(
-            "Removed {removed} volee hook entries, and {}: volee had created it and nothing \
-             else was in it.",
-            target.display()
-        ));
-        if made_directory.as_bool() == Some(true)
-            && let Some(parent) = target.parent()
-            && fs::remove_dir(parent).is_ok()
-        {
-            said.push(format!(
-                "Removed {} too, which was empty.",
-                parent.display()
-            ));
-        }
-    } else {
-        save(target, &cleaned)?;
-        said.push(format!(
-            "Removed {removed} volee hook entries from {}",
-            target.display()
-        ));
-        if empty {
-            said.push(
-                "It now holds an empty object. volee cannot tell who created it, so it stays."
-                    .to_owned(),
-            );
-        }
-    }
-    if made.is_some() {
-        write_created(list, created)?;
-    }
-    Ok(said)
-}
-
-/// The settings in `target`, or an empty object when there are none yet. A
-/// file that is not a JSON object is refused: it is never overwritten.
-fn read_settings(target: &Path) -> Result<Value> {
-    let text = match fs::read_to_string(target) {
-        Ok(text) if text.trim().is_empty() => return Ok(json!({})),
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(json!({})),
-        Err(error) => {
-            return Err(error).with_context(|| format!("cannot read {}", target.display()));
-        }
-    };
-    let value: Value = serde_json::from_str(&text).with_context(|| {
-        format!(
-            "{} is not valid JSON; fix it by hand, volee does not overwrite it",
-            target.display()
-        )
-    })?;
-    if !value.is_object() {
-        bail!("{} does not hold a JSON object", target.display());
-    }
-    Ok(value)
-}
-
-fn save(target: &Path, settings: &Value) -> Result<()> {
-    if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent)
-            .with_context(|| format!("cannot create {}", parent.display()))?;
-    }
-    let mut text = serde_json::to_string_pretty(settings)?;
-    text.push('\n');
-    // Written beside the target and renamed over it: a crash never leaves
-    // half a settings file. The file holds the token: owner only.
-    let temporary = target.with_extension("json.volee-tmp");
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&temporary)
-        .with_context(|| format!("cannot write {}", temporary.display()))?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    fs::set_permissions(&temporary, fs::Permissions::from_mode(0o600))?;
-    fs::rename(&temporary, target)
-        .with_context(|| format!("cannot replace {}", target.display()))?;
-    Ok(())
-}
-
-/// The hook for `event`. Claude Code accepts `http` hooks on every event but
-/// `SessionStart` (which takes `command` and `mcp_tool` only): there a `curl`
-/// command posts the same request. It exits 0 whatever happens and prints
-/// nothing, since a `SessionStart` hook's output goes to the model.
-fn hook_for(event: &str, port: u16, holds: Holds, token: &str) -> Value {
-    let url = format!("http://127.0.0.1:{port}/hooks/{event}");
-    if event == "SessionStart" {
-        // Where this session's terminal is, for `see` (read by the shell the
-        // hook runs in; curl leaves out a header whose value is empty).
-        let pane =
-            volee_proto::ui::PANE_VARIABLES
-                .iter()
-                .fold(String::new(), |mut headers, variable| {
-                    // Writing to a `String` cannot fail.
-                    let _ = write!(
-                        headers,
-                        "--header \"{}: ${{{variable}:-}}\" ",
-                        volee_proto::ui::pane_header(variable)
-                    );
-                    headers
-                });
-        return json!({
-            "type": "command",
-            "command": format!(
-                "curl --silent --show-error --max-time {HOOK_TIMEOUT} --output /dev/null \
-                 --request POST --header 'Content-Type: application/json' \
-                 --header 'Authorization: Bearer {token}' {pane}--data-binary @- {url} \
-                 2>/dev/null || true"
-            ),
-            "timeout": HOOK_TIMEOUT + 2,
-        });
-    }
-    // A permission request is held for the person: Claude Code waits that
-    // long, and the daemon holds for the same time.
-    let timeout = if event == "PermissionRequest" {
-        holds.permission_timeout
-    } else {
-        HOOK_TIMEOUT
-    };
-    json!({
-        "type": "http",
-        "url": url,
-        "headers": { "Authorization": format!("Bearer {token}") },
-        "timeout": timeout,
-    })
-}
-
-/// The `PreToolUse` entry that holds `AskUserQuestion`, next to the plain
-/// one that stores every `PreToolUse`: the held request posts to `/decide/`,
-/// stores nothing, and answers after at most the configured delay.
-fn question_entry(port: u16, holds: Holds, token: &str) -> Value {
-    json!({
-        "matcher": "AskUserQuestion",
-        "hooks": [{
-            "type": "http",
-            "url": format!("http://127.0.0.1:{port}/decide/AskUserQuestion"),
-            "headers": { "Authorization": format!("Bearer {token}") },
-            "timeout": holds.question_delay + QUESTION_MARGIN,
-        }],
-    })
-}
-
-/// `settings` with volee's hooks for `port` and `token`, replacing any
-/// the volee entries it had and keeping everything else.
-fn with_hooks(settings: Value, port: u16, holds: Holds, token: &str) -> Result<Value> {
-    let (mut settings, _) = without_hooks(settings)?;
-    let root = settings
-        .as_object_mut()
-        .context("settings must be an object")?;
-    let hooks = root
-        .entry("hooks")
-        .or_insert_with(|| Value::Object(Map::new()))
-        .as_object_mut()
-        .context("`hooks` in the settings must be an object")?;
-    for event in EVENTS {
-        let entry = json!({ "hooks": [hook_for(event, port, holds, token)] });
-        let list = hooks
-            .entry((*event).to_owned())
-            .or_insert_with(|| Value::Array(Vec::new()))
-            .as_array_mut()
-            .with_context(|| format!("`hooks.{event}` in the settings must be a list"))?;
-        list.push(entry);
-        if *event == "PreToolUse" {
-            list.push(question_entry(port, holds, token));
-        }
-    }
-    Ok(settings)
-}
-
-/// `settings` without volee's hook entries, and how many were removed. Empty
-/// lists and an empty `hooks` object left behind are dropped too.
-fn without_hooks(mut settings: Value) -> Result<(Value, usize)> {
-    let mut removed = 0;
-    let root = settings
-        .as_object_mut()
-        .context("settings must be an object")?;
-    if let Some(hooks) = root.get_mut("hooks") {
-        let hooks = hooks
-            .as_object_mut()
-            .context("`hooks` in the settings must be an object")?;
-        for (event, entries) in hooks.iter_mut() {
-            let list = entries
-                .as_array_mut()
-                .with_context(|| format!("`hooks.{event}` in the settings must be a list"))?;
-            let before = list.len();
-            list.retain(|entry| !is_volee_entry(entry));
-            removed += before - list.len();
-        }
-        hooks.retain(|_, entries| entries.as_array().is_none_or(|list| !list.is_empty()));
-        if hooks.is_empty() {
-            root.remove("hooks");
-        }
-    }
-    Ok((settings, removed))
-}
-
 /// Says whether the daemon's hook server answers.
 fn report_daemon(port: u16) {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
@@ -645,215 +326,6 @@ pub(crate) fn health(addr: SocketAddr) -> std::result::Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const TOKEN: &str = "t0k3n";
-
-    fn urls(settings: &Value, event: &str) -> Vec<String> {
-        settings["hooks"][event]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|entry| entry["hooks"][0]["url"].as_str().map(str::to_owned))
-            .collect()
-    }
-
-    #[test]
-    fn every_event_posts_to_its_own_path_with_the_token_and_a_short_timeout() {
-        let settings = with_hooks(json!({}), 4000, Holds::default(), TOKEN).unwrap();
-        for event in EVENTS.iter().filter(|event| **event != "SessionStart") {
-            let mut expected = vec![format!("http://127.0.0.1:4000/hooks/{event}")];
-            if *event == "PreToolUse" {
-                expected.push("http://127.0.0.1:4000/decide/AskUserQuestion".to_owned());
-            }
-            assert_eq!(urls(&settings, event), expected);
-        }
-        let hook = &settings["hooks"]["PermissionRequest"][0]["hooks"][0];
-        assert_eq!(hook["type"], "http");
-        assert_eq!(hook["headers"]["Authorization"], "Bearer t0k3n");
-        assert_eq!(
-            hook["timeout"], 3600,
-            "a permission request is held: a long, explicit timeout"
-        );
-        let plain = &settings["hooks"]["PostToolUse"][0]["hooks"][0];
-        assert_eq!(plain["timeout"], HOOK_TIMEOUT);
-        assert!(
-            hook.get("onFailure").is_none(),
-            "never asks to block on failure"
-        );
-    }
-
-    #[test]
-    fn session_start_takes_no_http_hook_so_it_gets_a_silent_curl_that_never_fails() {
-        let settings = with_hooks(json!({}), 4000, Holds::default(), TOKEN).unwrap();
-        let hook = &settings["hooks"]["SessionStart"][0]["hooks"][0];
-        assert_eq!(hook["type"], "command");
-        let command = hook["command"].as_str().unwrap();
-        assert!(
-            command.contains("http://127.0.0.1:4000/hooks/SessionStart"),
-            "{command}"
-        );
-        assert!(command.contains("Authorization: Bearer t0k3n"), "{command}");
-        assert!(
-            command.contains("--data-binary @-"),
-            "the payload is on stdin: {command}"
-        );
-        assert!(command.ends_with("|| true"), "never a failure: {command}");
-        assert!(
-            command.contains("--output /dev/null"),
-            "no output reaches the model"
-        );
-        let (without, removed) = without_hooks(settings).unwrap();
-        assert_eq!(
-            removed,
-            EVENTS.len() + 1,
-            "the curl entry is recognized as volee's"
-        );
-        assert_eq!(without, json!({}));
-    }
-
-    #[test]
-    fn the_events_the_plan_requires_are_all_there() {
-        for required in [
-            "SessionStart",
-            "SessionEnd",
-            "UserPromptSubmit",
-            "PreToolUse",
-            "PostToolUse",
-            "PermissionRequest",
-            "Notification",
-            "Stop",
-            "SubagentStart",
-            "SubagentStop",
-            "TaskCreated",
-            "TaskCompleted",
-        ] {
-            assert!(EVENTS.contains(&required), "{required}");
-        }
-    }
-
-    #[test]
-    fn other_settings_and_other_hooks_are_kept() {
-        let existing = json!({
-            "model": "haiku",
-            "permissions": { "allow": ["Bash(ls)"] },
-            "hooks": {
-                "PreToolUse": [
-                    { "matcher": "Bash", "hooks": [{ "type": "command", "command": "check.sh" }] },
-                    { "hooks": [{ "type": "http", "url": "http://localhost:9000/other" }] }
-                ],
-                "Elsewhere": [{ "hooks": [{ "type": "command", "command": "x" }] }]
-            }
-        });
-        let settings = with_hooks(existing, 4000, Holds::default(), TOKEN).unwrap();
-        assert_eq!(settings["model"], "haiku");
-        assert_eq!(settings["permissions"]["allow"][0], "Bash(ls)");
-        assert_eq!(
-            settings["hooks"]["Elsewhere"][0]["hooks"][0]["command"],
-            "x"
-        );
-        let pre = settings["hooks"]["PreToolUse"].as_array().unwrap();
-        assert_eq!(pre.len(), 4, "the two earlier hooks and volee's two");
-        assert_eq!(pre[0]["hooks"][0]["command"], "check.sh");
-        assert_eq!(pre[1]["hooks"][0]["url"], "http://localhost:9000/other");
-    }
-
-    #[test]
-    fn running_again_replaces_volees_entries_instead_of_adding_more() {
-        let once = with_hooks(json!({}), 4000, Holds::default(), TOKEN).unwrap();
-        let twice = with_hooks(once.clone(), 4000, Holds::default(), TOKEN).unwrap();
-        assert_eq!(once, twice);
-        let moved = with_hooks(twice, 5000, Holds::default(), "other").unwrap();
-        assert_eq!(
-            urls(&moved, "Stop"),
-            ["http://127.0.0.1:5000/hooks/Stop"],
-            "a new port replaces the old entry"
-        );
-        assert_eq!(
-            moved["hooks"]["Stop"][0]["hooks"][0]["headers"]["Authorization"],
-            "Bearer other"
-        );
-    }
-
-    #[test]
-    fn removing_takes_out_volees_hooks_and_leaves_the_rest() {
-        let existing = json!({
-            "model": "haiku",
-            "hooks": { "PreToolUse": [
-                { "hooks": [{ "type": "command", "command": "check.sh" }] }
-            ] }
-        });
-        let with = with_hooks(existing.clone(), 4000, Holds::default(), TOKEN).unwrap();
-        let (without, removed) = without_hooks(with).unwrap();
-        assert_eq!(removed, EVENTS.len() + 1);
-        assert_eq!(without, existing);
-        let (nothing, removed) =
-            without_hooks(with_hooks(json!({}), 4000, Holds::default(), TOKEN).unwrap()).unwrap();
-        assert_eq!(removed, EVENTS.len() + 1);
-        assert_eq!(nothing, json!({}), "an empty hooks object is dropped too");
-    }
-
-    #[test]
-    fn a_settings_file_that_is_not_json_is_never_overwritten() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join(".claude/settings.local.json");
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(&file, "{ not json").unwrap();
-        let list = dir.path().join(CREATED_FILE);
-        let error = write(&file, 4000, Holds::default(), TOKEN, false, &list).unwrap_err();
-        assert!(error.to_string().contains("not valid JSON"), "{error:#}");
-        assert_eq!(fs::read_to_string(&file).unwrap(), "{ not json");
-        fs::write(&file, "[1]").unwrap();
-        assert!(write(&file, 4000, Holds::default(), TOKEN, false, &list).is_err());
-    }
-
-    #[test]
-    fn the_file_is_written_private_and_one_volee_created_goes_with_its_hooks() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join(".claude/settings.local.json");
-        let list = dir.path().join("state").join(CREATED_FILE);
-        write(&file, 4000, Holds::default(), TOKEN, false, &list).unwrap();
-        assert_eq!(
-            fs::metadata(&file).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
-        assert!(
-            !file.with_extension("json.volee-tmp").exists(),
-            "no temporary file is left"
-        );
-        let written: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
-        assert_eq!(urls(&written, "Stop").len(), 1);
-        // Run twice, as a person does after changing the port.
-        write(&file, 4001, Holds::default(), TOKEN, false, &list).unwrap();
-        remove(&file, &list).unwrap();
-        assert!(!file.parent().unwrap().exists(), "the file and its folder");
-        assert!(read_created(&list).is_empty());
-    }
-
-    #[test]
-    fn a_file_volee_did_not_create_stays_even_when_it_is_empty() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join(".claude/settings.local.json");
-        let list = dir.path().join(CREATED_FILE);
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(&file, "{}").unwrap();
-        write(&file, 4000, Holds::default(), TOKEN, false, &list).unwrap();
-        remove(&file, &list).unwrap();
-        assert_eq!(fs::read_to_string(&file).unwrap(), "{}\n");
-    }
-
-    #[test]
-    fn what_the_person_added_to_a_created_file_is_kept() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join(".claude/settings.local.json");
-        let list = dir.path().join(CREATED_FILE);
-        write(&file, 4000, Holds::default(), TOKEN, false, &list).unwrap();
-        let mut added: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
-        added["model"] = json!("haiku");
-        fs::write(&file, added.to_string()).unwrap();
-        remove(&file, &list).unwrap();
-        let after: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
-        assert_eq!(after, json!({ "model": "haiku" }));
-    }
 
     #[test]
     fn hooks_go_into_a_repository_the_person_named_or_stands_in() {
@@ -905,31 +377,5 @@ mod tests {
         let addr = free.local_addr().unwrap();
         drop(free);
         assert!(health(addr).is_err(), "nothing listens there");
-    }
-
-    #[test]
-    fn the_holds_come_from_the_configuration() {
-        let holds = Holds {
-            permission_timeout: 30,
-            question_delay: 9,
-        };
-        let settings = with_hooks(json!({}), 4000, holds, TOKEN).unwrap();
-        assert_eq!(
-            settings["hooks"]["PermissionRequest"][0]["hooks"][0]["timeout"],
-            30
-        );
-        let question = &settings["hooks"]["PreToolUse"][1];
-        assert_eq!(question["matcher"], "AskUserQuestion");
-        assert_eq!(
-            question["hooks"][0]["url"],
-            "http://127.0.0.1:4000/decide/AskUserQuestion"
-        );
-        assert_eq!(question["hooks"][0]["timeout"], 9 + QUESTION_MARGIN);
-        let plain = &settings["hooks"]["PreToolUse"][0];
-        assert!(
-            plain.get("matcher").is_none(),
-            "every PreToolUse is still stored"
-        );
-        assert_eq!(plain["hooks"][0]["timeout"], HOOK_TIMEOUT);
     }
 }
