@@ -1,12 +1,13 @@
-//! What volee finds on a machine: Claude Code, the multiplexer, the sessions
-//! already open, the repositories worth listing and the hooks already in
-//! place. It is read only, uses no AI and no network, and runs only when
-//! someone asks: never on a timer, never from the daemon. Each fact says how
-//! it was found.
+//! What volee finds on a machine: the coding AIs, the multiplexer, the
+//! sessions already open and the repositories worth listing, seen by the marks
+//! the AIs leave in them. It is read only, uses no AI and no network, and runs
+//! only when someone asks: never on a timer, never from the daemon. Each fact
+//! says how it was found.
 //!
 //! Everything comes from the environment in [`Input`], so that a test gives a
 //! home and a `PATH` of its own.
 
+pub mod ais;
 pub mod hooks;
 mod machine;
 mod repositories;
@@ -22,6 +23,7 @@ use volee_harness::claude::{MINIMUM_VERSION, SESSION_VARIABLES, parse_listing};
 use volee_harness::{CommandRunner, Invocation, Version};
 use volee_mux::Vars;
 
+pub use ais::Ai;
 pub use hooks::SettingsFile;
 pub use machine::{Multiplexer, Tool};
 pub use repositories::Repository;
@@ -40,8 +42,6 @@ pub struct Input {
     pub config_file: PathBuf,
     /// How the person calls volee.
     pub command: String,
-    /// Repositories the person typed the path of.
-    pub typed: Vec<PathBuf>,
     /// volee's state directory, where the hook port in use is remembered.
     /// Without it, the port of `config.lua` or the default is assumed.
     pub state_dir: Option<PathBuf>,
@@ -52,6 +52,8 @@ pub struct Input {
 pub struct Detection {
     /// Claude Code.
     pub claude: Claude,
+    /// Every coding AI seen on the machine, whether volee works with it or not.
+    pub ais: Vec<Ai>,
     /// The multiplexers volee knows.
     pub multiplexers: Vec<Multiplexer>,
     /// `git`, `gh` and `delta`.
@@ -186,8 +188,11 @@ pub fn detect(input: &Input, runner: &dyn CommandRunner) -> Detection {
         &mut problems,
     );
 
+    let ais = ais::list(&input.env, &claude, &found.repositories, &found.history);
+
     Detection {
         claude,
+        ais,
         multiplexers: machine::multiplexers(&input.env, &home),
         tools: machine::tools(&input.env, runner),
         editors: machine::editors(&input.env, &config),
@@ -209,6 +214,41 @@ pub fn detect(input: &Input, runner: &dyn CommandRunner) -> Detection {
         repositories: found.repositories,
         problems,
     }
+}
+
+/// How a session the setup opened is doing, and what is listed so far.
+#[derive(Clone, Debug, Serialize)]
+pub struct Progress {
+    /// The status of the session with that name (`working`, `waits for you`,
+    /// `idle` or `ended`); `None` when Claude Code does not list one.
+    pub session: Option<&'static str>,
+    /// The repositories listed in `config.lua` and `repos.json`.
+    pub listed: Vec<(String, PathBuf)>,
+}
+
+/// A light look, made again and again while the setup session works: only
+/// the session called `session` and the list of repositories are read.
+pub fn follow(input: &Input, session: &str, runner: &dyn CommandRunner) -> Progress {
+    let home = PathBuf::from(input.env.get("HOME").cloned().unwrap_or_default());
+    let config = Config::load(&input.config_file, &home).unwrap_or_default();
+    let program = volee_mux::find_program(&config.claude.command, &input.env).or_else(|| {
+        let path = PathBuf::from(&config.claude.command);
+        (path.is_absolute() && path.is_file()).then_some(path)
+    });
+    let listing = sessions(input, program.as_deref(), runner);
+    let session = listing
+        .list
+        .iter()
+        .rev()
+        .find(|listed| listed.name.as_deref() == Some(session))
+        .map(|listed| listed.status);
+    let mut listed: Vec<(String, PathBuf)> = config
+        .repos
+        .iter()
+        .map(|(name, repo)| (name.clone(), repo.path.clone()))
+        .collect();
+    listed.sort();
+    Progress { session, listed }
 }
 
 fn claude(

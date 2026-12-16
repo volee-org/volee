@@ -1,7 +1,8 @@
 //! The repositories worth listing: those already listed, the main checkout of
-//! each open session and of the directory volee was started in, and the
-//! repositories beside those, one level. The home directory is never scanned
-//! and never proposed.
+//! each open session and of the directory volee was started in, those that
+//! hold the mark of an AI (`CLAUDE.md`, `.codex/`, ...) found by a bounded
+//! search, and the places the history of an AI names (ADR 0023). The home
+//! directory is never proposed.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -12,9 +13,10 @@ use volee_config::{Config, repo_name};
 use volee_git::{Git, GitCli};
 
 use crate::hooks::{self, SettingsFile};
-use crate::{Input, Listed, Session};
+use crate::{Input, Listed, Session, ais};
 
-/// The file volee's hooks are written in.
+/// The file volee's own hooks used to be written in, per repository: read to
+/// tell whether a session is followed.
 const HOOKS_FILE: &str = ".claude/settings.local.json";
 
 /// One repository.
@@ -34,20 +36,17 @@ pub struct Repository {
     pub sessions: usize,
     /// Whether volee was started in it (or in one of its worktrees).
     pub started_here: bool,
-    /// The branch work starts from, as far as git says.
-    pub default_branch: Option<String>,
-    /// `origin/HEAD` or `main checkout`.
-    pub default_branch_from: Option<&'static str>,
-    /// The hooks of the repository's two settings files.
-    pub settings: Vec<SettingsFile>,
-    /// Whether git leaves the hooks file out, so that its token is not
-    /// committed; absent when git does not say.
-    pub hooks_file_ignored: Option<bool>,
+    /// The AIs that left a mark in it or whose history names it.
+    pub ais: Vec<&'static str>,
+    /// The marks of AIs in it, as named on disk (`CLAUDE.md`, `.codex`...).
+    pub marks: Vec<&'static str>,
 }
 
 pub(crate) struct Found {
     pub(crate) sessions: Vec<Session>,
     pub(crate) repositories: Vec<Repository>,
+    /// How many places each AI's history names that still exist.
+    pub(crate) history: Vec<(&'static str, usize)>,
 }
 
 /// The work tree a directory is in: its own root, and the main checkout.
@@ -90,6 +89,7 @@ struct Candidate {
     seen: Vec<String>,
     sessions: usize,
     started_here: bool,
+    history: Vec<&'static str>,
 }
 
 impl Candidates {
@@ -105,6 +105,7 @@ impl Candidates {
                     seen: Vec::new(),
                     sessions: 0,
                     started_here: false,
+                    history: Vec::new(),
                 });
                 self.0.len() - 1
             });
@@ -145,8 +146,6 @@ pub(crate) fn find(
         candidates.see(&path, format!("listed in {from}"));
     }
 
-    // Those the neighbours are looked for around.
-    let mut seeds = BTreeSet::new();
     let mut sessions = Vec::new();
     for session in listed {
         let tree = tree_of(&git, &session.directory, problems);
@@ -162,7 +161,6 @@ pub(crate) fn find(
         {
             candidates.see(&tree.main, "a session runs there".to_owned());
             candidates.at(&tree.main).sessions += 1;
-            seeds.insert(tree.main);
         }
     }
     if let Some(tree) = tree_of(&git, &input.cwd, problems)
@@ -170,30 +168,41 @@ pub(crate) fn find(
     {
         candidates.see(&tree.main, format!("{} was started in it", input.command));
         candidates.at(&tree.main).started_here = true;
-        seeds.insert(tree.main);
     }
 
-    for typed in &input.typed {
-        if let Some(tree) = tree_of(&git, typed, problems) {
-            candidates.see(&tree.main, "you typed its path".to_owned());
+    // The marks of AIs in the repositories below the home directory.
+    let scan = ais::scan(&home);
+    if scan.cut {
+        problems.push(
+            "the search for projects stopped early (too many folders): some may be missing"
+                .to_owned(),
+        );
+    }
+    for path in scan.repositories {
+        let path = canonical(&path);
+        if path != home {
+            candidates.at(&path);
         }
     }
 
-    for seed in &seeds {
-        let Some(parent) = seed.parent() else {
-            continue;
-        };
-        // Beside a repository that sits in the home directory, or above it,
-        // there is the whole home: that is a scan, and volee does not.
-        if parent.parent().is_none() || home.starts_with(parent) {
-            continue;
-        }
-        let beside = seed.file_name().unwrap_or_default().to_string_lossy();
-        for path in neighbours(parent) {
-            if path != *seed && path != home && !seeds.contains(&path) {
-                candidates.see(&path, format!("beside {beside}"));
+    // What each AI's history says it worked in.
+    let mut history = Vec::new();
+    for id in ais::ids() {
+        let mut places = 0;
+        for place in ais::history(id, &home) {
+            places += 1;
+            let Some(main) = ais::repository_of(&place, &home) else {
+                continue;
+            };
+            let main = canonical(&main);
+            if main != home {
+                let candidate = candidates.at(&main);
+                if !candidate.history.contains(&id) {
+                    candidate.history.push(id);
+                }
             }
         }
+        history.push((id, places));
     }
 
     let mut taken: BTreeSet<String> = config.repos.keys().cloned().collect();
@@ -210,32 +219,32 @@ pub(crate) fn find(
             };
             let path = candidate.path;
             let exists = path.is_dir();
-            let (default_branch, default_branch_from) = default_branch(&git, &path);
-            let settings = if exists {
-                [".claude/settings.json", HOOKS_FILE]
-                    .iter()
-                    .map(|file| hooks::read(&path.join(file)))
-                    .collect()
+            let marked = if exists {
+                ais::marks_of(&path)
             } else {
-                Vec::new()
+                ais::Marked::default()
             };
-            for file in &settings {
-                if let Some(problem) = &file.problem {
-                    problems.push(format!("{} {problem}: skipped", file.file));
+            let mut seen = candidate.seen;
+            if !marked.files.is_empty() {
+                seen.push(format!("holds {}", marked.files.join(", ")));
+            }
+            let mut ais = marked.ais;
+            for id in &candidate.history {
+                seen.push(format!("{} worked there", ai_name(id)));
+                if !ais.contains(id) {
+                    ais.push(id);
                 }
             }
             Repository {
-                hooks_file_ignored: git.is_ignored(&path, Path::new(HOOKS_FILE)).ok(),
                 name,
                 path,
                 exists,
                 listed_in,
-                seen: candidate.seen,
+                seen,
                 sessions: candidate.sessions,
                 started_here: candidate.started_here,
-                default_branch,
-                default_branch_from,
-                settings,
+                ais,
+                marks: marked.files,
             }
         })
         .collect();
@@ -243,6 +252,19 @@ pub(crate) fn find(
     Found {
         sessions,
         repositories,
+        history,
+    }
+}
+
+fn ai_name(id: &str) -> &'static str {
+    match id {
+        "claude" => "Claude Code",
+        "codex" => "Codex",
+        "gemini" => "Gemini CLI",
+        "cursor" => "Cursor",
+        "opencode" => "OpenCode",
+        "aider" => "Aider",
+        _ => "an AI",
     }
 }
 
@@ -255,34 +277,6 @@ fn git(input: &Input, home: &Path) -> GitCli {
         .get("XDG_CONFIG_HOME")
         .map_or_else(|| home.join(".config"), PathBuf::from);
     git.env("HOME", home).env("XDG_CONFIG_HOME", configuration)
-}
-
-/// The main checkouts directly in `parent`.
-fn neighbours(parent: &Path) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = fs::read_dir(parent)
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
-        .map(|entry| entry.path())
-        .filter(|path| path.join(".git").is_dir())
-        .map(|path| canonical(&path))
-        .collect();
-    found.sort();
-    found
-}
-
-fn default_branch(git: &GitCli, repo: &Path) -> (Option<String>, Option<&'static str>) {
-    if let Ok(Some(branch)) = git.remote_default(repo) {
-        return (Some(branch), Some("origin/HEAD"));
-    }
-    match git
-        .repo_info(repo)
-        .map(|info| info.and_then(|info| info.branch))
-    {
-        Ok(Some(branch)) => (Some(branch), Some("main checkout")),
-        _ => (None, None),
-    }
 }
 
 /// Whether volee's hooks reach a session: those of the person's settings, or
