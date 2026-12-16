@@ -1,5 +1,6 @@
 ---
 source: crates/volee-tui/src/setup/tests.rs
+assertion_line: 792
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex

@@ -30,7 +30,9 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
 | Journey | Sandbox | Agents | What a person does |
 | --- | --- | --- | --- |
 | `cli` | none | none | every `--help`; `--version`, completions, `config`, `repos`, `theme`, `daemon`, `ls`, `agents`, `events`, `mission ls`, `setup --detect`, `doctor` |
-| `first-run` | beta | one idle | the setup opens on an empty home, shows what it found, proposes, writes only after Enter then `y`, and does not come back |
+| `first-run` | beta | one idle | the setup opens on an empty home, shows what it found, asks for the colors and two choices, writes only after Enter then `y`, lists a project by hand with one Enter, and does not come back |
+| `setup-tui-ai` | beta | haiku | from the screens, Claude Code opens in a tab, reads the home without a permission question, hands over its whole list with one command; volee shows it, one Enter lists it |
+| `ignore` | beta | one idle | Z on a card names the project and does nothing before `y`; after it the session is gone and the project is in volee's list; `P` lists it, `z` takes it back |
 | `command-hooks` | gamma | several, haiku | the cost of a `volee hook` command per tool, a permission held 70 s, no daemon, a project file written while a session runs (main checkout and work tree), one event for the same hook in two files |
 | `permission` | gamma | one, two requests | a card waits, `y` allows, `n` denies; proved by the transcript, the disk and the stored events |
 

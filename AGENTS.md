@@ -25,7 +25,7 @@ before changing anything structural, and the decisions in
 | `crates/volee-daemon` | The daemon: hook server, agents view, held decisions, rules host, review, actions (`actions/`), the work screen (`work/`), the socket |
 | `crates/volee-rules` | The sandboxed Lua engine (mlua), typed `Change` and `FinishedFacts`. Depends on no other volee crate. |
 | `crates/volee-config` | `config.lua`, and `repos.json`, the repository list volee owns |
-| `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022) |
+| `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022) |
 | `crates/volee-store` | SQLite: hook events, journal, comments, reviews, records, caches |
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
@@ -71,8 +71,11 @@ CI, so do not use language or library features newer than it.
 - Keep functions pure where you can and push IO to the edges; the domain is
   tested without IO.
 - Never parse Claude Code internal files (`~/.claude/jobs`, `~/.claude/sessions`).
-  Use hooks, `claude agents --json` and documented commands (ADR 0003).
-  Transcripts are the one exception, read only by
+  Use hooks, `claude agents --json` and documented commands (ADR 0003). Two
+  exceptions. The guided start's detection reads the *names* of the folders of
+  `~/.claude/projects` (never their content) to find the places Claude Code
+  worked in, in `crates/volee-setup/src/ais.rs` only (ADR 0023). Transcripts
+  are read only by
   `crates/volee-daemon/src/transcript.rs`, which skips what it does not
   understand and degrades to hooks and git (ADR 0012).
 - Observe, never own: the daemon never starts an agent, holds a terminal or

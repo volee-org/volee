@@ -111,7 +111,6 @@ impl World {
             cwd: cwd.to_owned(),
             config_file: self.home.join(".config/volee/config.lua"),
             command: "volee-dev".to_owned(),
-            typed: Vec::new(),
             state_dir,
         };
         let programs = Programs {
@@ -147,18 +146,12 @@ fn a_machine_is_described_with_how_each_fact_was_found() {
     let notes = world.home.join("notes");
     fs::create_dir_all(api.join("src")).unwrap();
     fs::create_dir_all(&notes).unwrap();
-    fs::create_dir_all(world.home.join("code/plain")).unwrap();
-    world.git(
-        &web,
-        &[
-            "symbolic-ref",
-            "refs/remotes/origin/HEAD",
-            "refs/remotes/origin/develop",
-        ],
-    );
-    World::write(&api.join(".claude/settings.local.json"), &hooks(47835));
-    World::write(&api.join(".gitignore"), ".claude/settings.local.json\n");
+    // A repository with no mark of an AI is not proposed, even beside others.
+    world.repository("code/plain");
+    World::write(&api.join("CLAUDE.md"), "");
     World::write(&web.join(".claude/settings.local.json"), &hooks(4000));
+    World::write(&docs.join("AGENTS.md"), "");
+    World::write(&docs.join(".codex/config.toml"), "");
     World::write(&docs.join(".claude/settings.json"), "{ nope");
     World::write(
         &world.home.join(".claude/settings.json"),
@@ -194,7 +187,7 @@ fn a_machine_is_described_with_how_each_fact_was_found() {
     assert_eq!(
         sessions,
         [
-            ("api-fix", "working", "yes"),
+            ("api-fix", "working", "no"),
             ("web-ui", "working", "another port"),
             ("notes", "working", "not a repository"),
         ]
@@ -209,20 +202,86 @@ fn a_machine_is_described_with_how_each_fact_was_found() {
     assert_eq!(api.sessions, 1);
     assert_eq!(
         api.seen,
-        ["a session runs there", "volee-dev was started in it"]
+        [
+            "a session runs there",
+            "volee-dev was started in it",
+            "holds CLAUDE.md"
+        ]
     );
-    assert_eq!(api.hooks_file_ignored, Some(true));
+    assert_eq!(api.ais, ["claude"]);
     assert!(api.started_here);
     assert!(!repo(&found, "web").started_here);
-    assert_eq!(api.default_branch_from, Some("main checkout"));
-    let web = repo(&found, "web");
-    assert_eq!(web.default_branch.as_deref(), Some("develop"));
-    assert_eq!(web.default_branch_from, Some("origin/HEAD"));
-    assert_eq!(web.hooks_file_ignored, Some(false));
-    assert_eq!(repo(&found, "docs").seen, ["beside api", "beside web"]);
-    assert_eq!(found.problems.len(), 1, "{:?}", found.problems);
+    let docs = repo(&found, "docs");
+    assert_eq!(docs.seen, ["holds .claude, .codex, AGENTS.md"]);
+    assert_eq!(docs.ais, ["claude", "codex"]);
+    assert_eq!(found.problems.len(), 0, "{:?}", found.problems);
     let json = serde_json::to_string(&found).unwrap();
     assert!(!json.contains("the-token"), "{json}");
+}
+
+#[test]
+fn the_ais_are_named_whether_volee_works_with_them_or_not() {
+    let world = World::new();
+    let api = world.repository("code/api");
+    let cli = world.repository("code/cli");
+    World::write(&api.join("CLAUDE.md"), "");
+    World::write(&cli.join("GEMINI.md"), "");
+    fs::write(world.home.join("bin/codex"), "").unwrap();
+    let found = world.detect(&world.home, "2.1.347", &[]);
+    let ai = |id: &str| found.ais.iter().find(|ai| ai.id == id).unwrap();
+    assert!(ai("claude").usable && ai("claude").installed);
+    assert_eq!(ai("claude").projects, 1);
+    // Installed, so listed, and named as not supported yet.
+    assert!(ai("codex").installed && !ai("codex").usable);
+    assert_eq!(ai("codex").why_not.as_deref(), Some("not supported yet"));
+    // Not installed, but a repository holds its mark.
+    assert!(!ai("gemini").installed);
+    assert_eq!(ai("gemini").projects, 1);
+    assert!(found.ais.iter().all(|ai| ai.id != "aider"));
+    assert_eq!(repo(&found, "cli").ais, ["gemini"]);
+
+    let old = world.detect(&world.home, "2.1.329", &[]);
+    let claude = old.ais.iter().find(|ai| ai.id == "claude").unwrap();
+    assert!(!claude.usable);
+    assert!(claude.why_not.as_deref().unwrap().contains("too old"));
+}
+
+#[test]
+fn the_history_of_claude_code_names_repositories_by_its_folder_names_only() {
+    let world = World::new();
+    let api = world.repository("code/api");
+    let tree = api.join(".claude/worktrees/fix");
+    fs::create_dir_all(&tree).unwrap();
+    let projects = world.home.join(".claude/projects");
+    let name = |path: &Path| {
+        path.to_string_lossy()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect::<String>()
+    };
+    fs::create_dir_all(projects.join(name(&tree))).unwrap();
+    fs::create_dir_all(projects.join(name(&world.home.join("gone")))).unwrap();
+    // The work tree holds `.claude`, so the mark brings it too; the history
+    // says the same of the place it names.
+    let found = world.detect(&world.home, "2.1.347", &[]);
+    let api = repo(&found, "api");
+    assert_eq!(api.seen, ["holds .claude", "Claude Code worked there"]);
+    assert_eq!(api.ais, ["claude"]);
+    // One place still exists, one is gone.
+    assert_eq!(found.ais[0].history, 1);
+}
+
+#[test]
+fn a_detection_reads_the_home_it_is_given_and_no_other() {
+    let world = World::new();
+    let other = tempfile::tempdir().unwrap();
+    let elsewhere = other.path().canonicalize().unwrap();
+    let place = elsewhere.join("secret-project");
+    fs::create_dir_all(place.join(".git")).unwrap();
+    fs::create_dir_all(elsewhere.join(".claude/projects")).unwrap();
+    fs::write(place.join("CLAUDE.md"), "").unwrap();
+    let found = world.detect(&world.home, "2.1.347", &[]);
+    assert!(found.repositories.is_empty(), "{:?}", found.repositories);
 }
 
 #[test]
@@ -287,5 +346,11 @@ fn the_setup_expects_hooks_on_the_port_the_daemon_remembered() {
     let found = world.detect_in(&api, "2.1.400", &[], Some(state));
     assert_eq!(found.configuration.hook_port, 51234);
     assert!(found.configuration.hook_port_why.contains("taken"));
-    assert!(repo(&found, "api").settings[1].volee_ports.contains(&51234));
+    let session = world.detect_in(
+        &api,
+        "2.1.400",
+        &[("s", &api)],
+        Some(world.home.join("state")),
+    );
+    assert_eq!(session.sessions.list[0].hooks, "yes");
 }

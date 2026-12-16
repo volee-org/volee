@@ -74,6 +74,18 @@ pub(crate) async fn dispatch(
             parse::<act::WorktreesList>(params)?;
             respond(acts::worktrees(shared).await)
         }
+        act::ProjectsList::NAME => {
+            parse::<act::ProjectsList>(params)?;
+            respond(crate::project_acts::projects(shared).await)
+        }
+        act::ProjectsIgnore::NAME => respond(
+            crate::project_acts::ignore_project(shared, parse::<act::ProjectsIgnore>(params)?)
+                .await,
+        ),
+        act::ProjectsRestore::NAME => respond(crate::project_acts::restore_project(
+            shared,
+            &parse::<act::ProjectsRestore>(params)?,
+        )),
         act::WorktreesTidy::NAME => {
             respond(acts::tidy(shared, parse::<act::WorktreesTidy>(params)?).await)
         }

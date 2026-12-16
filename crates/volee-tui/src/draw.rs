@@ -73,7 +73,6 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
         let context = crate::setup::view::Context {
             home: &home,
             command: &app.command,
-            hook_events: app.host.as_ref().map_or(0, |h| h.hook_events()),
             look: &app.look,
         };
         crate::setup::view::draw(wizard, &context, buffer, body);

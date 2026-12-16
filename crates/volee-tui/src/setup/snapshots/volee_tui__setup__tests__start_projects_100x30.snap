@@ -3,21 +3,15 @@ source: crates/volee-tui/src/setup/tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- setup · nothing has been written
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-  ┏━ what volee would write · space takes or leaves a line ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-  ┃  ▸ [x] ~/.config/volee/config.lua                       new file                             ┃
-  ┃        lists the repositories ticked below (o shows the file)                                ┃
+  ┏━ your projects · space takes or leaves one ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃
-  ┃  REPOSITORIES  one tick: listed in config.lua, hooks written                                 ┃
-  ┃    [x] api           ~/code/api                          config.lua + hooks                  ┃
-  ┃    [x] web           ~/code/web                          config.lua + hooks                  ┃
-  ┃    [ ] docs          ~/code/docs                         no session there · beside api       ┃
+  ┃  ▸ [x] api           ~/code/api                        holds CLAUDE.md, .claude              ┃
+  ┃    [x] web           ~/code/web                        holds .claude                         ┃
+  ┃    [ ] cli           ~/code/cli                        holds .codex                          ┃
   ┃                                                                                              ┃
-  ┃    [ ] review every finished work with Claude (haiku, uses your quota)                       ┃
-  ┃                                                                                              ┃
-  ┃  Nothing else is touched. ~/.claude is only read.                                            ┃
-  ┃  Sessions already open read their hooks when they next start.                                ┃
+  ┃  ↵ lists the ticked, and ignores the [✗]: their sessions are hidden.                         ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
@@ -29,6 +23,12 @@ expression: "screen(&mut app, 100, 30)"
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
-  ┃  space take/leave   o whole diff   ↵ write ticked   ← back   esc none                        ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  space take/leave   Z ignore   ↵ validate   ← back   esc skip                                ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   3 of 3 · 3 files to write                                    ↵ write   esc write nothing
+  SETUP   your projects                                                      ↵ validate   esc skip

@@ -53,6 +53,8 @@ Everywhere:
 | `x` | [Close the mission](#closing-a-mission) of the selected agent |
 | `X` | [End the selected agent](#ending-an-agent) |
 | `S` | [Setup](getting-started.md#the-first-run) and repositories |
+| `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
+| `P` | The projects screen: `Z` ignore, `z` take back |
 | `T` | [Themes](#themes) |
 | `?` | Help |
 | `q`, `ctrl+c` | Quit |

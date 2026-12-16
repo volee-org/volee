@@ -108,6 +108,8 @@ struct Sources {
     rules: Option<Arc<RulesService>>,
     /// The person's configuration, for the base they set per repository.
     settings: volee_config::Config,
+    /// The projects the person asked volee to ignore: no card for them.
+    ignored: Arc<crate::ignored::Ignored>,
 }
 
 /// The poller and its last reading.
@@ -152,6 +154,7 @@ impl Agents {
         database: &Path,
         rules: Option<Arc<RulesService>>,
         settings: volee_config::Config,
+        ignored: Arc<crate::ignored::Ignored>,
     ) -> Self {
         let store = match Store::open(database) {
             Ok(store) => Some(Arc::new(Mutex::new(store))),
@@ -169,6 +172,7 @@ impl Agents {
                 forge_usable: OnceLock::new(),
                 rules,
                 settings,
+                ignored,
             }),
             inner: tokio::sync::Mutex::default(),
             revision: watch::channel(0).0,
@@ -176,6 +180,11 @@ impl Agents {
             hooked: watch::channel(0).0,
             published: Mutex::new(None),
         }
+    }
+
+    /// The projects ignored.
+    pub(crate) fn ignored(&self) -> &Arc<crate::ignored::Ignored> {
+        &self.sources.ignored
     }
 
     /// A receiver that wakes each time a reading changed the cards or the
@@ -263,6 +272,7 @@ impl Agents {
                     || ended.iter().any(|c| &c.cwd == cwd)
             });
             cards.extend(ended);
+            cards.retain(|card| !sources.ignored.covers(&card.cwd));
             (cards, memory)
         })
         .await;
@@ -299,6 +309,7 @@ impl Agents {
             forge_usable: OnceLock::new(),
             rules: None,
             settings: volee_config::Config::default(),
+            ignored: Arc::clone(&self.sources.ignored),
         };
         let built = tokio::task::spawn_blocking(move || {
             let mut cards = cards(&listing, &without_git, &mut Memory::default());
@@ -342,6 +353,7 @@ pub(crate) fn build(
     forge: Option<Arc<dyn Forge>>,
     rules: Option<Arc<RulesService>>,
     settings: volee_config::Config,
+    ignored: Arc<crate::ignored::Ignored>,
 ) -> Option<Arc<Agents>> {
     let (config, harness) = config.zip(harness)?;
     Some(Arc::new(Agents::new(
@@ -351,6 +363,7 @@ pub(crate) fn build(
         &config.database,
         rules,
         settings,
+        ignored,
     )))
 }
 
@@ -595,7 +608,7 @@ fn notification_type(payload: &str) -> Option<String> {
 /// The top of the git working tree that holds `dir`, found by looking for a
 /// `.git` entry upwards: no process is started to tell a directory outside
 /// any repository.
-fn git_root(dir: &Path) -> Option<PathBuf> {
+pub(crate) fn git_root(dir: &Path) -> Option<PathBuf> {
     dir.ancestors()
         .find(|ancestor| ancestor.join(".git").exists())
         .map(Path::to_path_buf)
@@ -605,7 +618,7 @@ fn git_root(dir: &Path) -> Option<PathBuf> {
 /// shares with the repository's other worktrees. A linked worktree's `.git`
 /// is a file that points to its own git directory, which names the common
 /// one in `commondir`.
-fn git_dirs(top: &Path) -> Option<(PathBuf, PathBuf)> {
+pub(crate) fn git_dirs(top: &Path) -> Option<(PathBuf, PathBuf)> {
     let dot_git = top.join(".git");
     if dot_git.is_dir() {
         return Some((dot_git.clone(), dot_git));
@@ -994,6 +1007,7 @@ mod tests {
             forge_usable: OnceLock::new(),
             rules: None,
             settings: volee_config::Config::default(),
+            ignored: Arc::new(crate::ignored::Ignored::in_memory()),
         }
     }
 

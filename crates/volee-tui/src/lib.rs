@@ -43,4 +43,4 @@ mod fixture;
 mod screen_tests;
 
 pub use run::{Options, RunError, demo, run};
-pub use setup::SetupHost;
+pub use setup::{AgentLink, SetupHost};

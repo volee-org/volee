@@ -127,10 +127,12 @@ enum Command {
     #[command(subcommand)]
     Theme(ThemeCommand),
     /// Open a command in a pane beside this one, typed at a shell's prompt
-    /// and not run: the person presses Enter.
+    /// and not run: the person presses Enter. With `--project <path>` (and
+    /// `--ignore <path> --because <why>`), the whole list of projects for the
+    /// setup screens instead: nothing is written until the person says so.
     Propose {
         /// The command: one quoted line, or its words after `--`.
-        #[arg(required = true, trailing_var_arg = true)]
+        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
         command: Vec<String>,
     },
     /// The command an agent's hooks run (`hook <Event>`, written by `agents

@@ -1,5 +1,5 @@
 //! The theme step of the setup: the screen takes the colors of the line the
-//! cursor is on; `↵` keeps them for the proposal, `esc` skips. Nothing is
+//! cursor is on; `↵` keeps them for the choices, `esc` skips. Nothing is
 //! written here: `tui.json` is one of the lines `y` writes, and leaving the
 //! setup without writing it gives the colors back.
 
@@ -85,7 +85,7 @@ impl Wizard {
         if step.chosen.is_some() {
             self.items.push((Item::Theme, true));
         }
-        self.step = Step::Proposal;
+        self.step = Step::Choices;
         self.cursor = 0;
     }
 
@@ -113,8 +113,10 @@ impl Wizard {
         };
         match step_shown {
             Step::Theme => (look.theme, look.background) = step.shown.clone(),
-            Step::Proposal if ticked => (look.theme, look.background) = step.kept(),
-            Step::Done if written => (look.theme, look.background) = step.kept(),
+            Step::Choices if ticked => (look.theme, look.background) = step.kept(),
+            Step::Ai | Step::Following | Step::Projects | Step::Done | Step::Known if written => {
+                (look.theme, look.background) = step.kept();
+            }
             _ => (look.theme, look.background) = step.before.clone(),
         }
     }

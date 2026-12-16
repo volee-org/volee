@@ -3,8 +3,8 @@
 From a tmux pane of the journey (its own home, configuration and sandbox) the setup shows
 what it will do and, on `y`, opens a haiku session in manual permission mode with no editing
 tool. The session looks (`setup --detect --json`, no question asked) and proposes a change
-with `volee propose`: the command is typed in a pane beside it and the file it would write
-is absent until Enter. Enter runs it, and the file appears. A command chained to an allowed
+with `volee propose`, once, the whole list: nothing is listed until the session ends and the
+person says yes to the list the command line shows. A command chained to an allowed
 one is not allowed: the session's own dialog asks, the answer is no, and no file is made.
 Nothing is written in a settings file of the person or of the sandbox. Proved by the
 transcript, the process arguments, the disk and the panes, never by what the session says.
@@ -49,7 +49,7 @@ def run(j):
     ui.show("the offer")
     j.check("it says the model, the tab and that it cannot edit",
             ui.sees("model", "haiku", 'a new tmux tab, "volee setup"', "cannot edit files"))
-    j.check("it says it writes nothing itself", ui.sees("nothing itself: each command is typed"))
+    j.check("it says it writes nothing itself", ui.sees("nothing itself: it hands over one list"))
     ui.keys("y", "Enter")
     pid, line = None, None
     found = j.wait(lambda: setup_process()[0], 60)
@@ -59,8 +59,9 @@ def run(j):
             "--permission-mode manual" in line
             and "--disallowedTools=Edit,Write,NotebookEdit" in line, line[:300])
     j.check("the haiku model", "--model haiku" in line)
-    j.check("two allow rules on the command line, nothing in a settings file",
-            line.count("--allowedTools=Bash(") == 2 and "--settings" not in line, line[:500])
+    j.check("the allow rules on the command line, nothing in a settings file",
+            line.count("--allowedTools=Bash(") == 3 and "--allowedTools=Read(~/**)" in line
+            and "--settings" not in line, line[:700])
     window = next((pane for name, pane in j.windows() if name == "volee setup"), None)
     j.require("it opened in a tmux window of the journey", window)
 
@@ -77,12 +78,16 @@ def run(j):
     j._write_allowed()
     agent = J.Agent(j, "volee setup", entry["sessionId"], window)
 
-    j.check("it looked without asking: setup --detect --json ran with a result",
-            j.wait(lambda: any("setup --detect --json" in c["input"].get("command", "")
-                               and c["result"] and not c["error"]
-                               for c in agent.tool_calls("Bash")), 120, 2))
-    j.check("no permission dialog was needed for it",
-            "Do you want to proceed" not in window.screen())
+    # The prompt already carries what volee found, so a session may go straight to the
+    # disk; what it does look with must never need a dialog when it is the allowed command.
+    j.require("it starts to work: a tool call, or a question", j.wait(
+        lambda: agent.tool_calls("Bash") or "Do you want to proceed" in window.screen()
+        or "enter to select" in window.screen(), 120, 2))
+    detect = [c for c in agent.tool_calls("Bash")
+              if "setup --detect --json" in c["input"].get("command", "")]
+    j.check("if it ran setup --detect --json, it ran without asking and with a result",
+            all(c["result"] and not c["error"] for c in detect) if detect else True,
+            "{} call(s)".format(len(detect)))
 
     # ---- the person answers; the session proposes -----------------------------------
     def proposal():
@@ -95,7 +100,16 @@ def run(j):
         """What a person does: picks the first (recommended) choice of a question the
         session asks, or says once which repository matters."""
         screen = window.screen()
-        if "enter to select" in screen:
+        if "Do you want to proceed" in screen and not told:
+            # It wants to look at a folder of the machine, outside the sandbox: a person who
+            # only means the sandbox says no, and says where to look.
+            window.keys("Escape")
+            told.append(1)
+            window.type("Do not look anywhere else. Only the repository {} matters. One task "
+                        "at a time, no automatic review. Ask nothing more: propose only the "
+                        "project with volee propose, then stop.".format(sandbox))
+            window.keys("Enter")
+        elif "enter to select" in screen:
             if "beta" not in screen and "Dépôt" not in screen and "epositor" not in screen:
                 window.keys("Enter")
             else:
@@ -103,38 +117,25 @@ def run(j):
         elif agent.resting() and not told:
             told.append(1)
             window.type("Only the repository {} matters. One task at a time, no automatic "
-                        "review. Ask nothing more: propose only the repos add for it, then "
+                        "review. Ask nothing more: hand over only that project with volee propose, then "
                         "stop.".format(sandbox))
             window.keys("Enter")
         return proposal()
     j.require("it waits for the person or asks", j.wait(
-        lambda: "enter to select" in window.screen() or agent.resting(), 120, 2))
+        lambda: "enter to select" in window.screen() or "Do you want to proceed" in window.screen()
+        or agent.resting(), 120, 2))
     call = j.wait(answer, 300, 3)
     j.require("the session proposes a command with volee propose", call)
     command = call["input"]["command"]
-    j.check("the proposal is a repos add of the sandbox", "repos add" in command
+    j.check("the proposal is one --project command for the sandbox", "--project" in command
             and sandbox in command, command[:300])
-    j.check("volee says it typed it in a tmux pane, not run",
-            "not run" in call["result"], call["result"][:200])
-    j.check("it ran without a dialog: the command was allowed by the rule",
+    proposal_file = os.path.join(j.state_dir, "setup-proposal.json")
+    j.check("volee kept the list and says nothing is written",
+            "Nothing is written" in call["result"] and j.wait(lambda: os.path.exists(proposal_file), 30),
+            call["result"][:200])
+    j.check("the proposal itself ran without a dialog: the command was allowed by the rule",
             "Do you want to proceed" not in window.screen())
-
-    def beside():
-        listed = j.tmux("list-panes", "-a", "-F", "#{pane_id} #{window_name}").stdout
-        panes = [line.split()[0] for line in listed.splitlines() if "volee setup" in line]
-        # The session's own pane also shows the words: the one beside it is a shell.
-        return [p for p in panes if "repos add" in J.TmuxPane(j, p).screen()
-                and "Claude Code" not in J.TmuxPane(j, p).screen()]
-    found = j.wait(beside, 30)
-    j.require("a pane beside it shows the command typed", found)
-    pane = J.TmuxPane(j, found[0])
-    pane.show("the proposed command, typed")
-    time.sleep(3)
-    j.check("the file it would write is absent: nothing ran before Enter",
-            not os.path.exists(repos_file))
-    pane.keys("Enter")
-    j.check("Enter runs it: repos.json now names the sandbox",
-            j.wait(lambda: sandbox in (J.read_text(repos_file) or ""), 30), J.read_text(repos_file))
+    j.check("nothing is listed before the person says yes", not os.path.exists(repos_file))
 
     # ---- a compound command is not allowed --------------------------------------------
     j.wait(agent.resting, 120, 2)
@@ -167,7 +168,17 @@ def run(j):
     j.check("~/.claude/settings.json did not change", digest(settings) == before)
     j.check("no hooks were written in the sandbox",
             J.read_text(j.sandbox.hooks_file) == j.sandbox.hooks_before)
-    ui.keys("q")
+
+    # ---- the session ends: volee shows the whole list and one yes writes it ------------
+    window.type("/exit")
+    window.keys("Enter")
+    j.require("the CLI shows what the session proposed and asks once",
+              ui.sees("The session proposes:", "Write this?", timeout=120))
+    ui.show("the list, before the yes")
+    j.check("still nothing listed before the yes", not os.path.exists(repos_file))
+    ui.keys("y", "Enter")
+    j.check("the yes writes repos.json: it names the sandbox",
+            j.wait(lambda: sandbox in (J.read_text(repos_file) or ""), 30), J.read_text(repos_file))
 
 
 if __name__ == "__main__":

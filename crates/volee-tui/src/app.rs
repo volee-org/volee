@@ -856,14 +856,6 @@ impl App {
     /// What the machine answered; ignored once the setup is closed.
     pub(crate) fn setup_said(&mut self, reply: SetupReply) -> Option<Effect> {
         self.setup.as_ref()?;
-        if let SetupReply::Claude(Ok(lines)) = reply {
-            self.close_setup();
-            self.overlay = Some(Overlay::Told(Report {
-                title: launch::SETUP_NAME.to_owned(),
-                lines,
-            }));
-            return None;
-        }
         let wizard = self.setup.as_mut()?;
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);

@@ -5,22 +5,20 @@ expression: "screen(&mut app, 100, 30)"
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
  ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-  ┏━ done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-  ┃  ✓ wrote ~/.config/volee/config.lua                    2 repositories                        ┃
-  ┃  ✓ wrote ~/.config/volee/tui.json                      theme catppuccin-latte                ┃
-  ┃  ✓ hooks in api and web                                                                      ┃
-  ┃  ○ docs left as it was                                                                       ┃
+  ┏━ choose your AI ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃  ✓ config.lua written                                                                        ┃
+  ┃  ✓ volee is connected                                                                        ┃
   ┃                                                                                              ┃
-  ┃  TO DO ONCE  these sessions started before the hooks:                                        ┃
-  ┃    api-fix     ~/code/api                    quit claude there, then: claude --continue      ┃
-  ┃    web-ui      ~/code/web                    it waits for you: answer it first, in its ter…  ┃
+  ┃  An AI can look at your disk with you and list your projects in volee.                       ┃
+  ┃  It asks when it is not sure, and proposes: nothing is written until you press Enter.        ┃
   ┃                                                                                              ┃
-  ┃  Agents you start with + have the hooks already.                                             ┃
+  ┃  THE AIS OF THIS MACHINE                                                                     ┃
+  ┃  ▸ ✓ Claude Code   volee works with it · its marks in 2 projects · worked in 3 places        ┃
+  ┃    ○ Codex         not supported yet · its marks in 1 project                                ┃
   ┃                                                                                              ┃
-  ┃  Undo      volee doctor --remove --project <repository>                                      ┃
-  ┃  Again     S, on any screen: this setup, with what has changed                               ┃
-  ┃                                                                                              ┃
-  ┃                                                                                              ┃
+  ┃  ↵ opens a session in a new Rex tab: it reads, it cannot edit files,                         ┃
+  ┃  and volee follows it here. It uses your account's quota.                                    ┃
+  ┃  m  no AI: tick the projects yourself                                                        ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
@@ -29,6 +27,8 @@ expression: "screen(&mut app, 100, 30)"
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
-  ┃  ↵ see your sessions                                                                         ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  ↑↓ choose   ↵ open its session   m by hand   c check again   esc skip                       ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   done                                                                             ↵ close
+  SETUP   4 of 4 · your AI                                          ↵ open its session   m by hand

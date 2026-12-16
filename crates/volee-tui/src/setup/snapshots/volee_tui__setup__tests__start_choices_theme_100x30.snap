@@ -3,23 +3,19 @@ source: crates/volee-tui/src/setup/tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ setup · nothing has been written
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-  ┏━ setup · repositories ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┏━ your choices · space takes or leaves a line ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃
-  ┃    NAME       PATH                        FROM           HOOKS       SESSIONS                ┃
-  ┃  ▸ api        ~/code/api                  config.lua     no          1                       ┃
-  ┃    web        ~/code/web                  added here     no          1                       ┃
+  ┃  ▸ [x] connect volee to Claude Code                                                          ┃
+  ┃          volee sees when a session waits for you, and you answer from here                   ┃
+  ┃    [ ] review every finished work with Claude (haiku, uses your quota)                       ┃
+  ┃          off: you ask for a review on a finished work when you want one                      ┃
+  ┃    [x] colors catppuccin-latte                                                               ┃
+  ┃          kept in tui.json beside config.lua; T changes it at any time                        ┃
   ┃                                                                                              ┃
-  ┃  SEEN, NOT IN THE LIST                                                                       ┃
-  ┃    docs       ~/code/docs                 beside api                                         ┃
-  ┃                                                                                              ┃
-  ┃  Add a repository                                                                            ┃
-  ┃    here                   +, then type its path                                              ┃
-  ┃    or in a shell          volee repos add <path>                                             ┃
-  ┃    or by hand             repos = { name = { path = "~/…" } } in config.lua                  ┃
-  ┃                                                                                              ┃
-  ┃  volee never rewrites your config.lua. What you add here goes in repos.json beside it.       ┃
+  ┃  ~/.config/volee/config.lua  new file, only your choices                                     ┃
+  ┃  Nothing else is touched. Your projects, branches and code stay as they are.                 ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
@@ -28,7 +24,11 @@ expression: "screen(&mut app, 100, 30)"
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
-  ┃  + add   space hooks on/off (shows the change first)   x forget                              ┃
-  ┃  c check again   s set up with Claude       esc close                                        ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  space take/leave   o the files   ↵ write ticked   ← back   esc none                         ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   api                                                      + add   space hooks   esc close
+  SETUP   3 of 4 · 3 changes to write                                  ↵ write   esc write nothing

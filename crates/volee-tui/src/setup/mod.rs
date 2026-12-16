@@ -1,11 +1,12 @@
-//! The setup: what volee found on this machine, what it proposes to write,
-//! what was written, and later the list of repositories. State and keys, no
-//! IO: what must be read or written is returned as an [`Ask`], and comes back
-//! as a [`Reply`]. Nothing is written without `↵` then `y`.
+//! The guided start (ADR 0021): what volee found on this machine, two or three
+//! simple choices, then an AI that registers the projects, or the person by
+//! hand. State and keys, no IO: what must be read or written is returned as an
+//! [`Ask`], and comes back as a [`Reply`]. Nothing is written without `↵`
+//! then `y`.
 //!
-//! The steps run one after the other from `Step::Found`. The theme chosen
-//! between the first screen and the proposal is previewed at once and written
-//! with the rest, never before (`theme` holds it).
+//! The steps run one after the other from `Step::Found`. The theme chosen on
+//! the way is previewed at once and written with the other choices, never
+//! before (`theme` holds it).
 
 pub(crate) mod host;
 mod theme;
@@ -14,18 +15,16 @@ pub(crate) mod view;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use std::path::{Path, PathBuf};
+use std::collections::HashMap;
+use std::path::PathBuf;
 
 use ratatui::crossterm::event::KeyCode;
-use volee_setup::{Detection, Repository};
+use volee_setup::proposal::Proposal;
+use volee_setup::{Ai, Detection, Progress, Repository};
 
-use crate::launch::paths::{self, Suggestion};
 use crate::theme::settings::Settings;
-pub use host::SetupHost;
+pub use host::{AgentLink, SetupHost};
 pub(crate) use theme::ThemeStep;
-
-/// A line the person changed: what it is about, and its tick.
-type Chosen = Vec<((Item, Option<PathBuf>), bool)>;
 
 /// Where the setup is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,25 +35,27 @@ pub(crate) enum Step {
     Found,
     /// The choice of the colors.
     Theme,
-    /// What would be written.
-    Proposal,
-    /// What was written.
+    /// The few choices, and what would be written.
+    Choices,
+    /// Which AI registers the projects.
+    Ai,
+    /// The AI's session works; volee follows it.
+    Following,
+    /// The projects, ticked by the person.
+    Projects,
+    /// What was written and what volee knows now.
     Done,
-    /// The repositories, once there is a `config.lua`.
-    Repositories,
+    /// The projects volee knows, once there is a `config.lua`.
+    Known,
 }
 
-/// One line of the proposal.
+/// One line of the choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Item {
-    /// A new `config.lua`.
-    Config,
-    /// One repository of that file, by its place in the detection.
-    Repository(usize),
-    /// The review of every finished work, a setting of that file.
+    /// Connect volee to the AIs found.
+    Agents,
+    /// The review of every finished work, a setting of `config.lua`.
     Review,
-    /// The hooks of the repository at this place in the detection.
-    Hooks(usize),
     /// The theme chosen, in `tui.json`.
     Theme,
 }
@@ -62,52 +63,65 @@ pub(crate) enum Item {
 /// One thing to write.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Task {
-    /// A `config.lua`.
+    /// A `config.lua` holding the person's choices.
     Config {
-        /// Its repositories.
-        repositories: Vec<(String, PathBuf)>,
         /// Whether finished work is reviewed by itself.
         auto_review: bool,
     },
-    /// The hooks of one repository.
-    Hooks {
+    /// The connection to the AIs found (`volee agents setup`).
+    Agents,
+    /// The theme chosen, in `tui.json`.
+    Theme(Settings),
+    /// A project, listed in `repos.json`.
+    Project {
         /// Its name, to say what happened.
         name: String,
         /// Its main checkout.
         path: PathBuf,
     },
-    /// The theme chosen, in `tui.json`.
-    Theme(Settings),
+    /// A project volee ignores from now on.
+    Ignore {
+        /// Its name, to say what happened.
+        name: String,
+        /// Its main checkout.
+        path: PathBuf,
+        /// Why.
+        reason: String,
+    },
 }
 
 /// What the setup asks of the machine.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ask {
-    /// Look at the machine, with these typed repositories.
-    Detect(Vec<PathBuf>),
+    /// Look at the machine.
+    Detect,
     /// Write what was agreed to.
     Write(Vec<Task>),
+    /// How the AI's session is doing, after a short wait.
+    Follow,
     /// List the repository at this path.
     Add(PathBuf),
     /// Forget a repository of `repos.json`.
     Forget(String),
-    /// Write (`true`) or remove the hooks of a repository.
-    Hooks(PathBuf, bool),
-    /// Open the setup session of Claude Code.
+    /// Connect volee to the AIs found.
+    Connect,
+    /// Open the AI's session.
     Claude,
 }
 
 /// What comes back.
 #[derive(Clone, Debug)]
 pub enum Reply {
-    /// The machine as read.
-    Found(Box<Detection>),
+    /// The machine as read, and whether volee is connected to each AI.
+    Found(Box<Detection>, Result<Vec<AgentLink>, String>),
     /// Each task and how it went.
     Wrote(Vec<(Task, Result<(), String>)>),
-    /// One change of the repositories screen.
+    /// One change of the projects screen.
     Changed(Result<String, String>),
-    /// The setup session: what to tell the person, or why there is none.
+    /// The AI's session: what to tell the person, or why there is none.
     Claude(Result<Vec<String>, String>),
+    /// How the session is doing.
+    Followed(Box<Progress>),
 }
 
 /// What a key asked for.
@@ -128,64 +142,16 @@ pub(crate) enum Outcome {
 /// A small thing on top of the screen that takes the keys.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Prompt {
-    /// The path of a repository.
-    Path {
-        text: String,
-        suggestions: Vec<Suggestion>,
-        at: usize,
-        refused: Option<String>,
-    },
     /// `y` writes what is ticked.
     Write,
-    /// `y` writes or removes the hooks of a repository.
-    Hooks {
-        name: String,
-        path: PathBuf,
-        on: bool,
-    },
-    /// `y` forgets a repository.
+    /// `y` lists a project seen.
+    Add { name: String, path: PathBuf },
+    /// `y` forgets a project.
     Forget(String),
+    /// `y` connects volee to the AIs.
+    Connect,
     /// A file read whole.
     Whole(Vec<String>),
-}
-
-/// Whether volee's hooks reach a repository, and from where.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Hooks {
-    /// From its local settings, the file volee writes.
-    Here,
-    /// From a file volee does not write for it.
-    Elsewhere(&'static str),
-    /// volee's, for another daemon.
-    OtherPort,
-    /// None.
-    No,
-}
-
-/// The hooks of `repository` as the machine has them.
-pub(crate) fn hooks_of(found: &Detection, repository: &Repository) -> Hooks {
-    let port = found.configuration.hook_port;
-    // The project's settings, then its local ones.
-    let project = repository.settings.first();
-    let local = repository.settings.get(1);
-    let reaches = |file: Option<&volee_setup::SettingsFile>| {
-        file.is_some_and(|file| file.volee_ports.contains(&port))
-    };
-    if reaches(local) {
-        Hooks::Here
-    } else if reaches(project) {
-        Hooks::Elsewhere(".claude/settings.json")
-    } else if reaches(Some(&found.user_settings)) {
-        Hooks::Elsewhere("~/.claude/settings.json")
-    } else if [project, local, Some(&found.user_settings)]
-        .into_iter()
-        .flatten()
-        .any(|file| file.volee > 0)
-    {
-        Hooks::OtherPort
-    } else {
-        Hooks::No
-    }
 }
 
 /// The state of the setup.
@@ -193,18 +159,37 @@ pub(crate) fn hooks_of(found: &Detection, repository: &Repository) -> Hooks {
 pub struct Wizard {
     pub(crate) step: Step,
     pub(crate) found: Option<Box<Detection>>,
-    /// Repositories whose path the person typed.
-    pub(crate) typed: Vec<PathBuf>,
-    /// The person's changes, taken before a typed path joined the proposal.
-    kept: Option<Chosen>,
-    /// The line the arrows are on, of the proposal or of the repositories.
+    /// Whether volee is connected to each AI, as last read.
+    pub(crate) agents: Result<Vec<AgentLink>, String>,
+    /// The line the arrows are on, of the current list.
     pub(crate) cursor: usize,
+    /// The choices and their ticks.
     pub(crate) items: Vec<(Item, bool)>,
+    /// The projects the person ticked or left, by path; the others follow what
+    /// is found.
+    chosen: HashMap<PathBuf, bool>,
+    /// The projects the person ignores (`Z`) or takes back, by path; the
+    /// others follow what the AI proposed to ignore.
+    ignoring: HashMap<PathBuf, bool>,
+    /// What the AI proposed, once it did.
+    proposal: Option<Proposal>,
+    /// The rows of that proposal.
+    proposed: Vec<Repository>,
     pub(crate) prompt: Option<Prompt>,
     /// What was written, once it was.
     pub(crate) wrote: Vec<(Task, Result<(), String>)>,
     /// The theme step, once it was shown.
     pub(crate) theme: Option<ThemeStep>,
+    /// What the AI's session opening said.
+    pub(crate) told: Vec<String>,
+    /// How the session is doing, once it was seen at least once.
+    pub(crate) session: Option<&'static str>,
+    /// Whether it was ever listed: it has ended when it was and is gone.
+    pub(crate) seen_session: bool,
+    /// The person asked for the result now.
+    now: bool,
+    /// The projects listed, as the last light look says.
+    pub(crate) listed: Vec<(String, PathBuf)>,
     /// One line to say until the next key.
     pub(crate) note: Option<String>,
     /// Whether something is being read or written.
@@ -217,30 +202,32 @@ impl Wizard {
         let wizard = Self {
             step: Step::Looking,
             found: None,
-            typed: Vec::new(),
-            kept: None,
+            agents: Ok(Vec::new()),
             cursor: 0,
             items: Vec::new(),
+            chosen: HashMap::new(),
+            ignoring: HashMap::new(),
+            proposal: None,
+            proposed: Vec::new(),
             prompt: None,
             wrote: Vec::new(),
             theme: None,
+            told: Vec::new(),
+            session: None,
+            seen_session: false,
+            now: false,
+            listed: Vec::new(),
             note: None,
             busy: true,
         };
-        (wizard, Ask::Detect(Vec::new()))
-    }
-
-    /// The step after the first screen.
-    #[allow(clippy::unused_self)] // A later step will depend on the state.
-    fn after_found(&self) -> Step {
-        Step::Theme
+        (wizard, Ask::Detect)
     }
 
     /// Whether nothing was written in this run of the setup.
     pub(crate) fn nothing_written(&self) -> bool {
         matches!(
             self.step,
-            Step::Looking | Step::Found | Step::Theme | Step::Proposal
+            Step::Looking | Step::Found | Step::Theme | Step::Choices
         )
     }
 
@@ -248,181 +235,237 @@ impl Wizard {
     pub(crate) fn take(&mut self, reply: Reply) -> Option<Ask> {
         self.busy = false;
         match reply {
-            Reply::Found(found) => {
+            Reply::Found(found, agents) => {
                 let configured = found.configuration.exists;
-                // Taken before the path typed, if any, changed the proposal.
-                let chosen = self.kept.take().unwrap_or_else(|| self.chosen());
                 self.found = Some(found);
-                match self.step {
-                    Step::Looking => {
-                        self.step = if configured {
-                            Step::Repositories
-                        } else {
-                            Step::Found
-                        };
-                        self.cursor = 0;
-                        self.items = self.propose();
-                    }
-                    Step::Found | Step::Theme | Step::Proposal => {
-                        self.items = self.propose();
-                        self.choose(&chosen);
-                    }
-                    Step::Done | Step::Repositories => {}
+                self.agents = agents;
+                self.items = self.choices();
+                if self.step == Step::Looking {
+                    self.step = if configured { Step::Known } else { Step::Found };
+                    self.cursor = 0;
                 }
                 self.cursor = self.cursor.min(self.lines().saturating_sub(1));
                 None
             }
             Reply::Wrote(wrote) => {
+                let failed = wrote.iter().any(|(_, outcome)| outcome.is_err());
+                let projects = wrote
+                    .iter()
+                    .any(|(task, _)| matches!(task, Task::Project { .. } | Task::Ignore { .. }));
                 self.wrote = wrote;
-                self.step = Step::Done;
+                self.cursor = 0;
+                if projects || failed {
+                    // Said on the last screen, with what volee knows now.
+                    return Some(self.finish());
+                }
+                // The choices are made: the AI comes next.
+                self.step = Step::Ai;
+                self.cursor = self.first_usable().unwrap_or(0);
                 None
             }
-            // Opened, the setup makes way for its report (`App::setup_said`).
-            Reply::Claude(said) => {
-                self.note = said.err();
+            // The session works: volee follows it.
+            Reply::Claude(Ok(lines)) => {
+                self.told = lines;
+                self.step = Step::Following;
+                self.cursor = 0;
+                self.seen_session = false;
+                self.now = false;
+                self.session = None;
+                Some(Ask::Follow)
+            }
+            Reply::Claude(Err(why)) => {
+                self.note = Some(why);
                 None
+            }
+            Reply::Followed(progress) => {
+                if self.step != Step::Following {
+                    return None;
+                }
+                self.listed = progress.listed;
+                self.session = progress.session;
+                self.seen_session |= progress.session.is_some();
+                if progress.proposal != self.proposal {
+                    self.proposed = progress
+                        .proposal
+                        .iter()
+                        .flat_map(|p| p.projects.iter().chain(&p.ignore))
+                        .map(proposed_row)
+                        .collect();
+                    self.proposal = progress.proposal;
+                }
+                let over = self.now
+                    || (self.seen_session && matches!(progress.session, None | Some("ended")));
+                Some(if over {
+                    self.after_session()
+                } else {
+                    Ask::Follow
+                })
             }
             Reply::Changed(said) => {
                 self.note = Some(said.unwrap_or_else(|why| why));
                 self.busy = true;
-                Some(Ask::Detect(self.typed.clone()))
+                Some(Ask::Detect)
             }
         }
     }
 
-    /// What a line is about, whatever its place after a new look.
-    fn about(&self, item: Item) -> (Item, Option<PathBuf>) {
-        let path = |at: usize| {
-            let found = self.found.as_deref()?;
-            Some(found.repositories.get(at)?.path.clone())
-        };
-        match item {
-            Item::Repository(at) => (Item::Repository(0), path(at)),
-            Item::Hooks(at) => (Item::Hooks(0), path(at)),
-            Item::Config | Item::Review | Item::Theme => (item, None),
+    /// The session is over: what the AI proposed is shown to be validated;
+    /// without a proposal, the last screen.
+    fn after_session(&mut self) -> Ask {
+        if self.proposed.is_empty() {
+            return self.finish();
         }
+        self.step = Step::Projects;
+        self.cursor = 0;
+        self.busy = true;
+        Ask::Detect
     }
 
-    /// The lines the person changed; the others follow what is found.
-    fn chosen(&self) -> Chosen {
-        let proposed = self.propose();
-        self.items
-            .iter()
-            .filter(|line| !proposed.contains(line))
-            .map(|(item, ticked)| (self.about(*item), *ticked))
-            .collect()
+    /// The last screen, once the machine is read again.
+    fn finish(&mut self) -> Ask {
+        self.step = Step::Done;
+        self.cursor = 0;
+        self.busy = true;
+        Ask::Detect
     }
 
-    /// Keeps the person's ticks on the lines that are still there.
-    fn choose(&mut self, chosen: &[((Item, Option<PathBuf>), bool)]) {
-        let ticks: Vec<bool> = self
-            .items
-            .iter()
-            .map(|(item, ticked)| {
-                let about = self.about(*item);
-                chosen
-                    .iter()
-                    .find(|(was, _)| *was == about)
-                    .map_or(*ticked, |(_, was)| *was)
-            })
-            .collect();
-        for ((_, ticked), was) in self.items.iter_mut().zip(ticks) {
-            *ticked = was;
-        }
-    }
-
-    /// The proposal: a `config.lua` when there is none with its repositories,
-    /// the review it may switch on, then the hooks of every repository that
-    /// lacks them.
-    fn propose(&self) -> Vec<(Item, bool)> {
-        let Some(found) = &self.found else {
-            return Vec::new();
-        };
+    /// The choices: connect the AIs that are not, the review, the theme.
+    fn choices(&self) -> Vec<(Item, bool)> {
+        let was = |item: Item| self.items.iter().find(|(i, _)| *i == item).map(|(_, t)| *t);
         let mut items = Vec::new();
-        if !found.configuration.exists {
-            items.push((Item::Config, true));
-            // Ticked where a session runs, where volee was started, or where
-            // the person typed.
-            for (at, repository) in found.repositories.iter().enumerate() {
-                if repository.exists {
-                    let ticked = repository.sessions > 0
-                        || repository.started_here
-                        || self.typed.contains(&repository.path);
-                    items.push((Item::Repository(at), ticked));
-                }
-            }
-            // Unticked: it spends quota, so it waits for a yes.
-            items.push((Item::Review, false));
+        if self.to_connect() {
+            items.push((Item::Agents, was(Item::Agents).unwrap_or(true)));
         }
-        for (at, repository) in found.repositories.iter().enumerate() {
-            let hooks = hooks_of(found, repository);
-            if repository.exists && !matches!(hooks, Hooks::Here | Hooks::Elsewhere(_)) {
-                // Never ticked for a file git would commit (it holds a token),
-                // nor to take over the hooks of another daemon.
-                let ticked = hooks == Hooks::No
-                    && (repository.sessions > 0 || repository.started_here)
-                    && repository.hooks_file_ignored == Some(true);
-                items.push((Item::Hooks(at), ticked));
-            }
-        }
+        // Unticked: it spends quota, so it waits for a yes.
+        items.push((Item::Review, was(Item::Review).unwrap_or(false)));
         if self.chosen_theme().is_some() {
             items.push((Item::Theme, true));
         }
         items
     }
 
-    /// The repositories of the detection that the repositories screen lists.
-    pub(crate) fn rows(&self) -> Vec<&Repository> {
+    /// Whether there is an AI volee works with that it is not connected to.
+    pub(crate) fn to_connect(&self) -> bool {
+        let usable = self
+            .found
+            .as_deref()
+            .is_some_and(|found| found.ais.iter().any(|ai| ai.usable));
+        usable
+            && match &self.agents {
+                Ok(links) => links.is_empty() || links.iter().any(|link| !link.connected),
+                // Not readable: offered, and the write says why it fails.
+                Err(_) => true,
+            }
+    }
+
+    /// The AIs of the detection, usable first.
+    pub(crate) fn ais(&self) -> Vec<&Ai> {
+        let Some(found) = &self.found else {
+            return Vec::new();
+        };
+        let mut ais: Vec<&Ai> = found.ais.iter().collect();
+        ais.sort_by_key(|ai| !ai.usable);
+        ais
+    }
+
+    fn first_usable(&self) -> Option<usize> {
+        self.ais().iter().position(|ai| ai.usable)
+    }
+
+    /// The projects the person may take: the ones not listed yet that an AI
+    /// worked in or left a mark in, a session runs in, or volee started in.
+    pub(crate) fn candidates(&self) -> Vec<&Repository> {
+        if !self.proposed.is_empty() {
+            // What the AI proposed, minus what is listed already.
+            return self
+                .proposed
+                .iter()
+                .filter(|r| r.exists && !self.is_listed(&r.path))
+                .collect();
+        }
         self.found.as_deref().map_or_else(Vec::new, |found| {
             found
                 .repositories
                 .iter()
-                .filter(|r| r.exists || r.listed_in.is_some())
+                .filter(|r| r.exists && r.listed_in.is_none())
+                .filter(|r| r.sessions > 0 || r.started_here || !r.ais.is_empty())
                 .collect()
         })
+    }
+
+    fn is_listed(&self, path: &std::path::Path) -> bool {
+        self.listed.iter().any(|(_, listed)| listed == path)
+            || self.found.as_deref().is_some_and(|found| {
+                found
+                    .repositories
+                    .iter()
+                    .any(|r| r.path == path && r.listed_in.is_some())
+            })
+    }
+
+    /// Whether the project is to be ignored: the AI said so and the person
+    /// did not take it back, or the person pressed `Z`.
+    pub(crate) fn is_ignored(&self, repository: &Repository) -> bool {
+        self.ignoring
+            .get(&repository.path)
+            .copied()
+            .unwrap_or_else(|| {
+                self.proposal
+                    .as_ref()
+                    .is_some_and(|p| p.ignore.iter().any(|i| i.path == repository.path))
+            })
+    }
+
+    /// Whether a project is ticked: where a session runs, where volee was
+    /// started, or where an AI volee works with left its marks.
+    pub(crate) fn ticked(&self, repository: &Repository) -> bool {
+        if self.is_ignored(repository) {
+            return false;
+        }
+        if !self.proposed.is_empty() {
+            return self.chosen.get(&repository.path).copied().unwrap_or(true);
+        }
+        self.chosen
+            .get(&repository.path)
+            .copied()
+            .unwrap_or_else(|| {
+                let usable = |id: &str| {
+                    self.found
+                        .as_deref()
+                        .is_some_and(|f| f.ais.iter().any(|ai| ai.usable && ai.id == id))
+                };
+                repository.sessions > 0
+                    || repository.started_here
+                    || repository.ais.iter().any(|id| usable(id))
+            })
+    }
+
+    /// The projects volee lists, with where they are listed.
+    pub(crate) fn known(&self) -> Vec<&Repository> {
+        self.found.as_deref().map_or_else(Vec::new, |found| {
+            found
+                .repositories
+                .iter()
+                .filter(|r| r.listed_in.is_some())
+                .collect()
+        })
+    }
+
+    /// The rows of the `Known` step: the projects listed, then the seen ones.
+    pub(crate) fn rows(&self) -> Vec<&Repository> {
+        let mut rows = self.known();
+        rows.extend(self.candidates());
+        rows
     }
 
     fn lines(&self) -> usize {
         match self.step {
-            Step::Proposal => self.groups().len(),
-            Step::Repositories => self.rows().len(),
+            Step::Choices => self.items.len(),
+            Step::Ai => self.ais().len(),
+            Step::Projects => self.candidates().len(),
+            Step::Known => self.rows().len(),
             _ => 0,
         }
-    }
-
-    /// The lines of the proposal as the person sees and moves over them: one
-    /// per repository, where listing it in `config.lua` and writing its hooks
-    /// share the line. Each group holds the indexes of its items.
-    pub(crate) fn groups(&self) -> Vec<Vec<usize>> {
-        let mut groups: Vec<Vec<usize>> = Vec::new();
-        for (index, (item, _)) in self.items.iter().enumerate() {
-            let partner = match item {
-                Item::Hooks(at) => self
-                    .items
-                    .iter()
-                    .position(|(other, _)| *other == Item::Repository(*at)),
-                _ => None,
-            };
-            match partner.and_then(|p| groups.iter_mut().find(|g| g.contains(&p))) {
-                Some(group) => group.push(index),
-                None => groups.push(vec![index]),
-            }
-        }
-        groups
-    }
-
-    /// The repositories a new `config.lua` would list.
-    pub(crate) fn listed(&self) -> Vec<(String, PathBuf)> {
-        self.found.as_deref().map_or_else(Vec::new, |found| {
-            self.items
-                .iter()
-                .filter_map(|(item, ticked)| match item {
-                    Item::Repository(at) if *ticked => found.repositories.get(*at),
-                    _ => None,
-                })
-                .map(|r| (r.name.clone(), r.path.clone()))
-                .collect()
-        })
     }
 
     /// Whether the review of every finished work is ticked.
@@ -430,27 +473,48 @@ impl Wizard {
         self.items.contains(&(Item::Review, true))
     }
 
-    /// What `y` writes. The review is a line of `config.lua`, not a task of
-    /// its own.
+    /// What `y` writes on the choices. The review is a line of `config.lua`,
+    /// not a task of its own, and `config.lua` is written once, when there is
+    /// none.
     pub(crate) fn tasks(&self) -> Vec<Task> {
         let Some(found) = &self.found else {
             return Vec::new();
         };
-        self.items
-            .iter()
-            .filter(|(_, ticked)| *ticked)
-            .filter_map(|(item, _)| match item {
-                Item::Config => Some(Task::Config {
-                    repositories: self.listed(),
-                    auto_review: self.review(),
-                }),
-                // Lines of `config.lua`, not tasks of their own.
-                Item::Repository(_) | Item::Review => None,
-                Item::Hooks(at) => found.repositories.get(*at).map(|r| Task::Hooks {
-                    name: r.name.clone(),
-                    path: r.path.clone(),
-                }),
-                Item::Theme => self.chosen_theme().cloned().map(Task::Theme),
+        let mut tasks = Vec::new();
+        if !found.configuration.exists {
+            tasks.push(Task::Config {
+                auto_review: self.review(),
+            });
+        }
+        for (item, ticked) in &self.items {
+            match item {
+                Item::Agents if *ticked => tasks.push(Task::Agents),
+                Item::Theme if *ticked => {
+                    tasks.extend(self.chosen_theme().cloned().map(Task::Theme));
+                }
+                Item::Agents | Item::Review | Item::Theme => {}
+            }
+        }
+        tasks
+    }
+
+    /// What `y` writes on the projects.
+    pub(crate) fn project_tasks(&self) -> Vec<Task> {
+        self.candidates()
+            .into_iter()
+            .filter_map(|r| {
+                if self.is_ignored(r) {
+                    Some(Task::Ignore {
+                        name: r.name.clone(),
+                        path: r.path.clone(),
+                        reason: r.seen.last().cloned().unwrap_or_default(),
+                    })
+                } else {
+                    self.ticked(r).then(|| Task::Project {
+                        name: r.name.clone(),
+                        path: r.path.clone(),
+                    })
+                }
             })
             .collect()
     }
@@ -464,7 +528,7 @@ impl Wizard {
     pub(crate) fn key(&mut self, key: KeyCode, host: &dyn SetupHost) -> Outcome {
         self.note = None;
         if self.prompt.is_some() {
-            return self.prompt_key(key, host);
+            return self.prompt_key(key);
         }
         match key {
             KeyCode::Char('q') => return Outcome::Quit,
@@ -483,14 +547,8 @@ impl Wizard {
             KeyCode::Down | KeyCode::Char('j') => {
                 self.cursor = (self.cursor + 1).min(self.lines().saturating_sub(1));
             }
-            KeyCode::Char('s')
-                if matches!(self.step, Step::Found | Step::Repositories)
-                    && self.found.as_ref().is_some_and(|f| f.claude.supported) =>
-            {
-                return self.ask(Ask::Claude);
-            }
-            KeyCode::Char('c') if self.step != Step::Done => {
-                return self.ask(Ask::Detect(self.typed.clone()));
+            KeyCode::Char('c') if !matches!(self.step, Step::Done | Step::Following) => {
+                return self.ask(Ask::Detect);
             }
             _ => return self.step_key(key, host),
         }
@@ -504,41 +562,73 @@ impl Wizard {
                 self.step = Step::Found;
                 self.cursor = 0;
             }
-            (Step::Found, KeyCode::Char('+')) => self.type_path(String::new(), &host.home()),
-            (Step::Proposal, KeyCode::Char(' ')) => {
-                // One key for the whole line: all off when all are on, else all on.
-                if let Some(group) = self.groups().get(self.cursor) {
-                    let on = !group.iter().all(|i| self.items[*i].1);
-                    for i in group {
-                        self.items[*i].1 = on;
-                    }
-                }
-            }
-            (Step::Proposal, KeyCode::Left) => {
+            (Step::Choices, KeyCode::Left) => {
                 self.step = Step::Theme;
                 self.cursor = 0;
             }
-            (Step::Proposal, KeyCode::Char('o')) => self.read_whole(host),
-            (Step::Proposal, KeyCode::Enter) => {
-                if self.tasks().is_empty() {
-                    self.note = Some("Nothing is ticked: nothing to write.".to_owned());
-                } else {
-                    self.prompt = Some(Prompt::Write);
+            (Step::Choices, KeyCode::Char(' ')) => {
+                if let Some((_, ticked)) = self.items.get_mut(self.cursor) {
+                    *ticked = !*ticked;
                 }
             }
-            (Step::Done, KeyCode::Enter) => return Outcome::Close,
-            (Step::Repositories, KeyCode::Char('+')) => {
-                // The seen repository under the arrows is offered to add.
-                let start = self
-                    .rows()
-                    .get(self.cursor)
-                    .filter(|r| r.listed_in.is_none())
-                    .map(|r| volee_config::with_tilde(&r.path, &host.home()))
-                    .unwrap_or_default();
-                self.type_path(start, &host.home());
+            (Step::Choices, KeyCode::Char('o')) => self.read_whole(host),
+            (Step::Choices, KeyCode::Enter) => self.prompt = Some(Prompt::Write),
+            (Step::Ai, KeyCode::Enter) => return self.start_session(),
+            (Step::Ai, KeyCode::Char('m')) => {
+                self.step = Step::Projects;
+                self.cursor = 0;
             }
-            (Step::Repositories, KeyCode::Char(' ')) => self.ask_hooks(),
-            (Step::Repositories, KeyCode::Char('x')) => self.ask_forget(),
+            (Step::Projects, KeyCode::Char(' ')) => {
+                if let Some(path) = self.candidates().get(self.cursor).map(|r| r.path.clone()) {
+                    let on = !self
+                        .candidates()
+                        .get(self.cursor)
+                        .is_some_and(|r| self.ticked(r));
+                    self.chosen.insert(path.clone(), on);
+                    // Taking a project back from the ignored ones.
+                    if on {
+                        self.ignoring.insert(path, false);
+                    }
+                }
+            }
+            // `Z`: ignore the project, or take it back.
+            (Step::Projects, KeyCode::Char('Z')) => {
+                if let Some(path) = self.candidates().get(self.cursor).map(|r| r.path.clone()) {
+                    let now = self
+                        .candidates()
+                        .get(self.cursor)
+                        .is_some_and(|r| self.is_ignored(r));
+                    self.ignoring.insert(path, !now);
+                }
+            }
+            // The one Enter that validates the whole list.
+            (Step::Projects, KeyCode::Enter) => {
+                if self.project_tasks().is_empty() {
+                    self.note = Some("Nothing is ticked: nothing to list.".to_owned());
+                } else {
+                    return self.write();
+                }
+            }
+            (Step::Following, KeyCode::Enter) => {
+                // A last look first: a list handed over a second ago is not
+                // read yet.
+                self.now = true;
+                return Outcome::Ask(Ask::Follow);
+            }
+            (Step::Done, KeyCode::Enter) => return Outcome::Close,
+            (Step::Projects, KeyCode::Left) | (Step::Known, KeyCode::Char('s')) => {
+                self.step = Step::Ai;
+                self.cursor = self.first_usable().unwrap_or(0);
+            }
+            (Step::Known, KeyCode::Char('g')) => {
+                if self.to_connect() {
+                    self.prompt = Some(Prompt::Connect);
+                } else {
+                    self.note = Some("volee is connected to the AIs it works with.".to_owned());
+                }
+            }
+            (Step::Known, KeyCode::Char(' ')) => self.ask_add(),
+            (Step::Known, KeyCode::Char('x')) => self.ask_forget(),
             _ => {}
         }
         Outcome::Stay
@@ -548,98 +638,83 @@ impl Wizard {
         let Some(found) = &self.found else {
             return;
         };
-        if !found.claude.supported {
+        if !found.claude.supported && !found.ais.iter().any(|ai| ai.usable) {
             self.note = Some(format!(
                 "volee needs Claude Code {} or later: nothing is proposed.",
                 found.claude.minimum
             ));
-        } else if self.items.is_empty() {
-            self.note = Some("Nothing to write: esc closes.".to_owned());
         } else {
-            self.step = self.after_found();
+            self.step = Step::Theme;
             self.cursor = 0;
         }
     }
 
-    fn type_path(&mut self, text: String, home: &Path) {
-        let suggestions = paths::suggest(&text, home);
-        self.prompt = Some(Prompt::Path {
-            text,
-            suggestions,
-            at: 0,
-            refused: None,
-        });
+    /// `↵` on an AI: its session, when volee works with it.
+    fn start_session(&mut self) -> Outcome {
+        let Some(ai) = self.ais().get(self.cursor).copied() else {
+            return Outcome::Stay;
+        };
+        if let Some(why) = ai.why_not.clone().filter(|_| !ai.usable) {
+            self.note = Some(format!("{}: {why}.", ai.name));
+            return Outcome::Stay;
+        }
+        self.ask(Ask::Claude)
     }
 
-    /// `o`: the whole of what the line under the arrows would write.
+    /// `↵` then `y` on the last step of the choices or the projects.
+    fn write(&mut self) -> Outcome {
+        let tasks = if self.step == Step::Projects {
+            self.project_tasks()
+        } else {
+            self.tasks()
+        };
+        if tasks.is_empty() {
+            // Nothing to write on the choices: on to the AI.
+            self.step = Step::Ai;
+            self.cursor = self.first_usable().unwrap_or(0);
+            return Outcome::Stay;
+        }
+        self.ask(Ask::Write(tasks))
+    }
+
+    /// `o`: the whole of what the choices would write.
     fn read_whole(&mut self, host: &dyn SetupHost) {
-        let Some(found) = &self.found else {
-            return;
-        };
-        // On a repository line, the hooks are what has a file to show.
-        let at = self.groups().get(self.cursor).and_then(|group| {
-            group
-                .iter()
-                .find(|i| matches!(self.items[**i].0, Item::Hooks(_)))
-                .or(group.first())
-                .copied()
-        });
-        let lines = match at.and_then(|i| self.items.get(i)) {
-            Some((Item::Config | Item::Repository(_) | Item::Review, _)) => {
-                view::config_text(self, &host.home(), host.command())
-                    .lines()
-                    .map(str::to_owned)
-                    .collect()
+        let mut lines = Vec::new();
+        for task in self.tasks() {
+            match task {
+                Task::Config { .. } => lines.extend(
+                    view::config_text(self, &host.home(), host.command())
+                        .lines()
+                        .map(str::to_owned),
+                ),
+                Task::Theme(chosen) => lines.push(format!(
+                    "{}: theme = \"{}\"",
+                    crate::theme::settings::FILE,
+                    chosen.theme.as_deref().unwrap_or_default()
+                )),
+                Task::Agents => lines.push(format!(
+                    "{} agents setup: hooks in the settings of each AI's account",
+                    host.command()
+                )),
+                Task::Project { .. } | Task::Ignore { .. } => {}
             }
-            Some((Item::Theme, _)) => {
-                let Some(chosen) = self.chosen_theme() else {
-                    return;
-                };
-                let name = chosen.theme.as_deref().unwrap_or_default();
-                vec![format!(
-                    "{}: theme = \"{name}\"",
-                    crate::theme::settings::FILE
-                )]
-            }
-            Some((Item::Hooks(at), _)) => {
-                let Some(repository) = found.repositories.get(*at) else {
-                    return;
-                };
-                match host.hooks_preview(&repository.path) {
-                    Ok(text) => text.lines().map(str::to_owned).collect(),
-                    Err(why) => vec![why],
-                }
-            }
-            None => return,
-        };
+            lines.push(String::new());
+        }
+        lines.pop();
         self.prompt = Some(Prompt::Whole(lines));
     }
 
-    fn ask_hooks(&mut self) {
-        let Some(found) = &self.found else {
-            return;
-        };
+    fn ask_add(&mut self) {
         let Some(repository) = self.rows().get(self.cursor).copied() else {
             return;
         };
-        if !repository.exists {
-            self.note = Some(format!("{} is not there.", repository.path.display()));
+        if repository.listed_in.is_some() {
+            self.note = Some(format!("{} is listed already.", repository.name));
             return;
         }
-        let on = match hooks_of(found, repository) {
-            Hooks::Here => false,
-            Hooks::No | Hooks::OtherPort => true,
-            Hooks::Elsewhere(file) => {
-                self.note = Some(format!(
-                    "volee's hooks come from {file}, which this screen does not write."
-                ));
-                return;
-            }
-        };
-        self.prompt = Some(Prompt::Hooks {
+        self.prompt = Some(Prompt::Add {
             name: repository.name.clone(),
             path: repository.path.clone(),
-            on,
         });
     }
 
@@ -661,91 +736,42 @@ impl Wizard {
         }
     }
 
-    fn prompt_key(&mut self, key: KeyCode, host: &dyn SetupHost) -> Outcome {
+    fn prompt_key(&mut self, key: KeyCode) -> Outcome {
         let Some(prompt) = self.prompt.take() else {
             return Outcome::Stay;
         };
         match prompt {
-            Prompt::Path {
-                mut text,
-                mut suggestions,
-                mut at,
-                mut refused,
-            } => {
-                let home = host.home();
-                let mut typed = false;
-                match key {
-                    KeyCode::Esc => return Outcome::Stay,
-                    KeyCode::Char(c) => {
-                        text.push(c);
-                        typed = true;
-                    }
-                    KeyCode::Backspace => {
-                        text.pop();
-                        typed = true;
-                    }
-                    KeyCode::Up => at = at.saturating_sub(1),
-                    KeyCode::Down => at = (at + 1).min(suggestions.len().saturating_sub(1)),
-                    KeyCode::Tab => {
-                        if let Some(completed) = paths::complete(&text, &suggestions, at, &home) {
-                            text = completed;
-                            typed = true;
-                        }
-                    }
-                    KeyCode::Enter => match host.main_checkout(&paths::expand(&text, &home)) {
-                        Ok(path) => return self.add(path),
-                        Err(why) => refused = Some(why),
-                    },
-                    _ => {}
-                }
-                if typed {
-                    suggestions = paths::suggest(&text, &home);
-                    at = 0;
-                    refused = None;
-                }
-                self.prompt = Some(Prompt::Path {
-                    text,
-                    suggestions,
-                    at,
-                    refused,
-                });
-                Outcome::Stay
-            }
-            Prompt::Write if key == KeyCode::Char('y') => {
-                let tasks = self.tasks();
-                self.ask(Ask::Write(tasks))
-            }
-            Prompt::Hooks { path, on, .. } if key == KeyCode::Char('y') => {
-                self.ask(Ask::Hooks(path, on))
-            }
+            Prompt::Write if key == KeyCode::Char('y') => self.write(),
+            Prompt::Add { path, .. } if key == KeyCode::Char('y') => self.ask(Ask::Add(path)),
             Prompt::Forget(name) if key == KeyCode::Char('y') => self.ask(Ask::Forget(name)),
-            Prompt::Write | Prompt::Hooks { .. } | Prompt::Forget(_) | Prompt::Whole(_) => {
-                Outcome::Stay
-            }
+            Prompt::Connect if key == KeyCode::Char('y') => self.ask(Ask::Connect),
+            Prompt::Write
+            | Prompt::Add { .. }
+            | Prompt::Forget(_)
+            | Prompt::Connect
+            | Prompt::Whole(_) => Outcome::Stay,
         }
     }
+}
 
-    /// A typed repository: on the first screens it joins what was found and
-    /// is written with the rest; later it goes in `repos.json`.
-    fn add(&mut self, path: PathBuf) -> Outcome {
-        if self.step == Step::Repositories {
-            return self.ask(Ask::Add(path));
-        }
-        // What the person changed so far, judged against the proposal they
-        // saw: the typed path ticks its line, which is not a change of theirs.
-        self.kept = Some(self.chosen());
-        self.typed.push(path);
-        let typed = self.typed.clone();
-        self.ask(Ask::Detect(typed))
-    }
-
-    /// Text pasted while a path is typed.
-    pub(crate) fn paste(&mut self, pasted: &str, host: &dyn SetupHost) {
-        if matches!(self.prompt, Some(Prompt::Path { .. })) {
-            for c in pasted.trim_end_matches(['\r', '\n']).chars() {
-                let c = if c.is_control() { ' ' } else { c };
-                self.prompt_key(KeyCode::Char(c), host);
-            }
-        }
+/// A row for a project the AI proposed, with its reason.
+fn proposed_row(proposed: &volee_setup::proposal::Proposed) -> Repository {
+    Repository {
+        name: proposed
+            .path
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+        path: proposed.path.clone(),
+        exists: proposed.path.is_dir(),
+        listed_in: None,
+        seen: if proposed.note.is_empty() {
+            Vec::new()
+        } else {
+            vec![proposed.note.clone()]
+        },
+        sessions: 0,
+        started_here: false,
+        ais: Vec::new(),
+        marks: Vec::new(),
     }
 }

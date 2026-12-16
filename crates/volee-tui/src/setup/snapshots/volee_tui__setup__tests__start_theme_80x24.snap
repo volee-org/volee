@@ -25,4 +25,4 @@ expression: "screen(&mut app, 80, 24)"
   ┃                                                                          ┃
   ┃  ↑↓ look   ↵ keep   b background   ← back   esc skip                     ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  SETUP   2 of 3 · colors                                    ↵ keep   esc skip
+  SETUP   2 of 4 · colors                                    ↵ keep   esc skip

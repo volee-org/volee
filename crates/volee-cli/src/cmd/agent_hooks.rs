@@ -441,47 +441,6 @@ pub(crate) fn tidy(paths: &Paths, outcome: &Outcome) -> Result<()> {
 
 // ---- for the guided start and the sessions volee launches -----------------
 
-/// What the guided start's project screens do, without printing.
-pub(crate) fn hooks_on(paths: &Paths, project: &Path) -> Result<()> {
-    let scope = scope(Some(project), false)?;
-    let wiring = wiring(paths, project_of(&scope))?;
-    let outcomes = agents::setup(&env(), &scope, &wiring, Some(Agent::Claude), false);
-    note_created(paths, &outcomes, false)?;
-    refuse_skipped(&outcomes)
-}
-
-/// The inverse of [`hooks_on`].
-pub(crate) fn hooks_off(paths: &Paths, project: &Path) -> Result<()> {
-    let scope = scope(Some(project), true)?;
-    let wiring = wiring(paths, project_of(&scope))?;
-    for outcome in agents::remove(&env(), &scope, &wiring, Some(Agent::Claude), false) {
-        tidy(paths, &outcome)?;
-        refuse_skipped(&[outcome])?;
-    }
-    Ok(())
-}
-
-fn refuse_skipped(outcomes: &[Outcome]) -> Result<()> {
-    for outcome in outcomes {
-        if let Change::Skipped(why) = &outcome.change {
-            bail!("{why}");
-        }
-    }
-    Ok(())
-}
-
-/// The project's file as [`hooks_on`] would write it.
-pub(crate) fn hooks_preview(paths: &Paths, project: &Path) -> Result<String> {
-    let scope = scope(Some(project), false)?;
-    let wiring = wiring(paths, project_of(&scope))?;
-    agents::preview(&env(), &scope, &wiring).map_err(anyhow::Error::msg)
-}
-
-/// How many events volee's hooks relay.
-pub(crate) const fn hook_events() -> usize {
-    agents::CLAUDE_EVENTS.len()
-}
-
 /// The hooks file given, with `--settings`, to the sessions volee launches: a
 /// new worktree has not got the repository's local settings. It holds the same
 /// entries `setup` writes, so Claude Code runs each handler once when the
