@@ -281,6 +281,9 @@ pub struct App {
     pub folded: BTreeSet<Section>,
     /// The window over the screen.
     pub overlay: Option<Overlay>,
+    /// How many lines of the key list are scrolled off, in a terminal too
+    /// small to show it whole.
+    pub help_scroll: usize,
     /// The live view of an agent, over everything.
     pub(crate) live: Option<crate::live::LiveView>,
     /// The session that can be gone to in the multiplexer volee runs in, and
@@ -1037,6 +1040,12 @@ impl App {
             match key.code {
                 KeyCode::Esc => self.overlay = None,
                 KeyCode::Char('q') => return Some(Effect::Quit),
+                KeyCode::Down | KeyCode::Char('j') if *overlay == Overlay::Help => {
+                    self.help_scroll += 1;
+                }
+                KeyCode::Up | KeyCode::Char('k') if *overlay == Overlay::Help => {
+                    self.help_scroll = self.help_scroll.saturating_sub(1);
+                }
                 KeyCode::Up | KeyCode::Char('k') if rail => self.arrow(KeyCode::Up),
                 KeyCode::Down | KeyCode::Char('j') if rail => self.arrow(KeyCode::Down),
                 KeyCode::Left | KeyCode::Char('h') if rail => self.arrow(KeyCode::Left),
@@ -1059,7 +1068,10 @@ impl App {
         }
         match key.code {
             KeyCode::Char('q') => return Some(Effect::Quit),
-            KeyCode::Char('?') => self.overlay = Some(Overlay::Help),
+            KeyCode::Char('?') => {
+                self.help_scroll = 0;
+                self.overlay = Some(Overlay::Help);
+            }
             KeyCode::Char('T') => self.choose_theme(),
             KeyCode::Char('D') if self.demo.is_none() && self.snapshot.agents.is_empty() => {
                 return Some(Effect::Demo);

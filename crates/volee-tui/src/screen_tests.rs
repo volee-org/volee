@@ -772,3 +772,21 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
     let pay = shown.iter().find(|a| a.session_id == "pay-worker").unwrap();
     assert_eq!(app.status(pay).words(), "ended");
 }
+
+#[test]
+fn help_scrolls_in_a_terminal_of_24_rows() {
+    let mut app = app();
+    screen(&mut app, 80, 24);
+    press(&mut app, &[KeyCode::Char('?')]);
+    let top = screen(&mut app, 80, 24);
+    assert!(top.contains("EVERYWHERE"), "{top}");
+    assert!(top.contains("more keys"), "{top}");
+    assert!(!top.contains("No key decides"), "{top}");
+    press(&mut app, &[KeyCode::Down; 12]);
+    let end = screen(&mut app, 80, 24);
+    assert!(end.contains("e E"), "{end}");
+    assert!(end.contains("No key decides"), "{end}");
+    // Any other key closes it.
+    press(&mut app, &[KeyCode::Char('x')]);
+    assert!(app.overlay.is_none());
+}
