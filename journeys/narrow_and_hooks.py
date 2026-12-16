@@ -46,8 +46,10 @@ def run(j):
     # No hooks of its own: only what the project's settings say.
     agent = j.agent("silent", PROMPT.format(name), hooks=False)
     j.require("volee lists the session", ui.sees(agent.name[:14], timeout=60))
+    # Claude Code 2.1.348 writes the tool call to the transcript only once it is answered:
+    # what a person sees, the question in the terminal, is what proves the wait.
     j.check("the session waits for a permission in its own terminal: the command has not run",
-            j.wait(lambda: any(call["result"] is None for call in agent.tool_calls("Bash")), 90, 1)
+            j.wait(lambda: "Do you want to proceed?" in agent.pane.screen(), 90, 1)
             and not os.path.exists(os.path.join(j.sandbox.trials, name)))
     j.check("the daemon stored no hook event for it", j.events(agent.session_id) == [])
 

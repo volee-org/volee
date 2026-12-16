@@ -103,12 +103,13 @@ def run(j):
         entry = json.loads(J.read_text(box.hooks_file))["hooks"]["PermissionRequest"][0]["hooks"][0]
     except (TypeError, KeyError, IndexError, json.JSONDecodeError):
         entry = {}
-    j.check("the repository's hooks post to a volee hook server, with this volee's token",
-            str(entry.get("url", "")).endswith("/hooks/PermissionRequest") and token
-            and entry.get("headers", {}).get("Authorization") == "Bearer " + token,
-            entry.get("url"))
+    command = str(entry.get("command", ""))
+    j.check("the repository's hooks are volee commands for this home, and hold no token",
+            command.startswith("VOLEE_HOOK=1 ") and command.endswith(" hook PermissionRequest")
+            and j.state_dir in command and token not in (J.read_text(box.hooks_file) or ""),
+            command)
     reached = [path for path in others
-               if token and token in (J.read_text(
+               if "VOLEE_HOOK=1" in (J.read_text(
                    os.path.join(path, ".claude", "settings.local.json")) or "")]
     j.check("no other repository got hooks", not reached, reached or "")
 
