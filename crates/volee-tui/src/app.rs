@@ -364,6 +364,11 @@ impl App {
         // Nothing is polled: the worktrees are read when an agent that
         // could be in one, or could change one, moved.
         let moved = in_worktrees(&self.snapshot) != in_worktrees(&snapshot);
+        // Where the selection stood in the list, to hand it to a neighbour.
+        let stood = self
+            .selected
+            .as_deref()
+            .and_then(|id| self.urgent().iter().position(|a| a.session_id == id));
         self.launching.busy = launch::Busy::of(&snapshot);
         self.snapshot = snapshot;
         self.connection = Connection::Online;
@@ -375,17 +380,23 @@ impl App {
             .is_some_and(|id| self.decision(id).is_some());
         let on_closed =
             self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
-        if self.selected_agent().is_none() && !asked && !on_closed {
-            self.selected = self
-                .urgent()
+        // An agent that ended and left the list is not a selection to keep.
+        let left = self.selected_agent().is_none_or(|a| !self.shown(a));
+        if left && !asked && !on_closed {
+            let listed = self.urgent();
+            // What waits for the person first, else the neighbour of the one
+            // that left, else the most urgent.
+            let waiting = listed
                 .first()
-                .map(|a| a.session_id.clone())
-                .or_else(|| {
-                    self.snapshot
-                        .decisions
-                        .first()
-                        .map(|d| d.session_id.clone())
-                });
+                .filter(|a| self.status(a).waits_for_you())
+                .or_else(|| stood.and_then(|at| listed.get(at.min(listed.len().saturating_sub(1)))))
+                .or_else(|| listed.first());
+            self.selected = waiting.map(|a| a.session_id.clone()).or_else(|| {
+                self.snapshot
+                    .decisions
+                    .first()
+                    .map(|d| d.session_id.clone())
+            });
         }
         // Opens once: on All until a lead or a mission exists.
         if !self.opened && !self.urgent().is_empty() {
@@ -1035,6 +1046,14 @@ impl App {
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
         }
+        // A window that only reports a result gives way to the next key, and
+        // that key does what it always does: `esc` is the only one it keeps.
+        if matches!(self.overlay, Some(Overlay::Told(_))) {
+            self.overlay = None;
+            if key.code == KeyCode::Esc {
+                return None;
+            }
+        }
         if let Some(overlay) = &self.overlay {
             let rail = *overlay == Overlay::Rail;
             match key.code {
@@ -1083,7 +1102,7 @@ impl App {
                 }
             }
             KeyCode::Char('o') => {
-                if self.selected_agent().is_some() {
+                if self.selected_agent().is_some_and(|a| self.shown(a)) {
                     self.overlay = Some(Overlay::Card);
                 }
             }
