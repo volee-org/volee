@@ -943,3 +943,32 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
     );
     assert!(screen(&mut app).contains("projects"));
 }
+
+#[test]
+fn the_projects_window_says_an_ignored_folder_takes_the_projects_under_it() {
+    use volee_proto::act::{ProjectList, ProjectRow};
+    let mut app = app();
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(keys(&mut app, "P"), Some(Effect::Call(Call::Projects)));
+    let row = |path: &str, name: &str, ignored: bool| ProjectRow {
+        path: path.into(),
+        name: name.to_owned(),
+        ignored,
+        reason: ignored.then(|| "test folder".to_owned()),
+        sessions: 0,
+    };
+    app.reply(Reply::Projects(ProjectList {
+        projects: vec![
+            row("/w/sandbox", "sandbox", true),
+            row("/w/sandbox/alpha", "alpha", true),
+            row("/w/trial", "trial", true),
+        ],
+    }));
+    let window = screen(&mut app);
+    assert!(
+        window.contains("sandbox/ and every project under it (1 known)"),
+        "{window}"
+    );
+    assert!(!window.contains("trial/ and every"), "{window}");
+    insta::assert_snapshot!("projects_folder_100x30", window);
+}

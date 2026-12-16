@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/act/tests.rs
+expression: window
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+┏━ RAIL ━━━━━━━━━━━━━━━━━┓ ╭─ TREE · lead-shop ────────────────────────────────────────────────────╮
+┃ ▾ LEADS ────────────── ┃ │                                                                       │
+┃   ◆ lead-shop        ◉ ┃ │   ◆ lead-shop                        lead        ◉ 1 waits       38%  │
+┃                        ┃ │   ├─ ◆ auth-refactor                 mission     ● working       38%  │
+┃ ▾ MISSIONS ─────────── ┃ │   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  │
+┃   ◆ auth-refactor    ● ┃ │ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  │
+┃   ◆ checkout         ◉ ┃ │      │  ├─ ◇ Explore: cart totals                           ● 2 min   │
+┃                        ┃ │      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   │
+┃ ▾┏━ projects ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
+┃  ┃  ▸ sandbox            ignored · sandbox/ and every project under it (1 known)   /w/sandb…  ┃  │
+┃  ┃    alpha              ignored · test folder   /w/sandbox/alpha                             ┃  │
+┃ ▾┃    trial              ignored · test folder   /w/trial                                     ┃  │
+┃  ┃                                                                                            ┃  │
+┃  ┃  Z ignore   z take back   esc close                                                        ┃  │
+┃  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+┃                        ┃ │                                                                       │
+┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰────────────────────────────────────────────────── 2 hidden · . show ──╯
+╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout                                                      │
+│ ↵ View    o Open its card    / Filter                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  PROJECTS   api-orders                                              Z ignore   z back   esc close

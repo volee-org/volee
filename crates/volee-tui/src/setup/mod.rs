@@ -397,6 +397,27 @@ impl Wizard {
         })
     }
 
+    /// How many other projects volee knows under a path (the list, the
+    /// proposal, what was found): what ignoring a folder that is not a
+    /// repository takes along, since an ignored path covers everything under it.
+    pub(crate) fn known_under(&self, path: &std::path::Path) -> usize {
+        let mut seen = std::collections::BTreeSet::new();
+        let found = self.found.as_deref().into_iter().flat_map(|f| {
+            f.repositories
+                .iter()
+                .filter(|r| r.exists)
+                .map(|r| r.path.as_path())
+        });
+        let proposed = self.proposed.iter().map(|r| r.path.as_path());
+        let listed = self.listed.iter().map(|(_, p)| p.as_path());
+        for other in found.chain(proposed).chain(listed) {
+            if other != path && other.starts_with(path) {
+                seen.insert(other);
+            }
+        }
+        seen.len()
+    }
+
     fn is_listed(&self, path: &std::path::Path) -> bool {
         self.listed.iter().any(|(_, listed)| listed == path)
             || self.found.as_deref().is_some_and(|found| {
