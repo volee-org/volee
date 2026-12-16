@@ -624,7 +624,8 @@ impl Sources {
                     .into_iter()
                     .flatten()
                     .collect();
-                crate::reach::lead(&places, self.files.hook_port, root.unwrap_or(&card.cwd))
+                let account = crate::reach::account_settings();
+                crate::reach::lead(&places, self.files.hook_port, account.as_deref())
             });
         UiAgent {
             session_id: card.session_id.clone(),

@@ -12,11 +12,28 @@ use serde_json::Value;
 
 const LOOPBACK: &str = "http://127.0.0.1:";
 
+/// What a command hook of volee starts with: the variable it sets for itself
+/// (`VOLEE_HOOK=1 <volee> hook <Event>`), which no other tool sets. It tells
+/// volee's entries from any other command, and these from the earlier `http`
+/// ones, which have a port and a token instead.
+pub const MARKER: &str = "VOLEE_HOOK=1 ";
+
 /// Whether a hook entry (`{"matcher": ..., "hooks": [...]}`) is volee's: an
 /// `http` hook, or the `curl` command used where `http` is not accepted, that
 /// posts to a `/hooks/` path on the loopback interface.
 pub fn is_volee_entry(entry: &Value) -> bool {
-    volee_target(entry).is_some()
+    is_command_entry(entry) || volee_target(entry).is_some()
+}
+
+/// Whether a hook of the entry is a volee command (`volee hook <Event>`).
+pub fn is_command_entry(entry: &Value) -> bool {
+    entry
+        .get("hooks")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|hook| hook.get("command").and_then(Value::as_str))
+        .any(|command| command.starts_with(MARKER))
 }
 
 /// The address a volee hook of the entry posts to.
@@ -54,6 +71,9 @@ pub struct SettingsFile {
     pub exists: bool,
     /// Hook entries that are volee's.
     pub volee: usize,
+    /// Of those, the command hooks (`volee hook <Event>`), which name no
+    /// port: the daemon is found from the home, not from the file.
+    pub volee_commands: usize,
     /// The ports volee's entries post to.
     pub volee_ports: BTreeSet<u16>,
     /// Hook entries that are not volee's.
@@ -101,6 +121,11 @@ pub fn read(file: &Path) -> SettingsFile {
         .filter_map(Value::as_array)
         .flatten();
     for entry in entries {
+        if is_command_entry(entry) {
+            found.volee += 1;
+            found.volee_commands += 1;
+            continue;
+        }
         match volee_target(entry) {
             Some(target) => {
                 found.volee += 1;

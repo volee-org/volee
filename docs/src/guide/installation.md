@@ -84,24 +84,28 @@ and proposes are ones you can type.
 
 ## Hooks
 
-Claude Code reports to volee through hooks. `volee doctor` writes them:
+Claude Code reports to volee through hooks, set up the way Rex does it: once,
+for the account.
 
-| Command | What it writes |
+| Command | What it does |
 | --- | --- |
-| `volee doctor` | `.claude/settings.local.json` of the current directory, which must be the root of a git repository |
-| `volee doctor --project <dir>` | the same file in that repository, from anywhere |
-| `volee doctor --user` | `~/.claude/settings.json` instead: every Claude Code session of this user reports |
-| `volee doctor --remove` | takes volee's hooks out of the file the same options name |
+| `volee agents setup` | adds volee's hooks to the settings of each agent found, at account level (`~/.claude/settings.json`) |
+| `volee agents status` | says, for each agent, whether it is found and its hooks are `current`, `missing` or `outdated` |
+| `volee agents remove` | takes volee's hooks out, and nothing else |
+| `--agent claude`, `--project [DIR]`, `--dry-run` | one agent; one project's `.claude/settings.local.json` instead of the account's; say what would be done |
 
-It adds one entry for each of 16 events (`SessionStart`, `PermissionRequest`,
-`Stop`...), each posting to the daemon's local port with volee's token, and
-leaves every other setting and hook as it is. Claude Code keeps
-`settings.local.json` out of version control, since it holds the token.
-Running it again replaces volee's entries. Claude Code reads hooks when a
-session starts: restart the sessions that were open.
+Each hook is a command, `<path of volee> hook <Event>`, for each of 16 events
+(`SessionStart`, `PermissionRequest`, `Stop`...). The command reads the event,
+finds the daemon of its home by itself and relays it: no port and no token are
+written in the agent's files. It prints the daemon's answer to a permission
+request, exits 0 at once when no daemon answers, and never starts one, so a
+session is never blocked. volee leaves every other setting and hook as it is,
+running it again changes nothing, and Codex and OpenCode are reported found or
+not, `unsupported` for this version.
 
-The [guided start](getting-started.md#the-first-run) does the same for the
-repositories you tick, and asks first.
+Claude Code reads its settings again as a session goes: a session that was open
+takes the hooks at its next turn. The [guided start](getting-started.md#the-first-run)
+does the same, and asks first. See [ADR 0022](../adr/0022-agents-hooks-at-account-level.md).
 
 ## Shell completions
 

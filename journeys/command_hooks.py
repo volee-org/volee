@@ -202,6 +202,22 @@ def run(j):
         j.check("the next turn of the {} session reached volee, no restart".format(name),
                 seen, kinds)
 
+    # e. The same command in two files (`--settings` and the project's file): an event
+    # arrives once. Claude Code runs a handler once however many files name it.
+    twice = j.agent("twice", None, hooks=False, extra=("--settings", settings,
+                                                       "--allowedTools", "Bash(echo *)"))
+    time.sleep(4)
+    twice.pane.type("Use the Bash tool once to run exactly: echo twice . Nothing else.", pause=1)
+    twice.pane.keys("Enter")
+    j.wait(lambda: any(c["result"] is not None for c in twice.tool_calls("Bash")), 90, 1)
+    time.sleep(3)
+    kinds = [e.get("event") for e in j.events(twice.session_id)]
+    calls = len(twice.tool_calls("Bash"))
+    j.check("with the hooks in two files, each event arrives once",
+            calls == 1 and kinds.count("PreToolUse") == 1 and kinds.count("UserPromptSubmit") == 1,
+            {"Bash calls": calls, "PreToolUse": kinds.count("PreToolUse"),
+             "UserPromptSubmit": kinds.count("UserPromptSubmit")})
+
 
 if __name__ == "__main__":
     J.main("command-hooks", run, sandbox="gamma", description=__doc__)

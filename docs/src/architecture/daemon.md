@@ -63,8 +63,8 @@ Two hook requests are not answered at once: a `PermissionRequest`, and the
 | Claude Code closes the connection, or the daemon stops | nothing; Claude Code asks in the terminal |
 
 The hold of a permission is `hooks.permission_timeout`; of a question,
-`held_question_timeout` of the rules. `volee doctor` writes both into the hook
-settings.
+`held_question_timeout` of the rules. `volee agents setup` writes both into the
+hook entries.
 
 Questions asked with [`ask_human`](../reference/mcp.md) are stored and wait
 without a limit. When no interface is open, the daemon sends a system

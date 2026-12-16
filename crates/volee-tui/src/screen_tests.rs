@@ -550,7 +550,7 @@ fn a_waiting_session_that_sent_no_hook_gets_a_lead() {
             agent.alive = true;
             agent.state = Some(waiting.clone());
             agent.hooks_lead = Some(
-                "Its hooks do not reach volee: they post to port 52116, the daemon listens on 52200. Run volee doctor --project /work/shop, then restart the session."
+                "Its hooks do not reach volee: they post to port 52116, the daemon listens on 52200. Run volee agents setup: it joins at its next turn."
                     .to_owned(),
             );
         }
@@ -561,10 +561,7 @@ fn a_waiting_session_that_sent_no_hook_gets_a_lead() {
     let shown = screen(&mut app, 160, 40);
     assert!(shown.contains("Waits for"), "{shown}");
     assert!(shown.contains("Its hooks do not reach volee"), "{shown}");
-    assert!(
-        shown.contains("volee doctor --project /work/shop"),
-        "{shown}"
-    );
+    assert!(shown.contains("volee agents setup"), "{shown}");
 }
 
 #[test]
@@ -653,7 +650,7 @@ fn the_hooks_lead_wraps_instead_of_being_cut() {
                 },
             });
             agent.hooks_lead = Some(
-                "Its hooks do not reach volee: they post to port 52116, the daemon listens on 52200. Run volee doctor --project /work/shop, then restart the session."
+                "Its hooks do not reach volee: they post to port 52116, the daemon listens on 52200. Run volee agents setup: it joins at its next turn."
                     .to_owned(),
             );
         }
@@ -664,7 +661,7 @@ fn the_hooks_lead_wraps_instead_of_being_cut() {
         app.selected = Some(id.clone());
         let shown = screen(&mut app, columns, rows);
         let flat = shown.split_whitespace().collect::<Vec<_>>().join(" ");
-        for part in ["then restart the session", "volee doctor --project"] {
+        for part in ["it joins at its next turn", "volee agents setup"] {
             assert!(
                 flat.contains(part) || shown.contains(part),
                 "{columns}: {part}\n{shown}"

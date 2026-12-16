@@ -53,6 +53,10 @@ where you are.
 seen, `x` forgets one, `g` connects the AIs, `s` goes to the AI step).
 Projects go in `repos.json` beside `config.lua`, never in `config.lua`.
 
+**Claude Code reads its settings again as a session goes**, so a session that
+was already open takes the hooks at its next turn: there is nothing to restart.
+Until then volee only lists it.
+
 ### Ignoring a project
 
 `Z` on a session's card (after a `y`), or on a line of the projects screen

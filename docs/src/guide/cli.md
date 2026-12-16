@@ -29,23 +29,30 @@ volee config path
 ## Connecting Claude Code
 
 ```sh
-volee doctor                  # hooks into ./.claude/settings.local.json, at a repository's root
-volee doctor --project DIR    # ... into another repository
-volee doctor --user           # ... into ~/.claude/settings.json: every session of this user
-volee doctor --remove         # take volee's entries out again (with --project or --user too)
+volee agents setup [--agent claude] [--project [DIR]] [--dry-run]   # volee's hooks, at account level
+volee agents status [--agent claude] [--project [DIR]] [--json]     # found? current, missing, outdated
+volee agents remove [--agent claude] [--project [DIR]] [--dry-run]  # volee's entries only
 ```
 
-`volee doctor` first checks Claude Code, git, `gh` and the configuration. It
-then adds volee's hook entries to **one** settings file, keeps everything else
-in it, replaces its own entries when run again, and never overwrites a file
-that is not valid JSON. A repository's file is written only inside a git
-repository, and without `--project` only at its root. `--remove` deletes a file
-it had created when nothing else is left in it.
+`setup` adds volee's hook entries to the settings file of each agent found
+(`~/.claude/settings.json` for Claude Code; with `--project`, the
+`.claude/settings.local.json` of the repository's main checkout, which Claude
+Code reads for every work tree). It keeps everything else in the file, changes
+nothing when run again, leaves the entries of another volee (another binary or
+home) alone and says so, follows a link (Stow) and never writes a file that is
+not valid JSON. With no `--project`, it also takes the earlier `http` entries of this daemon out of the project settings of the repositories volee knows, and says so; `status` reports them. Each entry is a command, `<volee> hook <Event>`; see
+[installation](installation.md#hooks). Claude Code reads its settings again as a
+session goes: a session takes the hooks at its next turn.
 
-The entries hold the daemon's token: keep `.claude/settings.local.json` out of
-version control, as Claude Code does by default. Run `doctor` again after
-changing `hooks.port`, `hooks.permission_timeout` or
-`held_question_timeout`. Claude Code reads hooks when a session starts.
+```sh
+volee doctor [--project DIR | --user] [--remove]
+```
+
+`volee doctor` is the same for Claude Code, after checking Claude Code, git,
+`gh` and the configuration. A repository's file is written only inside a git
+repository, and without `--project` only at its root. `--remove` deletes a file
+it had created when nothing else is left in it, and takes out the entries of
+the earlier `http` format of this daemon too.
 
 ## The daemon
 

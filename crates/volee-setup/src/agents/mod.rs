@@ -236,6 +236,15 @@ pub fn setup(
     act(env, scope, wiring, only, dry_run, Op::Setup)
 }
 
+/// Takes out of the settings of `scope` only the earlier `http` entries of this
+/// daemon (those of its port), keeping every other entry, volee's commands
+/// included: for a project file left behind when the account's hooks arrived,
+/// which would make each event arrive twice.
+#[must_use]
+pub fn drop_earlier(env: &Env, scope: &Scope, wiring: &Wiring, dry_run: bool) -> Outcome {
+    claude::drop_earlier(env, scope, wiring, dry_run)
+}
+
 /// Takes volee's entries out of the settings of every agent (found or not, the
 /// file may remain from before), and nothing else.
 #[must_use]

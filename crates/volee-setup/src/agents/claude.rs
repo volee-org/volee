@@ -35,9 +35,7 @@ pub const EVENTS: &[&str] = &[
 /// Seconds Claude Code waits for the command of an event that decides nothing.
 const QUICK: u64 = 5;
 
-/// What marks a command as volee's: an environment variable it sets for
-/// itself, and that no other tool sets.
-pub(super) const MARKER: &str = "VOLEE_HOOK=1 ";
+use crate::hooks::MARKER;
 
 /// The file of the scope.
 pub(super) fn file(env: &Env, scope: &Scope) -> PathBuf {
@@ -314,7 +312,11 @@ fn merged(settings: &mut Value, wiring: &Wiring) -> Result<(usize, usize), Strin
 
 /// `settings` without volee's entries; returns how many were taken out and
 /// how many belong to another volee.
-fn without(settings: &mut Value, wiring: &Wiring) -> Result<(usize, usize), String> {
+fn without(
+    settings: &mut Value,
+    wiring: &Wiring,
+    only_earlier: bool,
+) -> Result<(usize, usize), String> {
     let ours: Vec<String> = expected(wiring)
         .iter()
         .flat_map(|(_, entry)| commands(entry).map(str::to_owned).collect::<Vec<_>>())
@@ -328,7 +330,11 @@ fn without(settings: &mut Value, wiring: &Wiring) -> Result<(usize, usize), Stri
             .as_array_mut()
             .ok_or_else(|| format!("`hooks.{event}` is not a list: not touched"))?;
         let before = list.len();
-        list.retain(|entry| !matches!(owner(entry, wiring, &ours), Owner::Ours | Owner::Earlier));
+        list.retain(|entry| match owner(entry, wiring, &ours) {
+            Owner::Earlier => false,
+            Owner::Ours => only_earlier,
+            _ => true,
+        });
         removed += before - list.len();
         other += list
             .iter()
@@ -390,6 +396,21 @@ pub(super) fn setup(env: &Env, scope: &Scope, wiring: &Wiring, dry_run: bool) ->
 }
 
 pub(super) fn remove(env: &Env, scope: &Scope, wiring: &Wiring, dry_run: bool) -> Outcome {
+    take_out(env, scope, wiring, dry_run, false)
+}
+
+/// Takes out only the earlier `http` entries of this daemon.
+pub(super) fn drop_earlier(env: &Env, scope: &Scope, wiring: &Wiring, dry_run: bool) -> Outcome {
+    take_out(env, scope, wiring, dry_run, true)
+}
+
+fn take_out(
+    env: &Env,
+    scope: &Scope,
+    wiring: &Wiring,
+    dry_run: bool,
+    only_earlier: bool,
+) -> Outcome {
     let file = file(env, scope);
     let mut outcome = Outcome::bare(Agent::Claude, Some(file.clone()), Change::Nothing);
     if !file.exists() {
@@ -402,7 +423,7 @@ pub(super) fn remove(env: &Env, scope: &Scope, wiring: &Wiring, dry_run: bool) -
             return outcome;
         }
     };
-    let (removed, other) = match without(&mut settings, wiring) {
+    let (removed, other) = match without(&mut settings, wiring, only_earlier) {
         Ok(counts) => counts,
         Err(problem) => {
             outcome.change = Change::Skipped(format!("{} {problem}", file.display()));

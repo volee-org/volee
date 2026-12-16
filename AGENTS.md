@@ -25,7 +25,7 @@ before changing anything structural, and the decisions in
 | `crates/volee-daemon` | The daemon: hook server, agents view, held decisions, rules host, review, actions (`actions/`), the work screen (`work/`), the socket |
 | `crates/volee-rules` | The sandboxed Lua engine (mlua), typed `Change` and `FinishedFacts`. Depends on no other volee crate. |
 | `crates/volee-config` | `config.lua`, and `repos.json`, the repository list volee owns |
-| `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and the agents' account hooks (`agents`) |
+| `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022) |
 | `crates/volee-store` | SQLite: hook events, journal, comments, reviews, records, caches |
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
@@ -89,10 +89,12 @@ CI, so do not use language or library features newer than it.
   and only in a pane found for sure, it reads that screen and relays the
   person's keys.
 - Never edit the user's own configuration files (for example
-  `~/.claude/settings.json` or `~/.claude.json`) on your own. `volee doctor`
-  writes the hook entries into the one file the person names, and only when run;
-  tests and trials pass hooks with `--settings` or use an isolated config
-  directory.
+  `~/.claude/settings.json` or `~/.claude.json`) on your own. The one write into
+  an agent's account settings is `volee agents setup` (or the guided start step
+  that calls it): only volee's own entries, always removable by `volee agents
+  remove`, and never `~/.claude.json` (ADR 0022). Tests and trials use a home of
+  their own, or pass hooks with `--settings`; the journeys check that the digest
+  of `~/.claude/settings.json` did not change.
 - Lua (`volee-rules`) only decides: Rust owns the facts and the effects. Keep
   the sandbox limits in Rust, and keep the safest answer as the fallback (ADR
   0009).

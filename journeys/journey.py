@@ -168,6 +168,7 @@ class Guard:
     def __init__(self):
         self.files = self.read_files()
         self.settings_digest = self.digest_settings()
+        self.tripped = False
         self.before = set(self.processes())
         self.started = {}
         self.done = threading.Event()
@@ -222,6 +223,13 @@ class Guard:
 
     def _watch(self):
         while not self.done.wait(0.25):
+            # The person's settings.json is never written by a run: the moment its digest
+            # changes the run is stopped, not judged at its end.
+            if not self.tripped and self.digest_settings() != self.settings_digest:
+                self.tripped = True
+                print("STOP: the person's ~/.claude/settings.json changed during the run; "
+                      "stopping it now", flush=True)
+                os.kill(os.getpid(), signal.SIGTERM)
             for pid, command in self.processes().items():
                 if pid not in self.before:
                     self.started[pid] = command
@@ -535,11 +543,13 @@ class Journey:
         self.state_dir = os.path.join(self.workdir, "state")
         self.socket = os.path.join(self.workdir, "s.sock")
         self.home = os.path.join(self.workdir, "home")
+        self.claude_config = os.path.join(self.workdir, "claude-config")
         self.config_file = os.path.join(self.config_dir, "config.lua")
         self.guard = Guard()
         # What `VOLEE_COMMAND` names: volee types this word into new panes, whose
         # shell has the machine's PATH and home.
         self.command = os.path.join(self.workdir, "bin", "volee")
+        self._make_claude_config()
         self._make_home()
         self.env = self._volee_environment()
         self._write_wrapper()
@@ -567,6 +577,28 @@ class Journey:
         os.chmod(os.path.join(bin_dir, "claude"), 0o755)
         self._write_allowed()
 
+    def _make_claude_config(self):
+        """The Claude Code directory volee sees: empty but for `projects`, a link to the
+        person's, where the transcripts of the run's sessions are written and read."""
+        os.makedirs(self.claude_config)
+        real = os.path.join(CLAUDE_DIR, "projects")
+        if os.path.isdir(real):
+            os.symlink(real, os.path.join(self.claude_config, "projects"))
+
+    def check_account_isolated(self):
+        """The account's settings file, as volee resolves it, is the run's own and never
+        the person's `~/.claude/settings.json`. Asked of volee itself, before anything
+        else; the journey ends if it is not so."""
+        done = self.volee("agents", "status", "--agent", "claude", "--json")
+        try:
+            seen = json.loads(done.stdout)[0].get("file") or ""
+        except (json.JSONDecodeError, IndexError, AttributeError):
+            seen = ""
+        real = os.path.realpath(ACCOUNT_SETTINGS)
+        self.require("the account file volee sees is the run's own, never the real one",
+                     seen and os.path.realpath(seen) != real
+                     and os.path.realpath(seen).startswith(self.workdir + os.sep), seen)
+
     def _write_allowed(self):
         write_text(os.path.join(self.workdir, "allowed.json"),
                    json.dumps({"roots": self.roots, "prefix": self.prefix, "ids": self.ids}))
@@ -591,8 +623,10 @@ class Journey:
     def _volee_environment(self):
         return dict(self.person,
                     HOME=self.home,
-                    # Where Claude Code writes transcripts, which the daemon reads.
-                    CLAUDE_CONFIG_DIR=CLAUDE_DIR,
+                    # What volee takes for Claude Code's directory: its transcripts are read
+                    # through `projects`, a link; the account's settings are the run's own,
+                    # so that nothing volee does can reach the person's settings.json.
+                    CLAUDE_CONFIG_DIR=self.claude_config,
                     PATH=os.path.join(self.workdir, "bin") + os.pathsep + self.person["PATH"],
                     SHELL="/bin/sh",
                     VOLEE_CONFIG_DIR=self.config_dir,
@@ -888,11 +922,16 @@ def main(name, run, sandbox=None, description=None):
     journey = Journey(name, binary, model=args.model, keep=args.keep)
     started = time.time()
     try:
+        journey.check_account_isolated()
         if sandbox:
             journey.use(sandbox)
         run(journey)
     except Stop:
         pass
+    except KeyboardInterrupt:
+        journey.check("the run was stopped at once because the person's settings.json changed"
+                      if journey.guard.tripped else "the run was not interrupted",
+                      False)
     except Exception:  # A broken journey is a failed one, and still cleans up.
         traceback.print_exc()
         journey.check("the journey runs to its end", False)

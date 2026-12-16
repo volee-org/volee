@@ -316,8 +316,9 @@ fn a_session_in_a_worktree_counts_for_its_repository() {
     let found = world.detect(&world.home, "2.1.347", &[("fix", &tree)]);
     assert_eq!(repo(&found, "api").sessions, 1);
     assert_eq!(repo(&found, "api").path, api);
-    // A worktree has not got the repository's local settings.
-    assert_eq!(found.sessions.list[0].hooks, "no");
+    // Claude Code reads the local settings of the main checkout for a session
+    // of a work tree (measured: journeys/command_hooks.py).
+    assert_eq!(found.sessions.list[0].hooks, "yes");
 }
 
 #[test]

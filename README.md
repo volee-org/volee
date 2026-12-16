@@ -86,8 +86,8 @@ volee
 
 The first time, volee looks at your machine, shows what it found and proposes
 what to write: a configuration file, and its hooks in the repositories you
-pick. Nothing is written before you agree. Claude Code reads hooks when a
-session starts, so restart the sessions that were open.
+pick. Nothing is written before you agree. Sessions that were open take the
+hooks at their next turn: there is nothing to restart.
 
 `volee setup` does the same with a Claude Code session that asks you a few
 questions, and `volee demo` shows the interface without touching anything.
