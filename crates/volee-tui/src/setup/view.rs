@@ -912,6 +912,9 @@ fn known(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines, u
         Err(why) => format!("not read ({why})"),
     };
     text(&mut lines, format!("AIs     {connected}"));
+    for problem in &found.problems {
+        lines.push((format!("✗ not read: {problem}"), fg(theme::RED)));
+    }
     if found.configuration.exists {
         dim(
             &mut lines,

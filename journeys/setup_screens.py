@@ -1,20 +1,25 @@
-"""The setup screens: the first run, `S`, the colours, the proposal, the repositories.
+"""The setup screens: the first run, `S`, the colours, the choices, the AIs, the projects.
 
 On a machine with no `config.lua` the setup opens by itself; Esc skips it and nothing is
 written; `S` opens it again; the colours step previews a theme and Esc keeps the old one;
-the proposal ticks only the repositories the person named; `o` shows the diff; Enter then
-`y` writes `config.lua`, `tui.json` and the hooks of the ticked repositories only. With a
-`config.lua` the setup does not come back by itself, and `S` lists the repositories, where
-`+` and `x` write `repos.json`. A broken `repos.json` is reported and never rewritten.
+the choices connect volee to Claude Code and say what `config.lua` would hold; Enter then `y`
+writes `config.lua`, `tui.json` and the connection, and nothing about the projects. The AI
+step names Codex and refuses it; `m` lists the projects by hand, and only the ticked ones go
+in `repos.json`. With a `config.lua` the setup does not come back by itself, and `S` lists the
+projects, where `space` lists a seen one and `x` forgets one. A broken `repos.json` is reported
+and never rewritten.
 
-The repositories are temporary ones the journey makes. No agent, no sandbox, no model.
+The projects are temporary ones the journey makes under its own home, and the detection reads
+only that home: the folders of its `.claude/projects` stand for a history. The account settings
+volee writes are those of the journey's home, never the person's. No agent, no sandbox, no model.
 
     python3 journeys/setup_screens.py
 """
+import hashlib
 import json
-import time
 import os
 import re
+import time
 
 import journey as J
 
@@ -35,19 +40,24 @@ def line_of(ui, needle):
     return ""
 
 
-def goto(ui, needle):
-    """Moves the cursor (`▸`) down to the line that holds `needle`. Returns whether it got there."""
-    for _ in range(25):
-        if any("▸" in line and needle in line for line in ui.screen().splitlines()):
-            return True
-        ui.keys("Down", pause=0.2)
-    return False
+def digest(path):
+    try:
+        with open(path, "rb") as file:
+            return hashlib.sha256(file.read()).hexdigest()
+    except OSError:
+        return None
 
 
-def make_repository(j, parent, name):
+def make_repository(j, parent, name, marks=()):
     path = os.path.join(parent, name)
     os.makedirs(path)
     J.write_text(os.path.join(path, "README.md"), "# " + name + "\n")
+    for mark in marks:
+        if mark.endswith("/"):
+            os.makedirs(os.path.join(path, mark))
+            J.write_text(os.path.join(path, mark, "x"), "")
+        else:
+            J.write_text(os.path.join(path, mark), "")
     for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "init"]):
         done = j.run(["git", "-C", path, *args], env=j.env)
         if done.returncode != 0:
@@ -56,24 +66,33 @@ def make_repository(j, parent, name):
 
 
 def run(j):
-    near = os.path.join(j.workdir, "code")
-    far = os.path.join(j.workdir, "elsewhere")
+    # The account settings volee writes are those of this run's home.
+    account = os.path.join(j.home, ".claude", "settings.json")
+    j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
+    j._write_wrapper()
+    real = digest(J.ACCOUNT_SETTINGS)
+
+    near = os.path.join(j.home, "code")
+    far = os.path.join(j.home, "elsewhere")
     os.makedirs(near)
     os.makedirs(far)
-    alpha = make_repository(j, near, "alpha1")
-    beta = make_repository(j, near, "beta1")
-    gamma = make_repository(j, near, "gamma1")
-    delta = make_repository(j, far, "delta")
-    repositories = [alpha, beta, gamma, delta]
+    alpha = make_repository(j, near, "alpha1")                      # volee runs in it: no mark
+    beta = make_repository(j, near, "beta1", ["CLAUDE.md"])         # a mark of Claude Code
+    gamma = make_repository(j, near, "gamma1", ["AGENTS.md"])       # a mark of no AI in particular
+    delta = make_repository(j, far, "delta", [".codex/"])           # a mark of Codex
+    zeta = make_repository(j, far, "zeta")                          # known by history only
+    repositories = [alpha, beta, gamma, delta, zeta]
+    # A history of Claude Code: the name of a folder, as Claude Code writes it.
+    named = re.sub(r"[^A-Za-z0-9]", "-", zeta)
+    os.makedirs(os.path.join(j.home, ".claude", "projects", named))
     tui_json = os.path.join(j.config_dir, "tui.json")
     repos_json = os.path.join(j.config_dir, "repos.json")
 
-    def hooks(path):
-        return os.path.join(path, ".claude", "settings.local.json")
-
     def nothing_written(when):
-        found = [path for path in [j.config_file, tui_json, repos_json] if os.path.exists(path)]
-        found += [hooks(path) for path in repositories if os.path.exists(hooks(path))]
+        found = [path for path in [j.config_file, tui_json, repos_json, account]
+                 if os.path.exists(path)]
+        found += [path for path in repositories
+                  if os.path.exists(os.path.join(path, ".claude", "settings.local.json"))]
         return j.check("nothing is written " + when, not found, found or "")
 
     # An empty home has no config.lua, so its daemon would listen on volee's default port.
@@ -85,7 +104,10 @@ def run(j):
     # ---- first run: it opens by itself, Esc skips ---------------------------------------------
     ui = j.interface(cwd=alpha, cols=200, rows=40)
     j.require("the setup opens by itself on a machine with no config.lua",
-              ui.sees("welcome to volee", "what it found", "no config.lua: defaults", timeout=30))
+              ui.sees("welcome to volee", "what it found", "projects", timeout=30))
+    j.check("the AIs seen are named, Codex as not supported yet",
+            ui.sees("Claude Code", "Codex", "not supported yet"), ui.screen()[-900:])
+    j.check("the screen offers no path to type", "add a path" not in ui.screen())
     j.check("it is said that nothing has been written", ui.sees("setup · nothing has been written"))
     nothing_written("while the machine is shown")
     ui.keys("Escape")
@@ -96,109 +118,58 @@ def run(j):
 
     # ---- S opens it again; the colours step previews, Esc keeps the old theme ------------------------
     ui.keys("S")
-    j.require("S opens the setup again", ui.sees("welcome to volee"))
-    # Enter is ignored while the machine is still being looked at.
-    j.require("the machine is shown", ui.sees("beside alpha1"))
+    j.require("S opens the setup again", ui.sees("welcome to volee", "4 where an AI left its marks"))
     ui.keys("Enter")
     j.require("Enter shows the colours", ui.sees("the colors of volee", "Follow the terminal"))
     ui.keys("Down", "Down")
     j.check("a theme is shown on the whole screen as the cursor reaches it",
             j.wait(lambda: header_colours(ui) != plain, 10), "")
     ui.keys("Escape")
-    j.require("Esc skips the colours: the proposal comes, with no tui.json in it",
-              ui.sees("what volee would write") and "tui.json" not in ui.screen(), ui.screen()[-500:])
+    j.require("Esc skips the colours: the choices come, with no tui.json in them",
+              ui.sees("your choices") and "tui.json" not in ui.screen(), ui.screen()[-500:])
     j.check("the old theme is back", j.wait(lambda: header_colours(ui) == plain, 10))
-    nothing_written("on the proposal, after previewing a theme and Esc")
+    j.check("volee is offered the connection, ticked", "[x]" in line_of(ui, "connect volee to"),
+            line_of(ui, "connect volee to"))
+    j.check("the automatic AI review is not ticked", "[ ]" in line_of(ui, "review every finished work"))
+    nothing_written("on the choices, after previewing a theme and Esc")
     ui.keys("Escape")
-    j.require("Esc writes nothing and closes the setup", ui.lacks("what volee would write")
+    j.require("Esc writes nothing and closes the setup", ui.lacks("your choices")
               and ui.sees("no agent yet"))
     nothing_written("after leaving the setup")
 
-    # ---- the proposal -----------------------------------------------------------------------------------
+    # ---- the choices ---------------------------------------------------------------------------------
     ui.keys("S")
     j.require("S opens it once more", ui.sees("welcome to volee"))
-    j.check("it finds the repositories beside the one it runs in, and says why",
-            ui.sees("alpha1", "beta1", "gamma1", "beside alpha1"))
-    ui.keys("+")
-    j.require("+ asks for a path", ui.sees("add a path", "tab complete"))
-    ui.type(delta)
-    ui.keys("Enter")
-    j.require("a path outside is added", ui.sees("delta", "you typed its path"))
-    ui.keys("+")
-    ui.sees("add a path")
-    ui.type(beta)
-    ui.keys("Enter")
-    j.check("a path of a neighbour is said to be typed", j.wait(
-        lambda: "you typed its path" in line_of(ui, "beta1"), 10), line_of(ui, "beta1"))
     ui.keys("Enter")
     j.require("Enter shows the colours", ui.sees("the colors of volee"))
-    ui.keys("Down", "Down")
-    ui.keys("Enter")
-    j.require("Enter keeps the theme and shows what volee would write",
-              ui.sees("what volee would write", "the whole file") or ui.sees("what volee would write"))
-    nothing_written("with the proposal on screen")
-
-    def row(name):
-        """The one line of a repository in the proposal: tick, name, path, what is done for it."""
-        return line_of(ui, "] " + name + " ")
-
-    def ticked(name):
-        return "[x]" in row(name) or "[~]" in row(name)
-
-    j.check("config.lua is proposed as a new file, ticked",
-            "[x]" in line_of(ui, j.config_file) and "new file" in line_of(ui, j.config_file),
-            line_of(ui, j.config_file))
-    j.check("a repository the person typed outside is ticked", ticked("delta"), row("delta"))
-    j.check("a repository the person typed, beside another, is ticked too",
-            ticked("beta1"), row("beta1"))
-    j.check("the repository volee runs in is ticked", ticked("alpha1"), row("alpha1"))
-    j.check("a neighbour nobody named is not ticked",
-            "[ ]" in row("gamma1") and "beside" in row("gamma1"), row("gamma1"))
-    j.check("each repository is on one line, never listed twice",
-            all(len([line for line in ui.screen().splitlines() if "] " + name + " " in line]) == 1
-                for name in ("alpha1", "beta1", "gamma1", "delta")), ui.screen()[-900:])
-    j.check("only the hooks of the repository volee runs in are ticked (no session runs elsewhere)",
-            "+ hooks" in row("alpha1")
-            and not any("+ hooks" in row(name) for name in ("beta1", "gamma1", "delta")),
-            [row(name) for name in ("alpha1", "beta1", "gamma1", "delta")])
-    j.check("the theme chosen is proposed as tui.json",
-            "[x]" in line_of(ui, "tui.json") and "catppuccin-latte" in line_of(ui, "tui.json"),
-            line_of(ui, "tui.json"))
-    j.check("the automatic AI review is not ticked", "[ ]" in line_of(ui, "review every finished work"))
-
+    ui.keys("Down", "Down", "Enter")
+    j.require("Enter keeps the theme and shows the choices", ui.sees("your choices", "catppuccin-latte"))
+    j.check("the theme chosen is a line of the choices",
+            "[x]" in line_of(ui, "catppuccin-latte"), line_of(ui, "catppuccin-latte"))
+    j.check("config.lua is said to be new, holding only the choices",
+            ui.sees(j.config_file.replace(j.home, "~"), "new file, only your choices"))
     ui.keys("o")
-    j.check("o shows the file that would be written",
-            ui.sees("the whole file", "repos = {", "delta", "return {"), ui.screen()[-500:])
+    j.check("o shows the file that would be written: no repository in it",
+            ui.sees("the whole file", "return {", "review = { auto = false }")
+            and "repos = {" not in ui.screen() and "path =" not in ui.screen(), ui.screen()[-600:])
     ui.keys("Escape")
-    j.require("Esc closes the diff and stays in the setup", ui.lacks("the whole file")
-              and ui.sees("what volee would write"))
-    j.require("the line of delta can be reached", goto(ui, "] delta "), ui.screen()[-600:])
-    ui.keys("o")
-    j.check("o on a hooks line shows the hooks, with no token in clear",
-            ui.sees("the whole file", "PermissionRequest", "Bearer <a token>"), ui.screen()[-400:])
-    ui.keys("Escape")
-    ui.keys("Space")
-    j.check("space ticks the hooks of delta, on its one line",
-            j.wait(lambda: "+ hooks" in line_of(ui, "] delta "), 10), line_of(ui, "] delta "))
-    nothing_written("with the line ticked, before Enter")
+    nothing_written("with the choices on screen")
     ui.keys("Enter")
-    j.require("Enter asks before writing", ui.sees("Write 4 files?", "y yes"))
+    j.require("Enter asks before writing", ui.sees("Write 3 changes?", "y yes"))
     nothing_written("while the question waits")
     ui.keys("n")
-    j.check("another key than y takes the question away", ui.lacks("Write 4 files?"))
+    j.check("another key than y takes the question away", ui.lacks("Write 3 changes?"))
     nothing_written("after that key")
     ui.keys("Enter")
-    ui.sees("Write 4 files?")
+    ui.sees("Write 3 changes?")
     ui.keys("y")
-    j.require("y writes and says so", ui.sees("✓ wrote", "config.lua", "tui.json", timeout=30))
-    j.check("the other repositories are said to be left as they were",
-            ui.sees("left as they were") and "delta" in line_of(ui, "hooks in delta") + ui.screen())
+    j.require("y writes and goes on to the AIs",
+              ui.sees("choose your AI", "config.lua written", "volee is connected", timeout=30))
 
     # ---- what was written ----------------------------------------------------------------------------------
     written = J.read_text(j.config_file) or ""
-    j.check("config.lua lists the ticked repositories, alpha1, delta and beta1, and only them",
-            delta in written and beta in written and alpha in written and gamma not in written,
-            written[-300:])
+    j.check("config.lua holds no project", "repos = {" not in written
+            and not any(path in written for path in repositories), written[-300:])
     checked = j.volee("config", "check")
     j.check("`volee config check` accepts it", checked.returncode == 0 and "is valid" in checked.stdout,
             (checked.stdout + checked.stderr).strip()[:200])
@@ -207,22 +178,60 @@ def run(j):
     except json.JSONDecodeError:
         theme = {}
     j.check("tui.json holds the theme chosen", theme.get("theme") == "catppuccin-latte", theme)
-    token = (J.read_text(os.path.join(j.state_dir, "hook-token")) or "").strip()
     try:
-        entry = json.loads(J.read_text(hooks(delta)))["hooks"]["PermissionRequest"][0]["hooks"][0]
-    except (TypeError, KeyError, IndexError, json.JSONDecodeError):
-        entry = {}
-    j.check("the hooks of delta post to a volee hook server, with this volee's token",
-            str(entry.get("url", "")).endswith("/hooks/PermissionRequest") and token
-            and entry.get("headers", {}).get("Authorization") == "Bearer " + token, entry.get("url"))
-    others = [path for path in (beta, gamma) if os.path.exists(hooks(path))]
-    j.check("no other repository got hooks", not others, others or "")
-    # What was written has no hook port: from here on the journey's own config.lua is the
-    # one that says it, so that nothing can start a daemon on volee's default port.
-    j.config()
+        hooks = json.loads(J.read_text(account) or "{}").get("hooks", {})
+    except json.JSONDecodeError:
+        hooks = {}
+    j.check("the connection is in the settings of this run's account, as hooks",
+            "PermissionRequest" in hooks, list(hooks))
+    j.check("no repository got a settings file of its own", not any(
+        os.path.exists(os.path.join(path, ".claude", "settings.local.json"))
+        for path in repositories))
+    j.check("the person's own account settings did not change", digest(J.ACCOUNT_SETTINGS) == real)
+    j.config()  # the journey's own config.lua says the hook port again
+
+    # ---- the AIs --------------------------------------------------------------------------------------------
+    j.check("the AIs are listed, Claude Code first",
+            ui.sees("THE AIS OF THIS MACHINE", "Claude Code", "volee works with it"), ui.screen()[-600:])
+    ui.keys("Down", "Enter")
+    j.check("Codex is named and refused, nothing opens", ui.sees("Codex: not supported yet."))
+
+    # ---- by hand: the projects -----------------------------------------------------------------------------
+    ui.keys("m")
+    j.require("m lists the projects volee saw", ui.sees("your projects", "alpha1", "beta1", "delta"))
+
+    def row(name):
+        return line_of(ui, "] " + name + " ")
+
+    j.check("the directory volee runs in is ticked", "[x]" in row("alpha1"), row("alpha1"))
+    j.check("a mark of Claude Code ticks the project", "[x]" in row("beta1"), row("beta1"))
+    j.check("what Claude Code's history names is ticked, with no mark", "[x]" in row("zeta"), row("zeta"))
+    j.check("the mark of another AI is seen, not ticked", "[ ]" in row("delta"), row("delta"))
+    j.check("a file no AI claims (AGENTS.md) is not proposed", "gamma1" not in ui.screen())
+    ui.keys("Down", "Down", "Down")  # to delta (alpha1, beta1, delta, zeta by path order)
+    for _ in range(4):
+        if "▸" in row("delta"):
+            break
+        ui.keys("Up")
+    ui.keys("Space")
+    j.check("space ticks it", j.wait(lambda: "[x]" in row("delta"), 10), row("delta"))
+    j.check("no repos.json yet", not os.path.exists(repos_json))
+    ui.keys("Enter")
+    j.require("Enter asks before listing", ui.sees("List 4 projects?", "y yes"))
+    ui.keys("y")
+    j.require("y lists them and shows the result", ui.sees("PROJECTS VOLEE KNOWS", "listed", timeout=30))
+    try:
+        listed = json.loads(J.read_text(repos_json) or "{}").get("repos", {})
+    except json.JSONDecodeError:
+        listed = {}
+    j.check("repos.json lists exactly the ticked projects",
+            sorted(v.get("path") for v in listed.values()) == sorted([alpha, beta, delta, zeta]),
+            listed)
+    j.check("config.lua is still without a project", "path =" not in (J.read_text(j.config_file) or ""))
+    j.check("the person's own account settings still did not change", digest(J.ACCOUNT_SETTINGS) == real)
 
     ui.keys("Enter")
-    j.check("Enter closes the setup on the tree", ui.lacks("what volee would write") and ui.sees("no agent yet"))
+    j.check("Enter closes the setup on the tree", ui.lacks("PROJECTS VOLEE KNOWS") and ui.sees("no agent yet"))
     ui.keys("q")
     j.require("q quits", ui.sees("volee-ended 0"))
     again = j.interface(cwd=j.workdir, cols=200, rows=40)
@@ -230,31 +239,17 @@ def run(j):
     j.check("with a config.lua the setup does not open by itself",
             "welcome to volee" not in (again.still(quiet=2) or again.screen()))
 
-    # ---- the repositories screen: + adds, x forgets, in repos.json ----------------------------------------
+    # ---- the projects screen: space lists a seen one, x forgets, in repos.json -------------------------------
     again.keys("S")
-    j.require("S lists the repositories", again.sees("setup · repositories", "none yet"))
-    again.keys("+")
-    again.sees("add a path")
-    again.type(gamma)
-    again.keys("Enter")
-    j.check("+ adds a repository, and says where", again.sees("Added gamma1", "repos.json"))
-    try:
-        listed = json.loads(J.read_text(repos_json) or "{}")
-    except json.JSONDecodeError:
-        listed = {}
-    j.check("repos.json lists it", listed.get("repos", {}).get("gamma1", {}).get("path") == gamma, listed)
-    j.check("`volee repos ls` agrees", gamma in j.volee("repos", "ls").stdout)
+    j.require("S lists the projects", again.sees("setup · projects", "alpha1", "added here"))
+    j.check("no way to type a path is offered", "add a path" not in again.screen())
     time.sleep(2)  # keys are ignored while the machine is looked at again
     again.keys("x")
-    j.require("x asks before forgetting", again.sees("Forget gamma1?", "The repository itself is not touched."))
+    j.require("x asks before forgetting", again.sees("Forget alpha1?", "The repository itself is not touched."))
     again.keys("y")
-    j.check("y forgets it", again.sees("none yet"))
-    try:
-        left = json.loads(J.read_text(repos_json) or "{}")
-    except json.JSONDecodeError:
-        left = {"broken": True}
-    j.check("repos.json no longer lists it, and the repository is untouched",
-            "gamma1" not in left.get("repos", {}) and os.path.exists(os.path.join(gamma, "README.md")), left)
+    j.check("y forgets it", j.wait(lambda: "alpha1" not in (J.read_text(repos_json) or ""), 15))
+    j.check("the repository is untouched", os.path.exists(os.path.join(alpha, "README.md")))
+    time.sleep(2)
 
     # ---- a broken repos.json is reported, never rewritten -----------------------------------------------
     junk = "{ not json"
@@ -265,19 +260,13 @@ def run(j):
     refused = j.volee("repos", "add", delta)
     j.check("`repos add` refuses and says why", refused.returncode != 0 and "repos.json" in refused.stderr,
             refused.stderr[:200])
-    refused = j.volee("repos", "rm", "gamma1")
-    j.check("`repos rm` does not rewrite it either", J.read_text(repos_json) == junk, refused.stderr[:100])
     again.keys("Escape")
     again.keys("S")
-    again.sees("setup · repositories")
-    again.keys("+")
-    again.sees("add a path")
-    again.type(delta)
-    again.keys("Enter")
-    j.check("the screen reports the broken file", again.sees("repos.json", "key must be a string"),
+    j.check("the screen reports the broken file", again.sees("setup · projects", "repos.json"),
             line_of(again, "repos.json"))
     j.check("and repos.json is exactly what it was", J.read_text(repos_json) == junk,
             J.read_text(repos_json))
+    j.check("the person's own account settings never changed", digest(J.ACCOUNT_SETTINGS) == real)
 
 
 if __name__ == "__main__":
