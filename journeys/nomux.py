@@ -1,0 +1,205 @@
+"""What the no-multiplexer journeys share: volee in a terminal that is in no multiplexer,
+what it started (the arguments of every `claude` it ran), and the way to find a session of
+Claude Code that volee opened inside itself. Not a journey.
+
+The harness drives volee in a private tmux server, and tmux gives every pane `TMUX` and
+`TMUX_PANE`. volee takes itself to be in tmux when it has both (`volee-mux`, `current`), so
+`interface()` here removes them, and writes the environment its shell has to a file, which
+the journey reads: the proof that volee had no multiplexer variable at all. The parent
+processes do not matter: they are used to find the pane of another session, never to say
+where volee itself runs.
+
+The words of the screens that are new in this version are named below, in one place.
+"""
+import json
+import os
+import re
+import shlex
+import stat
+import subprocess
+
+import journey as J
+
+# ---- what volee says (kept in step with the code) -----------------------------------------
+
+# What the old version said to a person with no multiplexer: it must never come back.
+OLD_REFUSAL = "No multiplexer here"
+# What the step 4 screen said when the session opened in a tab of the multiplexer.
+OLD_TAB_WORDS = "a new tmux tab"
+# Claude Code's own prompt mark: it shows when the agent's screen is in volee's frame.
+AGENT_SCREEN = "❯"
+# The key that gives the list back (`view.back`).
+BACK = "ctrl+q"
+
+# The names of the variables that say "a multiplexer is here".
+MUX_EXACT = ("TMUX", "TMUX_PANE")
+MUX_PREFIXES = ("REX_", "HERDR_", "ZELLIJ")
+
+
+def mux_variables(names):
+    """The names, among `names`, that belong to a multiplexer."""
+    return sorted(name for name in names
+                  if name in MUX_EXACT or name.startswith(MUX_PREFIXES))
+
+
+# ---- volee in a terminal that is in no multiplexer ------------------------------------------
+
+def interface(j, cwd=None, cols=200, rows=40):
+    """`volee` in a window of the journey's tmux server, with no multiplexer variable. The
+    shell writes its environment to `<workdir>/volee-env.txt` before it starts volee, which
+    inherits it. Returns the pane."""
+    envfile = os.path.join(j.workdir, "volee-env.txt")
+    script = 'env > "$1"; shift; "$0" "$@"; echo "volee-ended $?"; exec sleep 600'
+    return j.window(["env", "-u", "TMUX", "-u", "TMUX_PANE", "sh", "-c", script, j.command,
+                     envfile], cwd=cwd, cols=cols, rows=rows, name="volee")
+
+
+def environment_names(j):
+    """The names of the variables volee's terminal had, as the shell wrote them."""
+    text = J.read_text(os.path.join(j.workdir, "volee-env.txt")) or ""
+    return [line.split("=", 1)[0] for line in text.splitlines()
+            if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", line)]
+
+
+def check_no_multiplexer(j):
+    """The proof that volee believes it runs in no multiplexer: its environment."""
+    names = j.wait(lambda: environment_names(j), 10) or []
+    j.check("volee's process has no multiplexer variable (REX_*, TMUX, TMUX_PANE, HERDR_*, "
+            "ZELLIJ*)", bool(names) and not mux_variables(names),
+            mux_variables(names) or "no environment was recorded")
+    j.check("and its environment is otherwise a normal one (HOME, PATH, VOLEE_CONFIG_DIR)",
+            all(name in names for name in ("HOME", "PATH", "VOLEE_CONFIG_DIR")), names[:8])
+
+
+# ---- what volee runs --------------------------------------------------------------------------
+
+def log_claude(j):
+    """Puts a logger in front of the journey's `claude` shim: every call is written, as a
+    JSON list of its arguments, to `<workdir>/claude-argv.log`, then runs as before. What
+    volee gives its sessions is then read, not guessed from a process table."""
+    shim = os.path.join(j.workdir, "bin", "claude")
+    behind = shim + "-shim"
+    os.rename(shim, behind)
+    log = os.path.join(j.workdir, "claude-argv.log")
+    J.write_text(shim, "#!/usr/bin/env python3\nimport json, os, sys\n"
+                 "with open({log!r}, 'a') as file:\n"
+                 "    file.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                 "os.execv({behind!r}, [{behind!r}] + sys.argv[1:])\n"
+                 .format(log=log, behind=behind))
+    os.chmod(shim, os.stat(shim).st_mode | stat.S_IXUSR)
+    return log
+
+
+def claude_calls(j):
+    """Every call of `claude` the journey's volee made, oldest first, as lists of arguments."""
+    text = J.read_text(os.path.join(j.workdir, "claude-argv.log")) or ""
+    calls = []
+    for line in text.splitlines():
+        try:
+            calls.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass
+    return calls
+
+
+def named_call(j, name):
+    """The last call of `claude` that gave a session this `--name`, or None."""
+    found = [call for call in claude_calls(j) if "--name" in call
+             and call[call.index("--name") + 1:call.index("--name") + 2] == [name]]
+    return found[-1] if found else None
+
+
+def show_arguments(call):
+    """The arguments of a call, on one line, for a failure message."""
+    return shlex.join(call)[:300] if call else None
+
+
+# ---- the sessions of Claude Code --------------------------------------------------------------
+
+def background_sessions(j):
+    """Every session `claude agents --json --all` lists, whoever started it: the account
+    is the machine's, so a journey keeps only the one it names (by name and folder)."""
+    done = j.run([j.claude_program, "agents", "--json", "--all"], env=j.person)
+    try:
+        data = json.loads(done.stdout or "[]")
+    except json.JSONDecodeError:
+        return []
+    return data if isinstance(data, list) else []
+
+
+def find_session(j, name, folder):
+    """The session called `name` that works in `folder` or in a worktree of it, or None."""
+    root = os.path.realpath(folder)
+    for session in background_sessions(j):
+        cwd = os.path.realpath(session.get("cwd") or "/")
+        if session.get("name") == name and (cwd == root or cwd.startswith(root + os.sep)):
+            return session
+    return None
+
+
+def adopt_id(j, session):
+    """Tells the harness the session is the journey's, so that it lists it, ends it at the
+    end, and never reads another one."""
+    if session["sessionId"] not in j.ids:
+        j.ids.append(session["sessionId"])
+        j._write_allowed()
+
+
+def session_alive(j, name):
+    """Whether Claude Code lists the journey's session `name` with a live process."""
+    session = next((s for s in j.claude_sessions() if s.get("name") == name), None)
+    return bool(session) and bool(session.get("pid")) and J.alive(session["pid"])
+
+
+def resting(j, name, timeout=180):
+    """Waits until Claude Code lists the journey's session `name` as idle."""
+    return bool(j.wait(lambda: next((s for s in j.claude_sessions() if s.get("name") == name
+                                     and s.get("status") == "idle"), None), timeout, 1))
+
+
+# ---- the terminal volee holds -------------------------------------------------------------------
+
+def process_table():
+    """pid -> (ppid, command) of every process."""
+    listed = subprocess.run(["ps", "-axww", "-o", "pid=,ppid=,command="], capture_output=True,
+                            text=True, check=False).stdout
+    table = {}
+    for line in listed.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            table[int(parts[0])] = (int(parts[1]), parts[2])
+    return table
+
+
+def ancestors(table, pid):
+    """The pids above `pid`, nearest first."""
+    found = []
+    while pid in table and table[pid][0] > 1 and table[pid][0] not in found:
+        pid = table[pid][0]
+        found.append(pid)
+    return found
+
+
+def attach_processes(session):
+    """The `claude attach` processes for `session` (a Claude Code listing entry), as
+    (pid, command) pairs: whoever holds the terminal that shows it."""
+    short = (session.get("id") or session["sessionId"])[:8]
+    return [(pid, command) for pid, (_, command) in process_table().items()
+            if re.search(r"\bclaude\b.* attach .*" + re.escape(short), command)]
+
+
+def volee_pid(j):
+    """The pid of the interface under test: the process that runs the journey's binary
+    with no argument."""
+    mine = [pid for pid, (_, command) in process_table().items()
+            if command.split() == [j.binary]]
+    return mine[0] if mine else None
+
+
+def held_by_volee(j, session):
+    """Whether a `claude attach` of the session runs under the interface's process: volee
+    holds the terminal, not a multiplexer."""
+    table = process_table()
+    top = volee_pid(j)
+    return bool(top) and any(top in ancestors(table, pid)
+                             for pid, _ in attach_processes(session))
