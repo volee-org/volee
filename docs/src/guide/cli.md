@@ -98,7 +98,8 @@ when a live lead has it. The message ends with a free name, such as `cart-2`,
 to run again with.
 
 The session opens in a new tab of the multiplexer the command runs in, else as
-a background session. A lead and a coordinator are told to launch with these
+a background session (`claude attach <id>` opens it; from the interface it opens
+inside volee). A lead and a coordinator are told to launch with these
 commands, so that what they start lands beside them.
 
 ```sh

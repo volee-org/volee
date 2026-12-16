@@ -30,7 +30,7 @@ before changing anything structural, and the decisions in
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
 | `crates/volee-tui` | The terminal interface (ratatui), a client of the daemon: state, drawing, `see` |
-| `crates/volee-live` | The live view of one pane (Rex, tmux): reads its screen and relays keys while it is open (ADR 0017) |
+| `crates/volee-live` | The live view: one pane (Rex, tmux) or a terminal of volee's own (a program on a pseudo-terminal): reads its screen and relays keys while it is open (ADRs 0017, 0024) |
 | `crates/volee-mux` | The terminal multiplexer adapters (Rex, tmux, herdr): find a pane, show it, float a command, open a tab |
 | `crates/volee-core`, `volee-proto` | The domain types and the socket protocol |
 | `crates/volee-mcp` | The MCP server (`ask_human`) |
@@ -87,7 +87,9 @@ CI, so do not use language or library features newer than it.
   message volee sends is a fix request the person asked for (ADR 0013). The
   terminal interface's live view is the exception (ADR 0017): while it is open,
   and only in a pane found for sure, it reads that screen and relays the
-  person's keys.
+  person's keys, or, with no pane, runs a client of the
+  session (`claude attach`) on a terminal of its own that closes with the view
+  (ADR 0024).
 - Never edit the user's own configuration files (for example
   `~/.claude/settings.json` or `~/.claude.json`) on your own. The one write into
   an agent's account settings is `volee agents setup` (or the guided start step

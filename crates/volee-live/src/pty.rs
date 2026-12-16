@@ -167,6 +167,62 @@ mod unix {
         Ok(())
     }
 
+    /// How long a program has to leave after the hangup before its whole
+    /// process group is killed.
+    const GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
+    /// A pseudo-terminal that hangs up on its program when it is dropped,
+    /// without ever making the view wait for it.
+    ///
+    /// Dropping a [`Pty`] sends the hangup, then waits for the program, and
+    /// only then closes the terminal: a program that holds on to its hangup
+    /// would hold the view too. Here the wait happens on a thread of its own,
+    /// and a program still there after [`GRACE`] is killed, with what it
+    /// started (it leads its own process group).
+    struct Held(Option<Pty>);
+
+    impl std::ops::Deref for Held {
+        type Target = Pty;
+        fn deref(&self) -> &Pty {
+            self.0
+                .as_ref()
+                .expect("a held terminal is only taken on drop")
+        }
+    }
+
+    impl std::ops::DerefMut for Held {
+        fn deref_mut(&mut self) -> &mut Pty {
+            self.0
+                .as_mut()
+                .expect("a held terminal is only taken on drop")
+        }
+    }
+
+    impl Drop for Held {
+        fn drop(&mut self) {
+            let Some(pty) = self.0.take() else {
+                return;
+            };
+            let pid = pty.child().id();
+            let gone = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let reaped = std::sync::Arc::clone(&gone);
+            std::thread::spawn(move || {
+                // The hangup, the wait, then the terminal closes.
+                drop(pty);
+                reaped.store(true, std::sync::atomic::Ordering::SeqCst);
+            });
+            std::thread::spawn(move || {
+                std::thread::sleep(GRACE);
+                // Until the program is reaped its process id is its own.
+                if !gone.load(std::sync::atomic::Ordering::SeqCst) {
+                    let _ = std::process::Command::new("kill")
+                        .args(["-KILL", "--", &format!("-{pid}")])
+                        .status();
+                }
+            });
+        }
+    }
+
     /// The program on a new pseudo-terminal of `size`.
     fn spawn(program: &Program, size: Size) -> Result<Pty, String> {
         let mut words = command(program).into_iter();
@@ -220,7 +276,7 @@ mod unix {
         if program.argv.is_empty() || size.columns == 0 || size.rows == 0 {
             return Err("there is nothing to run".to_owned());
         }
-        let mut pty = spawn(program, size)?;
+        let mut pty = Held(Some(spawn(program, size)?));
 
         let (questions, asked) = mpsc::channel();
         let grid = screen::Size(usize::from(size.columns), usize::from(size.rows));
@@ -476,6 +532,47 @@ mod tests {
         }
         let _ = std::fs::remove_file(&marker);
         assert!(!alive(), "the program is still running");
+    }
+
+    #[test]
+    fn a_program_that_ignores_the_hangup_is_killed_after_a_grace() {
+        let marker =
+            std::env::temp_dir().join(format!("volee-pty-stubborn-{}", std::process::id()));
+        let script = format!(
+            "trap '' HUP; echo $$ > {}; while :; do sleep 1; done",
+            marker.display()
+        );
+        let (handle, _heard, thread) = start(&script, SMALL);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let pid = loop {
+            if let Ok(text) = std::fs::read_to_string(&marker)
+                && let Ok(pid) = text.trim().parse::<u32>()
+            {
+                break pid;
+            }
+            assert!(Instant::now() < deadline, "the program did not start");
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        drop(handle);
+        // The view does not wait for the program.
+        let closing = Instant::now();
+        thread.join().unwrap();
+        assert!(
+            closing.elapsed() < Duration::from_secs(1),
+            "the view waited"
+        );
+        let alive = || {
+            std::process::Command::new("kill")
+                .args(["-0", &pid.to_string()])
+                .output()
+                .is_ok_and(|out| out.status.success())
+        };
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while alive() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let _ = std::fs::remove_file(&marker);
+        assert!(!alive(), "the stubborn program is still running");
     }
 
     #[test]

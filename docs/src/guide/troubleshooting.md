@@ -21,7 +21,10 @@ place. Sessions that volee launched carry the hooks by themselves.
 ## `↵` does not open the agent's screen
 
 The [live view](interface.md#the-live-view) works for agents in Rex and tmux
-panes found for sure. volee says where the agent is otherwise. A session that
+panes found for sure, and for sessions of Claude Code's background (it runs
+`claude attach` in a terminal of its own). volee says where the agent is
+otherwise: a session typed in a bare terminal tab opens once you press `←` on
+its empty prompt. A session that
 started before the hooks were installed is found by its process or guessed from
 its directory until its next turn brings the hooks.
 

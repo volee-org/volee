@@ -44,4 +44,6 @@ split, and `↵` goes to the agent's pane.
 ## Without a multiplexer
 
 What you launch from volee becomes a Claude Code background session
-(`claude --bg`): `claude attach <id>` opens it.
+(`claude --bg`) and opens at once inside volee, in a terminal of its own that
+runs `claude attach <id>`. `↵` opens it again, and `ctrl+q` leaves it without
+stopping it. [ADR 0024](../adr/0024-terminal-inside-volee.md) says why.

@@ -652,17 +652,13 @@ fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
         ));
     }
     blank(&mut lines);
-    let multiplexer = found
-        .multiplexers
-        .iter()
-        .find(|m| m.runs_in)
-        .map(|m| format!("a new {} tab", m.name));
+    let multiplexer = found.multiplexers.iter().find(|m| m.runs_in).map_or_else(
+        || "volee, in a terminal of its own".to_owned(),
+        |m| format!("a new {} tab", m.name),
+    );
     text(
         &mut lines,
-        format!(
-            "↵ opens a session in {}: it reads, it cannot edit files,",
-            multiplexer.unwrap_or_else(|| "a new tab".to_owned())
-        ),
+        format!("↵ opens a session in {multiplexer}: it reads, it cannot edit files,"),
     );
     text(
         &mut lines,
