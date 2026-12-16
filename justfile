@@ -47,7 +47,7 @@ docs-serve:
 
 # Check the minimum supported Rust version
 msrv:
-    cargo +1.89 check --workspace --all-features --locked
+    cargo +1.90 check --workspace --all-features --locked
 
 # Regenerate CHANGELOG.md from the commit history (see RELEASING.md)
 changelog:

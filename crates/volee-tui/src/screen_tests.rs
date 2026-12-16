@@ -1,933 +1,854 @@
-//! Whole screens, drawn with ratatui's test backend at a fixed time and
-//! compared with reviewed snapshots (`cargo insta review`), plus tests that
-//! keep the user guide in step with the keymap and the theme roles.
+//! What the screen shows at the three sizes of the design, and what keys do.
 
-use std::sync::Arc;
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::Rect;
+use volee_core::state::AgentState;
+use volee_proto::ui::{MissionCard, Snapshot};
 
-use insta::assert_snapshot;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::style::Color;
-use volee_core::time::Timestamp;
+use crate::act::Call;
+use crate::app::{App, Effect, Overlay, Report, View};
+use crate::draw::draw;
+use crate::fixture::{NOW, snapshot};
 
-use crate::app::{Effect, Model, Msg, update};
-use crate::clock::ManualClock;
-use crate::demo::{DemoSource, INVOICE_SCHEMA, agent_id};
-use crate::keymap::Keymap;
-use crate::theme::{StyleRole, Theme};
-use crate::view::view;
-
-fn start() -> Timestamp {
-    Timestamp::from_millis(1_793_986_617_000)
+fn app() -> App {
+    let mut app = App::new("volee-dev");
+    app.now = NOW;
+    app.inside = Some("rex");
+    app.take(snapshot());
+    app
 }
 
-/// The demo at its start, previews loaded, in a terminal of the given size.
-fn demo_model(width: u16, height: u16, theme: Theme) -> (Model, DemoSource) {
-    demo_model_at(width, height, theme, start())
-}
-
-/// The demo `at` a moment of its scenario, as if the interface had been
-/// open since then.
-fn demo_model_at(width: u16, height: u16, theme: Theme, at: Timestamp) -> (Model, DemoSource) {
-    let demo = DemoSource::starting_at(start(), Arc::new(ManualClock::new(at)));
-    let mut model = Model::new(
-        theme,
-        Keymap::default(),
-        Some("demo · simulated data".into()),
-        (width, height),
-        at,
-    );
-    // Most screens show the preview, as `Space u p` shows it.
-    model.panels.preview = true;
-    let effects = update(&mut model, Msg::Events(demo.events_until(at)));
-    serve(&demo, &mut model, effects);
-    (model, demo)
-}
-
-/// Answers preview requests the way the run loop would.
-fn serve(demo: &DemoSource, model: &mut Model, effects: Vec<Effect>) {
-    for effect in effects {
-        if let Effect::LoadPreview(agent) = effect {
-            let result = demo.screen_at(agent, model.now).map(Into::into);
-            update(model, Msg::PreviewLoaded { agent, result });
-        }
-    }
-}
-
-fn keys(demo: &DemoSource, model: &mut Model, keys: &[KeyCode]) {
-    for code in keys {
-        let effects = update(model, Msg::Key(KeyEvent::new(*code, KeyModifiers::NONE)));
-        serve(demo, model, effects);
-    }
-}
-
-fn type_text(demo: &DemoSource, model: &mut Model, text: &str) {
-    let codes: Vec<KeyCode> = text.chars().map(KeyCode::Char).collect();
-    keys(demo, model, &codes);
-}
-
-fn terminal(model: &Model) -> Terminal<TestBackend> {
-    let mut terminal = Terminal::new(TestBackend::new(model.size.0, model.size.1)).unwrap();
-    terminal.draw(|frame| view(model, frame)).unwrap();
-    terminal
-}
-
-fn draw(model: &Model) -> String {
-    terminal(model).backend().to_string()
-}
-
-#[test]
-fn demo_at_80x24() {
-    let (model, _) = demo_model(80, 24, Theme::default());
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn demo_at_120x40() {
-    let (model, _) = demo_model(120, 40, Theme::default());
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn demo_at_200x50() {
-    let (model, _) = demo_model(200, 50, Theme::default());
-    assert_snapshot!(draw(&model));
-}
-
-/// The screen as volee opens: no preview, the view down to the status line,
-/// until the leader then `u p` shows it.
-#[test]
-fn the_preview_hides_until_the_leader_then_u_p_shows_it() {
-    let (mut model, demo) = demo_model(190, 50, Theme::default());
-    model.panels = crate::layout::Panels::default();
-    keys(&demo, &mut model, &[KeyCode::Esc]);
-    assert_eq!(model.layout.preview, None);
-    assert_snapshot!(draw(&model));
-    type_text(&demo, &mut model, " up");
-    assert!(
-        model.layout.preview.is_some(),
-        "the leader then u p shows it"
-    );
-    type_text(&demo, &mut model, " up");
-    assert_eq!(model.layout.preview, None, "and hides it again");
-}
-
-#[test]
-fn permission_prompt_in_the_preview() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "'s");
-    assert_eq!(model.selected, Some(agent_id(start(), INVOICE_SCHEMA)));
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn help_overlay() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "?");
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn every_key_in_columns() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "??");
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn the_leader_shows_what_follows() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, " ");
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn the_leader_panel_spreads_over_a_wide_terminal() {
-    let (mut model, demo) = demo_model(220, 50, Theme::default());
-    type_text(&demo, &mut model, " ");
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn the_leader_panel_takes_rows_in_a_small_terminal() {
-    let (mut model, demo) = demo_model(80, 24, Theme::default());
-    type_text(&demo, &mut model, " ");
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn a_group_of_the_leader_shows_its_keys_under_its_name() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, " a");
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn the_preview_of_a_hosted_agent_is_its_live_screen() {
-    let (mut model, _) = crate::test_support::hosted_model(120, 40);
-    update(
-        &mut model,
-        Msg::Tick(crate::test_support::start().plus_millis(1_000)),
-    );
-    let size = volee_host::Size { cols: 80, rows: 12 };
-    update(
-        &mut model,
-        Msg::LiveOpened {
-            link: 1,
-            welcome: crate::test_support::welcome(size, true),
-        },
-    );
-    let screen = b"\x1b[2J\x1b[H\x1b[32m\xe2\x8f\xba\x1b[0m The tests pass: 356 of 356.\r\n\r\n> commit and push";
-    update(
-        &mut model,
-        Msg::LiveUpdate {
-            link: 1,
-            update: volee_host::Update::Snapshot(screen.to_vec()),
-        },
-    );
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn the_wall_of_screens() {
-    let (mut model, demo) = demo_model(160, 48, Theme::default());
-    type_text(&demo, &mut model, "5");
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn the_wall_follows_an_agent_in_a_volee_host_live() {
-    let (mut model, agent) = crate::test_support::hosted_model(160, 48);
-    let effects = crate::test_support::press(&mut model, "5");
-    let link = effects
-        .iter()
-        .find_map(|effect| match effect {
-            Effect::LiveOpen { link, .. } => Some(*link),
-            _ => None,
+fn screen(app: &mut App, width: u16, height: u16) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    draw(app, &mut buffer);
+    (0..height)
+        .map(|y| {
+            let line: String = (0..width).map(|x| buffer[(x, y)].symbol()).collect();
+            line.trim_end().to_owned()
         })
-        .unwrap();
-    serve(&crate::test_support::demo(), &mut model, effects);
-    let size = volee_host::Size { cols: 90, rows: 20 };
-    update(
-        &mut model,
-        Msg::LiveOpened {
-            link,
-            welcome: crate::test_support::welcome(size, true),
-        },
-    );
-    let screen = b"\x1b[2J\x1b[H\x1b[32m\xe2\x8f\xba\x1b[0m The tests pass: 356 of 356.\r\n\r\n> commit and push";
-    update(
-        &mut model,
-        Msg::LiveUpdate {
-            link,
-            update: volee_host::Update::Snapshot(screen.to_vec()),
-        },
-    );
-    assert_eq!(model.selected, Some(agent));
-    assert_snapshot!(draw(&model));
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
+fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
+    keys.iter().fold(None, |_, key| {
+        app.key(KeyEvent::new(*key, KeyModifiers::NONE))
+    })
+}
+
+const SIZES: [(u16, u16); 3] = [(190, 50), (100, 30), (80, 24)];
+
 #[test]
-fn a_tile_without_a_screen_says_why_and_what_volee_knows() {
-    let (mut model, demo) = demo_model(160, 48, Theme::default());
-    let effects = update(
-        &mut model,
-        Msg::Key(KeyEvent::new(KeyCode::Char('5'), KeyModifiers::NONE)),
-    );
-    // The source reads every screen but the first it is asked for, whose
-    // session runs in a terminal volee cannot reach.
-    let mut refused = None;
-    for effect in effects {
-        if let Effect::LoadPreview(agent) = effect {
-            let result = if refused.is_none() {
-                refused = Some(agent);
-                Err(crate::source::SourceError::Unsupported(
-                    "it runs in a terminal of its own: switch to that terminal to see or \
-                     control it"
-                        .into(),
-                ))
-            } else {
-                demo.screen_at(agent, model.now).map(Into::into)
-            };
-            update(&mut model, Msg::PreviewLoaded { agent, result });
-        }
+fn tree_at_the_three_sizes() {
+    for (width, height) in SIZES {
+        insta::assert_snapshot!(
+            format!("tree_{width}x{height}"),
+            screen(&mut app(), width, height)
+        );
     }
-    assert!(refused.is_some());
-    assert_snapshot!(draw(&model));
 }
 
 #[test]
-fn the_wall_on_its_last_page() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "5G");
-    assert_snapshot!(draw(&model));
+fn all_at_the_three_sizes() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        screen(&mut app, width, height);
+        press(&mut app, &[KeyCode::Char('2')]);
+        insta::assert_snapshot!(
+            format!("all_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
 }
 
 #[test]
-fn the_command_palette() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, ":show");
-    assert_snapshot!(draw(&model));
+fn the_windows() {
+    let mut app = app();
+    screen(&mut app, 100, 30);
+    press(&mut app, &[KeyCode::Char('?')]);
+    insta::assert_snapshot!("help_100x30", screen(&mut app, 100, 30));
+    // `o` on an agent with nothing to decide or read opens its card.
+    press(&mut app, &[KeyCode::Esc]);
+    let asked = app.selected.replace("web-checkout".to_owned());
+    press(&mut app, &[KeyCode::Char('o')]);
+    insta::assert_snapshot!("card_100x30", screen(&mut app, 100, 30));
+    app.selected = asked;
+    app.overlay = Some(Overlay::Told(Report {
+        title: "see api-orders".to_owned(),
+        lines: vec!["✓ api-orders is on screen".to_owned()],
+    }));
+    insta::assert_snapshot!("see_80x24", screen(&mut app, 80, 24));
+    app.overlay = None;
+    screen(&mut app, 80, 24);
+    press(&mut app, &[KeyCode::Esc]);
+    insta::assert_snapshot!("rail_80x24", screen(&mut app, 80, 24));
+}
+
+/// A machine where nobody launched a lead or a mission.
+fn newcomer_snapshot() -> Snapshot {
+    let mut snapshot = snapshot();
+    snapshot
+        .agents
+        .retain(|a| ["web-checkout", "try-ratatui", "api-orders"].contains(&a.session_id.as_str()));
+    for agent in &mut snapshot.agents {
+        agent.place = volee_proto::ui::Place::Own;
+        agent.parent = None;
+        agent.mission = None;
+    }
+    snapshot
+}
+
+fn nothing() -> Snapshot {
+    Snapshot {
+        revision: 1,
+        updated_at: Some(NOW),
+        ..Snapshot::default()
+    }
 }
 
 #[test]
-fn an_agent_screen_full_size() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "z");
-    assert_snapshot!(draw(&model));
+fn the_empty_tree_teaches() {
+    for (width, height) in SIZES {
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(nothing());
+        insta::assert_snapshot!(
+            format!("empty_tree_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
 }
 
 #[test]
-fn zoom_cards_with_scrolling() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    keys(&demo, &mut model, &[KeyCode::Tab, KeyCode::Char('+')]);
-    assert_snapshot!(draw(&model));
+fn the_other_views_show_themselves_with_no_agent() {
+    for key in ['3', '4', '5'] {
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(nothing());
+        press(&mut app, &[KeyCode::Char(key)]);
+        let text = screen(&mut app, 100, 30);
+        assert!(
+            !text.contains("how volee arranges them"),
+            "view {key}:\n{text}"
+        );
+        insta::assert_snapshot!(format!("no_agent_view_{key}"), text);
+    }
 }
 
 #[test]
-fn zoom_large() {
-    // At 200x50 the tree fits as cards: `+` asks for large ones, and the
-    // tree scrolls.
-    let (mut model, demo) = demo_model(200, 50, Theme::default());
-    keys(&demo, &mut model, &[KeyCode::Tab, KeyCode::Char('+')]);
-    assert_snapshot!(draw(&model));
+fn a_new_user_opens_on_all_with_three_lines() {
+    for (width, height) in SIZES {
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(newcomer_snapshot());
+        assert_eq!(app.view, View::All);
+        insta::assert_snapshot!(
+            format!("first_sessions_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
 }
 
 #[test]
-fn zoom_compact() {
-    let (mut model, demo) = demo_model(200, 50, Theme::default());
-    keys(&demo, &mut model, &[KeyCode::Tab, KeyCode::Char('_')]);
-    assert_snapshot!(draw(&model));
+fn the_view_opens_once_and_then_stays() {
+    // From the empty tree, the first session opens All.
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(nothing());
+    assert_eq!(app.view, View::Tree);
+    app.take(newcomer_snapshot());
+    assert_eq!(app.view, View::All);
+    // A lead appears: the lines go, the view does not move by itself.
+    app.take(snapshot());
+    assert_eq!(app.view, View::All);
+    assert!(!screen(&mut app, 100, 30).contains("started as usual"));
+
+    // With a lead or a mission, it opens on the Tree.
+    assert_eq!(self::app().view, View::Tree);
+    let mut closed = newcomer_snapshot();
+    closed.missions = vec![MissionCard {
+        name: "old".to_owned(),
+        closed_on: Some("2026-12-01".to_owned()),
+        ..MissionCard::default()
+    }];
+    let mut app = App::new("volee");
+    app.take(closed);
+    assert_eq!(app.view, View::Tree);
+
+    // A view the person chose first is kept.
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(nothing());
+    press(&mut app, &[KeyCode::Char('1')]);
+    app.take(newcomer_snapshot());
+    assert_eq!(app.view, View::Tree);
 }
 
 #[test]
-fn zoom_dots() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    keys(&demo, &mut model, &[KeyCode::Tab, KeyCode::Char('_')]);
-    assert_snapshot!(draw(&model));
+fn the_demo_is_offered_on_the_empty_tree_only() {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(nothing());
+    assert_eq!(press(&mut app, &[KeyCode::Char('D')]), Some(Effect::Demo));
+    assert_eq!(press(&mut self::app(), &[KeyCode::Char('D')]), None);
 }
 
 #[test]
-fn focused_subtree() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "'ns");
-    assert_snapshot!(draw(&model));
+fn offline() {
+    let mut app = app();
+    app.lost();
+    app.now = NOW + 120_000;
+    insta::assert_snapshot!("offline_100x30", screen(&mut app, 100, 30));
+}
+#[test]
+fn it_opens_on_what_is_most_urgent_and_the_selection_never_moves_by_itself() {
+    let mut app = app();
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+    let mut later = snapshot();
+    later.decisions.clear();
+    later.agents.reverse();
+    app.take(later);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+    let mut gone = snapshot();
+    gone.agents.retain(|a| a.session_id != "api-orders");
+    gone.decisions.clear();
+    app.take(gone);
+    assert_ne!(app.selected.as_deref(), Some("api-orders"));
+    assert!(app.selected.is_some());
 }
 
 #[test]
-fn filter_prompt() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "/latency");
-    assert_snapshot!(draw(&model));
+fn arrows_follow_the_links_of_the_cards_and_tab_changes_zone() {
+    let mut app = app();
+    screen(&mut app, 190, 50);
+    press(&mut app, &[KeyCode::Up]);
+    assert_eq!(app.selected.as_deref(), Some("checkout"));
+    press(&mut app, &[KeyCode::Up]);
+    assert_eq!(app.selected.as_deref(), Some("lead-shop"));
+    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
+    assert_eq!(app.selected.as_deref(), Some("checkout"));
+    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
+    assert_eq!(app.selected.as_deref(), Some("docs-api"));
+    press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"), "the column");
+    press(&mut app, &[KeyCode::Char('G')]);
+    assert_eq!(app.selected.as_deref(), Some("docs-api"), "what is to read");
+    press(&mut app, &[KeyCode::Tab, KeyCode::Char('g')]);
+    assert_eq!(app.selected.as_deref(), Some("lead-shop"), "the rail");
 }
 
 #[test]
-fn jump_prompt() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "'");
-    assert_snapshot!(draw(&model));
-}
-
-/// The screen while volee waits for a session to leave its own terminal
-/// (ADR 0034), in a terminal of the given size.
-fn waiting_for_a_move(width: u16, height: u16) -> String {
-    use volee_core::event::{Event, EventKind};
-    use volee_core::workspace::Location;
-    let (mut model, demo) = demo_model(width, height, Theme::default());
-    let agent = agent_id(start(), crate::demo::BROKEN_LINKS);
-    let location = Location::Terminal;
-    let moved = Event::new(start(), EventKind::LocationChanged { agent, location });
-    let effects = update(&mut model, Msg::Events(vec![moved]));
-    serve(&demo, &mut model, effects);
-    let mut effects = Vec::new();
-    model.select(agent, &mut effects);
-    serve(&demo, &mut model, effects);
-    keys(&demo, &mut model, &[KeyCode::Enter]);
-    draw(&model)
-}
-
-#[test]
-fn waiting_for_a_session_to_leave_its_terminal() {
-    // A window says where to go and which key to press there.
-    assert_snapshot!(waiting_for_a_move(120, 40));
+fn a_click_selects_and_enter_sees() {
+    let mut app = app();
+    screen(&mut app, 190, 50);
+    let (rect, id) = app
+        .hits
+        .iter()
+        .find(|(_, id)| id == "web-checkout")
+        .cloned()
+        .expect("a card");
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: rect.x + 1,
+        row: rect.y + 1,
+        modifiers: KeyModifiers::NONE,
+    });
+    assert_eq!(app.selected.as_deref(), Some(id.as_str()));
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), Some(Effect::View(id)));
+    // The view takes every key; ctrl+q leaves it.
+    app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    app.lost();
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
 }
 
 #[test]
-fn waiting_for_a_session_to_leave_its_terminal_at_80x24() {
-    // The window still fits; on the bottom line, the key to press comes
-    // before the cut.
-    assert_snapshot!(waiting_for_a_move(80, 24));
-}
-
-#[test]
-fn a_small_terminal_has_the_bottom_line_alone_while_volee_waits() {
-    let screen = waiting_for_a_move(64, 18);
+fn a_card_shows_the_running_subagents_before_the_ended_ones() {
+    let mut snapshot = snapshot();
+    let api = snapshot
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "api-orders")
+        .expect("in the fixture");
+    let ended = api.subagents[1].clone();
+    api.subagents = vec![ended; 8];
+    let mut running = api.subagents[0].clone();
+    running.ended_at = None;
+    running.task = Some("newest".to_owned());
+    api.subagents.push(running);
+    let mut app = app();
+    app.take(snapshot);
+    let drawn = screen(&mut app, 190, 50);
     assert!(
-        !screen.contains("Go to the terminal where it runs"),
-        "{screen}"
-    );
-    // Cut at 64 columns, it still says where to go and what to press.
-    let last = screen.lines().last().unwrap_or_default();
-    assert!(
-        last.contains("go to its terminal and press the left arr"),
-        "{last}"
+        drawn.contains("◇ newest") && !drawn.contains("more"),
+        "{drawn}"
     );
 }
 
-/// The demo at its start on a view, in a terminal of the given size.
-fn view_at(tab: char, width: u16, height: u16) -> String {
-    let (mut model, demo) = demo_model(width, height, Theme::default());
-    type_text(&demo, &mut model, &tab.to_string());
-    draw(&model)
+fn launching() -> crate::launch::Setup {
+    crate::launch::Setup {
+        claude: "claude".to_owned(),
+        repos: ["api", "web"]
+            .map(|name| crate::launch::Repo::at(std::path::Path::new("/code").join(name).as_path()))
+            .to_vec(),
+        ..crate::launch::Setup::default()
+    }
 }
 
 #[test]
-fn network_at_80x24() {
-    assert_snapshot!(view_at('2', 80, 24));
+fn plus_opens_the_dialog_and_enter_asks_for_the_launch() {
+    let mut app = app();
+    app.launching = launching();
+    // The repository the selected card is in, so that it is preselected.
+    app.launching
+        .repos
+        .push(crate::launch::Repo::at(std::path::Path::new(
+            "/work/shop-api",
+        )));
+    screen(&mut app, 100, 30);
+    press(&mut app, &[KeyCode::Char('+')]);
+    insta::assert_snapshot!("new_worker_100x30", screen(&mut app, 100, 30));
+    // Nothing typed: the dialog stays and says why.
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    assert!(screen(&mut app, 100, 30).contains("a name is up to 40"));
+    for c in "cart".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "q: show it".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    let Some(Effect::Launch(request)) = press(&mut app, &[KeyCode::Enter]) else {
+        panic!("Enter launches");
+    };
+    assert_eq!(request.name, "cart");
+    assert_eq!(request.task, "q: show it", "q is typed, not obeyed");
+    assert!(screen(&mut app, 100, 30).contains("Starting cart…"));
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(app.overlay.is_none());
 }
 
 #[test]
-fn network_at_120x40() {
-    assert_snapshot!(view_at('2', 120, 40));
+fn a_mission_on_a_small_screen() {
+    let mut app = app();
+    app.launching = launching();
+    app.inside = None;
+    screen(&mut app, 80, 24);
+    // No repository preselected: the dialog opens on it, one up is the kind.
+    press(&mut app, &[KeyCode::Char('+'), KeyCode::Up, KeyCode::Right]);
+    insta::assert_snapshot!("new_mission_80x24", screen(&mut app, 80, 24));
 }
 
 #[test]
-fn network_at_200x50() {
-    assert_snapshot!(view_at('2', 200, 50));
-}
-
-#[test]
-fn repos_at_80x24() {
-    assert_snapshot!(view_at('3', 80, 24));
-}
-
-#[test]
-fn repos_at_120x40() {
-    assert_snapshot!(view_at('3', 120, 40));
-}
-
-#[test]
-fn repos_at_200x50() {
-    assert_snapshot!(view_at('3', 200, 50));
-}
-
-#[test]
-fn timeline_at_80x24() {
-    assert_snapshot!(view_at('4', 80, 24));
-}
-
-#[test]
-fn timeline_at_120x40() {
-    assert_snapshot!(view_at('4', 120, 40));
-}
-
-#[test]
-fn timeline_at_200x50() {
-    assert_snapshot!(view_at('4', 200, 50));
-}
-
-#[test]
-fn a_message_on_its_way() {
-    // Half a second after trace-gateway writes to latency-audit, with the
-    // network on screen and trace-gateway selected.
-    let at = start().plus_millis(16_500);
-    let (mut model, demo) = demo_model_at(120, 40, Theme::default(), at);
-    type_text(&demo, &mut model, "2'g");
-    assert!(model.pulses.active(model.now).next().is_some());
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn network_zoom_levels() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    keys(
-        &demo,
-        &mut model,
-        &[KeyCode::Char('2'), KeyCode::Tab, KeyCode::Char('_')],
+fn filter_hidden_and_quit() {
+    let mut app = app();
+    screen(&mut app, 190, 50);
+    assert_eq!(app.hidden(), 2, "an ended session and an old subagent");
+    press(&mut app, &[KeyCode::Char('.')]);
+    assert_eq!(app.hidden(), 0);
+    press(
+        &mut app,
+        &[KeyCode::Char('.'), KeyCode::Char('2'), KeyCode::Char('/')],
     );
-    let less = draw(&model);
-    type_text(&demo, &mut model, "_");
-    let dots = draw(&model);
-    type_text(&demo, &mut model, "++");
-    let cards = draw(&model);
-    assert_snapshot!("network_zoom_compact", less);
-    assert_snapshot!("network_zoom_dots", dots);
-    assert_snapshot!("network_zoom_cards", cards);
-}
-
-#[test]
-fn network_filter_dims_the_others() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "2/latency");
-    keys(&demo, &mut model, &[KeyCode::Enter]);
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn repos_one_line_per_agent() {
-    let (mut model, demo) = demo_model(200, 50, Theme::default());
-    keys(
-        &demo,
-        &mut model,
-        &[KeyCode::Char('3'), KeyCode::Tab, KeyCode::Char('_')],
-    );
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn timeline_scrubbed_to_an_event() {
-    // invoice-tools asked you a question a minute before the start: `[`
-    // takes the cursor back to the events of its lane.
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "4'v");
-    keys(&demo, &mut model, &[KeyCode::Tab, KeyCode::Char('[')]);
-    assert!(model.timeline.cursor.is_some());
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn timeline_zoomed_in() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    keys(
-        &demo,
-        &mut model,
+    press(
+        &mut app,
         &[
-            KeyCode::Char('4'),
-            KeyCode::Tab,
-            KeyCode::Char('+'),
-            KeyCode::Char('+'),
+            KeyCode::Char('w'),
+            KeyCode::Char('e'),
+            KeyCode::Char('b'),
+            KeyCode::Enter,
         ],
     );
-    assert_snapshot!(draw(&model));
+    assert_eq!(app.view, View::All);
+    assert_eq!(app.selected.as_deref(), Some("web-checkout"));
+    press(&mut app, &[KeyCode::Char('/'), KeyCode::Char('q')]);
+    assert_eq!(app.filter, "webq", "q is typed, not obeyed");
+    press(&mut app, &[KeyCode::Esc]);
+    assert_eq!(press(&mut app, &[KeyCode::Char('q')]), Some(Effect::Quit));
 }
 
 #[test]
-fn views_survive_tiny_terminals() {
-    for (width, height) in [(1, 1), (20, 6), (40, 10), (60, 15), (99, 27)] {
-        for tab in ['1', '2', '3', '4'] {
-            let (mut model, demo) = demo_model(width, height, Theme::default());
-            keys(&demo, &mut model, &[KeyCode::Char(tab), KeyCode::Tab]);
-            for code in [KeyCode::Char('j'), KeyCode::Char('l'), KeyCode::Char('_')] {
-                keys(&demo, &mut model, &[code]);
-            }
-            let _ = draw(&model);
+fn names_from_agents_cannot_write_control_characters_or_break_a_small_screen() {
+    let mut snapshot = snapshot();
+    for agent in &mut snapshot.agents {
+        agent.name = Some("x\u{1b}[31m 日本語のとても長い名前".to_owned());
+    }
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(snapshot);
+    for (width, height) in [(20, 5), (30, 10), (60, 15), (100, 16), (150, 12), (300, 80)] {
+        for key in ['1', '2', '3', '?', 'q', 'o', '+'] {
+            press(&mut app, &[KeyCode::Char(key)]);
+            assert!(!screen(&mut app, width, height).contains('\u{1b}'));
+        }
+        press(&mut app, &[KeyCode::Esc]);
+    }
+}
+
+/// The fixture once `checkout` is a mission volee launched and every one of
+/// its agents rests, one of them ended; and two missions closed before.
+fn resting() -> Snapshot {
+    let mut snapshot = snapshot();
+    snapshot.decisions.clear();
+    for agent in &mut snapshot.agents {
+        let part = agent.mission.as_deref() == Some("checkout");
+        agent.kept = part || agent.session_id == "lead-shop";
+        agent.subagents.clear();
+        if part && !agent.finished {
+            agent.state = Some(AgentState::Idle);
+        }
+        if agent.session_id == "web-checkout" {
+            agent.alive = false;
+            agent.state = Some(AgentState::Stopped);
         }
     }
-}
-
-#[test]
-fn composer_answering_a_question() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "'vm");
-    type_text(
-        &demo,
-        &mut model,
-        "Yes: accept draft, false by default, and issue the final invoice when the draft is \
-         confirmed.",
-    );
-    update(
-        &mut model,
-        Msg::Paste("\n\nKeep the PDF for finals only.".into()),
-    );
-    assert_snapshot!(draw(&model));
-}
-
-/// An agent in a volee host, its screen live inside volee's frame: watched
-/// with `z`, then typed into in edit mode.
-#[test]
-fn edit_mode_inside_volee() {
-    let (mut model, _) = crate::test_support::hosted_model(80, 24);
-    type_keys(&mut model, "i");
-    let size = volee_host::Size { cols: 77, rows: 21 };
-    update(
-        &mut model,
-        Msg::LiveOpened {
-            link: 1,
-            welcome: crate::test_support::welcome(size, true),
-        },
-    );
-    let screen = "\x1b[2J\x1b[H\x1b[1m⏺\x1b[0m The tests pass: 356 of 356.\r\n\r\n\
-                  \x1b[2m╭──────────────────────────────╮\x1b[0m\r\n\
-                  \x1b[2m│\x1b[0m > commit and push            \x1b[2m│\x1b[0m\r\n\
-                  \x1b[2m╰──────────────────────────────╯\x1b[0m\r\n\
-                  \x1b[4;20H";
-    update(
-        &mut model,
-        Msg::LiveUpdate {
-            link: 1,
-            update: volee_host::Update::Snapshot(screen.as_bytes().to_vec()),
-        },
-    );
-    let terminal = terminal(&model);
-    assert_snapshot!("edit_mode", terminal.backend().to_string());
-    // The agent's cursor is the terminal's: after "commit and push".
-    let mut terminal = terminal;
-    let position = terminal.get_cursor_position().unwrap();
-    assert_eq!((position.x, position.y), (2 + 19, 1 + 3));
-    terminal.backend_mut().assert_cursor_position((21, 4));
-
-    // The menu key opens the menu over the agent's screen.
-    update(
-        &mut model,
-        Msg::Key(KeyEvent::new(KeyCode::Char(' '), KeyModifiers::CONTROL)),
-    );
-    assert_snapshot!("edit_mode_menu", draw(&model));
-    // Its q goes back to volee: the same screen, watched.
-    update(
-        &mut model,
-        Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE)),
-    );
-    update(
-        &mut model,
-        Msg::LiveOpened {
-            link: 2,
-            welcome: crate::test_support::welcome(size, true),
-        },
-    );
-    assert_snapshot!("watching_live", draw(&model));
-}
-
-fn type_keys(model: &mut Model, text: &str) {
-    for c in text.chars() {
-        update(
-            model,
-            Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)),
-        );
-    }
-}
-
-#[test]
-fn composer_for_a_session_started_outside_volee() {
-    let (mut model, demo) = demo_model(80, 24, Theme::default());
-    type_text(&demo, &mut model, "'im");
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn quit_with_a_draft() {
-    let (mut model, demo) = demo_model(80, 24, Theme::default());
-    type_text(&demo, &mut model, "'sm");
-    type_text(&demo, &mut model, "Is total_cents stored?");
-    keys(&demo, &mut model, &[KeyCode::Esc, KeyCode::Char('q')]);
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn changes_window() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    type_text(&demo, &mut model, "'pd");
-    let page = agent_id(start(), crate::demo::INVOICE_PAGE);
-    for full in [false, true] {
-        if full {
-            type_text(&demo, &mut model, "f");
-        }
-        let result =
-            futures_util::FutureExt::now_or_never(crate::source::Source::diff(&demo, page, full))
-                .unwrap();
-        update(
-            &mut model,
-            Msg::DiffLoaded {
-                agent: page,
-                full,
-                result,
-            },
-        );
-        assert_snapshot!(format!("changes_window_full_{full}"), draw(&model));
-    }
-}
-
-#[test]
-fn offline_after_the_daemon_left() {
-    let (mut model, _) = demo_model(120, 40, Theme::default());
-    update(
-        &mut model,
-        Msg::SourceClosed(Some("lost the connection to the volee daemon".into())),
-    );
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn messages_at_every_size() {
-    for (width, height) in [(80, 24), (120, 40), (200, 50)] {
-        let (mut model, demo) = demo_model(width, height, Theme::default());
-        type_text(&demo, &mut model, " n");
-        assert_snapshot!(format!("messages_at_{width}x{height}"), draw(&model));
-    }
-}
-
-#[test]
-fn messages_with_a_question_that_offers_answers() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    crate::test_support::offer(&mut model, &["ok merge", "no"]);
-    // The third pinned question: its answers, numbered, under its text.
-    type_text(&demo, &mut model, " njj");
-    let offered = draw(&model);
-    assert!(offered.contains("1 ok merge"), "{offered}");
-    assert!(offered.contains("2 no"), "{offered}");
-    assert!(
-        offered.contains("press its number to answer, or reply in your own words"),
-        "{offered}"
-    );
-    // 1: the bottom line asks before sending.
-    type_text(&demo, &mut model, "1");
-    let asking = draw(&model);
-    assert!(
-        asking.contains("Answer \"ok merge\" to invoice-tools?"),
-        "{asking}"
-    );
-    assert_snapshot!(asking);
-
-    // In a small terminal the answers still show whole, and what to press
-    // wraps instead of being cut.
-    let (mut model, demo) = demo_model(80, 24, Theme::default());
-    crate::test_support::offer(&mut model, &["ok merge", "no"]);
-    type_text(&demo, &mut model, " njj");
-    let small = draw(&model);
-    for part in [
-        "1 ok merge",
-        "2 no",
-        "press its number to answer, or reply in",
-        "your own words",
-    ] {
-        assert!(small.contains(part), "{part}: {small}");
-    }
-}
-
-#[test]
-fn an_answered_question_no_longer_shows_its_answers() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    let question = crate::test_support::offer(&mut model, &["ok merge", "no"]);
-    let asked = model.registry.message(question).unwrap().clone();
-    let now = model.now;
-    let answer = volee_core::message::Message {
-        id: volee_core::MessageId::from_ulid(ulid::Ulid::from_parts(u64::MAX >> 16, 2)),
-        from: volee_core::message::Party::Human,
-        kind: volee_core::message::MessageKind::Answer,
-        body: "ok merge".into(),
-        in_reply_to: Some(question),
-        options: Vec::new(),
-        ..asked
+    let open = MissionCard {
+        name: "checkout".to_owned(),
+        objective: Some("Sell more than one thing per cart".to_owned()),
+        ..MissionCard::default()
     };
-    update(
-        &mut model,
-        Msg::Events(vec![volee_core::Event::new(
-            now,
-            volee_core::event::EventKind::MessagePosted { message: answer },
-        )]),
-    );
-    // The thread of the question and its answer: the latest activity, so
-    // the row after the two questions still waiting.
-    type_text(&demo, &mut model, " njj");
-    let thread = draw(&model);
-    assert!(
-        thread.contains("Both pull requests are green. Merge them?"),
-        "{thread}"
-    );
-    assert!(thread.contains("answer · you: ok merge"), "{thread}");
-    assert!(!thread.contains("1 ok merge"), "{thread}");
-    assert!(!thread.contains("press its number"), "{thread}");
-}
-
-#[test]
-fn messages_reading_a_mission_thread_with_its_summary() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    // The row after the pinned question: the Invoicing mission's thread,
-    // where volee's supervisor wrote last.
-    type_text(&demo, &mut model, " nj");
-    keys(&demo, &mut model, &[KeyCode::Enter]);
-    let effects = update(
-        &mut model,
-        Msg::Key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE)),
-    );
-    for effect in effects {
-        if let Effect::Summarize(thread) = effect {
-            let result = futures_util::FutureExt::now_or_never(crate::source::Source::summarize(
-                &demo, thread,
-            ))
-            .unwrap();
-            update(&mut model, Msg::Summarized { thread, result });
-        }
-    }
-    assert_snapshot!(draw(&model));
-}
-
-#[test]
-fn tools_menu_offers_what_was_found() {
-    use crate::tools::{Tool, ToolKind};
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    model.settings.tools = vec![
-        Tool {
-            kind: ToolKind::Editor,
-            label: "nvim".into(),
-            command: vec!["nvim".into(), ".".into()],
-        },
-        Tool {
-            kind: ToolKind::Diff,
-            label: "nvim".into(),
-            command: vec!["nvim".into(), "-c".into(), "DiffviewOpen {base}".into()],
-        },
-        Tool {
-            kind: ToolKind::Ide,
-            label: "VS Code".into(),
-            command: vec!["code".into(), "{dir}".into()],
-        },
+    let closed = |name: &str, day: &str, summary: &str| MissionCard {
+        name: name.to_owned(),
+        closed_on: Some(day.to_owned()),
+        summary: Some(summary.to_owned()),
+        ..MissionCard::default()
+    };
+    snapshot.missions = vec![
+        open,
+        closed("search", "2027-01-14", "Search finds a product by its code"),
+        closed("login", "2027-01-02", "Passkeys"),
     ];
-    type_text(&demo, &mut model, "'po");
-    assert_snapshot!(draw(&model));
+    snapshot
+}
+
+fn on_mission(session: &str) -> App {
+    let mut app = app();
+    app.take(resting());
+    app.selected = Some(session.to_owned());
+    screen(&mut app, 100, 30);
+    app
 }
 
 #[test]
-fn new_agent_dialog_with_a_refusal() {
-    let (mut model, demo) = demo_model(120, 40, Theme::default());
-    model.settings.repos = demo.repos();
-    type_text(&demo, &mut model, " an");
-    keys(&demo, &mut model, &[KeyCode::Right, KeyCode::Tab]);
-    type_text(&demo, &mut model, "feat/invoice-export");
-    keys(&demo, &mut model, &[KeyCode::Tab]);
-    type_text(
-        &demo,
-        &mut model,
-        "Export invoices as CSV, one file per month.",
+fn x_asks_before_it_closes_a_mission() {
+    let mut app = on_mission("checkout");
+    app.act.cursor = 0;
+    // The finished work of `docs-api` was opened.
+    app.mark_read("docs-api");
+    assert_eq!(press(&mut app, &[KeyCode::Char('x')]), None);
+    insta::assert_snapshot!("close_100x30", screen(&mut app, 100, 30));
+    assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
+    assert!(!screen(&mut app, 100, 30).contains("close mission checkout?"));
+    let sent = press(&mut app, &[KeyCode::Char('x'), KeyCode::Enter]);
+    assert_eq!(
+        sent,
+        Some(Effect::Call(Call::CloseMission(
+            "checkout".to_owned(),
+            "Sell more than one thing per cart".to_owned()
+        )))
     );
-    // Enter starts a second line of the task; ctrl-s launches.
-    keys(&demo, &mut model, &[KeyCode::Enter]);
-    type_text(&demo, &mut model, "Keep amounts in cents.");
-    let effects = update(
-        &mut model,
-        Msg::Key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL)),
-    );
-    assert!(
-        matches!(effects.as_slice(), [Effect::Spawn(_)]),
-        "{effects:?}"
-    );
-    update(
-        &mut model,
-        Msg::Launched(Err(crate::source::SourceError::Failed(
-            "Claude Code does not trust /home/dev/code/dashboard: run `claude` there once and \
-             accept the trust prompt"
-                .into(),
-        ))),
-    );
-    assert_snapshot!(draw(&model));
 }
 
 #[test]
-fn new_mission_dialog_on_a_small_screen() {
-    let (mut model, demo) = demo_model(80, 24, Theme::default());
-    model.settings.repos = demo.repos();
-    type_text(&demo, &mut model, " am");
-    type_text(&demo, &mut model, "Invoice export");
-    keys(
-        &demo,
-        &mut model,
-        &[KeyCode::Tab, KeyCode::Tab, KeyCode::Char(' ')],
-    );
-    assert_snapshot!(draw(&model));
-}
+fn a_mission_with_work_going_on_or_unread_is_not_closed() {
+    let mut app = on_mission("docs-api");
+    assert_eq!(press(&mut app, &[KeyCode::Char('x')]), None);
+    assert!(matches!(app.overlay, Some(Overlay::Told(_))));
+    assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
+    assert!(app.overlay.is_none());
+    press(&mut app, &[KeyCode::Char('x')]);
+    insta::assert_snapshot!("close_refused_100x30", screen(&mut app, 100, 30));
 
-/// A machine where no agent ever ran, on the given tab.
-fn empty_machine(tab: char, width: u16, height: u16, claude_code_available: bool) -> Model {
-    let mut model = Model::new(
-        Theme::default(),
-        Keymap::default(),
-        None,
-        (width, height),
-        start(),
+    // One working, one waiting for a permission.
+    let mut busy = snapshot();
+    busy.missions = resting().missions;
+    let mut app = self::app();
+    app.take(busy);
+    app.selected = Some("web-checkout".to_owned());
+    assert_eq!(
+        app.holds_open("checkout"),
+        [
+            "api-orders waits for your permission.",
+            "web-checkout is working.",
+            "docs-api finished work you have not read.",
+        ]
     );
-    model.settings.claude_code_available = claude_code_available;
-    update(&mut model, Msg::Events(Vec::new()));
-    update(
-        &mut model,
-        Msg::Key(KeyEvent::new(KeyCode::Char(tab), KeyModifiers::NONE)),
-    );
-    model
+    press(&mut app, &[KeyCode::Char('x')]);
+    assert!(screen(&mut app, 100, 30).contains("Not closed, nothing changed:"));
 }
 
 #[test]
-fn without_claude_code_the_empty_views_say_where_to_look() {
-    for tab in ['1', '2', '3', '4'] {
-        let found = draw(&empty_machine(tab, 120, 40, true));
-        assert!(!found.contains("volee daemon status"), "{found}");
-        let missing = draw(&empty_machine(tab, 120, 40, false));
-        assert!(missing.contains("volee daemon status"), "{missing}");
-        assert!(!missing.contains("Start Claude Code"), "{missing}");
+fn work_that_starts_while_the_line_is_typed_stops_the_close() {
+    let mut app = on_mission("checkout");
+    app.mark_read("docs-api");
+    press(&mut app, &[KeyCode::Char('x')]);
+    let mut again = resting();
+    for agent in &mut again.agents {
+        if agent.session_id == "api-orders" {
+            agent.state = Some(AgentState::Working);
+        }
     }
-    for (tab, view) in [('1', "hierarchy"), ('2', "network")] {
-        assert_snapshot!(
-            format!("no_claude_code_{view}_at_120x40"),
-            draw(&empty_machine(tab, 120, 40, false))
-        );
-    }
-    assert_snapshot!(
-        "no_claude_code_hierarchy_at_80x24",
-        draw(&empty_machine('1', 80, 24, false))
-    );
+    app.take(again);
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    assert!(screen(&mut app, 100, 30).contains("api-orders is working."));
 }
 
 #[test]
-fn themes_change_colors_only() {
-    let (mocha, _) = demo_model(120, 40, Theme::default());
-    for name in Theme::builtin_names() {
-        let (model, _) = demo_model(120, 40, Theme::builtin(name).unwrap());
-        assert_eq!(draw(&model), draw(&mocha), "{name}");
+fn x_outside_a_mission_of_volee_says_why() {
+    let mut app = on_mission("try-ratatui");
+    press(&mut app, &[KeyCode::Char('x')]);
+    assert!(screen(&mut app, 100, 30).contains("`x` closes a mission"));
+    // A mission only the external agent registry knows.
+    app.selected = Some("auth-refactor".to_owned());
+    let mut snapshot = resting();
+    for agent in &mut snapshot.agents {
+        if agent.session_id == "auth-refactor" {
+            agent.mission = Some("auth".to_owned());
+        }
     }
+    app.take(snapshot);
+    press(&mut app, &[KeyCode::Char('x')]);
+    assert!(screen(&mut app, 100, 30).contains("volee did not launch this mission"));
 }
 
 #[test]
-fn states_are_colored_by_the_theme() {
-    let theme = Theme::builtin("terminal").unwrap();
-    let (model, _) = demo_model(120, 40, theme.clone());
-    let terminal = terminal(&model);
-    let buffer = terminal.backend().buffer();
-    let rail = model.layout.rail;
-    // The glyph of an agent that needs you, in the list: invoice-schema,
-    // under invoicing, under the tower, the group's title above them.
-    let row = rail.y + 1 + 3;
-    let glyph = (rail.x..rail.right())
-        .map(|x| &buffer[(x, row)])
-        .find(|cell| cell.symbol() == "!")
-        .expect("the row of an agent that needs you");
-    assert_eq!(Some(glyph.fg), theme.style(StyleRole::StateNeedsInput).fg);
-    assert_eq!(glyph.fg, Color::Yellow);
+fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
+    let mut app = on_mission("checkout");
+    assert_eq!(app.hidden(), 1, "only the ended session on its own");
+    let folded = screen(&mut app, 190, 50);
+    assert!(folded.contains("web-checkout") && folded.contains("ended"));
+    assert!(folded.contains("closed (2)") && !folded.contains("Passkeys"));
+    insta::assert_snapshot!("missions_folded_190x50", folded);
+    // The line is selected with the arrows of the rail, and `↵` unfolds it.
+    press(&mut app, &[KeyCode::BackTab, KeyCode::Char('G')]);
+    press(&mut app, &[KeyCode::Char('g')]);
+    while app.selected.as_deref() != Some(crate::app::CLOSED) {
+        press(&mut app, &[KeyCode::Down]);
+    }
+    // A new snapshot does not move the selection off the line.
+    app.take(resting());
+    assert_eq!(app.selected.as_deref(), Some(crate::app::CLOSED));
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    insta::assert_snapshot!("missions_unfolded_190x50", screen(&mut app, 190, 50));
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(!app.closed_unfolded());
+    press(&mut app, &[KeyCode::Char('.')]);
+    assert!(app.closed_unfolded(), "`.` unfolds them too");
 }
 
-/// Checks that a page of the user guide holds `expected` between
-/// `<!-- name:start -->` and `<!-- name:end -->`. With `VOLEE_BLESS=1` in
-/// the environment, writes it there instead.
-fn check_generated(page: &str, name: &str, expected: &str) {
-    let expected = expected.trim_end_matches('\n');
-    let path = format!("{}/../../docs/src/guide/{page}", env!("CARGO_MANIFEST_DIR"));
-    let document = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
-    let start = format!("<!-- {name}:start -->\n");
-    let end = format!("<!-- {name}:end -->");
-    let (Some(from), Some(to)) = (document.find(&start), document.find(&end)) else {
-        panic!("{page} has no {name} markers");
+#[test]
+fn a_waiting_session_that_sent_no_hook_gets_a_lead() {
+    let mut snapshot = resting();
+    let waiting = AgentState::NeedsInput {
+        request: volee_core::state::InputRequest::Permission {
+            tool: Some("Bash".to_owned()),
+        },
     };
-    let from = from + start.len();
-    if document[from..to].trim_end_matches('\n') == expected {
-        return;
+    let id = "web-checkout".to_owned();
+    for agent in &mut snapshot.agents {
+        if agent.session_id == id {
+            agent.alive = true;
+            agent.state = Some(waiting.clone());
+            agent.hooks_lead = Some(
+                "Its hooks do not reach volee: they post to port 52116, the daemon listens on 52200. Run volee agents setup: it joins at its next turn."
+                    .to_owned(),
+            );
+        }
     }
+    let mut app = app();
+    app.take(snapshot);
+    app.selected = Some(id);
+    let shown = screen(&mut app, 160, 40);
+    assert!(shown.contains("Waits for"), "{shown}");
+    assert!(shown.contains("Its hooks do not reach volee"), "{shown}");
+    assert!(shown.contains("volee agents setup"), "{shown}");
+}
+
+#[test]
+fn tab_opens_the_rail_panel_under_100_columns_and_closes_it() {
+    let mut app = app();
+    app.take(resting());
+    screen(&mut app, 80, 24);
+    press(&mut app, &[KeyCode::Tab]);
+    assert_eq!(app.overlay, Some(Overlay::Rail));
+    press(&mut app, &[KeyCode::Tab]);
+    assert_eq!(app.overlay, None);
+    // At a width that shows the rail, `tab` still moves between zones.
+    screen(&mut app, 120, 30);
+    press(&mut app, &[KeyCode::Tab]);
+    assert_eq!(app.overlay, None);
+}
+
+#[test]
+fn closed_missions_stay_reachable_once_every_session_is_gone() {
+    let mut snapshot = resting();
+    snapshot.agents.clear();
+    let mut app = app();
+    app.take(snapshot);
+    screen(&mut app, 80, 24);
+    press(&mut app, &[KeyCode::Esc]);
+    while app.selected.as_deref() != Some(crate::app::CLOSED) {
+        press(&mut app, &[KeyCode::Down]);
+    }
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.overlay, Some(Overlay::Rail), "the rail stays open");
+    insta::assert_snapshot!("missions_closed_rail_80x24", screen(&mut app, 80, 24));
+}
+
+#[test]
+fn a_merged_work_says_where_it_went_and_with_which_commit() {
+    let mut agent = app().snapshot.agents.first().unwrap().clone();
+    agent.base = Some("main".to_owned());
+    agent.changes = Some(volee_proto::ui::Changes {
+        merged: true,
+        ..volee_proto::ui::Changes::default()
+    });
+    assert_eq!(crate::draw::changes(&agent), "no commit");
+    agent.merged_commit = Some("e632641".to_owned());
+    assert_eq!(crate::draw::changes(&agent), "merged → main e632641");
+
+    // Said on the card, in the table (without the commit where it does not
+    // fit) and under the screen.
+    let mut app = app();
+    let worker = app.agent("docs-api").unwrap().clone();
+    let agent = volee_proto::ui::UiAgent {
+        changes: agent.changes,
+        merged_commit: agent.merged_commit.clone(),
+        ..worker
+    };
+    let id = agent.session_id.clone();
+    for found in &mut app.snapshot.agents {
+        if found.session_id == id {
+            *found = volee_proto::ui::UiAgent {
+                state: Some(AgentState::Idle),
+                finished: false,
+                ..agent.clone()
+            };
+        }
+    }
+    app.selected = Some(id);
+    app.snapshot.decisions.clear();
+    let wide = screen(&mut app, 190, 50);
+    // Its small card, and the detail under the rail.
+    assert!(wide.matches("merged → main e632641").count() >= 2, "{wide}");
+    press(&mut app, &[KeyCode::Char('2')]);
+    let narrow = screen(&mut app, 80, 24);
+    assert!(narrow.contains("merged → main"), "{narrow}");
+    assert!(!narrow.contains("merged → mai…"), "{narrow}");
+}
+
+#[test]
+fn the_hooks_lead_wraps_instead_of_being_cut() {
+    let mut snapshot = resting();
+    let id = "web-checkout".to_owned();
+    for agent in &mut snapshot.agents {
+        if agent.session_id == id {
+            agent.alive = true;
+            agent.state = Some(AgentState::NeedsInput {
+                request: volee_core::state::InputRequest::Permission {
+                    tool: Some("Bash".to_owned()),
+                },
+            });
+            agent.hooks_lead = Some(
+                "Its hooks do not reach volee: they post to port 52116, the daemon listens on 52200. Run volee agents setup: it joins at its next turn."
+                    .to_owned(),
+            );
+        }
+    }
+    for (columns, rows) in [(80, 30), (100, 30)] {
+        let mut app = app();
+        app.take(snapshot.clone());
+        app.selected = Some(id.clone());
+        let shown = screen(&mut app, columns, rows);
+        let flat = shown.split_whitespace().collect::<Vec<_>>().join(" ");
+        for part in ["it joins at its next turn", "volee agents setup"] {
+            assert!(
+                flat.contains(part) || shown.contains(part),
+                "{columns}: {part}\n{shown}"
+            );
+        }
+        insta::assert_snapshot!(format!("hooks_lead_{columns}x{rows}"), shown);
+    }
+}
+
+/// A worker started with `+` and no parent: nothing is above it.
+fn with_loose_worker() -> App {
+    let mut snapshot = snapshot();
+    let mut loose = snapshot
+        .agents
+        .iter()
+        .find(|a| a.session_id == "web-checkout")
+        .unwrap()
+        .clone();
+    loose.session_id = "loose-worker".to_owned();
+    loose.name = Some("loose-worker".to_owned());
+    loose.parent = None;
+    loose.mission = None;
+    snapshot.agents.push(loose);
+    let mut app = App::new("volee-dev");
+    app.now = NOW;
+    app.take(snapshot);
+    app
+}
+
+#[test]
+fn a_worker_with_nobody_above_it_is_in_the_rail_and_its_tree_is_reachable() {
+    let mut app = with_loose_worker();
+    let wide = screen(&mut app, 190, 50);
+    insta::assert_snapshot!("loose_worker_100x30", screen(&mut app, 100, 30));
+    let rail: Vec<String> = app
+        .section(crate::app::Section::Own)
+        .iter()
+        .map(|a| a.session_id.clone())
+        .collect();
+    assert!(rail.contains(&"loose-worker".to_owned()), "{rail:?}");
+    assert!(wide.contains("loose-worker"), "{wide}");
+    // Selected, it is the root of the Tree, side by side with the others.
+    app.selected = Some("loose-worker".to_owned());
+    let rows = crate::tree::rows(&app);
     assert!(
-        std::env::var_os("VOLEE_BLESS").is_some(),
-        "docs/src/guide/{page} is out of date: run `VOLEE_BLESS=1 cargo test -p volee-tui` \
-         to regenerate it"
+        rows.iter().any(|r| r.id.as_deref() == Some("loose-worker")),
+        "{rows:?}"
     );
-    let updated = format!("{}{expected}\n{}", &document[..from], &document[to..]);
-    std::fs::write(&path, updated).unwrap();
+    // A worker under a mission still hangs from it and is not a rail line.
+    assert!(!rail.contains(&"web-checkout".to_owned()), "{rail:?}");
+    // Folding the section folds the worker with the sessions on their own.
+    app.zone = crate::app::Zone::Rail;
+    press(&mut app, &[KeyCode::Left]);
+    assert!(app.folded.contains(&crate::app::Section::Own));
+}
+
+/// A finished worker nobody put in a mission, whose session ended.
+fn with_ended_finished_worker() -> App {
+    let mut snapshot = snapshot();
+    let mut ended = snapshot
+        .agents
+        .iter()
+        .find(|a| a.session_id == "docs-api")
+        .unwrap()
+        .clone();
+    ended.session_id = "pay-worker".to_owned();
+    ended.name = Some("pay-worker".to_owned());
+    ended.parent = None;
+    ended.mission = None;
+    ended.alive = false;
+    ended.kept = false;
+    ended.state = Some(AgentState::Stopped);
+    ended.finished = true;
+    snapshot.agents.push(ended);
+    let mut app = App::new("volee-dev");
+    app.now = NOW;
+    app.take(snapshot);
+    app
 }
 
 #[test]
-fn the_user_guide_lists_every_key() {
-    check_generated("interface.md", "keys", &Keymap::default().markdown());
-}
+fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
+    let mut app = with_ended_finished_worker();
+    // Without `.`: still on the rail, in the column and in Messages.
+    assert!(app.urgent().iter().any(|a| a.session_id == "pay-worker"));
+    let (_, finished) = app.column();
+    assert!(finished.iter().any(|a| a.session_id == "pay-worker"));
+    let wide = screen(&mut app, 190, 50);
+    assert!(wide.contains("pay-worker"), "{wide}");
+    press(&mut app, &[KeyCode::Char('3')]);
+    let messages = screen(&mut app, 190, 50);
+    assert!(messages.contains("TO READ · 2"), "{messages}");
+    assert!(messages.contains("pay-worker"), "{messages}");
+    insta::assert_snapshot!("ended_finished_messages_100x30", screen(&mut app, 100, 30));
 
-#[test]
-fn the_theme_guide_lists_every_role() {
-    use std::fmt::Write as _;
-    let mut expected = String::from("| Role | Used for |\n| --- | --- |");
-    for role in StyleRole::ALL {
-        write!(expected, "\n| `{}` | {} |", role.key(), role.description()).unwrap();
+    // An ended agent with nothing to read is listed only with `.`.
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == "pay-worker" {
+            agent.finished = false;
+        }
     }
-    check_generated("themes.md", "roles", &expected);
+    assert!(!app.urgent().iter().any(|a| a.session_id == "pay-worker"));
+    press(&mut app, &[KeyCode::Char('.')]);
+    let shown = app.urgent();
+    let pay = shown.iter().find(|a| a.session_id == "pay-worker").unwrap();
+    assert_eq!(app.status(pay).words(), "ended");
+}
+
+#[test]
+fn help_scrolls_in_a_terminal_of_24_rows() {
+    let mut app = app();
+    screen(&mut app, 80, 24);
+    press(&mut app, &[KeyCode::Char('?')]);
+    let top = screen(&mut app, 80, 24);
+    assert!(top.contains("EVERYWHERE"), "{top}");
+    assert!(top.contains("more keys"), "{top}");
+    assert!(!top.contains("No key decides"), "{top}");
+    press(&mut app, &[KeyCode::Down; 12]);
+    let end = screen(&mut app, 80, 24);
+    assert!(end.contains("e E"), "{end}");
+    assert!(end.contains("No key decides"), "{end}");
+    // Any other key closes it.
+    press(&mut app, &[KeyCode::Char('x')]);
+    assert!(app.overlay.is_none());
+}
+
+#[test]
+fn a_window_that_only_reports_gives_way_to_the_next_key_and_the_key_acts() {
+    let mut app = app();
+    app.overlay = Some(Overlay::Told(Report {
+        title: "end".to_owned(),
+        lines: vec!["✓ ended web-checkout.".to_owned()],
+    }));
+    press(&mut app, &[KeyCode::Char('4')]);
+    assert!(app.overlay.is_none());
+    assert_eq!(app.view, View::Journal);
+    // `esc` closes it and does nothing else.
+    app.overlay = Some(Overlay::Told(Report {
+        title: "end".to_owned(),
+        lines: vec!["done".to_owned()],
+    }));
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(app.overlay.is_none());
+    assert_eq!(app.view, View::Journal);
+}
+
+#[test]
+fn an_agent_that_ended_and_left_the_list_passes_the_selection_on_and_o_never_opens_it() {
+    let mut app = app();
+    let gone = "web-checkout".to_owned();
+    app.selected = Some(gone.clone());
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == gone {
+            agent.alive = false;
+            agent.finished = false;
+        }
+    }
+    let snapshot = app.snapshot.clone();
+    app.take(snapshot);
+    let now = app.selected.clone().unwrap();
+    assert_ne!(now, gone);
+    assert!(app.selected_agent().is_some_and(|a| app.shown(a)));
+    // Selected by hand, a hidden agent opens nothing.
+    app.selected = Some(gone);
+    press(&mut app, &[KeyCode::Char('o')]);
+    assert!(app.overlay.is_none());
+}
+
+#[test]
+fn when_nothing_waits_the_selection_goes_to_the_neighbour_of_the_agent_that_left() {
+    let mut app = app();
+    app.take(resting());
+    assert!(!app.urgent().iter().any(|a| app.status(a).waits_for_you()));
+    let order: Vec<String> = app.urgent().iter().map(|a| a.session_id.clone()).collect();
+    assert!(order.len() >= 3, "{order:?}");
+    let leaving = order[1].clone();
+    app.selected = Some(leaving.clone());
+    let mut next = resting();
+    for agent in &mut next.agents {
+        if agent.session_id == leaving {
+            agent.alive = false;
+            agent.finished = false;
+        }
+    }
+    app.take(next);
+    // The line that took its place: the one after it.
+    assert_eq!(app.selected.as_deref(), Some(order[2].as_str()));
 }

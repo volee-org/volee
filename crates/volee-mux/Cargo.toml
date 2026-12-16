@@ -1,6 +1,6 @@
 [package]
 name = "volee-mux"
-description = "Location adapters of volee: find, show and focus the terminal multiplexer panes agents run in."
+description = "Terminal multiplexer adapters of volee (Rex, tmux, herdr): find the pane an agent runs in, show it, open a pane or tab of their own."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,16 +12,11 @@ keywords.workspace = true
 categories = ["development-tools"]
 
 [dependencies]
-serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tracing.workspace = true
-volee-core.workspace = true
-# The command runner: timeouts, and a fake for tests.
-volee-harness.workspace = true
 
 [dev-dependencies]
-volee-harness = { workspace = true, features = ["testing"] }
+tempfile.workspace = true
 
 [lints]
 workspace = true

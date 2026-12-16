@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees
+ ◉ 1 waits for you     subagents 1  ·  on their own 3
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ ALL · 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ ON THEIR OWN ─────── │ ┃    NAME              STATE        SINCE   REPOSITORY      CTX   CHANGES
+│▸  ◉ api-orders       ◉ │ ┃                                                                       ┃
+│   ○ try-ratatui      ○ │ ┃▸ ◉ api-orders        permission   12 min  shop-api        38%   +212 …┃
+│   ● web-checkout     ● │ ┃  ● web-checkout      working      3 min   shop-web        22%   +96 −…┃
+│                        │ ┃  ○ try-ratatui       idle         52 min  sandbox         ?           ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃  These are your Claude Code sessions, started as usual. When one      ┃
+│                        │ ┃  needs you it turns red: answer in the panel below, or ↵ to see its   ┃
+│                        │ ┃  screen.                                                              ┃
+│                        │ ┃  + starts an agent that volee can follow: a worker first, later a     ┃
+│                        │ ┃  lead or a mission.                                                   ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ on its own · api-orders · permission ──────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · on its own                                                              │
+│ ↵ View    o Open its card    / Filter                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  DECIDE   api-orders                                           y allow   n deny   ↵ view   ? help

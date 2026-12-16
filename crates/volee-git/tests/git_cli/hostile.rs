@@ -1,10 +1,11 @@
 //! `GitCli` under a hostile git configuration, and with paths that contain
 //! spaces: what volee reads must not change.
 
-use volee_core::delivery::Delivery;
-use volee_git::{DeliveryQuery, DiffFormat, Git, GitError, RemovalRefusal};
+use std::path::PathBuf;
 
-use crate::diff::{busy_worktree, diff};
+use volee_core::delivery::Delivery;
+use volee_git::{DeliveryQuery, Git, GitError, RemovalRefusal};
+
 use crate::fixture::Sandbox;
 
 const FEAT: DeliveryQuery<'static> = DeliveryQuery {
@@ -13,47 +14,41 @@ const FEAT: DeliveryQuery<'static> = DeliveryQuery {
     unmerged_tip: None,
 };
 
-/// The evidence and both diffs of the same work, built in `sandbox`.
-fn observe(sandbox: &Sandbox) -> (Delivery, String, String) {
+/// A worktree with a committed change, an uncommitted change and untracked
+/// files, one of them in a new directory.
+fn busy_worktree(sandbox: &Sandbox, root: &str) -> PathBuf {
+    let repo = sandbox.repo(root);
+    let worktree = sandbox.worktree(&repo, &format!("{root}-worktrees/feat"), "feat", "main");
+    sandbox.commit(&worktree, "src/lib.rs", "committed line\n", "Add lib");
+    sandbox.write(&worktree.join("README.md"), "# Sample\nuncommitted line\n");
+    sandbox.write(&worktree.join("todo.txt"), "untracked line\n");
+    sandbox.write(&worktree.join("docs/guide.md"), "untracked guide\n");
+    worktree
+}
+
+/// The evidence of the same work, built in `sandbox`.
+fn observe(sandbox: &Sandbox) -> Delivery {
     let worktree = busy_worktree(sandbox, "volee");
-    let cli = sandbox.cli();
-    // From a subdirectory, where `diff.relative` would narrow the diff.
-    let mut delivery = cli
+    // From a subdirectory, where `diff.relative` would narrow the count.
+    let mut delivery = sandbox
+        .cli()
         .delivery(&worktree.join("src"), &FEAT)
         .expect("read the delivery evidence")
         .delivery;
     // Commits differ between sandboxes, since their dates differ.
     delivery.tip = None;
     delivery.unmerged_tip = None;
-    let stat = diff(&cli, &worktree.join("src"), DiffFormat::Stat);
-    let patch = diff(&cli, &worktree.join("src"), DiffFormat::Patch);
-    (delivery, stat, patch)
+    delivery
 }
 
 #[test]
 fn a_hostile_configuration_changes_nothing_volee_reads() {
     let plain = observe(&Sandbox::new());
-    let hostile = observe(&Sandbox::hostile());
-    assert_eq!(hostile, plain);
-
-    let (delivery, stat, patch) = hostile;
+    let delivery = observe(&Sandbox::hostile());
+    assert_eq!(delivery, plain);
     assert!(delivery.dirty);
     assert_eq!(delivery.commits, 1);
     assert_eq!(delivery.diff.files, 2);
-    assert!(
-        stat.ends_with("Untracked files:\n  docs/\n  todo.txt\n"),
-        "{stat}"
-    );
-    assert!(
-        patch.contains("diff --git a/src/lib.rs b/src/lib.rs\n"),
-        "{patch}"
-    );
-    assert!(
-        patch.contains("diff --git a/todo.txt b/todo.txt\n"),
-        "{patch}"
-    );
-    assert!(!patch.contains("EXTERNAL-DIFF"), "{patch}");
-    assert!(!patch.contains('\u{1b}'), "colors in {patch}");
 }
 
 #[test]
@@ -61,8 +56,7 @@ fn removal_sees_untracked_files_under_a_hostile_configuration() {
     let sandbox = Sandbox::hostile();
     let repo = sandbox.repo("volee");
     let cli = sandbox.cli();
-    let path = sandbox.path("wt/feat");
-    cli.add_worktree(&repo, &path, "feat", "main").unwrap();
+    let path = sandbox.worktree(&repo, "wt/feat", "feat", "main");
     sandbox.write(&path.join("draft.md"), "unsaved work\n");
     let error = cli.remove_worktree(&repo, &path).unwrap_err();
     assert!(
@@ -86,8 +80,7 @@ fn paths_with_spaces_work_everywhere() {
     let sandbox = Sandbox::new();
     let repo = sandbox.repo("my repos/the volee");
     let cli = sandbox.cli();
-    let worktree = sandbox.path("work trees/feat x");
-    cli.add_worktree(&repo, &worktree, "feat", "main").unwrap();
+    let worktree = sandbox.worktree(&repo, "work trees/feat x", "feat", "main");
 
     let info = cli.repo_info(&worktree).unwrap().unwrap();
     assert_eq!(info.top_level, worktree);
@@ -105,11 +98,6 @@ fn paths_with_spaces_work_everywhere() {
     let report = cli.delivery(&worktree, &FEAT).unwrap();
     assert_eq!(report.delivery.commits, 1);
     assert!(report.delivery.dirty);
-    let patch = diff(&cli, &worktree, DiffFormat::Patch);
-    assert!(patch.contains("a file.rs"), "{patch}");
-    assert!(patch.contains("new dir/new file.txt"), "{patch}");
-    assert!(patch.contains("+new\n"), "{patch}");
-
     std::fs::remove_dir_all(worktree.join("new dir")).unwrap();
     cli.remove_worktree(&repo, &worktree).unwrap();
     assert!(!worktree.exists());

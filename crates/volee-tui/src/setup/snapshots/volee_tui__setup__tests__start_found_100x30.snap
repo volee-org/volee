@@ -1,0 +1,35 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+assertion_line: 353
+expression: found
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ setup · nothing has been written
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┏━ welcome to volee · what it found ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃  volee watches your coding agents and puts what needs you on one screen.                     ┃
+  ┃                                                                                              ┃
+  ┃  Connected to your agents, it lets you answer their permissions and questions from           ┃
+  ┃  here, and shows you finished work with its diff, a review and the merge.                    ┃
+  ┃                                                                                              ┃
+  ┃  It looked at this machine, read only. No AI was used.                                       ┃
+  ┃                                                                                              ┃
+  ┃  ✓ Claude Code     2.1.347 · permission mode auto: few permission requests                   ┃
+  ┃  ○ Codex           not supported yet · its marks in 1 project                                ┃
+  ┃  ✓ multiplexer     Rex (volee runs in it) · tmux installed                                   ┃
+  ┃  ✓ git, delta      ok                                                                        ┃
+  ┃  ○ gh              not found: no pull requests or checks on screen (optional)                ┃
+  ┃  ✓ projects        3 where an AI left its marks or worked                                    ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  ↵ colors   c check again   D demo   esc skip                                                ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   1 of 4 · found                                                         ↵ next   esc skip

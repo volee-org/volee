@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: "screen(&mut app, 100, 30)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┏━ your AI is working ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                                              ┃
+  ┃  ✓ started in a new Rex tab, "volee setup"                                                   ┃
+  ┃                                                                                              ┃
+  ┃  THE SESSION                                                                                 ┃
+  ┃    working                                                                                   ┃
+  ┃                                                                                              ┃
+  ┃  PROJECTS LISTED SO FAR                                                                      ┃
+  ┃    api                                                                                       ┃
+  ┃                                                                                              ┃
+  ┃  The session hands over the whole list at once; nothing is written until you validate it.    ┃
+  ┃  When it ends, volee shows the list here: one line per project, one Enter.                   ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  ↵ show the result now   esc close, the session goes on                                      ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   your AI is working                                                  ↵ result   esc close

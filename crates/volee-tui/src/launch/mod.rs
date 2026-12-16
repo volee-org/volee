@@ -1,0 +1,568 @@
+//! Launching a worker, a mission or a lead, and proposing a command.
+//!
+//! The client does this, never the daemon (ADR 0015): in a new tab of the
+//! multiplexer it sits in, else as a Claude Code background session. A
+//! [`Plan`] is the whole launch as values (program words, directory,
+//! environment, record), so that the person sees it before it runs and a
+//! test can read it. [`launch()`] performs it.
+
+mod form;
+pub(crate) mod paths;
+mod run;
+mod setup;
+mod view;
+
+use std::path::{Path, PathBuf};
+
+use volee_mux::Vars;
+use volee_proto::records::LaunchRecord;
+use volee_proto::ui::Place;
+
+pub use form::{Form, FormKey, Parents};
+pub use run::{Done, launch, new_session_id, propose};
+pub use setup::{SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
+pub(crate) use view::draw;
+
+/// The models the dialog offers; the first is the default of a worker.
+pub const MODELS: [&str; 4] = ["sonnet", "opus", "haiku", "default"];
+/// The efforts the dialog offers.
+pub const EFFORTS: [&str; 4] = ["medium", "low", "high", "default"];
+/// What the dialog offers for the workers of a lead: unless the person names
+/// one, the lead chooses for each launch.
+pub const LEAD_MODELS: [&str; 4] = [ITS_CHOICE, "sonnet", "opus", "haiku"];
+/// And their effort.
+pub const LEAD_EFFORTS: [&str; 4] = [ITS_CHOICE, "medium", "low", "high"];
+/// The lead picks, launch by launch.
+pub const ITS_CHOICE: &str = "its choice";
+
+/// What is launched.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    /// One task in one repository, in its own worktree.
+    #[default]
+    Worker,
+    /// An objective over several repositories, led by a coordinator.
+    Mission,
+    /// The agent that hands out the work.
+    Lead,
+}
+
+impl Kind {
+    /// The word for it.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Worker => "worker",
+            Self::Mission => "mission",
+            Self::Lead => "lead",
+        }
+    }
+
+    fn place(self) -> Place {
+        match self {
+            Self::Worker => Place::Worker,
+            Self::Mission => Place::Mission,
+            Self::Lead => Place::Lead,
+        }
+    }
+}
+
+/// A repository something can be launched in.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Repo {
+    /// Its short name.
+    pub name: String,
+    /// Its main checkout.
+    pub path: PathBuf,
+}
+
+/// What the person, or a lead, asked for.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Request {
+    /// Worker, mission or lead.
+    pub kind: Kind,
+    /// The session's name, and a worker's worktree.
+    pub name: String,
+    /// The task, or the mission's objective.
+    pub task: String,
+    /// Where it works: one repository, several for a mission.
+    pub repos: Vec<Repo>,
+    /// Repositories typed by their path, to list for next time.
+    pub remember: Vec<PathBuf>,
+    /// The mission a worker is part of.
+    pub mission: Option<String>,
+    /// The session that asks.
+    pub parent: Option<String>,
+    /// `--model`, absent for Claude Code's default.
+    pub model: Option<String>,
+    /// `--effort`, absent for the default.
+    pub effort: Option<String>,
+    /// What a coordinator or a lead gives the workers it launches.
+    pub worker_model: Option<String>,
+    /// And their effort.
+    pub worker_effort: Option<String>,
+}
+
+/// What launching needs from the program that was started.
+#[derive(Clone, Debug, Default)]
+pub struct Setup {
+    /// This `volee`, as a path an agent can run.
+    pub program: String,
+    /// The `claude` program.
+    pub claude: String,
+    /// The hooks file given with `--settings`: a new worktree has not got
+    /// the repository's local settings.
+    pub settings: Option<PathBuf>,
+    /// Where the instructions of a lead or a coordinator are written.
+    pub briefs: PathBuf,
+    /// The repositories of the configuration.
+    pub repos: Vec<Repo>,
+    /// The daemon's socket, for the records.
+    pub socket: PathBuf,
+    /// Where volee was started.
+    pub here: PathBuf,
+    /// The client's own variables.
+    pub env: Vars,
+    /// What already runs, so that a name is never used twice.
+    pub busy: Busy,
+}
+
+/// What runs now and cannot be started a second time: the live agents and
+/// the open missions, as the daemon lists them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Busy {
+    /// The live agents: role, name and where they work.
+    pub agents: Vec<BusyAgent>,
+    /// The names of the open missions.
+    pub missions: Vec<String>,
+}
+
+/// A live agent that holds a name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BusyAgent {
+    /// Worker, mission coordinator or lead.
+    pub place: Place,
+    /// Its name.
+    pub name: String,
+    /// The repository it is in, when it is known.
+    pub repo: Option<String>,
+    /// Its working directory.
+    pub cwd: PathBuf,
+}
+
+impl Busy {
+    /// What `snapshot` says runs.
+    pub fn of(snapshot: &volee_proto::ui::Snapshot) -> Self {
+        Self {
+            agents: snapshot
+                .agents
+                .iter()
+                .filter(|agent| agent.alive)
+                .filter_map(|agent| {
+                    Some(BusyAgent {
+                        place: agent.place,
+                        name: agent.name.clone()?,
+                        repo: agent.repo.clone(),
+                        cwd: agent.cwd.clone(),
+                    })
+                })
+                .collect(),
+            missions: snapshot
+                .missions
+                .iter()
+                .filter(|mission| mission.closed_on.is_none())
+                .map(|mission| mission.name.clone())
+                .collect(),
+        }
+    }
+}
+
+/// A name that is already used, why, and a free one to use instead.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Taken {
+    /// One sentence for the person.
+    pub why: String,
+    /// A free name.
+    pub instead: String,
+}
+
+/// Whether `request` would use a name that is already in use: a worker whose
+/// worktree, hence branch, is a live agent's or exists, a mission that is
+/// already open, a lead with the name of a live one. Nothing is started
+/// before this passes.
+pub fn taken(request: &Request, setup: &Setup) -> Option<Taken> {
+    let name = request.name.as_str();
+    let why = why_taken(request, setup, name)?;
+    let instead = (2..100)
+        .map(|n| format!("{name}-{n}"))
+        .find(|candidate| {
+            check_name(candidate).is_ok() && why_taken(request, setup, candidate).is_none()
+        })
+        .unwrap_or_else(|| format!("{name}-{}", std::process::id()));
+    Some(Taken { why, instead })
+}
+
+fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
+    let busy = &setup.busy;
+    match request.kind {
+        Kind::Worker => {
+            let repo = request.repos.first()?;
+            let there = |agent: &BusyAgent| {
+                agent.repo.as_deref() == Some(repo.name.as_str())
+                    || agent.cwd.starts_with(&repo.path)
+            };
+            if busy
+                .agents
+                .iter()
+                .any(|a| a.place == Place::Worker && a.name == name && there(a))
+            {
+                return Some(format!(
+                    "worker {name} already runs in {} (same worktree and branch)",
+                    repo.name
+                ));
+            }
+            repo.path
+                .join(".claude/worktrees")
+                .join(name)
+                .exists()
+                .then(|| format!("worktree {name} already exists in {}", repo.name))
+        }
+        Kind::Mission => busy
+            .missions
+            .iter()
+            .any(|m| m == name)
+            .then(|| format!("mission {name} is already open")),
+        Kind::Lead => busy
+            .agents
+            .iter()
+            .any(|a| a.place == Place::Lead && a.name == name)
+            .then(|| format!("lead {name} is already running")),
+    }
+}
+
+/// Where the new session runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Where {
+    /// A new tab of the multiplexer volee runs in.
+    Tab(&'static str),
+    /// Claude Code's background: there is no multiplexer.
+    Background,
+}
+
+/// A launch, before anything happens.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Plan {
+    /// Where.
+    pub place: Where,
+    /// The directory it starts in.
+    pub cwd: PathBuf,
+    /// The variables it gets, on top of the multiplexer's own.
+    pub env: Vec<(String, String)>,
+    /// `claude` and its arguments.
+    pub argv: Vec<String>,
+    /// The instructions file to write first, and its text.
+    pub brief: Option<(PathBuf, String)>,
+    /// The repository to fetch first.
+    pub fetch: Option<PathBuf>,
+    /// What volee remembers of it.
+    pub record: LaunchRecord,
+}
+
+impl Plan {
+    /// The words of a new tab: the variables first, through `env`, so that
+    /// every multiplexer gives the same ones.
+    pub fn tab_argv(&self) -> Vec<String> {
+        let mut words = vec!["/usr/bin/env".to_owned()];
+        words.extend(self.env.iter().map(|(k, v)| format!("{k}={v}")));
+        words.extend(self.argv.iter().cloned());
+        words
+    }
+
+    /// The command as the dialog shows it: without the variables, the long
+    /// values cut.
+    pub fn shown(&self) -> String {
+        self.argv
+            .iter()
+            .map(|word| {
+                let word = if word.chars().count() > 48 {
+                    let cut: String = word.chars().take(45).collect();
+                    format!("{cut}…")
+                } else {
+                    word.clone()
+                };
+                volee_mux::shell::quote(&word)
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+/// A name usable for a session and for a worktree.
+pub fn check_name(name: &str) -> Result<(), String> {
+    let good = !name.is_empty()
+        && name.len() <= 40
+        && !name.starts_with(['-', '.'])
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+    good.then_some(()).ok_or_else(|| {
+        "a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-` nor `.`"
+            .to_owned()
+    })
+}
+
+/// The variables a launched agent gets from the client: its `PATH`, and
+/// where volee keeps its things, so that the agent reaches the same daemon.
+fn forwarded(env: &Vars) -> Vec<(String, String)> {
+    env.iter()
+        .filter(|(name, _)| {
+            *name == "PATH" || *name == "CLAUDE_CONFIG_DIR" || name.starts_with("VOLEE_")
+        })
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect()
+}
+
+/// The command an agent types to launch a worker.
+fn launcher(setup: &Setup) -> String {
+    volee_mux::shell::quote(&setup.program)
+}
+
+/// How a lead or a coordinator follows what it launched: volee does not wake
+/// them.
+fn follow(volee: &str) -> String {
+    format!(
+        "Follow what you launched. volee does not wake you: look when you are asked, or before \
+         you report. Never wait for them with a background `Monitor`, a `sleep` loop or a \
+         scheduled wake-up: while one runs Claude Code keeps you `busy`, so you show as working \
+         and the mission cannot be closed. End your turn instead.\n\
+         \x20 {volee} ls                  every agent: role, mission, state, repository, branch\n\
+         \x20 {volee} agents              each branch against its base, and the finished work\n\
+         \x20 {volee} mission ls --all    the missions, open and closed\n"
+    )
+}
+
+/// What a lead is told about the model and effort of what it launches, and
+/// the two words that go in its commands. Without them a session starts on
+/// Claude Code's default model.
+fn lead_choice(request: &Request) -> (String, String, String) {
+    let model = request
+        .worker_model
+        .clone()
+        .unwrap_or_else(|| "<model>".to_owned());
+    let effort = request
+        .worker_effort
+        .clone()
+        .unwrap_or_else(|| "<effort>".to_owned());
+    let chosen = |what: &str, value: &Option<String>, otherwise: &str| {
+        value.as_ref().map_or_else(
+            || otherwise.to_owned(),
+            |value| format!("The person chose the {what} {value} for workers.\n"),
+        )
+    };
+    let told = [
+        "Always give a model and an effort to what you launch: without them it runs on Claude \
+         Code's default model.\n"
+            .to_owned(),
+        chosen(
+            "model",
+            &request.worker_model,
+            "Choose the model for each: sonnet for ordinary work, haiku for small mechanical \
+             work, opus for hard work.\n",
+        ),
+        chosen(
+            "effort",
+            &request.worker_effort,
+            "Choose the effort for each: low, medium or high.\n",
+        ),
+    ]
+    .concat();
+    (told, model, effort)
+}
+
+/// How finished work reaches the main branch and how a mission ends: the
+/// person does both, from the interface. Nothing here is a tool to call.
+fn finishing() -> &'static str {
+    "Finished work appears in the person's interface: they review it and merge it \
+     themselves (`m`, then `y`). You merge nothing and close nothing; the person closes the \
+     mission with `x` once it is done.\n"
+}
+
+fn brief(request: &Request, setup: &Setup) -> Option<String> {
+    let volee = launcher(setup);
+    let follow = follow(&volee);
+    let repos = request
+        .repos
+        .iter()
+        .map(|r| format!("- {}: {}", r.name, r.path.display()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let flag = |name: &str, value: &Option<String>| {
+        value
+            .as_ref()
+            .map_or_else(String::new, |v| format!(" --{name} {v}"))
+    };
+    match request.kind {
+        Kind::Worker => None,
+        Kind::Mission => Some(format!(
+            "You are the coordinator of the mission \"{name}\".\n\
+             Objective: {objective}\n\
+             Repositories:\n{repos}\n\n\
+             You do not edit code. You give each repository's part to a worker:\n\
+             \x20 {volee} launch worker <repository> <name> \"<task>\" --mission {name}{model}{effort}\n\
+             {follow}\
+             A command to be run by the person (a push, a deploy) is proposed, never run:\n\
+             \x20 {volee} propose -- <command>\n\
+             {flow}\
+             When every worker has finished, tell the person in one message what was done, the \
+             proof and what is left.\n",
+            flow = finishing(),
+            name = request.name,
+            objective = request.task,
+            model = flag("model", &request.worker_model),
+            effort = flag("effort", &request.worker_effort),
+        )),
+        Kind::Lead => {
+            let (told, model, effort) = lead_choice(request);
+            Some(format!(
+                "You are the lead \"{name}\": you hand out the work and tell the person what you \
+                 launched.\n\
+                 You do not edit code. Known repositories:\n{known}\n\n\
+                 One task in one repository is a worker:\n\
+                 \x20 {volee} launch worker <repository> <name> \"<task>\" --model {model} --effort {effort}\n\
+                 One objective over several repositories is a mission:\n\
+                 \x20 {volee} launch mission <name> \"<objective>\" --repo <repository> \
+                 --model <model> --effort <effort> --worker-model {model} --worker-effort {effort}\n\
+                 {told}\
+                 {follow}\
+                 {flow}\
+                 A command to be run by the person (a push, a deploy) is proposed, never run:\n\
+                 \x20 {volee} propose -- <command>\n",
+                flow = finishing(),
+                name = request.name,
+                known = setup
+                    .repos
+                    .iter()
+                    .map(|r| format!("- {}: {}", r.name, r.path.display()))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ))
+        }
+    }
+}
+
+/// The plan of `request`, its session called `id` when it opens in a tab.
+/// `place` is where volee runs. Refusals are one sentence for the person.
+pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<Plan, String> {
+    check_name(&request.name)?;
+    if let Some(taken) = taken(request, setup) {
+        return Err(format!("{}; use {}", taken.why, taken.instead));
+    }
+    let first = request
+        .repos
+        .first()
+        .ok_or_else(|| "choose a repository".to_owned())?;
+    let task = request.task.trim();
+    if request.kind != Kind::Lead && task.is_empty() {
+        return Err(if request.kind == Kind::Mission {
+            "say the objective".to_owned()
+        } else {
+            "say the task".to_owned()
+        });
+    }
+    let text = brief(request, setup)
+        .map(|text| (setup.briefs.join(format!("{}-{id}.md", request.name)), text));
+    let mut argv = vec![setup.claude.clone()];
+    let flag = |argv: &mut Vec<String>, name: &str, value: &Option<String>| {
+        if let Some(value) = value {
+            argv.extend([name.to_owned(), value.clone()]);
+        }
+    };
+    if request.kind == Kind::Worker {
+        argv.extend(["-w".to_owned(), request.name.clone()]);
+    }
+    argv.extend(["--name".to_owned(), request.name.clone()]);
+    // A background session picks its own id (`--session-id` is ignored).
+    if place != Where::Background {
+        argv.extend(["--session-id".to_owned(), id.to_owned()]);
+    }
+    flag(&mut argv, "--model", &request.model);
+    flag(&mut argv, "--effort", &request.effort);
+    if let Some(settings) = &setup.settings {
+        argv.extend(["--settings".to_owned(), settings.display().to_string()]);
+    }
+    if let Some((path, _)) = &text {
+        argv.extend([
+            "--append-system-prompt-file".to_owned(),
+            path.display().to_string(),
+        ]);
+        // `=`: these take several values and would swallow the prompt.
+        argv.extend(
+            request
+                .repos
+                .iter()
+                .skip(1)
+                .map(|r| format!("--add-dir={}", r.path.display())),
+        );
+        argv.push("--disallowedTools=Edit,Write,NotebookEdit".to_owned());
+    }
+    if !task.is_empty() {
+        argv.extend(["--".to_owned(), task.to_owned()]);
+    }
+    let mission = match request.kind {
+        Kind::Mission => Some(request.name.clone()),
+        Kind::Worker => request.mission.clone(),
+        Kind::Lead => None,
+    };
+    Ok(Plan {
+        place,
+        cwd: first.path.clone(),
+        env: forwarded(&setup.env),
+        argv,
+        brief: text,
+        fetch: (request.kind == Kind::Worker).then(|| first.path.clone()),
+        record: LaunchRecord {
+            id: id.to_owned(),
+            kind: request.kind.place(),
+            name: request.name.clone(),
+            session_id: (place != Where::Background).then(|| id.to_owned()),
+            mission,
+            objective: (request.kind == Kind::Mission).then(|| task.to_owned()),
+            parent: request.parent.clone(),
+            cwd: first.path.clone(),
+        },
+    })
+}
+
+/// The repository of `name` or of the directory `name`.
+pub fn repo_named(setup: &Setup, name: &str, here: &Path) -> Result<Repo, String> {
+    if let Some(repo) = setup.repos.iter().find(|r| r.name == name) {
+        return Ok(repo.clone());
+    }
+    let path = here.join(name);
+    let path = std::fs::canonicalize(&path).map_err(|_| {
+        format!(
+            "no repository {name}: it is neither a directory nor one of: {}",
+            setup
+                .repos
+                .iter()
+                .map(|r| r.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    })?;
+    Ok(Repo::at(&path))
+}
+
+impl Repo {
+    /// A repository named after its directory.
+    pub fn at(path: &Path) -> Self {
+        Self {
+            name: path
+                .file_name()
+                .map_or_else(|| "here".to_owned(), |n| n.to_string_lossy().into_owned()),
+            path: path.to_owned(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

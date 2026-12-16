@@ -1,0 +1,138 @@
+use std::process::Command;
+use std::thread;
+
+use volee_mux::{Found, MuxError, Pane, Shown, Vars};
+
+use super::*;
+
+/// A multiplexer that finds every agent the same way.
+#[derive(Debug)]
+struct Fake(Option<How>);
+
+impl Multiplexer for Fake {
+    fn name(&self) -> &'static str {
+        "rex"
+    }
+    fn available(&self) -> bool {
+        true
+    }
+    fn current(&self, _env: &Vars) -> bool {
+        true
+    }
+    fn locate(&self, _whereabouts: &Whereabouts) -> Result<Option<Found>, MuxError> {
+        Ok(self.0.map(|how| Found {
+            pane: Pane::default(),
+            how,
+        }))
+    }
+    fn show(&self, _pane: &Pane) -> Result<Shown, MuxError> {
+        Ok(Shown::OnScreen)
+    }
+}
+
+const LISTED: &str = r#"[
+  {"sessionId":"tab","pid":4242,"kind":"interactive"},
+  {"sessionId":"bg","id":"7d3c1f0a","kind":"background"},
+  {"sessionId":"odd","pid":0,"kind":"interactive"}
+]"#;
+
+fn found(session: &str, how: Option<How>) -> Result<Target, String> {
+    let adapters: Vec<Box<dyn Multiplexer>> = vec![Box::new(Fake(how))];
+    find(session, LISTED, &PaneInfo::default(), &adapters)
+}
+
+#[test]
+fn only_a_pane_found_for_sure_or_a_background_session_is_ended() {
+    for how in [How::Variable, How::Process] {
+        assert_eq!(
+            found("tab", Some(how)),
+            Ok(Target::Pane {
+                multiplexer: "Rex",
+                pid: 4242
+            })
+        );
+    }
+    // A guess by directory could be another agent's pane.
+    for how in [Some(How::Directory), None] {
+        let why = found("tab", how).unwrap_err();
+        assert!(why.contains("for sure") && why.contains("/exit"), "{why}");
+    }
+    // A background session needs no pane.
+    assert_eq!(
+        found("bg", None),
+        Ok(Target::Background {
+            id: "7d3c1f0a".into(),
+            pid: None
+        })
+    );
+    assert!(
+        found("gone", Some(How::Variable))
+            .unwrap_err()
+            .contains("ended")
+    );
+    // `kill 0` would signal this whole process group.
+    assert!(found("odd", Some(How::Variable)).is_err());
+}
+
+#[test]
+fn a_process_that_changed_since_the_question_is_not_signalled() {
+    let target = |pid| Target::Pane {
+        multiplexer: "Rex",
+        pid,
+    };
+    assert!(still("tab", LISTED, &target(4242)));
+    assert!(!still("tab", LISTED, &target(9)));
+    assert!(!still("gone", LISTED, &target(4242)));
+}
+
+#[test]
+fn only_the_locks_of_the_ended_process_are_named() {
+    let listed = "worktree /r\nHEAD a\n\nworktree /r/a\nlocked claude session a (pid 42 start x)\n\n\
+                  worktree /r/b\nlocked claude session b (pid 420 start x)\n\n\
+                  worktree /r/c\nlocked kept by me (pid 42 )\n\nworktree /r/d\nlocked\n";
+    assert_eq!(locked_by(listed, 42), ["/r/a"]);
+}
+
+fn run(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@t")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@t")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {out:?}");
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+#[test]
+fn ending_quits_the_process_and_leaves_the_worktree_unlocked_with_its_branch() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().canonicalize().unwrap().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    run(&repo, &["init", "-q", "-b", "main"]);
+    run(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    run(&repo, &["worktree", "add", "-q", "-b", "task", "../task"]);
+    let tree = repo.parent().unwrap().join("task");
+    // Stands for the session: a process that quits when told to.
+    let mut child = Command::new("sleep").arg("60").spawn().unwrap();
+    let pid = child.id();
+    let reason = format!("claude session task (pid {pid} start now)");
+    run(&repo, &["worktree", "lock", "--reason", &reason, "../task"]);
+    let waited = thread::spawn(move || child.wait());
+
+    let target = Target::Pane {
+        multiplexer: "Rex",
+        pid,
+    };
+    let said = end(&target, "claude", &tree).unwrap();
+    assert!(said.contains("quit"), "{said}");
+    assert!(!waited.join().unwrap().unwrap().success());
+    let listed = run(&repo, &["worktree", "list", "--porcelain"]);
+    assert!(listed.contains("branch refs/heads/task"), "{listed}");
+    assert!(!listed.contains("locked"), "{listed}");
+    assert!(tree.is_dir());
+}

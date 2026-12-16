@@ -1,0 +1,28 @@
+# Commits that git-cliff leaves out of CHANGELOG.md: one full SHA per line.
+# Each group says why. Verified against the code of the release head.
+#
+# Merged into main after 0.18, code of the earlier interface, not in 0.19.
+bb695657173a1930652a44f5823e985cdf18b41d
+d88589e49a9fabc7845252c5ee5aeeae7a9f2f80
+87e748769f629ea35011c133bf2e42b02760a9ec
+486bb5247b8a05d37116d0583bce3dce42fc242e
+2643e2280e103dcb0898a125c56a6fb91c533ab2
+d8e4b1c7e9bffa0f3023bef1cd1e43cde94deaee
+
+# The web interface (Svelte and TypeScript, served by the daemon), added and then
+# removed before 0.19.0: no ui/ directory and no web server in crates/.
+d364ca1b7327a3b85da9fd046aa75c86c2c60094
+e8e4dd5ef88de30ce435d62a7c20ed663f626041
+403e4c9925c167b0f32d0322010180679acd3049
+af09f3349087d7a9c874877325dbfd58eb0d04ec
+39afb11e7e9509d21fdbdf35134e3b747266631f
+be7907b037e93ee53826b0399b8af8e9b458a06c
+f658ee30f1244a345db3f3612f3681d109a04fb2
+b4d43cfbe033f98d53131d74e7dd930344665aeb
+1820ab6b5b6f54242eec3f2e8afa19ad690fbd72
+221e68842b9ff84ba949dda0f1c8014ff44f0f4c
+d84417e8006c432cc629cc5a6671c0944212d4ac
+
+# The SessionStart hook posted through curl, for the http hooks of the earlier
+# design: hooks are commands now (ADR 0022).
+ffd9c83ca3edb6755c6bc18a0d9fa127d9bea15e

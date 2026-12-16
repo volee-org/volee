@@ -1,5 +1,5 @@
-//! `volee daemon install | uninstall`: start the daemon at login, so that
-//! agents a reboot interrupted come back without opening volee (ADR 0024).
+//! `volee daemon install | uninstall`: start the daemon at login, so that the
+//! hooks of Claude Code find it without opening volee first.
 //!
 //! volee never installs this on its own: the person runs the command. macOS
 //! gets a launchd agent, Linux a systemd user unit.
@@ -43,8 +43,9 @@ pub(crate) fn install(print: bool) -> Result<()> {
         run(command)?;
     }
     println!(
-        "The volee daemon now starts at login ({}). `volee daemon uninstall` undoes it.",
-        item.path.display()
+        "The volee daemon now starts at login ({}). `{} daemon uninstall` undoes it.",
+        item.path.display(),
+        crate::cmd::name()
     );
     Ok(())
 }
@@ -83,20 +84,15 @@ fn login_item() -> Result<LoginItem> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .context("HOME is not set")?;
-    let paths = volee_proto::paths::Paths::from_env()?;
-    // The daemon starts agents, which need the PATH of the person's shell
-    // (claude, git, gh), not the bare one of launchd or systemd.
+    let paths = crate::connect::paths()?;
+    // The daemon runs claude, git and gh, which it finds in the PATH of the
+    // person's shell, not the bare one of launchd or systemd.
     let path = std::env::var("PATH").unwrap_or_default();
     let env: Vec<(String, String)> = std::iter::once(("PATH".to_owned(), path))
         .chain(
-            [
-                "VOLEE_STATE_DIR",
-                "VOLEE_CONFIG_DIR",
-                "VOLEE_DATA_DIR",
-                "VOLEE_SOCKET",
-            ]
-            .iter()
-            .filter_map(|name| Some(((*name).to_owned(), std::env::var(name).ok()?))),
+            ["VOLEE_STATE_DIR", "VOLEE_CONFIG_DIR", "VOLEE_SOCKET"]
+                .iter()
+                .filter_map(|name| Some(((*name).to_owned(), std::env::var(name).ok()?))),
         )
         .collect();
     if cfg!(target_os = "macos") {
@@ -223,8 +219,7 @@ fn systemd_quote(value: &str) -> String {
 }
 
 /// A systemd user unit that runs `volee daemon run` at login. `KillMode=
-/// process` leaves the agents' hosts running when the daemon stops: they
-/// outlive it by design (ADR 0019).
+/// process`: stopping the unit ends the daemon alone, not what it started.
 fn systemd_unit(volee: &Path, env: &[(String, String)]) -> String {
     let mut environment = String::new();
     for (name, value) in env {
@@ -251,7 +246,7 @@ mod tests {
         vec![
             (
                 "PATH".to_owned(),
-                "/Users/me/.local/bin:/usr/bin".to_owned(),
+                "/Users/you/.local/bin:/usr/bin".to_owned(),
             ),
             ("VOLEE_STATE_DIR".to_owned(), "/tmp/a&b".to_owned()),
         ]
@@ -260,15 +255,15 @@ mod tests {
     #[test]
     fn the_launchd_agent_runs_the_daemon_once_with_the_shell_path() {
         let plist = launchd_plist(
-            Path::new("/Users/me/.local/bin/volee"),
+            Path::new("/Users/you/.local/bin/volee"),
             &env(),
             Path::new("/state/daemon.log"),
         );
         assert!(plist.contains("<string>org.volee.daemon</string>"));
-        assert!(plist.contains("<string>/Users/me/.local/bin/volee</string>\n        <string>daemon</string>\n        <string>run</string>"));
+        assert!(plist.contains("<string>/Users/you/.local/bin/volee</string>\n        <string>daemon</string>\n        <string>run</string>"));
         assert!(
             plist.contains(
-                "<key>PATH</key>\n        <string>/Users/me/.local/bin:/usr/bin</string>"
+                "<key>PATH</key>\n        <string>/Users/you/.local/bin:/usr/bin</string>"
             )
         );
         assert!(plist.contains("<string>/tmp/a&amp;b</string>"), "escaped");
@@ -281,11 +276,13 @@ mod tests {
 
     #[test]
     fn the_systemd_unit_runs_the_daemon_at_login() {
-        let unit = systemd_unit(Path::new("/home/me/.local/bin/volee"), &env());
+        let unit = systemd_unit(Path::new("/home/you/.local/bin/volee"), &env());
         assert!(
-            unit.contains("ExecStart=\"/home/me/.local/bin/volee\" daemon run\nKillMode=process\n")
+            unit.contains(
+                "ExecStart=\"/home/you/.local/bin/volee\" daemon run\nKillMode=process\n"
+            )
         );
-        assert!(unit.contains("Environment=\"PATH=/Users/me/.local/bin:/usr/bin\"\n"));
+        assert!(unit.contains("Environment=\"PATH=/Users/you/.local/bin:/usr/bin\"\n"));
         assert!(unit.contains("WantedBy=default.target"));
     }
 }

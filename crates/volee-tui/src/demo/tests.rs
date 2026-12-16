@@ -1,0 +1,157 @@
+//! The demo answers its keys, and asks nothing of anybody.
+
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+
+use super::app;
+use crate::act::{GUARD_MS, Mode};
+use crate::app::{App, Effect, Overlay, View};
+use crate::draw::draw;
+use crate::fixture::NOW;
+
+fn screen(app: &mut App, width: u16, height: u16) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    draw(app, &mut buffer);
+    (0..height)
+        .map(|y| {
+            let line: String = (0..width).map(|x| buffer[(x, y)].symbol()).collect();
+            line.trim_end().to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn demo() -> App {
+    let mut demo = app("volee", NOW);
+    // Animations move with the clock: the snapshots are of a still screen.
+    demo.act.settings.animations = false;
+    screen(&mut demo, 100, 30);
+    demo
+}
+
+/// A key pressed once what is under the cursor may be decided.
+fn press(demo: &mut App, code: KeyCode) -> Option<Effect> {
+    demo.now += GUARD_MS;
+    let effect = demo.key(KeyEvent::new(code, KeyModifiers::NONE));
+    screen(demo, 100, 30);
+    effect
+}
+
+fn keys(demo: &mut App, typed: &str) {
+    for c in typed.chars() {
+        assert_eq!(
+            press(demo, KeyCode::Char(c)),
+            None,
+            "nothing leaves the demo"
+        );
+    }
+}
+
+fn told(demo: &App) -> String {
+    match &demo.overlay {
+        Some(Overlay::Told(report)) => report.lines.join("\n"),
+        other => panic!("no window says anything: {other:?}"),
+    }
+}
+
+#[test]
+fn the_demo_at_the_three_sizes() {
+    for (width, height) in [(190, 50), (100, 30), (80, 24)] {
+        let mut demo = demo();
+        insta::assert_snapshot!(
+            format!("demo_{width}x{height}"),
+            screen(&mut demo, width, height)
+        );
+    }
+}
+
+#[test]
+fn it_opens_on_the_tree_and_on_the_permission() {
+    let demo = demo();
+    assert_eq!(demo.view, View::Tree);
+    assert_eq!(demo.selected.as_deref(), Some("refunds-api"));
+}
+
+#[test]
+fn a_permission_is_allowed_and_the_agent_works_on() {
+    let mut demo = demo();
+    keys(&mut demo, "y");
+    assert!(demo.decision("refunds-api").is_none());
+    assert!(screen(&mut demo, 100, 30).contains("Bash: make migrate"));
+    keys(&mut demo, "4");
+    assert!(screen(&mut demo, 100, 30).contains("Allowed: Bash: make migrate"));
+}
+
+#[test]
+fn a_question_is_answered() {
+    let mut demo = demo();
+    demo.selected = Some("search-spike".to_owned());
+    keys(&mut demo, "o");
+    assert_eq!(press(&mut demo, KeyCode::Enter), None);
+    assert!(
+        demo.decision("search-spike").is_none(),
+        "{:?}",
+        demo.act.mode
+    );
+}
+
+#[test]
+fn finished_work_is_read_reviewed_and_merged() {
+    let mut demo = demo();
+    demo.selected = Some("docs-fix".to_owned());
+    keys(&mut demo, "o");
+    assert!(screen(&mut demo, 190, 50).contains("dead links"));
+    keys(&mut demo, "r");
+    assert!(screen(&mut demo, 190, 50).contains("points at the page"));
+    keys(&mut demo, "my");
+    assert!(told(&demo).contains("Merged docs-fix into main."));
+    let docs = demo.agent("docs-fix").expect("still there");
+    assert!(!docs.finished);
+    assert!(matches!(demo.act.mode, Mode::Work(_)));
+}
+
+#[test]
+fn a_new_worker_appears_and_nothing_is_started() {
+    let mut demo = demo();
+    keys(&mut demo, "+");
+    keys(&mut demo, "empty-state");
+    press(&mut demo, KeyCode::Tab);
+    keys(&mut demo, "show something");
+    assert_eq!(press(&mut demo, KeyCode::Enter), None);
+    assert!(told(&demo).contains("Nothing was started"));
+    assert!(demo.agent("empty-state").is_some());
+}
+
+#[test]
+fn the_views_and_their_actions_stay_inside() {
+    let mut demo = demo();
+    keys(&mut demo, "5");
+    assert!(screen(&mut demo, 100, 30).contains("old-links"));
+    keys(&mut demo, "Gcy");
+    assert!(!screen(&mut demo, 100, 30).contains("old-links"));
+    keys(&mut demo, "41");
+    press(&mut demo, KeyCode::Enter);
+    assert!(demo.live.is_none(), "no pane is opened");
+    assert!(told(&demo).contains("agent's own screen"));
+    press(&mut demo, KeyCode::Esc);
+    keys(&mut demo, "p");
+    assert!(told(&demo).contains("agent's own screen"));
+}
+
+#[test]
+fn an_agent_is_ended_once_confirmed() {
+    let mut demo = demo();
+    keys(&mut demo, "X");
+    assert!(demo.agent("refunds-api").is_some_and(|a| a.alive));
+    keys(&mut demo, "y");
+    assert!(told(&demo).contains("worktree and branch stay"));
+    assert!(demo.agent("refunds-api").is_some_and(|a| !a.alive));
+    assert!(demo.decision("refunds-api").is_none());
+}
+
+#[test]
+fn q_leaves() {
+    let mut demo = demo();
+    assert_eq!(press(&mut demo, KeyCode::Char('q')), Some(Effect::Quit));
+}

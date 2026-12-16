@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, 80, 24)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  · …
+────────────────────────────────────────────────────────────────────────────────
+┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ ▾ LEADS ────────────────────── ┃                                             ┃
+┃   ◆ lead-shop                ◉ ┃            lead        ◉ 1 waits       38%  ┃
+┃                                ┃            mission     ● working       38%  ┃
+┃ ▾ MISSIONS ─────────────────── ┃            mission     ◉ 1 waits       38%  ┃
+┃   ◆ auth-refactor            ● ┃            worker      ◉ permission    38%  ┃
+┃   ◆ checkout                 ◉ ┃s                                  ● 2 min   ┃
+┃                                ┃rders                              ✓ 3 min   ┃
+┃ ▾ ON THEIR OWN ─────────────── ┃            worker      ✓ finished      38%  ┃
+┃   ○ try-ratatui              ○ ┃            worker      ● working       22%  ┃
+┃                                ┃                                             ┃
+┃ ▾ BACKGROUND ───────────────── ┃                                             ┃
+┃   ● nightly-deps             ● ┃━━━━━━━━━━━━━━━━━━━━━━━━ 2 hidden · . show ━━┛
+┃                                ┃ion ──────────────────────────────── 12 min ─╮
+┃                                ┃                                             │
+┃                                ┃                                             │
+┃                                ┃r reason  t terminal  o whole                │
+┃                                ┃of checkout                                  │
+┃                                ┃ilter                                        │
+┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛─────────────────────────────────────────────╯
+  TREE   api-orders                                                  esc close

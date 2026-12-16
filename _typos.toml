@@ -8,10 +8,14 @@ extend-exclude = [
     "docs/mermaid-init.js",
     "*.gif",
     "*.svg",
+    "crates/*/tests/fixtures/",
     "**/snapshots/*.snap",
+    # Terminal captures: color codes split the words.
+    "*.ansi",
 ]
 
 [default.extend-words]
 # Project and ecosystem names that look like typos.
 ratatui = "ratatui"
 volee = "volee"
+reste = "reste"

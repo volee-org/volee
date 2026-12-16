@@ -1,5 +1,5 @@
 //! Running git: one process per command, with standard input closed, a
-//! timeout, and a limit on how many run at the same time (ADR 0010).
+//! timeout, and a limit on how many run at the same time (ADR 0005).
 //!
 //! On Unix, each git runs in a process group of its own. A command that
 //! overruns its timeout is stopped as a whole, the processes git started
@@ -116,12 +116,6 @@ impl Runner {
 
     pub(crate) fn set_max_concurrent(&mut self, limit: NonZeroUsize) {
         self.limiter = Limiter::new(limit);
-    }
-
-    /// Whether the person chose a value for `key`, in the environment of
-    /// this process or with [`Runner::set_env`].
-    pub(crate) fn person_sets(&self, key: &str) -> bool {
-        self.envs.iter().any(|(existing, _)| existing == key) || std::env::var_os(key).is_some()
     }
 
     /// A command to run in `dir`, given `timeout` to finish.
@@ -248,38 +242,6 @@ impl Request<'_> {
     {
         self.args
             .extend(args.into_iter().map(|arg| arg.as_ref().to_owned()));
-        self
-    }
-
-    /// Sets environment variables for this command only. Variables the
-    /// person set with [`GitCli::env`](crate::GitCli::env) still win.
-    #[must_use]
-    pub(crate) fn envs<I, K, V>(mut self, envs: I) -> Self
-    where
-        I: IntoIterator<Item = (K, V)>,
-        K: Into<OsString>,
-        V: Into<OsString>,
-    {
-        self.envs.extend(
-            envs.into_iter()
-                .map(|(key, value)| (key.into(), value.into())),
-        );
-        self
-    }
-
-    /// Gives the command another time limit.
-    #[must_use]
-    pub(crate) fn timeout(mut self, timeout: Duration) -> Self {
-        self.timeout = timeout;
-        self
-    }
-
-    /// Stops reading the standard output once it holds more than `limit`
-    /// bytes. git then stops on a broken pipe, and the result is marked
-    /// [truncated](Completed::truncated) and counts as a success.
-    #[must_use]
-    pub(crate) fn max_stdout(mut self, limit: usize) -> Self {
-        self.max_stdout = Some(limit);
         self
     }
 
@@ -694,7 +656,6 @@ mod tests {
             last,
             Some((OsStr::new("GIT_SSH_COMMAND"), Some(OsStr::new("my-ssh"))))
         );
-        assert!(runner.person_sets("GIT_SSH_COMMAND"));
     }
 
     #[test]

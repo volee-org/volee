@@ -3,40 +3,41 @@
 ## Requirements
 
 - macOS (Apple Silicon or Intel) or Linux (x86_64 or ARM64).
-- [Claude Code](https://code.claude.com) 2.1.319 or later, for the agent
-  features (background sessions, `claude agents --json`, permission modes).
-  `claude update` brings it up to date.
+- [Claude Code](https://code.claude.com) 2.1.330 or later (`claude update`).
 - git 2.40 or later.
 - Optional: the [GitHub CLI](https://cli.github.com) (`gh`), signed in with
-  `gh auth login`. With it, volee shows the pull request opened from each
-  agent's branch and the state of its checks, and the mission supervisor can
-  count an open or merged pull request as delivered work. Without it,
-  everything else works and `volee daemon status` says why pull requests are
-  not shown. volee uses your own sign-in and never sees a token.
+  `gh auth login`, for pull requests, their checks and merging through GitHub.
+  volee never sees a token.
+- Optional: [delta](https://github.com/dandavison/delta) for reading diffs
+  (`less` otherwise).
+- Optional: Rex, tmux or herdr, see [Multiplexers](multiplexers.md).
+
+`volee doctor` prints what a first run needs (Claude Code, `git`, `gh`, the
+configuration) and what is missing, then **writes volee's hooks** into
+`.claude/settings.local.json` of the repository you are in, and checks that
+the daemon answers. See [Hooks](#hooks).
 
 ## With the installer
-
-The latest release of volee is **v0.18.0**. Every release on
-[GitHub](https://github.com/volee-org/volee/releases) comes with prebuilt
-binaries and an installer script. To install the latest release:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
 ```
 
 The script picks the archive for your machine, checks its SHA-256 checksum and
-installs the `volee` command into `~/.local/bin` (or `$XDG_BIN_HOME` when it
-is set). If that directory is not on your `PATH`, the script adds it to your
-shell profile: open a new terminal afterwards.
+installs the `volee` command into `~/.local/bin` (or `$XDG_BIN_HOME` when it is
+set). If that directory is not on your `PATH`, the script adds it to your shell
+profile: open a new terminal afterwards.
 
-To install a specific version, put its tag in the URL:
+To choose the directory, or to leave your shell profile alone:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/download/v0.1.0/volee-cli-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh \
+  | VOLEE_CLI_INSTALL_DIR="$HOME/tools/bin" VOLEE_CLI_NO_MODIFY_PATH=1 sh
 ```
 
-You can also download an archive from the release page yourself, check it
-against its `.sha256` file and put `volee` anywhere on your `PATH`:
+You can also download an archive from the
+[releases page](https://github.com/volee-org/volee/releases), check it against
+its `.sha256` file and put `volee` anywhere on your `PATH`:
 
 | Platform | Archive |
 | --- | --- |
@@ -46,13 +47,67 @@ against its `.sha256` file and put `volee` anywhere on your `PATH`:
 | Linux, ARM64 | `volee-cli-aarch64-unknown-linux-gnu.tar.xz` |
 
 The Linux binaries need glibc 2.35 or later (Ubuntu 22.04, Debian 12,
-Fedora 36 or newer). On other Linux systems, such as Alpine, install from
-source.
+Fedora 36 or newer). On other systems, such as Alpine, build from source.
+
+## From source
+
+With Rust 1.90 or later:
+
+```sh
+cargo install --locked --git https://github.com/volee-org/volee volee-cli
+```
+
+## Test the installer without a release
+
+`scripts/install-local.sh [--command NAME] PREFIX`, from a checkout, builds the
+release archive for this machine with [dist](https://opensource.axo.dev/cargo-dist/)
+and runs the real installer against it, served from `127.0.0.1`, into
+`PREFIX/bin`. Nothing is downloaded from GitHub and nothing is published.
+
+With `--command NAME`, it also writes `PREFIX/bin/NAME`, a wrapper that runs
+that binary as a second volee: its configuration and state are in
+`PREFIX/home` (`VOLEE_LOCAL_HOME` moves them), and `VOLEE_COMMAND` is `NAME`.
+Give that installation its own `hooks.port` in `config.lua`.
+
+## Where volee keeps its files
+
+| What | Default | Override |
+| --- | --- | --- |
+| Configuration: `config.lua`, `rules.lua`, `repos.json`, `tui.json` | `~/.config/volee` | `VOLEE_CONFIG_DIR`, `XDG_CONFIG_HOME` |
+| State: database, hook token, logs | `~/.local/state/volee/daemon` | `VOLEE_STATE_DIR`, `XDG_STATE_HOME` |
+| Daemon socket | `<state>/volee.sock` | `VOLEE_SOCKET` |
+
+With its own directories, and its own `hooks.port` in `config.lua`, a second
+volee runs beside the first. When a wrapper script does that, set
+`VOLEE_COMMAND` in it to the wrapper's name, so that the commands volee prints
+and proposes are ones you can type.
+
+## Hooks
+
+Claude Code reports to volee through hooks, set up the way Rex does it: once,
+for the account.
+
+| Command | What it does |
+| --- | --- |
+| `volee agents setup` | adds volee's hooks to the settings of each agent found, at account level (`~/.claude/settings.json`) |
+| `volee agents status` | says, for each agent, whether it is found and its hooks are `current`, `missing` or `outdated` |
+| `volee agents remove` | takes volee's hooks out, and nothing else |
+| `--agent claude`, `--project [DIR]`, `--dry-run` | one agent; one project's `.claude/settings.local.json` instead of the account's; say what would be done |
+
+Each hook is a command, `<path of volee> hook <Event>`, for each of 16 events
+(`SessionStart`, `PermissionRequest`, `Stop`...). The command reads the event,
+finds the daemon of its home by itself and relays it: no port and no token are
+written in the agent's files. It prints the daemon's answer to a permission
+request, exits 0 at once when no daemon answers, and never starts one, so a
+session is never blocked. volee leaves every other setting and hook as it is,
+running it again changes nothing, and Codex and OpenCode are reported found or
+not, `unsupported` for this version.
+
+Claude Code reads its settings again as a session goes: a session that was open
+takes the hooks at its next turn. The [guided start](getting-started.md#the-first-run)
+does the same, and asks first. See [ADR 0022](../adr/0022-agents-hooks-at-account-level.md).
 
 ## Shell completions
-
-`volee completions <shell>` prints a completion script for bash, elvish, fish,
-PowerShell or zsh. Put it where your shell looks for completions:
 
 ```sh
 volee completions fish > ~/.config/fish/completions/volee.fish
@@ -60,48 +115,40 @@ volee completions zsh > "${fpath[1]}/_volee"      # or any directory on your fpa
 volee completions bash > ~/.local/share/bash-completion/completions/volee
 ```
 
-Run it again after an upgrade, so new commands complete too.
-
-## From source
-
-Install with Cargo (Rust 1.90 or later and Zig 0.15.2):
-
-```sh
-cargo install --locked --git https://github.com/volee-org/volee --tag v0.18.0 volee-cli
-```
-
-Replace `v0.18.0` with the release you want, or leave `--tag` out to build the
-latest commit of `main`. The `volee` command goes into `~/.cargo/bin`.
-[CONTRIBUTING.md](https://github.com/volee-org/volee/blob/main/CONTRIBUTING.md)
-says how to install Zig 0.15.2 (on macOS, Homebrew's `zig@0.15`).
-
-## Check the installation
-
-```sh
-volee --version
-```
+bash, elvish, fish, PowerShell and zsh are supported. Run it again after an
+upgrade, so that new commands complete too.
 
 ## Update
 
-Run the installer again, or the `cargo install` command with the new tag.
+Run the installer again, or `cargo install` again, then `volee daemon stop`:
+a daemon keeps running the version that started it, and the next command
+starts the new one.
 
 ## Uninstall
 
-Remove the `volee` command the way you installed it:
+In each repository where you added volee's hooks, remove them (the rest of the
+settings file stays):
 
 ```sh
+volee doctor --remove                              # in the repository
+volee doctor --remove --project ~/code/api
+volee doctor --user --remove                       # only if you ever used --user
+```
+
+Then stop the daemon, remove the login entry if you added it, and remove the
+command:
+
+```sh
+volee daemon stop
+volee daemon uninstall
 rm ~/.local/bin/volee          # installed with the installer
-cargo uninstall volee-cli      # installed with Cargo
+cargo uninstall volee-cli      # installed with cargo
 ```
 
-Then remove volee's configuration and state:
+Last, remove volee's configuration and state:
 
 ```sh
-rm -rf ~/.config/volee ~/.local/state/volee
+rm -r ~/.config/volee ~/.local/state/volee/daemon
 ```
 
-The worktrees volee created stay in their repositories, under
-`.claude/worktrees/`. Before you uninstall, remove the ones whose work landed
-with `volee tidy --all`, and any other with `git worktree remove <path>` once
-you no longer need its changes. Their branches stay in your repositories
-either way.
+Your repositories, worktrees and branches are not touched.

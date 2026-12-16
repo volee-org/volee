@@ -1,0 +1,602 @@
+//! Held permission requests and questions end to end: a real daemon, real
+//! HTTP requests standing in for Claude Code's hooks, and the socket the
+//! interface decides on.
+
+// In tests, a failed unwrap is a failed test with a clear location.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use common::{FakeHarness, TRIES, client, snapshot};
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpStream, UnixListener};
+use volee_daemon::{
+    AgentsViewConfig, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig, ManualClock,
+};
+use volee_harness::Harness;
+use volee_proto::act::{Decide, DecideParams, Decision};
+use volee_proto::methods::Empty;
+use volee_proto::paths::Paths;
+use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, UiSubscribe};
+
+const TOKEN: &str = "decisions-test-token";
+
+struct Running {
+    addr: SocketAddr,
+    socket: PathBuf,
+    harness: Arc<FakeHarness>,
+    _dir: tempfile::TempDir,
+}
+
+async fn start(permission_ms: u64, question_ms: u64) -> Running {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    // How long a question is held is a rule: the personal file says it.
+    std::fs::create_dir_all(&paths.config_dir).unwrap();
+    std::fs::write(
+        paths.config_dir.join("rules.lua"),
+        format!(
+            "return {{ held_question_timeout = {} }}",
+            Duration::from_millis(question_ms).as_secs_f64()
+        ),
+    )
+    .unwrap();
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = {
+        let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        probe.local_addr().unwrap()
+    };
+    let harness = Arc::new(FakeHarness::default());
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            ..EvidenceSources::default()
+        },
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_millis(permission_ms),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(200),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    Running {
+        addr,
+        socket,
+        harness,
+        _dir: dir,
+    }
+}
+
+fn message(addr: SocketAddr, method: &str, path: &str, token: &str, body: &str) -> String {
+    format!(
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+}
+
+/// One request; the status and the body.
+async fn call(
+    addr: SocketAddr,
+    method: &str,
+    path: &str,
+    token: &str,
+    body: &Value,
+) -> (u16, String) {
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    let text = if body.is_null() {
+        String::new()
+    } else {
+        body.to_string()
+    };
+    stream
+        .write_all(message(addr, method, path, token, &text).as_bytes())
+        .await
+        .unwrap();
+    let mut answer = String::new();
+    tokio::time::timeout(Duration::from_secs(60), stream.read_to_string(&mut answer))
+        .await
+        .unwrap()
+        .unwrap();
+    let status = answer.split_whitespace().nth(1).unwrap().parse().unwrap();
+    let body = answer.split_once("\r\n\r\n").map_or("", |(_, body)| body);
+    (status, body.to_owned())
+}
+
+/// Starts a hook request in the background, as Claude Code would send it.
+fn hook(addr: SocketAddr, path: &str, body: Value) -> tokio::task::JoinHandle<(u16, String)> {
+    let path = path.to_owned();
+    tokio::spawn(async move { call(addr, "POST", &path, TOKEN, &body).await })
+}
+
+/// Waits until the interface shows `count` decision cards, and returns them.
+async fn decisions(socket: &Path, count: usize) -> Vec<DecisionCard> {
+    for _ in 0..TRIES {
+        let found = snapshot(socket).await.decisions;
+        if found.len() == count {
+            return found;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the interface never held {count} decision cards");
+}
+
+async fn first_id(socket: &Path) -> String {
+    decisions(socket, 1).await[0].id.clone()
+}
+
+fn permission_request(session: &str, command: &str) -> Value {
+    json!({
+        "hook_event_name": "PermissionRequest",
+        "session_id": session,
+        "cwd": "/work/app",
+        "tool_name": "Bash",
+        "tool_input": { "command": command },
+        "permission_suggestions": [{
+            "type": "addRules",
+            "rules": [{ "toolName": "Bash", "ruleContent": command }],
+            "behavior": "allow",
+            "destination": "localSettings",
+        }],
+    })
+}
+
+fn question_request(session: &str) -> Value {
+    json!({
+        "hook_event_name": "PreToolUse",
+        "session_id": session,
+        "tool_name": "AskUserQuestion",
+        "tool_use_id": "toolu_1",
+        "tool_input": { "questions": [{
+            "question": "Which color?",
+            "header": "Color",
+            "multiSelect": false,
+            "options": [
+                { "label": "Red", "description": "warm" },
+                { "label": "Blue", "description": "cold" },
+            ],
+        }] },
+    })
+}
+
+/// What the person chose; whether there was something to choose.
+async fn decide(socket: &Path, id: &str, decision: Decision) -> bool {
+    client(socket)
+        .await
+        .call::<Decide>(DecideParams {
+            id: id.to_owned(),
+            decision,
+        })
+        .await
+        .unwrap()
+        .ok
+}
+
+fn allow(suggestion: Option<usize>) -> Decision {
+    Decision::Allow { suggestion }
+}
+
+fn deny(message: &str) -> Decision {
+    Decision::Deny {
+        message: Some(message.to_owned()),
+    }
+}
+
+fn answer(question: &str, answer: &str) -> Decision {
+    Decision::Answer {
+        answers: [(question.to_owned(), answer.to_owned())].into(),
+    }
+}
+
+#[tokio::test]
+async fn a_permission_is_held_until_the_person_allows_it() {
+    let daemon = start(600_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "npm test"),
+    );
+    let cards = decisions(&daemon.socket, 1).await;
+    assert_eq!(cards[0].kind, DecisionKind::Permission);
+    assert_eq!(cards[0].tool_name, "Bash");
+    assert_eq!(cards[0].summary, "npm test");
+    assert_eq!(cards[0].session_id, "s1");
+    assert_eq!(cards[0].suggestions[0].index, 0);
+    assert!(!held.is_finished(), "the request waits for the person");
+
+    assert!(decide(&daemon.socket, &cards[0].id, allow(Some(0))).await);
+    let (status, body) = held.await.unwrap();
+    assert_eq!(status, 200);
+    let body: Value = serde_json::from_str(&body).unwrap();
+    let decision = &body["hookSpecificOutput"]["decision"];
+    assert_eq!(decision["behavior"], "allow");
+    assert_eq!(
+        decision["updatedPermissions"][0]["rules"][0]["ruleContent"],
+        "npm test"
+    );
+    decisions(&daemon.socket, 0).await;
+}
+
+#[tokio::test]
+async fn a_permission_is_denied_with_a_message() {
+    let daemon = start(600_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "rm -rf /"),
+    );
+    let id = first_id(&daemon.socket).await;
+    assert!(decide(&daemon.socket, &id, deny("no way")).await);
+    let (_, body) = held.await.unwrap();
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(body["hookSpecificOutput"]["decision"]["behavior"], "deny");
+    assert_eq!(body["hookSpecificOutput"]["decision"]["message"], "no way");
+}
+
+#[tokio::test]
+async fn answering_in_the_terminal_first_clears_the_card() {
+    let daemon = start(600_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "ls"),
+    );
+    let id = first_id(&daemon.socket).await;
+    // The tool ran: the terminal's dialog was answered.
+    let (status, _) = call(
+        daemon.addr,
+        "POST",
+        "/hooks/PostToolUse",
+        TOKEN,
+        &json!({
+            "hook_event_name": "PostToolUse",
+            "session_id": "s1",
+            "tool_name": "Bash",
+            "tool_input": { "command": "ls" },
+        }),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, body) = held.await.unwrap();
+    assert_eq!((status, body.as_str()), (200, ""), "nothing is answered");
+    decisions(&daemon.socket, 0).await;
+    assert!(
+        !decide(&daemon.socket, &id, allow(None)).await,
+        "a late key finds nothing to decide"
+    );
+}
+
+#[tokio::test]
+async fn a_permission_nobody_decides_runs_out_and_the_terminal_keeps_its_dialog() {
+    let daemon = start(3_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "ls"),
+    );
+    decisions(&daemon.socket, 1).await;
+    let (status, body) = held.await.unwrap();
+    assert_eq!((status, body.as_str()), (200, ""));
+    decisions(&daemon.socket, 0).await;
+}
+
+#[tokio::test]
+async fn a_connection_closed_by_claude_code_clears_the_card() {
+    let daemon = start(600_000, 600_000).await;
+    let mut stream = TcpStream::connect(daemon.addr).await.unwrap();
+    let body = permission_request("s1", "ls").to_string();
+    stream
+        .write_all(
+            message(
+                daemon.addr,
+                "POST",
+                "/hooks/PermissionRequest",
+                TOKEN,
+                &body,
+            )
+            .as_bytes(),
+        )
+        .await
+        .unwrap();
+    decisions(&daemon.socket, 1).await;
+    drop(stream);
+    decisions(&daemon.socket, 0).await;
+}
+
+#[tokio::test]
+async fn what_the_terminal_keeps_is_not_held() {
+    let daemon = start(600_000, 600_000).await;
+    let mut request = permission_request("s1", "x");
+    request["tool_name"] = json!("AskUserQuestion");
+    let (status, body) = call(
+        daemon.addr,
+        "POST",
+        "/hooks/PermissionRequest",
+        TOKEN,
+        &request,
+    )
+    .await;
+    assert_eq!((status, body.as_str()), (200, ""));
+    assert_eq!(snapshot(&daemon.socket).await.decisions, []);
+}
+
+#[tokio::test]
+async fn a_wrong_decision_is_refused_and_keeps_the_card() {
+    let daemon = start(600_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "ls"),
+    );
+    let id = first_id(&daemon.socket).await;
+    assert!(!decide(&daemon.socket, &id, allow(Some(7))).await);
+    let empty = Decision::Answer {
+        answers: std::collections::BTreeMap::new(),
+    };
+    assert!(!decide(&daemon.socket, &id, empty).await);
+    assert!(!decide(&daemon.socket, "nope", allow(None)).await);
+    assert_eq!(decisions(&daemon.socket, 1).await.len(), 1);
+    decide(&daemon.socket, &id, Decision::Terminal).await;
+    let (_, body) = held.await.unwrap();
+    assert_eq!(body, "", "the terminal asks");
+}
+
+#[tokio::test]
+async fn two_interfaces_both_see_the_card_come_and_go() {
+    let daemon = start(600_000, 600_000).await;
+    let mut interfaces = Vec::new();
+    for _ in 0..2 {
+        let mut client = client(&daemon.socket).await;
+        let updates = client.take_notifications().unwrap();
+        client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        interfaces.push((client, updates));
+    }
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "make"),
+    );
+    for (_, updates) in &mut interfaces {
+        until(updates, |s| s.decisions.iter().any(|d| d.summary == "make")).await;
+    }
+    let id = first_id(&daemon.socket).await;
+    decide(&daemon.socket, &id, allow(None)).await;
+    held.await.unwrap();
+    for (_, updates) in &mut interfaces {
+        until(updates, |s| s.decisions.is_empty()).await;
+    }
+}
+
+/// Waits for a pushed snapshot that `wanted` accepts.
+async fn until(
+    updates: &mut tokio::sync::mpsc::UnboundedReceiver<volee_proto::rpc::Notification>,
+    wanted: impl Fn(&Snapshot) -> bool,
+) {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        loop {
+            let notification = updates.recv().await.unwrap();
+            let snapshot: Snapshot = serde_json::from_value(notification.params).unwrap();
+            if wanted(&snapshot) {
+                return;
+            }
+        }
+    })
+    .await
+    .expect("no such snapshot");
+}
+
+#[tokio::test]
+async fn a_question_is_answered_from_the_interface_and_the_questions_are_echoed() {
+    let daemon = start(600_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/decide/AskUserQuestion",
+        question_request("s1"),
+    );
+    let cards = decisions(&daemon.socket, 1).await;
+    assert_eq!(cards[0].kind, DecisionKind::Question);
+    assert_eq!(cards[0].questions[0]["options"][1]["label"], "Blue");
+    let blue = answer("Which color?", "Blue");
+    assert!(decide(&daemon.socket, &cards[0].id, blue).await);
+    let (status, body) = held.await.unwrap();
+    assert_eq!(status, 200);
+    let body: Value = serde_json::from_str(&body).unwrap();
+    let output = &body["hookSpecificOutput"];
+    assert_eq!(output["permissionDecision"], "allow");
+    assert_eq!(output["updatedInput"]["answers"]["Which color?"], "Blue");
+    assert_eq!(output["updatedInput"]["questions"][0]["header"], "Color");
+}
+
+#[tokio::test]
+async fn a_question_can_be_denied_with_a_reason() {
+    let daemon = start(600_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/decide/AskUserQuestion",
+        question_request("s1"),
+    );
+    let id = first_id(&daemon.socket).await;
+    decide(&daemon.socket, &id, deny("pick one yourself")).await;
+    let (_, body) = held.await.unwrap();
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(body["hookSpecificOutput"]["permissionDecision"], "deny");
+    assert_eq!(
+        body["hookSpecificOutput"]["permissionDecisionReason"],
+        "pick one yourself"
+    );
+}
+
+#[tokio::test]
+async fn an_unanswered_question_goes_back_to_the_terminal_after_the_delay() {
+    let daemon = start(600_000, 3_000).await;
+    let started = std::time::Instant::now();
+    let held = hook(
+        daemon.addr,
+        "/decide/AskUserQuestion",
+        question_request("s1"),
+    );
+    let cards = decisions(&daemon.socket, 1).await;
+    assert!(cards[0].expires_at > cards[0].created_at);
+    let (status, body) = held.await.unwrap();
+    assert_eq!((status, body.as_str()), (200, ""));
+    assert!(started.elapsed() >= Duration::from_millis(2_900));
+    decisions(&daemon.socket, 0).await;
+}
+
+#[tokio::test]
+async fn a_hook_without_the_token_is_refused_and_holds_nothing() {
+    let daemon = start(600_000, 600_000).await;
+    let (status, _) = call(
+        daemon.addr,
+        "POST",
+        "/decide/AskUserQuestion",
+        "wrong",
+        &question_request("s1"),
+    )
+    .await;
+    assert_eq!(status, 401);
+    let (status, _) = call(
+        daemon.addr,
+        "POST",
+        "/hooks/PermissionRequest",
+        "wrong",
+        &permission_request("s1", "ls"),
+    )
+    .await;
+    assert_eq!(status, 401);
+    assert_eq!(snapshot(&daemon.socket).await.decisions, []);
+}
+
+#[tokio::test]
+async fn a_slow_reading_of_the_agents_never_delays_a_card() {
+    let daemon = start(600_000, 600_000).await;
+    // The daemon's first reading is over: the one stalled below is the one
+    // the hook asks for.
+    snapshot(&daemon.socket).await;
+    let before = daemon.harness.listings();
+    let reading = daemon.harness.stall_listings();
+    // A hook event makes the poller read now, and that reading does not end.
+    let (status, _) = call(
+        daemon.addr,
+        "POST",
+        "/hooks/UserPromptSubmit",
+        TOKEN,
+        &json!({ "hook_event_name": "UserPromptSubmit", "session_id": "s1" }),
+    )
+    .await;
+    assert_eq!(status, 200);
+    // The card proves something only once that reading is under way.
+    for _ in 0..TRIES {
+        if daemon.harness.listings() > before {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(daemon.harness.listings() > before, "no reading started");
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "ls"),
+    );
+    // The reading cannot end before `reading` is dropped: a card that waited
+    // for it would never come. The limit turns that into a failure, and the
+    // unwinding drops `reading`, so nothing is left hanging.
+    let id = tokio::time::timeout(Duration::from_secs(60), first_id(&daemon.socket))
+        .await
+        .expect("the card waited for the reading");
+    drop(reading);
+    decide(&daemon.socket, &id, Decision::Terminal).await;
+    held.await.unwrap();
+    assert_eq!(decisions(&daemon.socket, 0).await.len(), 0);
+}
+
+#[tokio::test]
+async fn an_ignored_project_is_never_held_and_comes_back_when_restored() {
+    use volee_proto::act::{
+        IgnoreProject, ProjectList, ProjectRef, ProjectsIgnore, ProjectsList, ProjectsRestore,
+    };
+    let daemon = start(600_000, 600_000).await;
+    let ignored = client(&daemon.socket)
+        .await
+        .call::<ProjectsIgnore>(IgnoreProject {
+            path: PathBuf::from("/work/app"),
+            reason: Some("a trial".into()),
+        })
+        .await
+        .unwrap();
+    assert!(ignored.ok, "{}", ignored.message);
+    let listed: ProjectList = client(&daemon.socket)
+        .await
+        .call::<ProjectsList>(Empty {})
+        .await
+        .unwrap();
+    assert_eq!(listed.projects[0].path, PathBuf::from("/work/app"));
+    assert!(listed.projects[0].ignored);
+    assert_eq!(listed.projects[0].reason.as_deref(), Some("a trial"));
+
+    // The request is answered at once, with no opinion, and nothing is held.
+    let (status, body) = call(
+        daemon.addr,
+        "POST",
+        "/hooks/PermissionRequest",
+        TOKEN,
+        &permission_request("s1", "npm test"),
+    )
+    .await;
+    assert_eq!((status, body.as_str()), (200, ""));
+    assert_eq!(snapshot(&daemon.socket).await.decisions, []);
+    // So is a question.
+    let mut question = question_request("s1");
+    question["cwd"] = json!("/work/app");
+    let (status, body) = call(
+        daemon.addr,
+        "POST",
+        "/decide/AskUserQuestion",
+        TOKEN,
+        &question,
+    )
+    .await;
+    assert_eq!((status, body.as_str()), (200, ""));
+    assert_eq!(snapshot(&daemon.socket).await.decisions, []);
+
+    let restored = client(&daemon.socket)
+        .await
+        .call::<ProjectsRestore>(ProjectRef {
+            path: PathBuf::from("/work/app"),
+        })
+        .await
+        .unwrap();
+    assert!(restored.ok, "{}", restored.message);
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "npm test"),
+    );
+    decisions(&daemon.socket, 1).await;
+    assert!(!held.is_finished());
+}

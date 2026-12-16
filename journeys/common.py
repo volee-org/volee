@@ -1,0 +1,120 @@
+"""What several journeys do the same way: read the process table, `volee ls`, and fill
+the dialog of `+`. Not a journey."""
+import json
+import os
+import re
+import subprocess
+
+
+def processes(word):
+    """The full command lines of the processes that carry `word`."""
+    listed = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True,
+                            text=True, check=False).stdout
+    return [line.strip() for line in listed.splitlines()
+            if word in line and " ps " not in line and "grep" not in line]
+
+
+def claude_line(word):
+    """The command line of the `claude` process started with `--name word`, or None."""
+    return next((p for p in processes("--name " + word)
+                 if "/claude " in p and "--session-id" in p), None)
+
+
+def session_id(line):
+    found = re.search(r"--session-id (\S+)", line)
+    return found.group(1).strip("'") if found else None
+
+
+def listed(j):
+    """`volee ls --json`: the agents volee lists, by name."""
+    try:
+        data = json.loads(j.volee("ls", "--json").stdout or "[]")
+    except json.JSONDecodeError:
+        return {}
+    return {a.get("name"): a for a in data if isinstance(a, dict)}
+
+
+def state(agent):
+    """The state word of an agent of `volee ls --json`."""
+    value = (agent or {}).get("state")
+    if isinstance(value, dict):
+        return str(value.get("state"))
+    return str(value)
+
+
+def to_field(ui, label):
+    """Presses tab until the dialog's cursor is on the field `label`."""
+    for _ in range(4):
+        if ui.sees("▸ " + label, timeout=1.5):
+            return True
+        ui.keys("Tab")
+    return ui.sees("▸ " + label, timeout=1.5)
+
+
+def new_lead(j, ui, name, task, model_steps=2, worker_model_steps=3, worker_effort_steps=2):
+    """Fills `+` as a lead in the directory volee runs in: haiku for itself (two steps
+    right of sonnet), haiku and low for its workers. Returns after pressing Enter."""
+    ui.keys("+")
+    j.require("the dialog opens", ui.sees("● worker"))
+    ui.keys("BTab", "BTab", "Right", "Right")
+    j.require("it is a lead", ui.sees("● lead", "its workers"))
+    j.require("the cursor can go to the name", to_field(ui, "name"))
+    ui.type(name)
+    j.require("then to the task", to_field(ui, "first task"))
+    if task:
+        ui.type(task)
+    j.require("then to the model", to_field(ui, "model"))
+    ui.keys(*["Right"] * model_steps)
+    ui.keys("Tab", "Tab")  # Its effort is left; then its workers' model.
+    ui.keys(*["Right"] * worker_model_steps)
+    ui.keys("Tab", *["Right"] * worker_effort_steps)
+
+
+def new_mission(j, ui, name, goal, sandbox, under_steps=1):
+    """Fills `+` as a mission, opened with the repository of the selected agent ticked:
+    its goal, put under the lead (`under_steps` right of nobody), the box of the
+    repository unticked and ticked again, haiku and low for the coordinator and for its
+    workers. Returns just before the final Enter."""
+    ui.keys("+")
+    j.require("the dialog opens", ui.sees("● worker"))
+    ui.keys("BTab", "BTab", "Right")
+    j.require("it is a mission", ui.sees("● mission"))
+    j.require("the cursor can go to the name", to_field(ui, "name"))
+    ui.type(name)
+    j.require("then to the goal", to_field(ui, "goal"))
+    if goal:
+        ui.type(goal)
+    j.require("then to who it is under", to_field(ui, "under"))
+    ui.keys(*["Right"] * under_steps)
+    j.require("then to the repositories", to_field(ui, "repositories"))
+    base = os.path.basename(sandbox)
+    j.check("the selected agent's repository is ticked", ui.sees("[x] " + base))
+    ui.keys("Space")
+    j.check("space unticks it", ui.sees("[ ] " + base))
+    ui.keys("Space")
+    j.check("and ticks it again", ui.sees("[x] " + base))
+    j.require("then to the coordinator's model", to_field(ui, "coordinator"))
+    ui.keys("Right", "Right")
+    ui.keys("Tab", "Right")  # its effort: medium -> low
+    ui.keys("Tab", "Right", "Right")  # its workers' model: sonnet -> haiku
+    ui.keys("Tab", "Right")  # their effort
+
+
+def new_worker(j, ui, sandbox, name, task, model_steps=2):
+    """Fills `+` as a worker in `sandbox`: its path typed and completed with tab the
+    first time, then listed by volee (the dialog opens on it), haiku and low. Returns
+    just before the final Enter."""
+    ui.keys("+")
+    j.require("the dialog opens on a worker", ui.sees("new", "● worker"))
+    if ui.sees("▸ path", timeout=2):
+        ui.type(sandbox[:-1])
+        ui.keys("Tab")
+        j.require("tab completes the path", ui.sees("path         " + sandbox + "/"))
+    else:
+        j.require("the repository is the one volee lists", ui.sees("‹ beta ›", sandbox))
+    j.require("the cursor can go to the name", to_field(ui, "name"))
+    ui.type(name)
+    ui.keys("Tab")
+    ui.type(task)
+    ui.keys("Tab", "Tab", *["Right"] * model_steps)
+    ui.keys("Tab", "Right")

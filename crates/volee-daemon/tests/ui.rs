@@ -1,0 +1,536 @@
+//! The terminal interface's side of the daemon: `ui.subscribe` and
+//! `agents.panes` over the real socket, with a fake Claude Code, real hook
+//! requests and a transcript in a temporary directory.
+
+// In tests, a failed unwrap is a failed test with a clear location.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use common::{FakeHarness, TRIES};
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpStream, UnixListener};
+use tokio::sync::mpsc::UnboundedReceiver;
+use volee_core::harness::SessionKey;
+use volee_core::reconcile::ListedSession;
+use volee_core::state::AgentState;
+use volee_daemon::{
+    AgentsViewConfig, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig, ManualClock,
+    UiFiles,
+};
+use volee_harness::Harness;
+use volee_proto::client::Client;
+use volee_proto::methods::Empty;
+use volee_proto::paths::Paths;
+use volee_proto::records::{CloseMissionParams, LaunchRecord, RecordsCloseMission, RecordsPut};
+use volee_proto::rpc::Notification;
+use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiSubscribe};
+
+const TOKEN: &str = "ui-test-token";
+
+async fn post(addr: SocketAddr, event: &str, headers: &str, body: &Value) {
+    let body = body.to_string();
+    let request = format!(
+        "POST /hooks/{event} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {TOKEN}\r\n{headers}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+}
+
+/// The next snapshot for which `wanted` answers, within a few seconds.
+async fn until(
+    updates: &mut UnboundedReceiver<Notification>,
+    wanted: impl Fn(&Snapshot) -> bool,
+) -> Snapshot {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        loop {
+            let notification = updates.recv().await.unwrap();
+            let snapshot: Snapshot = serde_json::from_value(notification.params).unwrap();
+            if wanted(&snapshot) {
+                return snapshot;
+            }
+        }
+    })
+    .await
+    .expect("no such snapshot")
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn an_interface_follows_the_agents_and_asks_where_one_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+
+    let work = root.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let encoded: String = work
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let project = root.join("projects").join(encoded);
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("s-worker.jsonl"),
+        r#"{"type":"assistant","isSidechain":false,"message":{"model":"claude-haiku-4-5","usage":{"input_tokens":20000}}}
+"#,
+    )
+    .unwrap();
+    let registry = root.join("agents.json");
+    std::fs::write(
+        &registry,
+        json!({
+            "leads": {"block:L": {"claude_session": "s-lead"}},
+            "workers": {"block:W": {"claude_session": "gone", "lead_block": "block:L"}},
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let listed = |id: &str, name: &str, state: AgentState| ListedSession {
+        alive: true,
+        pid: Some(4242),
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), &work, state)
+    };
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![
+        listed("s-lead", "lead", AgentState::Idle),
+        listed("s-worker", "api", AgentState::Working),
+    ]);
+
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            ui: UiFiles {
+                projects: Some(root.join("projects")),
+                external_registry: Some(registry),
+                hook_port: None,
+            },
+            ..EvidenceSources::default()
+        },
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    assert_eq!(first.error, None);
+    let worker = first.agents.iter().find(|a| a.session_id == "s-worker");
+    let worker = worker.expect("the listed session");
+    assert_eq!(worker.name.as_deref(), Some("api"));
+    assert_eq!(worker.model.as_deref(), Some("Haiku 4.5"));
+    assert_eq!(worker.context_percent, Some(10));
+    assert_eq!(worker.since, None, "no hook said since when");
+    let lead = first.agents.iter().find(|a| a.session_id == "s-lead");
+    assert_eq!(lead.unwrap().place, Place::Lead);
+
+    // A session start says where the terminal is; a subagent appears and ends.
+    post(
+        addr,
+        "SessionStart",
+        "x-volee-rex-block: block:W\r\nx-volee-ppid: 4000\r\nx-volee-tmux-pane: \r\n",
+        &json!({"hook_event_name": "SessionStart", "session_id": "s-worker"}),
+    )
+    .await;
+    let linked = until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-worker" && a.place == Place::Worker)
+    })
+    .await;
+    assert!(
+        linked
+            .agents
+            .iter()
+            .any(|a| a.parent.as_deref() == Some("s-lead"))
+    );
+
+    let subagent = |event: &str| {
+        json!({"hook_event_name": event, "session_id": "s-worker",
+               "agent_id": "sub1", "agent_type": "Explore"})
+    };
+    post(addr, "SubagentStart", "", &subagent("SubagentStart")).await;
+    let started = |s: &Snapshot| s.agents.iter().flat_map(|a| &a.subagents).count() == 1;
+    until(&mut updates, started).await;
+    post(addr, "SubagentStop", "", &subagent("SubagentStop")).await;
+    until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .flat_map(|a| &a.subagents)
+            .any(|s| s.ended_at.is_some())
+    })
+    .await;
+
+    // Nothing is sent while nothing changes.
+    while updates.try_recv().is_ok() {}
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert!(updates.try_recv().is_err(), "a snapshot without a change");
+
+    let pane = client
+        .call::<AgentPanes>(PaneParams {
+            session_id: "s-worker".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(pane.pid, Some(4242));
+    assert_eq!(pane.parent_pid, Some(4000));
+    assert_eq!(pane.cwd, work);
+    assert_eq!(pane.env.len(), 1, "{:?}", pane.env);
+    assert_eq!(pane.env["REX_BLOCK"], "block:W");
+    assert!(
+        client
+            .call::<AgentPanes>(PaneParams {
+                session_id: "nobody".into()
+            })
+            .await
+            .is_err()
+    );
+}
+
+/// git can take seconds over many sessions, and a daemon that just started
+/// has read none of it yet: the interface gets the sessions first.
+#[tokio::test]
+async fn the_first_snapshot_does_not_wait_for_git() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let repo = root.join("alpha");
+    common::repository(&repo);
+    let slow_git = root.join("slow-git");
+    std::fs::write(&slow_git, "#!/bin/sh\nsleep 0.1\nexec git \"$@\"\n").unwrap();
+    std::fs::set_permissions(&slow_git, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![ListedSession {
+        alive: true,
+        name: Some("api".to_owned()),
+        ..ListedSession::new(SessionKey::claude("s-api"), &repo, AgentState::Idle)
+    }]);
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let socket = paths.socket.clone();
+    let git = volee_git::GitCli::with_program(&slow_git)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1");
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            git: Some(Arc::new(git)),
+            ..EvidenceSources::default()
+        },
+        hook_server: None,
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_secs(3_600),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    assert_eq!(first.agents.len(), 1, "{first:?}");
+    assert_eq!(first.agents[0].name.as_deref(), Some("api"));
+    assert_eq!(first.agents[0].repo, None, "git was not read yet");
+
+    let read = until(&mut updates, |s| s.agents.iter().any(|a| a.repo.is_some())).await;
+    assert_eq!(read.agents[0].repo.as_deref(), Some("alpha"));
+    assert_eq!(read.agents[0].branch.as_deref(), Some("main"));
+}
+
+/// A mission keeps its agents after their sessions ended, until the person
+/// closes it.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let work = root.join("shop");
+    common::repository(&work);
+
+    let listed = |id: &str, name: &str| ListedSession {
+        alive: true,
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), &work, AgentState::Idle)
+    };
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![
+        listed("s-lead", "boss"),
+        listed("s-mission", "refunds"),
+        listed("s-worker", "cart"),
+    ]);
+
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            git: Some(Arc::new(
+                volee_git::GitCli::new()
+                    .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                    .env("GIT_CONFIG_NOSYSTEM", "1"),
+            )),
+            ..EvidenceSources::default()
+        },
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    for (kind, id, name, mission, parent) in [
+        (Place::Lead, "s-lead", "boss", None, None),
+        (
+            Place::Mission,
+            "s-mission",
+            "refunds",
+            Some("refunds"),
+            Some("s-lead"),
+        ),
+        (Place::Worker, "s-worker", "cart", Some("refunds"), None),
+    ] {
+        client
+            .call::<RecordsPut>(LaunchRecord {
+                id: id.to_owned(),
+                kind,
+                name: name.to_owned(),
+                session_id: Some(id.to_owned()),
+                mission: mission.map(str::to_owned),
+                objective: (kind == Place::Mission).then(|| "Give money back\nsafely".to_owned()),
+                parent: parent.map(str::to_owned),
+                cwd: work.clone(),
+            })
+            .await
+            .unwrap();
+    }
+    let open = until(&mut updates, |s| {
+        s.agents.len() == 3 && s.agents.iter().all(|a| a.kept && a.branch.is_some())
+    })
+    .await;
+    assert_eq!(open.missions.len(), 1);
+    assert_eq!(open.missions[0].closed_on, None);
+
+    // Every session ends and leaves the listing.
+    harness.set(vec![]);
+    let ended = until(&mut updates, |s| {
+        s.agents.len() == 3 && s.agents.iter().all(|a| !a.alive)
+    })
+    .await;
+    let worker = ended.agents.iter().find(|a| a.session_id == "s-worker");
+    let worker = worker.unwrap();
+    assert_eq!(worker.state, Some(AgentState::Stopped));
+    assert_eq!(worker.place, Place::Worker);
+    assert_eq!(worker.parent.as_deref(), Some("s-mission"));
+    assert_eq!(worker.repo.as_deref(), Some("shop"));
+    assert_eq!(worker.branch.as_deref(), Some("main"));
+    assert!(worker.kept);
+
+    let close = CloseMissionParams {
+        name: "refunds".into(),
+        summary: "  ".into(),
+    };
+    client
+        .call::<RecordsCloseMission>(close.clone())
+        .await
+        .unwrap();
+    // Nothing is kept for the mission any more. The lead, which volee also
+    // launched, stays listed as ended, for what it may have left.
+    let closed = until(&mut updates, |s| {
+        s.agents.iter().all(|a| !a.kept) && s.missions.iter().any(|m| m.closed_on.is_some())
+    })
+    .await;
+    assert!(closed.agents.iter().all(|a| !a.alive));
+    assert_eq!(closed.missions.len(), 1);
+    assert_eq!(
+        closed.missions[0].summary.as_deref(),
+        Some("Give money back")
+    );
+    assert!(closed.missions[0].closed_on.is_some());
+    assert!(client.call::<RecordsCloseMission>(close).await.is_err());
+}
+
+/// A worker nobody put in a mission, whose session ended with commits nothing
+/// merged, stays listed, as ended, with its finished work to read.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn finished_work_stays_listed_after_its_agent_ended() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let work = root.join("shop");
+    common::repository(&work);
+    common::git(&work, &["checkout", "--quiet", "-b", "feat/pay"]);
+    std::fs::write(work.join("pay.txt"), "pay\n").unwrap();
+    common::git(&work, &["add", "pay.txt"]);
+    common::git(&work, &["commit", "--quiet", "-m", "Add pay"]);
+
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![ListedSession {
+        alive: true,
+        name: Some("pay".to_owned()),
+        ..ListedSession::new(SessionKey::claude("s-pay"), &work, AgentState::Idle)
+    }]);
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            git: Some(Arc::new(
+                volee_git::GitCli::new()
+                    .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                    .env("GIT_CONFIG_NOSYSTEM", "1"),
+            )),
+            ..EvidenceSources::default()
+        },
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    client
+        .call::<RecordsPut>(LaunchRecord {
+            id: "r-pay".to_owned(),
+            kind: Place::Worker,
+            name: "pay".to_owned(),
+            session_id: Some("s-pay".to_owned()),
+            mission: None,
+            objective: None,
+            parent: None,
+            cwd: work.clone(),
+        })
+        .await
+        .unwrap();
+    let cwd = work.to_string_lossy();
+    post(
+        addr,
+        "Stop",
+        "",
+        &json!({"hook_event_name": "Stop", "session_id": "s-pay", "cwd": cwd}),
+    )
+    .await;
+    let finished = until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-pay" && a.finished)
+    })
+    .await;
+    assert!(finished.agents[0].alive);
+
+    // Its session ends: the listing no longer has it.
+    harness.set(vec![]);
+    let ended = until(&mut updates, |s| {
+        s.agents.iter().any(|a| a.session_id == "s-pay" && !a.alive)
+    })
+    .await;
+    let pay = ended
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-pay")
+        .unwrap();
+    assert!(pay.finished, "its unmerged work is still to read");
+    assert_eq!(pay.place, Place::Worker);
+    assert_eq!(pay.name.as_deref(), Some("pay"));
+    assert_eq!(pay.branch.as_deref(), Some("feat/pay"));
+    assert_eq!(pay.changes.map(|c| c.ahead), Some(1));
+}

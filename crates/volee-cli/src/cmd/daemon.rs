@@ -1,21 +1,19 @@
 //! `volee daemon run | start | stop | status`.
 
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use volee_core::harness::HarnessKind;
 use volee_core::time::Elapsed;
-use volee_daemon::{
-    Clock, Config, DEFAULT_DISCOVERY_INTERVAL, DEFAULT_IDLE_DISCOVERY_INTERVAL,
-    DEFAULT_MAX_DISCOVERY_INTERVAL, Daemon, EvidenceSources, SqliteLog, SystemClock,
-};
+use volee_daemon::{Clock, Config, Daemon, EvidenceSources, SystemClock};
 use volee_git::{GhCli, GitCli};
 use volee_harness::{ClaudeCode, Harness};
-use volee_mux::{Multiplexer, Tmux, Tuios};
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, ForgeStatus, HarnessStatus, Shutdown, Status, StatusParams};
 use volee_proto::paths::Paths;
+use volee_proto::ui::{UiAgent, UiSubscribe};
 
 use crate::connect::{paths, spawn_daemon, wait_for_daemon};
 
@@ -25,9 +23,6 @@ pub(crate) async fn run() -> Result<()> {
     let paths = paths()?;
     std::fs::create_dir_all(&paths.state_dir)
         .with_context(|| format!("cannot create {}", paths.state_dir.display()))?;
-    let log = SqliteLog::open(&paths.database())
-        .with_context(|| format!("cannot open {}", paths.database().display()))?;
-    let volee_bin = std::env::current_exe().ok();
     let (harness, status) = detect_claude_code().await;
     if harness.is_some() {
         tracing::info!(version = ?status.version, "using Claude Code");
@@ -40,47 +35,79 @@ pub(crate) async fn run() -> Result<()> {
         // not looked up and `volee daemon status` says why.
         forge: Some(Arc::new(GhCli::new())),
         settings: settings(&paths),
+        ui: ui_files(),
+        notifier: settings(&paths)
+            .notifications
+            .enabled
+            .then(volee_daemon::Notifier::system),
         ..EvidenceSources::default()
     };
+    let hook_server = hook_server(&paths)?;
+    let poll_interval = std::time::Duration::from_secs(settings(&paths).agents.poll_interval);
+    let database = paths.database();
     let config = Config {
-        spool: Some(paths.spool_dir()),
         paths,
-        log: Box::new(log),
         clock: Arc::new(SystemClock),
         harnesses: vec![status],
         harness,
-        discovery_interval: DEFAULT_DISCOVERY_INTERVAL,
-        max_discovery_interval: DEFAULT_MAX_DISCOVERY_INTERVAL,
-        idle_discovery_interval: DEFAULT_IDLE_DISCOVERY_INTERVAL,
         evidence,
-        volee_bin,
-        multiplexers: multiplexers(),
-        hosts: true,
-        processes: Some(Arc::new(volee_harness::SystemRunner)),
+        hook_server: Some(hook_server),
+        agents_view: Some(volee_daemon::AgentsViewConfig {
+            poll_interval,
+            database,
+        }),
     };
     Daemon::run(config)
         .await
         .context("the daemon stopped with an error")
 }
 
-/// The terminal multiplexers whose panes agents are looked for in
-/// (ADR 0015): tmux and tuios, when they are installed. None is required.
-///
-/// tmux comes first: a session in tmux inside a tuios pane runs in tmux's
-/// pane, even when tuios's hooks, through the variables it inherited, place
-/// it in the tuios pane; the first multiplexer that finds a session keeps it.
-fn multiplexers() -> Vec<Arc<dyn Multiplexer>> {
-    let path = std::env::var("PATH").ok();
-    let mut found: Vec<Arc<dyn Multiplexer>> = Vec::new();
-    if crate::tools::on_path("tmux", path.as_deref()) {
-        tracing::info!("looking for agents in tmux panes");
-        found.push(Arc::new(Tmux::new()));
+/// Claude Code's transcripts and the external agent registry, both read only.
+fn ui_files() -> volee_daemon::UiFiles {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let projects = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| home.map(|home| home.join(".claude")))
+        .map(|dir| dir.join("projects"));
+    volee_daemon::UiFiles {
+        projects,
+        external_registry: external_registry(std::env::var_os("VOLEE_AGENT_REGISTRY")),
+        // Set by the daemon, which knows the port it listens on.
+        hook_port: None,
     }
-    if crate::tools::on_path("tuios", path.as_deref()) {
-        tracing::info!("looking for agents in tuios panes");
-        found.push(Arc::new(Tuios::new()));
-    }
-    found
+}
+
+/// The external agent registry: a JSON file another tool writes, that links
+/// the leads and missions it launched. There is none unless
+/// `VOLEE_AGENT_REGISTRY` names one.
+fn external_registry(named: Option<OsString>) -> Option<PathBuf> {
+    named.filter(|path| !path.is_empty()).map(PathBuf::from)
+}
+
+/// Where the daemon receives Claude Code's `http` hooks: the configured port
+/// on the loopback interface, with the per-install token.
+fn hook_server(paths: &Paths) -> Result<volee_daemon::HookServerConfig> {
+    let token = crate::hook_token::read_or_create(&paths.hook_token_file())
+        .with_context(|| format!("cannot read {}", paths.hook_token_file().display()))?;
+    let hooks = settings(paths).hooks;
+    let port = volee_config::hook_port::resolve(
+        &hooks,
+        &paths.state_dir,
+        volee_config::hook_port::Asker::Daemon,
+    )?;
+    tracing::info!(port = port.port, "hook port: {}", port.why());
+    // For `volee hook`, which finds the daemon of its home from this.
+    let listening = paths.state_dir.join(super::hook::LISTENING_FILE);
+    std::fs::write(&listening, format!("{}\n", port.port))
+        .with_context(|| format!("cannot write {}", listening.display()))?;
+    Ok(volee_daemon::HookServerConfig {
+        addr: std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port.port)),
+        token,
+        database: paths.database(),
+        hold: volee_daemon::HoldSettings {
+            permission_timeout: std::time::Duration::from_secs(hooks.permission_timeout),
+        },
+    })
 }
 
 /// Finds Claude Code and checks that its version has what volee needs.
@@ -134,6 +161,21 @@ pub(crate) async fn stop() -> Result<()> {
         println!("The volee daemon is not running.");
         return Ok(());
     };
+    // The daemon of volee 0.18 speaks protocol 1 and takes the same request
+    // to stop: ask what listens first. Protocol 0 asks without comparing.
+    let status = client
+        .call::<Status>(StatusParams { protocol: 0 })
+        .await
+        .context("the daemon did not say what it is, so it was not stopped")?;
+    if status.protocol < 2 {
+        bail!(
+            "a volee {} daemon listens on {} (pid {}): it was not stopped. Unset VOLEE_SOCKET so \
+             that volee uses its own socket, or stop that daemon with the volee that started it",
+            status.version,
+            paths.socket.display(),
+            status.pid
+        );
+    }
     client.call::<Shutdown>(Empty {}).await?;
     println!("Stopped the volee daemon.");
     Ok(())
@@ -143,7 +185,10 @@ pub(crate) async fn stop() -> Result<()> {
 pub(crate) async fn status() -> Result<()> {
     let paths = paths()?;
     let Ok(client) = Client::connect(&paths.socket).await else {
-        println!("The volee daemon is not running. Start it with `volee daemon start`.");
+        println!(
+            "The volee daemon is not running. Start it with `{} daemon start`.",
+            super::name()
+        );
         return Ok(());
     };
     let status = client
@@ -153,15 +198,15 @@ pub(crate) async fn status() -> Result<()> {
         .await?;
     let uptime = Elapsed::between(status.started_at, SystemClock.now());
     println!(
-        "volee daemon {} (pid {}), up {uptime}",
-        status.version, status.pid
+        "{} daemon {} (pid {}), up {uptime}",
+        super::name(),
+        status.version,
+        status.pid
     );
-    println!("  agents   {}", status.agents);
+    println!("  agents   {}", agents_line(listed_agents(client).await));
     println!(
         "  events   {}",
-        status
-            .last_seq
-            .map_or_else(|| "none".to_owned(), |seq| seq.to_string())
+        events_line(stored_events(&paths.database()))
     );
     println!("  socket   {}", paths.socket.display());
     println!("  database {}", paths.database().display());
@@ -177,16 +222,46 @@ pub(crate) async fn status() -> Result<()> {
         }
     }
     println!("  forge    {}", forge_line(status.forge.as_ref()));
-    for multiplexer in &status.multiplexers {
-        let version = multiplexer.version.as_deref().unwrap_or("unknown version");
-        if multiplexer.available {
-            println!("  panes    {} {version}, available", multiplexer.name);
-        } else {
-            let reason = multiplexer.detail.as_deref().unwrap_or("unknown reason");
-            println!("  panes    {} unavailable: {reason}", multiplexer.name);
-        }
-    }
     Ok(())
+}
+
+/// The agents `volee ls` lists: what the daemon sees now.
+async fn listed_agents(client: Client) -> Result<Vec<UiAgent>> {
+    let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
+    Ok(volee_tui::list::listed(&snapshot))
+}
+
+/// The hook events in the database, read as `volee events` reads them.
+fn stored_events(database: &Path) -> Result<u64> {
+    if !database.exists() {
+        return Ok(0);
+    }
+    Ok(volee_store::Store::open(database)?.hook_event_count()?)
+}
+
+fn agents_line(agents: Result<Vec<UiAgent>>) -> String {
+    match agents {
+        Ok(agents) if agents.is_empty() => "none".to_owned(),
+        Ok(agents) => {
+            let ended = agents.iter().filter(|agent| !agent.alive).count();
+            let running = agents.len() - ended;
+            if ended == 0 {
+                format!("{running} running")
+            } else {
+                format!("{running} running, {ended} ended")
+            }
+        }
+        Err(error) => format!("not listed: {error}"),
+    }
+}
+
+fn events_line(events: Result<u64>) -> String {
+    match events {
+        Ok(0) => "no hook event stored".to_owned(),
+        Ok(1) => "1 hook event stored".to_owned(),
+        Ok(count) => format!("{count} hook events stored"),
+        Err(error) => format!("not counted: {error:#}"),
+    }
 }
 
 /// What the `forge` line of `volee daemon status` says.
@@ -215,9 +290,12 @@ fn settings(paths: &Paths) -> volee_config::Config {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
+    if let Some(legacy) = volee_config::legacy_file(&paths.config_dir) {
+        tracing::warn!("{}", volee_config::legacy_warning(&legacy, &super::name()));
+    }
     volee_config::Config::load(&paths.config_file(), &home).unwrap_or_else(|error| {
         tracing::warn!(%error, "ignoring the configuration file");
-        volee_config::Config::default()
+        volee_config::Config::default().with_added(&paths.config_file(), &home)
     })
 }
 
@@ -245,11 +323,42 @@ mod tests {
     }
 
     #[test]
+    fn the_external_registry_is_read_only_when_a_file_is_named() {
+        assert_eq!(external_registry(None), None);
+        assert_eq!(external_registry(Some(OsString::new())), None);
+        assert_eq!(
+            external_registry(Some("/x/agents.json".into())),
+            Some(PathBuf::from("/x/agents.json"))
+        );
+    }
+
+    #[test]
     fn a_forge_not_checked_yet_says_so() {
         assert_eq!(
             forge_line(None),
             "gh not checked yet, ask again in a few seconds"
         );
+    }
+
+    #[test]
+    fn status_counts_the_listed_agents_and_the_stored_events() {
+        let agent = |alive| UiAgent {
+            alive,
+            ..UiAgent::default()
+        };
+        assert_eq!(agents_line(Ok(Vec::new())), "none");
+        assert_eq!(agents_line(Ok(vec![agent(true)])), "1 running");
+        assert_eq!(
+            agents_line(Ok(vec![agent(true), agent(false), agent(true)])),
+            "2 running, 1 ended"
+        );
+        assert_eq!(
+            agents_line(Err(anyhow::anyhow!("no Claude Code"))),
+            "not listed: no Claude Code"
+        );
+        assert_eq!(events_line(Ok(0)), "no hook event stored");
+        assert_eq!(events_line(Ok(1)), "1 hook event stored");
+        assert_eq!(events_line(Ok(71)), "71 hook events stored");
     }
 
     #[test]

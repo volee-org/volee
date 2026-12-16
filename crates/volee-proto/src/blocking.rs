@@ -1,9 +1,5 @@
-//! A minimal synchronous client.
-//!
-//! Hook commands run dozens of times per agent turn. They must start, send
-//! one request and exit in milliseconds, without an async runtime. When the
-//! daemon is unreachable they fall back to the spool, so connection errors
-//! are reported distinctly.
+//! A minimal synchronous client: one request on its own connection, without
+//! an async runtime, for the terminal interface's calls.
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -16,7 +12,7 @@ use crate::rpc::{Id, Incoming, Outcome, Request, RpcError, Version2};
 /// Why a blocking call failed.
 #[derive(Debug, thiserror::Error)]
 pub enum BlockingError {
-    /// No daemon listens on the socket; callers may spool instead.
+    /// No daemon listens on the socket.
     #[error("the volee daemon is not reachable: {0}")]
     Unreachable(#[source] io::Error),
     /// The daemon did not answer in time.

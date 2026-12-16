@@ -1,0 +1,450 @@
+//! The invented machine: repositories `api`, `web` and `docs`, a lead, a
+//! mission and its two workers, a worker on its own, two sessions nobody
+//! launched, a permission, a question and a finished work.
+
+use volee_core::state::AgentState;
+use volee_proto::act::{
+    ChangedFile, EditorInfo, Finding, JournalLine, ReviewView, Risk, RunIn, Settings, WorkView,
+    WorktreeRow,
+};
+use volee_proto::ui::{
+    Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, Subagent, Suggestion,
+    UiAgent,
+};
+
+use std::collections::BTreeMap;
+
+use crate::launch::{Repo, Setup};
+
+/// The commit of the finished work.
+pub(super) const TIP: &str = "8c1f2ab";
+const REPOSITORIES: [&str; 3] = ["api", "web", "docs"];
+const OBJECTIVE: &str = "Let a customer be refunded from the order page";
+
+pub(super) fn path(repo: &str) -> String {
+    format!("/code/{repo}")
+}
+
+pub(super) fn launching() -> Setup {
+    Setup {
+        claude: "claude".to_owned(),
+        repos: REPOSITORIES
+            .iter()
+            .map(|name| Repo {
+                name: (*name).to_owned(),
+                path: path(name).into(),
+            })
+            .collect(),
+        ..Setup::default()
+    }
+}
+
+pub(super) fn settings() -> Settings {
+    Settings {
+        editors: vec![EditorInfo {
+            name: "nvim".to_owned(),
+            run_in: RunIn::Pane,
+        }],
+        diff: "delta".to_owned(),
+        back: String::new(),
+        animations: true,
+    }
+}
+
+/// What a session was asked, for its invented screen.
+pub(super) fn task_of(session: &str) -> &'static str {
+    match session {
+        "lead" => "Ship the refunds, and fix the broken links in the docs.",
+        "refunds" => OBJECTIVE,
+        "refunds-api" => "Add the refunds table and its endpoint.",
+        "refunds-web" => "Add the refund button to the order page.",
+        "docs-fix" => "Fix the broken links of the getting started page.",
+        "search-spike" => "Try a search index on the orders.",
+        _ => "What did we decide about the release notes?",
+    }
+}
+
+struct Sketch {
+    id: &'static str,
+    place: Place,
+    parent: Option<&'static str>,
+    mission: bool,
+    repo: &'static str,
+    branch: &'static str,
+    state: AgentState,
+    minutes: i64,
+    context: u8,
+    model: &'static str,
+}
+
+fn agent(sketch: Sketch, now: i64) -> UiAgent {
+    UiAgent {
+        session_id: sketch.id.to_owned(),
+        name: Some(sketch.id.to_owned()),
+        place: sketch.place,
+        parent: sketch.parent.map(str::to_owned),
+        mission: sketch.mission.then(|| "refunds".to_owned()),
+        state: Some(sketch.state),
+        since: Some(now - sketch.minutes * 60_000),
+        alive: true,
+        cwd: path(sketch.repo).into(),
+        repo: Some(sketch.repo.to_owned()),
+        branch: Some(sketch.branch.to_owned()),
+        base: Some("main".to_owned()),
+        base_source: Some("remote-default".to_owned()),
+        model: Some(sketch.model.to_owned()),
+        context_percent: Some(sketch.context),
+        ..UiAgent::default()
+    }
+}
+
+fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
+    Changes {
+        ahead,
+        files,
+        insertions,
+        deletions,
+        ..Changes::default()
+    }
+}
+
+// One machine, described agent by agent.
+#[allow(clippy::too_many_lines)]
+pub(super) fn snapshot(now: i64) -> Snapshot {
+    use AgentState::{Idle, Working};
+    let lead = agent(
+        Sketch {
+            id: "lead",
+            place: Place::Lead,
+            parent: None,
+            mission: false,
+            repo: "api",
+            branch: "main",
+            state: Working,
+            minutes: 24,
+            context: 31,
+            model: "Opus 5.5",
+        },
+        now,
+    );
+    let mut lead = lead;
+    lead.doing = Some("Waits for the report of the refunds mission".to_owned());
+    let mut mission = agent(
+        Sketch {
+            id: "refunds",
+            place: Place::Mission,
+            parent: Some("lead"),
+            mission: true,
+            repo: "api",
+            branch: "main",
+            state: Working,
+            minutes: 17,
+            context: 22,
+            model: "Sonnet 5.5",
+        },
+        now,
+    );
+    mission.objective = Some(OBJECTIVE.to_owned());
+    mission.kept = true;
+    mission.doing = Some("Reading what the workers reported".to_owned());
+    let mut api = agent(
+        Sketch {
+            id: "refunds-api",
+            place: Place::Worker,
+            parent: Some("refunds"),
+            mission: true,
+            repo: "api",
+            branch: "refunds-api",
+            state: Working,
+            minutes: 2,
+            context: 48,
+            model: "Sonnet 5.5",
+        },
+        now,
+    );
+    api.doing = Some("Bash: make migrate".to_owned());
+    api.changes = Some(changes(6, 184, 12, 2));
+    api.subagents = vec![Subagent {
+        id: "s1".to_owned(),
+        kind: "Explore".to_owned(),
+        task: Some("how orders are paid".to_owned()),
+        started_at: now - 3 * 60_000,
+        ended_at: None,
+    }];
+    let mut web = agent(
+        Sketch {
+            id: "refunds-web",
+            place: Place::Worker,
+            parent: Some("refunds"),
+            mission: true,
+            repo: "web",
+            branch: "refunds-web",
+            state: Working,
+            minutes: 6,
+            context: 27,
+            model: "Sonnet 5.5",
+        },
+        now,
+    );
+    web.doing = Some("Edit: src/orders/RefundButton.tsx".to_owned());
+    web.changes = Some(changes(3, 71, 5, 1));
+    let mut docs = agent(
+        Sketch {
+            id: "docs-fix",
+            place: Place::Worker,
+            parent: Some("lead"),
+            mission: false,
+            repo: "docs",
+            branch: "docs-fix",
+            state: Idle,
+            minutes: 9,
+            context: 9,
+            model: "Haiku 4.5",
+        },
+        now,
+    );
+    docs.finished = true;
+    docs.changes = Some(changes(2, 15, 12, 1));
+    let search = agent(
+        Sketch {
+            id: "search-spike",
+            place: Place::Own,
+            parent: None,
+            mission: false,
+            repo: "api",
+            branch: "search",
+            state: Working,
+            minutes: 4,
+            context: 18,
+            model: "Opus 5.5",
+        },
+        now,
+    );
+    let notes = agent(
+        Sketch {
+            id: "notes",
+            place: Place::Own,
+            parent: None,
+            mission: false,
+            repo: "docs",
+            branch: "main",
+            state: Idle,
+            minutes: 52,
+            context: 12,
+            model: "Haiku 4.5",
+        },
+        now,
+    );
+    Snapshot {
+        revision: 1,
+        updated_at: Some(now),
+        error: None,
+        agents: vec![lead, mission, api, web, docs, search, notes],
+        decisions: vec![permission(now), question(now)],
+        missions: vec![MissionCard {
+            name: "refunds".to_owned(),
+            objective: Some(OBJECTIVE.to_owned()),
+            ..MissionCard::default()
+        }],
+    }
+}
+
+fn permission(now: i64) -> DecisionCard {
+    DecisionCard {
+        id: "permission".to_owned(),
+        kind: DecisionKind::Permission,
+        session_id: "refunds-api".to_owned(),
+        tool_name: "Bash".to_owned(),
+        summary: "Bash: make migrate".to_owned(),
+        tool_input: serde_json::json!({
+            "command": "make migrate",
+            "description": "Apply the refunds table to the local database"
+        }),
+        suggestions: vec![Suggestion {
+            index: 0,
+            label: "make *".to_owned(),
+        }],
+        questions: serde_json::Value::Null,
+        created_at: now - 2 * 60_000,
+        expires_at: 0,
+        asked_by: None,
+    }
+}
+
+fn question(now: i64) -> DecisionCard {
+    DecisionCard {
+        id: "question".to_owned(),
+        kind: DecisionKind::Question,
+        session_id: "search-spike".to_owned(),
+        tool_name: "AskUserQuestion".to_owned(),
+        summary: "Which search index should I try first?".to_owned(),
+        tool_input: serde_json::Value::Null,
+        suggestions: Vec::new(),
+        questions: serde_json::json!([{
+            "question": "Which search index should I try first?",
+            "header": "Index",
+            "multiSelect": false,
+            "options": [
+                {"label": "The database's own", "description": "Nothing new to run"},
+                {"label": "A search server", "description": "Faster, one more service"}
+            ]
+        }]),
+        created_at: now - 4 * 60_000,
+        expires_at: 0,
+        asked_by: None,
+    }
+}
+
+fn file(path: &str, insertions: u32, deletions: u32) -> ChangedFile {
+    ChangedFile {
+        path: path.to_owned(),
+        status: "M".to_owned(),
+        insertions,
+        deletions,
+    }
+}
+
+fn words(lines: &[&str]) -> Vec<String> {
+    lines.iter().map(|&line| line.to_owned()).collect()
+}
+
+pub(super) fn works() -> BTreeMap<String, WorkView> {
+    let docs = WorkView {
+        read_at: 0,
+        session_id: "docs-fix".to_owned(),
+        branch: Some("docs-fix".to_owned()),
+        base: Some("main".to_owned()),
+        base_source: Some("remote-default".to_owned()),
+        tip: Some(TIP.to_owned()),
+        summary: "Fixed the broken links of the getting started page and of the install page."
+            .to_owned(),
+        plan: words(&[
+            "✓ find the dead links",
+            "✓ point them at the pages that replaced them",
+            "✓ run the link checker",
+        ]),
+        open_points: words(&["The old blog has no replacement: its link is left as it was."]),
+        commits: words(&["8c1f2ab docs: fix the dead links"]),
+        files: vec![
+            file("guide/getting-started.md", 12, 9),
+            file("guide/install.md", 3, 3),
+        ],
+        tests: "The link checker ran and passed.".to_owned(),
+        risk: Some(Risk {
+            level: "low".to_owned(),
+            reasons: words(&["only documentation files changed"]),
+            computed: "low".to_owned(),
+            overridden: false,
+        }),
+        review: ReviewView {
+            status: "none".to_owned(),
+            ..ReviewView::default()
+        },
+        pull_request: None,
+        diff_error: None,
+        mergeable: true,
+    };
+    BTreeMap::from([(docs.session_id.clone(), docs)])
+}
+
+pub(super) fn review() -> ReviewView {
+    ReviewView {
+        status: "done".to_owned(),
+        model: Some("haiku".to_owned()),
+        findings: vec![Finding {
+            file: "guide/install.md".to_owned(),
+            line: Some(14),
+            severity: Some("low".to_owned()),
+            summary: "The new link points at the page, not at the section it used to name."
+                .to_owned(),
+        }],
+        message: None,
+    }
+}
+
+pub(super) fn journal(now: i64) -> Vec<JournalLine> {
+    let line =
+        |id, minutes: i64, repo: &str, branch: &str, kind: &str, message: &str| JournalLine {
+            id,
+            at: now - minutes * 60_000,
+            repo: path(repo),
+            branch: branch.to_owned(),
+            kind: kind.to_owned(),
+            ok: true,
+            automatic: false,
+            message: message.to_owned(),
+        };
+    vec![
+        line(
+            3,
+            9,
+            "docs",
+            "docs-fix",
+            "finished",
+            "docs-fix left 1 commit.",
+        ),
+        line(
+            2,
+            26,
+            "web",
+            "refunds-web",
+            "allow",
+            "Allowed: Bash: npm test",
+        ),
+        line(
+            1,
+            63,
+            "api",
+            "export-csv",
+            "merge",
+            "Merged export-csv into main.",
+        ),
+    ]
+}
+
+fn worktree(
+    repo: &str,
+    branch: &str,
+    ahead: u32,
+    agent: Option<&str>,
+    delivered: Option<&str>,
+) -> WorktreeRow {
+    let root = path(repo);
+    let main = branch == "main";
+    WorktreeRow {
+        repo: root.clone().into(),
+        repo_name: repo.to_owned(),
+        path: if main {
+            root.into()
+        } else {
+            format!("{root}/.claude/worktrees/{branch}").into()
+        },
+        branch: Some(branch.to_owned()),
+        base: Some("main".to_owned()),
+        base_source: Some("remote-default".to_owned()),
+        main,
+        ahead,
+        dirty: false,
+        pull_request: None,
+        agents: agent.into_iter().map(str::to_owned).collect(),
+        delivered: delivered.map(str::to_owned),
+        kept_because: match (main, delivered, agent) {
+            (true, ..) => Some("it is the main checkout".to_owned()),
+            (_, Some(_), None) => None,
+            (_, _, Some(_)) => Some("an agent is in it".to_owned()),
+            _ => Some("its work is not in main".to_owned()),
+        },
+    }
+}
+
+pub(super) fn worktrees() -> Vec<WorktreeRow> {
+    vec![
+        worktree("api", "main", 0, Some("lead"), None),
+        worktree("api", "refunds-api", 2, Some("refunds-api"), None),
+        worktree("web", "main", 0, None, None),
+        worktree("web", "refunds-web", 1, Some("refunds-web"), None),
+        worktree("docs", "main", 0, Some("notes"), None),
+        worktree("docs", "docs-fix", 1, Some("docs-fix"), None),
+        worktree("docs", "old-links", 0, None, Some("merged into main")),
+    ]
+}

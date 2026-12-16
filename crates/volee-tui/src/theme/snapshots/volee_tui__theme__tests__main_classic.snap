@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/theme/tests.rs
+expression: colored(&buffer)
+---
+{cdd6f4/1e1e2e}  {cba6f7/1e1e2e}VOLEE   {b4befe/1e1e2e}[1 Tree]  {9399b2/1e1e2e}2 All   3 Messages   4 Journal   5 Worktrees                              tmux  
+{cdd6f4/1e1e2e} {f38ba8/1e1e2e}◉ 1 waits for you     {9399b2/1e1e2e}leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+{585b70/1e1e2e}────────────────────────────────────────────────────────────────────────────────────────────────────
+{585b70/1e1e2e}╭─ {cba6f7/1e1e2e}RAIL {585b70/1e1e2e}─────────────────╮ {b4befe/1e1e2e}┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+{585b70/1e1e2e}│ {cba6f7/1e1e2e}▾ LEADS {585b70/1e1e2e}────────────── │ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}│   {cba6f7/1e1e2e}◆ {cdd6f4/1e1e2e}lead-shop        {f38ba8/1e1e2e}◉ {585b70/1e1e2e}│ {b4befe/1e1e2e}┃   {cba6f7/1e1e2e}◆ {cdd6f4/1e1e2e}lead-shop                        {9399b2/1e1e2e}lead        {f38ba8/1e1e2e}◉ 1 waits       {9399b2/1e1e2e}38%  {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃   {585b70/1e1e2e}├─ {cba6f7/1e1e2e}◆ {cdd6f4/1e1e2e}auth-refactor                 {9399b2/1e1e2e}mission     {89b4fa/1e1e2e}● working       {9399b2/1e1e2e}38%  {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│ {cba6f7/1e1e2e}▾ MISSIONS {585b70/1e1e2e}─────────── │ {b4befe/1e1e2e}┃   {585b70/1e1e2e}╰─ {cba6f7/1e1e2e}◆ {cdd6f4/1e1e2e}checkout                      {9399b2/1e1e2e}mission     {f38ba8/1e1e2e}◉ 1 waits       {9399b2/1e1e2e}38%  {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│   {cba6f7/1e1e2e}◆ {cdd6f4/1e1e2e}auth-refactor    {89b4fa/1e1e2e}● {585b70/1e1e2e}│ {b4befe/1e1e2e}┃ ▸    {585b70/1e1e2e}├─ {f38ba8/1e1e2e}● {b4befe/1e1e2e}api-orders                 {9399b2/1e1e2e}worker      {f38ba8/1e1e2e}◉ permission    {9399b2/1e1e2e}38%  {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│   {cba6f7/1e1e2e}◆ {cdd6f4/1e1e2e}checkout         {f38ba8/1e1e2e}◉ {585b70/1e1e2e}│ {b4befe/1e1e2e}┃      {585b70/1e1e2e}│  ├─ {89b4fa/1e1e2e}◇ {9399b2/1e1e2e}Explore: cart totals                           {89b4fa/1e1e2e}● 2 min   {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃      {585b70/1e1e2e}│  ╰─ {a6e3a1/1e1e2e}◇ {9399b2/1e1e2e}run tests: pytest orders                       {a6e3a1/1e1e2e}✓ 3 min   {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│ {cba6f7/1e1e2e}▾ ON THEIR OWN {585b70/1e1e2e}─────── │ {b4befe/1e1e2e}┃      {585b70/1e1e2e}├─ {a6e3a1/1e1e2e}● {cdd6f4/1e1e2e}docs-api                   {9399b2/1e1e2e}worker      {a6e3a1/1e1e2e}✓ finished      {9399b2/1e1e2e}38%  {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│   {9399b2/1e1e2e}○ {cdd6f4/1e1e2e}try-ratatui      {9399b2/1e1e2e}○ {585b70/1e1e2e}│ {b4befe/1e1e2e}┃      {585b70/1e1e2e}╰─ {89b4fa/1e1e2e}● {cdd6f4/1e1e2e}web-checkout               {9399b2/1e1e2e}worker      {89b4fa/1e1e2e}● working       {9399b2/1e1e2e}22%  {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}│ {cba6f7/1e1e2e}▾ BACKGROUND {585b70/1e1e2e}───────── │ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}│   {89b4fa/1e1e2e}● {cdd6f4/1e1e2e}nightly-deps     {89b4fa/1e1e2e}● {585b70/1e1e2e}│ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}╰─ {9399b2/1e1e2e}? keys {585b70/1e1e2e}───────────────╯ {b4befe/1e1e2e}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ {9399b2/1e1e2e}2 hidden · . show {b4befe/1e1e2e}━━┛
+{f38ba8/1e1e2e}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+{f38ba8/1e1e2e}│ {cdd6f4/1e1e2e}Bash  pytest tests/orders -q                                                                     {f38ba8/1e1e2e}│
+{f38ba8/1e1e2e}│       {9399b2/1e1e2e}Run the order tests                                                                        {f38ba8/1e1e2e}│
+{f38ba8/1e1e2e}│ {b4befe/1e1e2e}y allow once  a always  n deny  r reason  t terminal  o whole                                    {f38ba8/1e1e2e}│
+{f38ba8/1e1e2e}│                                                                                                  │
+{f38ba8/1e1e2e}│                                                                                                  │
+{f38ba8/1e1e2e}│ {9399b2/1e1e2e}shop-api · feat/orders · worker of checkout                                                      {f38ba8/1e1e2e}│
+{f38ba8/1e1e2e}│ {b4befe/1e1e2e}↵ View    o Open its card    / Filter                                                            {f38ba8/1e1e2e}│
+{f38ba8/1e1e2e}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+{cdd6f4/1e1e2e} {cdd6f4/b4befe} {1e1e2e/b4befe}TREE {1e1e2e/1e1e2e}  {cdd6f4/1e1e2e}api-orders              {9399b2/1e1e2e}. 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

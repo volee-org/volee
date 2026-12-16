@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/theme/tests.rs
+expression: "text(&cells(&mut app, 80, 24))"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees          tmux
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  · …
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead-shop ━━━━━━┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                         ┃                                                    ┃
+┃   ◆ lead-shop           ┃ ▸ Follow the terminal ✓                            ┃
+┃   ├─ ◆ auth-refactor    ┃   Classic                                          ┃
+┃   ╰─ ◆ checkout         ┃   Catppuccin Latte                                 ┃
+┃ ▸    ├─ ● api-orders    ┃   Catppuccin Frappé                                ┃
+┃      │  ├─ ◇ Explore: ca┃   Catppuccin Macchiato                             ┃
+┃      │  ╰─ ◇ run tests: ┃   Catppuccin Mocha                                 ┃
+┃      ├─ ● docs-api      ┃   Tokyo Night                                      ┃
+┃      ╰─ ● web-checkout  ┃   Tokyo Night Light                                ┃
+┃                         ┃   Gruvbox Dark                                     ┃
+┃                         ┃   Gruvbox Light                                    ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━┃   Nord                                             ┃
+╭─ ▸ worker · api-orders ·┃   Dracula                                          ┃
+│ Bash  pytest tests/order┃                                                    ┃
+│       Run the order test┃ b  background: the terminal's                      ┃
+│ y allow once  a always  ┃ ↑↓ look   ↵ keep   esc back                        ┃
+│ shop-api · feat/orders ·┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│ ↵ View    o Open its card    / Filter                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  THEME   api-orders                                         ↵ keep   esc back

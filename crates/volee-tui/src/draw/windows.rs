@@ -1,0 +1,287 @@
+//! The windows over the screen: help, the card of an agent, the rail on a
+//! narrow screen, where an agent is, and the first run.
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+
+use super::{Frame, boxed, changes, panel, percent, place_of, put, rail, role, since};
+use crate::app::{App, Overlay};
+use crate::theme::{self, bold, fg};
+
+/// A centred window, cleared, `width` by `height` at most.
+pub(crate) fn window(
+    buffer: &mut Buffer,
+    area: Rect,
+    width: u16,
+    height: u16,
+    title: &str,
+) -> Rect {
+    let width = width.min(area.width.saturating_sub(2));
+    let height = height.min(area.height.saturating_sub(2));
+    let at = Rect::new(
+        area.x + (area.width - width) / 2,
+        area.y + (area.height - height) / 2,
+        width,
+        height,
+    );
+    for y in at.y..at.bottom() {
+        for x in at.x..at.right() {
+            buffer[(x, y)].reset();
+        }
+    }
+    boxed(buffer, at, title, Frame::Focused)
+}
+
+/// `text` cut into lines of `width` columns, at spaces where possible.
+pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split(' ') {
+            let mut word = word.to_owned();
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+                lines.push(std::mem::take(&mut line));
+            }
+            while word.chars().count() > width && width > 0 {
+                let head: String = word.chars().take(width).collect();
+                word = word.chars().skip(width).collect();
+                lines.push(head);
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(&word);
+        }
+        lines.push(line);
+    }
+    lines
+}
+
+fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, ratatui::style::Style)]) {
+    for (index, (line, style)) in lines.iter().enumerate() {
+        let y = inside.y + u16::try_from(index).unwrap_or(u16::MAX - inside.y);
+        if y >= inside.bottom() {
+            return;
+        }
+        put(
+            buffer,
+            inside.x + 2,
+            y,
+            inside.width.saturating_sub(4),
+            line,
+            *style,
+        );
+    }
+}
+
+pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    match app.overlay.clone() {
+        Some(Overlay::Help) => help(buffer, area, &app.back_key().to_string(), app.help_scroll),
+        Some(Overlay::Card) => card(app, buffer, area),
+        Some(Overlay::Rail) => {
+            let width = 34.min(area.width);
+            let at = Rect::new(area.x, area.y + 3, width, area.height.saturating_sub(4));
+            for y in at.y..at.bottom() {
+                for x in at.x..at.right() {
+                    buffer[(x, y)].reset();
+                }
+            }
+            rail(app, buffer, at);
+        }
+        Some(Overlay::New(form)) => {
+            let place = app.launches_in();
+            crate::launch::draw(&form, &app.launching, place, buffer, area);
+        }
+        Some(Overlay::Told(report)) => {
+            let width: u16 = 90;
+            let text = usize::from(width.min(area.width.saturating_sub(2)).saturating_sub(6));
+            let mut lines = vec![(String::new(), fg(theme::TEXT))];
+            for line in &report.lines {
+                lines.extend(wrap(line, text).into_iter().map(|l| (l, fg(theme::TEXT))));
+            }
+            lines.push((String::new(), fg(theme::TEXT)));
+            lines.push(("esc close".to_owned(), fg(theme::DIM)));
+            let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
+            let inside = window(buffer, area, width, height, &report.title);
+            write(buffer, inside, &lines);
+        }
+        Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
+        None => {}
+    }
+}
+
+fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
+    let back = format!("  {back:<12} in the view: back to the tree");
+    let head = bold(theme::MAUVE);
+    let text = fg(theme::TEXT);
+    let lines: Vec<(String, ratatui::style::Style)> = [
+        ("", text),
+        ("EVERYWHERE", head),
+        (
+            "  ↑↓←→ hjkl   move (along the links)   g G  first, last",
+            text,
+        ),
+        (
+            "  ↵  p         view the agent here; p: view in Rex or tmux",
+            text,
+        ),
+        (back.as_str(), text),
+        (
+            "  o            open: everything volee knows of the agent",
+            text,
+        ),
+        (
+            "  1-5          Tree, All, Messages, Journal, Worktrees",
+            text,
+        ),
+        (
+            "  tab esc      next zone, rail    ← →  fold its section",
+            text,
+        ),
+        (
+            "  . / + T      show what ended, filter, new agent, theme",
+            text,
+        ),
+        ("  S            setup: what volee found, repositories", text),
+        (
+            "  x            close the mission of the agent selected",
+            text,
+        ),
+        ("  X            end the agent selected (asks first)", text),
+        ("  q  ctrl+c    quit (the daemon keeps running)", text),
+        ("A PERMISSION OR A QUESTION", head),
+        ("  o            read the whole of it, answer it", text),
+        ("  y a n        allow once, always, deny", text),
+        (
+            "  r t          deny with a reason, leave it to the terminal",
+            text,
+        ),
+        ("FINISHED WORK", head),
+        (
+            "  o d r        read it, open the diff, ask for a review",
+            text,
+        ),
+        ("  f m R        ask for a fix, merge, set the risk", text),
+        ("  e E          editor: the file, the worktree", text),
+        (
+            "No key decides in the first half second.         esc closes",
+            fg(theme::DIM),
+        ),
+    ]
+    .into_iter()
+    .map(|(line, style)| (line.to_owned(), style))
+    .collect();
+    // In a terminal too small for the whole list, it scrolls: the window
+    // keeps its last line to say so.
+    let room = usize::from(area.height.saturating_sub(4));
+    let lines = if lines.len() > room && room > 2 {
+        let shown = room - 1;
+        let from = scroll.min(lines.len() - shown);
+        let mut part: Vec<_> = lines.into_iter().skip(from).take(shown).collect();
+        part.push(("↑↓ jk   more keys   esc closes".to_owned(), fg(theme::DIM)));
+        part
+    } else {
+        lines
+    };
+    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
+    let inside = window(buffer, area, 70, height, "keys");
+    write(buffer, inside, &lines);
+}
+
+fn card(app: &App, buffer: &mut Buffer, area: Rect) {
+    let Some(agent) = app.selected_agent() else {
+        return;
+    };
+    let width = area.width.saturating_sub(10).min(110);
+    let text = usize::from(width.saturating_sub(6));
+    let status = app.status(agent);
+    let fields = [
+        ("role", role(agent).to_owned()),
+        (
+            "state",
+            format!(
+                "{} {} {}",
+                super::glyph(app, status),
+                status.words(),
+                since(app, agent)
+            ),
+        ),
+        ("mission", agent.mission.clone().unwrap_or_default()),
+        ("repo", place_of(agent)),
+        ("branch", agent.branch.clone().unwrap_or_default()),
+        (
+            "base",
+            crate::act::draw::shown_base(agent.base.as_deref(), agent.base_source.as_deref()),
+        ),
+        ("changes", changes(agent)),
+        (
+            "model",
+            agent.model.clone().unwrap_or_else(|| "?".to_owned()),
+        ),
+        ("ctx", percent(agent)),
+        ("directory", agent.cwd.display().to_string()),
+        (
+            "process",
+            agent.pid.map(|p| p.to_string()).unwrap_or_default(),
+        ),
+        ("session", agent.session_id.clone()),
+    ];
+    let mut lines = vec![(String::new(), fg(theme::TEXT))];
+    for (key, value) in fields {
+        if !value.is_empty() {
+            for (index, part) in wrap(&value, text.saturating_sub(11))
+                .into_iter()
+                .enumerate()
+            {
+                let key = if index == 0 { key } else { "" };
+                lines.push((format!("{key:<10} {part}"), fg(theme::TEXT)));
+            }
+        }
+    }
+    lines.push((String::new(), fg(theme::TEXT)));
+    for (line, color) in panel::about(app, agent) {
+        lines.extend(wrap(&line, text).into_iter().map(|l| (l, fg(color))));
+    }
+    if let Some(objective) = &agent.objective {
+        lines.push((String::new(), fg(theme::TEXT)));
+        lines.extend(
+            wrap(objective, text)
+                .into_iter()
+                .map(|l| (l, fg(theme::DIM))),
+        );
+    }
+    if !agent.subagents.is_empty() {
+        lines.push((String::new(), fg(theme::TEXT)));
+        lines.push(("SUBAGENTS".to_owned(), bold(theme::MAUVE)));
+        for subagent in agent.subagents.iter().rev() {
+            let state = if subagent.ended_at.is_some() {
+                "✓"
+            } else {
+                "●"
+            };
+            let task = subagent.task.clone().unwrap_or_default();
+            lines.push((
+                format!("◇ {state} {} {task}", subagent.kind),
+                fg(theme::TEXT),
+            ));
+        }
+    }
+    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
+    let inside = window(buffer, area, width, height, &App::name(agent));
+    write(buffer, inside, &lines);
+}
+
+/// Before the first listing, or when it failed.
+pub(super) fn first_run(app: &App, buffer: &mut Buffer, body: Rect) {
+    let (title, line) = match &app.snapshot.error {
+        None => ("starting", "The daemon is reading Claude Code's sessions…"),
+        Some(error) => ("no agent yet", error.as_str()),
+    };
+    let mut lines = vec![(String::new(), fg(theme::TEXT))];
+    lines.extend(wrap(line, 74).into_iter().map(|l| (l, fg(theme::TEXT))));
+    lines.push((String::new(), fg(theme::TEXT)));
+    lines.push(("? keys    q quit".to_owned(), fg(theme::DIM)));
+    let height = u16::try_from(lines.len() + 3).unwrap_or(u16::MAX);
+    let inside = window(buffer, body, 80, height, title);
+    write(buffer, inside, &lines);
+}

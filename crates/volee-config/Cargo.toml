@@ -1,6 +1,6 @@
 [package]
 name = "volee-config"
-description = "The configuration file of volee: repositories, agent defaults, interface settings."
+description = "The config.lua of volee and the repositories it knows (repos.json): agent defaults, review, hooks, editors and interface settings."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,9 +13,10 @@ categories = ["config", "development-tools"]
 
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
-toml.workspace = true
-toml_edit.workspace = true
+volee-core.workspace = true
+volee-rules.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -1,6 +1,6 @@
 [package]
 name = "volee-cli"
-description = "See, launch and coordinate every coding agent on your machine, from your terminal."
+description = "volee, a control tower for coding agents: see every agent, decide what waits for you and act, from your terminal."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -22,24 +22,25 @@ clap.workspace = true
 clap_complete.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 serde_json.workspace = true
-terminal-colorsaurus.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "time"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 ulid.workspace = true
 volee-config.workspace = true
+volee-rules.workspace = true
+volee-setup.workspace = true
 volee-core.workspace = true
 volee-daemon.workspace = true
 volee-git.workspace = true
 volee-harness.workspace = true
-volee-host.workspace = true
 volee-mcp.workspace = true
-volee-mux.workspace = true
 volee-proto.workspace = true
-volee-store.workspace = true
+volee-mux.workspace = true
 volee-tui.workspace = true
+volee-store.workspace = true
 
 [dev-dependencies]
+rusqlite.workspace = true
 tempfile.workspace = true
 ulid.workspace = true
 

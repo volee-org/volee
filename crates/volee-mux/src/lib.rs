@@ -1,192 +1,272 @@
-//! Location adapters ([ADR 0008], [ADR 0015]): for agents that run in a
-//! terminal multiplexer pane, find the pane, show what it shows, and bring it
-//! forward.
+//! Multiplexer adapters: find the pane an agent runs in, and show it.
 //!
-//! A [`Multiplexer`] is optional: the daemon uses one only when its program is
-//! installed, and a multiplexer that does not answer changes nothing. It only
-//! reads panes and focuses them: it never types into a pane, and never
-//! creates, closes or moves one. [`Tuios`] was the first adapter; [`Tmux`] is
-//! the second.
+//! An adapter only **locates, focuses and opens panes of its own**. It never
+//! reads a screen and never types into an agent (volee observes, it does not
+//! own terminals). The live view does both, only while it is open: that is
+//! `volee-live` (ADR 0017), which an adapter only tells how to connect. The client runs it, with its own environment: the daemon
+//! only says where an agent is.
 //!
-//! A multiplexer that recognizes the programs in its panes may also say
-//! which panes run an agent, and of which harness ([ADR 0030]): that is how
-//! volee finds the agents of a harness it has no listing for.
-//!
-//! Pane addresses are written `<session>:<pane>`, in the multiplexer's own
-//! terms, so that a person can be told which session holds the pane
-//! ([`volee_core::workspace::Location::label`]).
-//!
-//! [ADR 0008]: https://volee-org.github.io/volee/adr/0008-multiplexers-are-optional.html
-//! [ADR 0015]: https://volee-org.github.io/volee/adr/0015-tuios-location-adapter.html
-//! [ADR 0030]: https://volee-org.github.io/volee/adr/0030-a-multiplexer-may-say-which-panes-run-an-agent.html
-#![warn(missing_docs)]
+//! Programs are run with an argument list, never through a shell, and every
+//! call has a timeout. The adapters are [`tmux::Tmux`], [`herdr::Herdr`] and
+//! [`rex::Rex`]. They also open panes and tabs of their own (launching agents,
+//! proposing a command), and close nothing they did not open.
 
-mod process;
-mod screen;
-mod tmux;
-mod tuios;
+pub mod exec;
+pub mod herdr;
+mod owned;
+pub mod process;
+pub mod rex;
+pub mod shell;
+pub mod tmux;
 
-use std::fmt;
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::fmt::Debug;
+use std::path::{Path, PathBuf};
 
-use volee_core::harness::SessionKey;
+/// Environment variables: of the client, or of an agent's session.
+pub type Vars = BTreeMap<String, String>;
 
-pub use tmux::Tmux;
-pub use tuios::Tuios;
-
-/// A session that may run in a pane: an interactive session of a harness,
-/// and its process while it runs.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Hosted {
-    /// The session.
-    pub key: SessionKey,
-    /// Its process, when the harness lists one.
+/// Where an agent runs, as far as the daemon knows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Whereabouts {
+    /// The agent's process id.
     pub pid: Option<u32>,
-}
-
-/// A session found in a pane.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Located {
-    /// The session.
-    pub key: SessionKey,
-    /// The pane, as `<session>:<pane>`.
-    pub target: String,
-}
-
-/// An agent a multiplexer recognizes in one of its panes, by the program in
-/// the foreground of the pane's terminal (ADR 0030).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PaneAgent {
-    /// Its harness, as the multiplexer names it, such as `codex`.
-    pub harness: String,
-    /// The process in the foreground of the pane's terminal: the agent.
-    pub pid: u32,
-    /// The pane's directory.
+    /// The parent of the process that ran its `SessionStart` hook.
+    pub parent_pid: Option<u32>,
+    /// Its working directory.
     pub cwd: PathBuf,
-    /// The pane, as `<session>:<pane>`.
-    pub target: String,
+    /// The pane variables its session sent.
+    pub env: Vars,
 }
 
-/// What is known about a multiplexer on this machine.
+/// One pane of a multiplexer.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pane {
+    /// The server that holds it, when a multiplexer has several: its socket.
+    /// Empty for the default one.
+    pub server: String,
+    /// The session that holds it.
+    pub session: String,
+    /// The session's name, for people.
+    pub session_label: String,
+    /// The window (a tab) that holds it.
+    pub window: String,
+    /// The pane itself.
+    pub id: String,
+}
+
+/// How a pane was found, the most certain first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum How {
+    /// The session said which pane it is in.
+    Variable,
+    /// The agent's process runs in it.
+    Process,
+    /// It is the only pane in the agent's directory: a guess.
+    Directory,
+}
+
+/// A pane that was found.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MultiplexerStatus {
-    /// Its name, such as `tuios`.
-    pub name: String,
-    /// Whether volee can use it now: installed, with a server running.
-    pub available: bool,
-    /// Its version, when known.
-    pub version: Option<String>,
-    /// Why it is unavailable, or a note.
-    pub detail: Option<String>,
+pub struct Found {
+    /// The pane.
+    pub pane: Pane,
+    /// How sure that is.
+    pub how: How,
 }
 
-/// Why a multiplexer could not answer.
-#[derive(Debug, thiserror::Error)]
-#[non_exhaustive]
+/// What showing a pane achieved, to tell the person.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Shown {
+    /// It is in front of them.
+    OnScreen,
+    /// The pane is focused inside its session, which could not be brought
+    /// forward; why.
+    PaneOnly(String),
+    /// Nothing shows it: the command that attaches.
+    AttachWith(String),
+}
+
+/// Whether a command opened in a pane waits for Enter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Run {
+    /// Typed, not run: the person presses Enter.
+    Typed,
+    /// Run at once.
+    Now,
+}
+
+/// How to talk to a multiplexer's server, for the live view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Endpoint {
+    /// Rex's API, on its Unix socket.
+    Rex {
+        /// The socket file.
+        socket: PathBuf,
+    },
+    /// A tmux server, through its control mode.
+    Tmux {
+        /// The `tmux` program.
+        program: PathBuf,
+        /// The server's socket; empty for the default one.
+        socket: String,
+    },
+}
+
+/// Why an adapter could not do what was asked. Shown to the person as it is.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MuxError {
-    /// It cannot be used now: not installed, or no server runs.
+    /// The multiplexer's program failed, timed out or answered nonsense.
     #[error("{0}")]
-    Unavailable(String),
-    /// It answered with an error, such as a pane that no longer exists.
-    #[error("{message}")]
-    Refused {
-        /// Its code for the error, such as `window_not_found`.
-        code: String,
-        /// What it said.
-        message: String,
-    },
-    /// It answered something volee cannot read.
-    #[error("unexpected output from `{command}`")]
-    Unexpected {
-        /// The command.
-        command: String,
-    },
-    /// A pane address that is not `<session>:<pane>`.
-    #[error("`{0}` is not a pane address")]
-    BadTarget(String),
+    Program(String),
+    /// Several panes could be the agent's, and volee does not guess.
+    #[error("several {0} terminals are in this directory")]
+    Ambiguous(&'static str),
+    /// The adapter cannot do this.
+    #[error("{0} cannot do this yet")]
+    Unsupported(&'static str),
 }
 
-/// A terminal multiplexer whose panes volee can find, show and focus.
-///
-/// Implementations run programs and may block for a moment: call them off
-/// the async runtime's threads.
-pub trait Multiplexer: fmt::Debug + Send + Sync {
-    /// Its name, as [`Location::Pane`](volee_core::workspace::Location::Pane)
-    /// records it.
+/// A multiplexer volee can talk to.
+pub trait Multiplexer: Send + Sync + Debug {
+    /// A short name.
     fn name(&self) -> &'static str;
-
-    /// Whether volee can use it now, and its version.
-    fn status(&self) -> MultiplexerStatus;
-
-    /// The panes some of `sessions` run in. Sessions that run in no pane of
-    /// this multiplexer are left out.
-    fn locate(&self, sessions: &[Hosted]) -> Result<Vec<Located>, MuxError>;
-
-    /// What the pane at `target` shows now, as terminal output that draws
-    /// it: its rows, placed with cursor moves, with their colors.
-    fn capture(&self, target: &str) -> Result<String, MuxError>;
-
-    /// The commands that bring the pane at `target` forward, in order: each
-    /// is a program and its arguments. The client runs them in its own
-    /// environment, so that the multiplexer acts on the person's own client;
-    /// they name the multiplexer server the adapter reads, so they reach the
-    /// pane even when that environment names another server.
-    fn focus_steps(&self, target: &str) -> Result<Vec<Vec<String>>, MuxError>;
-
-    /// The agents this multiplexer recognizes in its panes, leaving out the
-    /// harnesses named in `known`, which the caller finds by itself. None
-    /// for a multiplexer that does not tell what its panes run (ADR 0030).
-    fn agents(&self, _known: &[&str]) -> Result<Vec<PaneAgent>, MuxError> {
-        Ok(Vec::new())
+    /// Whether it can work now (the program is there and running).
+    fn available(&self) -> bool;
+    /// Whether a process with these variables runs inside it.
+    fn current(&self, env: &Vars) -> bool;
+    /// The pane of the agent at `whereabouts`, `None` when it is in none of
+    /// this multiplexer's.
+    fn locate(&self, whereabouts: &Whereabouts) -> Result<Option<Found>, MuxError>;
+    /// Focuses a pane and brings it to the person.
+    fn show(&self, pane: &Pane) -> Result<Shown, MuxError>;
+    /// Runs `argv` in `cwd` in a new floating pane next to `near`. A
+    /// [`Run::Typed`] command does not take the keyboard: it may open at any
+    /// moment, and the Enter of somebody typing elsewhere would run it. A
+    /// [`Run::Now`] one was just asked for, and gets the focus.
+    fn float(&self, near: &Pane, cwd: &Path, argv: &[String], run: Run) -> Result<Pane, MuxError> {
+        let _ = (near, cwd, argv, run);
+        Err(MuxError::Unsupported(self.name()))
     }
-
-    /// The command a person runs in a new terminal to see the session that
-    /// holds the pane at `target`, when no client of the multiplexer shows
-    /// it; none when the multiplexer has no such command.
-    fn attach_command(&self, _target: &str) -> Option<Vec<String>> {
+    /// Opens a tab named `name` in the session `group` and runs `argv` there.
+    fn open_tab(
+        &self,
+        group: &str,
+        name: &str,
+        cwd: &Path,
+        argv: &[String],
+    ) -> Result<Pane, MuxError> {
+        let _ = (group, name, cwd, argv);
+        Err(MuxError::Unsupported(self.name()))
+    }
+    /// The command that attaches a terminal to the session of `pane`, when
+    /// running it in another pane brings it to the person.
+    fn attach_argv(&self, pane: &Pane) -> Option<Vec<String>> {
+        let _ = pane;
         None
     }
-
-    /// The command that shows the pane at `target` alone in a terminal and
-    /// sends it what is typed there, without attaching to its session, and
-    /// without ending anything when it stops; none when the multiplexer has
-    /// no such command. volee runs it in a terminal of its own to open an
-    /// agent where it runs (ADR 0027).
-    fn view_command(&self, _target: &str) -> Option<Vec<String>> {
+    /// How the live view reaches the server of `pane`; `None` when this
+    /// multiplexer has no live view.
+    fn endpoint(&self, pane: &Pane) -> Option<Endpoint> {
+        let _ = pane;
         None
+    }
+    /// Whether a client with these variables is on the server that holds
+    /// `pane`, so that showing the pane brings it in front of that client.
+    fn serves(&self, pane: &Pane, env: &Vars) -> bool {
+        let _ = pane;
+        self.current(env)
+    }
+    /// Whether the pane is still there.
+    fn exists(&self, pane: &Pane) -> Result<bool, MuxError> {
+        let _ = pane;
+        Err(MuxError::Unsupported(self.name()))
+    }
+    /// Closes a pane this adapter opened itself; any other is refused.
+    fn close(&self, pane: &Pane) -> Result<(), MuxError> {
+        let _ = pane;
+        Err(MuxError::Unsupported(self.name()))
     }
 }
 
-/// Splits a pane address into its session and its pane. The pane part is the
-/// text after the last colon, so a session name may hold colons.
-pub fn split_target(target: &str) -> Result<(&str, &str), MuxError> {
-    target
-        .rsplit_once(':')
-        .filter(|(session, pane)| !session.is_empty() && !pane.is_empty())
-        .ok_or_else(|| MuxError::BadTarget(target.to_owned()))
+/// The adapters this machine has, for a client with the variables `env`. The
+/// order is from the innermost likely multiplexer to the outermost: a tmux or
+/// a herdr runs inside a terminal, and Rex is the terminal.
+pub fn detect(home: &Path, env: &Vars) -> Vec<Box<dyn Multiplexer>> {
+    let mut found: Vec<Box<dyn Multiplexer>> = Vec::new();
+    if let Some(tmux) = tmux::Tmux::detect(env) {
+        found.push(Box::new(tmux));
+    }
+    if let Some(herdr) = herdr::Herdr::detect(home, env) {
+        found.push(Box::new(herdr));
+    }
+    if let Some(rex) = rex::Rex::detect(home, &|name| env.get(name).cloned()) {
+        found.push(Box::new(rex));
+    }
+    found
 }
 
-/// The address of a pane: `<session>:<pane>`.
-pub fn target(session: &str, pane: &str) -> String {
-    format!("{session}:{pane}")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn addresses_round_trip_with_colons_in_the_session() {
-        assert_eq!(split_target("work:3f2a").unwrap(), ("work", "3f2a"));
-        assert_eq!(
-            split_target(&target("host:work", "3f2a")).unwrap(),
-            ("host:work", "3f2a")
-        );
-        for bad in ["work", ":3f2a", "work:", ""] {
-            assert!(
-                matches!(split_target(bad), Err(MuxError::BadTarget(_))),
-                "{bad}"
-            );
+/// Looks for the pane of an agent in every adapter and keeps the surest: one
+/// found by variable or process beats a guess by directory, and among equals
+/// the first adapter wins. Failures are returned beside it.
+pub fn locate<'a>(
+    adapters: &'a [Box<dyn Multiplexer>],
+    whereabouts: &Whereabouts,
+) -> (Option<(&'a dyn Multiplexer, Found)>, Vec<MuxError>) {
+    let mut guess = None;
+    let mut failures = Vec::new();
+    for adapter in adapters.iter().filter(|a| a.available()) {
+        match adapter.locate(whereabouts) {
+            Ok(Some(found)) if found.how != How::Directory => {
+                return (Some((adapter.as_ref(), found)), failures);
+            }
+            Ok(Some(found)) => {
+                if guess.is_none() {
+                    guess = Some((adapter.as_ref(), found));
+                }
+            }
+            Ok(None) => {}
+            Err(error) => failures.push(error),
         }
     }
+    (guess, failures)
+}
+
+/// The adapter of the multiplexer a client with `env` sits in, the innermost.
+pub fn current<'a>(
+    adapters: &'a [Box<dyn Multiplexer>],
+    env: &Vars,
+) -> Option<&'a dyn Multiplexer> {
+    adapters
+        .iter()
+        .find(|adapter| adapter.current(env) && adapter.available())
+        .map(AsRef::as_ref)
+}
+
+/// Whether "view in Rex" or "view in tmux" applies: the pane was found for
+/// sure, and the client with `env` sits innermost in that same multiplexer
+/// and server.
+pub fn reachable(
+    adapters: &[Box<dyn Multiplexer>],
+    env: &Vars,
+    owner: &dyn Multiplexer,
+    found: &Found,
+) -> bool {
+    found.how != How::Directory
+        && current(adapters, env)
+            .is_some_and(|here| here.name() == owner.name() && owner.serves(&found.pane, env))
+}
+
+/// `name` as an executable file on the `PATH` of `env`.
+pub fn find_program(name: &str, env: &Vars) -> Option<PathBuf> {
+    std::env::split_paths(env.get("PATH")?)
+        .map(|dir| dir.join(name))
+        .find(|path| path.is_file())
+}
+
+/// The variables of this process.
+pub fn process_env() -> Vars {
+    std::env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
+        .collect()
 }

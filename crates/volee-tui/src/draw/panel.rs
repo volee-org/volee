@@ -1,0 +1,409 @@
+//! The action panel under the view, and the side panel under the rail: what
+//! the selection does or waits for.
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use serde_json::Value;
+use unicode_width::UnicodeWidthStr;
+use volee_proto::ui::{DecisionKind, Place, UiAgent};
+
+use super::{Frame, boxed, changes, color, percent, place_of, put, role, since};
+use crate::act;
+use crate::app::{App, Status, View};
+use crate::theme::{self, fg};
+
+/// The keys that answer a held request from the panel.
+fn held_keys(view: View, kind: DecisionKind) -> &'static str {
+    match kind {
+        // The lists keep their own keys: nothing is decided from them.
+        _ if matches!(view, View::Journal | View::Worktrees) => "1 Tree, or 3 Messages, to decide",
+        DecisionKind::Permission => "y allow once  a always  n deny  r reason  t terminal  o whole",
+        DecisionKind::Question => "o answer here, or ↵ and answer in its view",
+    }
+}
+
+/// What the selection waits for or does, one entry per line, and how each
+/// line is painted.
+#[allow(clippy::too_many_lines)] // One arm per state.
+pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
+    let status = app.status(agent);
+    let mut lines = Vec::new();
+    if let Some(held) = app.decision(&agent.session_id) {
+        match held.kind {
+            DecisionKind::Permission => {
+                let asked = held
+                    .tool_input
+                    .get("command")
+                    .or_else(|| held.tool_input.get("file_path"))
+                    .and_then(Value::as_str)
+                    .map_or_else(|| held.summary.clone(), str::to_owned);
+                for (index, line) in asked.lines().enumerate() {
+                    let head = if index == 0 {
+                        held.tool_name.as_str()
+                    } else {
+                        ""
+                    };
+                    lines.push((format!("{head:<5} {line}"), theme::TEXT.into()));
+                }
+                if let Some(why) = held.tool_input.get("description").and_then(Value::as_str) {
+                    lines.push((format!("      {why}"), theme::DIM.into()));
+                }
+            }
+            DecisionKind::Question => {
+                let questions = held.questions.as_array().map_or(&[][..], Vec::as_slice);
+                for question in questions {
+                    let text = question.get("question").and_then(Value::as_str);
+                    lines.push((text.unwrap_or(&held.summary).to_owned(), theme::TEXT.into()));
+                    let options: Vec<&str> = question
+                        .get("options")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|o| o.get("label").and_then(Value::as_str))
+                        .collect();
+                    if !options.is_empty() {
+                        lines.push((format!("  {}", options.join("  ·  ")), theme::DIM.into()));
+                    }
+                }
+            }
+        }
+        let keys = held_keys(app.view, held.kind);
+        lines.push((keys.to_owned(), theme::LAVENDER.into()));
+        return lines;
+    }
+    match status {
+        Status::Permission | Status::Question | Status::Waiting => {
+            let what = agent.waiting_for.clone().unwrap_or_else(|| status.words());
+            lines.push((
+                format!("Waits for {what}, in its terminal."),
+                theme::RED.into(),
+            ));
+            if let Some(doing) = &agent.doing {
+                lines.push((doing.clone(), theme::TEXT.into()));
+            }
+            // Why volee cannot hold this one, when it knows.
+            if let Some(lead) = &agent.hooks_lead {
+                for sentence in lead.split_inclusive(". ") {
+                    lines.push((sentence.trim_end().to_owned(), theme::YELLOW.into()));
+                }
+            }
+        }
+        Status::Working => {
+            let doing = agent.doing.clone().unwrap_or_else(|| "working".to_owned());
+            lines.push((doing, theme::TEXT.into()));
+        }
+        Status::Waits(_) => {
+            let waiting: Vec<String> = app
+                .under(&agent.session_id)
+                .into_iter()
+                .filter(|a| app.status(a).waits_for_you())
+                .map(App::name)
+                .collect();
+            lines.push((
+                format!("Under it, waiting for you: {}", waiting.join(", ")),
+                theme::RED.into(),
+            ));
+        }
+        Status::Finished => {
+            if let Some(found) = agent.changes {
+                let pr = found
+                    .pull_request
+                    .map_or_else(String::new, |n| format!(" · PR #{n}"));
+                lines.push((
+                    format!(
+                        "{} in {} files · {} commits{pr}",
+                        changes(agent),
+                        found.files,
+                        found.ahead
+                    ),
+                    theme::GREEN.into(),
+                ));
+            }
+            if !agent.alive {
+                lines.push((
+                    "Its process ended; what it left stays to read until merged.".to_owned(),
+                    theme::DIM.into(),
+                ));
+            }
+        }
+        Status::Idle => {
+            if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {
+                lines.push((changes(agent), theme::GREEN.into()));
+            }
+            lines.push((
+                "Waits for its next instruction.".to_owned(),
+                theme::DIM.into(),
+            ));
+        }
+        Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED.into())),
+        Status::Gone => lines.push(("Its process ended.".to_owned(), theme::DIM.into())),
+    }
+    if let Some(objective) = &agent.objective {
+        let first = objective.lines().next().unwrap_or_default();
+        lines.push((format!("Mission: {first}"), theme::DIM.into()));
+    }
+    lines
+}
+
+/// `shop-api · feat/orders · worker of checkout`.
+fn whose(agent: &UiAgent) -> String {
+    let mut parts = vec![place_of(agent)];
+    parts.extend(agent.branch.clone());
+    parts.push(match (&agent.mission, agent.place) {
+        (Some(mission), Place::Worker) => format!("worker of {mission}"),
+        _ => role(agent).to_owned(),
+    });
+    parts.retain(|p| !p.is_empty());
+    parts.join(" · ")
+}
+
+/// The panel; returns the id of a permission whose whole text it shows.
+/// The closed missions, the newest first, when their line is selected.
+fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
+    let missions = app.closed_missions();
+    let title = format!("closed missions ({})", missions.len());
+    let inside = boxed(buffer, area, &title, Frame::Plain);
+    let room = usize::from(inside.height.saturating_sub(1));
+    for (index, mission) in missions.iter().take(room).enumerate() {
+        let y = inside.y + u16::try_from(index).unwrap_or(0);
+        let line = format!(
+            "{}  {:<20} {}",
+            mission.closed_on.as_deref().unwrap_or_default(),
+            mission.name,
+            mission.summary.as_deref().unwrap_or_default()
+        );
+        let width = inside.width.saturating_sub(2);
+        put(buffer, inside.x + 1, y, width, &line, fg(theme::TEXT));
+    }
+    if inside.height > 0 {
+        let keys = if app.closed_unfolded() {
+            "↵ fold them in the rail"
+        } else {
+            "↵ unfold them in the rail"
+        };
+        let width = inside.width.saturating_sub(2);
+        put(
+            buffer,
+            inside.x + 1,
+            inside.bottom() - 1,
+            width,
+            keys,
+            fg(theme::LAVENDER),
+        );
+    }
+}
+
+/// What to do about hooks that do not reach volee is advice: all of it is
+/// read, so it wraps in `width` columns instead of being cut at the edge.
+fn wrap_advice(
+    lines: Vec<(String, ratatui::style::Color)>,
+    width: u16,
+) -> Vec<(String, ratatui::style::Color)> {
+    let advice = ratatui::style::Color::from(theme::YELLOW);
+    lines
+        .into_iter()
+        .flat_map(|(line, line_color)| {
+            if line_color == advice {
+                super::windows::wrap(&line, usize::from(width))
+                    .into_iter()
+                    .map(|part| (part, line_color))
+                    .collect()
+            } else {
+                vec![(line, line_color)]
+            }
+        })
+        .collect()
+}
+
+pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<String> {
+    if app.selected.as_deref() == Some(crate::app::CLOSED) {
+        closed(app, buffer, area);
+        return None;
+    }
+    let Some(agent) = app.selected_agent() else {
+        boxed(buffer, area, "", Frame::Plain);
+        return None;
+    };
+    let status = app.status(agent);
+    let title = format!(
+        "▸ {} · {} · {}",
+        role(agent),
+        App::name(agent),
+        status.words()
+    );
+    let frame = if status.waits_for_you() {
+        Frame::Waiting
+    } else {
+        Frame::Plain
+    };
+    let inside = boxed(buffer, area, &title, frame);
+    if inside.height < 2 {
+        return None;
+    }
+    let age = if app.demo.is_some() {
+        "DEMO only".to_owned()
+    } else {
+        since(app, agent)
+    };
+    if !age.is_empty() && area.width > 50 {
+        let text = format!(" {age} ");
+        let width = u16::try_from(text.width()).unwrap_or(0);
+        put(
+            buffer,
+            area.right() - width - 2,
+            area.y,
+            width,
+            &text,
+            fg(color(status)),
+        );
+    }
+    let width = inside.width.saturating_sub(2);
+    let mut lines = about(app, agent);
+    for (line, _) in &mut lines {
+        *line = act::draw::honest(line);
+    }
+    let mut lines = wrap_advice(lines, width);
+    // The last two lines say whose it is and what to press.
+    let room = usize::from(inside.height.saturating_sub(2));
+    // Cut lines count as not read.
+    let whole = lines.len() <= room
+        && lines
+            .iter()
+            .all(|(line, _)| line.width() <= usize::from(width));
+    let held = app
+        .decision(&agent.session_id)
+        .filter(|held| whole && held.kind == DecisionKind::Permission)
+        // A tool with more than one field is read in its window.
+        .filter(|held| held.tool_input.get("command").is_some())
+        .map(|held| held.id.clone());
+    if lines.len() > room {
+        lines.truncate(room.saturating_sub(1));
+        lines.push(("… (o opens the whole of it)".to_owned(), theme::DIM.into()));
+    }
+    for (index, (line, line_color)) in lines.iter().enumerate() {
+        let y = inside.y + u16::try_from(index).unwrap_or(0);
+        put(buffer, inside.x + 1, y, width, line, fg(*line_color));
+    }
+    put(
+        buffer,
+        inside.x + 1,
+        inside.bottom() - 2,
+        width,
+        &whose(agent),
+        fg(theme::DIM),
+    );
+    // "view in Rex" only where it applies.
+    let there = app.there().map(|there| format!("p view in {there}"));
+    let keys = if status == Status::Finished {
+        let mut keys = vec!["d diff", "o read the work", "f ask for a fix", "↵ view"];
+        keys.extend(there.as_deref());
+        keys.join("   ")
+    } else {
+        let mut keys = vec!["↵ View"];
+        keys.extend(there.as_deref());
+        keys.extend(["o Open its card", "/ Filter"]);
+        if app.selected_mission().is_some() {
+            keys.push("x Close mission");
+        }
+        keys.join("    ")
+    };
+    put(
+        buffer,
+        inside.x + 1,
+        inside.bottom() - 1,
+        width,
+        &keys,
+        fg(theme::LAVENDER),
+    );
+    held
+}
+
+pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
+    let Some(agent) = app.selected_agent() else {
+        boxed(buffer, area, "", Frame::Plain);
+        return;
+    };
+    let title = format!("{} · {}", role(agent), App::name(agent));
+    let inside = boxed(buffer, area, &title, Frame::Plain);
+    let status = app.status(agent);
+    let age = since(app, agent);
+    let mut lines: Vec<(&str, String, ratatui::style::Color)> = vec![
+        ("repo", place_of(agent), theme::TEXT.into()),
+        (
+            "branch",
+            agent.branch.clone().unwrap_or_default(),
+            theme::TEXT.into(),
+        ),
+        (
+            "model",
+            agent.model.clone().unwrap_or_else(|| "?".to_owned()),
+            theme::TEXT.into(),
+        ),
+        ("ctx", percent(agent), theme::TEXT.into()),
+        (
+            "state",
+            format!("{} {} {age}", super::glyph(app, status), status.words()),
+            color(status),
+        ),
+        (
+            "mission",
+            agent.mission.clone().unwrap_or_default(),
+            theme::TEXT.into(),
+        ),
+        (
+            "changes",
+            super::changes_within(agent, inside.width.saturating_sub(10)),
+            theme::TEXT.into(),
+        ),
+        (
+            "where",
+            if !agent.alive {
+                String::new()
+            } else if agent.background {
+                "background".to_owned()
+            } else {
+                app.panes
+                    .get(&agent.session_id)
+                    .map_or("a terminal", |multiplexer| multiplexer)
+                    .to_owned()
+            },
+            theme::TEXT.into(),
+        ),
+    ];
+    lines.retain(|(_, value, _)| !value.is_empty());
+    for (index, (key, value, value_color)) in lines.iter().enumerate() {
+        let y = inside.y + u16::try_from(index).unwrap_or(0);
+        if y >= inside.bottom() {
+            return;
+        }
+        put(buffer, inside.x + 1, y, 8, key, fg(theme::DIM));
+        put(
+            buffer,
+            inside.x + 10,
+            y,
+            inside.width.saturating_sub(10),
+            value,
+            fg(*value_color),
+        );
+    }
+    let mut y = inside.y + u16::try_from(lines.len()).unwrap_or(0) + 1;
+    for subagent in &agent.subagents {
+        if y >= inside.bottom() || subagent.ended_at.is_some() {
+            continue;
+        }
+        let what = subagent
+            .task
+            .clone()
+            .unwrap_or_else(|| subagent.kind.clone());
+        put(buffer, inside.x + 1, y, 1, "◇", fg(theme::BLUE));
+        put(
+            buffer,
+            inside.x + 3,
+            y,
+            inside.width.saturating_sub(4),
+            &what,
+            fg(theme::TEXT),
+        );
+        y += 1;
+    }
+}

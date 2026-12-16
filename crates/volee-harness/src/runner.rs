@@ -554,12 +554,15 @@ mod tests {
 
     #[test]
     fn returns_when_a_background_process_keeps_the_pipes_open() {
+        let mut invocation = sh("sleep 30 & printf started");
+        // Longer than the limit below: waiting for either would fail it.
+        invocation.timeout = Duration::from_secs(60);
         let started = Instant::now();
-        let output = SystemRunner.run(&sh("sleep 3 & printf started")).unwrap();
+        let output = SystemRunner.run(&invocation).unwrap();
         assert!(output.is_success());
         assert_eq!(output.stdout, b"started");
         assert!(
-            started.elapsed() < Duration::from_millis(2_500),
+            started.elapsed() < Duration::from_secs(20),
             "waited {:?} for a background process",
             started.elapsed()
         );
@@ -593,15 +596,20 @@ mod tests {
     fn a_background_process_can_keep_writing_after_the_program_exits() {
         let dir = tempfile::tempdir().unwrap();
         let marker = dir.path().join("survived");
-        // The second write happens after the runner returned: with the pipe
-        // closed, it would kill the background process before `touch`.
+        let returned = dir.path().join("returned");
+        // Both writes happen after the runner returned (the background process
+        // waits to be told): with the pipe closed, they would kill it before
+        // `touch`. The wait is bounded so that a failed test leaves nothing.
         let script = format!(
-            "(sleep 0.5; printf late; sleep 0.3; printf later; touch '{}') & printf started",
+            "(i=0; while [ ! -e '{}' ] && [ $i -lt 1200 ]; do sleep 0.05; i=$((i+1)); done; \
+             printf late; sleep 0.3; printf later; touch '{}') & printf started",
+            returned.display(),
             marker.display()
         );
         let output = SystemRunner.run(&sh(&script)).unwrap();
         assert_eq!(output.stdout, b"started");
-        let deadline = Instant::now() + Duration::from_secs(5);
+        std::fs::write(&returned, "").unwrap();
+        let deadline = Instant::now() + Duration::from_secs(60);
         while !marker.exists() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(50));
         }

@@ -1,0 +1,126 @@
+# The daemon
+
+One daemon per user holds the state
+([ADR 0002](../adr/0002-one-daemon-holds-the-state.md)). Commands that need it
+start it in the background; `volee daemon run` runs it in the foreground.
+
+## The socket
+
+Clients speak JSON-RPC 2.0 over a Unix socket (mode `0600`, in a directory of
+mode `0700`). The protocol is an internal interface between the parts of one
+`volee` binary, not a public API. The interface subscribes to a **snapshot**:
+the daemon publishes a new one only when it differs from the last, so there is
+nothing to redraw while nothing changes.
+
+Any process of your user can reach the socket. That is the trust boundary:
+whoever can run programs as you can also decide in your place.
+
+## Agents
+
+The daemon lists Claude Code's sessions with `claude agents --json` every
+[`agents.poll_interval`](../guide/configuration.md#agents) seconds, and again
+shortly after a hook event. Each session is joined to two other sources
+([ADR 0003](../adr/0003-sources-of-truth.md)):
+
+| Source | Gives | Joined by |
+| --- | --- | --- |
+| `claude agents --json` | Name, state, what it waits for, process, directory | |
+| Hook events | The newest event, when it last acted and last stopped, subagents | session id |
+| git, in the session's directory | Repository, worktree, branch, base, commits ahead and behind, uncommitted changes, merged or not, diff summary | directory |
+
+A session outside a repository is never given a git command. For one inside,
+each reading runs one cheap `git status`; the full facts are read again when
+the branch, the commit, the index or the base moved, or after a minute.
+
+A listing that fails or changes shape keeps the previous agents and says why.
+A directory git cannot read gives an agent without git facts.
+
+### Finished work
+
+The `finished` [rule](../reference/rules.md) decides. The built-in one says an
+agent has finished work when it is not busy, its newest sign of life is a stop
+that came after its last activity, and its branch has at least one commit the
+base does not have, even as a patch, and is not merged.
+
+A merge is recognised from history (the last tip seen with commits of its own
+is now part of the base, a memory kept in the database) or, after a squash,
+from the pull request merged at that tip. When neither can tell, the work
+stays finished and says so.
+
+## Held decisions
+
+Two hook requests are not answered at once: a `PermissionRequest`, and the
+`PreToolUse` of `AskUserQuestion`. The daemon **holds** them until you decide
+([ADR 0010](../adr/0010-held-permissions-and-questions.md)).
+
+| What happens | Answer to Claude Code |
+| --- | --- |
+| Allow, optionally with a suggested rule | allow, with the permission update |
+| Deny, with a message | deny, and the message the agent reads |
+| Answer a question | allow, with your answers |
+| The terminal answers first | nothing; the request leaves volee |
+| The hold runs out | nothing; Claude Code's own dialog stays or appears |
+| Claude Code closes the connection, or the daemon stops | nothing; Claude Code asks in the terminal |
+
+The hold of a permission is `hooks.permission_timeout`; of a question,
+`held_question_timeout` of the rules. `volee agents setup` writes both into the
+hook entries.
+
+Questions asked with [`ask_human`](../reference/mcp.md) are stored and wait
+without a limit. When no interface is open, the daemon sends a system
+notification for each new held request.
+
+## Rules
+
+Lua never runs on the daemon's async loop. A worker thread owns the loaded
+rules, one set per repository, and a caller waits a limited time: a late answer
+counts as the safest one, and the worker is replaced. Files are read again when
+they change, and evaluations are cached per branch tip.
+
+A repository's file is not trusted unless your own file says so: the rules are
+then evaluated with it and without it, and the higher risk and your own merge
+answer win ([ADR 0009](../adr/0009-lua-config-and-rules.md)).
+
+The rules feed the finished-work test, the risk and its reasons, the review
+plan, the automatic merge and the hold of questions. You can raise or lower the
+risk of one branch tip by hand; a lowered risk never turns the automatic merge
+on.
+
+## Review
+
+When finished work appears, the daemon asks Claude Code's `/code-review` for an
+opinion on the branch: read-only, in the agent's worktree, with no hooks, in a
+session the agents view ignores. Findings are stored per branch tip. They never
+gate anything ([ADR 0011](../adr/0011-pre-review.md)).
+
+## The work screen
+
+What the interface shows for finished work
+([ADR 0012](../adr/0012-finished-work.md)) is built on demand: git is the
+source of the files, commits and diff; the
+[transcript](claude-code.md#transcripts) adds what was asked, planned, run and
+said, when it can be read.
+
+## Actions
+
+Merge, fix request, editor command, worktree removal and line comments
+([ADR 0013](../adr/0013-merge-and-fix-requests.md)). Merges, fix requests and
+worktree removals are recorded in the journal, as are decisions on permissions
+and questions; editor commands and line comments are not. git and the forge run on background threads, never on a request path
+that waits for them.
+
+## Leads and missions
+
+What volee launches is recorded: who is a lead, a coordinator or a worker, for
+whom, and which missions are closed. A mission is closed by you
+([ADR 0019](../adr/0019-closing-a-mission.md)).
+
+## Store
+
+One SQLite database (`volee.db`, WAL) in the state directory: hook events (raw,
+appended), questions, launch records and closed missions, the journal, line
+comments, reviews and their findings, risk overrides, and caches (merged
+branches, pull requests). A database written by volee 0.18 is left untouched.
+
+The hook token is in `hook-token` beside it, readable by you only, and the logs
+are in `logs/`.

@@ -1,0 +1,317 @@
+//! Performing a plan, and proposing a command. Everything here talks to the
+//! outside: the multiplexer, `claude`, git, the daemon.
+
+use std::io::Read;
+use std::path::Path;
+use std::process::Command;
+use std::thread;
+use std::time::Duration;
+
+use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
+use volee_proto::blocking;
+use volee_proto::records::{CloseParams, LaunchRecord, RecordsClose, RecordsPut};
+
+use super::{Plan, Setup, Where};
+use crate::app::Report;
+
+/// How long the daemon has to take a record.
+const RECORD: Duration = Duration::from_secs(5);
+/// How long `git fetch` may take before a worker.
+const FETCH: Duration = Duration::from_secs(20);
+/// How long `claude --bg` may take to start a session.
+const BACKGROUND: Duration = Duration::from_secs(60);
+/// How long a new tab is watched: a command that fails at once closes it.
+pub(super) const SETTLE: Duration = Duration::from_millis(1500);
+
+/// What a launch or a proposal ended as.
+#[derive(Clone, Debug)]
+pub struct Done {
+    /// Whether it happened.
+    pub ok: bool,
+    /// What to tell the person.
+    pub report: Report,
+}
+
+fn done(title: String, ok: bool, lines: Vec<String>) -> Done {
+    Done {
+        ok,
+        report: Report { title, lines },
+    }
+}
+
+/// A random version 4 UUID, for `claude --session-id`.
+pub fn new_session_id() -> String {
+    let mut bytes = [0_u8; 16];
+    // `/dev/urandom` exists on every system volee runs on; the time and the
+    // process id stand in should it not, which still names the record.
+    if std::fs::File::open("/dev/urandom")
+        .and_then(|mut file| file.read_exact(&mut bytes))
+        .is_err()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        bytes = (nanos ^ u128::from(std::process::id()) << 96).to_le_bytes();
+    }
+    bytes[6] = bytes[6] & 0x0f | 0x40;
+    bytes[8] = bytes[8] & 0x3f | 0x80;
+    let hex = format!("{:032x}", u128::from_be_bytes(bytes));
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..]
+    )
+}
+
+fn put(setup: &Setup, record: LaunchRecord) -> Result<(), String> {
+    blocking::call::<RecordsPut>(&setup.socket, record, RECORD)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+fn close(setup: &Setup, id: &str) {
+    let params = CloseParams { id: id.to_owned() };
+    if let Err(error) = blocking::call::<RecordsClose>(&setup.socket, params, RECORD) {
+        tracing::warn!(%error, "cannot close a launch record");
+    }
+}
+
+pub(super) fn write_brief(path: &Path, text: &str) -> Result<(), String> {
+    let failed = |error: std::io::Error| format!("cannot write {}: {error}", path.display());
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(failed)?;
+    }
+    std::fs::write(path, text).map_err(failed)
+}
+
+/// Brings the remote's state before a worktree is made. Best effort: a
+/// repository without a remote, or offline, launches all the same.
+fn fetch(repo: &Path) -> Option<String> {
+    let git = |args: &[&str]| {
+        let mut command = Command::new("git");
+        command
+            .arg("-C")
+            .arg(repo)
+            .args(args)
+            .env("GIT_TERMINAL_PROMPT", "0");
+        exec::run(command, "", FETCH)
+    };
+    if git(&["remote", "get-url", "origin"]).is_err() {
+        return None;
+    }
+    git(&["fetch", "--quiet", "origin"])
+        .err()
+        .map(|why| format!("(not fetched: {why})"))
+}
+
+/// Performs `plan`. `adapters` are the client's; the one the plan names opens
+/// the tab.
+pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> Done {
+    let title = format!("new {} {}", kind(plan), plan.record.name);
+    let failed = |why: String| done(title.clone(), false, vec![why]);
+    if !plan.cwd.is_dir() {
+        return failed(format!("{} is not a directory", plan.cwd.display()));
+    }
+    if let Some((path, text)) = &plan.brief
+        && let Err(why) = write_brief(path, text)
+    {
+        return failed(why);
+    }
+    let note = plan.fetch.as_deref().and_then(fetch);
+    // Before the session starts, so that its first hook finds it linked.
+    if let Err(why) = put(setup, plan.record.clone()) {
+        return failed(format!("the daemon did not take the record: {why}"));
+    }
+    let outcome = match plan.place {
+        Where::Tab(name) => in_tab(plan, adapters, name),
+        Where::Background => in_background(plan, setup),
+    };
+    match outcome {
+        Ok(mut lines) => {
+            lines.extend(note);
+            done(title, true, lines)
+        }
+        Err(why) => {
+            close(setup, &plan.record.id);
+            failed(why)
+        }
+    }
+}
+
+fn kind(plan: &Plan) -> &'static str {
+    match plan.record.kind {
+        volee_proto::ui::Place::Lead => "lead",
+        volee_proto::ui::Place::Mission => "mission",
+        _ => "worker",
+    }
+}
+
+fn in_tab(
+    plan: &Plan,
+    adapters: &[Box<dyn Multiplexer>],
+    name: &str,
+) -> Result<Vec<String>, String> {
+    let adapter = adapters
+        .iter()
+        .find(|a| a.name() == name)
+        .ok_or_else(|| format!("{name} is gone"))?;
+    let tab = if plan.record.kind == volee_proto::ui::Place::Mission {
+        format!("mission {}", plan.record.name)
+    } else {
+        plan.record.name.clone()
+    };
+    let pane = adapter
+        .open_tab("", &tab, &plan.cwd, &plan.tab_argv())
+        .map_err(|error| error.to_string())?;
+    thread::sleep(SETTLE);
+    if adapter.exists(&pane) == Ok(false) {
+        return Err(format!(
+            "the new tab closed at once. Run it in a shell to see why:\n{}",
+            plan.shown()
+        ));
+    }
+    Ok(vec![
+        format!("✓ started in a new {} tab, \"{tab}\"", spoken(name)),
+        format!("directory  {}", plan.cwd.display()),
+        "If Claude Code asks to trust the directory, answer it there.".to_owned(),
+    ])
+}
+
+/// The name of a multiplexer as people write it.
+pub(super) fn spoken(name: &str) -> &str {
+    if name == "rex" { "Rex" } else { name }
+}
+
+/// The variables of a client that runs inside a Claude Code session are about
+/// that session, not about the one that starts.
+pub(super) fn about_a_session(name: &str) -> bool {
+    name == "CLAUDECODE"
+        || name == "CLAUDE_PID"
+        || name == "CLAUDE_EFFORT"
+        || name.starts_with("CLAUDE_CODE_")
+}
+
+fn in_background(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> {
+    let mut command = Command::new(&plan.argv[0]);
+    command
+        .arg("--bg")
+        .args(&plan.argv[1..])
+        .current_dir(&plan.cwd)
+        .envs(plan.env.iter().map(|(k, v)| (k, v)));
+    for name in setup.env.keys().filter(|n| about_a_session(n)) {
+        command.env_remove(name);
+    }
+    let out = exec::run(command, "", BACKGROUND)?;
+    let id = background_id(&out)
+        .ok_or_else(|| format!("claude did not say the session it started: {}", out.trim()))?;
+    let mut record = plan.record.clone();
+    record.session_id = session_of(&plan.argv[0], &id);
+    if record.session_id.is_none() {
+        tracing::warn!(id, "the background session is not listed yet");
+    }
+    if let Err(why) = put(setup, record) {
+        tracing::warn!(why, "cannot record the background session's id");
+    }
+    Ok(vec![
+        format!("✓ started in Claude Code's background, {id}"),
+        format!("directory  {}", plan.cwd.display()),
+        format!("To attach:  claude attach {id}"),
+    ])
+}
+
+/// The short id in `backgrounded · 28ea197e · name`.
+fn background_id(out: &str) -> Option<String> {
+    let line = out.lines().find(|l| l.contains("backgrounded"))?;
+    line.split(|c: char| !c.is_ascii_hexdigit())
+        .find(|word| word.len() == 8)
+        .map(str::to_owned)
+}
+
+/// The full session id of a background session, from `claude agents --json`.
+fn session_of(claude: &str, id: &str) -> Option<String> {
+    let mut command = Command::new(claude);
+    command.args(["agents", "--json"]).current_dir("/");
+    let out = exec::run(command, "", Duration::from_secs(10)).ok()?;
+    let listed: serde_json::Value = serde_json::from_str(&out).ok()?;
+    listed.as_array()?.iter().find_map(|session| {
+        let session = session.get("sessionId")?.as_str()?;
+        session.starts_with(id).then(|| session.to_owned())
+    })
+}
+
+/// Opens `argv` beside the caller, typed at a shell's prompt and **not run**.
+/// `cwd` is where it would run.
+pub fn propose(
+    setup: &Setup,
+    adapters: &[Box<dyn Multiplexer>],
+    cwd: &Path,
+    argv: &[String],
+) -> Done {
+    let title = "proposed command".to_owned();
+    let line = match volee_mux::shell::line(argv) {
+        Ok(line) => line,
+        Err(error) => return done(title, false, vec![error.to_string()]),
+    };
+    let here = Whereabouts {
+        pid: Some(std::process::id()),
+        parent_pid: None,
+        cwd: cwd.to_owned(),
+        env: setup.env.clone(),
+    };
+    let not_run = |why: String| {
+        done(
+            title.clone(),
+            false,
+            vec![
+                why,
+                "Not run. To run it yourself:".to_owned(),
+                format!("  {line}"),
+            ],
+        )
+    };
+    let (found, _) = volee_mux::locate(adapters, &here);
+    let Some((adapter, found)) = found else {
+        return not_run("There is no multiplexer pane to open beside.".to_owned());
+    };
+    // A guess by directory could be a pane of somebody else.
+    if found.how == volee_mux::How::Directory {
+        return not_run("volee cannot tell which pane this runs in.".to_owned());
+    }
+    match adapter.float(&found.pane, cwd, argv, Run::Typed) {
+        Ok(Pane { .. }) => done(
+            title,
+            true,
+            vec![
+                format!("Typed in a {} pane, not run:", spoken(adapter.name())),
+                format!("  {line}"),
+                "Enter runs it there.".to_owned(),
+            ],
+        ),
+        Err(error) => not_run(error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_session_id_is_a_version_4_uuid() {
+        let id = new_session_id();
+        assert_eq!(id.len(), 36);
+        assert_eq!(&id[14..15], "4");
+        assert!("89ab".contains(&id[19..20]), "{id}");
+        assert_ne!(id, new_session_id());
+    }
+
+    #[test]
+    fn the_background_id_is_read_from_what_claude_prints() {
+        // As Claude Code 2.1.346 prints it.
+        let out = "Starting background service…\nbackgrounded · 28ea197e · vt4-probe\n  claude attach 28ea197e    open in this terminal\n";
+        assert_eq!(background_id(out).as_deref(), Some("28ea197e"));
+        assert_eq!(background_id("error: no"), None);
+    }
+}

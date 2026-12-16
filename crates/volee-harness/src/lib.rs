@@ -1,21 +1,12 @@
-//! Harness adapters: how volee launches, observes, previews, takes over and
-//! messages coding agents.
+//! Harness adapters: how volee reads the coding agents that run on this
+//! machine.
 //!
-//! A harness is the program that runs the model for an agent. volee never
-//! owns agent processes: the harness does ([ADR 0002]). This crate turns the
-//! harness's documented commands and hooks into volee's domain types
-//! ([ADR 0004], [ADR 0006]), and generates the per-agent configuration that
-//! connects an agent to volee ([ADR 0005]).
+//! A harness is the program that runs the model for an agent. volee observes
+//! it through its documented commands ([ADR 0003]) and never starts, stops or
+//! types into a session through it.
 //!
-//! Claude Code is the first harness:
-//!
-//! - [`ClaudeCode`] lists every session on the machine (`claude agents --json
-//!   --all`), launches and resumes background sessions (`claude --bg`), stops,
-//!   removes and previews them, and builds the `claude attach` command used to
-//!   take one over.
-//! - [`hooks`] parses the JSON that Claude Code hooks receive, interprets it
-//!   as a [`hooks::HookSignal`], and generates the per-agent settings and MCP
-//!   configuration passed with `--settings` and `--mcp-config`.
+//! [`ClaudeCode`] is the first harness: it reads the installed version and
+//! lists every session (`claude agents --json --all`).
 //!
 //! The daemon talks to every harness through the [`Harness`] trait, so a
 //! second harness can be added without touching it, and the daemon's tests
@@ -45,33 +36,25 @@
 //!     }
 //! }
 //!
-//! let claude = ClaudeCode::new(Canned("2.1.319 (Claude Code)\n"));
-//! assert_eq!(claude.version()?, Version::new(2, 1, 319));
+//! let claude = ClaudeCode::new(Canned("2.1.330 (Claude Code)\n"));
+//! assert_eq!(claude.version()?, Version::new(2, 1, 330));
 //! # Ok::<(), volee_harness::HarnessError>(())
 //! ```
 //!
-//! [ADR 0002]: https://volee-org.github.io/volee/adr/0002-harness-owns-processes.html
-//! [ADR 0004]: https://volee-org.github.io/volee/adr/0004-sources-and-reconciliation.html
-//! [ADR 0005]: https://volee-org.github.io/volee/adr/0005-harness-neutral-agent-protocol.html
-//! [ADR 0006]: https://volee-org.github.io/volee/adr/0006-messaging.html
+//! [ADR 0003]: https://volee-org.github.io/volee/adr/0003-sources-of-truth.html
 #![warn(missing_docs)]
 
 pub mod claude;
 mod error;
 mod harness;
-pub mod hooks;
 mod lenient;
-pub mod opencode;
-pub mod processes;
 mod runner;
-mod spec;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod version;
 
 pub use claude::ClaudeCode;
-pub use error::{HarnessError, ParseError, RequestError};
-pub use harness::{Capabilities, Harness, WorktreeRemoval};
+pub use error::{HarnessError, ParseError};
+pub use harness::{Capabilities, Harness};
 pub use runner::{CommandRunner, Invocation, Output, RunError, SystemRunner};
-pub use spec::{Completion, HostLaunch, PermissionMode, SpawnSpec, Spawned};
 pub use version::{ParseVersionError, Version};

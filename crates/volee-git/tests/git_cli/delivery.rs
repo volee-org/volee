@@ -1,4 +1,4 @@
-//! `Git::delivery`: the evidence the cleanup rule relies on (ADR 0011).
+//! `Git::delivery`: the evidence the cleanup rule relies on (ADR 0006).
 
 use std::path::{Path, PathBuf};
 
@@ -21,17 +21,14 @@ impl Agent {
     fn new() -> Self {
         let sandbox = Sandbox::new();
         let (clone, origin) = sandbox.cloned("volee");
-        let worktree = sandbox.path("wt/feat");
-        let created = sandbox
-            .cli()
-            .add_worktree(&clone, &worktree, "feat", "main")
-            .expect("create the agent's worktree");
+        let worktree = sandbox.worktree(&clone, "wt/feat", "feat", "main");
+        let start = sandbox.head(&worktree);
         Self {
             sandbox,
             clone,
             origin,
             worktree,
-            start: created.start_commit,
+            start,
         }
     }
 
@@ -109,6 +106,8 @@ fn a_fresh_branch_has_delivered_nothing() {
             on_branch: true,
             base: Some("origin/main".into()),
             upstream: None,
+            behind: 0,
+            unique_commits: 0,
         }
     );
 }
@@ -439,11 +438,7 @@ fn a_repository_without_commits_reports_its_staged_files() {
 fn a_repository_without_a_remote_says_so_and_proves_a_local_merge() {
     let sandbox = Sandbox::new();
     let repo = sandbox.repo("local");
-    let worktree = sandbox.path("wt/local-feat");
-    sandbox
-        .cli()
-        .add_worktree(&repo, &worktree, "feat", "main")
-        .expect("create the agent's worktree");
+    let worktree = sandbox.worktree(&repo, "wt/local-feat", "feat", "main");
     let check = |unmerged_tip: Option<&str>| {
         let query = DeliveryQuery {
             branch: "feat",
@@ -488,11 +483,7 @@ fn a_repository_without_a_remote_says_so_and_proves_a_local_merge() {
 fn a_squash_in_a_repository_without_a_remote_is_not_a_merge_volee_can_prove() {
     let sandbox = Sandbox::new();
     let repo = sandbox.repo("local");
-    let worktree = sandbox.path("wt/local-feat");
-    sandbox
-        .cli()
-        .add_worktree(&repo, &worktree, "feat", "main")
-        .expect("create the agent's worktree");
+    let worktree = sandbox.worktree(&repo, "wt/local-feat", "feat", "main");
     sandbox.commit(&worktree, "a.rs", "a\n", "Add a.rs");
     let query = |unmerged_tip| DeliveryQuery {
         branch: "feat",
@@ -548,4 +539,42 @@ fn delivery_works_from_a_subdirectory() {
     let report = agent.report_from(&agent.worktree.join("src"), "feat", None);
     assert_eq!(report.delivery.commits, 1);
     assert_eq!(report.delivery.diff.files, 1);
+}
+
+#[test]
+fn a_branch_says_how_far_it_is_behind_its_base() {
+    let agent = Agent::new();
+    agent.commit("src/lib.rs", "one\n");
+    assert_eq!(agent.report(None).behind, 0);
+    agent.teammate_pushes(3);
+    let report = agent.report(None);
+    assert_eq!(report.behind, 3, "the base moved on by three commits");
+    assert_eq!(report.delivery.commits, 1);
+}
+
+#[test]
+fn a_commit_cherry_picked_into_the_base_is_not_unique_any_more() {
+    let agent = Agent::new();
+    let first = agent.commit("one.rs", "one\n");
+    agent.commit("two.rs", "two\n");
+    let report = agent.report(None);
+    assert_eq!(
+        (report.delivery.commits, report.unique_commits),
+        (2, 2),
+        "nothing of the branch is in the base yet"
+    );
+    // The first commit lands in the base as a copy of itself, on top of
+    // another commit (on the same parent it would be the same commit).
+    agent
+        .sandbox
+        .commit(&agent.clone, "other.rs", "other\n", "Add other.rs");
+    let in_clone = |args: &[&str]| agent.sandbox.git(&agent.clone, args);
+    in_clone(&["cherry-pick", "--quiet", &first]);
+    in_clone(&["push", "--quiet", "origin", "main"]);
+    let report = agent.report(None);
+    assert_eq!(report.delivery.commits, 2, "the history still differs");
+    assert_eq!(
+        report.unique_commits, 1,
+        "but one change is already in main"
+    );
 }

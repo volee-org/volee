@@ -1,0 +1,503 @@
+//! The view on screen: a header, the pane, a bottom line that says where the
+//! keys go. A pane larger than the room is cut around its cursor, keeping the
+//! bottom; a smaller one is framed. The pane itself is never resized.
+//!
+//! A pane taller than the room folds its runs of blank rows into one line
+//! first (the rule of ADR 0017): Claude Code pins its prompt to the bottom of
+//! a tall pane, and the bottom alone would show none of its reply.
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier, Style};
+use unicode_width::UnicodeWidthStr;
+use volee_live::{Cell, Frame};
+
+use super::{LiveView, Phase, Placed};
+use crate::app::App;
+use crate::draw::{Frame as Box, boxed, color, place_of, put, role};
+use crate::theme::{self, badge, bold, fg};
+
+/// The pane's first cell shown, on one axis: the end, unless the cursor is
+/// before it.
+fn from_the_end(pane: u16, room: u16, cursor: Option<u16>) -> u16 {
+    let hidden = pane.saturating_sub(room);
+    cursor.map_or(hidden, |c| hidden.min(c))
+}
+
+/// The pane's first column shown: the start, unless the cursor is beyond.
+fn from_the_start(pane: u16, room: u16, cursor: Option<u16>) -> u16 {
+    let hidden = pane.saturating_sub(room);
+    cursor.map_or(0, |c| (c + 2).saturating_sub(room).min(hidden))
+}
+
+fn term(color: volee_live::Color) -> Color {
+    match color {
+        volee_live::Color::Default => Color::Reset,
+        volee_live::Color::Indexed(i) => Color::Indexed(i),
+        volee_live::Color::Rgb(r, g, b) => Color::Rgb(r, g, b),
+    }
+}
+
+fn style_of(cell: &Cell) -> Style {
+    let s = cell.style;
+    let mut style = Style::new().fg(term(s.fg)).bg(term(s.bg));
+    for (on, modifier) in [
+        (s.bold, Modifier::BOLD),
+        (s.dim, Modifier::DIM),
+        (s.italic, Modifier::ITALIC),
+        (s.underline, Modifier::UNDERLINED),
+        (s.inverse, Modifier::REVERSED),
+        (s.strike, Modifier::CROSSED_OUT),
+        (s.hidden, Modifier::HIDDEN),
+    ] {
+        if on {
+            style = style.add_modifier(modifier);
+        }
+    }
+    style
+}
+
+/// What to write in a cell so that the terminal advances exactly as the
+/// pane's did: the emulator and the width tables may disagree, on `⚠️` for
+/// one.
+fn symbol(cell: &Cell) -> &str {
+    let width = if cell.wide { 2 } else { 1 };
+    if cell.text.width() == width {
+        return &cell.text;
+    }
+    let base = cell.text.chars().next().map_or(0, char::len_utf8);
+    let base = &cell.text[..base];
+    if base.width() == width {
+        base
+    } else if cell.wide {
+        "  "
+    } else {
+        " "
+    }
+}
+
+/// A line of the view: a row of the pane, or a run of blank ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Line {
+    Row(u16),
+    Blank { first: u16, rows: u16 },
+}
+
+impl Line {
+    fn first(self) -> u16 {
+        match self {
+            Self::Row(row) | Self::Blank { first: row, .. } => row,
+        }
+    }
+}
+
+/// Fewer blank rows than this are shown as they are.
+const FOLD: u16 = 3;
+
+fn blank(frame: &Frame, row: u16) -> bool {
+    frame.row(row).iter().all(|c| {
+        matches!(c.text.as_str(), "" | " ")
+            && c.style.bg == volee_live::Color::Default
+            && !c.style.inverse
+    })
+}
+
+/// The pane's rows as lines, runs of blank ones folded when they do not all
+/// fit in `height`. The cursor's row is never folded.
+fn lines(frame: &Frame, height: u16) -> Vec<Line> {
+    if frame.rows <= height {
+        return (0..frame.rows).map(Line::Row).collect();
+    }
+    let cursor = frame.cursor.map(|c| c.1);
+    let empty = |row: u16| Some(row) != cursor && blank(frame, row);
+    let mut lines = Vec::new();
+    let mut row = 0;
+    while row < frame.rows {
+        let run = (row..frame.rows).take_while(|r| empty(*r)).count();
+        let run = u16::try_from(run).unwrap_or(0);
+        if run >= FOLD {
+            lines.push(Line::Blank {
+                first: row,
+                rows: run,
+            });
+            row += run;
+        } else {
+            lines.extend((row..=row + run.min(frame.rows - row - 1)).map(Line::Row));
+            row += run + 1;
+        }
+    }
+    lines
+}
+
+/// Writes `lines` of the pane, from its column `from`, into `area`.
+fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u16) {
+    for (line, y) in lines.iter().zip(0..area.height) {
+        let cells = match *line {
+            Line::Row(row) => frame.row(row),
+            Line::Blank { rows, .. } => {
+                let text = format!("⋯ {rows} blank rows ⋯");
+                put(
+                    buffer,
+                    area.x,
+                    area.y + y,
+                    area.width,
+                    &text,
+                    fg(theme::DIM),
+                );
+                continue;
+            }
+        };
+        let shown = area.width.min(frame.columns.saturating_sub(from));
+        for x in 0..shown {
+            let at = usize::from(from + x);
+            let cell = &cells[at];
+            let target = &mut buffer[(area.x + x, area.y + y)];
+            // The second half of a wide character: nothing is written there,
+            // unless its first half is out of sight.
+            if cell.text.is_empty() {
+                target.set_symbol(" ").set_style(style_of(cell));
+                continue;
+            }
+            let cut = cell.wide && x + 1 >= shown;
+            target
+                .set_symbol(if cut { " " } else { symbol(cell) })
+                .set_style(style_of(cell));
+        }
+        // Something is beyond the right edge.
+        let beyond = usize::from(from + area.width);
+        if cells
+            .get(beyond..)
+            .is_some_and(|rest| rest.iter().any(|c| !matches!(c.text.as_str(), "" | " ")))
+        {
+            buffer[(area.right() - 1, area.y + y)]
+                .set_symbol("›")
+                .set_style(fg(theme::DIM));
+        }
+    }
+}
+
+fn rule(buffer: &mut Buffer, y: u16, width: u16) {
+    for x in 0..width {
+        buffer[(x, y)]
+            .set_symbol("━")
+            .set_style(fg(theme::LAVENDER));
+    }
+}
+
+fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
+    let width = buffer.area.width;
+    rule(buffer, 0, width);
+    let mut x = 2;
+    let agent = app.agent(&view.session);
+    let (glyph, words, tint) = match (&view.phase, agent) {
+        (Phase::Left(_), _) => ("◌", "left".to_owned(), theme::DIM.into()),
+        (Phase::Gone(_), _) => ("◌", "gone".to_owned(), theme::DIM.into()),
+        (Phase::Unreachable(_), _) => ("?", "unreachable".to_owned(), theme::RED.into()),
+        (_, Some(agent)) => {
+            let status = app.status(agent);
+            (status.glyph(), status.words(), color(status))
+        }
+        (_, None) => ("◌", "gone".to_owned(), theme::DIM.into()),
+    };
+    x = put(
+        buffer,
+        x,
+        0,
+        width.saturating_sub(x),
+        &format!(" {glyph} {words}"),
+        fg(tint),
+    );
+    x = put(buffer, x, 0, width.saturating_sub(x), "  ", Style::new());
+    x = put(
+        buffer,
+        x,
+        0,
+        width.saturating_sub(x),
+        &view.name,
+        bold(theme::TEXT),
+    );
+    let mut about = Vec::new();
+    if let Some(agent) = agent {
+        about.push(place_of(agent));
+        about.extend(agent.branch.clone());
+        if view.multiplexer.is_empty() {
+            about.push(role(agent).to_owned());
+        }
+    }
+    about.extend((!view.multiplexer.is_empty()).then(|| view.multiplexer.to_owned()));
+    let about = about
+        .iter()
+        .fold(String::new(), |line, part| line + " · " + part);
+    x = put(
+        buffer,
+        x,
+        0,
+        width.saturating_sub(x),
+        &format!("{about} "),
+        fg(theme::DIM),
+    );
+    let right = format!(" {info} ");
+    let wide = u16::try_from(right.width()).unwrap_or(0);
+    let at = width.saturating_sub(wide + 2);
+    if !info.is_empty() && at > x {
+        put(buffer, at, 0, wide, &right, fg(theme::DIM));
+    }
+}
+
+fn bottom(app: &App, view: &LiveView, buffer: &mut Buffer) {
+    let area = buffer.area;
+    let y = area.bottom() - 1;
+    let back = app.back_key();
+    let (mode, tint, says, keys) = match view.phase {
+        Phase::Opening => (
+            "OPENING",
+            theme::YELLOW,
+            format!("keys wait for {}", view.name),
+            format!("{back} back to the tree"),
+        ),
+        Phase::Live => (
+            "LIVE",
+            theme::GREEN,
+            format!("keys go to {}", view.name),
+            format!("{back} back to the tree"),
+        ),
+        Phase::Left(_) | Phase::Gone(_) => (
+            if matches!(view.phase, Phase::Left(_)) {
+                "LEFT"
+            } else {
+                "GONE"
+            },
+            theme::RED,
+            "nothing you type is sent".to_owned(),
+            format!("esc or {back} back to the tree"),
+        ),
+        Phase::Unreachable(_) => (
+            "VIEW",
+            theme::RED,
+            "nothing you type is sent".to_owned(),
+            format!("{back} back to the tree"),
+        ),
+    };
+    let x = put(buffer, 1, y, 12, &format!(" {mode} "), badge(tint)) + 2;
+    let wide = u16::try_from(keys.width()).unwrap_or(0);
+    let at = area.right().saturating_sub(wide + 2);
+    put(
+        buffer,
+        x,
+        y,
+        at.saturating_sub(x + 1),
+        &says,
+        fg(theme::TEXT),
+    );
+    if at > x {
+        put(buffer, at, y, wide, &keys, fg(theme::DIM));
+    }
+}
+
+/// A window over the last screen, saying why nothing moves any more.
+fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
+    let back = app.back_key();
+    let (title, why, keys) = match &view.phase {
+        Phase::Left(why) => (
+            "the agent left the pane",
+            why,
+            "↵ back to the tree".to_owned(),
+        ),
+        Phase::Gone(why) => ("the pane is gone", why, "↵ back to the tree".to_owned()),
+        Phase::Unreachable(why) => (
+            "cannot read this pane",
+            why,
+            format!("r try again     ↵ or {back} back to the tree"),
+        ),
+        Phase::Opening | Phase::Live => return,
+    };
+    let width = body.width.saturating_sub(4).min(76);
+    let inner = usize::from(width.saturating_sub(6));
+    let mut lines = vec![String::new()];
+    lines.extend(crate::draw::windows::wrap(why, inner));
+    lines.push(String::new());
+    lines.push(format!("{} is not typed into any more.", view.name));
+    lines.push(String::new());
+    lines.push(keys);
+    let height = u16::try_from(lines.len() + 3)
+        .unwrap_or(u16::MAX)
+        .min(body.height);
+    let area = Rect::new(
+        body.x + (body.width - width) / 2,
+        body.y + (body.height - height) / 2,
+        width,
+        height,
+    );
+    for y in area.y..area.bottom() {
+        for x in area.x..area.right() {
+            buffer[(x, y)].reset();
+        }
+    }
+    let inside = boxed(buffer, area, title, Box::Focused);
+    for (line, y) in lines.iter().zip(inside.y..inside.bottom()) {
+        put(
+            buffer,
+            inside.x + 2,
+            y,
+            inside.width.saturating_sub(4),
+            line,
+            fg(theme::TEXT),
+        );
+    }
+}
+
+/// Draws the view over the whole screen, and notes where the pane went.
+pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
+    let Some(mut view) = app.live.take() else {
+        return;
+    };
+    let area = buffer.area;
+    let body = Rect::new(0, 1, area.width, area.height - 2);
+    view.placed = Placed::default();
+    view.cursor = None;
+    let mut info = if view.phase == Phase::Opening {
+        "opening…".to_owned()
+    } else {
+        String::new()
+    };
+    if let Some(frame) = &view.frame {
+        let (columns, rows) = (frame.columns, frame.rows);
+        let framed = columns + 2 <= body.width && rows + 2 <= body.height;
+        let (room, from, lines) = if framed {
+            let outer = Rect::new(
+                body.x + (body.width - columns - 2) / 2,
+                body.y + (body.height - rows - 2) / 2,
+                columns + 2,
+                rows + 2,
+            );
+            boxed(buffer, outer, "", Box::Plain);
+            info = format!("{columns}x{rows}");
+            if outer.bottom() < body.bottom() {
+                let note = format!("the pane is {columns}x{rows}: volee never resizes it");
+                put(
+                    buffer,
+                    outer.x + 1,
+                    outer.bottom(),
+                    body.width - outer.x - 1,
+                    &note,
+                    fg(theme::DIM),
+                );
+            }
+            let room = Rect::new(outer.x + 1, outer.y + 1, columns, rows);
+            (room, 0, lines(frame, rows))
+        } else {
+            let mut lines = lines(frame, body.height);
+            let total = u16::try_from(lines.len()).unwrap_or(u16::MAX);
+            let room = Rect::new(
+                body.x,
+                body.y,
+                columns.min(body.width),
+                total.min(body.height),
+            );
+            let cursor = frame.cursor.and_then(|(_, y)| {
+                let at = lines.iter().position(|line| *line == Line::Row(y))?;
+                u16::try_from(at).ok()
+            });
+            let from = from_the_start(columns, room.width, frame.cursor.map(|c| c.0));
+            let top = usize::from(from_the_end(total, room.height, cursor));
+            lines = lines.split_off(top);
+            let below = lines.split_off(usize::from(room.height).min(lines.len()));
+            let above = lines.first().map_or(0, |line| line.first());
+            let cut: Vec<String> = [
+                (above > 0).then(|| format!("↑{above}")),
+                (from > 0).then(|| format!("←{from}")),
+                (columns - from > room.width).then(|| format!("→{}", columns - from - room.width)),
+                below
+                    .first()
+                    .map(|line| format!("↓{}", rows - line.first())),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            info = if cut.is_empty() {
+                format!("{columns}x{rows}")
+            } else {
+                format!("{columns}x{rows} · cut {}", cut.join(" "))
+            };
+            (room, from, lines)
+        };
+        pane(buffer, frame, &lines, room, from);
+        view.cursor = frame.cursor.filter(|_| view.typing()).and_then(|(x, y)| {
+            let x = x.checked_sub(from).filter(|x| *x < room.width)?;
+            let y = lines.iter().position(|line| *line == Line::Row(y))?;
+            Some((room.x + x, room.y + u16::try_from(y).ok()?))
+        });
+        view.placed = Placed {
+            at: (room.x, room.y),
+            column: from,
+            rows: lines.iter().map(|line| line.first()).collect(),
+            width: room.width,
+        };
+        if matches!(view.phase, Phase::Left(_) | Phase::Gone(_)) {
+            "last screen".clone_into(&mut info);
+        }
+    }
+    header(app, &view, buffer, &info);
+    bottom(app, &view, buffer);
+    ended(app, &view, buffer, body);
+    app.live = Some(view);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_larger_pane_keeps_its_bottom_and_follows_the_cursor() {
+        // Rows: the end, unless the cursor is above what would show.
+        assert_eq!(from_the_end(50, 28, Some(45)), 22);
+        assert_eq!(from_the_end(50, 28, Some(3)), 3);
+        assert_eq!(from_the_end(20, 28, None), 0);
+        // Columns: the start, unless the cursor is beyond.
+        assert_eq!(from_the_start(200, 100, Some(32)), 0);
+        assert_eq!(from_the_start(200, 100, Some(150)), 52);
+        assert_eq!(from_the_start(200, 100, Some(199)), 100);
+    }
+
+    #[test]
+    fn blank_rows_fold_only_when_the_pane_does_not_fit() {
+        let cell = |text: &str| Cell {
+            text: text.to_owned(),
+            ..Cell::default()
+        };
+        let frame = Frame {
+            columns: 1,
+            rows: 9,
+            cells: ["a", " ", " ", " ", "b", " ", " ", " ", " "]
+                .map(cell)
+                .to_vec(),
+            cursor: Some((0, 7)),
+        };
+        let blank = |first, rows| Line::Blank { first, rows };
+        assert_eq!(
+            lines(&frame, 5),
+            vec![
+                Line::Row(0),
+                blank(1, 3),
+                Line::Row(4),
+                Line::Row(5),
+                Line::Row(6),
+                Line::Row(7),
+                Line::Row(8),
+            ]
+        );
+        assert_eq!(lines(&frame, 9).len(), 9);
+    }
+
+    #[test]
+    fn a_character_the_tables_disagree_on_does_not_shift_the_line() {
+        let cell = |text: &str, wide| Cell {
+            text: text.to_owned(),
+            wide,
+            ..Cell::default()
+        };
+        assert_eq!(symbol(&cell("⚠\u{fe0f}", false)), "⚠");
+        assert_eq!(symbol(&cell("漢", true)), "漢");
+        assert_eq!(symbol(&cell("e\u{301}", false)), "e\u{301}");
+    }
+}

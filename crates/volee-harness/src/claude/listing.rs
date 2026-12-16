@@ -130,7 +130,7 @@ pub fn parse_listing(stdout: &[u8]) -> Result<Listing, ParseError> {
 /// | `state` | volee state |
 /// | --- | --- |
 /// | `working` | working |
-/// | `blocked` | needs input, with [`input_request`] of `waitingFor` (or "blocked" when absent) |
+/// | `blocked` | needs input, with `input_request` of `waitingFor` (or "blocked" when absent) |
 /// | `done` | done while the process is alive ("ready for the next prompt"), stopped otherwise |
 /// | `failed` | failed |
 /// | `stopped` | stopped |
@@ -141,7 +141,7 @@ pub fn parse_listing(stdout: &[u8]) -> Result<Listing, ParseError> {
 /// | `status` | volee state |
 /// | --- | --- |
 /// | `busy` | working |
-/// | `waiting` | needs input, with [`input_request`] of `waitingFor` (or "waiting" when absent) |
+/// | `waiting` | needs input, with `input_request` of `waitingFor` (or "waiting" when absent) |
 /// | `idle` | idle |
 /// | none | idle while the process is alive, stopped otherwise |
 pub fn session_state(
@@ -180,7 +180,7 @@ pub fn session_state(
 /// `permission prompt` is a permission (the tool is not reported), `input
 /// needed` a question, `dialog open` a dialog; anything else, such as
 /// `sandbox request` or `worker request`, is kept as is.
-pub fn input_request(waiting_for: &str) -> InputRequest {
+fn input_request(waiting_for: &str) -> InputRequest {
     match waiting_for.trim() {
         "permission prompt" => InputRequest::Permission { tool: None },
         "input needed" => InputRequest::Question,
@@ -198,8 +198,8 @@ mod tests {
     /// Two elements shaped exactly like Claude Code 2.1.319's output (same
     /// keys and value types), with invented values.
     const SAMPLE: &str = r#"[
-{"id":"7d3c1f0a","cwd":"/Users/me/work/alpha","kind":"background","startedAt":1790000000000,"sessionId":"7d3c1f0a-2b4e-4c6d-9e8f-0a1b2c3d4e5f","name":"refactor the parser","state":"done"},
-{"pid":4242,"id":"c4e5a6b7","cwd":"/Users/me/work/beta/.claude/worktrees/fix-login","kind":"background","startedAt":1790000360000,"sessionId":"c4e5a6b7-8901-4cde-8f01-23456789abcd","name":"fix the login flow","status":"busy","state":"working"}
+{"id":"7d3c1f0a","cwd":"/Users/you/work/alpha","kind":"background","startedAt":1790000000000,"sessionId":"7d3c1f0a-2b4e-4c6d-9e8f-0a1b2c3d4e5f","name":"refactor the parser","state":"done"},
+{"pid":4242,"id":"c4e5a6b7","cwd":"/Users/you/work/beta/.claude/worktrees/fix-login","kind":"background","startedAt":1790000360000,"sessionId":"c4e5a6b7-8901-4cde-8f01-23456789abcd","name":"fix the login flow","status":"busy","state":"working"}
 ]"#;
 
     fn parse(json: &str) -> Listing {
@@ -242,7 +242,7 @@ mod tests {
                 ListedSession {
                     key: SessionKey::claude("7d3c1f0a-2b4e-4c6d-9e8f-0a1b2c3d4e5f"),
                     name: Some("refactor the parser".into()),
-                    cwd: "/Users/me/work/alpha".into(),
+                    cwd: "/Users/you/work/alpha".into(),
                     state: AgentState::Stopped,
                     alive: false,
                     background: true,
@@ -253,7 +253,7 @@ mod tests {
                 ListedSession {
                     key: SessionKey::claude("c4e5a6b7-8901-4cde-8f01-23456789abcd"),
                     name: Some("fix the login flow".into()),
-                    cwd: "/Users/me/work/beta/.claude/worktrees/fix-login".into(),
+                    cwd: "/Users/you/work/beta/.claude/worktrees/fix-login".into(),
                     state: AgentState::Working,
                     alive: true,
                     background: true,

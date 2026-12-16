@@ -1,0 +1,1457 @@
+//! What the person does from the interface (stage 3): decide permissions and
+//! questions, read and act on finished work, open a diff or an editor, read
+//! the journal, tidy a worktree. State and keys only, no IO: what has to
+//! happen outside is an [`crate::app::Effect`].
+
+pub(crate) mod diff;
+pub(crate) mod draw;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use serde_json::Value;
+use volee_proto::act::{
+    Acted, Decision, EditorParams, JournalLine, ReviewView, Settings, WorkView, WorktreeList,
+    WorktreeRow,
+};
+use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
+
+use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
+use crate::end::Target;
+
+/// No key decides anything this long after a request appears or changes
+/// under the cursor: it was meant for what was there before.
+pub(crate) const GUARD_MS: i64 = 500;
+/// How often typing an answer asks for more time.
+const EXTEND_EVERY_MS: i64 = 30_000;
+
+/// A request of the daemon, answered later by a [`Reply`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Call {
+    /// Allow, deny, answer.
+    Decide(String, Decision),
+    /// More time for a question.
+    Extend(String),
+    /// An agent's finished work.
+    Work(String),
+    /// The same read, asked by `m`: the merge confirmation is built from its
+    /// reply and from nothing held earlier.
+    MergeRead(String),
+    /// Ask for the pre-review.
+    Review(String),
+    /// Merge the tip that was read.
+    Merge(String, String, Option<String>),
+    /// Send a fix request.
+    Fix(String, String),
+    /// Set the risk by hand.
+    Risk(String, Option<String>),
+    /// The journal.
+    Journal,
+    /// The worktrees.
+    Worktrees,
+    /// Remove a delivered worktree.
+    Tidy(PathBuf, PathBuf),
+    /// Close a mission, keeping this line.
+    CloseMission(String, String),
+    /// The projects, ignored and with sessions.
+    Projects,
+    /// Ignore the project of a directory.
+    Ignore(PathBuf),
+    /// Take an ignored project back.
+    Restore(PathBuf),
+}
+
+/// What the daemon answered.
+#[derive(Clone, Debug)]
+pub enum Reply {
+    /// An action ran; `title` names it.
+    Acted {
+        /// What was done.
+        title: &'static str,
+        /// The outcome.
+        acted: Acted,
+    },
+    /// Finished work.
+    Work(Box<WorkView>),
+    /// The read `m` asked for, which the merge confirmation is built from.
+    MergeWork(Box<WorkView>),
+    /// The review of an agent.
+    Review(String, ReviewView),
+    /// The journal.
+    Journal(Vec<JournalLine>),
+    /// The worktrees.
+    Worktrees(WorktreeList),
+    /// The projects.
+    Projects(volee_proto::act::ProjectList),
+    /// Editors and diff tool.
+    Settings(Settings),
+    /// A call failed.
+    Failed(String),
+}
+
+/// A program to open: resolved through the daemon, then run here or in a
+/// floating pane.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Open {
+    /// An editor on a file or a worktree.
+    Editor(EditorParams),
+    /// The diff tool on a worktree.
+    Diff {
+        /// The worktree.
+        dir: PathBuf,
+        /// The branch it is compared with.
+        base: String,
+        /// The branch, for finished work; `None` includes what is not
+        /// committed.
+        branch: Option<String>,
+    },
+}
+
+/// What the keys act on, over the views.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Mode {
+    #[default]
+    None,
+    /// The whole of a permission or a question.
+    Request(String),
+    /// The reason of a denial.
+    Reason { id: String, text: String },
+    /// The finished work of a session, in the view area.
+    Work(String),
+    /// `y` merges.
+    Merge {
+        session: String,
+        tip: String,
+        /// The base the confirmation names.
+        base: Option<String>,
+    },
+    /// The text of a fix request.
+    Fix { session: String, text: String },
+    /// `y` removes the worktree.
+    Tidy {
+        repo: PathBuf,
+        path: PathBuf,
+        branch: String,
+    },
+    /// `y` ignores the project; `back` returns to the projects window.
+    Ignore {
+        path: PathBuf,
+        name: String,
+        sessions: usize,
+        back: bool,
+    },
+    /// The projects window: `Z` ignores one, `z` takes one back.
+    Projects,
+    /// Which editor.
+    Editors(EditorParams),
+    /// `↵` closes the mission, with the line being typed.
+    CloseMission { name: String, text: String },
+    /// `y` ends the session. The window comes when the look answers, so a
+    /// key already on its way must not answer it: see [`GUARD_MS`].
+    End {
+        session: String,
+        target: Target,
+        since: i64,
+    },
+}
+
+/// The answers being given to a question.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Form {
+    pub(crate) id: String,
+    pub(crate) step: usize,
+    pub(crate) cursor: usize,
+    pub(crate) ticked: BTreeSet<usize>,
+    pub(crate) answers: BTreeMap<String, String>,
+    /// The line of "Other answer" while it is typed.
+    pub(crate) typing: Option<String>,
+    extended_at: i64,
+}
+
+/// The state of stage 3.
+#[derive(Clone, Debug, Default)]
+pub struct Act {
+    pub(crate) mode: Mode,
+    pub(crate) form: Option<Form>,
+    /// The request under the cursor, and since when.
+    armed: Option<(String, i64)>,
+    /// The request whose whole text is on screen, as last drawn.
+    pub(crate) whole: Option<String>,
+    /// Editors and diff tool.
+    pub(crate) settings: Settings,
+    /// The finished work on screen.
+    pub(crate) work: Option<WorkView>,
+    pub(crate) journal: Vec<JournalLine>,
+    pub(crate) worktrees: WorktreeList,
+    pub(crate) worktrees_read: bool,
+    /// The projects window's rows.
+    pub(crate) projects: volee_proto::act::ProjectList,
+    /// The row of the projects window.
+    pub(crate) project_row: usize,
+    /// The worktrees are being read; `again` when what they depend on moved
+    /// since that read was asked.
+    reading: bool,
+    again: bool,
+    /// The worktree being removed, until the daemon answers.
+    pub(crate) removing: Option<PathBuf>,
+    /// A worktree removed while a read was on its way, which may still list it.
+    removed: Option<PathBuf>,
+    /// The line of Messages the selection was on, and its place.
+    line: Option<(String, usize)>,
+    /// The row of the journal or of the worktrees, the file of the work.
+    pub(crate) cursor: usize,
+    /// How far a long text is scrolled.
+    pub(crate) scroll: u16,
+    /// What is being done, so that it is not asked twice.
+    pub(crate) busy: Option<&'static str>,
+}
+
+/// The questions of a card: text, header, options, several allowed.
+pub(crate) struct Asked {
+    pub(crate) question: String,
+    pub(crate) header: String,
+    pub(crate) options: Vec<(String, String)>,
+    pub(crate) multi: bool,
+}
+
+pub(crate) fn asked(card: &DecisionCard) -> Vec<Asked> {
+    let text = |value: &Value, key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    card.questions
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|question| Asked {
+            question: text(question, "question"),
+            header: text(question, "header"),
+            multi: question
+                .get("multiSelect")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            options: question
+                .get("options")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|option| (text(option, "label"), text(option, "description")))
+                .collect(),
+        })
+        .collect()
+}
+
+impl App {
+    /// The held request the keys act on: the open card's, else the
+    /// selection's.
+    pub(crate) fn request(&self) -> Option<&DecisionCard> {
+        match &self.act.mode {
+            Mode::Request(id) | Mode::Reason { id, .. } => {
+                self.snapshot.decisions.iter().find(|d| &d.id == id)
+            }
+            _ => self.decision(self.selected.as_deref()?),
+        }
+    }
+
+    /// Held requests and questions of no listed agent (`ask_human`).
+    pub(crate) fn orphans(&self) -> Vec<&DecisionCard> {
+        self.snapshot
+            .decisions
+            .iter()
+            .filter(|d| self.agent(&d.session_id).is_none())
+            .collect()
+    }
+
+    /// The lines of Messages: what waits for you, then what is to read.
+    pub(crate) fn messages(&self) -> Vec<String> {
+        let (waiting, finished) = self.column();
+        let mut ids: Vec<String> = waiting.iter().map(|a| a.session_id.clone()).collect();
+        for orphan in self.orphans() {
+            if !ids.contains(&orphan.session_id) {
+                ids.push(orphan.session_id.clone());
+            }
+        }
+        ids.extend(finished.iter().map(|a| a.session_id.clone()));
+        ids
+    }
+
+    /// The selected agent, when it has finished work.
+    pub(crate) fn finished_selection(&self) -> Option<&UiAgent> {
+        let agent = match &self.act.mode {
+            Mode::Work(session) => self.agent(session)?,
+            _ => self.selected_agent()?,
+        };
+        (self.mode_work().is_some() || self.status(agent) == Status::Finished).then_some(agent)
+    }
+
+    fn mode_work(&self) -> Option<&str> {
+        match &self.act.mode {
+            Mode::Work(session) => Some(session),
+            _ => None,
+        }
+    }
+
+    /// Starts the 500 ms again when the request under the cursor is another
+    /// one. Called after every key, click and snapshot.
+    pub(crate) fn arm(&mut self) {
+        self.follow_lines();
+        let id = self.request().map(|card| card.id.clone());
+        match (id, &self.act.armed) {
+            (Some(id), Some((armed, _))) if *armed == id => {}
+            (Some(id), _) => self.act.armed = Some((id, self.now)),
+            (None, _) => self.act.armed = None,
+        }
+    }
+
+    /// When the selected line of Messages leaves the list (merged, answered,
+    /// read), the line that took its place is selected.
+    pub(crate) fn follow_lines(&mut self) {
+        if self.view != View::Messages || !matches!(self.act.mode, Mode::None) {
+            return;
+        }
+        let ids = self.messages();
+        if let Some((id, at)) = &self.act.line
+            && self.selected.as_ref() == Some(id)
+            && !ids.contains(id)
+            && let Some(next) = ids.get((*at).min(ids.len().saturating_sub(1)))
+        {
+            self.selected = Some(next.clone());
+        }
+        if let Some(at) = ids.iter().position(|id| Some(id) == self.selected.as_ref()) {
+            self.act.line = self.selected.clone().map(|id| (id, at));
+        }
+    }
+
+    /// Asks for the worktrees, one read at a time: what moves while one runs
+    /// asks for another when it answers.
+    pub(crate) fn read_worktrees(&mut self) -> Option<Effect> {
+        if self.act.reading {
+            self.act.again = true;
+            return None;
+        }
+        self.act.reading = true;
+        Some(Effect::Call(Call::Worktrees))
+    }
+
+    fn armed(&self, id: &str) -> bool {
+        matches!(&self.act.armed, Some((armed, since)) if armed == id && self.now - since >= GUARD_MS)
+    }
+
+    fn told(&mut self, title: &str, line: &str) {
+        self.overlay = Some(Overlay::Told(Report {
+            title: title.to_owned(),
+            lines: vec![line.to_owned()],
+        }));
+    }
+
+    fn close(&mut self) {
+        self.act.mode = Mode::None;
+        self.act.form = None;
+        self.act.scroll = 0;
+        self.act.cursor = 0;
+    }
+
+    /// What a new snapshot changes: cards that are gone close.
+    pub(crate) fn settle(&mut self) {
+        let gone = match &self.act.mode {
+            Mode::Request(id) | Mode::Reason { id, .. } => {
+                !self.snapshot.decisions.iter().any(|d| &d.id == id)
+            }
+            _ => false,
+        };
+        if gone {
+            self.close();
+            self.told(
+                "gone",
+                "This request is gone: it was answered in the terminal, or its hold ran out and the terminal asks now.",
+            );
+        }
+        self.arm();
+    }
+
+    /// Opens what `o` opens for the selection; `false` for an agent with
+    /// nothing to decide or read.
+    pub(crate) fn open_selected(&mut self) -> Option<Option<Effect>> {
+        let selected = self.selected.clone()?;
+        if let Some((id, kind)) = self.decision(&selected).map(|c| (c.id.clone(), c.kind)) {
+            self.close();
+            if kind == DecisionKind::Question {
+                self.act.form = Some(Form {
+                    id: id.clone(),
+                    ..Form::default()
+                });
+            }
+            self.act.mode = Mode::Request(id);
+            return Some(None);
+        }
+        let agent = self.agent(&selected)?;
+        if self.status(agent) != Status::Finished {
+            return None;
+        }
+        Some(Some(self.open_work(selected)))
+    }
+
+    fn open_work(&mut self, session: String) -> Effect {
+        self.close();
+        self.mark_read(&session);
+        if self
+            .act
+            .work
+            .as_ref()
+            .is_some_and(|w| w.session_id != session)
+        {
+            self.act.work = None;
+        }
+        self.act.mode = Mode::Work(session.clone());
+        Effect::Call(Call::Work(session))
+    }
+
+    fn decide(&mut self, id: String, decision: Decision) -> Effect {
+        self.close();
+        Effect::Call(Call::Decide(id, decision))
+    }
+
+    /// `y`, `a`, `n`, `r`, `t` on a permission.
+    fn permission_key(&mut self, c: char) -> Option<Effect> {
+        let card = self.request()?.clone();
+        if !self.armed(&card.id) {
+            return None;
+        }
+        if self.act.whole.as_deref() != Some(&card.id) {
+            // Nobody approves what they cannot read.
+            self.close();
+            self.act.mode = Mode::Request(card.id);
+            return None;
+        }
+        match c {
+            'y' => Some(self.decide(card.id, Decision::Allow { suggestion: None })),
+            'a' => match card.suggestions.first() {
+                Some(first) => {
+                    let suggestion = Some(first.index);
+                    Some(self.decide(card.id, Decision::Allow { suggestion }))
+                }
+                None => {
+                    self.told(
+                        "allow always",
+                        "Claude Code suggests no rule here: `y` allows once.",
+                    );
+                    None
+                }
+            },
+            'n' => Some(self.decide(card.id, Decision::Deny { message: None })),
+            'r' => {
+                self.close();
+                self.act.mode = Mode::Reason {
+                    id: card.id,
+                    text: String::new(),
+                };
+                None
+            }
+            't' => Some(self.decide(card.id, Decision::Terminal)),
+            _ => None,
+        }
+    }
+
+    /// The keys of an open question.
+    fn question_key(&mut self, code: KeyCode) -> Option<Effect> {
+        let card = self.request()?.clone();
+        let questions = asked(&card);
+        let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
+        let question = questions.get(form.step)?;
+        // The options, then "Other answer".
+        let last = question.options.len();
+        match code {
+            KeyCode::Up | KeyCode::Char('k') => form.cursor = form.cursor.saturating_sub(1),
+            KeyCode::Down | KeyCode::Char('j') => form.cursor = (form.cursor + 1).min(last),
+            KeyCode::Char(c @ '1'..='9') => {
+                let at = usize::from(c as u8 - b'1');
+                if at <= last {
+                    form.cursor = at;
+                    if question.multi && at < last && !form.ticked.remove(&at) {
+                        form.ticked.insert(at);
+                    }
+                }
+            }
+            KeyCode::Char(' ') if question.multi && form.cursor < last => {
+                if !form.ticked.remove(&form.cursor) {
+                    form.ticked.insert(form.cursor);
+                }
+            }
+            KeyCode::Char('t') if card.expires_at > 0 => {
+                return self
+                    .armed(&card.id)
+                    .then(|| self.decide(card.id.clone(), Decision::Terminal));
+            }
+            KeyCode::Enter => {
+                if !self.armed(&card.id) {
+                    return None;
+                }
+                if form.cursor == last {
+                    form.typing = Some(String::new());
+                    form.extended_at = self.now;
+                    self.act.form = Some(form);
+                    return (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)));
+                }
+                let answer = if question.multi {
+                    form.ticked
+                        .iter()
+                        .filter_map(|at| question.options.get(*at))
+                        .map(|(label, _)| label.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                } else {
+                    question.options.get(form.cursor)?.0.clone()
+                };
+                if answer.is_empty() {
+                    return None;
+                }
+                return self.answered(&card, &questions, form, answer);
+            }
+            _ => {}
+        }
+        self.act.form = Some(form);
+        None
+    }
+
+    /// Takes the answer of the current step, sends when it was the last.
+    fn answered(
+        &mut self,
+        card: &DecisionCard,
+        questions: &[Asked],
+        mut form: Form,
+        answer: String,
+    ) -> Option<Effect> {
+        form.answers
+            .insert(questions.get(form.step)?.question.clone(), answer);
+        if form.step + 1 < questions.len() {
+            form.step += 1;
+            form.cursor = 0;
+            form.ticked.clear();
+            form.typing = None;
+            self.act.form = Some(form);
+            return None;
+        }
+        let answers = form.answers;
+        Some(self.decide(card.id.clone(), Decision::Answer { answers }))
+    }
+
+    /// A key while a line of text is typed: an answer, a reason, a fix.
+    fn text_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
+        let typing = self.act.form.as_ref().is_some_and(|f| f.typing.is_some());
+        let text_mode = matches!(
+            self.act.mode,
+            Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. }
+        );
+        if !typing && !text_mode {
+            return None;
+        }
+        let clear = key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('u');
+        match key.code {
+            KeyCode::Esc => {
+                match &mut self.act.form {
+                    Some(form) if typing => form.typing = None,
+                    _ => self.back_from_text(),
+                }
+                return Some(None);
+            }
+            KeyCode::Enter => return Some(self.send_text()),
+            _ => {}
+        }
+        let text = self.typed()?;
+        match key.code {
+            _ if clear => text.clear(),
+            KeyCode::Backspace => {
+                text.pop();
+            }
+            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => text.push(c),
+            _ => {}
+        }
+        Some(self.keep_waiting())
+    }
+
+    fn typed(&mut self) -> Option<&mut String> {
+        match &mut self.act.mode {
+            Mode::Reason { text, .. }
+            | Mode::Fix { text, .. }
+            | Mode::CloseMission { text, .. } => Some(text),
+            _ => self.act.form.as_mut().and_then(|f| f.typing.as_mut()),
+        }
+    }
+
+    /// While the person types an answer, the hold is extended.
+    fn keep_waiting(&mut self) -> Option<Effect> {
+        let card = self.request()?;
+        if card.kind != DecisionKind::Question || card.expires_at == 0 {
+            return None;
+        }
+        let id = card.id.clone();
+        let now = self.now;
+        let form = self.act.form.as_mut()?;
+        (now - form.extended_at >= EXTEND_EVERY_MS).then(|| {
+            form.extended_at = now;
+            Effect::Call(Call::Extend(id))
+        })
+    }
+
+    fn back_from_text(&mut self) {
+        match self.act.mode.clone() {
+            Mode::Reason { id, .. } => self.act.mode = Mode::Request(id),
+            Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
+            Mode::CloseMission { .. } => self.close(),
+            _ => {}
+        }
+    }
+
+    fn send_text(&mut self) -> Option<Effect> {
+        match self.act.mode.clone() {
+            Mode::Reason { id, text } => {
+                let message = Some(text.trim().to_owned()).filter(|t| !t.is_empty());
+                Some(self.decide(id, Decision::Deny { message }))
+            }
+            Mode::Fix { session, text } => {
+                if text.trim().is_empty() {
+                    return None;
+                }
+                self.act.mode = Mode::Work(session.clone());
+                self.act.busy = Some("sending the fix request…");
+                Some(Effect::Call(Call::Fix(session, text)))
+            }
+            Mode::CloseMission { name, text } => {
+                self.close();
+                // An agent may have started again while the line was typed.
+                if !self.refused_to_close(&name) {
+                    self.act.busy = Some("closing the mission…");
+                    return Some(Effect::Call(Call::CloseMission(name, text)));
+                }
+                None
+            }
+            _ => {
+                let card = self.request()?.clone();
+                let mut form = self.act.form.clone()?;
+                let typed = form.typing.take()?.trim().to_owned();
+                if typed.is_empty() {
+                    return None;
+                }
+                let questions = asked(&card);
+                let question = questions.get(form.step)?;
+                // Ticked options of a multiple choice go with the text.
+                let answer = form
+                    .ticked
+                    .iter()
+                    .filter_map(|at| question.options.get(*at))
+                    .map(|(label, _)| label.clone())
+                    .chain(std::iter::once(typed))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                self.answered(&card, &questions, form, answer)
+            }
+        }
+    }
+
+    /// Text pasted: it goes where text is typed, and is never a key.
+    pub fn paste(&mut self, pasted: &str) -> Option<Effect> {
+        if self.live.is_some() {
+            return self.live_paste(pasted);
+        }
+        let clean: String = pasted.replace("\r\n", "\n").replace('\r', "\n");
+        if self.filtering {
+            self.filter.push_str(clean.trim_end_matches('\n'));
+            return None;
+        }
+        // The setup has no field to type in.
+        if self.overlay.is_none() && self.setup.is_some() {
+            return None;
+        }
+        // The launch dialog reads keys: a pasted line break must not launch.
+        if matches!(self.overlay, Some(Overlay::New(_))) {
+            for c in clean.trim_end_matches('\n').chars() {
+                let c = if c.is_control() { ' ' } else { c };
+                self.form_key(KeyCode::Char(c));
+            }
+            return None;
+        }
+        if self.overlay.is_some() {
+            return None;
+        }
+        self.typed()?.push_str(&clean);
+        let effect = self.keep_waiting();
+        self.played(effect)
+    }
+
+    /// The row of a list view under the cursor.
+    pub(crate) fn worktree(&self) -> Option<&WorktreeRow> {
+        self.act.worktrees.rows.get(self.act.cursor)
+    }
+
+    fn worktree_key(&mut self, c: char) -> Option<Effect> {
+        let row = self.worktree()?.clone();
+        match c {
+            'd' => {
+                let Some(base) = row.base else {
+                    self.told(
+                        "diff",
+                        "This repository has no base branch to compare with.",
+                    );
+                    return None;
+                };
+                Some(Effect::Open(Open::Diff {
+                    dir: row.path,
+                    base,
+                    branch: None,
+                }))
+            }
+            'e' | 'E' => self.edit(None, Some(row.path), None, 1),
+            // One removal at a time.
+            'c' if self.act.removing.is_some() => None,
+            'c' => {
+                match row.kept_because {
+                    Some(why) => self.told("kept", &format!("Not removed: {why}.")),
+                    None => {
+                        self.act.mode = Mode::Tidy {
+                            repo: row.repo,
+                            path: row.path,
+                            branch: row.branch.unwrap_or_default(),
+                        };
+                    }
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// The open mission volee launched that the selected agent is part of.
+    pub(crate) fn selected_mission(&self) -> Option<&str> {
+        let name = self.selected_agent()?.mission.as_deref()?;
+        self.snapshot
+            .missions
+            .iter()
+            .any(|m| m.name == name && m.closed_on.is_none())
+            .then_some(name)
+    }
+
+    /// Why a mission cannot be closed yet, one line per agent in the way.
+    pub(crate) fn holds_open(&self, mission: &str) -> Vec<String> {
+        self.snapshot
+            .agents
+            .iter()
+            .filter(|a| a.mission.as_deref() == Some(mission))
+            .filter_map(|agent| {
+                let running = agent.alive && agent.subagents.iter().any(|s| s.ended_at.is_none());
+                let why = match self.own_status(agent) {
+                    Status::Permission => "waits for your permission",
+                    Status::Question => "asks you a question",
+                    Status::Waiting => "waits for you in its terminal",
+                    Status::Failed => "stopped on an error",
+                    Status::Working => "is working",
+                    _ if running => "has a subagent working",
+                    Status::Finished if !self.was_read(&agent.session_id) => {
+                        "finished work you have not read"
+                    }
+                    _ => return None,
+                };
+                Some(format!("{} {why}.", Self::name(agent)))
+            })
+            .collect()
+    }
+
+    /// Says why, when the mission cannot be closed.
+    fn refused_to_close(&mut self, mission: &str) -> bool {
+        let mut lines = self.holds_open(mission);
+        if lines.is_empty() {
+            return false;
+        }
+        lines.insert(0, "Not closed, nothing changed:".to_owned());
+        self.overlay = Some(Overlay::Told(Report {
+            title: format!("close mission {mission}"),
+            lines,
+        }));
+        true
+    }
+
+    /// `x`: close the mission of the selection.
+    fn close_key(&mut self) {
+        let Some(name) = self.selected_mission().map(str::to_owned) else {
+            let elsewhere = self.selected_agent().is_some_and(|a| a.mission.is_some());
+            self.note = Some(if elsewhere {
+                "volee did not launch this mission: close it where it was started.".to_owned()
+            } else {
+                "`x` closes a mission: select its coordinator or one of its workers.".to_owned()
+            });
+            return;
+        };
+        if self.refused_to_close(&name) {
+            return;
+        }
+        let text = self
+            .snapshot
+            .missions
+            .iter()
+            .find(|m| m.name == name)
+            .and_then(|m| m.objective.as_deref()?.lines().next())
+            .unwrap_or_default()
+            .to_owned();
+        self.close();
+        self.act.mode = Mode::CloseMission { name, text };
+    }
+
+    /// `X`: end the selected agent. Where it runs is looked up first; the
+    /// confirmation comes with the answer.
+    fn end_key(&mut self) -> Option<Effect> {
+        let Some(agent) = self.selected_agent() else {
+            self.note = Some("`X` ends an agent: select one.".to_owned());
+            return None;
+        };
+        if !agent.alive {
+            self.note = Some(format!("{} has ended already.", Self::name(agent)));
+            return None;
+        }
+        let session = agent.session_id.clone();
+        self.act.busy = Some("looking for its terminal…");
+        Some(Effect::CheckEnd(session))
+    }
+
+    /// What the look for `session` found.
+    pub(crate) fn can_end(&mut self, session: String, found: Result<Target, String>) {
+        self.act.busy = None;
+        // Asked about what is still selected, with nothing opened since.
+        if self.selected.as_ref() != Some(&session)
+            || self.overlay.is_some()
+            || self.live.is_some()
+            || !matches!(self.act.mode, Mode::None)
+        {
+            return;
+        }
+        match found {
+            Ok(target) => {
+                self.act.mode = Mode::End {
+                    session,
+                    target,
+                    since: self.now,
+                };
+            }
+            Err(why) => {
+                let name = self
+                    .agent(&session)
+                    .map_or_else(|| session.clone(), Self::name);
+                self.told(
+                    &format!("end {name}"),
+                    &format!("Not ended, nothing changed: {why}"),
+                );
+            }
+        }
+    }
+
+    /// Opens an editor, asking which one when there are several.
+    fn edit(
+        &mut self,
+        session_id: Option<String>,
+        dir: Option<PathBuf>,
+        file: Option<String>,
+        line: u32,
+    ) -> Option<Effect> {
+        let mut params = EditorParams {
+            editor: String::new(),
+            session_id,
+            dir,
+            file,
+            line,
+        };
+        match self.act.settings.editors.as_slice() {
+            [] => {
+                self.told(
+                    "editor",
+                    "No editor is known yet: the daemon did not answer.",
+                );
+                None
+            }
+            [only] => {
+                params.editor.clone_from(&only.name);
+                Some(Effect::Open(Open::Editor(params)))
+            }
+            _ => {
+                self.act.mode = Mode::Editors(params);
+                None
+            }
+        }
+    }
+
+    /// The file under the cursor of the work screen, with the line of the
+    /// first thing the review found in it.
+    fn work_file(&self) -> Option<(String, u32)> {
+        let work = self.act.work.as_ref()?;
+        let file = work.files.get(self.act.cursor)?;
+        let line = work
+            .review
+            .findings
+            .iter()
+            .find(|finding| finding.file == file.path)
+            .and_then(|finding| finding.line)
+            .unwrap_or(1);
+        Some((file.path.clone(), line))
+    }
+
+    /// `d`, `r`, `f`, `m`, `e`, `E`, `R` on an agent.
+    fn work_key(&mut self, c: char) -> Option<Option<Effect>> {
+        let agent = match &self.act.mode {
+            Mode::Work(session) => self.agent(session),
+            _ => self.selected_agent(),
+        }?
+        .clone();
+        let finished = self.finished_selection().is_some();
+        let session = agent.session_id.clone();
+        let effect = match c {
+            // On the work screen, the base the work was read against.
+            'd' => match self
+                .act
+                .work
+                .as_ref()
+                .filter(|w| w.session_id == session && self.mode_work().is_some())
+                .and_then(|w| w.base.clone())
+                .or_else(|| agent.base.clone())
+            {
+                Some(base) => Some(Effect::Open(Open::Diff {
+                    dir: agent.cwd.clone(),
+                    base,
+                    branch: agent.branch.clone().filter(|_| finished),
+                })),
+                None => {
+                    self.told("diff", "No base branch is known for this agent.");
+                    None
+                }
+            },
+            'E' => self.edit(Some(session), None, None, 1),
+            'e' => {
+                let file = self.mode_work().and_then(|_| self.work_file());
+                match file {
+                    Some((file, line)) => self.edit(Some(session), None, Some(file), line),
+                    None => self.edit(Some(session), None, None, 1),
+                }
+            }
+            'r' if finished => {
+                self.act.busy = Some("asking for the review…");
+                Some(Effect::Call(Call::Review(session)))
+            }
+            'f' if finished => {
+                self.act.mode = Mode::Fix {
+                    session,
+                    text: String::new(),
+                };
+                None
+            }
+            'm' if finished => {
+                let work = self
+                    .act
+                    .work
+                    .as_ref()
+                    .filter(|w| w.session_id == session && self.mode_work().is_some());
+                match work {
+                    // Read before merging: the first `m` on a line opens the
+                    // work, and says so.
+                    None if self.mode_work().is_none() => {
+                        self.note =
+                            Some("Reading the work first: press m again to merge it.".to_owned());
+                        Some(self.open_work(session))
+                    }
+                    // The work screen is open: `m` asks at once, and the
+                    // confirmation is built from a read made now, never from
+                    // the one the last tick left on screen: the agent may
+                    // have committed since (see `Reply::MergeWork`).
+                    _ => {
+                        self.act.busy = Some("reading the work to merge…");
+                        Some(Effect::Call(Call::MergeRead(session)))
+                    }
+                }
+            }
+            'R' if self.mode_work().is_some() => {
+                let risk = self.act.work.as_ref().and_then(|w| w.risk.clone())?;
+                // The next level up from what is shown, high to low; a level
+                // the rules already gave is no change, so it is never the one
+                // asked for. After a high set by hand, back to the rules.
+                let next = match (risk.overridden, risk.level.as_str()) {
+                    (_, "low") => Some("medium"),
+                    (_, "medium") => Some("high"),
+                    (false, _) => Some("low"),
+                    (true, _) => None,
+                };
+                Some(Effect::Call(Call::Risk(session, next.map(str::to_owned))))
+            }
+            _ => return None,
+        };
+        Some(effect)
+    }
+
+    /// A key of stage 3; `None` when it is not one, so that the rest of the
+    /// interface takes it.
+    // One key per line, read from top to bottom.
+    #[allow(clippy::too_many_lines)]
+    pub(crate) fn act_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
+        if let Some(done) = self.text_key(key) {
+            return Some(done);
+        }
+        let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
+        if !plain {
+            return None;
+        }
+        let offline = matches!(self.connection, crate::app::Connection::Offline(_));
+        let code = key.code;
+        // Windows of this module take every key.
+        match self.act.mode.clone() {
+            Mode::Merge { session, tip, base } => {
+                if code == KeyCode::Char('y') && !offline {
+                    self.act.mode = Mode::Work(session.clone());
+                    self.act.busy = Some("working… merging");
+                    return Some(Some(Effect::Call(Call::Merge(session, tip, base))));
+                }
+                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                    self.act.mode = Mode::Work(session);
+                }
+                return Some(None);
+            }
+            Mode::Tidy { repo, path, .. } => {
+                // The cursor stays on its row: only the window closes.
+                if code == KeyCode::Char('y') && !offline {
+                    self.act.mode = Mode::None;
+                    self.act.busy = Some("working… removing the worktree");
+                    self.act.removing = Some(path.clone());
+                    return Some(Some(Effect::Call(Call::Tidy(repo, path))));
+                }
+                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                    self.act.mode = Mode::None;
+                }
+                return Some(None);
+            }
+            Mode::Ignore { path, back, .. } => {
+                let after = if back { Mode::Projects } else { Mode::None };
+                if code == KeyCode::Char('y') && !offline {
+                    self.act.mode = after;
+                    return Some(Some(Effect::Call(Call::Ignore(path))));
+                }
+                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                    self.act.mode = after;
+                }
+                return Some(None);
+            }
+            Mode::Projects => {
+                let last = self.act.projects.projects.len().saturating_sub(1);
+                let row = self
+                    .act
+                    .projects
+                    .projects
+                    .get(self.act.project_row)
+                    .cloned();
+                match code {
+                    KeyCode::Esc | KeyCode::Char('q' | 'P') => self.act.mode = Mode::None,
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        self.act.project_row = self.act.project_row.saturating_sub(1);
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        self.act.project_row = (self.act.project_row + 1).min(last);
+                    }
+                    KeyCode::Char('Z') if !offline => {
+                        if let Some(row) = row.filter(|row| !row.ignored) {
+                            self.act.mode = Mode::Ignore {
+                                path: row.path,
+                                name: row.name,
+                                sessions: row.sessions,
+                                back: true,
+                            };
+                        }
+                    }
+                    KeyCode::Char('z') if !offline => {
+                        if let Some(row) = row.filter(|row| row.ignored) {
+                            return Some(Some(Effect::Call(Call::Restore(row.path))));
+                        }
+                    }
+                    _ => {}
+                }
+                return Some(None);
+            }
+            Mode::End {
+                session,
+                target,
+                since,
+            } => {
+                if code == KeyCode::Char('y') && !offline && self.now - since >= GUARD_MS {
+                    self.act.mode = Mode::None;
+                    self.act.busy = Some("working… ending it");
+                    return Some(Some(Effect::End(session, target)));
+                }
+                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                    self.act.mode = Mode::None;
+                }
+                return Some(None);
+            }
+            Mode::Editors(mut params) => {
+                if let KeyCode::Char(c @ '1'..='9') = code {
+                    let at = usize::from(c as u8 - b'1');
+                    if let Some(editor) = self.act.settings.editors.get(at) {
+                        params.editor.clone_from(&editor.name);
+                        self.act.mode = Mode::None;
+                        return Some(Some(Effect::Open(Open::Editor(params))));
+                    }
+                }
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
+                    self.act.mode = Mode::None;
+                }
+                return Some(None);
+            }
+            Mode::Request(_) => {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
+                    self.close();
+                    return Some(None);
+                }
+                if code == KeyCode::Char('?') {
+                    return None;
+                }
+                let question = self
+                    .request()
+                    .is_some_and(|c| c.kind == DecisionKind::Question);
+                if offline {
+                    return Some(None);
+                }
+                if question {
+                    return Some(self.question_key(code));
+                }
+                return Some(match code {
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        self.act.scroll = self.act.scroll.saturating_sub(1);
+                        None
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        self.act.scroll = self.act.scroll.saturating_add(1);
+                        None
+                    }
+                    KeyCode::Char(c @ ('y' | 'a' | 'n' | 'r' | 't')) => self.permission_key(c),
+                    KeyCode::Enter => {
+                        let session = self.request().map(|c| c.session_id.clone());
+                        self.close();
+                        session.and_then(|session| self.view_agent(session))
+                    }
+                    KeyCode::Char('p') => {
+                        // The card stays open when there is only a reason to say.
+                        if self.there().is_some() {
+                            self.close();
+                        }
+                        self.go_there()
+                    }
+                    _ => None,
+                });
+            }
+            Mode::Work(session) => match code {
+                KeyCode::Esc => {
+                    self.close();
+                    return Some(None);
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    if self.act.cursor == 0 {
+                        self.act.scroll = self.act.scroll.saturating_sub(1);
+                    } else {
+                        self.act.cursor -= 1;
+                    }
+                    return Some(None);
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    let files = self.act.work.as_ref().map_or(0, |w| w.files.len());
+                    if self.act.cursor + 1 < files {
+                        self.act.cursor += 1;
+                    } else {
+                        self.act.scroll = self.act.scroll.saturating_add(1);
+                    }
+                    return Some(None);
+                }
+                KeyCode::Enter => return Some(self.view_agent(session)),
+                KeyCode::Char(c) if !offline => {
+                    if let Some(effect) = self.work_key(c) {
+                        return Some(effect);
+                    }
+                    // Views, help and quit keep working from here.
+                    if matches!(c, '1'..='5') {
+                        self.close();
+                    }
+                    return None;
+                }
+                _ => return None,
+            },
+            Mode::None | Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. } => {}
+        }
+        if offline {
+            return None;
+        }
+        if code == KeyCode::Char('P') {
+            self.act.mode = Mode::Projects;
+            self.act.project_row = 0;
+            return Some(Some(Effect::Call(Call::Projects)));
+        }
+        let listed =
+            self.zone == Zone::View && matches!(self.view, View::Journal | View::Worktrees);
+        if listed {
+            let rows = match self.view {
+                View::Journal => self.act.journal.len(),
+                _ => self.act.worktrees.rows.len(),
+            };
+            let last = rows.saturating_sub(1);
+            let moved = match code {
+                KeyCode::Up | KeyCode::Char('k') => Some(self.act.cursor.saturating_sub(1)),
+                KeyCode::Down | KeyCode::Char('j') => Some((self.act.cursor + 1).min(last)),
+                KeyCode::Char('g') => Some(0),
+                KeyCode::Char('G') => Some(last),
+                _ => None,
+            };
+            if let Some(cursor) = moved {
+                self.act.cursor = cursor.min(last);
+                return Some(None);
+            }
+            if self.view == View::Worktrees {
+                return match code {
+                    KeyCode::Char(c @ ('d' | 'c' | 'e' | 'E')) => Some(self.worktree_key(c)),
+                    KeyCode::Enter => Some(None),
+                    _ => None,
+                };
+            }
+            return matches!(code, KeyCode::Enter).then_some(None);
+        }
+        match code {
+            KeyCode::Char('o') => self.open_selected(),
+            KeyCode::Char('x') => {
+                self.close_key();
+                Some(None)
+            }
+            KeyCode::Char('X') => Some(self.end_key()),
+            KeyCode::Char('Z') => {
+                self.ignore_key();
+                Some(None)
+            }
+            KeyCode::Char(c @ ('y' | 'a' | 'n' | 'r' | 't'))
+                if self
+                    .request()
+                    .is_some_and(|c| c.kind == DecisionKind::Permission) =>
+            {
+                Some(self.permission_key(c))
+            }
+            KeyCode::Char(c @ ('d' | 'r' | 'f' | 'm' | 'e' | 'E')) => self.work_key(c),
+            _ => None,
+        }
+    }
+
+    /// `Z` on a card: asks before hiding the whole project of the selected
+    /// session.
+    fn ignore_key(&mut self) {
+        let Some(agent) = self.selected_agent() else {
+            return;
+        };
+        let (path, name) = (
+            agent.cwd.clone(),
+            agent.repo.clone().unwrap_or_else(|| {
+                agent
+                    .cwd
+                    .file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+            }),
+        );
+        let sessions = self
+            .snapshot
+            .agents
+            .iter()
+            .filter(|other| match &agent.repo {
+                Some(repo) => other.repo.as_ref() == Some(repo),
+                None => other.cwd == agent.cwd,
+            })
+            .count();
+        self.act.mode = Mode::Ignore {
+            path,
+            name,
+            sessions,
+            back: false,
+        };
+    }
+
+    /// Opens the merge confirmation from the read `m` asked for, and from
+    /// that read alone: the tip it names is the one a merge must still find.
+    fn merge_window(&mut self, work: WorkView) {
+        self.act.busy = None;
+        if !matches!(&self.act.mode, Mode::Work(session) if *session == work.session_id) {
+            return;
+        }
+        let tip = work.tip.clone();
+        let (session, base) = (work.session_id.clone(), work.base.clone());
+        // The screen behind the window shows this read too, unless a newer
+        // one is already held.
+        let older = self
+            .act
+            .work
+            .as_ref()
+            .is_some_and(|held| held.session_id == session && held.read_at > work.read_at);
+        if !older {
+            self.act.work = Some(work);
+        }
+        // `m` was only taken for a card the interface shows as finished; the
+        // daemon checks it again when `y` merges, so this read gives the tip.
+        match tip {
+            Some(tip) => self.act.mode = Mode::Merge { session, tip, base },
+            None => self.told("merge", "There is no finished commit to merge."),
+        }
+    }
+
+    /// What the daemon answered.
+    pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
+        match reply {
+            Reply::Acted { title, acted } => {
+                self.act.busy = None;
+                if title == "tidy"
+                    && let Some(path) = self.act.removing.take()
+                    && acted.ok
+                {
+                    // It leaves now, not when the list is next read.
+                    self.act.worktrees.rows.retain(|row| row.path != path);
+                    let bottom = self.act.worktrees.rows.len().saturating_sub(1);
+                    if self.view == View::Worktrees {
+                        self.act.cursor = self.act.cursor.min(bottom);
+                    }
+                    if self.act.reading {
+                        self.act.removed = Some(path);
+                    }
+                }
+                if !acted.ok || !acted.message.is_empty() {
+                    self.told(title, &acted.message);
+                }
+                // What it changed is read again.
+                if matches!(self.act.mode, Mode::Projects) {
+                    return Some(Effect::Call(Call::Projects));
+                }
+                if let Mode::Work(session) = &self.act.mode {
+                    return Some(Effect::Call(Call::Work(session.clone())));
+                }
+                if self.view == View::Worktrees {
+                    return self.read_worktrees();
+                }
+            }
+            Reply::Work(work) => {
+                // Replies to two reads can arrive in either order: an older
+                // read never replaces a newer one of the same session.
+                let older = self.act.work.as_ref().is_some_and(|held| {
+                    held.session_id == work.session_id && held.read_at > work.read_at
+                });
+                if !older
+                    && matches!(&self.act.mode, Mode::Work(session) if *session == work.session_id)
+                {
+                    self.act.cursor = self.act.cursor.min(work.files.len().saturating_sub(1));
+                    self.act.work = Some(*work);
+                }
+            }
+            Reply::MergeWork(work) => self.merge_window(*work),
+            Reply::Review(session, review) => {
+                self.act.busy = None;
+                if let Some(message) = review.message.clone() {
+                    self.told("review", &message);
+                }
+                if let Some(work) = self.act.work.as_mut().filter(|w| w.session_id == session) {
+                    work.review = review;
+                } else if matches!(self.act.mode, Mode::None) {
+                    return Some(self.open_work(session));
+                }
+            }
+            Reply::Journal(entries) => {
+                self.act.journal = entries;
+                if self.view == View::Journal {
+                    self.act.cursor = self
+                        .act
+                        .cursor
+                        .min(self.act.journal.len().saturating_sub(1));
+                }
+            }
+            Reply::Worktrees(mut list) => {
+                self.act.reading = false;
+                if let Some(path) = self.act.removed.take() {
+                    list.rows.retain(|row| row.path != path);
+                }
+                let on = self.worktree().map(|row| row.path.clone());
+                self.act.worktrees = list;
+                self.act.worktrees_read = true;
+                if self.view == View::Worktrees {
+                    // The same worktree, else the line that took its place.
+                    let rows = &self.act.worktrees.rows;
+                    self.act.cursor = rows
+                        .iter()
+                        .position(|row| Some(&row.path) == on.as_ref())
+                        .unwrap_or_else(|| self.act.cursor.min(rows.len().saturating_sub(1)));
+                }
+                if std::mem::take(&mut self.act.again) && self.view == View::Worktrees {
+                    return self.read_worktrees();
+                }
+            }
+            Reply::Projects(list) => {
+                self.act.project_row = self
+                    .act
+                    .project_row
+                    .min(list.projects.len().saturating_sub(1));
+                self.act.projects = list;
+            }
+            Reply::Settings(settings) => self.act.settings = settings,
+            Reply::Failed(why) => {
+                self.act.busy = None;
+                self.act.removing = None;
+                self.act.reading = false;
+                self.act.again = false;
+                self.told("the daemon", &why);
+            }
+        }
+        None
+    }
+
+    /// The view changed: what it shows is read.
+    pub fn entered(&mut self) -> Option<Effect> {
+        self.act.cursor = 0;
+        match self.view {
+            View::Journal => Some(Effect::Call(Call::Journal)),
+            View::Worktrees => self.read_worktrees(),
+            View::Messages => {
+                let ids = self.messages();
+                if !ids.iter().any(|id| Some(id) == self.selected.as_ref())
+                    && let Some(first) = ids.first()
+                {
+                    self.selected = Some(first.clone());
+                }
+                self.arm();
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// What is read again while it is on screen, at each tick or snapshot.
+    pub fn refresh(&self) -> Option<Effect> {
+        match &self.act.mode {
+            Mode::Work(session) => Some(Effect::Call(Call::Work(session.clone()))),
+            _ if self.view == View::Journal => Some(Effect::Call(Call::Journal)),
+            _ => None,
+        }
+    }
+
+    /// Whether something on screen moves on its own, and how often it is
+    /// drawn again then: a countdown, a review that runs.
+    pub fn pace_ms(&self) -> Option<u64> {
+        let counting = matches!(self.act.mode, Mode::Request(_))
+            && self
+                .request()
+                .is_some_and(|c| c.kind == DecisionKind::Question && c.expires_at > 0);
+        counting.then_some(1000)
+    }
+
+    /// Whether the review of the work on screen is still running.
+    pub fn reviewing(&self) -> bool {
+        matches!(self.act.mode, Mode::Work(_))
+            && self
+                .act
+                .work
+                .as_ref()
+                .is_some_and(|w| matches!(w.review.status.as_str(), "pending" | "running"))
+    }
+}

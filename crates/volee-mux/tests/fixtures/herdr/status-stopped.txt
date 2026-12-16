@@ -1,0 +1,11 @@
+client:
+  version: 0.8.2
+  channel: stable
+  protocol: 20
+
+server:
+  status: not running
+  socket: ~/.config/herdr/sessions/volee-probe/herdr.sock
+
+update:
+  restart_needed: no

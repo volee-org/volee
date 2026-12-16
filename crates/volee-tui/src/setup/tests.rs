@@ -1,0 +1,1054 @@
+//! The guided start against a machine of its own: no file, no program.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use volee_setup::{
+    Ai, Claude, Configuration, Detection, Multiplexer, Progress, Repository, Session, Sessions,
+    SettingsFile, Tool,
+};
+
+use super::{AgentLink, Ask, Reply, SetupHost, Step, Task};
+use crate::app::{App, Effect, Overlay};
+use crate::draw::draw;
+use crate::fixture::{NOW, snapshot};
+use crate::launch::Repo;
+use crate::theme::settings::Settings;
+
+const HOME: &str = "/home/ada";
+
+/// A machine as the tests want it, and what was asked to be written.
+#[derive(Debug, Default)]
+pub(crate) struct Fake {
+    pub(crate) first_run: bool,
+    pub(crate) configured: Mutex<bool>,
+    pub(crate) done: Mutex<Vec<String>>,
+    /// Whether volee is connected to Claude Code already.
+    pub(crate) connected: Mutex<bool>,
+    /// Why the connection cannot be read, when it cannot.
+    pub(crate) unreadable: Mutex<Option<String>>,
+    /// The next looks at the AI's session, the last one repeated.
+    pub(crate) progress: Mutex<Vec<(Option<&'static str>, Vec<&'static str>)>>,
+    /// What the AI proposed, once it did.
+    pub(crate) proposal: Mutex<Option<volee_setup::proposal::Proposal>>,
+}
+
+impl Fake {
+    fn did(&self, what: String) {
+        self.done.lock().unwrap().push(what);
+    }
+}
+
+fn repository(
+    name: &str,
+    sessions: usize,
+    listed_in: Option<&'static str>,
+    marks: &[&'static str],
+    ais: &[&'static str],
+) -> Repository {
+    let path = format!("{HOME}/code/{name}");
+    Repository {
+        name: name.to_owned(),
+        path: PathBuf::from(path),
+        exists: true,
+        listed_in,
+        seen: if sessions > 0 {
+            vec!["a session runs there".to_owned()]
+        } else {
+            Vec::new()
+        }
+        .into_iter()
+        .chain((!marks.is_empty()).then(|| format!("holds {}", marks.join(", "))))
+        .collect(),
+        sessions,
+        started_here: false,
+        ais: ais.to_vec(),
+        marks: marks.to_vec(),
+    }
+}
+
+fn session(name: &str, directory: &str, status: &'static str, hooks: &'static str) -> Session {
+    Session {
+        name: Some(name.to_owned()),
+        directory: format!("{HOME}/{directory}"),
+        status,
+        hooks,
+    }
+}
+
+/// The machine of the mockups: Claude Code, two sessions in two projects,
+/// a project that only Codex knows, one that only holds an `AGENTS.md`.
+pub(crate) fn machine(configured: bool) -> Detection {
+    let listed = |from: &'static str| configured.then_some(from);
+    Detection {
+        claude: Claude {
+            program: "claude".to_owned(),
+            version: Some("2.1.347".to_owned()),
+            supported: true,
+            minimum: "2.1.330".to_owned(),
+            how: "`claude --version`".to_owned(),
+            permission_mode: Some("auto".to_owned()),
+        },
+        ais: vec![
+            Ai {
+                id: "claude",
+                name: "Claude Code",
+                installed: true,
+                projects: 2,
+                history: 3,
+                usable: true,
+                why_not: None,
+            },
+            Ai {
+                id: "codex",
+                name: "Codex",
+                installed: true,
+                projects: 1,
+                history: 0,
+                usable: false,
+                why_not: Some("not supported yet".to_owned()),
+            },
+        ],
+        multiplexers: vec![
+            Multiplexer {
+                name: "Rex",
+                runs_in: true,
+                installed: true,
+                how: "REX_BLOCK is set".to_owned(),
+            },
+            Multiplexer {
+                name: "tmux",
+                runs_in: false,
+                installed: true,
+                how: "on the PATH".to_owned(),
+            },
+        ],
+        tools: [("git", true), ("gh", false), ("delta", true)]
+            .map(|(name, found)| Tool {
+                name: name.to_owned(),
+                found,
+                version: None,
+                how: String::new(),
+            })
+            .into(),
+        editors: Vec::new(),
+        configuration: Configuration {
+            file: format!("{HOME}/.config/volee/config.lua"),
+            exists: configured,
+            repos_file: format!("{HOME}/.config/volee/repos.json"),
+            hook_port: 47835,
+            hook_port_why: "the default".to_owned(),
+        },
+        user_settings: SettingsFile::default(),
+        sessions: Sessions {
+            how: "`claude agents --json`".to_owned(),
+            problem: None,
+            list: vec![
+                session("api-fix", "code/api", "working", "no"),
+                session("web-ui", "code/web", "waits for you", "no"),
+                session("notes", "notes", "idle", "not a repository"),
+            ],
+        },
+        repositories: vec![
+            repository(
+                "api",
+                1,
+                listed("config.lua"),
+                &["CLAUDE.md", ".claude"],
+                &["claude"],
+            ),
+            repository("web", 1, listed("repos.json"), &[".claude"], &["claude"]),
+            repository("cli", 0, None, &[".codex"], &["codex"]),
+            repository("docs", 0, None, &["AGENTS.md"], &[]),
+        ],
+        problems: Vec::new(),
+    }
+}
+
+impl SetupHost for Fake {
+    fn first_run(&self) -> bool {
+        self.first_run
+    }
+    fn mark_seen(&self) {
+        self.did("seen".to_owned());
+    }
+    fn detect(&self) -> Detection {
+        machine(*self.configured.lock().unwrap())
+    }
+    fn follow(&self) -> Progress {
+        let mut script = self.progress.lock().unwrap();
+        let (session, listed) = if script.len() > 1 {
+            script.remove(0)
+        } else {
+            script.first().cloned().unwrap_or((None, Vec::new()))
+        };
+        Progress {
+            proposal: self.proposal.lock().unwrap().clone(),
+            session,
+            listed: listed
+                .into_iter()
+                .map(|name| {
+                    (
+                        name.to_owned(),
+                        PathBuf::from(format!("{HOME}/code/{name}")),
+                    )
+                })
+                .collect(),
+        }
+    }
+    fn home(&self) -> PathBuf {
+        PathBuf::from(HOME)
+    }
+    fn open_claude(&self) -> Result<Vec<String>, String> {
+        self.did("claude".to_owned());
+        Ok(vec![
+            "✓ started in a new Rex tab, \"volee setup\"".to_owned(),
+        ])
+    }
+    fn command(&self) -> &'static str {
+        "volee"
+    }
+    fn agents_status(&self) -> Result<Vec<AgentLink>, String> {
+        if let Some(why) = self.unreadable.lock().unwrap().clone() {
+            return Err(why);
+        }
+        Ok(vec![AgentLink {
+            id: "claude".to_owned(),
+            name: "Claude Code".to_owned(),
+            connected: *self.connected.lock().unwrap(),
+            file: Some(PathBuf::from(format!("{HOME}/.claude/settings.json"))),
+        }])
+    }
+    fn agents_setup(&self) -> Result<String, String> {
+        self.did("agents setup".to_owned());
+        *self.connected.lock().unwrap() = true;
+        Ok("Connected Claude Code".to_owned())
+    }
+    fn write_config(&self, auto_review: bool) -> Result<PathBuf, String> {
+        self.did(format!("config review={auto_review}"));
+        *self.configured.lock().unwrap() = true;
+        Ok(PathBuf::from(HOME).join(".config/volee/config.lua"))
+    }
+    fn write_theme(&self, chosen: &Settings) -> Result<(), String> {
+        let theme = chosen.theme.as_deref().unwrap_or("-");
+        self.did(format!("theme {theme}"));
+        Ok(())
+    }
+    fn add_repository(&self, path: &Path) -> Result<String, String> {
+        self.did(format!("add {}", path.display()));
+        Ok(format!("Added {}", path.display()))
+    }
+    fn ignore_project(&self, path: &Path, reason: &str) -> Result<String, String> {
+        self.did(format!("ignore {} ({reason})", path.display()));
+        Ok(format!("Ignored {}", path.display()))
+    }
+    fn forget_repository(&self, name: &str) -> Result<String, String> {
+        self.did(format!("forget {name}"));
+        Ok(format!("Removed {name}"))
+    }
+    fn repositories(&self) -> Vec<Repo> {
+        Vec::new()
+    }
+    fn main_checkout(&self, path: &Path) -> Result<PathBuf, String> {
+        if path.starts_with(format!("{HOME}/code")) {
+            Ok(path.to_owned())
+        } else {
+            Err(format!("{} is not in a git repository", path.display()))
+        }
+    }
+}
+
+fn app(host: &Arc<Fake>) -> App {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.inside = Some("rex");
+    app.take(snapshot());
+    app.host = Some(Arc::clone(host) as Arc<dyn SetupHost>);
+    app.launching.env.insert("HOME".to_owned(), HOME.to_owned());
+    app
+}
+
+fn screen(app: &mut App, width: u16, height: u16) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    draw(app, &mut buffer);
+    (0..height)
+        .map(|y| {
+            let line: String = (0..width).map(|x| buffer[(x, y)].symbol()).collect();
+            line.trim_end().to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
+    keys.iter().fold(None, |_, key| {
+        app.key(KeyEvent::new(*key, KeyModifiers::NONE))
+    })
+}
+
+/// Does what the loop does with an effect of the setup, at once, and with the
+/// next one it asks, until it asks nothing.
+fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
+    let Some(Effect::Setup(ask)) = effect else {
+        panic!("expected the setup to ask something, got {effect:?}");
+    };
+    let reply = match ask {
+        Ask::Detect => Reply::Found(Box::new(host.detect()), host.agents_status()),
+        Ask::Follow => Reply::Followed(Box::new(host.follow())),
+        Ask::Write(tasks) => Reply::Wrote(
+            tasks
+                .into_iter()
+                .map(|task| {
+                    let done = match &task {
+                        Task::Config { auto_review } => host.write_config(*auto_review).map(drop),
+                        Task::Agents => host.agents_setup().map(drop),
+                        Task::Theme(chosen) => host.write_theme(chosen),
+                        Task::Project { path, .. } => host.add_repository(path).map(drop),
+                        Task::Ignore { path, reason, .. } => {
+                            host.ignore_project(path, reason).map(drop)
+                        }
+                    };
+                    (task, done)
+                })
+                .collect(),
+        ),
+        Ask::Claude => Reply::Claude(host.open_claude()),
+        Ask::Add(path) => Reply::Changed(host.add_repository(&path)),
+        Ask::Forget(name) => Reply::Changed(host.forget_repository(&name)),
+        Ask::Connect => Reply::Changed(host.agents_setup()),
+    };
+    if let Some(next) = app.setup_said(reply) {
+        answer(app, host, Some(Effect::Setup(next_ask(next))));
+    }
+}
+
+fn next_ask(effect: Effect) -> Ask {
+    match effect {
+        Effect::Setup(ask) => ask,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn opened(configured: bool) -> (App, Arc<Fake>) {
+    let host = Arc::new(Fake {
+        configured: Mutex::new(configured),
+        ..Fake::default()
+    });
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    answer(&mut app, &host, effect);
+    (app, host)
+}
+
+fn done(host: &Fake) -> Vec<String> {
+    host.done.lock().unwrap().clone()
+}
+
+fn step(app: &App) -> Option<Step> {
+    app.setup.as_ref().map(|s| s.step)
+}
+
+/// Through the colors, to the choices.
+fn to_choices(app: &mut App) {
+    press(app, &[KeyCode::Enter, KeyCode::Esc]);
+    assert_eq!(step(app), Some(Step::Choices));
+}
+
+/// `↵` then `y` on the choices, answered; the AI step is next.
+fn write_choices(app: &mut App, host: &Fake) {
+    let effect = press(app, &[KeyCode::Enter, KeyCode::Char('y')]);
+    answer(app, host, effect);
+}
+
+#[test]
+fn the_first_run_from_what_was_found_to_the_ai() {
+    let (mut app, host) = opened(false);
+    let found = screen(&mut app, 100, 30);
+    insta::assert_snapshot!("start_found_100x30", found);
+    assert_eq!(done(&host), Vec::<String>::new());
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    press(&mut app, &[KeyCode::Esc]);
+    insta::assert_snapshot!("start_choices_100x30", screen(&mut app, 100, 30));
+    assert_eq!(done(&host), Vec::<String>::new(), "nothing before `y`");
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(effect, None);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("Write 2 changes?"), "{shown}");
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    // config.lua with the review off, and the connection; no project.
+    assert_eq!(done(&host), ["config review=false", "agents setup"]);
+    assert_eq!(step(&app), Some(Step::Ai));
+    insta::assert_snapshot!("start_ai_100x30", screen(&mut app, 100, 30));
+}
+
+#[test]
+fn the_ai_session_is_followed_then_its_result_is_shown() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    // Skipped: only the connection is asked of the AI step then.
+    write_choices(&mut app, &host);
+    *host.progress.lock().unwrap() = vec![
+        (Some("working"), vec![]),
+        (Some("working"), vec!["api"]),
+        (None, vec!["api", "web"]),
+    ];
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert!(matches!(effect, Some(Effect::Setup(Ask::Claude))));
+    let Some(Effect::Setup(ask)) = effect else {
+        unreachable!()
+    };
+    // The session opens: volee follows it, the first look is working.
+    let Some(next) = app.setup_said(Reply::Claude(host.open_claude())) else {
+        panic!("it should look at the session");
+    };
+    assert_eq!(ask, Ask::Claude);
+    assert_eq!(step(&app), Some(Step::Following));
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("starting"), "{shown}");
+    let reply = Reply::Followed(Box::new(host.follow()));
+    assert_eq!(next, Effect::Setup(Ask::Follow));
+    assert!(app.setup_said(reply).is_some());
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("working"), "{shown}");
+    let reply = Reply::Followed(Box::new(host.follow()));
+    app.setup_said(reply);
+    insta::assert_snapshot!("start_following_100x30", screen(&mut app, 100, 30));
+    // It ends: the result, from a new look at the machine.
+    let reply = Reply::Followed(Box::new(host.follow()));
+    let Some(next) = app.setup_said(reply) else {
+        panic!("the end should ask for a new look");
+    };
+    assert_eq!(next, Effect::Setup(Ask::Detect));
+    assert_eq!(step(&app), Some(Step::Done));
+    answer(&mut app, &host, Some(next));
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("PROJECTS VOLEE KNOWS"), "{shown}");
+}
+
+#[test]
+fn a_session_not_yet_listed_is_waited_for_and_enter_shows_the_result_now() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    press(&mut app, &[KeyCode::Enter]);
+    // Never listed (the default script says nothing): it does not end by itself.
+    assert!(app.setup_said(Reply::Claude(host.open_claude())).is_some());
+    let reply = Reply::Followed(Box::new(host.follow()));
+    assert!(app.setup_said(reply).is_some());
+    assert_eq!(step(&app), Some(Step::Following));
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(effect, Some(Effect::Setup(Ask::Follow)));
+    // One last look, then the result.
+    let reply = Reply::Followed(Box::new(host.follow()));
+    assert_eq!(app.setup_said(reply), Some(Effect::Setup(Ask::Detect)));
+}
+
+#[test]
+fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    let setup = app.setup.as_ref().unwrap();
+    assert_eq!(setup.items.len(), 2);
+    assert!(
+        !setup.review(),
+        "the review is off until the person says yes"
+    );
+    // The connection first, then the review: both ticked or not as asked.
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Down, KeyCode::Char(' ')],
+    );
+    let setup = app.setup.as_ref().unwrap();
+    assert!(setup.review());
+    write_choices(&mut app, &host);
+    assert_eq!(done(&host), ["config review=true"]);
+}
+
+#[test]
+fn config_lua_holds_the_choices_and_no_project() {
+    let (mut app, _) = opened(false);
+    to_choices(&mut app);
+    let setup = app.setup.as_ref().unwrap();
+    let text = super::view::config_text(setup, Path::new(HOME), "volee");
+    assert!(text.contains("review = { auto = false }"), "{text}");
+    assert!(!text.contains("repos = {"), "{text}");
+    assert!(!text.contains("path ="), "{text}");
+}
+
+#[test]
+fn esc_writes_nothing_at_any_step() {
+    for steps in 0..3 {
+        let (mut app, host) = opened(false);
+        for _ in 0..steps {
+            press(&mut app, &[KeyCode::Enter]);
+        }
+        for _ in 0..3 {
+            press(&mut app, &[KeyCode::Esc]);
+        }
+        assert_eq!(step(&app), None);
+        assert_eq!(done(&host), ["seen"]);
+    }
+}
+
+#[test]
+fn q_leaves_volee_without_marking_the_setup_as_seen() {
+    let (mut app, host) = opened(false);
+    let effect = press(&mut app, &[KeyCode::Char('q')]);
+    assert_eq!(effect, Some(Effect::Quit));
+    assert_eq!(done(&host), Vec::<String>::new(), "q must not mark it seen");
+}
+
+#[test]
+fn a_connected_volee_is_said_and_offers_nothing_to_connect() {
+    let host = Arc::new(Fake::default());
+    *host.connected.lock().unwrap() = true;
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    answer(&mut app, &host, effect);
+    to_choices(&mut app);
+    assert_eq!(app.setup.as_ref().unwrap().items.len(), 1);
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("✓ volee is connected to the AIs it works with already"),
+        "{shown}"
+    );
+    assert!(!shown.contains("connect volee to"), "{shown}");
+}
+
+#[test]
+fn a_connection_that_cannot_be_read_is_said_and_still_offered() {
+    let host = Arc::new(Fake::default());
+    *host.unreadable.lock().unwrap() = Some("no such command".to_owned());
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    answer(&mut app, &host, effect);
+    to_choices(&mut app);
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("could not read whether it is connected: no such command"),
+        "{shown}"
+    );
+    assert_eq!(app.setup.as_ref().unwrap().items.len(), 2);
+}
+
+#[test]
+fn the_ais_are_named_and_only_claude_code_opens_a_session() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("Claude Code"), "{shown}");
+    assert!(shown.contains("Codex"), "{shown}");
+    assert!(shown.contains("not supported yet"), "{shown}");
+    // The cursor starts on the AI volee works with.
+    assert_eq!(app.setup.as_ref().unwrap().cursor, 0);
+    press(&mut app, &[KeyCode::Down]);
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(effect, None, "Codex opens nothing");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("Codex: not supported yet."), "{shown}");
+    assert!(!done(&host).contains(&"claude".to_owned()));
+}
+
+#[test]
+fn by_hand_the_projects_with_a_mark_of_a_usable_ai_are_ticked() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    press(&mut app, &[KeyCode::Char('m')]);
+    assert_eq!(step(&app), Some(Step::Projects));
+    insta::assert_snapshot!("start_projects_100x30", screen(&mut app, 100, 30));
+    let setup = app.setup.as_ref().unwrap();
+    let names: Vec<_> = setup
+        .project_tasks()
+        .into_iter()
+        .map(|task| match task {
+            Task::Project { name, .. } => name,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // api and web: Claude Code marks and a session. cli: Codex, not ticked.
+    assert_eq!(names, ["api", "web"]);
+    // docs holds only an AGENTS.md, which no AI claims: not even listed.
+    assert!(!screen(&mut app, 100, 30).contains("docs"));
+    // The person leaves one and takes the one only Codex knows.
+    press(
+        &mut app,
+        &[
+            KeyCode::Char(' '),
+            KeyCode::Down,
+            KeyCode::Down,
+            KeyCode::Char(' '),
+        ],
+    );
+    let before = done(&host).len();
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    let added: Vec<String> = done(&host)[before..].to_vec();
+    assert_eq!(
+        added,
+        [
+            format!("add {HOME}/code/web"),
+            format!("add {HOME}/code/cli")
+        ]
+    );
+    assert_eq!(step(&app), Some(Step::Done));
+}
+
+#[test]
+fn nothing_ticked_writes_nothing() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    press(&mut app, &[KeyCode::Char('m')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Down, KeyCode::Char(' ')],
+    );
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(effect, None);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("Nothing is ticked"), "{shown}");
+}
+
+#[test]
+fn with_a_configuration_the_setup_is_the_list_of_projects() {
+    let (mut app, host) = opened(true);
+    assert_eq!(step(&app), Some(Step::Known));
+    insta::assert_snapshot!("start_known_100x30", screen(&mut app, 100, 30));
+    // A seen project is listed on a yes.
+    press(
+        &mut app,
+        &[KeyCode::Down, KeyCode::Down, KeyCode::Char(' ')],
+    );
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("List cli?"), "{shown}");
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert_eq!(done(&host), [format!("add {HOME}/code/cli")]);
+    // Only a project of repos.json can be forgotten.
+    press(&mut app, &[KeyCode::Up, KeyCode::Up, KeyCode::Char('x')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("config.lua, which volee never rewrites"),
+        "{shown}"
+    );
+    press(
+        &mut app,
+        &[KeyCode::Down, KeyCode::Char('x'), KeyCode::Char('y')],
+    );
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    let _ = effect;
+}
+
+#[test]
+fn g_connects_when_something_is_not_and_s_goes_to_the_ais() {
+    let (mut app, host) = opened(true);
+    let effect = press(&mut app, &[KeyCode::Char('g'), KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert_eq!(done(&host), ["agents setup"]);
+    // Connected now: g says so and asks nothing.
+    press(&mut app, &[KeyCode::Char('g')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("volee is connected to the AIs it works with."),
+        "{shown}"
+    );
+    press(&mut app, &[KeyCode::Char('s')]);
+    assert_eq!(step(&app), Some(Step::Ai));
+}
+
+#[test]
+fn an_old_claude_code_is_said_and_nothing_is_proposed() {
+    let (mut app, host) = opened(false);
+    let found = app.setup.as_mut().unwrap().found.as_mut().unwrap();
+    found.claude.supported = false;
+    found.claude.version = Some("2.1.1".to_owned());
+    for ai in &mut found.ais {
+        ai.usable = false;
+    }
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Found));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("2.1.330 or later"), "{shown}");
+    assert_eq!(done(&host), Vec::<String>::new());
+}
+
+#[test]
+fn nothing_in_the_setup_says_to_add_a_path() {
+    let (mut app, host) = opened(false);
+    let mut shown = vec![screen(&mut app, 100, 30)];
+    press(&mut app, &[KeyCode::Enter]);
+    shown.push(screen(&mut app, 100, 30));
+    press(&mut app, &[KeyCode::Esc]);
+    shown.push(screen(&mut app, 100, 30));
+    write_choices(&mut app, &host);
+    shown.push(screen(&mut app, 100, 30));
+    press(&mut app, &[KeyCode::Char('m')]);
+    shown.push(screen(&mut app, 100, 30));
+    let (mut known, _) = opened(true);
+    shown.push(screen(&mut known, 100, 30));
+    for screen in shown {
+        assert!(!screen.contains("add a path"), "{screen}");
+        assert!(!screen.contains("+ add"), "{screen}");
+    }
+}
+
+#[test]
+fn the_first_screen_opens_the_demo_and_stays_under_it() {
+    let (mut app, host) = opened(false);
+    assert_eq!(press(&mut app, &[KeyCode::Char('D')]), Some(Effect::Demo));
+    assert_eq!(step(&app), Some(Step::Found));
+    assert_eq!(done(&host), Vec::<String>::new());
+}
+
+#[test]
+fn the_setup_at_a_small_size_keeps_its_keys() {
+    let (mut app, host) = opened(false);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("esc skip"), "{shown}");
+    to_choices(&mut app);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("esc none"), "{shown}");
+    insta::assert_snapshot!("start_choices_80x24", shown);
+    write_choices(&mut app, &host);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("esc skip"), "{shown}");
+    insta::assert_snapshot!("start_ai_80x24", shown);
+}
+
+#[test]
+fn the_theme_step_previews_and_writes_only_with_the_rest() {
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    insta::assert_snapshot!("start_theme_100x30", screen(&mut app, 100, 30));
+    insta::assert_snapshot!("start_theme_80x24", screen(&mut app, 80, 24));
+    press(&mut app, &[KeyCode::Down, KeyCode::Down]);
+    assert_eq!(app.look.theme, "catppuccin-latte");
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Choices));
+    assert_eq!(app.look.theme, "catppuccin-latte");
+    insta::assert_snapshot!("start_choices_theme_100x30", screen(&mut app, 100, 30));
+    assert_eq!(done(&host), Vec::<String>::new(), "nothing before `y`");
+    write_choices(&mut app, &host);
+    assert_eq!(done(&host).last().unwrap(), "theme catppuccin-latte");
+    // The colors stay on the steps that follow.
+    assert_eq!(app.look.theme, "catppuccin-latte");
+}
+
+#[test]
+fn a_theme_that_is_not_written_is_given_back() {
+    // `esc` on the step: nothing chosen.
+    let (mut app, _) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Esc]);
+    assert_eq!(step(&app), Some(Step::Choices));
+    assert_eq!(app.look.theme, "auto");
+    let theme = |app: &App| {
+        app.setup
+            .as_ref()
+            .unwrap()
+            .tasks()
+            .iter()
+            .any(|t| matches!(t, Task::Theme(_)))
+    };
+    assert!(!theme(&app));
+
+    // Kept, then the setup left without writing.
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    assert_eq!(app.look.theme, "classic");
+    press(&mut app, &[KeyCode::Esc]);
+    assert_eq!(step(&app), None);
+    assert_eq!(app.look.theme, "auto");
+    // Only the mark that it was seen: nothing else is written.
+    assert_eq!(done(&host), ["seen"]);
+
+    // Kept, then its line unticked: the colors and the task follow.
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    press(
+        &mut app,
+        &[KeyCode::Down, KeyCode::Down, KeyCode::Char(' ')],
+    );
+    assert_eq!(app.look.theme, "auto");
+    assert!(!theme(&app));
+    write_choices(&mut app, &host);
+    assert!(!done(&host).iter().any(|d| d.starts_with("theme")));
+    assert_eq!(app.look.theme, "auto");
+}
+
+#[test]
+fn back_to_the_theme_step_shows_what_was_kept() {
+    let (mut app, _) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    assert_eq!(app.look.theme, "classic");
+    // And back to the first screen, what was there.
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(app.look.theme, "auto");
+    // Forward again, the cursor and the colors still agree.
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.look.theme, "classic");
+    // Skipped, then back: the cursor is on the colors shown.
+    press(&mut app, &[KeyCode::Down, KeyCode::Esc, KeyCode::Left]);
+    assert_eq!(app.look.theme, "auto");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("▸ Follow the terminal"), "{shown}");
+    // Checking the machine again keeps the choice.
+    let effect = press(&mut app, &[KeyCode::Char('c')]);
+    assert_eq!(effect, Some(Effect::Setup(Ask::Detect)));
+}
+
+#[test]
+fn the_whole_file_popup_says_it_only_reads() {
+    let (mut app, _host) = opened(false);
+    to_choices(&mut app);
+    press(&mut app, &[KeyCode::Char('o')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("any key closes"), "{shown}");
+    assert!(shown.contains("review = { auto = false }"), "{shown}");
+}
+
+#[test]
+fn plus_takes_only_the_repository_of_the_selected_card() {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    app.launching.repos = ["api", "web", "zoo"]
+        .map(|name| Repo::at(Path::new(&format!("{HOME}/code/{name}"))))
+        .into();
+    screen(&mut app, 100, 30);
+    // A card in no listed repository: nothing is chosen.
+    app.selected = None;
+    press(&mut app, &[KeyCode::Char('+')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("‹ choose ›"), "{shown}");
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "cart".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "Do it".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("choose a repository"), "{shown}");
+}
+
+#[test]
+fn a_worker_is_launched_in_a_typed_repository_that_is_remembered() {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    // A machine with no agent and no repository listed.
+    app.take(volee_proto::ui::Snapshot::default());
+    screen(&mut app, 100, 30);
+    press(&mut app, &[KeyCode::Char('+')]);
+    // With no repository listed, the path is what is asked.
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("‹ a path ›"), "{shown}");
+    for c in "~/code/blog".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    insta::assert_snapshot!("new_path_100x30", screen(&mut app, 100, 30));
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "intro".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Tab]);
+    for c in "Write it".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    let Some(Effect::Launch(request)) = press(&mut app, &[KeyCode::Enter]) else {
+        panic!("not launched: {}", screen(&mut app, 100, 30));
+    };
+    let path = PathBuf::from(format!("{HOME}/code/blog"));
+    assert_eq!(request.repos, [Repo::at(&path)]);
+    assert_eq!(request.remember, [path]);
+}
+
+#[test]
+fn a_mission_adds_a_repository_by_its_path_and_ticks_it() {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    app.launching.repos = ["api", "web"]
+        .map(|name| Repo::at(Path::new(&format!("{HOME}/code/{name}"))))
+        .into();
+    screen(&mut app, 100, 30);
+    app.selected = None;
+    press(&mut app, &[KeyCode::Char('+')]);
+    // From the repository to the kind, then a mission.
+    press(&mut app, &[KeyCode::BackTab, KeyCode::Right]);
+    press(&mut app, &[KeyCode::Tab; 4]);
+    // Past api and web: "+ a path".
+    press(
+        &mut app,
+        &[KeyCode::Right, KeyCode::Right, KeyCode::Char(' ')],
+    );
+    for c in "~/code/shop".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Enter]);
+    let Some(Overlay::New(form)) = &app.overlay else {
+        panic!("the dialog closed");
+    };
+    let request = form.request();
+    let path = PathBuf::from(format!("{HOME}/code/shop"));
+    assert_eq!(request.repos, [Repo::at(&path)]);
+    assert_eq!(request.remember, [path]);
+}
+
+#[test]
+fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
+    use volee_setup::proposal::{Proposal, Proposed};
+    let dir = tempfile::tempdir().unwrap();
+    let (api, web, trial) = (
+        dir.path().join("api"),
+        dir.path().join("web"),
+        dir.path().join("trial"),
+    );
+    for path in [&api, &web, &trial] {
+        std::fs::create_dir_all(path).unwrap();
+    }
+    let proposed = |path: &PathBuf, note: &str| Proposed {
+        path: path.clone(),
+        note: note.to_owned(),
+    };
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    *host.proposal.lock().unwrap() = Some(Proposal {
+        projects: vec![proposed(&api, "an API"), proposed(&web, "a front")],
+        ignore: vec![proposed(&trial, "a trial")],
+    });
+    *host.progress.lock().unwrap() = vec![(Some("working"), vec![]), (None, vec![])];
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(app.setup_said(Reply::Claude(host.open_claude())).is_some());
+    // The first look shows a session that works: nothing yet.
+    app.setup_said(Reply::Followed(Box::new(host.follow())));
+    assert_eq!(
+        step(&app),
+        Some(Step::Projects),
+        "the list is shown at once"
+    );
+    // Nothing was written by the proposal alone.
+    assert_eq!(
+        done(&host),
+        ["config review=false", "agents setup", "claude"]
+    );
+    let next = Effect::Setup(Ask::Detect);
+    answer(&mut app, &host, Some(next));
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("an API") && shown.contains("a trial"),
+        "{shown}"
+    );
+    assert!(shown.contains("[✗] trial"), "{shown}");
+    // Leaving a line unticked and one more ignored, then ONE Enter.
+    press(&mut app, &[KeyCode::Char(' ')]);
+    press(&mut app, &[KeyCode::Down, KeyCode::Char('Z')]);
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    assert_eq!(
+        done(&host)[3..],
+        [
+            format!("ignore {} (a front)", web.display()),
+            format!("ignore {} (a trial)", trial.display()),
+        ]
+    );
+    assert_eq!(step(&app), Some(Step::Done));
+}
+
+#[test]
+fn the_preview_names_the_account_file_the_connection_touches() {
+    let (mut app, _host) = opened(false);
+    to_choices(&mut app);
+    press(&mut app, &[KeyCode::Char('o')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains(&format!("{HOME}/.claude/settings.json")),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("hooks in the settings of each AI"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn an_ignored_folder_says_it_takes_every_project_under_it() {
+    use volee_setup::proposal::{Proposal, Proposed};
+    let dir = tempfile::tempdir().unwrap();
+    let (sandbox, alpha, shop) = (
+        dir.path().join("sandbox"),
+        dir.path().join("sandbox").join("alpha"),
+        dir.path().join("shop"),
+    );
+    for path in [&alpha, &shop] {
+        std::fs::create_dir_all(path).unwrap();
+    }
+    let proposed = |path: &PathBuf, note: &str| Proposed {
+        path: path.clone(),
+        note: note.to_owned(),
+    };
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    *host.proposal.lock().unwrap() = Some(Proposal {
+        projects: vec![proposed(&shop, "a shop"), proposed(&alpha, "a trial")],
+        ignore: vec![proposed(&sandbox, "test folder")],
+    });
+    *host.progress.lock().unwrap() = vec![(Some("working"), vec![]), (None, vec![])];
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(app.setup_said(Reply::Claude(host.open_claude())).is_some());
+    app.setup_said(Reply::Followed(Box::new(host.follow())));
+    answer(&mut app, &host, Some(Effect::Setup(Ask::Detect)));
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("sandbox/ and every project under it (1 known)"),
+        "{shown}"
+    );
+    // A repository with nothing under it says what the AI said, and no more.
+    assert!(!shown.contains("shop/ and every"), "{shown}");
+    let name = dir
+        .path()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    insta::assert_snapshot!("start_ignored_folder_100x30", portable_paths(&shown, &name));
+}
+
+/// The screen with each path that runs through the temporary directory `name` reduced to
+/// `TMP/<what follows>`, and the spaces of those lines squeezed: how much of a path the
+/// screen abbreviates, and what comes before the name, depend on the system's temporary
+/// folder (`/tmp`, `/var/folders/...`, `/private/var/...`), so no part of it may be kept.
+fn portable_paths(shown: &str, name: &str) -> String {
+    shown
+        .lines()
+        .map(|line| {
+            if !line.contains(name) {
+                return line.to_owned();
+            }
+            let mut out = Vec::new();
+            for word in line.split(' ').filter(|word| !word.is_empty()) {
+                match word.find(name) {
+                    Some(at) => out.push(format!("TMP{}", &word[at + name.len()..])),
+                    None => out.push(word.to_owned()),
+                }
+            }
+            let indent = &line[..line.len() - line.trim_start().len()];
+            format!("{indent}{}", out.join(" "))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}

@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: "screen(&mut app, 100, 30)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ setup · nothing has been written
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┏━ your choices · space takes or leaves a line ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                                              ┃
+  ┃  ▸ [x] connect volee to Claude Code                                                          ┃
+  ┃          volee sees when a session waits for you, and you answer from here                   ┃
+  ┃    [ ] review every finished work with Claude (haiku, uses your quota)                       ┃
+  ┃          off: you ask for a review on a finished work when you want one                      ┃
+  ┃                                                                                              ┃
+  ┃  ~/.config/volee/config.lua  new file, only your choices                                     ┃
+  ┃  Nothing else is touched. Your projects, branches and code stay as they are.                 ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  space take/leave   o the files   ↵ write ticked   ← back   esc none                         ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   3 of 4 · 2 changes to write                                  ↵ write   esc write nothing

@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/demo/tests.rs
+expression: "screen(&mut demo, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees          demo
+ DEMO · invented agents · no daemon, no Claude, no quota · q leaves
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                                                                              ┃
+┃   ◆ lead                                    lead        ● working       31%  ┃
+┃   ├─ ◆ refunds                              mission     ● working       22%  ┃
+┃ ▸ │  ├─ ● refunds-api                       worker      ◉ permission    48%  ┃
+┃   │  │  ╰─ ◇ Explore: how orders are paid                          ● 3 min   ┃
+┃   │  ╰─ ● refunds-web                       worker      ● working       27%  ┃
+┃   ╰─ ● docs-fix                             worker      ✓ finished      9%   ┃
+┃                                                                              ┃
+┃  A worker under a mission is launched by its coordinator.                    ┃
+┃  docs-fix is finished: select it and press o to read it.                     ┃
+┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · refunds-api · permission ──────────────────────────── DEMO only ─╮
+│ Bash  make migrate                                                           │
+│       Apply the refunds table to the local database                          │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                │
+│ api · refunds-api · worker of refunds                                        │
+│ ↵ View    o Open its card    / Filter    x Close mission                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  DEMO   refunds-api                       y allow   n deny   ? help   q leave

@@ -1,0 +1,332 @@
+use super::*;
+
+fn setup() -> Setup {
+    Setup {
+        program: "/opt/v 2/volee".into(),
+        claude: "/usr/local/bin/claude".into(),
+        settings: Some("/state/launch-settings.json".into()),
+        briefs: "/state/briefs".into(),
+        repos: vec![
+            Repo {
+                name: "api".into(),
+                path: "/code/api".into(),
+            },
+            Repo {
+                name: "web".into(),
+                path: "/code/web".into(),
+            },
+        ],
+        socket: "/state/volee.sock".into(),
+        here: "/code".into(),
+        env: [
+            ("PATH", "/usr/bin"),
+            ("VOLEE_STATE_DIR", "/state"),
+            ("VOLEE_COMMAND", "volee-dev"),
+            ("HOME", "/home/me"),
+            ("ANTHROPIC_API_KEY", "secret"),
+            ("TMUX", "/tmp/t,1,0"),
+            ("CLAUDECODE", "1"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into(),
+        ..Setup::default()
+    }
+}
+
+fn worker() -> Request {
+    Request {
+        kind: Kind::Worker,
+        name: "cart".into(),
+        task: "  Show an empty state; then stop.  ".into(),
+        repos: vec![setup().repos[0].clone()],
+        mission: Some("refunds".into()),
+        parent: Some("lead-session".into()),
+        model: Some("haiku".into()),
+        effort: Some("low".into()),
+        ..Request::default()
+    }
+}
+
+fn words(words: &[&str]) -> Vec<String> {
+    words.iter().map(|w| (*w).to_owned()).collect()
+}
+
+#[test]
+fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
+    let plan = plan(&worker(), &setup(), "id-1", Where::Tab("tmux")).unwrap();
+    assert_eq!(plan.cwd, PathBuf::from("/code/api"));
+    assert_eq!(
+        plan.argv,
+        words(&[
+            "/usr/local/bin/claude",
+            "-w",
+            "cart",
+            "--name",
+            "cart",
+            "--session-id",
+            "id-1",
+            "--model",
+            "haiku",
+            "--effort",
+            "low",
+            "--settings",
+            "/state/launch-settings.json",
+            "--",
+            "Show an empty state; then stop.",
+        ])
+    );
+    // Only what the agent needs to reach the same daemon: no key, no
+    // multiplexer variable of the client.
+    let tab = plan.tab_argv();
+    assert_eq!(
+        tab[..4],
+        words(&[
+            "/usr/bin/env",
+            "PATH=/usr/bin",
+            "VOLEE_COMMAND=volee-dev",
+            "VOLEE_STATE_DIR=/state",
+        ])
+    );
+    assert_eq!(tab[4..], plan.argv[..]);
+    assert_eq!(plan.brief, None);
+    assert_eq!(plan.fetch, Some("/code/api".into()));
+    assert_eq!(plan.record.kind, Place::Worker);
+    assert_eq!(plan.record.session_id.as_deref(), Some("id-1"));
+    assert_eq!(plan.record.mission.as_deref(), Some("refunds"));
+    assert_eq!(plan.record.parent.as_deref(), Some("lead-session"));
+}
+
+#[test]
+fn without_a_multiplexer_no_session_id_is_asked_for() {
+    let plan = plan(&worker(), &setup(), "id-1", Where::Background).unwrap();
+    assert!(!plan.argv.contains(&"--session-id".to_owned()));
+    assert_eq!(plan.record.session_id, None);
+}
+
+#[test]
+fn a_mission_gets_its_brief_its_directories_and_no_editing_tools() {
+    let request = Request {
+        kind: Kind::Mission,
+        name: "refunds".into(),
+        task: "A customer can ask for a refund.".into(),
+        repos: setup().repos,
+        worker_model: Some("haiku".into()),
+        ..Request::default()
+    };
+    let plan = plan(&request, &setup(), "id-2", Where::Tab("rex")).unwrap();
+    let (path, text) = plan.brief.clone().unwrap();
+    assert_eq!(path, PathBuf::from("/state/briefs/refunds-id-2.md"));
+    assert!(text.contains("A customer can ask for a refund."));
+    assert!(
+        text.contains("'/opt/v 2/volee' launch worker <repository> <name> \"<task>\" --mission refunds --model haiku\n"),
+        "{text}"
+    );
+    assert_eq!(plan.cwd, PathBuf::from("/code/api"));
+    let from = plan
+        .argv
+        .iter()
+        .position(|w| w == "--append-system-prompt-file")
+        .unwrap();
+    assert_eq!(
+        plan.argv[from..],
+        words(&[
+            "--append-system-prompt-file",
+            "/state/briefs/refunds-id-2.md",
+            "--add-dir=/code/web",
+            "--disallowedTools=Edit,Write,NotebookEdit",
+            "--",
+            "A customer can ask for a refund.",
+        ])
+    );
+    assert_eq!(plan.record.mission.as_deref(), Some("refunds"));
+    assert_eq!(
+        plan.record.objective.as_deref(),
+        Some("A customer can ask for a refund.")
+    );
+    assert_eq!(plan.fetch, None);
+}
+
+#[test]
+fn a_lead_may_start_without_a_task() {
+    let request = Request {
+        kind: Kind::Lead,
+        name: "boss".into(),
+        repos: vec![setup().repos[1].clone()],
+        ..Request::default()
+    };
+    let plan = plan(&request, &setup(), "id-3", Where::Tab("herdr")).unwrap();
+    assert!(!plan.argv.contains(&"--".to_owned()));
+    assert!(!plan.argv.contains(&"-w".to_owned()));
+    let brief = plan.brief.unwrap().1;
+    assert!(brief.contains("- api: /code/api"));
+    // It can follow what it launches, and picks a model for it.
+    for command in ["ls ", "agents ", "mission ls --all"] {
+        assert!(
+            brief.contains(&format!("  '/opt/v 2/volee' {command}")),
+            "{brief}"
+        );
+    }
+    assert!(
+        brief.contains(
+            "launch worker <repository> <name> \"<task>\" --model <model> --effort <effort>\n"
+        ),
+        "{brief}"
+    );
+    assert!(brief.contains("Choose the model for each"), "{brief}");
+}
+
+#[test]
+fn a_lead_passes_on_the_model_the_person_chose_for_workers() {
+    let request = Request {
+        kind: Kind::Lead,
+        name: "boss".into(),
+        repos: vec![setup().repos[1].clone()],
+        worker_model: Some("haiku".into()),
+        ..Request::default()
+    };
+    let brief = plan(&request, &setup(), "id-4", Where::Tab("rex"))
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(
+        brief.contains("\"<task>\" --model haiku --effort <effort>\n"),
+        "{brief}"
+    );
+    assert!(
+        brief.contains("--worker-model haiku --worker-effort <effort>\n"),
+        "{brief}"
+    );
+    assert!(brief.contains("Choose the effort for each"), "{brief}");
+}
+
+#[test]
+fn a_bad_name_no_repository_or_no_task_is_refused() {
+    let refused = |change: fn(&mut Request)| {
+        let mut request = worker();
+        change(&mut request);
+        plan(&request, &setup(), "i", Where::Background).unwrap_err()
+    };
+    assert!(refused(|r| r.name = "--dangerously-skip-permissions".into()).contains("a name"));
+    assert!(refused(|r| r.name = "a b".into()).contains("a name"));
+    assert!(refused(|r| r.repos.clear()).contains("repository"));
+    assert!(refused(|r| r.task = " ".into()).contains("task"));
+}
+
+#[test]
+fn a_task_that_looks_like_a_flag_stays_the_prompt() {
+    let mut request = worker();
+    request.task = "--help".into();
+    let plan = plan(&request, &setup(), "i", Where::Background).unwrap();
+    assert_eq!(plan.argv[plan.argv.len() - 2..], words(&["--", "--help"]));
+}
+
+fn busy(place: Place, name: &str, repo: &str) -> BusyAgent {
+    BusyAgent {
+        place,
+        name: name.into(),
+        repo: Some(repo.into()),
+        cwd: PathBuf::from("/code")
+            .join(repo)
+            .join(".claude/worktrees")
+            .join(name),
+    }
+}
+
+#[test]
+fn a_worker_whose_name_a_live_agent_holds_in_that_repository_is_refused() {
+    let mut taken_setup = setup();
+    taken_setup.busy.agents = vec![busy(Place::Worker, "cart", "api")];
+    let why = plan(&worker(), &taken_setup, "id", Where::Tab("tmux")).unwrap_err();
+    assert!(why.contains("already runs in api"), "{why}");
+    assert!(why.contains("use cart-2"), "{why}");
+    let found = taken(&worker(), &taken_setup).unwrap();
+    assert_eq!(found.instead, "cart-2");
+    // The same name in another repository is another worktree.
+    let mut elsewhere = worker();
+    elsewhere.repos = vec![setup().repos[1].clone()];
+    assert!(plan(&elsewhere, &taken_setup, "id", Where::Tab("tmux")).is_ok());
+    // And an agent that is gone holds nothing: it is not in `busy`.
+    assert!(plan(&worker(), &setup(), "id", Where::Tab("tmux")).is_ok());
+}
+
+#[test]
+fn the_offered_name_is_free_too() {
+    let mut taken_setup = setup();
+    taken_setup.busy.agents = vec![
+        busy(Place::Worker, "cart", "api"),
+        busy(Place::Worker, "cart-2", "api"),
+    ];
+    assert_eq!(taken(&worker(), &taken_setup).unwrap().instead, "cart-3");
+}
+
+#[test]
+fn a_worker_whose_worktree_exists_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(root.path().join(".claude/worktrees/cart")).unwrap();
+    let mut request = worker();
+    request.repos = vec![Repo::at(root.path())];
+    let why = plan(&request, &setup(), "id", Where::Background).unwrap_err();
+    assert!(why.contains("worktree cart already exists"), "{why}");
+}
+
+#[test]
+fn a_mission_already_open_and_a_live_lead_of_that_name_are_refused() {
+    let mut taken_setup = setup();
+    taken_setup.busy.missions = vec!["refunds".into()];
+    taken_setup.busy.agents = vec![busy(Place::Lead, "boss", "api")];
+    let mission = Request {
+        kind: Kind::Mission,
+        name: "refunds".into(),
+        task: "Do it".into(),
+        repos: vec![setup().repos[0].clone()],
+        ..Request::default()
+    };
+    let why = plan(&mission, &taken_setup, "id", Where::Background).unwrap_err();
+    assert!(why.contains("mission refunds is already open"), "{why}");
+    assert!(why.contains("use refunds-2"), "{why}");
+    let lead = Request {
+        kind: Kind::Lead,
+        name: "boss".into(),
+        repos: vec![setup().repos[0].clone()],
+        ..Request::default()
+    };
+    let why = plan(&lead, &taken_setup, "id", Where::Background).unwrap_err();
+    assert!(why.contains("lead boss is already running"), "{why}");
+    // A closed mission's name is free again.
+    taken_setup.busy.missions.clear();
+    assert!(plan(&mission, &taken_setup, "id", Where::Background).is_ok());
+}
+
+#[test]
+fn a_brief_describes_the_real_flow_and_no_tool_that_is_gone() {
+    for kind in [Kind::Mission, Kind::Lead] {
+        let request = Request {
+            kind,
+            name: "refunds".into(),
+            task: "A customer can ask for a refund.".into(),
+            repos: setup().repos,
+            ..Request::default()
+        };
+        let brief = plan(&request, &setup(), "id-9", Where::Tab("rex"))
+            .unwrap()
+            .brief
+            .unwrap()
+            .1;
+        let lower = brief.to_lowercase();
+        for gone in ["request_approval", "approval", "approve", "close_mission"] {
+            assert!(
+                !lower.contains(gone),
+                "{kind:?} brief mentions {gone}: {brief}"
+            );
+        }
+        assert!(brief.contains("(`m`, then `y`)"), "{brief}");
+        assert!(brief.contains("closes the mission with `x`"), "{brief}");
+        // A background wait keeps Claude Code `busy` after the turn ended, so the
+        // coordinator would show as working and block closing the mission.
+        assert!(
+            brief.contains("Never wait for them with a background `Monitor`"),
+            "{brief}"
+        );
+    }
+}

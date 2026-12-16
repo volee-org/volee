@@ -1,0 +1,215 @@
+//! A terminal emulator (`alacritty_terminal`) turns what a multiplexer says
+//! of a screen into cells. Nothing else of volee knows which emulator it is.
+
+use alacritty_terminal::Term;
+use alacritty_terminal::event::VoidListener;
+use alacritty_terminal::grid::Dimensions;
+use alacritty_terminal::index::{Column, Line};
+use alacritty_terminal::term::Config;
+use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::vte::ansi::{Color as Ansi, NamedColor, Processor, StdSyncHandler};
+
+/// A colour of a cell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Color {
+    /// The terminal's own foreground or background.
+    #[default]
+    Default,
+    /// One of the 256.
+    Indexed(u8),
+    /// A true colour.
+    Rgb(u8, u8, u8),
+}
+
+/// The attributes of a cell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)] // The attributes of a terminal cell.
+pub struct Style {
+    /// The text colour.
+    pub fg: Color,
+    /// The background.
+    pub bg: Color,
+    /// Bold.
+    pub bold: bool,
+    /// Faint.
+    pub dim: bool,
+    /// Italic.
+    pub italic: bool,
+    /// Underlined, in any of its forms.
+    pub underline: bool,
+    /// Foreground and background swapped.
+    pub inverse: bool,
+    /// Struck through.
+    pub strike: bool,
+    /// Not shown.
+    pub hidden: bool,
+}
+
+/// One cell. The second half of a wide character has no text.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Cell {
+    /// The character and what combines with it.
+    pub text: String,
+    /// How it is drawn.
+    pub style: Style,
+    /// The character takes this cell and the next.
+    pub wide: bool,
+}
+
+/// The visible screen of a pane.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Frame {
+    /// The pane's width.
+    pub columns: u16,
+    /// The pane's height.
+    pub rows: u16,
+    /// `rows * columns` cells, row by row.
+    pub cells: Vec<Cell>,
+    /// Where the cursor is, column then row, when the pane shows one.
+    pub cursor: Option<(u16, u16)>,
+}
+
+impl Frame {
+    /// The cells of one row.
+    pub fn row(&self, row: u16) -> &[Cell] {
+        let width = usize::from(self.columns);
+        let from = usize::from(row) * width;
+        self.cells.get(from..from + width).unwrap_or_default()
+    }
+}
+
+struct Size(usize, usize);
+
+impl Dimensions for Size {
+    fn total_lines(&self) -> usize {
+        self.1
+    }
+    fn screen_lines(&self) -> usize {
+        self.1
+    }
+    fn columns(&self) -> usize {
+        self.0
+    }
+}
+
+fn color(color: Ansi) -> Color {
+    match color {
+        Ansi::Named(NamedColor::Foreground | NamedColor::Background) => Color::Default,
+        Ansi::Named(named) => u8::try_from(named as usize).map_or(Color::Default, Color::Indexed),
+        Ansi::Indexed(index) => Color::Indexed(index),
+        Ansi::Spec(rgb) => Color::Rgb(rgb.r, rgb.g, rgb.b),
+    }
+}
+
+/// The screen a terminal of `columns` by `rows` shows after reading `bytes`.
+/// What scrolls off the top is forgotten. The cursor is left where the bytes
+/// put it; `cursor` says whether the pane shows one, and where when the bytes
+/// do not say.
+pub(crate) fn render(bytes: &[u8], columns: u16, rows: u16, cursor: Cursor) -> Frame {
+    if columns == 0 || rows == 0 {
+        return Frame::default();
+    }
+    let config = Config {
+        scrolling_history: 0,
+        ..Config::default()
+    };
+    let size = Size(usize::from(columns), usize::from(rows));
+    let mut term = Term::new(config, &size, VoidListener);
+    let mut parser: Processor<StdSyncHandler> = Processor::new();
+    parser.advance(&mut term, bytes);
+    let grid = term.grid();
+    let mut cells = Vec::with_capacity(usize::from(columns) * usize::from(rows));
+    for row in 0..i32::from(rows) {
+        for column in 0..usize::from(columns) {
+            let cell = &grid[Line(row)][Column(column)];
+            let flags = cell.flags;
+            let spacer = flags.intersects(Flags::WIDE_CHAR_SPACER);
+            let mut text = String::new();
+            if !spacer {
+                // A tab leaves itself in the cell it was typed in.
+                text.push(if cell.c == '\t' { ' ' } else { cell.c });
+                text.extend(cell.zerowidth().into_iter().flatten());
+            }
+            cells.push(Cell {
+                text,
+                style: Style {
+                    fg: color(cell.fg),
+                    bg: color(cell.bg),
+                    bold: flags.contains(Flags::BOLD),
+                    dim: flags.contains(Flags::DIM),
+                    italic: flags.contains(Flags::ITALIC),
+                    underline: flags.intersects(Flags::ALL_UNDERLINES),
+                    inverse: flags.contains(Flags::INVERSE),
+                    strike: flags.contains(Flags::STRIKEOUT),
+                    hidden: flags.contains(Flags::HIDDEN),
+                },
+                wide: flags.contains(Flags::WIDE_CHAR),
+            });
+        }
+    }
+    let at = |column: usize, row: i32| {
+        let column = u16::try_from(column).unwrap_or(0).min(columns - 1);
+        let row = u16::try_from(row.max(0)).unwrap_or(0).min(rows - 1);
+        (column, row)
+    };
+    let cursor = match cursor {
+        Cursor::Hidden => None,
+        Cursor::InBytes => Some(at(grid.cursor.point.column.0, grid.cursor.point.line.0)),
+        Cursor::At(column, row) => Some((column.min(columns - 1), row.min(rows - 1))),
+    };
+    Frame {
+        columns,
+        rows,
+        cells,
+        cursor,
+    }
+}
+
+/// What is known of the cursor besides the bytes.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Cursor {
+    /// The pane shows none.
+    Hidden,
+    /// Where the bytes left it.
+    InBytes,
+    /// Here.
+    At(u16, u16),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(frame: &Frame, row: u16) -> String {
+        frame.row(row).iter().map(|c| c.text.as_str()).collect()
+    }
+
+    #[test]
+    fn colours_wide_characters_and_the_cursor_come_through() {
+        let bytes = "\x1b[38;2;10;20;30mab\x1b[0m\r\n漢x\x1b[1;2H".as_bytes();
+        let frame = render(bytes, 6, 2, Cursor::InBytes);
+        assert_eq!(text(&frame, 0), "ab    ");
+        assert_eq!(frame.row(0)[0].style.fg, Color::Rgb(10, 20, 30));
+        assert_eq!(text(&frame, 1), "漢x   ");
+        assert!(frame.row(1)[0].wide && frame.row(1)[1].text.is_empty());
+        assert_eq!(frame.cursor, Some((1, 0)));
+    }
+
+    #[test]
+    fn what_scrolls_off_is_forgotten_and_the_screen_stays() {
+        let frame = render(b"one\r\ntwo\r\nthree", 8, 2, Cursor::Hidden);
+        assert_eq!(text(&frame, 0), "two     ");
+        assert_eq!(text(&frame, 1), "three   ");
+        assert_eq!(frame.cursor, None);
+    }
+
+    #[test]
+    fn a_line_as_wide_as_the_pane_adds_no_blank_line() {
+        let frame = render(b"abcd\r\nefgh", 4, 2, Cursor::At(9, 9));
+        assert_eq!(
+            (text(&frame, 0), text(&frame, 1)),
+            ("abcd".into(), "efgh".into())
+        );
+        assert_eq!(frame.cursor, Some((3, 1)));
+    }
+}

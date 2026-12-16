@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/act/tests.rs
+expression: screen(&mut app)
+---
+  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ MESSAGES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃ ◉ WAITING FOR YOU · 1                                                 ┃
+│   ◆ lead-shop        ◉ │ ┃ ▸ api-orders         12 min  shop-api       Bash: pytest tests/ord…   ┃
+│                        │ ┃                                                                       ┃
+│ ▾ MISSIONS ─────────── │ ┃ ✓ TO READ · 1                                                         ┃
+│   ◆ auth-refactor    ● │ ┃   docs-api           26 min  shop-docs      +40 −0 ↑1                 ┃
+│   ◆ checkout         ◉ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃
+│   ○ try-ratatui      ○ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│ ▾ BACKGROUND ───────── │ ┃                                                                       ┃
+│   ● nightly-deps     ● │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃  o open: decide, or read the work   ↵ view the agent                  ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout                                                      │
+│ ↵ View    o Open its card    / Filter                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  MESSAGES   api-orders          . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

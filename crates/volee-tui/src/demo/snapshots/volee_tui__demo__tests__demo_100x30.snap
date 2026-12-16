@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/demo/tests.rs
+expression: "screen(&mut demo, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              demo
+ DEMO · invented agents · no daemon, no Claude, no quota · q leaves
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead             ◉ │ ┃   ◆ lead                             lead        ● working       31%  ┃
+│                        │ ┃   ├─ ◆ refunds                       mission     ● working       22%  ┃
+│ ▾ MISSIONS ─────────── │ ┃ ▸ │  ├─ ● refunds-api                worker      ◉ permission    48%  ┃
+│   ◆ refunds          ◉ │ ┃   │  │  ╰─ ◇ Explore: how orders are paid                   ● 3 min   ┃
+│                        │ ┃   │  ╰─ ● refunds-web                worker      ● working       27%  ┃
+│ ▾ ON THEIR OWN ─────── │ ┃   ╰─ ● docs-fix                      worker      ✓ finished      9%   ┃
+│   ○ notes            ○ │ ┃                                                                       ┃
+│   ◉ search-spike     ◉ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃  A worker under a mission is launched by its coordinator.             ┃
+│                        │ ┃  docs-fix is finished: select it and press o to read it.              ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · refunds-api · permission ──────────────────────────────────────────────── DEMO only ─╮
+│ Bash  make migrate                                                                               │
+│       Apply the refunds table to the local database                                              │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│                                                                                                  │
+│                                                                                                  │
+│ api · refunds-api · worker of refunds                                                            │
+│ ↵ View    o Open its card    / Filter    x Close mission                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  DEMO   refunds-api                                           y allow   n deny   ? help   q leave

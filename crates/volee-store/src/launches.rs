@@ -1,0 +1,152 @@
+//! The sessions volee launched. The body is what the daemon was told,
+//! stored as it is: the store does not read it.
+
+use rusqlite::params;
+
+use crate::error::StoreError;
+use crate::store::Store;
+
+/// A mission the person closed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClosedMission {
+    /// Its name.
+    pub name: String,
+    /// What it was for.
+    pub objective: Option<String>,
+    /// The line left when it was closed.
+    pub summary: String,
+    /// When, in milliseconds since the Unix epoch.
+    pub closed_at: i64,
+    /// That day on this machine, as `YYYY-MM-DD`; filled when read.
+    pub closed_on: String,
+}
+
+impl Store {
+    /// Remembers a launch, or replaces the one of the same id and opens it
+    /// again. The first opening time is kept.
+    pub fn put_launch(&self, id: &str, body: &str, at: i64) -> Result<(), StoreError> {
+        self.connection.execute(
+            "INSERT INTO launch_records (id, body, opened_at) VALUES (?1, ?2, ?3) \
+             ON CONFLICT (id) DO UPDATE SET body = excluded.body, closed_at = NULL",
+            params![id, body, at],
+        )?;
+        Ok(())
+    }
+
+    /// Closes a launch; `false` when there was none open of that id.
+    pub fn close_launch(&self, id: &str, at: i64) -> Result<bool, StoreError> {
+        let changed = self.connection.execute(
+            "UPDATE launch_records SET closed_at = ?2 WHERE id = ?1 AND closed_at IS NULL",
+            params![id, at],
+        )?;
+        Ok(changed > 0)
+    }
+
+    /// Records that a mission was closed and takes its launches back, all or
+    /// nothing. `launches` are the ids of the records that made it.
+    pub fn close_mission(
+        &self,
+        mission: &ClosedMission,
+        launches: &[String],
+    ) -> Result<(), StoreError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        transaction.execute(
+            "INSERT INTO closed_missions (name, objective, summary, closed_at) \
+             VALUES (?1, ?2, ?3, ?4)",
+            params![
+                mission.name,
+                mission.objective,
+                mission.summary,
+                mission.closed_at
+            ],
+        )?;
+        for id in launches {
+            transaction.execute(
+                "UPDATE launch_records SET closed_at = ?2 WHERE id = ?1 AND closed_at IS NULL",
+                params![id, mission.closed_at],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// The newest `limit` closed missions, the newest first.
+    pub fn closed_missions(&self, limit: u32) -> Result<Vec<ClosedMission>, StoreError> {
+        let mut statement = self.connection.prepare(
+            "SELECT name, objective, summary, closed_at, \
+             date(closed_at / 1000, 'unixepoch', 'localtime') FROM closed_missions \
+             ORDER BY closed_at DESC, id DESC LIMIT ?1",
+        )?;
+        let rows = statement.query_map([limit], |row| {
+            Ok(ClosedMission {
+                name: row.get(0)?,
+                objective: row.get(1)?,
+                summary: row.get(2)?,
+                closed_at: row.get(3)?,
+                closed_on: row.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The bodies of the open launches, the oldest first.
+    pub fn open_launches(&self) -> Result<Vec<String>, StoreError> {
+        let mut statement = self.connection.prepare(
+            "SELECT body FROM launch_records WHERE closed_at IS NULL ORDER BY opened_at, rowid",
+        )?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_launch_is_replaced_closed_and_opened_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("v.db")).unwrap();
+        store.put_launch("a", "one", 2).unwrap();
+        store.put_launch("b", "other", 1).unwrap();
+        store.put_launch("a", "two", 9).unwrap();
+        assert_eq!(store.open_launches().unwrap(), ["other", "two"]);
+        assert!(store.close_launch("a", 10).unwrap());
+        assert!(!store.close_launch("a", 11).unwrap());
+        assert_eq!(store.open_launches().unwrap(), ["other"]);
+        store.put_launch("a", "three", 12).unwrap();
+        assert_eq!(store.open_launches().unwrap(), ["other", "three"]);
+    }
+
+    #[test]
+    fn a_closed_mission_takes_its_launches_and_is_listed_newest_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("v.db")).unwrap();
+        for id in ["coordinator", "worker", "other"] {
+            store.put_launch(id, id, 1).unwrap();
+        }
+        let mission = |name: &str, closed_at| ClosedMission {
+            name: name.to_owned(),
+            objective: Some("Sell".to_owned()),
+            summary: format!("{name} is over"),
+            closed_at,
+            closed_on: String::new(),
+        };
+        store.close_mission(&mission("old", 5), &[]).unwrap();
+        store
+            .close_mission(&mission("new", 9), &["coordinator".into(), "worker".into()])
+            .unwrap();
+        assert_eq!(store.open_launches().unwrap(), ["other"]);
+        // The day depends on the machine's time zone, near the epoch too.
+        let read = |limit| {
+            let mut missions = store.closed_missions(limit).unwrap();
+            for mission in &mut missions {
+                assert!(["1969-12-31", "1970-01-01"].contains(&mission.closed_on.as_str()));
+                mission.closed_on.clear();
+            }
+            missions
+        };
+        assert_eq!(read(10), [mission("new", 9), mission("old", 5)]);
+        assert_eq!(read(1), [mission("new", 9)]);
+    }
+}

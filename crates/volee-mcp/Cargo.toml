@@ -1,6 +1,6 @@
 [package]
 name = "volee-mcp"
-description = "The MCP server through which coding agents talk to volee and to each other."
+description = "The MCP server through which a coding agent asks the person a question."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,17 +16,15 @@ rmcp = { workspace = true, features = ["macros", "server", "transport-io"] }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt"] }
 volee-core.workspace = true
 volee-proto.workspace = true
 
 [dev-dependencies]
 rmcp = { workspace = true, features = ["client", "macros", "server", "transport-io"] }
 tempfile.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
-volee-config.workspace = true
-ulid.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "time"] }
+volee-core.workspace = true
 volee-daemon.workspace = true
 
 [lints]

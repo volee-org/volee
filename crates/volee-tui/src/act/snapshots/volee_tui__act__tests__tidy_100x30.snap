@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/act/tests.rs
+expression: screen(&mut app)
+---
+  VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ WORKTREES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃ shop                                                                  ┃
+│   ◆ lead-shop        ◉ │ ┃   busy                                  uncommitted changes           ┃
+│                        │ ┃ ▸ done                                  can go: merged into main      ┃
+│ ▾ MISSIONS ─────────── │ ┃                                                                       ┃
+│   ◆ auth-refactor    ● │ ┃                                                                       ┃
+│   ◆ checkout         ◉ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃
+│  ┏━ remove this worktree? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
+│  ┃  /w/shop-done                                                                              ┃  ┃
+│ ▾┃  Its work landed. The branch done is kept; the daemon checks again first.                  ┃  ┃
+│  ┃                                                                                            ┃  ┃
+│  ┃  y remove   esc cancel                                                                     ┃  ┃
+│  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
+│                        │ ┃  d diff   e editor   c remove (only with proof, the branch stays)     ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ 1 Tree, or 3 Messages, to decide                                                                 │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout                                                      │
+│ ↵ View    o Open its card    / Filter                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  CONFIRM   api-orders                                                              y yes   esc no

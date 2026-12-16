@@ -1,235 +1,130 @@
 # Getting started
 
-This walk-through takes about ten minutes. It assumes volee is installed (see
-[Installation](installation.md)) and that you already use Claude Code.
+This takes a few minutes. You need volee installed
+([Installation](installation.md)) and a repository where you run Claude Code.
 
-## 1. Check that volee finds Claude Code
+To look before touching anything:
 
 ```sh
-volee daemon start
-volee daemon status
+volee demo
 ```
 
-Other commands start the daemon on their own when they need it; here it is
-started by hand, because `volee daemon status` only reports. The status
-names the Claude Code version it found, and whether `gh` is there to read
-pull requests. If Claude Code is missing or too old, the line says why. Right
-after the start, the `forge` line may say `gh not checked yet`: volee checks
-`gh` in the background, so ask again a few seconds later.
+It shows the interface on invented agents, with no daemon, no Claude Code and
+no cost. `q` leaves.
 
-## 2. See every agent on the machine
+## The first run
 
 ```sh
 volee
 ```
 
-The interface opens on every Claude Code session and every OpenCode agent
-running on this machine, whoever started it: in a terminal, in the
-background, or launched by another agent. The ones that need you come first.
-Press `?` for the keys; `Space q q` (or `:q`) quits without stopping anything, as in
-LazyVim. `volee ls`
-prints the same list without the interface.
+With no `config.lua`, volee opens its **setup** once. It first looks at the
+machine, read only and instantly, then asks for two or three simple choices,
+then offers an AI to find your projects. The status line at the bottom says
+where you are.
 
-Nothing here depends on how you started the sessions: volee reads Claude
-Code's own list of sessions, looks for OpenCode in the process table and
-asks tuios which of its panes run another AI, such as Codex CLI or Gemini
-CLI (at once when the interface opens, then every two to ten seconds while
-it is open, more often while sessions change, and every thirty seconds
-otherwise),
-and it hears the hooks of the agents it launches itself, which report at
-once. The list is what runs now: a session you close leaves it after a
-minute, a background session stays for as long as Claude Code keeps it, and
-a session started outside volee shows once it has lived ten seconds.
+1. **Found** (`1 of 4`). What it saw: the coding AIs on the machine (Claude
+   Code, and the others it only names: Codex, Gemini CLI, Cursor, OpenCode,
+   Aider), the multiplexer you are in, `git`, `gh`, `delta`, and how many
+   projects hold the marks of an AI (`CLAUDE.md`, `.claude/`, `.codex/`,
+   `GEMINI.md`...). Nothing is changed. `c` looks again, `D` opens the demo, `↵`
+   goes on.
+2. **Colors** (`2 of 4`). The list of themes, previewed on the whole screen.
+   `↵` keeps one, `b` paints the theme's background, `←` goes back.
+3. **Choices** (`3 of 4`). Two lines, ticked or not with `space`: connect volee
+   to the AIs it works with (today Claude Code: volee's hooks go in its own
+   settings, once, for every session of your account), and the automatic AI
+   review of finished work (off: it uses your Claude quota). A `config.lua`
+   holding only these choices is written when there is none. `o` reads the
+   files in full; `↵` then `y` writes, `esc` writes nothing.
+4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
+   in this version. `↵` opens a session of it in a new tab of your multiplexer
+   with a prompt that gives it what volee found. It reads your home without
+   asking each time (it cannot write anything), asks when it hesitates, and
+   hands over the **whole list at once**, with a reason per project and the
+   test or scratch folders it suggests to ignore. volee follows the session and,
+   when it ends (or on `↵`), shows the list on its own screen: one line per
+   project, `space` unticks one, `Z` ignores one, and a single `↵` validates
+   everything. Nothing is written before that `↵`. `m` skips the AI: you tick
+   the projects volee saw yourself.
 
-Press `enter` on any of them, or double click it: volee opens it where it
-runs, in a terminal inside the interface, and you type there (step 5).
+`esc` closes the setup at any step, `S` opens it again later: once a
+`config.lua` exists, `S` lists your projects (`space` lists one that was only
+seen, `x` forgets one, `g` connects the AIs, `s` goes to the AI step).
+Projects go in `repos.json` beside `config.lua`, never in `config.lua`.
 
-## 3. Tell volee about your repositories
+**Claude Code reads its settings again as a session goes**, so a session that
+was already open takes the hooks at its next turn: there is nothing to restart.
+Until then volee only lists it.
 
-```sh
-volee config init
-$EDITOR "$(volee config path)"
-```
+### Ignoring a project
 
-Add one table per repository you want volee to launch agents in:
+`Z` on a session's card (after a `y`), or on a line of the projects screen
+(`P`), ignores its project: volee hides its sessions and their events, and a
+permission or a question from it is never held for you (Claude Code asks in its
+own terminal). The project is the main checkout of the repository, so its
+worktrees are covered. `z` on the projects screen takes it back. The list lives
+in `ignored-projects.json` in volee's state directory. Unticking a project in
+the setup only leaves it out of `repos.json`: `Z` is a different thing.
 
-```toml
-[repos.billing]
-path = "~/code/billing"
-base = "main"
-```
+To undo: `volee agents remove`, and `volee repos rm <name>` for a project.
 
-Then run `volee config check`. Claude Code works only in folders you
-trust, and each repository counts on its own: if you have never run `claude`
-in a repository, do it once and accept the trust prompt before you launch an
-agent there.
-
-## 4. Launch an agent
-
-```sh
-volee spawn billing feat/invoices "Add an invoice model with its migration and tests." --name invoices
-```
-
-volee creates the branch `feat/invoices` from `main`, checks it out in a new
-worktree at `billing/.claude/worktrees/feat-invoices`, and starts Claude Code
-there with your task, in a volee host: a small process that holds the
-agent's terminal, so the agent keeps running when you close the interface,
-the terminal or the daemon. The agent appears at once as `invoices`, with its
-repository and branch (without `--name`, it would be called
-`billing-feat-invoices`). Your own checkout is never touched. Add
-`--harness opencode` to start OpenCode instead.
-
-The agent runs in Claude Code's `manual` permission mode unless you choose
-another in the configuration: when it needs a permission, it shows up as
-needing you, and you answer by taking it over.
-
-## 5. Talk to it, or take it over
+## With Claude's help, from the command line
 
 ```sh
-volee msg send invoices "Use cents, not floats, for amounts."
-volee attach invoices       # Ctrl+Space then q comes back
-volee diff invoices         # what it changed so far
-volee stop invoices         # stop it; its conversation is kept
+volee setup
 ```
 
-A message reaches the agent at the end of its turn, wakes it if it is idle,
-and resumes it in a new host if it stopped. `volee attach` hands your
-terminal to the agent, from any terminal; `Ctrl+Space` then `q` returns to where you were,
-and the agent keeps running. In the interface, `enter` opens the agent
-inside volee and sends it your keys until `Ctrl+Space` then `q`, `z` shows its screen
-full size, and `5` shows the screens of the agents that run, side by side.
-After `volee stop`, volee does not resume the agent on its own, even when
-other agents write to it: your next message to it does.
+The same AI session without the screens: it prints what it found and asks
+before it opens. The session runs in manual permission mode, has no editing
+tools and uses your Claude account (Sonnet, or `--model`; from the screens,
+`VOLEE_SETUP_MODEL`). Answer `n` for the
+screens, or run `volee setup --detect` to only see what volee finds.
 
-The sessions you started yourself open the same way, where they run, and
-stay what they are: `enter` (or `volee attach`) on a background session
-runs Claude Code's own `claude attach` on it, and `enter` on a session in a
-tuios pane shows that pane. Nothing is stopped or restarted, and `Ctrl+Space` then `q`
-leaves the session running as it was. Messages are for the agents volee
-launched: to say something to another session, open it and type.
+## See it work
 
-A Claude Code session you typed in a terminal of its own, in a tab of any
-terminal application, is held by that terminal: nothing else can show it.
-`enter` on it says which key to press there, the left arrow on its empty
-prompt, which has Claude Code move the conversation to the background, and
-volee opens it by itself once you pressed it, on the same row.
-
-`volee adopt <agent>` (`Space a a` in the interface, which asks first) is for a
-session you want volee to drive from now on: it stops the session and
-resumes its conversation in a volee host, with volee's settings, where it
-receives messages and comes back after a reboot.
-
-## 6. Run a mission
+Start `claude` in one of your projects, in a permission mode
+that asks. **In Claude Code's `auto` mode, which is the default for many
+people, Claude Code decides permissions itself and none ever reaches volee.**
+To see a request in volee, start the session with
 
 ```sh
-volee mission new "Invoicing" \
-  "Add invoices to billing and expose them in the API, with tests." \
-  --repo billing --repo api
-volee mission show invoicing
+claude --permission-mode default
 ```
 
-A coordinator agent plans the work in the first repository, without editing
-it, and launches one worker per task, each in its own worktree of one of the
-mission's repositories (eight at most, unless you raise
-`[missions] max_workers`). When a worker
-stops, volee checks its work itself: commits pushed and a pull request open
-for a change (commits alone in a repository without a remote), a report sent
-for an analysis. The coordinator hears every verdict and asks workers to
-finish what is missing.
+(or set `permissions.defaultMode` to `default` in your Claude Code settings;
+the setup's first screen shows the mode it found). Then ask for something that
+needs a permission, such as running a shell command. In volee:
 
-Once every worker delivered, the coordinator merges nothing and closes
-nothing: it presents its report, and asks you. The question waits on top of
-your [messages](interface.md#messages) (`Space n`), and the mission shows as
-`waiting for you`:
+- the agent appears within seconds, **working**, then waiting;
+- select it: the panel at the bottom shows the request. `y` allows it once,
+  `n` denies it, `o` reads all of it;
+- the agent goes on, and you did not touch its terminal. `↵` shows you its
+  screen if you want to see.
 
-```text
-coordinator-invoicing → you · question
-Mission "Invoicing" is ready to merge.
-Done: invoices in billing, exposed in the API.
-Proof: billing#42 and api#17, tests green.
-Left: nothing
-  1 ok merge
-  2 no
+When an agent has committed on a branch and stops, it shows as **finished**.
+`o` opens the work: what was done, its risk, the files, the review. `d` reads
+the diff and `m` merges. See
+[decisions and finished work](decisions.md).
+
+## Hand out work
+
+`+` starts a **worker** (one task, one repository, its own branch), a
+**mission** (one goal over several repositories) or a **lead** (a session you
+talk to, which starts the others). See [Concepts](concepts.md).
+
+## Tune it
+
+Nothing here is required, and the defaults are cautious. A `rules.lua` says
+what is risky in your repositories:
+
+```lua
+-- ~/.config/volee/rules.lua
+return {
+  sensitive_paths = { "src/payments/**", "infra/**" },
+  auto_merge = true,                        -- only in the repositories listed below
+  auto_merge_repos = { "/home/me/code/docs" }, -- full paths
+}
 ```
 
-Press `1` then `y` (or run `volee msg answer coordinator-invoicing 1`):
-volee merges each worker's work itself, its pull request on GitHub, or its
-branch into the base branch in a repository without a remote, and the
-mission closes. No agent merges. Closing tidies the mission in one gesture:
-the workers' worktrees are removed, their branches kept, the coordinator
-stopped, and one message tells you what is merged, what was tidied and what
-was kept, with the reason. On `no`, or on an answer in your own words,
-nothing is merged and the mission stays open. If a merge cannot go through
-(a required review is missing, your main checkout has uncommitted changes),
-nothing is forced: volee tells you why, and the coordinator presents its
-report again once it is settled.
-
-```sh
-volee mission ls --all
-volee mission abort invoicing --reason "wrong approach"   # nothing is deleted
-```
-
-## 7. Or talk to a lead
-
-```sh
-cd ~/code
-volee lead
-```
-
-A lead is the agent you talk to: it launches the others. `volee lead` starts
-one in the current directory and opens it in your terminal; `Ctrl+Space` then `q` leaves
-it running, and `enter` on its row in the interface, or `volee attach`,
-comes back to it. Tell it what you want in your own words:
-
-```text
-Add invoices to billing and expose them in the API, with tests.
-```
-
-It looks at what already runs, launches an agent for a task in one
-repository or a mission for several, tells you in one line what it
-launched, and gives the hand back. It never codes, and it does not watch
-its agents: volee wakes it when one reports, and it tells you in three
-lines what is done, the proof and what is left. Before a merge you are
-asked, as in the section above: the question waits in your messages (`Space n`),
-not in the lead's conversation. A lead never answers for you, even when you
-tell it your answer: it tells you where to give it.
-
-You can also write to a lead without opening it, with `m` on its row or
-`volee msg send <lead> "..."`: it takes that as what you say.
-
-`volee lead "Add invoices to billing and to the API."` starts it with the
-request at once.
-
-## After a reboot
-
-A reboot ends every host, but not the conversations: the first time the
-daemon starts afterwards, it resumes each agent the reboot interrupted in a
-new host, in its worktree: one that was working is told that the machine
-restarted, one that waited at its prompt comes back waiting. Agents you
-stopped, agents of a finished mission and agents that were done stay as they
-were. To have the
-daemon start at login, so that agents come back without opening volee, run
-once:
-
-```sh
-volee daemon install
-```
-
-## What volee never does
-
-- It never deletes a branch, and never removes a worktree whose work is not
-  delivered.
-- It never edits your Claude Code settings: the agents it launches get their
-  hooks and tools on their own command line.
-- It never resumes an agent you stopped until you write to it, and never
-  resumes the agents of a finished mission.
-- It never stops, restarts or reconfigures a session it did not start: it
-  opens it where it runs, and what you type there is yours. Only `volee
-  adopt`, which asks, moves one into a volee host.
-- It never installs anything that starts at login unless you run
-  `volee daemon install`.
-- It never forces anything on you: no multiplexer, editor or git client is
-  required.
-
-Next: [Concepts](concepts.md) explains the words used here, and
-[The interface](interface.md) every view and key.
+See [rules](../reference/rules.md) and [configuration](configuration.md).

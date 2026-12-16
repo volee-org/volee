@@ -238,13 +238,6 @@ impl Sandbox {
         self.git(repo, &["rev-parse", "--verify", revision])
     }
 
-    /// Whether `revision` names anything in `repo`.
-    pub(crate) fn has_rev(&self, repo: &Path, revision: &str) -> bool {
-        self.try_git(repo, &["rev-parse", "--verify", "--quiet", revision])
-            .status
-            .success()
-    }
-
     /// Creates the worktree of a new branch `branch` from `start`, without
     /// volee, as a person would.
     pub(crate) fn worktree(&self, repo: &Path, name: &str, branch: &str, start: &str) -> PathBuf {

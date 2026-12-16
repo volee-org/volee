@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, 80, 24)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ✓ nothing waits for you · no session open
+────────────────────────────────────────────────────────────────────────────────
+┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ ▾ MISSIONS ─────────────────── ┃                                             ┃
+┃▸  ▾ closed (2)                 ┃                                             ┃
+┃     2027-01-14 search          ┃                                             ┃
+┃       Search finds a product … ┃                                             ┃
+┃     2027-01-02 login           ┃                                             ┃
+┃       Passkeys                 ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃                                             ┃
+┃                                ┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┃                                ┃─────────────────────────────────────────────╮
+┃                                ┃ Search finds a product by its code          │
+┃                                ┃ Passkeys                                    │
+┃                                ┃                                             │
+┃                                ┃                                             │
+┃                                ┃                                             │
+┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛─────────────────────────────────────────────╯
+  TREE   no agent                                                    esc close

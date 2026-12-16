@@ -1,0 +1,83 @@
+//! What the setup screens need from outside: looking at the machine and
+//! writing what the person agreed to. The program that runs the interface
+//! provides it, so that the screens write through the same code as the
+//! command line (`setup --detect`, `agents setup`, `repos`).
+
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+use volee_setup::{Detection, Progress};
+
+use crate::launch::Repo;
+use crate::theme::settings::Settings;
+
+/// Whether volee is connected to one AI's own settings, at the level of the
+/// account (`volee agents status`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AgentLink {
+    /// The AI's stable name: `claude`.
+    pub id: String,
+    /// As people write it: `Claude Code`.
+    pub name: String,
+    /// Whether the connection is in place.
+    pub connected: bool,
+    /// The settings file of the account that holds the hooks.
+    pub file: Option<PathBuf>,
+}
+
+/// The machine and volee's files. Every method may touch the disk or run a
+/// program; only [`detect`](Self::detect) is slow enough to be run off the
+/// interface's loop.
+pub trait SetupHost: fmt::Debug + Send + Sync {
+    /// Whether the setup has never been shown and there is no `config.lua`.
+    fn first_run(&self) -> bool;
+
+    /// Remembers that the setup was shown: it never opens by itself again.
+    fn mark_seen(&self);
+
+    /// Looks at the machine, read only.
+    fn detect(&self) -> Detection;
+
+    /// A light look at the setup session and the repositories listed, made
+    /// again and again while the session works.
+    fn follow(&self) -> Progress;
+
+    /// The person's home directory, to write `~`.
+    fn home(&self) -> PathBuf;
+
+    /// Opens the AI session that registers the projects, in a new tab: what to
+    /// tell the person, or why there is none.
+    fn open_claude(&self) -> Result<Vec<String>, String>;
+
+    /// How the person calls this program.
+    fn command(&self) -> &str;
+
+    /// Whether volee is connected to each AI it can work with.
+    fn agents_status(&self) -> Result<Vec<AgentLink>, String>;
+
+    /// Connects volee to the AIs found; returns what to tell the person.
+    fn agents_setup(&self) -> Result<String, String>;
+
+    /// Writes a `config.lua` with the person's choices when there is none;
+    /// returns its path.
+    fn write_config(&self, auto_review: bool) -> Result<PathBuf, String>;
+
+    /// Writes the theme chosen in volee's own `tui.json`.
+    fn write_theme(&self, chosen: &Settings) -> Result<(), String>;
+
+    /// Lists the repository `path` is in, in `repos.json` unless it is listed
+    /// already; returns what to tell the person.
+    fn add_repository(&self, path: &Path) -> Result<String, String>;
+
+    /// Tells the daemon to ignore the project at `path`, with why.
+    fn ignore_project(&self, path: &Path, reason: &str) -> Result<String, String>;
+
+    /// Forgets a repository of `repos.json`; returns what to tell the person.
+    fn forget_repository(&self, name: &str) -> Result<String, String>;
+
+    /// The repositories something can be launched in, as they are now.
+    fn repositories(&self) -> Vec<Repo>;
+
+    /// The main checkout of the repository the directory `path` is in.
+    fn main_checkout(&self, path: &Path) -> Result<PathBuf, String>;
+}

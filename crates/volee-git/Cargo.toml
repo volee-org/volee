@@ -1,6 +1,6 @@
 [package]
 name = "volee-git"
-description = "Git queries of volee: repositories, worktrees and delivery evidence, behind a trait."
+description = "Git and forge queries of volee, through your own git and gh: repositories, worktrees, a branch's base, delivery evidence, merge."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

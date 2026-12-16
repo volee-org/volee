@@ -1,0 +1,210 @@
+//! Who works for whom, from what volee launched. It is applied after the
+//! external agent registry, which only speaks for what volee did not launch.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use volee_proto::records::LaunchRecord;
+use volee_proto::ui::{MissionCard, Place, UiAgent};
+
+/// The open records that must still be shown once their session ended: those
+/// of a mission, and those of who asked for one.
+pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchRecord> {
+    let asked: BTreeSet<&str> = records
+        .iter()
+        .filter(|r| r.mission.is_some())
+        .filter_map(|r| r.parent.as_deref())
+        .collect();
+    records.iter().filter(move |record| {
+        record.mission.is_some()
+            || record
+                .session_id
+                .as_deref()
+                .is_some_and(|id| asked.contains(id))
+    })
+}
+
+/// Marks the agents that stay listed after their session ended.
+pub(super) fn keep(records: &[LaunchRecord], agents: &mut [UiAgent]) {
+    let kept: BTreeSet<String> = lasting(records)
+        .filter_map(|record| Some(agent_of(record, agents)?.session_id.clone()))
+        .collect();
+    for agent in agents {
+        agent.kept = kept.contains(&agent.session_id);
+    }
+}
+
+/// The missions the open records make, by name.
+pub(super) fn open_missions(records: &[LaunchRecord]) -> Vec<MissionCard> {
+    let mut missions: BTreeMap<&str, Option<String>> = BTreeMap::new();
+    for record in records {
+        if let Some(name) = &record.mission {
+            let objective = missions.entry(name).or_default();
+            if record.objective.is_some() {
+                objective.clone_from(&record.objective);
+            }
+        }
+    }
+    missions
+        .into_iter()
+        .map(|(name, objective)| MissionCard {
+            name: name.to_owned(),
+            objective,
+            ..MissionCard::default()
+        })
+        .collect()
+}
+
+/// The listed agent of a record: by session id when volee knows it, else the
+/// one of that name in or under the launch directory.
+fn agent_of<'a>(record: &LaunchRecord, agents: &'a [UiAgent]) -> Option<&'a UiAgent> {
+    match &record.session_id {
+        Some(session) => agents.iter().find(|a| &a.session_id == session),
+        None => agents.iter().rfind(|a| {
+            a.name.as_deref() == Some(record.name.as_str()) && a.cwd.starts_with(&record.cwd)
+        }),
+    }
+}
+
+/// Sets the place, the mission, its objective and the parent of each agent
+/// volee launched. `records` are the open ones, the oldest first: a later
+/// one wins.
+pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) {
+    let found: Vec<(&LaunchRecord, String)> = records
+        .iter()
+        .filter_map(|record| Some((record, agent_of(record, agents)?.session_id.clone())))
+        .collect();
+    for (record, session) in &found {
+        if let Some(agent) = agents.iter_mut().find(|a| &a.session_id == session) {
+            agent.place = record.kind;
+            agent.mission.clone_from(&record.mission);
+            agent.objective.clone_from(&record.objective);
+            agent.parent = None;
+        }
+    }
+    // Parents once every place is known: a worker goes under the coordinator
+    // of its mission, else under who asked for it.
+    for (record, session) in &found {
+        let listed = |id: &String| agents.iter().any(|a| &a.session_id == id && id != session);
+        let coordinator = record
+            .mission
+            .as_ref()
+            .filter(|_| record.kind == Place::Worker)
+            .and_then(|mission| {
+                agents
+                    .iter()
+                    .find(|a| a.place == Place::Mission && a.mission.as_ref() == Some(mission))
+            })
+            .map(|a| a.session_id.clone());
+        let parent = coordinator.or_else(|| record.parent.clone().filter(listed));
+        if let Some(agent) = agents.iter_mut().find(|a| &a.session_id == session) {
+            agent.parent = parent;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn agent(id: &str, name: &str, cwd: &str) -> UiAgent {
+        UiAgent {
+            session_id: id.to_owned(),
+            name: Some(name.to_owned()),
+            cwd: cwd.into(),
+            ..UiAgent::default()
+        }
+    }
+
+    fn record(kind: Place, name: &str, session: Option<&str>) -> LaunchRecord {
+        LaunchRecord {
+            id: name.to_owned(),
+            kind,
+            name: name.to_owned(),
+            session_id: session.map(str::to_owned),
+            cwd: "/work".into(),
+            ..LaunchRecord::default()
+        }
+    }
+
+    #[test]
+    fn a_lead_its_mission_and_the_workers_are_linked() {
+        let mut agents = vec![
+            agent("l", "boss", "/work"),
+            agent("m", "refunds", "/work"),
+            agent("w", "cart", "/work/.claude/worktrees/cart"),
+            agent("s", "solo", "/work"),
+            agent("x", "cart", "/elsewhere"),
+        ];
+        let mut mission = record(Place::Mission, "refunds", Some("m"));
+        mission.mission = Some("refunds".into());
+        mission.objective = Some("Refunds".into());
+        mission.parent = Some("l".into());
+        let mut worker = record(Place::Worker, "cart", None);
+        worker.mission = Some("refunds".into());
+        worker.parent = Some("l".into());
+        let mut solo = record(Place::Worker, "solo", Some("s"));
+        solo.parent = Some("l".into());
+        link(
+            &[
+                record(Place::Lead, "boss", Some("l")),
+                mission,
+                worker,
+                solo,
+            ],
+            &mut agents,
+        );
+        let got: Vec<_> = agents
+            .iter()
+            .map(|a| (a.session_id.as_str(), a.place, a.parent.as_deref()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("l", Place::Lead, None),
+                ("m", Place::Mission, Some("l")),
+                ("w", Place::Worker, Some("m")),
+                ("s", Place::Worker, Some("l")),
+                // Same name, another directory: not the launched one.
+                ("x", Place::Own, None),
+            ]
+        );
+        assert_eq!(agents[1].objective.as_deref(), Some("Refunds"));
+    }
+
+    #[test]
+    fn a_mission_keeps_its_agents_and_who_asked_for_it() {
+        let mut mission = record(Place::Mission, "refunds", Some("m"));
+        mission.mission = Some("refunds".into());
+        mission.objective = Some("Refunds".into());
+        mission.parent = Some("l".into());
+        let mut worker = record(Place::Worker, "cart", Some("w"));
+        worker.mission = Some("refunds".into());
+        let records = [
+            record(Place::Lead, "boss", Some("l")),
+            record(Place::Lead, "idle-boss", Some("i")),
+            mission,
+            worker,
+            record(Place::Worker, "solo", Some("s")),
+        ];
+        let kept: Vec<_> = lasting(&records).map(|r| r.name.as_str()).collect();
+        assert_eq!(kept, ["boss", "refunds", "cart"]);
+        let mut agents = vec![agent("l", "boss", "/work"), agent("s", "solo", "/work")];
+        keep(&records, &mut agents);
+        assert!(agents[0].kept && !agents[1].kept);
+        assert_eq!(
+            open_missions(&records),
+            [MissionCard {
+                name: "refunds".into(),
+                objective: Some("Refunds".into()),
+                ..MissionCard::default()
+            }]
+        );
+    }
+
+    #[test]
+    fn a_session_that_is_not_listed_links_nobody() {
+        let mut agents = vec![agent("a", "cart", "/work")];
+        link(&[record(Place::Worker, "cart", Some("gone"))], &mut agents);
+        assert_eq!(agents[0].place, Place::Own);
+    }
+}

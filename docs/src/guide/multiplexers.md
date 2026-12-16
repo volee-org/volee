@@ -1,0 +1,47 @@
+# Multiplexers
+
+volee needs none: in a plain terminal you see every agent, decide, and merge.
+With Rex, tmux or herdr it can also take you to an agent, show its screen, and
+open what it launches beside your work.
+
+| | Rex | tmux | herdr |
+| --- | --- | --- | --- |
+| Find an agent's pane | yes | yes | yes |
+| Go to the pane (`p`) | yes | yes | yes |
+| [Live view](interface.md#the-live-view) (`↵`) | yes | yes | no |
+| End an agent (`X`) | yes | yes | yes |
+| Launch in a new tab (`+`) | yes | yes | yes |
+| Proposed command | floating pane | floating pane | split |
+
+Tried with Rex 0.1.0 (build 2181), tmux 3.8 and herdr 0.8.2.
+
+## How a pane is found
+
+volee's `SessionStart` hook sends the multiplexer variables of each session, so
+that volee knows its pane; it also matches by process. When neither works (a
+session started before the hooks were installed), volee can only guess from
+the directory, and says so. A guessed pane is never read nor typed into.
+
+## Rex
+
+Focusing a pane of another Rex session needs Remote Control to be on in Rex;
+otherwise volee says which session to open. `REX_BIN` points volee at another
+Rex command.
+
+## tmux
+
+- `p` switches your tmux client to the agent's pane. An agent on a session no
+  terminal shows gets one line with the command to attach to it.
+- A floating pane needs tmux 3.7 or later; before that, volee splits.
+- For `shift+enter` to reach the agent in the live view, set
+  `set -g extended-keys on`.
+
+## herdr
+
+herdr has no floating pane and no live view here: a proposed command opens in a
+split, and `↵` goes to the agent's pane.
+
+## Without a multiplexer
+
+What you launch from volee becomes a Claude Code background session
+(`claude --bg`): `claude attach <id>` opens it.

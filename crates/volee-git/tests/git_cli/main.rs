@@ -6,10 +6,9 @@
 
 mod fixture;
 
+mod base;
 mod delivery;
-mod diff;
 mod errors;
-mod fetch;
 mod forge;
 mod hostile;
 mod merge;

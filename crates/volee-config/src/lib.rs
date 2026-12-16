@@ -1,22 +1,34 @@
-//! The configuration file of volee, `~/.config/volee/config.toml`.
+//! The configuration file of volee, `~/.config/volee/config.lua`.
 //!
-//! Every setting is optional, a missing file means the defaults, and unknown
-//! keys are errors: a typo becomes a clear message with a line number instead
-//! of a setting that silently does nothing.
+//! The file is Lua that returns a table (ADR 0009), run in
+//! the same sandbox as the rules files. Every setting is optional, a missing
+//! file means the defaults, and unknown keys are errors: a typo becomes a
+//! clear message instead of a setting that silently does nothing. The
+//! decisions about changes (risk, merge, the held question delay)
+//! are not here: they live in the rules files.
 
-use std::collections::BTreeMap;
-use std::fmt;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
-mod save;
+pub mod hook_port;
+mod repos;
 
-pub use save::set_theme;
+pub use repos::{
+    Added, REPOS_FILE, read_added, repo_name, repos_file, starting_config, with_tilde, write_added,
+};
 
 /// A commented example configuration, also written by `volee config init`.
-pub const EXAMPLE: &str = include_str!("example.toml");
+pub const EXAMPLE: &str = include_str!("example.lua");
+
+/// The name of the configuration file inside volee's config directory.
+pub const CONFIG_FILE: &str = "config.lua";
+
+/// The TOML file volee 0.18 reads its configuration from. It is not read here.
+pub const LEGACY_CONFIG_FILE: &str = "config.toml";
 
 /// Why the configuration could not be loaded.
 #[derive(Debug, thiserror::Error)]
@@ -39,12 +51,12 @@ pub enum ConfigError {
         #[source]
         source: io::Error,
     },
-    /// The file is not valid TOML or has unknown or ill-typed keys.
+    /// The file does not run, or has unknown or ill-typed keys.
     #[error("{path}: {message}")]
     Parse {
         /// The file.
         path: PathBuf,
-        /// The parser's message, with the line and column.
+        /// What Lua or the reader said, with the line when there is one.
         message: String,
     },
     /// A value is well-formed but unusable.
@@ -57,167 +69,240 @@ pub enum ConfigError {
     },
 }
 
+/// A setting volee accepts and does not read, so that a file that has it
+/// still loads.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ignored;
+
+impl<'de> Deserialize<'de> for Ignored {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        IgnoredAny::deserialize(deserializer).map(|_| Self)
+    }
+}
+
 /// The whole configuration.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
-    /// Defaults for the agents volee launches.
+    /// How volee watches the agents.
     pub agents: AgentDefaults,
-    /// Repositories volee may launch agents in, by name.
+    /// The repositories volee knows, by name: those of this
+    /// file and, once loaded, those of `repos.json` beside it.
     pub repos: BTreeMap<String, Repo>,
-    /// Messaging settings.
-    pub messages: Messages,
-    /// Mission settings.
-    pub missions: Missions,
-    /// What the daemon does with git in the background.
-    pub git: GitSettings,
-    /// Interface settings.
-    pub tui: Tui,
+    /// The names in `repos` that come from `repos.json`.
+    #[serde(skip)]
+    pub added: BTreeSet<String>,
+    /// What is wrong with `repos.json`, when something is: the configuration
+    /// is used all the same.
+    #[serde(skip)]
+    pub repos_warning: Option<String>,
+    /// `repos.json` and the home directory, to read the list again.
+    #[serde(skip)]
+    pub repos_source: Option<(PathBuf, PathBuf)>,
+    /// The `config.lua` that was not there when this was loaded, and the
+    /// home directory, to see one written since.
+    #[serde(skip)]
+    pub absent: Option<(PathBuf, PathBuf)>,
+    /// Accepted and ignored: a `config.lua` with a `messages` table loads.
+    pub messages: Ignored,
+    /// Accepted and ignored: a `config.lua` with a `git` table loads.
+    pub git: Ignored,
+    /// Where the daemon receives Claude Code's hooks.
+    pub hooks: Hooks,
+    /// The AI pre-review of finished work.
+    pub review: Review,
+    /// The Claude Code program volee runs itself (`review`, fix requests).
+    pub claude: Claude,
+    /// System notifications when no terminal interface is open.
+    pub notifications: Notifications,
+    /// The person's editors, the first one first. When empty, the editors of
+    /// the personal `rules.lua` are used, then `nvim`.
+    pub editors: Vec<EditorEntry>,
+    /// The diff tool: `delta` (default), `lazygit`, `nvim` (Diffview) or a
+    /// command line with `{base}`, `{branch}` and `{dir}`.
+    pub diff: Option<String>,
+    /// The live view of an agent in the terminal interface.
+    pub view: LiveViewSettings,
+    /// Whether the terminal interface animates what moves; it does when
+    /// unset.
+    pub animations: Option<bool>,
+    /// The theme of the terminal interface (`volee theme ls`). When set, it
+    /// wins over the one chosen in the interface.
+    pub theme: Option<String>,
 }
 
-/// What the daemon does with git in the background.
+/// The live view of an agent (`view = { back = "ctrl+q" }`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct GitSettings {
-    /// Which repositories the daemon fetches.
-    pub fetch: Fetch,
+pub struct LiveViewSettings {
+    /// The key that leaves the view: `ctrl+<key>`, `alt+<key>` or `f1` to
+    /// `f12`. `ctrl+q` when unset.
+    pub back: Option<String>,
 }
 
-/// Which repositories the daemon fetches in the background (`git fetch
-/// --prune origin`, at most every five minutes), so that push states and
-/// merges reflect the remote.
+/// Where an editor runs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum Fetch {
-    /// The repositories of agents volee launched: their remote is part of
-    /// the work volee started.
+pub enum EditorPlace {
+    /// A terminal program: a floating pane, else the terminal volee runs in.
     #[default]
-    Launched,
-    /// Also the repositories of sessions volee discovered but did not
-    /// launch.
-    All,
-    /// None: evidence compares with what your own fetches brought.
-    Never,
+    Pane,
+    /// An application with its own window.
+    App,
 }
 
-impl Fetch {
-    /// Whether the repository of an agent may be fetched, given whether
-    /// volee launched the agent.
-    pub const fn allows(self, launched_by_volee: bool) -> bool {
-        match self {
-            Self::Launched => launched_by_volee,
-            Self::All => true,
-            Self::Never => false,
+/// One editor: `{ name = "nvim", where = "pane", open = "nvim +{line} {file}" }`.
+/// The command is split into words before `{file}`, `{line}`, `{dir}` and
+/// `{repo}` are filled: no shell reads a path.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditorEntry {
+    /// The name shown when volee asks which editor.
+    pub name: String,
+    /// In a pane or as an application.
+    #[serde(default, rename = "where")]
+    pub place: EditorPlace,
+    /// Opens a file at a line.
+    pub open: String,
+    /// Opens a whole worktree; the program of `open` with `{dir}` when unset.
+    #[serde(default)]
+    pub open_dir: Option<String>,
+}
+
+/// The AI pre-review of finished work: Claude Code's native `/code-review`,
+/// run in the agent's worktree. Its findings are an opinion, never a gate.
+/// The model and the number of reviewers come from the Lua rules
+/// (`review.model`, `review.reviewers`), which know the risk of the change.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Review {
+    /// Whether the daemon reviews at all.
+    pub enabled: bool,
+    /// Whether a finished-work card is reviewed as soon as it appears
+    /// (`true`) or only when asked.
+    pub auto: bool,
+    /// How long, in seconds, one reviewer may run.
+    pub timeout: u64,
+    /// How many reviews run at once.
+    pub concurrency: usize,
+}
+
+impl Default for Review {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            auto: true,
+            timeout: 300,
+            concurrency: 1,
         }
     }
 }
 
-impl fmt::Display for Fetch {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Launched => "launched",
-            Self::All => "all",
-            Self::Never => "never",
-        })
-    }
-}
-
-/// Mission settings.
+/// The Claude Code program volee runs itself: the pre-review and the fix
+/// requests that resume a stopped session. One setting for both, so that a
+/// `claude` outside the daemon's `PATH` is named once.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct Missions {
-    /// The most agents one mission may launch besides its coordinator, so
-    /// that a coordinator gone wrong cannot start sessions without end.
-    pub max_workers: usize,
+pub struct Claude {
+    /// The program, a name found on `PATH` or a path.
+    pub command: String,
 }
 
-impl Default for Missions {
+impl Default for Claude {
     fn default() -> Self {
-        Self { max_workers: 8 }
+        Self {
+            command: "claude".to_owned(),
+        }
     }
 }
 
-/// Messaging settings.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+/// System notifications from the daemon, for a request that arrives while no
+/// terminal interface is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct Messages {
-    /// Whether volee may summarize threads with a model. Off unless the
-    /// person turns it on: each summary runs the harness with their account.
-    pub summaries: bool,
-    /// The model for summaries; `haiku` when unset.
-    pub summary_model: Option<String>,
+pub struct Notifications {
+    /// Whether they are shown.
+    pub enabled: bool,
 }
 
-impl Messages {
-    /// The model summaries use.
-    pub fn summary_model(&self) -> &str {
-        self.summary_model.as_deref().unwrap_or("haiku")
+impl Default for Notifications {
+    fn default() -> Self {
+        Self { enabled: true }
     }
 }
 
-/// Defaults for the agents volee launches.
+/// Where the daemon receives Claude Code's `http` hooks. It listens on the
+/// loopback interface only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(from = "HooksFile")]
+pub struct Hooks {
+    /// The TCP port on 127.0.0.1: the one `config.lua` names, else the default
+    /// (see [`hook_port`] for the port actually used).
+    pub port: u16,
+    /// Whether `config.lua` names the port. When it does not, the daemon takes
+    /// [`DEFAULT_HOOK_PORT`] or, that being taken, a free one, and remembers it.
+    pub port_configured: bool,
+    /// How long, in seconds, a permission request is held for the person to
+    /// decide. `volee doctor` writes it as the hook's timeout;
+    /// when it runs out, Claude Code asks in the terminal as usual.
+    pub permission_timeout: u64,
+}
+
+/// `hooks = { ... }` as written.
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct HooksFile {
+    port: Option<u16>,
+    permission_timeout: u64,
+}
+
+impl Default for HooksFile {
+    fn default() -> Self {
+        Self {
+            port: None,
+            permission_timeout: DEFAULT_PERMISSION_TIMEOUT,
+        }
+    }
+}
+
+impl From<HooksFile> for Hooks {
+    fn from(file: HooksFile) -> Self {
+        Self {
+            port: file.port.unwrap_or(DEFAULT_HOOK_PORT),
+            port_configured: file.port.is_some(),
+            permission_timeout: file.permission_timeout,
+        }
+    }
+}
+
+/// The default hold of a permission request, in seconds.
+pub const DEFAULT_PERMISSION_TIMEOUT: u64 = 3600;
+
+/// The default hook port.
+pub const DEFAULT_HOOK_PORT: u16 = 47835;
+
+impl Default for Hooks {
+    fn default() -> Self {
+        HooksFile::default().into()
+    }
+}
+
+/// How volee watches the agents.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AgentDefaults {
-    /// The model, unless a repository sets one.
-    pub model: Option<String>,
-    /// The permission mode passed to the harness; `manual` when unset.
-    pub permission_mode: Option<PermissionMode>,
-    /// How long an idle agent's hook waits for messages, in seconds.
-    pub wake_timeout: u64,
-    /// Whether agents a reboot interrupted come back on their own in new
-    /// volee hosts when the daemon starts (ADR 0024); on unless set to
-    /// `false`.
-    pub resume_after_reboot: bool,
+    /// How often the daemon lists Claude Code's sessions for `volee agents`,
+    /// in seconds (at least 1).
+    pub poll_interval: u64,
 }
 
 impl Default for AgentDefaults {
     fn default() -> Self {
-        Self {
-            model: None,
-            permission_mode: None,
-            wake_timeout: 3_600,
-            resume_after_reboot: true,
-        }
+        Self { poll_interval: 5 }
     }
 }
 
-/// Claude Code permission modes volee may pass on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum PermissionMode {
-    /// Edits are accepted, commands still ask.
-    AcceptEdits,
-    /// A classifier decides.
-    Auto,
-    /// Every action asks.
-    Manual,
-    /// Actions that would ask are refused.
-    DontAsk,
-    /// The agent plans without acting.
-    Plan,
-}
-
-impl PermissionMode {
-    /// The value the harness expects on its command line.
-    pub const fn as_flag(self) -> &'static str {
-        match self {
-            Self::AcceptEdits => "acceptEdits",
-            Self::Auto => "auto",
-            Self::Manual => "manual",
-            Self::DontAsk => "dontAsk",
-            Self::Plan => "plan",
-        }
-    }
-}
-
-impl fmt::Display for PermissionMode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_flag())
-    }
-}
-
-/// A repository volee may launch agents in.
+/// A repository volee knows.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Repo {
@@ -226,16 +311,8 @@ pub struct Repo {
     /// The branch work starts from; the repository's default when unset.
     #[serde(default)]
     pub base: Option<String>,
-    /// The model for this repository's agents.
-    #[serde(default)]
-    pub model: Option<String>,
-    /// Commands that prepare a new worktree before its agent starts, run in
-    /// order with `sh -c` in the worktree (ADR 0017), such as `bun install`.
-    #[serde(default)]
-    pub setup: Vec<String>,
-    /// How volee merges this repository's pull requests once you approved a
-    /// mission (ADR 0032); the first method the repository allows when
-    /// unset.
+    /// How volee merges this repository's pull requests (ADR 0013); the first
+    /// method the repository allows when unset.
     #[serde(default)]
     pub merge: Option<MergeMethod>,
 }
@@ -250,104 +327,6 @@ pub enum MergeMethod {
     Squash,
     /// The branch's commits, replayed on the base branch.
     Rebase,
-}
-
-/// Interface settings.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Tui {
-    /// The theme name.
-    pub theme: Option<String>,
-    /// Key overrides (`[tui.keys]`): keys by action name for every context,
-    /// and `[tui.keys.<context>]` tables for one. Interpreted by the
-    /// interface.
-    pub keys: BTreeMap<String, KeySetting>,
-    /// Programs the interface offers to open an agent's worktree with.
-    pub tools: Tools,
-    /// No travelling animations: message pulses become short highlights
-    /// and spinners stop.
-    pub reduced_motion: bool,
-    /// Whose background the interface shows: the terminal's own (the
-    /// default) or the theme's.
-    pub background: Background,
-}
-
-/// Whose background the interface shows under its text.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Background {
-    /// The terminal's own, transparency included: the theme colors the
-    /// text, the borders and the badges only.
-    #[default]
-    Terminal,
-    /// The theme's own background color.
-    Theme,
-}
-
-/// The keys of one action: one key or sequence (`"ctrl-a"`, `"g g"`,
-/// `"space n"`), or a list of them; an empty list unbinds the action.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(untagged)]
-pub enum KeyList {
-    /// One key or sequence.
-    One(String),
-    /// Several, or none.
-    Many(Vec<String>),
-}
-
-impl KeyList {
-    /// The keys, as written.
-    pub fn keys(&self) -> Vec<String> {
-        match self {
-            Self::One(key) => vec![key.clone()],
-            Self::Many(keys) => keys.clone(),
-        }
-    }
-}
-
-/// An entry of `[tui.keys]`: the keys of an action in every context, or a
-/// `[tui.keys.<context>]` table of keys by action for one context.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(untagged)]
-pub enum KeySetting {
-    /// `action = "key"` or `action = ["key", ...]`.
-    Keys(KeyList),
-    /// `[tui.keys.agents]`, `[tui.keys.wall]`...
-    Context(BTreeMap<String, KeyList>),
-}
-
-/// Programs the interface offers to open an agent's worktree with, never
-/// required. Each is a command line run in the worktree, where `{dir}`
-/// stands for the worktree and `{base}` for the branch the agent started
-/// from. An empty string turns a tool off; an unset one is looked for on
-/// the machine.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Tools {
-    /// An editor that runs in the terminal; `$VISUAL`, then `$EDITOR`, when
-    /// unset.
-    pub editor: Option<String>,
-    /// A diff viewer that runs in the terminal; Neovim with diffview when
-    /// unset and both are installed.
-    pub diff: Option<String>,
-    /// A git interface that runs in the terminal; lazygit when unset and
-    /// installed.
-    pub git: Option<String>,
-    /// An editor with a window of its own, started in the background; VS
-    /// Code (`code`) when unset and installed.
-    pub ide: Option<String>,
-}
-
-impl Tools {
-    /// Every tool with its name, as written in the configuration.
-    pub fn entries(&self) -> [(&'static str, Option<&str>); 4] {
-        [
-            ("editor", self.editor.as_deref()),
-            ("diff", self.diff.as_deref()),
-            ("git", self.git.as_deref()),
-            ("ide", self.ide.as_deref()),
-        ]
-    }
 }
 
 /// Splits a command line into words the way a shell would for simple
@@ -417,12 +396,16 @@ pub fn split_command(line: &str) -> Result<Vec<String>, String> {
 }
 
 impl Config {
-    /// Loads `path`, expanding `~` with `home`. A missing file means the
-    /// defaults.
+    /// Loads `path`, expanding `~` with `home`, then the repositories of
+    /// `repos.json` beside it. A missing file means the defaults.
     pub fn load(path: &Path, home: &Path) -> Result<Self, ConfigError> {
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let mut config = Self::default().with_added(path, home);
+                config.absent = Some((path.to_owned(), home.to_owned()));
+                return Ok(config);
+            }
             Err(source) => {
                 return Err(ConfigError::Read {
                     path: path.to_owned(),
@@ -430,15 +413,91 @@ impl Config {
                 });
             }
         };
-        Self::parse(&text, path, home)
+        Ok(Self::parse(&text, path, home)?.with_added(path, home))
     }
 
-    /// Parses configuration text. `path` only names the file in errors.
+    /// This configuration with the repositories of the `repos.json` that
+    /// goes with `config_file`; a repository already here, by name or by
+    /// path, stays as it is.
+    #[must_use]
+    pub fn with_added(mut self, config_file: &Path, home: &Path) -> Self {
+        let file = repos_file(config_file);
+        match read_added(&file, home) {
+            Ok(added) => {
+                if !added.skipped.is_empty() {
+                    self.repos_warning = Some(added.skipped.join("; "));
+                }
+                self.merge(added.repos);
+            }
+            Err(error) => self.repos_warning = Some(error.to_string()),
+        }
+        self.repos_source = Some((file, home.to_owned()));
+        self
+    }
+
+    fn merge(&mut self, added: BTreeMap<String, PathBuf>) {
+        for (name, path) in added {
+            if self.repos.contains_key(&name) || self.repos.values().any(|r| r.path == path) {
+                continue;
+            }
+            let repo = Repo {
+                path,
+                base: None,
+                merge: None,
+            };
+            self.repos.insert(name.clone(), repo);
+            self.added.insert(name);
+        }
+    }
+
+    /// The repositories as they are now: `config.lua` as it was read, and
+    /// `repos.json` read again, so that the daemon sees an addition without a
+    /// restart. A list that cannot be read keeps what was loaded.
+    pub fn current_repos(&self) -> BTreeMap<String, Repo> {
+        if let Some(written) = self.written_since() {
+            return written.repos;
+        }
+        let Some(added) = self
+            .repos_source
+            .as_ref()
+            .and_then(|(file, home)| read_added(file, home).ok())
+        else {
+            return self.repos.clone();
+        };
+        let mut now = Self {
+            repos: self.repos.clone(),
+            ..Self::default()
+        };
+        now.repos.retain(|name, _| !self.added.contains(name));
+        now.merge(added.repos);
+        now.repos
+    }
+
+    /// The `config.lua` written since this configuration was loaded without
+    /// one, as the setup does: the daemon goes by it without a restart, so
+    /// that a held request is not lost. A file that does not load is left
+    /// for the next start to report.
+    fn written_since(&self) -> Option<Self> {
+        let (file, home) = self.absent.as_ref()?;
+        file.is_file()
+            .then(|| Self::load(file, home).ok())
+            .flatten()
+    }
+
+    /// `review.auto` as it is now.
+    pub fn auto_review_now(&self) -> bool {
+        self.written_since()
+            .map_or(self.review.auto, |written| written.review.auto)
+    }
+
+    /// Runs configuration text. `path` only names the file in errors.
     pub fn parse(text: &str, path: &Path, home: &Path) -> Result<Self, ConfigError> {
-        let mut config: Self = toml::from_str(text).map_err(|error| ConfigError::Parse {
-            path: path.to_owned(),
-            message: error.to_string().trim_end().to_owned(),
-        })?;
+        let source = volee_rules::Source::new(path.display().to_string(), text);
+        let mut config: Self = volee_rules::load_data(&source, volee_rules::Limits::default())
+            .map_err(|error| ConfigError::Parse {
+                path: path.to_owned(),
+                message: error.to_string(),
+            })?;
         config.resolve(path, home)?;
         Ok(config)
     }
@@ -461,45 +520,83 @@ impl Config {
                     repo.path.display()
                 )));
             }
-            if repo.setup.iter().any(|command| command.trim().is_empty()) {
-                return Err(invalid(format!(
-                    "repos.{name}.setup holds an empty command"
-                )));
-            }
         }
-        if self.agents.wake_timeout == 0 {
+        if self.agents.poll_interval == 0 {
             return Err(invalid(
-                "agents.wake_timeout must be at least 1 second".to_owned(),
+                "agents.poll_interval must be at least 1 second".to_owned(),
             ));
         }
-        for (name, line) in self.tui.tools.entries() {
-            if let Some(line) = line {
-                split_command(line)
-                    .map_err(|error| invalid(format!("tui.tools.{name}: {error}")))?;
+        if self.hooks.permission_timeout == 0 {
+            return Err(invalid(
+                "hooks.permission_timeout must be at least 1 second".to_owned(),
+            ));
+        }
+        for editor in &self.editors {
+            for cmd in std::iter::once(&editor.open).chain(&editor.open_dir) {
+                volee_rules::Editor {
+                    name: editor.name.clone(),
+                    kind: volee_rules::EditorKind::Terminal,
+                    cmd: cmd.clone(),
+                }
+                .validate()
+                .map_err(|error| invalid(format!("editors: {error}")))?;
             }
         }
-        if self.missions.max_workers == 0 {
+        if let Some(back) = &self.view.back {
+            back.parse::<volee_core::chord::Chord>()
+                .map_err(|error| invalid(format!("view.back: {error}")))?;
+        }
+        if self.review.timeout == 0 || self.review.concurrency == 0 {
             return Err(invalid(
-                "missions.max_workers must be at least 1".to_owned(),
+                "review.timeout and review.concurrency must be at least 1".to_owned(),
             ));
         }
         Ok(())
     }
 
-    /// The model for an agent in `repo`: the repository's, else the default.
-    pub fn model_for(&self, repo: Option<&str>) -> Option<&str> {
-        repo.and_then(|name| self.repos.get(name))
-            .and_then(|repo| repo.model.as_deref())
-            .or(self.agents.model.as_deref())
-    }
-
     /// The repository whose main checkout is `path`, if one is configured.
     pub fn repo_at(&self, path: &Path) -> Option<(&str, &Repo)> {
-        self.repos
-            .iter()
-            .find(|(_, repo)| repo.path == path)
-            .map(|(name, repo)| (name.as_str(), repo))
+        repo_at(&self.repos, path)
     }
+
+    /// The name of the repository whose main checkout is `path`, with the
+    /// repositories as they are now.
+    pub fn current_name_at(&self, path: &Path) -> Option<String> {
+        repo_at(&self.current_repos(), path).map(|(name, _)| name.to_owned())
+    }
+
+    /// `repos.<name>.base` of the repository whose main checkout is `path`.
+    pub fn base_at(&self, path: &Path) -> Option<&str> {
+        self.repo_at(path)?.1.base.as_deref()
+    }
+}
+
+/// The repository of `repos` whose main checkout is `path`.
+pub fn repo_at<'a>(repos: &'a BTreeMap<String, Repo>, path: &Path) -> Option<(&'a str, &'a Repo)> {
+    // As written first; else the same directory spelled another way (a
+    // link), since git answers with the resolved path.
+    let same = |other: &Path| matches!((other.canonicalize(), path.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    repos
+        .iter()
+        .find(|(_, repo)| repo.path == path)
+        .or_else(|| repos.iter().find(|(_, repo)| same(&repo.path)))
+        .map(|(name, repo)| (name.as_str(), repo))
+}
+
+/// The TOML file in `config_dir`, if there is one. volee never reads it and
+/// never converts it.
+pub fn legacy_file(config_dir: &Path) -> Option<PathBuf> {
+    let path = config_dir.join(LEGACY_CONFIG_FILE);
+    path.is_file().then_some(path)
+}
+
+/// The one-line warning for a leftover TOML file. `command` is how the person
+/// calls this program.
+pub fn legacy_warning(legacy: &Path, command: &str) -> String {
+    format!(
+        "{} is ignored: volee reads {CONFIG_FILE} (see `{command} config init`)",
+        legacy.display()
+    )
 }
 
 /// Expands a leading `~` with `home`.
@@ -522,56 +619,215 @@ mod tests {
     use super::*;
 
     fn parse(text: &str) -> Result<Config, ConfigError> {
-        Config::parse(text, Path::new("config.toml"), Path::new("/home/ada"))
+        Config::parse(text, Path::new("config.lua"), Path::new("/home/ada"))
     }
 
     #[test]
-    fn the_example_parses_to_the_defaults() {
+    fn the_example_runs_to_the_defaults() {
         let config = parse(EXAMPLE).unwrap();
         assert_eq!(config, Config::default());
     }
 
-    #[test]
-    fn an_empty_file_is_the_defaults() {
-        assert_eq!(parse("").unwrap(), Config::default());
-        assert_eq!(Config::default().agents.wake_timeout, 3_600);
-        assert_eq!(Config::default().missions.max_workers, 8);
-        assert_eq!(Config::default().git.fetch, Fetch::Launched);
+    fn balance(text: &str) -> i32 {
+        text.chars().fold(0, |depth, c| match c {
+            '{' => depth + 1,
+            '}' => depth - 1,
+            _ => depth,
+        })
+    }
+
+    /// The settings of the example that are commented out, one group at a
+    /// time (a single line, or a block up to its closing brace).
+    fn commented_groups() -> Vec<(usize, usize)> {
+        let code = |line: &str| -> Option<String> {
+            let text = line.trim_start().strip_prefix("--")?.trim_start();
+            let text = text.split(" -- ").next().unwrap_or(text).trim_end();
+            let key = text.split_once(" = ").map(|(key, _)| key);
+            let assignment = key.is_some_and(|key| {
+                !key.is_empty() && key.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+            }) && (text.ends_with(',') || text.ends_with('{'));
+            let table = text.starts_with('{') && text.ends_with("},");
+            (assignment || table).then(|| text.to_owned())
+        };
+        let lines: Vec<&str> = EXAMPLE.lines().collect();
+        let mut groups = Vec::new();
+        let mut at = 0;
+        while at < lines.len() {
+            let Some(first) = code(lines[at]) else {
+                at += 1;
+                continue;
+            };
+            let mut depth = balance(&first);
+            let mut end = at;
+            while depth > 0 && end + 1 < lines.len() {
+                end += 1;
+                if let Some(text) = lines[end].trim_start().strip_prefix("--") {
+                    let text = text.split(" -- ").next().unwrap_or(text);
+                    depth += balance(text);
+                }
+            }
+            groups.push((at, end));
+            at = end + 1;
+        }
+        groups
     }
 
     #[test]
-    fn background_fetches_follow_the_setting() {
-        let fetch = |text: &str| parse(text).unwrap().git.fetch;
-        assert_eq!(fetch("[git]\nfetch = \"all\""), Fetch::All);
-        assert_eq!(fetch("[git]\nfetch = \"never\""), Fetch::Never);
-        assert_eq!(fetch("[git]\nfetch = \"launched\""), Fetch::Launched);
-        // Repositories of agents volee launched, and only those, by default.
-        assert!(Fetch::Launched.allows(true));
-        assert!(!Fetch::Launched.allows(false));
-        assert!(Fetch::All.allows(false));
-        assert!(!Fetch::Never.allows(true));
-        let error = parse("[git]\nfetch = \"sometimes\"")
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("sometimes"), "{error}");
-        assert!(parse("[git]\nfetch = true").is_err());
+    fn the_example_accepts_each_commented_setting_uncommented() {
+        let groups = commented_groups();
+        assert!(groups.len() >= 12, "found {} groups", groups.len());
+        let lines: Vec<&str> = EXAMPLE.lines().collect();
+        for (start, end) in groups {
+            let text: Vec<String> = lines
+                .iter()
+                .enumerate()
+                .map(|(at, line)| {
+                    if (start..=end).contains(&at) {
+                        let indent = line.len() - line.trim_start().len();
+                        let rest = line.trim_start().strip_prefix("--").unwrap_or(line);
+                        format!("{}{}", &line[..indent], rest)
+                    } else {
+                        (*line).to_owned()
+                    }
+                })
+                .collect();
+            let text = text.join("\n");
+            if let Err(error) = parse(&text) {
+                panic!(
+                    "uncommenting lines {}..={} fails: {error}",
+                    start + 1,
+                    end + 1
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_example_names_no_key_the_configuration_rejects() {
+        assert!(!EXAMPLE.contains("review.command"));
+        let claude = parse("return { claude = { command = \"claude\" } }").unwrap();
+        assert_eq!(claude.claude.command, "claude");
+        assert!(parse("return { review = { command = \"claude\" } }").is_err());
+    }
+
+    /// Lua keeps the last of two assignments of a key and says nothing, so a
+    /// second block of the same name would silence the first one.
+    #[test]
+    fn the_example_names_each_top_level_key_once() {
+        let mut keys: Vec<&str> = EXAMPLE
+            .lines()
+            .filter_map(|line| {
+                let line = line.strip_prefix("  ")?;
+                let line = line.strip_prefix("-- ").unwrap_or(line);
+                let (key, _) = line.split_once(" = ")?;
+                let word = |c: char| c.is_ascii_lowercase() || c == '_';
+                (!key.is_empty() && key.chars().all(word)).then_some(key)
+            })
+            .collect();
+        keys.sort_unstable();
+        let all = keys.clone();
+        keys.dedup();
+        assert_eq!(all, keys);
+        assert!(keys.contains(&"notifications") && keys.contains(&"editors"));
+    }
+
+    #[test]
+    fn the_agents_poll_interval_has_a_default_and_a_floor() {
+        assert_eq!(Config::default().agents.poll_interval, 5);
+        assert_eq!(
+            parse("return { agents = { poll_interval = 2 } }")
+                .unwrap()
+                .agents
+                .poll_interval,
+            2
+        );
+        assert!(parse("return { agents = { poll_interval = 0 } }").is_err());
+    }
+
+    #[test]
+    fn notifications_are_on_until_turned_off() {
+        assert!(Config::default().notifications.enabled);
+        let off = parse("return { notifications = { enabled = false } }").unwrap();
+        assert!(!off.notifications.enabled);
+    }
+
+    #[test]
+    fn the_hook_port_says_whether_it_was_set() {
+        assert!(!Config::default().hooks.port_configured);
+        assert!(
+            !parse("return { hooks = { permission_timeout = 5 } }")
+                .unwrap()
+                .hooks
+                .port_configured
+        );
+        assert!(
+            parse("return { hooks = { port = 4000 } }")
+                .unwrap()
+                .hooks
+                .port_configured
+        );
+    }
+
+    #[test]
+    fn the_hook_port_has_a_default_and_can_be_set() {
+        assert_eq!(Config::default().hooks.port, DEFAULT_HOOK_PORT);
+        assert_eq!(
+            parse("return { hooks = { port = 4000 } }")
+                .unwrap()
+                .hooks
+                .port,
+            4000
+        );
+        assert!(parse("return { hooks = { port = 70000 } }").is_err());
+        assert!(parse("return { hooks = { permission_timeout = 0 } }").is_err());
+        let held = parse("return { hooks = { permission_timeout = 30 } }").unwrap();
+        assert_eq!(held.hooks.permission_timeout, 30);
+        assert_eq!(Config::default().hooks.permission_timeout, 3600);
+        assert!(
+            parse("return { hooks = { host = '0.0.0.0' } }").is_err(),
+            "loopback only"
+        );
+        assert!(
+            parse("return { hooks = { question_delay = 9 } }").is_err(),
+            "the held question delay is a rule now (held_question_timeout)"
+        );
+    }
+
+    #[test]
+    fn an_empty_file_is_the_defaults() {
+        assert_eq!(parse("return {}").unwrap(), Config::default());
+    }
+
+    #[test]
+    fn the_review_is_on_by_default_and_can_be_tuned_or_switched_off() {
+        let defaults = Config::default().review;
+        assert!(defaults.enabled && defaults.auto);
+        assert_eq!(defaults.concurrency, 1);
+        let tuned =
+            parse("return { review = { enabled = false, auto = false, timeout = 9 } }").unwrap();
+        assert!(!tuned.review.enabled && !tuned.review.auto);
+        assert_eq!(tuned.review.timeout, 9);
+        assert!(parse("return { review = { concurrency = 0 } }").is_err());
+        assert!(parse("return { review = { timeout = 0 } }").is_err());
+    }
+
+    #[test]
+    fn tables_volee_no_longer_reads_are_accepted() {
+        let config = parse("return { messages = { summaries = true }, git = { fetch = 'all' } }");
+        assert_eq!(config.unwrap(), Config::default());
     }
 
     #[test]
     fn repositories_expand_the_home_directory() {
         let config = parse(
-            r#"
-            [repos.billing]
-            path = "~/code/billing"
-            base = "develop"
-            model = "sonnet"
-            "#,
+            r#"return { repos = { billing = {
+                path = "~/code/billing", base = "develop",
+            } } }"#,
         )
         .unwrap();
         let repo = &config.repos["billing"];
         assert_eq!(repo.path, PathBuf::from("/home/ada/code/billing"));
         assert_eq!(repo.base.as_deref(), Some("develop"));
-        assert_eq!(config.model_for(Some("billing")), Some("sonnet"));
         assert_eq!(
             config
                 .repo_at(Path::new("/home/ada/code/billing"))
@@ -582,117 +838,57 @@ mod tests {
     }
 
     #[test]
-    fn repository_models_override_the_default() {
+    fn lua_can_compute_a_setting() {
         let config = parse(
-            r#"
-            [agents]
-            model = "opus"
-            [repos.docs]
-            path = "/srv/docs"
-            "#,
+            r#"local root = "/srv"
+            local repos = {}
+            for _, name in ipairs({ "a", "b" }) do
+              repos[name] = { path = root .. "/" .. name }
+            end
+            return { repos = repos }"#,
         )
         .unwrap();
-        assert_eq!(config.model_for(Some("docs")), Some("opus"));
-        assert_eq!(config.model_for(None), Some("opus"));
+        assert_eq!(config.repos["b"].path, PathBuf::from("/srv/b"));
     }
 
     #[test]
-    fn unknown_keys_are_errors_with_a_location() {
-        let error = parse("[agents]\nunknown_setting = \"opus\"\n").unwrap_err();
+    fn unknown_keys_and_broken_files_are_errors_that_say_where() {
+        let error = parse("return { agents = { unknown_setting = 'opus' } }").unwrap_err();
         let message = error.to_string();
         assert!(message.contains("unknown_setting"), "{message}");
-        assert!(message.contains("line 2"), "{message}");
-    }
-
-    #[test]
-    fn permission_modes_use_the_harness_spelling() {
-        let config = parse("[agents]\npermission_mode = \"acceptEdits\"\n").unwrap();
-        assert_eq!(
-            config.agents.permission_mode,
-            Some(PermissionMode::AcceptEdits)
-        );
-        assert_eq!(PermissionMode::DontAsk.as_flag(), "dontAsk");
-        assert!(parse("[agents]\npermission_mode = \"bypassPermissions\"\n").is_err());
-    }
-
-    #[test]
-    fn keys_are_one_a_list_none_or_a_table_per_context() {
-        let config = parse(
-            r#"
-            [tui.keys]
-            take-over = "ctrl-a"
-            first = ["g g", "home"]
-            adopt = []
-
-            [tui.keys.wall]
-            take-over = "enter"
-            "#,
-        )
-        .unwrap();
-        let keys = &config.tui.keys;
-        assert_eq!(
-            keys["take-over"],
-            KeySetting::Keys(KeyList::One("ctrl-a".into()))
-        );
-        assert_eq!(
-            keys["first"],
-            KeySetting::Keys(KeyList::Many(vec!["g g".into(), "home".into()]))
-        );
-        assert_eq!(keys["adopt"], KeySetting::Keys(KeyList::Many(Vec::new())));
-        let KeySetting::Context(wall) = &keys["wall"] else {
-            panic!("a table per context");
-        };
-        assert_eq!(wall["take-over"].keys(), vec!["enter".to_owned()]);
-    }
-
-    #[test]
-    fn the_interface_can_stop_its_animations() {
-        assert!(!Config::default().tui.reduced_motion);
-        let config = parse("[tui]\nreduced_motion = true\n").unwrap();
-        assert!(config.tui.reduced_motion);
-    }
-
-    #[test]
-    fn the_interface_shows_the_terminals_background_unless_told_otherwise() {
-        assert_eq!(Config::default().tui.background, Background::Terminal);
-        let theme = parse("[tui]\nbackground = \"theme\"\n").unwrap();
-        assert_eq!(theme.tui.background, Background::Theme);
-        let terminal = parse("[tui]\nbackground = \"terminal\"\n").unwrap();
-        assert_eq!(terminal.tui.background, Background::Terminal);
-        assert!(parse("[tui]\nbackground = \"black\"\n").is_err());
-    }
-
-    #[test]
-    fn setup_commands_keep_their_order_and_none_may_be_empty() {
-        let config = parse(
-            r#"
-            [repos.shop]
-            path = "/srv/shop"
-            setup = ["cp \"$VOLEE_REPO_ROOT/.env.local\" .", "bun install"]
-            "#,
-        )
-        .unwrap();
-        assert_eq!(
-            config.repos["shop"].setup,
-            ["cp \"$VOLEE_REPO_ROOT/.env.local\" .", "bun install"]
-        );
-        let docs = parse("[repos.docs]\npath = \"/srv/docs\"\n").unwrap();
-        assert_eq!(docs.repos["docs"].setup, Vec::<String>::new());
-        let error = parse("[repos.shop]\npath = \"/srv/shop\"\nsetup = [\"bun install\", \" \"]\n")
-            .unwrap_err();
+        let error = parse("return {\n agents = nil .. 'x'\n}").unwrap_err();
+        let message = error.to_string();
         assert!(
-            error
-                .to_string()
-                .contains("repos.shop.setup holds an empty command"),
-            "{error}"
+            message.contains("config.lua") && message.contains('2'),
+            "{message}"
         );
+        assert!(parse("return 3").is_err());
+        assert!(parse("return { agents = function() end }").is_err());
+    }
+
+    #[test]
+    fn keys_of_volee_0_x_that_nothing_reads_are_unknown_keys() {
+        for old in [
+            "agents = { model = 'opus' }",
+            "agents = { permission_mode = 'auto' }",
+            "agents = { wake_timeout = 60 }",
+            "agents = { resume_after_reboot = false }",
+            "missions = { max_workers = 4 }",
+            "repos = { a = { path = '/srv/a', model = 'opus' } }",
+            "repos = { a = { path = '/srv/a', setup = { 'bun install' } } }",
+        ] {
+            let error = parse(&format!("return {{ {old} }}"))
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("unknown field"), "{old}: {error}");
+        }
     }
 
     #[test]
     fn a_repository_says_how_its_pull_requests_are_merged() {
         let method = |written: &str| {
             parse(&format!(
-                "[repos.shop]\npath = \"/srv/shop\"\nmerge = \"{written}\"\n"
+                "return {{ repos = {{ shop = {{ path = '/srv/shop', merge = '{written}' }} }} }}"
             ))
             .map(|config| config.repos["shop"].merge)
         };
@@ -700,66 +896,33 @@ mod tests {
         assert_eq!(method("squash").unwrap(), Some(MergeMethod::Squash));
         assert_eq!(method("rebase").unwrap(), Some(MergeMethod::Rebase));
         // Unset: the forge is asked what the repository allows.
-        let unset = parse("[repos.shop]\npath = \"/srv/shop\"\n").unwrap();
+        let unset = parse("return { repos = { shop = { path = '/srv/shop' } } }").unwrap();
         assert_eq!(unset.repos["shop"].merge, None);
         // Anything else is a mistake said at once, not a default.
         for wrong in ["fast-forward", "Squash", ""] {
             let error = method(wrong).unwrap_err();
-            assert!(error.to_string().contains("merge"), "{wrong}: {error}");
+            assert!(error.to_string().contains(wrong), "{wrong}: {error}");
         }
     }
 
     #[test]
     fn relative_repository_paths_are_refused() {
-        let error = parse("[repos.app]\npath = \"code/app\"\n").unwrap_err();
+        let error = parse("return { repos = { app = { path = 'code/app' } } }").unwrap_err();
         assert!(error.to_string().contains("must be absolute"), "{error}");
     }
 
     #[test]
     fn repository_names_are_checked() {
-        let error = parse("[repos.\"my app\"]\npath = \"/srv/app\"\n").unwrap_err();
+        let error = parse("return { repos = { ['my app'] = { path = '/srv/app' } } }").unwrap_err();
         assert!(error.to_string().contains("my app"), "{error}");
     }
 
     #[test]
     fn worktrees_cannot_be_moved_out_of_the_repository() {
-        // Claude Code never trusts a worktree started outside its repository
-        // (ADR 0013), so the old `[worktrees]` table is an error, not a no-op.
-        let error = parse("[worktrees]\nroot = \"~/wt\"\n").unwrap_err();
+        // Claude Code never trusts a worktree started outside its repository,
+        // so a `worktrees` table is an error, not a no-op.
+        let error = parse("return { worktrees = { root = '~/wt' } }").unwrap_err();
         assert!(error.to_string().contains("worktrees"), "{error}");
-    }
-
-    #[test]
-    fn tools_are_command_lines_checked_when_loaded() {
-        let config = parse(
-            r#"
-            [tui.tools]
-            editor = "hx"
-            diff = "nvim -c 'DiffviewOpen {base}'"
-            git = ""
-            "#,
-        )
-        .unwrap();
-        let tools = &config.tui.tools;
-        assert_eq!(tools.editor.as_deref(), Some("hx"));
-        assert_eq!(
-            tools.git.as_deref(),
-            Some(""),
-            "an empty tool is turned off"
-        );
-        assert_eq!(tools.ide, None);
-        let error = parse(
-            "[tui.tools]
-diff = \"nvim -c 'DiffviewOpen\"\n",
-        )
-        .unwrap_err();
-        assert!(error.to_string().contains("tui.tools.diff"), "{error}");
-        let error = parse(
-            "[tui.tools]
-pager = \"less\"\n",
-        )
-        .unwrap_err();
-        assert!(error.to_string().contains("pager"), "{error}");
     }
 
     #[test]
@@ -784,9 +947,56 @@ pager = \"less\"\n",
     }
 
     #[test]
+    fn a_config_written_after_the_start_is_followed() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(CONFIG_FILE);
+        let config = Config::load(&file, Path::new("/home/ada")).unwrap();
+        assert!(config.auto_review_now(), "the default");
+        assert!(config.current_repos().is_empty());
+        let repos = [("api".to_owned(), PathBuf::from("/home/ada/api"))];
+        std::fs::write(
+            &file,
+            starting_config(&repos, Path::new("/home/ada"), false, "volee"),
+        )
+        .unwrap();
+        // The person said no review: the daemon must not start one.
+        assert!(!config.auto_review_now());
+        assert_eq!(config.current_repos()["api"].path, repos[0].1);
+        // A file that does not load changes nothing.
+        std::fs::write(&file, "return {").unwrap();
+        assert!(config.auto_review_now());
+        assert!(config.current_repos().is_empty());
+    }
+
+    #[test]
     fn a_missing_file_is_the_defaults() {
         let dir = tempfile::tempdir().unwrap();
-        let config = Config::load(&dir.path().join("none.toml"), dir.path()).unwrap();
-        assert_eq!(config, Config::default());
+        let config = Config::load(&dir.path().join("none.lua"), dir.path()).unwrap();
+        assert_eq!(without_source(config), Config::default());
+    }
+
+    /// A loaded configuration also remembers where `repos.json` is.
+    fn without_source(mut config: Config) -> Config {
+        config.repos_source = None;
+        config.absent = None;
+        config
+    }
+
+    #[test]
+    fn a_leftover_toml_file_is_noticed_and_never_read() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(legacy_file(dir.path()), None);
+        std::fs::write(dir.path().join(LEGACY_CONFIG_FILE), "[agents]\n").unwrap();
+        let found = legacy_file(dir.path()).unwrap();
+        assert!(found.ends_with(LEGACY_CONFIG_FILE));
+        let warning = legacy_warning(&found, "volee-dev");
+        assert!(warning.contains("`volee-dev config init`"), "{warning}");
+        assert!(
+            warning.contains("config.lua") && warning.contains("ignored"),
+            "{warning}"
+        );
+        assert!(!warning.contains('\n'), "one line");
+        let config = Config::load(&dir.path().join(CONFIG_FILE), dir.path()).unwrap();
+        assert_eq!(without_source(config), Config::default());
     }
 }

@@ -25,9 +25,9 @@ use crate::runner::{CommandRunner, Invocation, Output, RunError};
 /// use volee_harness::testing::FakeRunner;
 /// use volee_harness::{CommandRunner, Invocation, Output};
 ///
-/// let runner = FakeRunner::new().with_reply(Ok(Output::success("2.1.319 (Claude Code)")));
+/// let runner = FakeRunner::new().with_reply(Ok(Output::success("2.1.330 (Claude Code)")));
 /// let invocation = Invocation::new("claude", Duration::from_secs(5)).arg("--version");
-/// assert_eq!(runner.run(&invocation)?.stdout, b"2.1.319 (Claude Code)");
+/// assert_eq!(runner.run(&invocation)?.stdout, b"2.1.330 (Claude Code)");
 /// assert_eq!(runner.calls(), [invocation]);
 /// # Ok::<(), volee_harness::RunError>(())
 /// ```

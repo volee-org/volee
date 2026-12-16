@@ -1,6 +1,6 @@
 [package]
 name = "volee-daemon"
-description = "The volee daemon: registry, event log, message delivery and supervision."
+description = "The volee daemon: hook server, agents view, held decisions, Lua rules, review, actions and the socket its clients talk to."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ keywords.workspace = true
 categories = ["development-tools"]
 
 [dependencies]
+axum.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -22,15 +23,14 @@ volee-config.workspace = true
 volee-core.workspace = true
 volee-git.workspace = true
 volee-harness.workspace = true
-volee-host.workspace = true
 volee-mux.workspace = true
 volee-proto.workspace = true
+volee-rules.workspace = true
 volee-store.workspace = true
-volee-term.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
 
 [lints]
 workspace = true

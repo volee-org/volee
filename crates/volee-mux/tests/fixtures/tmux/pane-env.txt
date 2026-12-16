@@ -1,0 +1,3 @@
+TMUX_TMPDIR=/tmp/volee-probe/tmux
+TMUX=/tmp/volee-probe/tmux/tmux-501/volee-probe,24524,0
+TMUX_PANE=%0

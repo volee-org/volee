@@ -1,5 +1,5 @@
 //! `Git::merge`: a branch merged into its base branch in the main checkout,
-//! on a person's word (ADR 0032). It makes a merge commit, or changes
+//! on a person's word (ADR 0013). It makes a merge commit, or changes
 //! nothing and says why.
 
 use std::path::PathBuf;
@@ -21,11 +21,7 @@ impl Work {
     fn new() -> Self {
         let sandbox = Sandbox::new();
         let repo = sandbox.repo("alpha");
-        let worktree = sandbox.path("wt/feat");
-        sandbox
-            .cli()
-            .add_worktree(&repo, &worktree, "feat", "main")
-            .expect("create the agent's worktree");
+        let worktree = sandbox.worktree(&repo, "wt/feat", "feat", "main");
         let tip = sandbox.commit(
             &worktree,
             "invoices.rs",

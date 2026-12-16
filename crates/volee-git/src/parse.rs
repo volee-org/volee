@@ -140,27 +140,6 @@ pub(crate) fn remote_branch_name(reference: &str) -> String {
         .to_owned()
 }
 
-/// How many bytes of `output` to keep so it fits in `limit`: everything when
-/// it fits, otherwise up to the last line break within the limit, so no line
-/// is cut. A single line longer than the limit is cut at a character
-/// boundary.
-pub(crate) fn truncation_point(output: &[u8], limit: usize) -> usize {
-    if output.len() <= limit {
-        return output.len();
-    }
-    let window = &output[..limit];
-    if let Some(newline) = window.iter().rposition(|&byte| byte == b'\n') {
-        return newline + 1;
-    }
-    // UTF-8 continuation bytes look like 0b10xx_xxxx: step back to the
-    // start of a character.
-    let mut cut = limit;
-    while cut > 0 && output[cut] & 0b1100_0000 == 0b1000_0000 {
-        cut -= 1;
-    }
-    cut
-}
-
 /// Parses the summary line of `git diff --shortstat`, such as
 /// ` 3 files changed, 10 insertions(+), 2 deletions(-)`. No output means no
 /// change. Counts too large for a `u32` saturate.
@@ -257,15 +236,6 @@ pub(crate) fn parse_path_line(output: &[u8]) -> Result<PathBuf, ParseError> {
     }
 }
 
-/// Parses a NUL-separated list of paths, such as `git ls-files -z`.
-pub(crate) fn parse_nul_paths(output: &[u8]) -> Vec<PathBuf> {
-    output
-        .split(|&byte| byte == 0)
-        .filter(|path| !path.is_empty())
-        .map(path_from_bytes)
-        .collect()
-}
-
 /// A branch name without its `refs/heads/` prefix. Other references are
 /// returned whole.
 pub(crate) fn branch_name(reference: &str) -> String {
@@ -334,13 +304,6 @@ pub(crate) fn repository_name(main_checkout: &Path) -> String {
     main_checkout.parent().and_then(file_name).unwrap_or(name)
 }
 
-/// Whether a path printed by git names a directory (it ends with `/`), as
-/// `git ls-files --others` prints untracked directories and nested
-/// repositories.
-pub(crate) fn names_directory(path: &Path) -> bool {
-    path.as_os_str().as_encoded_bytes().ends_with(b"/")
-}
-
 fn parse_head(value: &[u8]) -> Result<Option<String>, ParseError> {
     let text = lossy(value);
     if !text.is_empty() && text.bytes().all(|byte| byte == b'0') {
@@ -368,7 +331,7 @@ fn path_from_bytes(bytes: &[u8]) -> PathBuf {
     PathBuf::from(OsStr::from_bytes(bytes))
 }
 
-/// A path from the bytes git printed. volee supports Unix only (ADR 0012);
+/// A path from the bytes git printed. volee supports Unix only (ADR 0007);
 /// elsewhere, paths that are not UTF-8 are not preserved.
 #[cfg(not(unix))]
 fn path_from_bytes(bytes: &[u8]) -> PathBuf {
@@ -555,19 +518,6 @@ mod tests {
     }
 
     #[test]
-    fn truncation_keeps_whole_lines() {
-        let output = b"one\ntwo\nthree\n";
-        assert_eq!(truncation_point(output, 100), output.len());
-        assert_eq!(truncation_point(output, output.len()), output.len());
-        assert_eq!(truncation_point(output, 10), b"one\ntwo\n".len());
-        // One long line is cut at a character boundary: `\u{e9}` takes two
-        // bytes and is not split.
-        let long = "abc\u{e9}xyz\u{e9}".as_bytes();
-        assert_eq!(truncation_point(long, 4), 3);
-        assert_eq!(truncation_point(long, 5), 5);
-    }
-
-    #[test]
     fn shortstat_reads_every_combination() {
         let cases = [
             ("", (0, 0, 0)),
@@ -624,17 +574,12 @@ mod tests {
     }
 
     #[test]
-    fn paths_are_read_from_lines_and_nul_lists() {
+    fn paths_are_read_from_lines() {
         assert_eq!(
             parse_path_line(b"/work/volee\n").unwrap(),
             Path::new("/work/volee")
         );
         assert!(parse_path_line(b"\n").is_err());
-        assert_eq!(
-            parse_nul_paths(b"newdir/n.txt\0u.txt\0"),
-            [PathBuf::from("newdir/n.txt"), PathBuf::from("u.txt")]
-        );
-        assert_eq!(parse_nul_paths(b""), Vec::<PathBuf>::new());
     }
 
     #[test]
@@ -700,11 +645,5 @@ mod tests {
         assert_eq!(repository_name(Path::new("/work/volee/.bare")), "volee");
         assert_eq!(repository_name(Path::new("/work/.git")), "work");
         assert_eq!(repository_name(Path::new("/")), "/");
-    }
-
-    #[test]
-    fn directories_end_with_a_slash() {
-        assert!(names_directory(Path::new("nested/")));
-        assert!(!names_directory(Path::new("nested/file.rs")));
     }
 }

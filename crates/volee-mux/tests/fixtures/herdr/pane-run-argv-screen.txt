@@ -1,0 +1,10 @@
+host:beta user$ touch newline-marker
+host:beta user$ touch run-marker
+host:beta user$ printf "[%s]\\n" a b $HOME x;y
+ >argv.txt
+[a]
+[b]
+[~]
+[x]
+-sh: y: command not found
+host:beta user$

@@ -1,61 +1,46 @@
-# volee
+# Introduction
 
-**See, launch and coordinate every coding agent on your machine, from your
-terminal.**
+volee is a **control tower for your coding agents**, in your terminal. You run
+several Claude Code agents at once, across repositories. The scarce resource is
+no longer typing, it is attention: every agent produces work to read, questions
+to answer and permissions to grant, at moments you do not choose.
 
-> **Early development.** volee is being built in the open. Pages marked
-> *planned* describe behavior that is designed (see the
-> [decisions](adr/README.md)) but not released yet.
+volee watches them all, shows who works for whom, and puts what needs you one
+key away:
 
-## The problem
+- **Every agent on one screen.** Leads, missions, workers and subagents as a
+  tree, or one line each with the most urgent first.
+- **Decisions in place.** A permission (allow, deny, with a reason), a question
+  (the proposed answers, or your own words), finished work (what was done, its
+  risk, an AI review, then merge or ask for a fix).
+- **The agent's own screen** when you need it, inside volee or in its pane.
+- **Work handed out** from the same interface: a worker, a mission, a lead.
+- **Your rules**, in Lua: what is risky, how it is reviewed, what may merge by
+  itself.
 
-Coding agents made parallel work cheap. Running five of them is easy;
-keeping track of them is not:
+## How it works
 
-- Which ones are still working, which one waits for a permission, which one
-  finished an hour ago?
-- Which worktree and branch does each one use, and was its work pushed?
-- When two agents coordinate through a third one, what did they agree on?
+A small daemon observes Claude Code through its hooks,
+`claude agents --json`, git and `gh`. The terminal interface is a client of
+that daemon. A decision goes back to Claude Code through the response of the
+hook that asked for it.
 
-Terminal tabs and multiplexer panes show *where* agents run, not *what they
-do*. volee shows what they do.
-
-## What volee gives you
-
-- **One screen for every agent** on the machine, grouped the way the work is
-  organized: a lead, its missions, their workers and subagents.
-- **Urgency first**: questions and permission prompts float to the top.
-- **Delivery at a glance**: commits since the agent started, pushed or not,
-  pull request, checks.
-- **Conversations you can follow**: typed, threaded messages between agents
-  and with you, and a live graph where each message travels along its edge.
-- **Missions**: give a goal across several repositories to a coordinator
-  agent; volee supervises its workers and checks that the work was delivered.
-- **Every screen, exactly**: each agent volee launches runs in a volee host
-  that holds its terminal, so its preview is its live screen, and a wall
-  shows the screens of every agent that runs, hosted by volee or not. The agent survives closed
-  windows, the interface and the daemon, and comes back after a reboot.
-- **Your terminal, your tools**: open an agent with a key, type into it
-  inside volee and come back with `Ctrl+Space` then `q`; open its worktree in your
-  editor, your diff viewer or your
-  git interface. None of them is required, and no multiplexer either; a
-  session you started in a tuios or tmux pane is shown and reached there.
-- **Claude Code and OpenCode**: volee launches agents of both, and shows
-  the ones started elsewhere. A Claude Code session you started yourself
-  opens where it runs, in the background or in a tuios pane, with nothing
-  stopped or restarted; the list is what runs now.
-- **Any other AI, from your terminal**: `volee run -- <command>` runs any
-  program under volee. Your terminal is on it at once, and it is listed,
-  shown and opened like the others
-  ([Agents of other harnesses](guide/other-harnesses.md)).
-- **Worktrees ready to work**: your setup commands, such as `bun install`,
-  run in each new worktree before its agent starts.
+The daemon never starts an agent, never holds a terminal and never types into
+one. An agent starts only when you ask, and the only keys volee ever relays are
+the ones you type in the [live view](guide/interface.md#the-live-view), while
+it is open. Nothing leaves your machine but what Claude Code, git and `gh`
+send themselves.
 
 ## Where to go next
 
-- [Installation](guide/installation.md)
-- [Getting started](guide/getting-started.md): your first agent and your
-  first mission, in about ten minutes.
-- [Concepts](guide/concepts.md): agents, sessions, roles, missions, messages.
-- [Architecture overview](architecture/overview.md), for contributors and the
-  curious.
+- [Installation](guide/installation.md), then
+  [Getting started](guide/getting-started.md).
+- [Concepts](guide/concepts.md): the words used on screen.
+- [The interface](guide/interface.md) and
+  [decisions and finished work](guide/decisions.md).
+- [Configuration](guide/configuration.md) and [rules](reference/rules.md).
+- [Architecture](architecture/overview.md) and the
+  [design decisions](adr/index.html).
+
+volee is open source, MIT OR Apache-2.0, at
+[github.com/volee-org/volee](https://github.com/volee-org/volee).

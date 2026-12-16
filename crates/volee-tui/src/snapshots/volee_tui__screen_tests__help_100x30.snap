@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, 100, 30)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────┃                                                                    ┃              ┃
+│   ◆ lead-shop┃  EVERYWHERE                                                        ┃ts       38%  ┃
+│              ┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃ng       38%  ┃
+│ ▾ MISSIONS ──┃    ↵  p         view the agent here; p: view in Rex or tmux        ┃ts       38%  ┃
+│   ◆ auth-refa┃    ctrl+q       in the view: back to the tree                      ┃ssion    38%  ┃
+│   ◆ checkout ┃    o            open: everything volee knows of the agent          ┃    ● 2 min   ┃
+│              ┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃    ✓ 3 min   ┃
+│ ▾ ON THEIR OW┃    tab esc      next zone, rail    ← →  fold its section           ┃hed      38%  ┃
+│   ○ try-ratat┃    . / + T      show what ended, filter, new agent, theme          ┃ng       22%  ┃
+│              ┃    S            setup: what volee found, repositories              ┃              ┃
+│ ▾ BACKGROUND ┃    x            close the mission of the agent selected            ┃              ┃
+│   ● nightly-d┃    X            end the agent selected (asks first)                ┃              ┃
+│              ┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
+│              ┃  A PERMISSION OR A QUESTION                                        ┃              ┃
+│              ┃    o            read the whole of it, answer it                    ┃              ┃
+╰─ ? keys ─────┃    y a n        allow once, always, deny                           ┃en · . show ━━┛
+╭─ ▸ worker · a┃    r t          deny with a reason, leave it to the terminal       ┃───── 12 min ─╮
+│ Bash  pytest ┃  FINISHED WORK                                                     ┃              │
+│       Run the┃    o d r        read it, open the diff, ask for a review           ┃              │
+│ y allow once ┃    f m R        ask for a fix, merge, set the risk                 ┃              │
+│              ┃    e E          editor: the file, the worktree                     ┃              │
+│              ┃  No key decides in the first half second.         esc closes       ┃              │
+│ shop-api · fe┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              │
+│ ↵ View    o Open its card    / Filter                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   api-orders                                                                      esc close

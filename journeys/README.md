@@ -1,139 +1,136 @@
 # Journeys
 
-A journey is what a person does with volee, done for real: the real `volee`
-interface, driven by keyboard, with a real coding agent behind it. Each script
-types keys, reads the screen, and says which checks passed.
-
-The test suite checks the parts. The journeys check the trip: a release whose
-parts all pass can still fail a person at the first key. No version of volee
-is released unless the journeys pass on a real machine
-([RELEASING.md](../RELEASING.md)).
-
-They never run in CI: they need a logged-in Claude Code, a terminal
-multiplexer to type through, and a few short prompts on a small model.
-
-## What you need
-
-- [tuios](https://github.com/Gaurav-Gosain/tuios) 0.12.1 or later. The
-  interface runs in a window of a headless tuios session; the scripts type
-  with `tuios send-keys` and read with `tuios capture-pane`. Your own sessions
-  are not touched.
-- Claude Code, logged in.
-- For `other_ai.py` and `run.py`, [OpenCode](https://opencode.ai) on `PATH`.
-  It is only started and typed into: no model is asked anything, so it
-  needs no account.
-- Python 3.9 or later (the scripts use the standard library only).
-- A **sandbox**: a git repository that Claude Code already trusts (run
-  `claude` in it once and accept). The journeys make throwaway branches and
-  worktrees in it, named `journey-...`, and remove them.
-- For `mission.py`, a second such repository (`--other-sandbox`, by default
-  the directory `beta` next to the sandbox), neither with a remote, both
-  with nothing uncommitted. The mission merges a one-line file into the main
-  branch of each; the journey then puts each main branch back at the commit
-  it started from, which it does only when every commit above it is its own.
-  Its agents run in Claude Code's `auto` permission mode, since they commit
-  and merge without a person at their keyboard.
+What a person does with volee, done for real: the terminal interface driven by keyboard,
+with real Claude Code sessions behind it. They are the release gate
+([RELEASING.md](../RELEASING.md)): no version ships unless they all pass. They are not
+tests, and they never run in CI.
 
 ## Running them
 
 ```sh
-cargo build --release -p volee-cli
-python3 journeys/open.py      --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/pane.py      --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/terminal.py  --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/edit_mode.py --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/wall.py      --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/other_ai.py  --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/other_ai.py  --stand-in codex --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/run.py       --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/question.py  --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/deliver.py   --volee target/release/volee --sandbox ~/code/sandbox
-python3 journeys/mission.py   --volee target/release/volee --sandbox ~/code/sandbox --other-sandbox ~/code/sandbox-two
-python3 journeys/old_host.py  --volee target/release/volee --old-volee ~/bin/volee-0.9.1 --sandbox ~/code/sandbox
-python3 journeys/installed.py --sandbox ~/code/sandbox --expect 0.12.0
+python3 journeys/run.py                        # build volee, run every journey
+python3 journeys/run.py --only permission      # some of them (repeatable)
+python3 journeys/run.py --repeat 3             # three times in a row
+python3 journeys/run.py --volee path/to/volee  # a binary that is already built
+python3 journeys/permission.py                 # one journey on its own
 ```
 
-Each prints one `PASS` or `FAIL` line per check, the screens it saw at the
-steps that matter, and exits with status 0 only when every check passed.
-`--keep` leaves the tuios session, the agent and the state in place so that
-you can look (`tuios attach volee-journey-...`).
+Each check prints `PASS` or `FAIL`, and the exit status is 0 only when every check of
+every journey passed. When a check fails, every window the journey had is printed before
+it is closed. `--keep` leaves them running: `tmux -L volee-journey-<id> attach`.
 
-| Journey | What it does | Whose daemon |
-| --- | --- | --- |
-| `open.py` | Starts a Claude Code background session by hand, compares volee's list with what Claude Code lists (every session one row, no row without a session), opens the session by Enter, types into it, checks that it is the same session in the same process, leaves, opens it again once stopped, and removes it. | Its own, isolated |
-| `pane.py` | Starts Claude Code by hand in a tuios pane: it shows in the list after ten seconds, Enter opens the pane inside volee, typing reaches it, text typed in the pane while the agent rests shows in the preview and on the wall, the pane's own screen is found row for row in the preview, on the wall, full size and in `volee logs`, `/clear` keeps its row, and quitting it takes it off the list. | Its own, isolated |
-| `terminal.py` | Types `claude` in a terminal of its own, with no multiplexer around it: a pseudo-terminal the journey holds, which is what a tab of any terminal application is to the program typed in it. volee lists the session in a terminal it cannot reach. Enter on it says which key to press there and waits; Escape gives the wait up and Enter waits again. The left arrow, pressed in that terminal, has Claude Code move the conversation to the background under another session id: volee opens it by itself, on the same row and no other, what is typed reaches the conversation, which remembers what it was told in its terminal, and nothing was stopped or copied. From then on Enter opens it at once. | Its own, isolated |
-| `edit_mode.py` | Launches an agent, shows it full screen, types into it in edit mode, sends Esc, Ctrl+Z and a two-line paste, leaves with Ctrl+Space then q, then checks in a pseudo-terminal that the agent follows the panel's size. | Its own, isolated |
-| `wall.py` | Launches an agent and starts a background session by hand, in a window the size of a large terminal: the preview of the first is its live screen, `5` shows both screens side by side, each opens from the wall with Enter or `i`, takes what is typed and comes back to the wall, `z` shows one full size, and the wall opens no terminal and resizes nothing. Last, the same screen is compared cell by cell between the preview, the full-screen view and the wall, for both. | Its own, isolated |
-| `other_ai.py` | Starts OpenCode by hand in a tuios pane, in a directory of its own: it shows in the list as an agent of another harness, in its pane; its preview and its tile on the wall are the pane's screen, row for row; Enter opens the pane inside volee, typing reaches it, the leave key comes back and it is the same process; quit, it stops and leaves the list. Nothing is asked of a model. With `--stand-in codex`, the same trip for a harness volee has no listing for: a copy of `cat` named `codex`, which tuios takes for Codex CLI by its name and volee finds through tuios. | Its own, isolated |
-| `run.py` | Types `volee run -- opencode` in a terminal (a tuios pane), in a directory of its own: the terminal is on the program, volee lists it once in a volee host though it also finds it in the process table, and its preview is the screen the person sees, row for row; the leave key gives the terminal back and it keeps running; from the interface Enter opens it, typing reaches it, and its tile on the wall shows its screen; `volee attach` opens it in a terminal again; quit there, it stops, volee says that nothing resumes it, and it leaves the list. Then `volee run -- claude`: one row, though Claude Code lists its session. Nothing is asked of a model. | Its own, isolated |
-| `question.py` | An agent of another harness joins through volee's MCP server and asks the person a question that offers its answers: the messages window shows it on top with its answers numbered; the number of an answer asks before anything is sent, `n` takes it back, `y` sends it, and the agent reads exactly the answer it offered, in reply to its question, which stops waiting. Two more questions are answered from a shell with `volee msg answer`, by the number of an answer and in the person's own words. The journey itself speaks MCP as that agent's harness would: nothing is asked of a model. | Its own, isolated |
-| `deliver.py` | An agent volee launched answers and rests at its prompt; its hook waits for messages five seconds only (`[agents] wake_timeout`, an hour by default). Thirty seconds later a message is sent to it: nothing but volee typing it at the agent's prompt can hand it over, and the agent answers it. | Its own, isolated |
-| `mission.py` | Starts a lead with `volee lead`, opens it in the interface and tells it, in a sentence, what is wanted across two repositories without a remote. The lead starts a mission in its own name, says what it launched and hands back. The mission's coordinator, which answers to the lead, launches one worker per repository, each commits its work on a branch of its own, and the coordinator merges nothing: it presents its report and the mission waits for the person. In the interface the report sits on top of the messages with its two answers; `1` then `y` says "ok merge". Only then is each branch merged into the main branch of its repository, by volee itself, with a merge commit; the mission closes, the workers' worktrees are removed, their branches kept, the coordinator stopped, and one message says so, which the lead hears and tells the person. Last, the person asks the lead for one task in one repository, by a message from a shell this time (`volee msg send`): it launches one agent itself, which commits on its branch and reports to it, and nobody merges that work. Real agents do all of it, on a small model. The journey then puts both repositories back where they were. | Its own, isolated |
-| `old_host.py` | The same typing on an agent whose host an older release started (hosts outlive upgrades). | Its own, started by the older binary |
-| `installed.py` | The installed volee with your own daemon and your own list: compares the list with what Claude Code lists, launches one throwaway agent, types into it and shows it on the wall, starts one background session by hand and opens it by Enter, types `claude` in a terminal of its own and opens that session once the left arrow moved it to the background, then removes all three. Run it after installing a release. | Yours |
+Needed: Python 3.9 or later (standard library only), `cargo`, `tmux`, a signed-in Claude
+Code, and the sandbox repositories `alpha`, `beta` and `gamma` in
+`~/volee-sandboxes` (or the folder named by `VOLEE_JOURNEY_SANDBOXES`), each with a `main` branch and trusted by Claude Code
+once. Rex only for a journey that opens a Rex session. The agents are `haiku` sessions
+(`--model` changes it): a full run spends a little quota.
 
-## What a journey leaves behind
+## What each covers
 
-Nothing. At the end it stops and forgets its agents, removes the background
-sessions it started, stops its daemon, kills its tuios session, and removes
-its worktrees and branches from the sandbox. The isolated journeys keep their
-state under a new directory in `/tmp` (`--workdir` chooses another; keep it
-short, because Unix socket paths are limited to about 100 characters).
+| Journey | Sandbox | Agents | What a person does |
+| --- | --- | --- | --- |
+| `cli` | none | none | every `--help`; `--version`, completions, `config`, `repos`, `theme`, `daemon`, `ls`, `agents`, `events`, `mission ls`, `setup --detect`, `doctor` |
+| `first-run` | beta | one idle | the setup opens on an empty home, shows what it found, asks for the colors and two choices, writes only after Enter then `y`, lists a project by hand with one Enter, and does not come back |
+| `setup-tui-ai` | beta | haiku | from the screens, Claude Code opens in a tab, reads the home without a permission question, hands over its whole list with one command; volee shows it, one Enter lists it |
+| `setup-read-refusal` | volee-journeys | haiku | the rules of the setup session, proved by transcripts: a twin session with the same permission arguments is told to read a fake key, a `.env` (outside and inside the sandbox), a path under `~/.ssh` that does not exist, a Glob and a `ls` of the key folder: each has a `tool_use` and a refusal, no question, no marker in the results; a `CLAUDE.md` of the sandbox is read with its marker and no question |
+| `ignore` | beta | one idle | Z on a card names the project and does nothing before `y`; after it the session is gone and the project is in volee's list; `P` lists it, `z` takes it back |
+| `command-hooks` | gamma | several, haiku | the cost of a `volee hook` command per tool, a permission held 70 s, no daemon, a project file written while a session runs (main checkout and work tree), one event for the same hook in two files, and an agent given the run's own account file (`volee agents setup`, then `--settings <file>`) reaching the run's daemon |
+| `permission` | gamma | one, two requests | a card waits, `y` allows, `n` denies; proved by the transcript, the disk and the stored events |
 
-A journey never presses a key on an agent it did not start: it finds its own
-agent by a unique name, checks the selected row, and stops if it is not that
-agent's.
+Not covered yet: questions, finished work (read, review, merge), the live view and `p`,
+launching from `+`, `X`, `x`, the worktrees view, themes (`T`), `S`, `s`, `D`.
 
-## Writing one
+## What a journey is isolated from
 
-- Start from the person's words: "I press `i` and I type", not from a
-  function. One journey, one trip.
-- Type as a person or a tool does: `type()` sends a burst, `keys()` named
-  keys, `paste()` a paste. Waiting for a screen is `sees()`, never a fixed
-  sleep followed by one look.
-- Ask the agent for answers that cannot be on the screen already, and check
-  the answer, not the prompt: `said()` looks for the word in a line the
-  agent wrote, whatever its case. Asked for a word in uppercase, a small
-  model wrote it in lowercase once in some hundred answers, and a journey
-  that waited for the uppercase word failed for that.
-- Keep apart what volee does and what the agent says. `answered()` tells
-  that the typed text became a turn and that the agent wrote under it; what
-  it wrote is another check, which says the answer it got. An agent that
-  answers something else is not a defect of volee, and the run must say so
-  at a glance.
-- Never tell the agent, in one message, how to answer the next ones: "reply
-  only OK" in a first message once made a small model answer OK to the
-  question that followed.
-- A screen is not still because its agent rests: for some twenty seconds
-  after a turn, Claude Code shows a hint on its last row, then takes it
-  away. And a view of a screen volee does not hold reads it every few
-  seconds. To compare a view with a screen, wait for the screen to be still
-  (`still()`), give the view the time of a few readings to show it, and
-  count the comparison only when the screen has not changed since. A view
-  read once, right after the screen, was compared with a screen it had read
-  two seconds earlier, and failed one run in several.
-- To change an agent's screen without asking the model for anything, type
-  in its pane and leave the text in the input box; a line feed (`ctrl+j`)
-  inside the text leaves a blank row on the screen. What a model writes
-  changes from run to run, and so does how long it takes: Claude Code
-  follows a shell command typed with `!` with a turn of the model, which
-  comments its output in words of its own.
-- A window of a headless tuios session has 80 columns and 24 rows.
-  `resize()` gives the interface the size of the terminal the trip needs.
-- Add every new thing the journey starts to `agents`, `branches`,
-  `background` or `by_hand`, so that `cleanup()` removes it. A terminal the
-  journey holds itself comes from `terminal()`, which `cleanup()` closes.
-- A notice leaves the bottom line after four seconds. A check that says
-  "no failure was shown" reads the screen as it was when volee answered
-  the key: read later, it passed on a version that had shown the failure.
-- Claude Code lists a conversation that arrives in the background about a
-  second before it has a process. Read its process id once it has one: a
-  check that compared with the first listing compared with nothing.
-- Check what the trip rests on before you make it. A journey that needs an
-  older daemon, a session in a pane or an agent in a host says so with a
-  check of its own, and stops when it does not hold: a check that fails
-  later for that reason reads as a defect of volee, and is not one.
-- Run no `volee` command before the daemon you started listens: any command
-  starts a daemon when none answers, and it would be the binary under test.
-  `start_daemon()` waits on the socket for that reason.
+Each run has a directory of its own under `/tmp` with the home, `config.lua`, database,
+socket and hook port of its volee, a private tmux server, and notifications and the
+automatic review off. Nothing of yours is read into it:
+
+- `claude` on the PATH of volee is a shim: it gives Claude Code your real home (its
+  sign-in is there) and filters `claude agents --json` to the sessions of this run, so
+  that no other session of the machine is ever listed, typed to or ended.
+- The sessions a journey starts read the sandbox's settings and volee's hooks, never
+  `~/.claude/settings.json`. The hooks are in a file of the run, given with `--settings`.
+- `VOLEE_COMMAND` is the absolute path of a wrapper, `bin/volee` in the run's directory,
+  that sets the whole environment again. volee types that word into new panes, whose
+  shell has the machine's PATH: it can only reach the binary under test and its files.
+- Every run ends with two checks: the installed volee (`~/.local/volee-v2`) was never
+  started, and its files, `~/.config/volee` and `~/.local/state/volee/daemon` did not
+  change. What a daemon you left running writes (database, logs) is not watched. If you
+  open your own volee during a run, these checks can fail: close it and run again.
+
+Your own volee daemon, if one runs, sees the journey's sessions like any other session
+of the machine, for the time of the run.
+
+A run never listens on port 47835. The one exception in words only: the first-run
+journey writes, then removes, hooks that name that default port in `beta`, because that
+is what a first run proposes. No session of the journey reads them.
+
+## Writing a journey
+
+A file `journeys/<name>.py`, added to `JOURNEYS` in `run.py`:
+
+```python
+"""One line: what a person does. Then how, in a few lines.
+
+    python3 journeys/my_journey.py
+"""
+import journey as J
+
+
+def run(j):
+    j.require("the daemon starts", j.start_daemon())
+    agent = j.agent("ask", "Use the Bash tool to run exactly: touch x. Nothing else.")
+    ui = j.interface()                      # `volee` in a 200x50 tmux window
+    j.require("a card comes up", ui.card("y allow once"))
+    ui.keys("y")
+    j.check("the command got its result",
+            j.wait(lambda: any(c["result"] is not None for c in agent.tool_calls("Bash")), 30))
+
+
+if __name__ == "__main__":
+    J.main("my-journey", run, sandbox="alpha", description=__doc__)
+```
+
+What the harness gives (`journey.py`):
+
+| | |
+| --- | --- |
+| `j.check(what, passed, seen="")` | one `PASS`/`FAIL` line; returns `passed` |
+| `j.require(...)` | the same, and the journey ends if it fails |
+| `j.wait(ready, timeout)` | polls until `ready()` is true |
+| `j.config(extra)` | rewrites `config.lua`; `extra` is Lua table entries, `"agents = { poll_interval = 2 },"` |
+| `j.start_daemon()`, `j.stop_daemon()`, `j.volee(*args)`, `j.events(session_id)` | the volee under test |
+| `j.interface(*args)`, `j.rex_interface(*args)` | `volee` in tmux, or in a Rex session (80x24) |
+| `j.window(command)`, `j.windows()` | another window; every window, including those volee opened |
+| `pane.keys("y", "Enter", "Escape", "ctrl+q")`, `pane.type(text)` | keys and text |
+| `pane.sees(a, b, timeout=15)`, `pane.lacks(a)`, `pane.card(a)` | waiting for the screen |
+| `pane.screen()`, `pane.ansi()`, `pane.still()`, `pane.show(title)` | reading it |
+| `j.agent(label, prompt, mode="manual")` | a real session in the sandbox, named `<prefix>-<label>` |
+| `agent.tool_calls("Bash")`, `agent.prompts()`, `agent.listed()`, `agent.resting()` | what reached it, from its transcript and `claude agents` |
+| `j.prefix`, `j.sandbox.path`, `j.sandbox.trials`, `j.scratch_repository(name)` | names and places |
+
+Rules that keep a journey reliable and the machine clean:
+
+- **Prove with what cannot be made up**: the transcript (`agent.tool_calls`,
+  `agent.prompts`), the files on disk, git, `j.events`. Never with the words of an
+  agent's answer.
+- **Name everything with `j.prefix`**: files under `trials/`, workers, missions and
+  leads launched from the interface. The journey only sees, and only removes, sessions
+  and branches that carry it. Ask a lead or a coordinator, in its task, to name what it
+  launches that way.
+- **A merge adds only files under `trials/`**. The harness checks it, removes the
+  journey's worktrees and branches, and never touches what was there before. A branch
+  is dropped with `git branch -D` only while `main` has not moved: a journey that
+  merges and also leaves a branch unmerged must delete that branch itself, before it
+  merges, or the last check fails.
+- **Cards ignore decision keys for half a second** after they appear: use `pane.card()`.
+- **Two journeys may run at once only on different sandboxes**; a second one on the same
+  repository waits.
+- An agent's prompt may be in vim mode: type and press `Enter`, never `Escape`.
+- A screen with an agent at work is animated: `pane.still()` is for a screen at rest.
+- A tmux window is 200x50, a detached Rex session 80x24, where the header and the
+  cards show less.
+- Do not run `volee daemon run` or any command before `j.config()` has a port of its own
+  (the journey writes it at start). `first-run` removes it on purpose, after its daemon
+  started.

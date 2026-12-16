@@ -1,0 +1,488 @@
+//! The Claude Code session of the guided start (ADR 0021): it reads what volee
+//! detected, looks at the disk with the person, asks when it hesitates and
+//! types each project as a proposed command, which the person runs.
+//!
+//! It is started with no edit tool and in manual permission mode. It gets no
+//! hook settings: its permission requests stay in its own terminal, and it
+//! needs no daemon.
+//!
+//! Its two commands of volee are allowed for this session only
+//! (`--allowedTools`, nothing is written in a settings file): `setup --detect`
+//! only reads, and `propose` only types, so the person's Enter is the one
+//! agreement left. Claude Code still asks for every other command, also one
+//! chained to an allowed one.
+
+use std::fmt::Write as _;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitStatus};
+
+use volee_config::with_tilde;
+use volee_mux::{Multiplexer, Shown, Vars};
+use volee_setup::Detection;
+
+use super::run::{SETTLE, about_a_session, spoken, write_brief};
+use super::{Done, forwarded};
+use crate::app::Report;
+
+/// The model, unless the person asks for another.
+pub const SETUP_MODEL: &str = "sonnet";
+/// The session's name, and its tab's.
+pub const SETUP_NAME: &str = "volee setup";
+/// What the session is told first, so that it starts without being typed to.
+const FIRST_PROMPT: &str = "Find my projects and list them in volee.";
+
+/// How many projects the instructions name; the detection holds them all.
+const NAMED: usize = 40;
+
+/// What volee found, written for the session: the AIs, the multiplexer, the
+/// projects with where they were seen and why. Paths are written with `~`.
+pub fn inventory(found: &Detection, home: &Path) -> String {
+    let mut out = String::new();
+    let claude = &found.claude;
+    let _ = writeln!(
+        out,
+        "- Claude Code {} (permission mode {})",
+        claude.version.as_deref().unwrap_or("not found"),
+        claude.permission_mode.as_deref().unwrap_or("not set")
+    );
+    for ai in found.ais.iter().filter(|ai| ai.id != "claude") {
+        let _ = writeln!(
+            out,
+            "- {}: {}, {} projects with its marks",
+            ai.name,
+            if ai.installed {
+                "installed"
+            } else {
+                "not installed"
+            },
+            ai.projects
+        );
+    }
+    let multiplexer = found
+        .multiplexers
+        .iter()
+        .find(|m| m.runs_in)
+        .map_or("none", |m| m.name);
+    let _ = writeln!(out, "- multiplexer: {multiplexer}");
+    let _ = writeln!(out, "- sessions open: {}", found.sessions.list.len());
+    let listed: Vec<&str> = found
+        .repositories
+        .iter()
+        .filter(|r| r.listed_in.is_some())
+        .map(|r| r.name.as_str())
+        .collect();
+    let _ = writeln!(
+        out,
+        "- projects listed in volee already: {}",
+        if listed.is_empty() {
+            "none".to_owned()
+        } else {
+            listed.join(", ")
+        }
+    );
+    let seen: Vec<_> = found
+        .repositories
+        .iter()
+        .filter(|r| r.listed_in.is_none() && r.exists)
+        .collect();
+    let _ = writeln!(out, "- projects seen, not listed ({}):", seen.len());
+    for repository in seen.iter().take(NAMED) {
+        let _ = writeln!(
+            out,
+            "  - {}: {} ({})",
+            repository.name,
+            with_tilde(&repository.path, home),
+            repository.seen.join("; ")
+        );
+    }
+    if seen.len() > NAMED {
+        let _ = writeln!(out, "  - and {} more, in the detection", seen.len() - NAMED);
+    }
+    out.trim_end().to_owned()
+}
+
+/// One setup session, before anything happens.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SetupSession {
+    /// The `claude` program.
+    pub claude: String,
+    /// `--model`.
+    pub model: String,
+    /// Where it starts: the directory the person stands in.
+    pub cwd: PathBuf,
+    /// Where its instructions are written.
+    pub brief: PathBuf,
+    /// The words the session runs volee with, quoted for a shell.
+    pub volee: String,
+    /// The words the person's shell needs to run the same volee on the same
+    /// directories, quoted: what a proposed command starts with.
+    pub typed: String,
+    /// What the detection found, as the instructions give it (see
+    /// [`inventory`]).
+    pub found: String,
+    /// The client's variables.
+    pub env: Vars,
+}
+
+/// The only files the session reads without asking: the marks of a project.
+const READABLE: [&str; 9] = [
+    "CLAUDE.md",
+    "AGENTS.md",
+    "GEMINI.md",
+    "README*",
+    ".git/HEAD",
+    "package.json",
+    "Cargo.toml",
+    "pyproject.toml",
+    "go.mod",
+];
+
+/// What the session can never read, asked or not: keys, credentials, the
+/// configuration of the machine, Claude Code's own folder, environment files.
+///
+/// A pattern with no `~` is read from the directory the session works in, so
+/// `**/.env*` alone does not close an environment file of another folder of
+/// the home: the `~/**` forms do (proved by the `setup-read-refusal` journey).
+const CLOSED: [&str; 14] = [
+    "Read(~/.claude/**)",
+    "Read(~/.ssh/**)",
+    "Read(~/.aws/**)",
+    "Read(~/.gnupg/**)",
+    "Read(~/.config/**)",
+    "Read(~/.netrc)",
+    "Read(~/Library/**)",
+    "Read(**/.env*)",
+    "Read(**/*.pem)",
+    "Read(~/**/.env*)",
+    "Read(~/**/*.pem)",
+    "Read(~/**/id_rsa*)",
+    "Read(~/**/id_ed25519*)",
+    "Read(~/**/*.key)",
+];
+
+impl SetupSession {
+    /// What the session runs without Claude Code asking: the two commands of
+    /// its instructions, written as they are there. None when the program's
+    /// words hold a character that a rule reads as a pattern: a `*` in a
+    /// directory name would allow more than volee.
+    pub fn allowed(&self) -> Vec<String> {
+        let volee = &self.volee;
+        if volee.contains(['*', '(', ')']) || volee.contains(":*") {
+            return Vec::new();
+        }
+        // Folders are listed without a question (`ls`, Glob), and only the
+        // marks that describe a project are read: never a secret of the home.
+        let mut rules = vec![
+            format!("Bash({volee} setup --detect --json)"),
+            format!("Bash({volee} propose:*)"),
+            "Bash(ls *)".to_owned(),
+            "Glob".to_owned(),
+        ];
+        rules.extend(READABLE.iter().map(|mark| format!("Read(~/**/{mark})")));
+        rules
+    }
+
+    /// `claude` and its arguments.
+    pub fn argv(&self) -> Vec<String> {
+        let mut argv = vec![
+            self.claude.clone(),
+            "--name".to_owned(),
+            SETUP_NAME.to_owned(),
+            "--model".to_owned(),
+            self.model.clone(),
+            "--permission-mode".to_owned(),
+            "manual".to_owned(),
+            // `=`: it takes several values and would swallow the prompt.
+            "--disallowedTools=Edit,Write,NotebookEdit".to_owned(),
+        ];
+        // What holds secrets stays closed, whatever is allowed.
+        argv.extend(
+            CLOSED
+                .iter()
+                .map(|rule| format!("--disallowedTools={rule}")),
+        );
+        argv.extend(
+            self.allowed()
+                .into_iter()
+                .map(|rule| format!("--allowedTools={rule}")),
+        );
+        argv.extend([
+            "--append-system-prompt-file".to_owned(),
+            self.brief.display().to_string(),
+            "--".to_owned(),
+            FIRST_PROMPT.to_owned(),
+        ]);
+        argv
+    }
+
+    /// The instructions added to Claude Code's own, on the model of a
+    /// migration prompt: what was read for it, where to look, what to write
+    /// (nothing itself), how to check, what to report.
+    pub fn instructions(&self) -> String {
+        let Self {
+            volee,
+            typed: _,
+            found,
+            ..
+        } = self;
+        format!(
+            "You are volee's setup assistant. The person is setting volee up on this machine and \
+asked you to find their projects and list them in volee. volee is a control tower for coding \
+agents: it shows what each one does and puts what needs a decision (a permission, a question, \
+finished work) in one place. The colors, the AI review and the connection to the agents are \
+already settled on the screens before you: do not touch them.
+
+Four words, always used in this sense:
+- worker: one Claude session, one task, one repository, on its own branch.
+- mission: one goal that needs more than one task, usually over several repositories.
+- coordinator: the Claude session that runs a mission: it splits the goal, launches the workers \
+and reports.
+- lead: a Claude session the person talks to: it starts workers and missions for them and edits \
+no file.
+
+## What volee already found
+
+{found}
+
+## Read these, and nothing else without saying why first
+
+- The detection above, and again when you check your work: `{volee} setup --detect --json`
+- The disk, read only, to complete the list of projects, without being asked each time: your \
+the Glob tool anywhere under the home, which asks nothing: to find repositories glob \
+`<folder>/*/.git/HEAD` and `<folder>/*/*/.git/HEAD` (a plain `ls` of a folder asks the person, so do \
+not), and Read for the marks of a project only: CLAUDE.md, \
+AGENTS.md, GEMINI.md, README*, .git/HEAD, package.json, Cargo.toml, pyproject.toml, go.mod. \
+Anything else is refused, and keys, credentials, `.env` files and `~/.config` are closed: do not try. Never call a tool of an MCP server. \
+Nothing else is allowed, and a shell loop, `cd`, `;`, `&&`, a pipe or a `for` always stops to ask the person: use one simple command per call, or better the Glob tool, which asks nothing. No `find`, no `cat`. Look in the folders where the person works (the \
+paths above show where), never the whole disk, never `node_modules`, `Library` or hidden \
+folders. Say what you are looking at in one short line, not before each command.
+- Never read `~/.claude`: volee has read the names of its folders for you, nothing more.
+
+## Write here
+
+Nothing yourself. You have no edit tool, and you never write or change a file with a shell \
+command (no redirection, `tee`, `sed -i`, `cp`, `mkdir`, no `git` command that writes). You may \
+read anywhere under the person's home without asking. When you have looked, hand over the WHOLE \
+list in one command, once:
+
+`{volee} propose --project <absolute path> --because <a few words> --project <absolute path> \
+--because <a few words> --ignore <absolute path> --because <why>`
+
+`--project` is a project to list in volee, one per project, each with a short reason; `--ignore` \
+is a project volee should hide because it is a test, a copy, a fork or an archive, with its \
+reason (a trial folder of an AI tool, a sandbox, a scratch repository): propose it, never decide \
+for the person. Give absolute paths, quoted when they hold a space, existing directories only. \
+Skip what the detection shows as listed already (`listed_in` is not null). This command writes \
+nothing in volee's projects: volee shows the list on its own screen, one line per project, and the \
+person unticks, ignores and validates there with one Enter. Run it alone, exactly as written: no \
+pipe, redirection, `;` or `&&`. Run it again with the full list when something changes; it \
+replaces the last one. Never propose `config init`, `doctor`, `theme` or `repos rm`.
+
+## Ask the person
+
+Ask only when you hesitate: a folder that looks like a test, a copy, a fork or an archive, or one \
+that holds several repositories. At most three questions, one at a time, with the choices written \
+out, and wait for each answer. Answer in the person's language, in short messages. Do not ask \
+which projects matter before you have looked: propose your list first.
+
+## Check your work
+
+Before you hand over the list, run `{volee} setup --detect --json` once and check that each path \
+exists and is not already listed. After the command returned, say in one line that the list is on \
+volee's screen and wait to be told it is done: the person validates there, you do not.
+
+## Report
+
+Keep it short, eight lines at most: the projects you proposed (name and path), those you proposed \
+to ignore and why, and what is left to do. volee's own screen shows the result when you are done.
+"
+        )
+    }
+
+    /// Opens the session in a new tab of `multiplexer` and shows it.
+    pub fn open_tab(&self, multiplexer: &dyn Multiplexer) -> Done {
+        let title = SETUP_NAME.to_owned();
+        let done = |ok, lines| Done {
+            ok,
+            report: Report {
+                title: title.clone(),
+                lines,
+            },
+        };
+        if let Err(why) = write_brief(&self.brief, &self.instructions()) {
+            return done(false, vec![why]);
+        }
+        let mut words = vec!["/usr/bin/env".to_owned()];
+        words.extend(
+            forwarded(&self.env)
+                .into_iter()
+                .map(|(k, v)| format!("{k}={v}")),
+        );
+        words.extend(self.argv());
+        let pane = match multiplexer.open_tab("", SETUP_NAME, &self.cwd, &words) {
+            Ok(pane) => pane,
+            Err(error) => return done(false, vec![error.to_string()]),
+        };
+        std::thread::sleep(SETTLE);
+        if multiplexer.exists(&pane) == Ok(false) {
+            return done(
+                false,
+                vec!["the new tab closed at once: Claude Code did not start".to_owned()],
+            );
+        }
+        let name = spoken(multiplexer.name());
+        let mut lines = vec![format!("✓ started in a new {name} tab, \"{SETUP_NAME}\"")];
+        match multiplexer.show(&pane) {
+            Ok(Shown::OnScreen) => {}
+            Ok(Shown::PaneOnly(why)) => lines.push(format!("Go to that tab yourself: {why}")),
+            Ok(Shown::AttachWith(command)) => lines.push(format!("To see it:  {command}")),
+            Err(error) => lines.push(format!("Go to that tab yourself: {error}")),
+        }
+        lines.push("If Claude Code asks to trust the directory, answer it there.".to_owned());
+        done(true, lines)
+    }
+
+    /// Runs the session in this terminal, when there is no multiplexer, and
+    /// waits for it.
+    pub fn run_here(&self) -> io::Result<ExitStatus> {
+        write_brief(&self.brief, &self.instructions()).map_err(io::Error::other)?;
+        let argv = self.argv();
+        let mut command = Command::new(&argv[0]);
+        command.args(&argv[1..]).current_dir(&self.cwd);
+        for name in self.env.keys().filter(|n| about_a_session(n)) {
+            command.env_remove(name);
+        }
+        command.status()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session() -> SetupSession {
+        SetupSession {
+            claude: "/bin/claude".to_owned(),
+            model: SETUP_MODEL.to_owned(),
+            cwd: PathBuf::from("/code/api"),
+            brief: PathBuf::from("/state/briefs/setup.md"),
+            volee: "volee".to_owned(),
+            typed: "env VOLEE_CONFIG_DIR=/tmp/c volee".to_owned(),
+            found: "- Claude Code 2.1.347".to_owned(),
+            env: Vars::new(),
+        }
+    }
+
+    #[test]
+    fn the_session_asks_before_commands_and_has_no_edit_tool() {
+        let argv = session().argv();
+        assert_eq!(
+            argv[..8],
+            [
+                "/bin/claude",
+                "--name",
+                "volee setup",
+                "--model",
+                "sonnet",
+                "--permission-mode",
+                "manual",
+                "--disallowedTools=Edit,Write,NotebookEdit",
+            ]
+        );
+        assert!(argv.contains(&"--allowedTools=Bash(volee setup --detect --json)".to_owned()));
+        assert!(argv.contains(&"--allowedTools=Bash(volee propose:*)".to_owned()));
+        assert_eq!(
+            argv[argv.len() - 4..],
+            [
+                "--append-system-prompt-file",
+                "/state/briefs/setup.md",
+                "--",
+                "Find my projects and list them in volee.",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_rules_name_the_program_of_the_instructions_and_never_a_pattern() {
+        let mut wrapped = session();
+        wrapped.volee = "'/a b/volee-dev'".to_owned();
+        let rules = wrapped.allowed();
+        assert_eq!(rules[0], "Bash('/a b/volee-dev' setup --detect --json)");
+        assert_eq!(rules[1], "Bash('/a b/volee-dev' propose:*)");
+        for path in ["'/a*/volee'", "'/a (b)/volee'", "'/a:*/volee'"] {
+            wrapped.volee = path.to_owned();
+            assert!(wrapped.allowed().is_empty(), "{path}");
+        }
+    }
+
+    #[test]
+    fn only_the_marks_of_a_project_are_read_and_nothing_secret() {
+        let argv = session().argv();
+        for rule in [
+            "Read(~/**/CLAUDE.md)",
+            "Read(~/**/.git/HEAD)",
+            "Read(~/**/README*)",
+            "Bash(ls *)",
+            "Glob",
+        ] {
+            assert!(
+                argv.contains(&format!("--allowedTools={rule}")),
+                "{rule}: {argv:?}"
+            );
+        }
+        // No blanket read of the home, no search of contents.
+        assert!(
+            !argv
+                .iter()
+                .any(|a| a == "--allowedTools=Read(~/**)" || a.contains("Grep"))
+        );
+        for rule in [
+            "Read(~/.ssh/**)",
+            "Read(~/.aws/**)",
+            "Read(~/.gnupg/**)",
+            "Read(~/.config/**)",
+            "Read(~/.netrc)",
+            "Read(~/Library/**)",
+            "Read(~/.claude/**)",
+            "Read(**/.env*)",
+            "Read(~/**/.env*)",
+            "Read(~/**/*.pem)",
+            "Read(~/**/id_ed25519*)",
+        ] {
+            assert!(
+                argv.contains(&format!("--disallowedTools={rule}")),
+                "{rule}"
+            );
+        }
+        // No folder is added, no edit tool is allowed, and the mode stays manual.
+        assert!(!argv.iter().any(|word| word.starts_with("--add-dir")));
+        assert!(argv.contains(&"--disallowedTools=Edit,Write,NotebookEdit".to_owned()));
+        assert!(argv.contains(&"manual".to_owned()));
+    }
+
+    #[test]
+    fn the_instructions_follow_the_model_of_a_migration_prompt() {
+        let text = session().instructions();
+        for line in [
+            "- worker: one Claude session, one task, one repository, on its own branch.",
+            "- coordinator: the Claude session that runs a mission",
+            "- lead: a Claude session the person talks to",
+            "## What volee already found\n\n- Claude Code 2.1.347",
+            "## Read these, and nothing else without saying why first",
+            "never the whole disk, never `node_modules`",
+            "## Write here",
+            "hand over the WHOLE list in one command, once",
+            "`volee setup --detect --json`",
+            "`volee propose --project <absolute path> --because",
+            "--ignore <absolute path> --because <why>`",
+            "the person unticks, ignores and validates there with one Enter",
+            "Never propose `config init`, `doctor`, `theme` or `repos rm`.",
+            "## Check your work",
+            "## Report",
+        ] {
+            assert!(text.contains(line), "{line}\n{text}");
+        }
+        assert!(!text.contains("doctor --project"));
+    }
+}

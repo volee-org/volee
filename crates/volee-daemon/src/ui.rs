@@ -1,0 +1,700 @@
+//! The snapshot the terminal interface draws: the agents view joined to the
+//! held requests, to what hooks say of subagents, to the transcripts' model
+//! and context, and to the external agent registry for who works for whom.
+//!
+//! One task keeps the last snapshot and publishes a new one only when it
+//! differs, so that an interface has nothing to redraw while nothing changes.
+
+mod hooks;
+mod records;
+mod registry;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, SystemTime};
+
+use serde_json::Value;
+use tokio::sync::{mpsc, watch};
+use volee_core::state::AgentState;
+use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
+use volee_proto::records::{CloseMissionParams, CloseParams, LaunchRecord};
+use volee_proto::rpc::{Notification, RpcError, Version2};
+use volee_proto::ui::{
+    AgentPanes, Changes, DecisionCard, MissionCard, PaneInfo, PaneParams, Snapshot, UI_SNAPSHOT,
+    UiAgent, UiSubscribe,
+};
+use volee_store::{ClosedMission, HookFilter, Store};
+
+use crate::agents_view::Agents;
+use crate::decisions::Decisions;
+use crate::error::DaemonError;
+use crate::notify::{Notifier, Told};
+use crate::server::{Shared, response, send};
+use crate::transcript::{self, Meta};
+
+/// How long after a change the snapshot is built, so that a burst of hook
+/// events is told once.
+const SETTLE: Duration = Duration::from_millis(100);
+
+/// How many closed missions an interface is told of.
+const CLOSED: u32 = 50;
+/// The longest summary kept of a closed mission.
+const SUMMARY: usize = 200;
+/// What was last read of a session that was listed.
+#[derive(Default)]
+struct Seen {
+    repo: Option<String>,
+    branch: Option<String>,
+}
+
+/// A launched session that is not listed and said nothing for this long has
+/// ended: a new one is listed well before that.
+const SILENT_MS: i64 = 60_000;
+
+/// The files beside the daemon's own that the snapshot reads, both read only.
+#[derive(Clone, Debug, Default)]
+pub struct UiFiles {
+    /// Claude Code's `projects` directory, for the model and context of each
+    /// session.
+    pub projects: Option<PathBuf>,
+    /// The external agent registry, for the lead and mission links of what
+    /// volee did not launch. None unless the person names one.
+    pub external_registry: Option<PathBuf>,
+    /// The port the daemon receives hooks on; set by the daemon itself.
+    pub hook_port: Option<u16>,
+}
+
+/// What the connections read.
+pub(crate) struct Ui {
+    latest: watch::Receiver<Option<Arc<Snapshot>>>,
+    sources: Arc<Sources>,
+    /// Grows when a launch record changes.
+    launched: watch::Sender<u64>,
+}
+
+/// Where a snapshot comes from, besides the view and the held requests.
+struct Sources {
+    files: UiFiles,
+    store: Option<Mutex<Store>>,
+    /// Where each session's transcript is, and what it said when last read.
+    transcripts: Mutex<HashMap<String, CachedMeta>>,
+    /// The launched sessions this daemon saw listed: once one is not, it
+    /// ended, and keeps the repository and the branch it was last seen on.
+    listed: Mutex<HashMap<String, Seen>>,
+}
+
+#[derive(Clone)]
+struct CachedMeta {
+    path: PathBuf,
+    stamp: Option<(SystemTime, u64)>,
+    meta: Option<Meta>,
+}
+
+/// Starts the task that keeps the snapshot, when there is an agents view.
+pub(crate) fn start(
+    shared: &Arc<Shared>,
+    agents: Option<Arc<Agents>>,
+    decisions: Option<Arc<Decisions>>,
+    database: Option<&Path>,
+    files: UiFiles,
+    notifier: Option<Notifier>,
+    stop: &watch::Receiver<bool>,
+) -> Option<(Arc<Ui>, tokio::task::JoinHandle<()>)> {
+    let agents = agents?;
+    let store = database.and_then(|database| match Store::open(database) {
+        Ok(store) => Some(Mutex::new(store)),
+        Err(error) => {
+            tracing::warn!(%error, "the interface cannot read hook events");
+            None
+        }
+    });
+    let sources = Arc::new(Sources {
+        files,
+        store,
+        transcripts: Mutex::default(),
+        listed: Mutex::default(),
+    });
+    let (sender, latest) = watch::channel(None);
+    let (launched, seen_launches) = watch::channel(0);
+    let task = tokio::spawn(feed(
+        Arc::clone(shared),
+        agents,
+        decisions,
+        Arc::clone(&sources),
+        sender,
+        seen_launches,
+        notifier,
+        stop.clone(),
+    ));
+    Some((
+        Arc::new(Ui {
+            latest,
+            sources,
+            launched,
+        }),
+        task,
+    ))
+}
+
+/// Waits for the next tick of an optional counter.
+async fn changed(receiver: &mut Option<watch::Receiver<u64>>) {
+    match receiver {
+        Some(receiver) => {
+            if receiver.changed().await.is_err() {
+                std::future::pending::<()>().await;
+            }
+        }
+        None => std::future::pending().await,
+    }
+}
+
+// Each argument is one thing that wakes the loop or feeds the snapshot.
+/// The last reading of the agents. Before the first one is over, the listing
+/// is published before git is read, and that is worth showing.
+async fn current(agents: &Agents, readings: &mut Option<watch::Receiver<u64>>) -> AgentsView {
+    if let Some(view) = agents.peek() {
+        return view;
+    }
+    tokio::select! {
+        () = changed(readings) => match agents.peek() {
+            Some(view) => view,
+            None => agents.latest().await,
+        },
+        view = agents.latest() => view,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn feed(
+    shared: Arc<Shared>,
+    agents: Arc<Agents>,
+    decisions: Option<Arc<Decisions>>,
+    sources: Arc<Sources>,
+    sender: watch::Sender<Option<Arc<Snapshot>>>,
+    records: watch::Receiver<u64>,
+    notifier: Option<Notifier>,
+    mut stop: watch::Receiver<bool>,
+) {
+    let mut readings = Some(agents.subscribe());
+    let mut hooks = Some(agents.subscribe_hooks());
+    let mut held = decisions.as_ref().map(|decisions| decisions.subscribe());
+    let mut launched = Some(records);
+    let mut asked = Some(shared.questions.subscribe());
+    let mut revision = 0;
+    let mut published = Snapshot::default();
+    let mut told = Told::default();
+    loop {
+        // Seen now: what changes while building wakes the loop again.
+        for receiver in [
+            &mut readings,
+            &mut hooks,
+            &mut held,
+            &mut launched,
+            &mut asked,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            receiver.borrow_and_update();
+        }
+        let view = current(&agents, &mut readings).await;
+        let mut cards = decisions
+            .as_ref()
+            .map(|decisions| decisions.cards())
+            .unwrap_or_default();
+        cards.extend(shared.questions.cards());
+        let reader = Arc::clone(&sources);
+        let built = tokio::task::spawn_blocking(move || reader.snapshot(&view, cards)).await;
+        match built {
+            Ok(mut snapshot) => {
+                // The time of the reading moves at every poll and is not a
+                // change.
+                let same = |a: &Snapshot, b: &Snapshot| {
+                    a.agents == b.agents
+                        && a.decisions == b.decisions
+                        && a.error == b.error
+                        && a.missions == b.missions
+                };
+                if revision == 0 || !same(&snapshot, &published) {
+                    revision += 1;
+                    snapshot.revision = revision;
+                    published = snapshot.clone();
+                    sender.send_replace(Some(Arc::new(snapshot)));
+                    if let Some(notifier) = &notifier {
+                        // One receiver is the daemon's own; the others are
+                        // interfaces.
+                        told.tell(notifier, &published, sender.receiver_count() > 1);
+                    }
+                }
+            }
+            Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),
+        }
+        tokio::select! {
+            () = changed(&mut readings) => {}
+            () = changed(&mut hooks) => {}
+            () = changed(&mut held) => {}
+            () = changed(&mut launched) => {}
+            () = changed(&mut asked) => {}
+            _ = stop.changed() => return,
+        }
+        tokio::time::sleep(SETTLE).await;
+    }
+}
+
+/// `ui.subscribe`: the current snapshot, then each new one.
+pub(crate) async fn subscribe(
+    ui: Option<Arc<Ui>>,
+    request: volee_proto::rpc::Request,
+    outgoing: mpsc::UnboundedSender<String>,
+) {
+    let answer = |snapshot: &Snapshot| {
+        serde_json::to_value(snapshot)
+            .map_err(|error| RpcError::new(volee_proto::rpc::INTERNAL_ERROR, error.to_string()))
+    };
+    let Some(ui) = ui else {
+        let none = Snapshot {
+            error: Some(format!(
+                "this daemon found no Claude Code to list, see `{} daemon status`",
+                volee_proto::command_name()
+            )),
+            ..Snapshot::default()
+        };
+        tracing::debug!(method = UiSubscribe::NAME, "no agents view");
+        send(&outgoing, &response(request.id, answer(&none)));
+        return;
+    };
+    let mut latest = ui.latest.clone();
+    let Ok(first) = latest.wait_for(Option::is_some).await.map(|v| v.clone()) else {
+        return;
+    };
+    let Some(first) = first else {
+        return;
+    };
+    send(&outgoing, &response(request.id, answer(&first)));
+    while latest.changed().await.is_ok() {
+        let Some(snapshot) = latest.borrow_and_update().clone() else {
+            continue;
+        };
+        let notification = Notification {
+            jsonrpc: Version2,
+            method: UI_SNAPSHOT.to_owned(),
+            params: serde_json::to_value(&*snapshot).unwrap_or(Value::Null),
+        };
+        if !send(&outgoing, &notification) {
+            return;
+        }
+    }
+}
+
+/// `agents.panes`: where one agent's terminal is.
+pub(crate) async fn panes(
+    shared: &Arc<Shared>,
+    params: PaneParams,
+) -> Result<PaneInfo, DaemonError> {
+    let (Some(agents), Some(ui)) = (&shared.agents, shared.ui.get()) else {
+        return Err(DaemonError::Unavailable(format!(
+            "`{}` needs the agents view, and this daemon found no Claude Code to list",
+            AgentPanes::NAME
+        )));
+    };
+    let view = agents.latest().await;
+    let agent = view
+        .agents
+        .iter()
+        .find(|agent| agent.session_id == params.session_id)
+        .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))?;
+    let (pid, cwd, background) = (agent.pid, agent.cwd.clone(), agent.background);
+    let sources = Arc::clone(&ui.sources);
+    let mut env = tokio::task::spawn_blocking(move || sources.pane_variables(&params.session_id))
+        .await
+        .unwrap_or_default();
+    let parent_pid = env.remove("PPID").and_then(|pid| pid.parse().ok());
+    Ok(PaneInfo {
+        pid,
+        parent_pid,
+        cwd,
+        env,
+        background,
+    })
+}
+
+/// `records.put`: remembers a launch and tells the interfaces.
+pub(crate) async fn put_record(
+    shared: &Arc<Shared>,
+    record: LaunchRecord,
+) -> Result<Empty, DaemonError> {
+    let body = serde_json::to_string(&record)
+        .map_err(|error| DaemonError::Unavailable(error.to_string()))?;
+    write_records(shared, move |store, now| {
+        store.put_launch(&record.id, &body, now)
+    })
+    .await
+}
+
+/// `records.close`: the session of that launch is on its own again.
+pub(crate) async fn close_record(
+    shared: &Arc<Shared>,
+    params: CloseParams,
+) -> Result<Empty, DaemonError> {
+    write_records(shared, move |store, now| {
+        store.close_launch(&params.id, now).map(|_| ())
+    })
+    .await
+}
+
+/// `records.close_mission`: the person says a mission is over. Its launches
+/// are taken back; no session, branch or worktree is touched.
+pub(crate) async fn close_mission(
+    shared: &Arc<Shared>,
+    params: CloseMissionParams,
+) -> Result<Empty, DaemonError> {
+    let unknown = format!("no open mission is called {}", params.name);
+    let found = Arc::new(Mutex::new(false));
+    let seen = Arc::clone(&found);
+    write_records(shared, move |store, now| {
+        let launches: Vec<LaunchRecord> = store
+            .open_launches()?
+            .iter()
+            .filter_map(|body| serde_json::from_str(body).ok())
+            .collect();
+        let launches: Vec<&LaunchRecord> = launches
+            .iter()
+            .filter(|record| record.mission.as_deref() == Some(&params.name))
+            .collect();
+        if launches.is_empty() {
+            return Ok(());
+        }
+        *seen.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        let objective = launches.iter().rev().find_map(|r| r.objective.clone());
+        let mission = ClosedMission {
+            summary: summary(&params.summary, objective.as_deref()),
+            name: params.name,
+            objective,
+            closed_at: now,
+            closed_on: String::new(),
+        };
+        let ids: Vec<String> = launches.iter().map(|r| r.id.clone()).collect();
+        store.close_mission(&mission, &ids)
+    })
+    .await?;
+    if *found.lock().unwrap_or_else(PoisonError::into_inner) {
+        Ok(Empty {})
+    } else {
+        Err(DaemonError::NotFound(unknown))
+    }
+}
+
+/// One line: what was written, else the first line of the objective.
+fn summary(written: &str, objective: Option<&str>) -> String {
+    let line = |text: &str| -> String {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        words.join(" ").chars().take(SUMMARY).collect()
+    };
+    let written = line(written);
+    if !written.is_empty() {
+        return written;
+    }
+    objective
+        .and_then(|o| o.lines().map(line).find(|l| !l.is_empty()))
+        .unwrap_or_else(|| "closed".to_owned())
+}
+
+async fn write_records(
+    shared: &Arc<Shared>,
+    write: impl FnOnce(&Store, i64) -> Result<(), volee_store::StoreError> + Send + 'static,
+) -> Result<Empty, DaemonError> {
+    let unavailable =
+        || DaemonError::Unavailable("this daemon keeps no record of launches".to_owned());
+    let ui = shared.ui.get().ok_or_else(unavailable)?;
+    let sources = Arc::clone(&ui.sources);
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    tokio::task::spawn_blocking(move || {
+        let store = sources.store().ok_or_else(unavailable)?;
+        write(&store, now).map_err(|error| DaemonError::Unavailable(error.to_string()))
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))??;
+    ui.launched.send_modify(|count| *count += 1);
+    Ok(Empty {})
+}
+
+impl Sources {
+    fn store(&self) -> Option<std::sync::MutexGuard<'_, Store>> {
+        self.store
+            .as_ref()
+            .map(|store| store.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// The pane variables of the session's last start.
+    fn pane_variables(&self, session: &str) -> std::collections::BTreeMap<String, String> {
+        let Some(store) = self.store() else {
+            return std::collections::BTreeMap::new();
+        };
+        hooks::pane_variables(&store, session)
+    }
+
+    fn snapshot(&self, view: &AgentsView, decisions: Vec<DecisionCard>) -> Snapshot {
+        let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
+        if let Some(registry) = self.files.external_registry.as_deref()
+            && let Ok(text) = std::fs::read_to_string(registry)
+            && let Ok(value) = serde_json::from_str::<Value>(&text)
+        {
+            registry::link(&value, &mut agents, &|session| {
+                self.pane_variables(session).remove("REX_BLOCK")
+            });
+        }
+        let launches: Vec<LaunchRecord> = self
+            .store()
+            .and_then(|store| store.open_launches().ok())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|body| serde_json::from_str(body).ok())
+            .collect();
+        let ended = self.ended(&launches, &agents);
+        agents.extend(ended);
+        records::link(&launches, &mut agents);
+        records::keep(&launches, &mut agents);
+        let mut missions = records::open_missions(&launches);
+        missions.extend(self.closed_missions());
+        // A held request says since when better than the last hook does.
+        for agent in &mut agents {
+            if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {
+                agent.since = Some(held.created_at);
+            }
+        }
+        Snapshot {
+            revision: 0,
+            updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
+            error: view.error.clone(),
+            agents,
+            decisions,
+            missions,
+        }
+    }
+
+    fn closed_missions(&self) -> Vec<MissionCard> {
+        let Some(store) = self.store() else {
+            return Vec::new();
+        };
+        store
+            .closed_missions(CLOSED)
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "cannot read the closed missions");
+                Vec::new()
+            })
+            .into_iter()
+            .map(|mission| MissionCard {
+                name: mission.name,
+                objective: mission.objective,
+                closed_on: Some(mission.closed_on),
+                summary: Some(mission.summary),
+            })
+            .collect()
+    }
+
+    /// The agents of an open mission whose session Claude Code no longer
+    /// lists, as volee knows them.
+    fn ended(&self, launches: &[LaunchRecord], agents: &[UiAgent]) -> Vec<UiAgent> {
+        let is_listed = |id: &str| agents.iter().any(|a| a.session_id == id);
+        let mut listed = self.listed.lock().unwrap_or_else(PoisonError::into_inner);
+        for id in launches.iter().filter_map(|r| r.session_id.as_deref()) {
+            if let Some(agent) = agents.iter().find(|a| a.session_id == id) {
+                let seen = listed.entry(id.to_owned()).or_default();
+                // A read without git facts does not forget the ones known.
+                if agent.repo.is_some() {
+                    seen.repo.clone_from(&agent.repo);
+                    seen.branch.clone_from(&agent.branch);
+                }
+            }
+        }
+        let now = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+        let mut ended: Vec<UiAgent> = Vec::new();
+        for record in records::lasting(launches) {
+            let Some(session) = record.session_id.as_deref() else {
+                continue;
+            };
+            if is_listed(session) || ended.iter().any(|a| a.session_id == session) {
+                continue;
+            }
+            let last = self
+                .store()
+                .and_then(|store| {
+                    store
+                        .hook_events(&HookFilter {
+                            session_id: Some(session.to_owned()),
+                            limit: Some(1),
+                        })
+                        .ok()
+                })
+                .and_then(|mut events| events.pop());
+            let known = listed.get(session);
+            let over = known.is_some()
+                || last.as_ref().is_some_and(|event| {
+                    event.event == "SessionEnd" || now - event.received_at > SILENT_MS
+                });
+            if !over {
+                continue;
+            }
+            let cwd = last
+                .as_ref()
+                .and_then(|event| event.cwd.as_ref())
+                .map_or_else(|| record.cwd.clone(), PathBuf::from);
+            let seen = self
+                .store()
+                .map(|store| hooks::read(&store, session))
+                .unwrap_or_default();
+            let meta = self.meta(session, &cwd);
+            let at = last.as_ref().map(|event| event.received_at);
+            let mut subagents = seen.subagents;
+            for subagent in &mut subagents {
+                subagent.ended_at.get_or_insert(subagent.started_at);
+            }
+            ended.push(UiAgent {
+                session_id: session.to_owned(),
+                name: Some(record.name.clone()),
+                state: Some(AgentState::Stopped),
+                since: at,
+                repo: known.and_then(|seen| seen.repo.clone()).or_else(|| {
+                    record
+                        .cwd
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                }),
+                branch: known.and_then(|seen| seen.branch.clone()),
+                cwd,
+                model: meta.as_ref().map(|m| m.model.clone()),
+                context_percent: meta.map(|m| m.context_percent),
+                subagents,
+                ..UiAgent::default()
+            });
+        }
+        ended
+    }
+
+    fn agent(&self, card: &AgentCard) -> UiAgent {
+        let seen = self
+            .store()
+            .map(|store| hooks::read(&store, &card.session_id))
+            .unwrap_or_default();
+        let meta = self.meta(&card.session_id, &card.cwd);
+        let since = match &card.state {
+            AgentState::NeedsInput { .. } => card.hooks.last_event_at,
+            AgentState::Working | AgentState::Launching => seen.prompted_at,
+            _ => card.hooks.activity.last_stop_at,
+        };
+        let busy = matches!(
+            card.state,
+            AgentState::Working | AgentState::NeedsInput { .. }
+        );
+        let mut subagents = seen.subagents;
+        // A session that ended took its subagents with it.
+        if !card.alive {
+            for subagent in &mut subagents {
+                subagent.ended_at.get_or_insert(subagent.started_at);
+            }
+        }
+        // Claude Code lists a session whose turn failed as idle: only the hook
+        // says it stopped on an error.
+        let failed = seen
+            .failed
+            .filter(|_| card.alive && matches!(card.state, AgentState::Idle | AgentState::Done));
+        let (state, waiting_for, since) = match failed {
+            Some(failed) => (
+                AgentState::Failed,
+                failed.kind.map(|kind| format!("error: {kind}")),
+                Some(failed.at),
+            ),
+            None => (card.state.clone(), card.waiting_for.clone(), since),
+        };
+        let repo = card.repo.as_ref();
+        // A session that waits and has sent no hook: say why when the
+        // settings of its project explain it.
+        let hooks_lead = (card.alive
+            && matches!(card.state, AgentState::NeedsInput { .. })
+            && card.hooks.events == 0)
+            .then(|| {
+                let root = repo.map(|repo| repo.root.as_path());
+                let tree = repo.and_then(|repo| repo.worktree.as_deref());
+                let places: Vec<&Path> = [Some(card.cwd.as_path()), tree, root]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                let account = crate::reach::account_settings();
+                crate::reach::lead(&places, self.files.hook_port, account.as_deref())
+            });
+        UiAgent {
+            session_id: card.session_id.clone(),
+            name: card.name.clone(),
+            state: Some(state),
+            waiting_for,
+            // Without a hook that says since when, no age is shown: how old
+            // the session is would read as how long it has been idle.
+            since,
+            background: card.background,
+            alive: card.alive,
+            pid: card.pid,
+            cwd: card.cwd.clone(),
+            repo: repo.map(|repo| repo.name.clone()),
+            branch: repo.and_then(|repo| repo.branch.clone()),
+            base: repo.and_then(|repo| repo.base.clone()),
+            base_source: repo.and_then(|repo| repo.base_source.clone()),
+            changes: card.git.as_ref().map(|git| Changes {
+                ahead: git.ahead,
+                files: git.diff.files,
+                insertions: git.diff.insertions,
+                deletions: git.diff.deletions,
+                dirty: git.dirty,
+                merged: git.merged,
+                pull_request: git.pull_request.as_ref().map(|pr| pr.number),
+            }),
+            merged_commit: card.git.as_ref().and_then(|git| git.merged_commit.clone()),
+            finished: card.finished_work,
+            model: meta
+                .as_ref()
+                .map(|meta| meta.model.clone())
+                .or_else(|| seen.model.as_deref().map(transcript::model_label)),
+            context_percent: meta.map(|meta| meta.context_percent),
+            subagents,
+            doing: seen.doing.filter(|_| busy),
+            sent: seen.sent,
+            hooks_lead,
+            ..UiAgent::default()
+        }
+    }
+
+    /// The model and context of `session`, read again only when its
+    /// transcript changed.
+    fn meta(&self, session: &str, cwd: &Path) -> Option<Meta> {
+        let projects = self.files.projects.as_deref()?;
+        let mut cache = self
+            .transcripts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let cached = cache.get(session).filter(|c| c.path.is_file()).cloned();
+        let mut entry = match cached {
+            Some(entry) => entry,
+            None => CachedMeta {
+                path: transcript::locate(projects, cwd, session)?,
+                stamp: None,
+                meta: None,
+            },
+        };
+        let stamp = std::fs::metadata(&entry.path)
+            .ok()
+            .and_then(|m| Some((m.modified().ok()?, m.len())));
+        if stamp != entry.stamp {
+            entry.stamp = stamp;
+            // A reply that scrolled out of the tail does not erase what was
+            // known.
+            entry.meta = transcript::meta(&entry.path).or(entry.meta);
+        }
+        let meta = entry.meta.clone();
+        cache.insert(session.to_owned(), entry);
+        meta
+    }
+}

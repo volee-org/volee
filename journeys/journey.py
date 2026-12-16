@@ -1,299 +1,681 @@
-"""Shared pieces of the journeys: see README.md in this directory.
+"""The harness of the journeys: see README.md in this directory.
 
-A journey drives the real `volee` interface by keyboard, the way a person does, with a
-real harness behind it, and checks what shows on the screen. The interface runs in a
-window of a headless tuios session: keys go in through `tuios send-keys`, the screen is
-read with `tuios capture-pane`.
+A journey drives the real `volee` terminal interface by keyboard, the way a person
+does, with real Claude Code sessions behind it, and checks what shows on the screen and
+what reached the agents. The interface runs in a private tmux server (or a Rex session),
+with a home, a configuration, a database, a socket and a hook port of its own.
 
-Nothing here is imported by volee, and nothing here runs in CI.
+Nothing here is imported by volee, and nothing here runs in CI. Python 3.9 and the
+standard library only.
 """
 import argparse
 import fcntl
+import glob
+import hashlib
 import json
 import os
-import pty
 import re
+import shlex
 import shutil
 import signal
 import socket
-import struct
 import subprocess
 import sys
 import tempfile
-import termios
 import threading
 import time
-import unicodedata
+import traceback
+import uuid
 
-# What a Claude Code session leaves in the environment of its children. A journey
-# started from inside one must not pass them on: a nested session would not save its
-# conversation.
-SESSION_VARIABLES = """CLAUDECODE CLAUDE_CODE_AGENT CLAUDE_CODE_BRIDGE_SESSION_ID
-CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_EXECPATH
-CLAUDE_CODE_HOST_SHORT_TEMP_DIRS CLAUDE_CODE_MESSAGING_SOCKET
-CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ATTENDED CLAUDE_CODE_SESSION_ID
-CLAUDE_EFFORT CLAUDE_JOB_DIR CLAUDE_PID CLAUDE_ENV_FILE""".split()
+REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REAL_HOME = os.path.expanduser("~")
+CLAUDE_DIR = os.path.join(REAL_HOME, ".claude")
+SANDBOXES = os.environ.get("VOLEE_JOURNEY_SANDBOXES",
+                           os.path.join(REAL_HOME, "volee-sandboxes"))
 
+# The volee the person has installed, and where it keeps its files. A journey must
+# neither run it nor change them: `Guard` checks both.
+INSTALLED_BIN = os.path.join(REAL_HOME, ".local", "volee-v2", "bin")
+# The person's own Claude Code settings: volee writes hooks into the account's file only
+# when asked to (`volee agents setup`), never in a journey. `Guard` checks its digest.
+ACCOUNT_SETTINGS = os.path.join(REAL_HOME, ".claude", "settings.json")
+INSTALLED_FILES = [os.path.join(REAL_HOME, ".local", "volee-v2"),
+                   os.path.join(REAL_HOME, ".config", "volee"),
+                   # Where this volee keeps its state with no variable to say otherwise.
+                   os.path.join(REAL_HOME, ".local", "state", "volee", "daemon"),
+                   # The state and the binary of the volee 0.18 that may be installed.
+                   os.path.join(REAL_HOME, ".local", "state", "volee"),
+                   os.path.join(REAL_HOME, ".local", "bin", "volee")]
+# What a daemon the person left running writes all the time.
+DAEMON_WRITES = ("volee.db", "volee.db-wal", "volee.db-shm", "volee.db-journal", "logs",
+                 "daemon.lock", "volee.sock", "bin")
 
-def arguments(description, more=None):
-    """The command line every journey shares."""
-    parser = argparse.ArgumentParser(description=description,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--volee", default="volee",
-                        help="the volee binary under test (default: the one on PATH)")
-    parser.add_argument("--sandbox", required=True,
-                        help="a git repository Claude Code already trusts; the journey makes "
-                             "throwaway branches and worktrees in it and removes them")
-    parser.add_argument("--model", default="haiku", help="the model of the throwaway agents")
-    parser.add_argument("--workdir",
-                        help="where the journey keeps its state (default: a new directory "
-                             "under /tmp; keep it short, Unix socket paths are limited)")
-    parser.add_argument("--keep", action="store_true",
-                        help="leave everything running at the end, to look at it")
-    if more:
-        more(parser)
-    return parser.parse_args()
+# The hook port volee uses unless told otherwise: a journey never listens there, since
+# the person's own daemon may.
+DEFAULT_HOOK_PORT = 47835
 
+# Variables that say which session, pane or terminal a process belongs to, or where
+# volee keeps its files. A journey started from inside an agent or a multiplexer must
+# pass none of them on.
+DROPPED = ("CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_JOB_DIR", "CLAUDE_ENV_FILE",
+           "CLAUDE_PROJECT_DIR", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_AGENT",
+           "CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION",
+           "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_EXECPATH",
+           "CLAUDE_CODE_HOST_SHORT_TEMP_DIRS", "CLAUDE_CODE_MESSAGING_SOCKET",
+           "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ATTENDED",
+           "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_SSE_PORT", "TMUX", "TMUX_PANE",
+           "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "GHOSTTY_SURFACE_ID",
+           "ITERM_SESSION_ID", "KITTY_WINDOW_ID", "WEZTERM_PANE", "NO_COLOR")
+DROPPED_PREFIXES = ("REX_", "HERDR_", "TUIOS_", "ZELLIJ", "VOLEE_", "XDG_")
 
-def cells(line):
-    """A line of a screen as display cells: a wide character takes two of them, and
-    the second one is None. What takes no cell (a combining mark, a variation
-    selector) goes with the character before it."""
-    out = []
-    for character in line:
-        if unicodedata.combining(character) or character in "\ufe0f\u200d":
-            last = next((i for i in range(len(out) - 1, -1, -1) if out[i] is not None), None)
-            if last is not None:
-                out[last] += character
-            continue
-        out.append(character)
-        if unicodedata.east_asian_width(character) in ("W", "F"):
-            out.append(None)
-    return out
+# Key names a journey uses, and what tmux and Rex call them. Any other name, such as a
+# letter, is passed as it is.
+TMUX_KEYS = {"Backspace": "BSpace", "ctrl+c": "C-c", "ctrl+d": "C-d", "ctrl+q": "C-q",
+             "ctrl+u": "C-u", "ctrl+Space": "C-Space"}
+REX_KEYS = {"Enter": "enter", "Escape": "escape", "Space": "space", "Tab": "tab",
+            "Backspace": "backspace", "Up": "up", "Down": "down", "Left": "left",
+            "Right": "right", "ctrl+Space": "ctrl+space"}
 
-
-def cut(row, width):
-    """The first `width` cells of a row, as text without its trailing blanks. A wide
-    character the edge would cut in two is left out, as the interface leaves it out."""
-    row = list(row)
-    if len(row) > width and row[width] is None and width > 0:
-        row[width - 1] = " "
-    return "".join(cell for cell in row[:width] if cell is not None).rstrip()
-
-
-def folded(rows):
-    """A screen, given as rows of cells, as a view too short for it shows it: a run
-    of three blank rows or more is one row, volee's own, which says how many rows it
-    stands for."""
-    out, run = [], 0
-    for row in list(rows) + [None]:
-        if row is not None and not cut(row, len(row)):
-            run += 1
-            continue
-        if run >= 3:
-            out.append(cells("\u22ef {} blank rows \u22ef".format(run)))
-        else:
-            out.extend([[] for _ in range(run)])
-        run = 0
-        if row is not None:
-            out.append(row)
-    return out
-
-
-def as_shown(rows, height):
-    """A screen, given as rows of cells, as a view of `height` rows shows it, down to
-    its last row that shows something (ADR 0028): as it is when that fits, and
-    otherwise `folded`, whatever the screen's source."""
-    rows = list(rows)
-    while rows and not cut(rows[-1], len(rows[-1])):
-        rows.pop()
-    return rows if len(rows) <= height else folded(rows)
+# Stands for `claude` on the PATH of everything volee runs. It gives Claude Code back
+# the person's home, where its sign-in is, and shows volee only the sessions of this
+# journey: `claude agents --json` would otherwise list every session of the machine.
+SHIM = r'''#!/usr/bin/env python3
+import json, os, subprocess, sys
+REAL, HOME, ALLOWED = {real!r}, {home!r}, {allowed!r}
+env = dict(os.environ, HOME=HOME)
+env.pop("CLAUDE_CONFIG_DIR", None)
+args = sys.argv[1:]
+for index, arg in enumerate(args):
+    value = arg.split("=", 1)[1] if arg.startswith("--setting-sources=") else (
+        args[index + 1] if arg == "--setting-sources" and index + 1 < len(args) else "")
+    if "user" in value.split(","):
+        sys.stderr.write("journeys shim: refused: the person's own settings are never read "
+                         "(--setting-sources " + value + ")\n")
+        sys.exit(97)
+if args[:1] != ["agents"] or "--json" not in args:
+    os.execve(REAL, [REAL] + args, env)
+done = subprocess.run([REAL] + args, env=env, stdout=subprocess.PIPE)
+if done.returncode != 0:
+    sys.exit(done.returncode)
+with open(ALLOWED, encoding="utf-8") as file:
+    allowed = json.load(file)
+def ours(session):
+    cwd = os.path.realpath(session.get("cwd") or "/")
+    inside = any(cwd == root or cwd.startswith(root + os.sep) for root in allowed["roots"])
+    named = str(session.get("name") or "").startswith(allowed["prefix"])
+    return inside and (named or session.get("sessionId") in allowed["ids"])
+print(json.dumps([session for session in json.loads(done.stdout or b"[]") if ours(session)]))
+'''
 
 
-def same_tail(view, reference, width):
-    """Whether a view that crops a screen shows its last rows, each cut at `width`:
-    cell for cell, as far as text tells, the screen folded as the view's height asks
-    (`as_shown`). `view` and `reference` are rows of cells. Returns whether it does,
-    how many cells were compared, and the first difference."""
-    height = len(view)
-    shown = [cut(row, width) for row in view]
-    while shown and not shown[-1]:
-        shown.pop()
-    wanted = [cut(row, width) for row in as_shown(reference, height)]
-    while wanted and not wanted[-1]:
-        wanted.pop()
-    if not shown or len(shown) > len(wanted):
-        return False, 0, "the view shows {} rows, the screen holds {}".format(
-            len(shown), len(wanted))
-    wanted = wanted[-len(shown):]
-    for index, (seen, held) in enumerate(zip(shown, wanted)):
-        if seen != held:
-            return False, 0, "row {} of {}: the view shows {!r}, the screen holds {!r}".format(
-                index + 1, len(shown), seen[:70], held[:70])
-    return True, sum(len(row) for row in shown), ""
+def check_sources(sources):
+    """Refuses `user` among the setting sources of a throwaway session: it would read the
+    person's own `~/.claude/settings.json`, whatever the run's environment says."""
+    if "user" in [part.strip() for part in str(sources).split(",")]:
+        raise ValueError("the person's own settings are never read (sources " + repr(sources) + ")")
 
 
-def in_order(view, reference, width):
-    """Whether a view that wraps long rows shows, in order, every row of the screen
-    that fits in `width` cells. Returns the same three things as `same_tail`."""
-    shown = [cut(row, width) for row in view]
-    position, compared = 0, 0
-    for row in reference:
-        wanted = cut(row, len(row))
-        if not wanted or len(row) > width:
-            continue
+def clean_environment():
+    """The environment of a shell that belongs to no agent, pane or volee."""
+    env = {key: value for key, value in os.environ.items()
+           if key not in DROPPED and not key.startswith(DROPPED_PREFIXES)}
+    env["TERM"] = "xterm-256color"
+    env.setdefault("LANG", "en_US.UTF-8")
+    return env
+
+
+def cargo_path(env):
+    """`env` with the places a Rust toolchain may be added to its PATH."""
+    more = ["/opt/homebrew/opt/rustup/bin", os.path.join(REAL_HOME, ".cargo", "bin")]
+    return dict(env, PATH=os.pathsep.join(more + [env.get("PATH", "")]))
+
+
+def build():
+    """Builds volee from this checkout, in the release profile, and returns the binary."""
+    env = cargo_path(clean_environment())
+    done = subprocess.run(["cargo", "build", "--release", "--locked", "-p", "volee-cli"],
+                          cwd=REPOSITORY, env=env, check=False)
+    if done.returncode != 0:
+        raise SystemExit("cargo build failed")
+    target = os.environ.get("CARGO_TARGET_DIR") or os.path.join(REPOSITORY, "target")
+    return os.path.join(os.path.abspath(target), "release", "volee")
+
+
+def free_port():
+    while True:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        if port != DEFAULT_HOOK_PORT:
+            return port
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def read_text(path):
+    """The text of a file, or None when there is none."""
+    try:
+        with open(path, encoding="utf-8") as file:
+            return file.read()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+
+
+def write_text(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as file:
+        file.write(text)
+
+
+class Guard:
+    """Watches, for as long as a journey runs, that the installed volee is not started
+    and that the person's volee files do not change."""
+
+    def __init__(self):
+        self.files = self.read_files()
+        self.settings_digest = self.digest_settings()
+        self.tripped = False
+        self.before = set(self.processes())
+        self.started = {}
+        self.done = threading.Event()
+        self.thread = threading.Thread(target=self._watch, daemon=True)
+        self.thread.start()
+
+    @staticmethod
+    def processes():
+        """The processes whose command names the installed volee's directory."""
+        listed = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True,
+                                check=False).stdout
+        found = {}
+        for line in listed.splitlines():
+            pid, _, command = line.strip().partition(" ")
+            program = command.split(" -- ")[0].split()[:2]
+            if any(word.startswith(INSTALLED_BIN + os.sep) for word in program):
+                found[int(pid)] = command[:200]
+        return found
+
+    @staticmethod
+    def digest_settings():
+        """The sha256 of the person's ~/.claude/settings.json, or None when it is not
+        there. The file is only read, to be summed."""
         try:
-            position = shown.index(wanted, position) + 1
-        except ValueError:
-            return False, compared, "the view lacks the row {!r}".format(wanted[:70])
-        compared += len(wanted)
-    return compared > 0, compared, "" if compared else "no row to compare"
+            with open(ACCOUNT_SETTINGS, "rb") as file:
+                return hashlib.sha256(file.read()).hexdigest()
+        except OSError:
+            return None
 
+    @staticmethod
+    def read_files():
+        """Every watched file, with when it was last written and its size. Nothing is
+        opened."""
+        found = {}
+        for root in INSTALLED_FILES:
+            if os.path.isfile(root) or os.path.islink(root):
+                status = os.lstat(root)
+                found[root] = (status.st_mtime_ns, status.st_size)
+                continue
+            for directory, folders, files in os.walk(root):
+                folders[:] = [name for name in folders if name not in DAEMON_WRITES]
+                for name in files:
+                    if name in DAEMON_WRITES:
+                        continue
+                    path = os.path.join(directory, name)
+                    try:
+                        status = os.lstat(path)
+                    except FileNotFoundError:
+                        continue
+                    found[path] = (status.st_mtime_ns, status.st_size)
+        return found
 
-def answered_with(text, word):
-    """Whether, on a screen given as text, the agent wrote `word` in a line of its
-    own, which it marks with ⏺: an answer, not the prompt that asked for it. Whatever
-    the case: asked for a word in uppercase, a small model now and then writes it in
-    lowercase, which is the model's business and not volee's."""
-    wanted = re.compile(r"(?<![0-9A-Za-z])" + re.escape(word) + r"(?![0-9A-Za-z])",
-                        re.IGNORECASE)
-    return any("⏺" in line and wanted.search(line) for line in text.splitlines())
+    def _watch(self):
+        while not self.done.wait(0.25):
+            # The person's settings.json is never written by a run: the moment its digest
+            # changes the run is stopped, not judged at its end.
+            if not self.tripped and self.digest_settings() != self.settings_digest:
+                self.tripped = True
+                print("STOP: the person's ~/.claude/settings.json changed during the run; "
+                      "stopping it now", flush=True)
+                os.kill(os.getpid(), signal.SIGTERM)
+            for pid, command in self.processes().items():
+                if pid not in self.before:
+                    self.started[pid] = command
 
-
-def resolve(program):
-    """The absolute path of a program given as a path or as a name on PATH."""
-    if os.sep in program:
-        return os.path.abspath(os.path.expanduser(program))
-    return shutil.which(program) or program
+    def check(self, journey):
+        self.done.set()
+        self.thread.join()
+        journey.check("the installed volee was never started", not self.started,
+                      list(self.started.values()) or "")
+        now = self.read_files()
+        changed = sorted(path for path in set(self.files) | set(now)
+                         if self.files.get(path) != now.get(path))
+        journey.check("the person's volee files did not change", not changed, changed or "")
+        journey.check("the person's ~/.claude/settings.json did not change",
+                      self.digest_settings() == self.settings_digest)
 
 
 class Terminal:
-    """A terminal the journey holds itself: a pseudo-terminal with one program in it,
-    and neither a multiplexer nor a volee host around it. It is what a tab of a
-    terminal application is to the program typed in it: only its holder shows the
-    program and presses keys in it. A thread reads what the program writes, as a
-    terminal does, and answers what a terminal is asked when a program starts."""
+    """What the interface or an agent runs in. `screen()` and `keys()` are what a
+    journey uses; the two multiplexers differ only in how they give them."""
 
-    # The bytes a terminal sends for the left arrow.
-    LEFT = b"\x1b[D"
+    journey = None
 
-    def __init__(self, command, cwd, env, cols=120, rows=40):
-        self.pid, self.fd = pty.fork()
-        if self.pid == 0:
-            os.chdir(cwd)
-            os.execvpe(command[0], command, env)
-        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-        self.written = bytearray()
-        threading.Thread(target=self._read, daemon=True).start()
-
-    def _read(self):
-        while True:
-            try:
-                data = os.read(self.fd, 65536)
-            except OSError:
-                return
-            if not data:
-                return
-            self.written.extend(data)
-            # Where the cursor is and what the terminal is: a program that asks
-            # waits for the answers.
-            if b"\x1b[6n" in data:
-                self.press(b"\x1b[1;1R")
-            if b"\x1b[c" in data:
-                self.press(b"\x1b[?62;c")
-
-    def press(self, keys):
-        """Presses keys, given as the bytes a terminal sends for them."""
-        try:
-            os.write(self.fd, keys)
-        except OSError:
-            pass
-
-    def type(self, text, pause=1.0):
-        """Types a line, then presses Enter."""
-        self.press(text.encode())
+    def keys(self, *names, pause=0.4):
+        """Presses keys one after the other: `"y"`, `"Enter"`, `"Escape"`, `"ctrl+q"`."""
+        for name in names:
+            self._key(name)
+            time.sleep(0.15)
         time.sleep(pause)
-        self.press(b"\r")
 
-    def wrote(self, since=0, count=400):
-        """The end of what the program wrote from the byte `since` on, without its
-        escape sequences."""
-        raw = bytes(self.written[since:])[-20000:]
-        text = re.sub(rb"\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)"
-                      rb"|\x1b[()][0-9A-B]|\x1b[=>78]", b" ", raw).decode("utf-8", "replace")
-        return " ".join(text.split())[-count:]
+    def type(self, text, pause=0.4):
+        """Types text as it is, in one burst."""
+        self._text(text)
+        time.sleep(pause)
+
+    def card(self, *needles, timeout=90):
+        """Whether a card showing every needle comes up, then waits as a person would:
+        volee ignores a decision key for half a second after a card appears."""
+        if not self.sees(*needles, timeout=timeout):
+            return False
+        time.sleep(1.0)
+        return True
+
+    def sees(self, *needles, timeout=15, every=0.3):
+        """Whether every needle shows on the screen within `timeout` seconds."""
+        def there():
+            screen = self.screen()
+            return all(needle in screen for needle in needles)
+        return bool(self.journey.wait(there, timeout, every))
+
+    def lacks(self, needle, timeout=15, every=0.3):
+        """Whether the needle leaves the screen, or is not there, within `timeout`."""
+        return bool(self.journey.wait(lambda: needle not in self.screen(), timeout, every))
+
+    def still(self, quiet=2, timeout=30):
+        """The screen once it has not moved for `quiet` seconds. An agent at work
+        animates the interface, so ask only for a screen that comes to rest."""
+        return self.journey.still(self.screen, quiet, timeout)
+
+    def show(self, title):
+        """Prints the screen, for the record of a run."""
+        self.journey.say("----- " + title)
+        self.journey.say("\n".join(line.rstrip() for line in self.screen().splitlines()))
+        self.journey.say("-----")
+
+
+class TmuxPane(Terminal):
+    """A window of the journey's private tmux server."""
+
+    def __init__(self, journey, window):
+        self.journey = journey
+        self.window = window
+
+    def screen(self):
+        """The screen as text."""
+        return self.journey.tmux("capture-pane", "-p", "-t", self.window).stdout
+
+    def ansi(self):
+        """The screen with its colour codes."""
+        return self.journey.tmux("capture-pane", "-p", "-e", "-t", self.window).stdout
+
+    def _key(self, name):
+        self.journey.tmux("send-keys", "-t", self.window, TMUX_KEYS.get(name, name))
+
+    def _text(self, text):
+        self.journey.tmux("send-keys", "-t", self.window, "-l", "--", text)
 
     def runs(self):
-        """Whether the program still runs."""
-        try:
-            return os.waitpid(self.pid, os.WNOHANG) == (0, 0)
-        except OSError:
-            return False
+        """Whether the window's program still runs."""
+        listed = self.journey.tmux("list-windows", "-F", "#{window_id}").stdout.split()
+        return self.window in listed
 
-    def close(self):
-        """Ends the program, as closing its terminal does."""
-        for sign in (signal.SIGHUP, signal.SIGKILL):
-            try:
-                os.kill(self.pid, sign)
-            except OSError:
-                break
-            end = time.time() + 5
-            while time.time() < end and self.runs():
-                time.sleep(0.2)
-            if not self.runs():
-                break
+
+class RexPane(Terminal):
+    """The one pane of a Rex session of the journey, `rc-test-journey-<id>`. Without a
+    client attached it has 80 columns and 24 rows. Every command names the session
+    and the pane, so that none can reach a pane the journey did not open."""
+
+    def __init__(self, journey, session, block):
+        self.journey = journey
+        self.session = session
+        self.block = block
+
+    def _rex(self, *args):
+        return self.journey.run(["rex", *args, "-s", self.session, "-b", self.block],
+                                env=self.journey.person)
+
+    def screen(self):
+        return self._rex("capture").stdout
+
+    def ansi(self):
+        return self._rex("capture", "--format", "vt").stdout
+
+    def _key(self, name):
+        if len(name) == 1:
+            self._rex("send", name)
+        else:
+            self.journey.run(["rex", "send-key", REX_KEYS.get(name, name), "-s", self.session,
+                              "-b", self.block], env=self.journey.person)
+
+    def _text(self, text):
+        self._rex("send", text)
+
+    def runs(self):
+        return self._rex("capture").returncode == 0
+
+
+class Agent:
+    """A real Claude Code session the journey started by hand, in a window of its own."""
+
+    def __init__(self, journey, name, session_id, pane):
+        self.journey = journey
+        self.name = name
+        self.session_id = session_id
+        self.pane = pane
+
+    def listed(self):
+        """What `claude agents --json` says of it, or None."""
+        return next((session for session in self.journey.claude_sessions()
+                     if session.get("sessionId") == self.session_id), None)
+
+    def transcript(self):
+        """The entries of its transcript, oldest first: what reached the agent and
+        what it did, whatever it says about it."""
+        found = glob.glob(os.path.join(CLAUDE_DIR, "projects", "*", self.session_id + ".jsonl"))
+        entries = []
+        for path in found[:1]:
+            with open(path, encoding="utf-8", errors="replace") as file:
+                for line in file:
+                    try:
+                        entries.append(json.loads(line))
+                    except json.JSONDecodeError:
+                        pass  # The line being written.
+        return entries
+
+    def tool_calls(self, name=None):
+        """Every tool the agent called, with what came back: dictionaries with `name`,
+        `input`, `result` (text, None while it waits) and `error`."""
+        calls, by_id = [], {}
+        for entry in self.transcript():
+            content = (entry.get("message") or {}).get("content")
+            for block in content if isinstance(content, list) else []:
+                if block.get("type") == "tool_use":
+                    call = {"name": block.get("name"), "input": block.get("input") or {},
+                            "result": None, "error": False}
+                    by_id[block.get("id")] = call
+                    calls.append(call)
+                elif block.get("type") == "tool_result" and block.get("tool_use_id") in by_id:
+                    call = by_id[block["tool_use_id"]]
+                    result = block.get("content")
+                    if isinstance(result, list):
+                        result = "\n".join(part.get("text", "") for part in result)
+                    call["result"] = result or ""
+                    call["error"] = bool(block.get("is_error"))
+        return [call for call in calls if name is None or call["name"] == name]
+
+    def prompts(self):
+        """The texts that reached the agent as the person's turns."""
+        texts = []
+        for entry in self.transcript():
+            content = (entry.get("message") or {}).get("content")
+            if entry.get("type") != "user":
+                continue
+            if isinstance(content, str):
+                texts.append(content)
+                continue
+            for block in content if isinstance(content, list) else []:
+                if block.get("type") == "text":
+                    texts.append(block.get("text", ""))
+        return texts
+
+    def resting(self):
+        """Whether it has finished its turn and waits at its prompt."""
+        session = self.listed()
+        return bool(session) and session.get("status") == "idle"
+
+
+class Sandbox:
+    """A repository Claude Code already trusts, in which journeys work. It remembers
+    what was there, and gives it back: only what the journey made is removed."""
+
+    def __init__(self, journey, name):
+        self.journey = journey
+        self.name = name
+        self.path = os.path.realpath(os.path.join(SANDBOXES, name))
+        if not os.path.isdir(os.path.join(self.path, ".git")):
+            raise SystemExit("no sandbox repository at " + self.path)
+        # Two journeys never work in the same repository at once.
+        self.lock = open("/tmp/volee-journey-" + name + ".lock", "w", encoding="utf-8")
         try:
-            os.close(self.fd)
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            pass
+            journey.say("waiting for another journey to leave " + name)
+            fcntl.flock(self.lock, fcntl.LOCK_EX)
+        self.branches = self.read_branches()
+        self.main = self.head()
+        self.hooks_file = os.path.join(self.path, ".claude", "settings.local.json")
+        self.hooks_before = read_text(self.hooks_file)
+        self.trials = os.path.join(self.path, "trials")
+        self.had_trials = os.path.isdir(self.trials)
+        self.trials_before = set(os.listdir(self.trials)) if self.had_trials else set()
+        self.status = self.read_status()
+
+    def git(self, *args):
+        return self.journey.run(["git", "-C", self.path, *args], env=self.journey.person)
+
+    def head(self):
+        return self.git("rev-parse", "main").stdout.strip()
+
+    def read_branches(self):
+        listing = self.git("for-each-ref", "--format=%(refname:short) %(objectname)",
+                           "refs/heads").stdout
+        return dict(line.split() for line in listing.splitlines())
+
+    def read_status(self):
+        return self.git("status", "--porcelain").stdout
+
+    def restore(self):
+        """Removes what the journey made: files under trials/, the hooks file as it
+        was, and the worktrees and branches named after the journey."""
+        if os.path.isdir(self.trials):
+            for name in set(os.listdir(self.trials)) - self.trials_before:
+                # A file a merge brought to main stays: it is committed.
+                tracked = self.git("ls-files", "--", "trials/" + name).stdout.strip()
+                if name.startswith(self.journey.prefix) and not tracked:
+                    os.remove(os.path.join(self.trials, name))
+            if not self.had_trials and not os.listdir(self.trials):
+                os.rmdir(self.trials)
+        if read_text(self.hooks_file) != self.hooks_before:
+            if self.hooks_before is None:
+                os.remove(self.hooks_file)
+            else:
+                write_text(self.hooks_file, self.hooks_before)
+        made = [branch for branch in self.read_branches()
+                if branch not in self.branches and self.journey.prefix in branch]
+        path = None
+        for line in self.git("worktree", "list", "--porcelain").stdout.splitlines():
+            if line.startswith("worktree "):
+                path = line[len("worktree "):]
+            elif line.startswith("branch refs/heads/") and line[len("branch refs/heads/"):] in made:
+                self.git("worktree", "unlock", path)
+                self.git("worktree", "remove", "--force", path)
+        for branch in made:
+            # A branch whose work was never merged is dropped only while main has not
+            # moved, so that nothing that reached main can depend on it.
+            if self.git("branch", "-d", branch).returncode != 0 and self.head() == self.main:
+                self.git("branch", "-D", branch)
+
+    def check_restored(self):
+        now = self.read_branches()
+        lost = sorted(branch for branch in self.branches if branch not in now)
+        left = sorted(branch for branch in now
+                      if branch not in self.branches and self.journey.prefix in branch)
+        brought = self.git("diff", "--name-only", self.main, "main").stdout.splitlines()
+        outside = [path for path in brought if not path.startswith("trials/")]
+        self.journey.check("main of " + self.name + " got nothing outside trials/", not outside,
+                           outside or "")
+        self.journey.check("the sandbox " + self.name + " is as it was found",
+                           not lost and not left and read_text(self.hooks_file) == self.hooks_before
+                           and self.read_status() == self.status,
+                           "lost {} · left {} · status {!r}".format(lost, left, self.read_status()))
 
 
 class Journey:
-    """One run: its environment, its tuios window, its checks and its cleanup."""
+    """One run: its own volee, its terminals, its agents, its checks and its cleanup."""
 
-    def __init__(self, name, args, isolated=True):
+    def __init__(self, name, binary, model="haiku", keep=False):
         self.name = name
-        self.volee = resolve(args.volee)
-        self.sandbox = os.path.abspath(os.path.expanduser(args.sandbox))
-        self.model = args.model
-        self.keep = args.keep
-        self.stamp = str(int(time.time()))[-6:]
-        if args.workdir:
-            self.workdir = os.path.abspath(os.path.expanduser(args.workdir))
-            os.makedirs(self.workdir, exist_ok=True)
-        else:
-            self.workdir = tempfile.mkdtemp(prefix="vj-", dir="/tmp")
-        self.clean = {key: value for key, value in os.environ.items()
-                      if key not in SESSION_VARIABLES and not key.startswith("VOLEE_")}
-        self.clean["TERM"] = "xterm-256color"
-        # An isolated journey has its own daemon, registry and hosts; the others use
-        # the person's own volee.
-        self.isolated = isolated
-        self.vars = {}
-        if isolated:
-            self.vars = {
-                "VOLEE_STATE_DIR": os.path.join(self.workdir, "state"),
-                "VOLEE_CONFIG_DIR": os.path.join(self.workdir, "config"),
-                "VOLEE_DATA_DIR": os.path.join(self.workdir, "data"),
-                "VOLEE_SOCKET": os.path.join(self.workdir, "state", "volee.sock"),
-            }
-        self.env = dict(self.clean, **self.vars)
-        self.session = "volee-journey-" + self.stamp
-        self.window = "volee"
+        self.model = model
+        self.keep = keep
+        self.id = uuid.uuid4().hex[:6]
+        # Every session, file and branch a journey makes carries this.
+        self.prefix = "vj-" + self.id
+        self.workdir = os.path.realpath(tempfile.mkdtemp(prefix="vj-", dir="/tmp"))
         self.results = []
-        self.daemon = None
         self.agents = []
-        self.branches = []
-        self.background = []
-        # Names of the sessions the journey started by hand, in a pane or in a
-        # terminal of its own.
-        self.by_hand = []
-        # The terminals the journey holds itself.
-        self.terminals = []
-        # Background sessions of the journey known by their id only.
-        self.by_id = []
-        # The client that gives the interface's window its size, if any.
-        self.viewer = None
+        self.panes = []  # The Rex ones; tmux is asked for its windows.
+        self.rex_sessions = []
+        self.tmux_name = "volee-journey-" + self.id
+        self.tmux_started = False
+        self.daemon_pid = None
+        self.sandbox = None
+        self.hooks_json = None
+        self.ids = []
+        self.roots = [self.workdir]
+        # The person's own shell: for Claude Code, git and the multiplexers.
+        self.person = clean_environment()
+        self.binary = os.path.abspath(binary)
+        self.port = free_port()
+        self.config_dir = os.path.join(self.workdir, "config")
+        self.state_dir = os.path.join(self.workdir, "state")
+        self.socket = os.path.join(self.workdir, "s.sock")
+        self.home = os.path.join(self.workdir, "home")
+        self.claude_config = os.path.join(self.workdir, "claude-config")
+        self.config_file = os.path.join(self.config_dir, "config.lua")
+        self.guard = Guard()
+        # What `VOLEE_COMMAND` names: volee types this word into new panes, whose
+        # shell has the machine's PATH and home.
+        self.command = os.path.join(self.workdir, "bin", "volee")
+        self._make_claude_config()
+        self._make_home()
+        self.env = self._volee_environment()
+        self._write_wrapper()
+        # From the start: whatever command starts a daemon, it gets the journey's port.
+        self.config()
+
+    # ---- setting up -------------------------------------------------------------
+
+    def _make_home(self):
+        """A home with nothing of the person's in it: no settings, no repositories.
+        git gets a neutral identity and ignores the hooks file, as Claude Code asks."""
+        write_text(os.path.join(self.home, ".gitconfig"),
+                   "[user]\n\tname = volee journeys\n\temail = journeys@example.invalid\n"
+                   "[init]\n\tdefaultBranch = main\n")
+        write_text(os.path.join(self.home, ".config", "git", "ignore"),
+                   "**/.claude/settings.local.json\n")
+        real = shutil.which("claude", path=self.person.get("PATH"))
+        if not real:
+            raise SystemExit("claude is not on the PATH")
+        self.claude_program = real
+        bin_dir = os.path.join(self.workdir, "bin")
+        write_text(os.path.join(bin_dir, "claude"),
+                   SHIM.format(real=real, home=REAL_HOME,
+                               allowed=os.path.join(self.workdir, "allowed.json")))
+        os.chmod(os.path.join(bin_dir, "claude"), 0o755)
+        self._write_allowed()
+
+    def _make_claude_config(self):
+        """The Claude Code directory volee sees: empty but for `projects`, a link to the
+        person's, where the transcripts of the run's sessions are written and read."""
+        os.makedirs(self.claude_config)
+        real = os.path.join(CLAUDE_DIR, "projects")
+        if os.path.isdir(real):
+            os.symlink(real, os.path.join(self.claude_config, "projects"))
+
+    def check_account_isolated(self):
+        """The account's settings file, as volee resolves it, is the run's own and never
+        the person's `~/.claude/settings.json`. Asked of volee itself, before anything
+        else; the journey ends if it is not so."""
+        done = self.volee("agents", "status", "--agent", "claude", "--json")
+        try:
+            seen = json.loads(done.stdout)[0].get("file") or ""
+        except (json.JSONDecodeError, IndexError, AttributeError):
+            seen = ""
+        real = os.path.realpath(ACCOUNT_SETTINGS)
+        self.require("the account file volee sees is the run's own, never the real one",
+                     seen and os.path.realpath(seen) != real
+                     and os.path.realpath(seen).startswith(self.workdir + os.sep), seen)
+
+    def _write_allowed(self):
+        write_text(os.path.join(self.workdir, "allowed.json"),
+                   json.dumps({"roots": self.roots, "prefix": self.prefix, "ids": self.ids}))
+
+    def _write_wrapper(self):
+        """`bin/volee`: the volee under test on the journey's own files, whatever the
+        environment it is typed in. Both names a person could type reach it."""
+        kept = ["HOME", "CLAUDE_CONFIG_DIR", "VOLEE_CONFIG_DIR", "VOLEE_STATE_DIR",
+                "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_AGENT_REGISTRY", "VOLEE_SETUP_MODEL"]
+        lines = ["#!/bin/sh"]
+        lines += ["export {}={}".format(key, shlex.quote(self.env[key])) for key in kept]
+        bin_dir = os.path.dirname(self.command)
+        lines.append('export PATH={}:"$PATH"'.format(shlex.quote(bin_dir)))
+        lines.append('exec {} "$@"'.format(shlex.quote(self.binary)))
+        write_text(self.command, "\n".join(lines) + "\n")
+        os.chmod(self.command, 0o755)
+        link = os.path.join(bin_dir, "volee2")
+        if os.path.lexists(link):
+            os.remove(link)  # Written again after a journey changed its environment.
+        os.symlink(self.command, link)
+
+    def _volee_environment(self):
+        return dict(self.person,
+                    HOME=self.home,
+                    # What volee takes for Claude Code's directory: its transcripts are read
+                    # through `projects`, a link; the account's settings are the run's own,
+                    # so that nothing volee does can reach the person's settings.json.
+                    CLAUDE_CONFIG_DIR=self.claude_config,
+                    PATH=os.path.join(self.workdir, "bin") + os.pathsep + self.person["PATH"],
+                    SHELL="/bin/sh",
+                    VOLEE_CONFIG_DIR=self.config_dir,
+                    VOLEE_STATE_DIR=self.state_dir,
+                    VOLEE_SOCKET=self.socket,
+                    VOLEE_COMMAND=self.command,
+                    # The repository lists of this machine are not the journey's.
+                    VOLEE_AGENT_REGISTRY="",
+                    VOLEE_SETUP_MODEL="haiku")
+
+    def use(self, name):
+        """Takes the sandbox repository `name` (alpha, beta or gamma) for this run."""
+        self.sandbox = Sandbox(self, name)
+        self.roots.append(self.sandbox.path)
+        self._write_allowed()
+        return self.sandbox
+
+    def config(self, extra=""):
+        """Writes the journey's config.lua: its own hook port, no notification, no
+        review on its own. `extra` is more Lua table entries, each ending in a comma."""
+        write_text(self.config_file,
+                   "return {{\n  hooks = {{ port = {} }},\n"
+                   "  notifications = {{ enabled = false }},\n"
+                   "  review = {{ auto = false }},\n{}}}\n".format(self.port, extra))
+
+    def scratch_repository(self, name):
+        """A new git repository under the journey's directory, with one commit."""
+        path = os.path.join(self.workdir, name)
+        os.makedirs(path)
+        write_text(os.path.join(path, "README.md"), "# " + name + "\n")
+        for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "init"]):
+            done = self.run(["git", "-C", path, *args], env=self.env)
+            if done.returncode != 0:
+                raise RuntimeError("git: " + done.stderr)
+        return path
 
     # ---- output -----------------------------------------------------------------
 
@@ -303,37 +685,45 @@ class Journey:
     def check(self, what, passed, seen=""):
         """Records one check and says how it went. Returns whether it passed."""
         self.results.append((what, bool(passed)))
-        self.say(("PASS " if passed else "FAIL ") + what + (": " + seen if seen else ""))
+        self.say(("PASS " if passed else "FAIL ") + what + (": " + str(seen) if seen else ""))
         return bool(passed)
 
-    def show(self, title):
-        """Prints the interface's screen, for the record of a run."""
-        self.say("----- " + title)
-        self.say("\n".join(line.rstrip() for line in self.screen().splitlines()))
+    def require(self, what, passed, seen=""):
+        """A check the rest of the journey rests on: the journey ends if it fails."""
+        if not self.check(what, passed, seen):
+            raise Stop()
 
-    # ---- processes --------------------------------------------------------------
+    # ---- processes and waiting ----------------------------------------------------
 
-    def run(self, command, env=None, cwd=None):
-        return subprocess.run(command, env=self.env if env is None else env, cwd=cwd,
-                              capture_output=True, text=True, check=False)
+    def run(self, command, env=None, cwd=None, timeout=120):
+        try:
+            return subprocess.run(command, env=self.env if env is None else env,
+                                  cwd=cwd or self.workdir, capture_output=True, text=True,
+                                  check=False, timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            return subprocess.CompletedProcess(command, 124, "", str(error))
 
-    def wait(self, ready, timeout, every=0.5):
+    def volee(self, *args, cwd=None):
+        """Runs a command of the volee under test, on the journey's own directories."""
+        return self.run([self.binary, *args], cwd=cwd)
+
+    def wait(self, ready, timeout, every=0.3):
         """Polls `ready` until it returns something true, or `timeout` seconds pass."""
         end = time.time() + timeout
-        while time.time() < end:
+        while True:
             value = ready()
             if value:
                 return value
+            if time.time() >= end:
+                return None
             time.sleep(every)
-        return None
 
-    def still(self, read, quiet=4, timeout=90):
-        """Polls `read` until it has returned the same thing for `quiet` seconds: a
-        screen at rest, once an agent has finished writing on it. Returns what it
-        read, or None when it never came to rest within `timeout` seconds."""
+    def still(self, read, quiet=2, timeout=30):
+        """Polls `read` until it has returned the same for `quiet` seconds; returns
+        it, or None when it never came to rest."""
         last, since, end = read(), time.time(), time.time() + timeout
         while time.time() < end:
-            time.sleep(1)
+            time.sleep(0.3)
             now = read()
             if now != last:
                 last, since = now, time.time()
@@ -341,485 +731,265 @@ class Journey:
                 return last
         return None
 
-    def volee_run(self, *args):
-        return self.run([self.volee, *args])
+    # ---- the daemon ---------------------------------------------------------------
 
-    def start_daemon(self, binary=None):
-        """Starts the journey's own daemon and waits until it answers.
+    def daemon_status(self):
+        done = self.volee("daemon", "status")
+        found = re.search(r"\(pid (\d+)\)", done.stdout)
+        if found:
+            self.daemon_pid = int(found.group(1))
+        return done
 
-        No volee command runs before the daemon listens. Any command starts a daemon
-        when none answers yet, and that second daemon would be the binary under test:
-        it could take the lock first, and a journey that means to run an older daemon
-        would run the new one without knowing. So the wait only knocks on the socket,
-        which starts nothing, and the daemon that answers must be the process started
-        here."""
-        os.makedirs(self.vars["VOLEE_CONFIG_DIR"], exist_ok=True)
-        log = open(os.path.join(self.workdir, "daemon.log"), "w", encoding="utf-8")
-        self.daemon = subprocess.Popen([binary or self.volee, "daemon", "run"], env=self.env,
-                                       stdout=log, stderr=log, start_new_session=True)
+    def start_daemon(self):
+        """Starts the journey's own daemon, as `volee daemon start` does."""
+        done = self.volee("daemon", "start")
+        self.daemon_status()
+        return done.returncode == 0
 
-        def listening():
-            knock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            try:
-                knock.connect(self.vars["VOLEE_SOCKET"])
-                return True
-            except OSError:
-                return False
-            finally:
-                knock.close()
-        if not self.wait(listening, 20, 0.1):
-            return False
-        return self.daemon.poll() is None and self.volee_run("ls").returncode == 0
-
-    def daemon_version(self):
-        """The version of the daemon that answers, as `volee daemon status` says it:
-        `volee daemon 0.9.1 (pid ...)`."""
-        words = self.volee_run("daemon", "status").stdout.split()
-        return words[2] if words[:2] == ["volee", "daemon"] and len(words) > 2 else ""
-
-    def launch(self, name, task, binary=None):
-        """Launches a throwaway agent in the sandbox, on a branch of its own."""
-        branch = name if name.startswith("journey-") else "journey-" + name
-        self.agents.append(name)
-        self.branches.append(branch)
-        return self.run([binary or self.volee, "spawn", self.sandbox, branch, task,
-                         "--model", self.model, "--name", name])
-
-    def agents_listed(self):
-        """The agents volee lists, as `volee ls --json` gives them."""
-        try:
-            data = json.loads(self.volee_run("ls", "--json").stdout or "[]")
-        except json.JSONDecodeError:
-            return []
-        return data if isinstance(data, list) else data.get("agents", [])
-
-    def agent(self, name):
-        return next((agent for agent in self.agents_listed() if agent["name"] == name), None)
-
-    def hosts(self):
-        """The volee hosts of this journey's daemon (or of the person's own volee)."""
-        command = [self.volee, "host"]
-        if self.isolated:
-            command += ["--dir", os.path.join(self.vars["VOLEE_STATE_DIR"], "hosts")]
-        try:
-            return json.loads(self.run(command + ["ls", "--json"]).stdout or "[]")
-        except json.JSONDecodeError:
-            return []
-
-    def programs_running(self):
-        """The hosts of this journey whose program has not ended."""
-        return [row for row in self.hosts()
-                if row["live"] and not row["record"].get("exit")]
-
-    def host_size(self, name):
-        """Columns and rows of the running host of the agent called `name`."""
-        for row in self.hosts():
-            record = row["record"]
-            if record.get("name") == name and row["live"]:
-                return (record["size"]["cols"], record["size"]["rows"])
-        return None
-
-    def claude(self, *args, cwd=None):
-        return self.run(["claude", *args], env=self.clean, cwd=cwd)
-
-    def claude_sessions(self, everything=True):
-        """What Claude Code lists: `claude agents --json`, with finished ones too."""
-        command = ["agents", "--json"] + (["--all"] if everything else [])
-        try:
-            return json.loads(self.claude(*command).stdout or "[]")
-        except json.JSONDecodeError:
-            return []
-
-    def claude_session(self, name):
-        """The session Claude Code lists under exactly `name`, if any."""
-        return next((session for session in self.claude_sessions()
-                     if session.get("name") == name), None)
-
-    def background_session(self, name, prompt):
-        """Starts a Claude Code background session by hand, in the sandbox, as a
-        person would outside volee, and waits until its first turn is over. Returns
-        what Claude Code lists for it."""
-        self.background.append(name)
-        started = self.claude("--bg", "--model", self.model, "--name", name, "--", prompt,
-                              cwd=self.sandbox)
-        if started.returncode != 0:
-            self.say((started.stdout + started.stderr).strip()[:300])
-            return None
-
-        def settled():
-            session = self.claude_session(name)
-            return session if session and session.get("state") in ("idle", "done") else None
-        return self.wait(settled, 120, 2)
-
-    def terminal(self, command, cols=120, rows=40):
-        """Runs `command` in the sandbox, in a terminal the journey holds itself
-        (`Terminal`), with the environment of a person's shell: no multiplexer, no
-        volee host. `cleanup()` closes it."""
-        terminal = Terminal(command, self.sandbox, self.clean, cols, rows)
-        self.terminals.append(terminal)
-        return terminal
-
-    def claude_in_a_terminal(self, name, prompt):
-        """Types `claude` in a terminal the journey holds (`terminal()`), under
-        `name`, and has it run a first turn on `prompt`. Returns the terminal, and
-        what Claude Code lists for the session once it rests after that turn: None
-        when it never did."""
-        terminal = self.terminal(["claude", "--model", self.model, "--name", name])
-        self.by_hand.append(name)
-        self.background.append(name)
-
-        def at_rest():
-            session = self.claude_session(name)
-            resting = (session and session.get("kind") == "interactive"
-                       and session.get("status") == "idle")
-            return session if resting else None
-        if not self.wait(at_rest, 90, 1):
-            return terminal, None
-        start = len(terminal.written)
-        terminal.type(prompt)
-        # The mark of an answer in what the session wrote, then its prompt again.
-        return terminal, self.wait(lambda: "⏺" in terminal.wrote(start, 4000) and at_rest(),
-                                   120, 1)
-
-    def moved_to_background(self, known, timeout=30):
-        """The session Claude Code lists in the background, in the sandbox, that is
-        not one of `known` (session ids read earlier): the conversation of a session
-        typed in a terminal, once the left arrow was pressed there (ADR 0034). Claude
-        Code lists it about a second before it has a process; it is returned once it
-        has one, and `cleanup()` removes it, by its id: Claude Code may have given it
-        another name."""
-        def arrived():
-            return next((session for session in self.claude_sessions()
-                         if session.get("kind") == "background"
-                         and session.get("sessionId") not in known
-                         and session.get("pid")
-                         and os.path.realpath(session.get("cwd") or "/")
-                         == os.path.realpath(self.sandbox)), None)
-        session = self.wait(arrived, timeout, 0.5)
-        if session:
-            self.by_id.append(session["id"])
-        return session
-
-    def views(self):
-        """The views the journey's daemon holds open now (ADR 0027)."""
-        state = self.vars.get("VOLEE_STATE_DIR") or self.clean.get("XDG_STATE_HOME")
-        if state and "VOLEE_STATE_DIR" not in self.vars:
-            state = os.path.join(state, "volee")
-        state = state or os.path.expanduser("~/.local/state/volee")
-        directory = os.path.join(state, "views")
-        try:
-            return sorted(os.listdir(directory))
-        except OSError:
-            return []
-
-    def compare(self, settle=10):
-        """What Claude Code lists against what volee lists, as three lists of names:
-        sessions without a row, rows without a session, sessions with several rows.
-        A session started elsewhere shows once it has lived `settle` seconds; one
-        that is younger is not expected yet."""
-        now = time.time() * 1000
-        sessions = self.claude_sessions()
-        listed = {}
-        for session in sessions:
-            background = session.get("kind") == "background"
-            settled = now - (session.get("startedAt") or 0) >= (settle + 5) * 1000
-            if background or (session.get("pid") and settled):
-                listed[session.get("sessionId")] = session.get("name") or session.get("id")
-        rows = {}
-        watched = {}
-        for agent in self.agents_listed():
-            session = self.session_of(agent)
-            rows.setdefault(session, []).append(agent["name"])
-            outside = (agent.get("launched_by") or {}).get("by") == "outside"
-            # A session that just ended shows stopped or lost for a minute.
-            state = (agent.get("state") or {}).get("state")
-            leaving = state in ("stopped", "lost") and now - agent.get("state_since", 0) < 75_000
-            if outside and agent["location"]["kind"] != "host" and session and not leaving:
-                watched[session] = agent["name"]
-        current = {session.get("sessionId") for session in sessions}
-        missing = sorted(name for session, name in listed.items() if session not in rows)
-        orphans = sorted(name for session, name in watched.items() if session not in current)
-        twice = sorted(str(names) for session, names in rows.items()
-                       if session and len(names) > 1)
-        return missing, orphans, twice
-
-    def session_of(self, agent):
-        """The id of the harness session a row of `volee ls --json` stands for."""
-        sessions = (agent or {}).get("sessions") or []
-        if not sessions:
-            return None
-        key = sessions[-1].get("key", sessions[-1])
-        return key.get("id") if isinstance(key, dict) else None
-
-    # ---- the interface, in a tuios window -----------------------------------------
-
-    def tuios(self, *args):
-        return self.run(["tuios", *args], env=self.clean)
-
-    def open_interface(self, binary=None, more_env=None):
-        """Runs the interface in a window of a new headless tuios session."""
-        self.tuios("kill-session", self.session)
-        created = self.tuios("new", self.session, "--detach", "--cwd", self.workdir)
-        if created.returncode != 0:
-            return created
-        pairs = [key + "=" + value for key, value in dict(self.vars, **(more_env or {})).items()]
-        return self.tuios("new-window", "-s", self.session, self.window, "--",
-                          "env", *pairs, binary or self.volee)
-
-    def resize(self, cols, rows):
-        """Gives the interface's window `cols` columns and `rows` rows. A window of a
-        headless tuios session has 80 columns and 24 rows until a client shows it:
-        `tuios pane-view` shows one pane with nothing around it, here in a
-        pseudo-terminal of the wanted size that the journey holds until its end."""
-        self.close_viewer()
-        pid, fd = pty.fork()
-        if pid == 0:
-            os.execvpe("tuios", ["tuios", "pane-view", "-s", self.session, "-w", self.window],
-                       self.clean)
-        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-        try:
-            os.kill(pid, signal.SIGWINCH)
-        except OSError:
-            pass
-
-        def drain():
-            try:
-                while os.read(fd, 65536):
-                    pass
-            except OSError:
-                pass
-        threading.Thread(target=drain, daemon=True).start()
-        self.viewer = (pid, fd)
-        return bool(self.wait(lambda: len(self.screen().splitlines()) >= rows - 2, 15))
-
-    def close_viewer(self):
-        if self.viewer is None:
-            return
-        pid, fd = self.viewer
-        self.viewer = None
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except OSError:
-            pass
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        try:
-            os.waitpid(pid, 0)
-        except OSError:
-            pass
-
-    def keys(self, keys, pause=0.4):
-        """Presses keys, named as `tuios send-keys` names them: `Enter`, `ctrl+c`, `z`."""
-        self.tuios("send-keys", "-s", self.session, "-w", self.window, keys)
-        time.sleep(pause)
-
-    def leave(self, pause=1.5):
-        """Leaves edit mode as a person does: the menu key, Control and Space,
-        then q. The agent keeps running."""
-        self.keys("ctrl+Space q", pause)
-
-    def quit(self, pause=1.0):
-        """Quits the interface as LazyVim quits: the leader, then `q q`. A `q` alone
-        only closes a window, or says how to quit."""
-        self.type(" qq", pause)
-
-    def type(self, text, pause=0.4):
-        """Types text as one burst, as a fast typist or a paste tool does."""
-        self.tuios("send-text", "-s", self.session, "-w", self.window, text)
-        time.sleep(pause)
-
-    def paste(self, text, pause=1.0):
-        """Pastes text, in bracketed paste when the interface turned it on."""
-        buffer = "journey-" + self.stamp
-        self.tuios("set-buffer", "-b", buffer, text)
-        self.tuios("paste-buffer", "-s", self.session, "-w", self.window, "-b", buffer)
-        self.tuios("delete-buffer", "-b", buffer)
-        time.sleep(pause)
-
-    def screen(self):
-        return self.tuios("capture-pane", "-s", self.session, "-w", self.window).stdout
-
-    def frame(self, needle, margin=0):
-        """The rows inside the frame whose top border carries `needle`, as rows of
-        cells, starting `margin` columns in from its left border, and their width.
-        (None, 0) when no such frame shows."""
-        lines = [cells(line) for line in self.screen().splitlines()]
-        target = cells(needle)
-        for top, row in enumerate(lines):
-            at = next((i for i in range(len(row) - len(target) + 1)
-                       if row[i:i + len(target)] == target), None)
-            if at is None:
-                continue
-            left = next((i for i in range(at - 1, -1, -1) if row[i] in ("╭", "┏")), None)
-            right = next((i for i in range(at + len(target), len(row))
-                          if row[i] in ("╮", "┓")), None)
-            if left is None or right is None:
-                continue
-            rows = []
-            for below in lines[top + 1:]:
-                if len(below) > left and below[left] in ("╰", "┗"):
-                    return rows, right - left - 1 - margin
-                rows.append(below[left + 1 + margin:right])
-        return None, 0
-
-    def answered(self, text, timeout=90):
-        """Whether the agent on screen took `text` as a turn and answered it: the text
-        shows in the conversation, after a prompt mark, and the agent wrote below it.
-        Text that only sits in the input box has no answer under it."""
-        start = text[:40]
-
-        def taken():
-            lines = self.screen().splitlines()
-            asked = next((index for index in range(len(lines) - 1, -1, -1)
-                          if start in lines[index] and "❯" in lines[index]), None)
-            return asked is not None and any("⏺" in line for line in lines[asked + 1:])
-        return bool(self.wait(taken, timeout, 1))
-
-    def last_answer(self):
-        """The last line the agent wrote on the screen, to say what it answered when it
-        is not what a check expected."""
-        lines = [line for line in self.screen().splitlines() if "⏺" in line]
-        return lines[-1].split("⏺", 1)[1].strip(" │┃") if lines else "nothing"
-
-    def said(self, word, timeout=90, every=1):
-        """Whether the agent on the interface's screen answers with `word` within
-        `timeout`, in a line of its own and whatever the case (`answered_with`)."""
-        return bool(self.wait(lambda: answered_with(self.screen(), word), timeout, every))
-
-    def sees(self, *needles, timeout=15, every=0.5):
-        """Whether every needle shows on the interface's screen within `timeout`."""
-        return bool(self.wait(lambda: all(needle in self.screen() for needle in needles),
-                              timeout, every))
-
-    @staticmethod
-    def editing(name=""):
-        """What the status line says while the keys go to `name`: the INSERT
-        mode, then an arrow to the agent (0.18)."""
-        return "INSERT  → " + name
-
-    def show_preview(self):
-        """Shows the preview of the selected agent. volee opens without it since
-        0.18, and the leader then `u p` shows it, as a person who wants it does.
-        The keys switch it, so nothing is pressed when it already shows."""
-        if "Preview · " in self.screen():
+    def stop_daemon(self):
+        if not os.path.exists(self.socket) and self.daemon_pid is None:
             return True
-        self.type(" up", 0.5)
-        return self.sees("Preview · ", timeout=10)
+        self.daemon_status()
+        self.volee("daemon", "stop")
+        if self.daemon_pid and not self.wait(lambda: not alive(self.daemon_pid), 15):
+            os.kill(self.daemon_pid, signal.SIGKILL)
+            return False
+        return True
 
-    def select(self, name):
-        """Selects the agent called `name` with the filter, and checks that the
-        selected row is that agent's: no key must ever go to another agent."""
-        # A filter left by an earlier call is cleared first, or the name would be
-        # typed after it.
-        self.keys("Escape", 0.3)
-        self.keys("/")
-        self.type(name)
-        self.keys("Enter", 1.0)
-        rows = [line for line in self.screen().splitlines() if "▌" in line]
-        return self.check("the filter selects " + name + " and nothing else",
-                          bool(rows) and name in rows[0], (rows or ["no selected row"])[0][:100])
+    def events(self, session_id=None):
+        """The hook events the daemon stored (`volee events --json`)."""
+        args = ["events", "--json"] + (["--session", session_id] if session_id else [])
+        try:
+            data = json.loads(self.volee(*args).stdout or "[]")
+        except json.JSONDecodeError:
+            return []
+        return data if isinstance(data, list) else data.get("events", [])
 
-    # ---- the end ----------------------------------------------------------------
+    # ---- terminals ------------------------------------------------------------------
+
+    def tmux(self, *args):
+        return self.run(["tmux", "-L", self.tmux_name, "-f", "/dev/null", *args], env=self.env)
+
+    def window(self, command, cwd=None, cols=200, rows=50, name="window"):
+        """Runs `command` (a list of words) in a new window of the private tmux server,
+        with volee's environment, and returns its pane. `cols` and `rows` set the size
+        of the first window, which the later ones share."""
+        cwd = cwd or (self.sandbox.path if self.sandbox else self.workdir)
+        line = shlex.join(command)
+        place = ["-P", "-F", "#{window_id}", "-n", name, "-c", cwd]
+        if not self.tmux_started:
+            done = self.tmux("new-session", "-d", "-s", "j", "-x", str(cols), "-y", str(rows),
+                             *place, line)
+            self.tmux_started = done.returncode == 0
+        else:
+            done = self.tmux("new-window", "-d", "-t", "j:", *place, line)
+        if done.returncode != 0:
+            raise RuntimeError("tmux: " + done.stderr.strip())
+        pane = TmuxPane(self, done.stdout.strip())
+        self.tmux("set-option", "-g", "default-shell", "/bin/sh")
+        return pane
+
+    def windows(self):
+        """Every window of the private tmux server, as (name, pane): those the
+        journey opened, and those volee opened (a worker's tab, a proposed command)."""
+        if not self.tmux_started:
+            return []
+        listed = self.tmux("list-windows", "-a", "-F", "#{window_id} #{window_name}").stdout
+        return [(name, TmuxPane(self, window)) for window, _, name in
+                (line.partition(" ") for line in listed.splitlines())]
+
+    def interface(self, *args, cwd=None, cols=200, rows=50):
+        """Opens `volee` (or `volee <args>`) in a window, and returns its pane. The
+        program's exit status stays readable: the window says `volee-ended N` when
+        it ends, then waits."""
+        script = '"$0" "$@"; echo "volee-ended $?"; exec sleep 600'
+        return self.window(["sh", "-c", script, self.command, *args], cwd=cwd, cols=cols,
+                           rows=rows, name="volee")
+
+    def rex_interface(self, *args, cwd=None):
+        """The same as `interface()`, in a new Rex session `rc-test-journey-<id>`."""
+        label = "rc-test-journey-" + self.id + "-" + str(len(self.rex_sessions))
+        # The wrapper sets the rest.
+        pairs = ["{}={}".format(key, self.env[key]) for key in ("PATH", "SHELL", "TERM", "LANG")]
+        script = '"$0" "$@"; echo "volee-ended $?"; exec sleep 600'
+        done = self.run(["rex", "new", label, "--json", "--cwd", cwd or self.workdir, "--",
+                         "/usr/bin/env", *pairs, "sh", "-c", script, self.command, *args],
+                        env=self.person)
+        if done.returncode != 0:
+            raise RuntimeError("rex: " + done.stderr.strip())
+        made = json.loads(done.stdout)
+        self.rex_sessions.append(made["session_id"])
+        pane = RexPane(self, made["session_id"], made["initial_windows"][0]["block_ids"][0])
+        self.panes.append((label, pane))
+        return pane
+
+    # ---- Claude Code --------------------------------------------------------------
+
+    def claude_sessions(self):
+        """The sessions of this journey that Claude Code lists."""
+        done = self.run([os.path.join(self.workdir, "bin", "claude"), "agents", "--json", "--all"])
+        try:
+            return json.loads(done.stdout or "[]")
+        except json.JSONDecodeError:
+            return []
+
+    def hook_settings(self):
+        """A settings file that makes a session report to the journey's daemon, as
+        `volee doctor` writes it, made in a throwaway repository: a session started
+        with `--settings` needs nothing in the sandbox."""
+        if self.hooks_json is None:
+            path = self.scratch_repository("hooks")
+            done = self.volee("doctor", "--project", path)
+            if done.returncode != 0:
+                raise RuntimeError("doctor: " + done.stdout + done.stderr)
+            self.hooks_json = os.path.join(path, ".claude", "settings.local.json")
+        return self.hooks_json
+
+    def account_file(self):
+        """The account settings file of this run, as volee itself resolves it: the one
+        `volee agents setup` writes, never the person's `~/.claude/settings.json`."""
+        done = self.volee("agents", "status", "--agent", "claude", "--json")
+        try:
+            path = json.loads(done.stdout)[0].get("file") or ""
+        except (json.JSONDecodeError, IndexError, AttributeError):
+            path = ""
+        if not path or os.path.realpath(path) == os.path.realpath(ACCOUNT_SETTINGS):
+            raise RuntimeError("the run's account file is not its own: " + repr(path))
+        return path
+
+    def agent(self, label, prompt=None, mode="manual", hooks=True, sources="project,local",
+              extra=(), account=False):
+        """Starts a real Claude Code session in the sandbox, in a window of its own,
+        as a person would in their terminal, and waits until it is listed. It is
+        named `<prefix>-<label>`. `extra` is more `claude` arguments (`-w <name>`). `sources` are the settings it reads beside
+        volee's hooks: never `user`, the person's own (refused). With `account`, the run's own
+        account file, as `volee agents setup` wrote it, is given with `--settings`, in
+        place of the hooks of `hooks`."""
+        check_sources(sources)
+        if account:
+            hooks = False
+            extra = tuple(extra) + ("--settings", self.account_file())
+        name = self.prefix + "-" + label
+        session_id = str(uuid.uuid4())
+        self.ids.append(session_id)
+        self._write_allowed()
+        command = ["claude", "--model", self.model, "--name", name, "--session-id", session_id,
+                   "--permission-mode", mode, "--setting-sources", sources]
+        if hooks:
+            command += ["--settings", self.hook_settings()]
+        command += list(extra)
+        if prompt:
+            command += ["--", prompt]
+        pane = self.window(command, name=label)
+        agent = Agent(self, name, session_id, pane)
+        self.agents.append(agent)
+        if not self.wait(agent.listed, 60, 1):
+            pane.show("the session that did not start")
+            raise RuntimeError("claude did not list the session " + name)
+        return agent
+
+    # ---- the end ------------------------------------------------------------------
 
     def cleanup(self):
-        """Stops and removes everything the journey started."""
-        self.close_viewer()
-        for terminal in self.terminals:
-            terminal.close()
-        for name in self.agents:
-            self.volee_run("stop", name)
-        if self.agents:
-            time.sleep(3)
-        for name in self.agents:
-            self.volee_run("forget", name)
-        for name in self.background:
-            for session in self.claude_sessions():
-                if (session.get("name") or "").startswith(name) and session.get("kind") == "background":
-                    if session.get("pid"):
-                        self.claude("stop", session["id"])
-                    self.claude("rm", session["id"])
-        listed = {session.get("id"): session for session in self.claude_sessions()}
-        for handle in self.by_id:
-            if handle in listed:
-                if listed[handle].get("pid"):
-                    self.claude("stop", handle)
-                self.claude("rm", handle)
-        if self.isolated:
-            # A session that ends runs its last hooks. Let them reach the daemon:
-            # with none left to hear it, a hook leaves a spool file behind, in a
-            # directory removed below.
-            self.wait(lambda: not self.programs_running(), 20, 0.5)
-            # A host lingers a few minutes after its program ends, to show its last
-            # screen. The journey's own hosts have nobody left to show it to.
-            for row in self.hosts():
-                pid = row["record"].get("host_pid")
-                if row["live"] and pid:
-                    try:
-                        os.kill(pid, signal.SIGTERM)
-                    except OSError:
-                        pass
-        if self.daemon is not None:
-            self.volee_run("daemon", "stop")
-            try:
-                self.daemon.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                self.daemon.kill()
-        self.tuios("kill-session", self.session)
-        self.remove_branches()
-        if self.isolated:
-            self.forget_in_own_volee()
-        shutil.rmtree(self.workdir, ignore_errors=True)
-        # A hook that ran after all that would have written there again.
+        """Ends and removes everything the journey started, and nothing else."""
+        sessions = self.claude_sessions()
+        pids = [session["pid"] for session in sessions if session.get("pid")]
+        for session in sessions:
+            if session.get("kind") == "background" and session.get("id"):
+                if session.get("pid"):
+                    self.run([self.claude_program, "stop", session["id"]], env=self.person)
+                self.run([self.claude_program, "rm", session["id"]], env=self.person)
+        if self.tmux_started:
+            where = self.tmux("display-message", "-p", "#{socket_path}").stdout.strip()
+            self.tmux("kill-server")
+            # The server leaves its socket file behind.
+            if where.endswith(self.tmux_name):
+                try:
+                    os.remove(where)
+                except OSError:
+                    pass
+        for session in self.rex_sessions:
+            self.run(["rex", "kill", session], env=self.person)
+        if not self.wait(lambda: not any(alive(pid) for pid in pids), 15):
+            for pid in filter(alive, pids):
+                os.kill(pid, signal.SIGTERM)
+        self.check("no session of the journey is left running",
+                   self.wait(lambda: not any(alive(pid) for pid in pids), 10) or not pids)
+        # A session that ends runs its last hooks: the daemon stops after them.
         time.sleep(1)
-        if os.path.exists(self.workdir):
-            self.say("a late hook wrote to " + self.workdir + ": removed again")
-            shutil.rmtree(self.workdir, ignore_errors=True)
+        self.check("the journey's daemon stops", self.stop_daemon())
+        if self.sandbox:
+            self.sandbox.restore()
+            self.sandbox.check_restored()
+        self.guard.check(self)
+        shutil.rmtree(self.workdir, ignore_errors=True)
 
-    def forget_in_own_volee(self):
-        """The person's own daemon, when one runs, sees the journey's agents as
-        sessions started elsewhere and lists them: unlist them there too."""
-        own = shutil.which("volee", path=self.clean.get("PATH")) or self.volee
-        # `volee daemon status` starts nothing; any other command would start a daemon.
-        status = self.run([own, "daemon", "status"], env=self.clean).stdout
-        if not status.startswith("volee daemon "):
-            return
-        # A volee from before 0.11 keeps the rows of sessions that are gone, one per
-        # session id: by id, since several rows may carry the same name.
-        names = set(self.agents + self.background + self.by_hand)
-        try:
-            data = json.loads(self.run([own, "ls", "--json"], env=self.clean).stdout or "[]")
-        except json.JSONDecodeError:
-            return
-        for agent in data if isinstance(data, list) else data.get("agents", []):
-            if agent.get("name") in names:
-                self.run([own, "forget", agent["id"]], env=self.clean)
 
-    def remove_branches(self):
-        """Removes the worktrees and branches the journey made in the sandbox."""
-        listing = self.run(["git", "-C", self.sandbox, "worktree", "list", "--porcelain"],
-                           env=self.clean).stdout
-        path = None
-        for line in listing.splitlines():
-            if line.startswith("worktree "):
-                path = line[len("worktree "):]
-            elif line.startswith("branch refs/heads/") and path:
-                if line[len("branch refs/heads/"):] in self.branches:
-                    self.run(["git", "-C", self.sandbox, "worktree", "unlock", path], env=self.clean)
-                    self.run(["git", "-C", self.sandbox, "worktree", "remove", "--force", path],
-                             env=self.clean)
-        for branch in self.branches:
-            self.run(["git", "-C", self.sandbox, "branch", "-D", branch], env=self.clean)
+class Stop(Exception):
+    """A check the journey rests on failed."""
 
-    def finish(self):
-        """Cleans up, prints the verdict and exits: 0 when every check passed."""
-        if self.keep:
-            self.say("kept: tuios session " + self.session + ", state in " + self.workdir)
+
+def arguments(description=None, argv=None):
+    """The command line every journey and the runner share."""
+    parser = argparse.ArgumentParser(description=description,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--volee", help="the binary under test (default: built from this "
+                                        "checkout, release profile)")
+    parser.add_argument("--model", default="haiku", help="the model of the throwaway agents")
+    parser.add_argument("--keep", action="store_true",
+                        help="leave everything running at the end, to look at it")
+    return parser.parse_args(argv)
+
+
+def _interrupted(_signal, _frame):
+    raise KeyboardInterrupt
+
+
+def main(name, run, sandbox=None, description=None):
+    """Runs one journey, `run(journey)`, cleans up and exits: 0 when every check
+    passed."""
+    args = arguments(description)
+    binary = os.path.abspath(args.volee) if args.volee else build()
+    signal.signal(signal.SIGTERM, _interrupted)
+    journey = Journey(name, binary, model=args.model, keep=args.keep)
+    started = time.time()
+    try:
+        journey.check_account_isolated()
+        # VOLEE_JOURNEY_SANDBOX puts a journey in another sandbox than its own, when the
+        # usual one is taken by a run that is going on.
+        sandbox = sandbox and os.environ.get("VOLEE_JOURNEY_SANDBOX") or sandbox
+        if sandbox:
+            journey.use(sandbox)
+        run(journey)
+    except Stop:
+        pass
+    except KeyboardInterrupt:
+        journey.check("the run was stopped at once because the person's settings.json changed"
+                      if journey.guard.tripped else "the run was not interrupted",
+                      False)
+    except Exception:  # A broken journey is a failed one, and still cleans up.
+        traceback.print_exc()
+        journey.check("the journey runs to its end", False)
+    finally:
+        if any(not passed for _, passed in journey.results):
+            rex = [entry for entry in journey.panes if isinstance(entry[1], RexPane)]
+            for title, pane in journey.windows() + rex:
+                if pane.runs():
+                    pane.show("at the failure: " + title)
+        if args.keep:
+            journey.say("kept: tmux -L {} attach · state in {}".format(journey.tmux_name,
+                                                                       journey.workdir))
         else:
-            self.cleanup()
-        failed = [what for what, passed in self.results if not passed]
-        self.say("{}/{} checks passed".format(len(self.results) - len(failed), len(self.results)))
+            journey.cleanup()
+        failed = [what for what, passed in journey.results if not passed]
+        journey.say("{}: {}/{} checks passed in {:.0f} s".format(
+            name, len(journey.results) - len(failed), len(journey.results), time.time() - started))
         for what in failed:
-            self.say("failed: " + what)
-        sys.exit(1 if failed or not self.results else 0)
+            journey.say("failed: " + what)
+    sys.exit(1 if failed or not journey.results else 0)
+
+
+def digest(path):
+    """A short print of a file's content, to say it did not change."""
+    text = read_text(path)
+    return None if text is None else hashlib.sha256(text.encode()).hexdigest()[:12]

@@ -1,0 +1,324 @@
+//! What a user interface reads from the daemon: one [`Snapshot`] of
+//! everything it shows, pushed whole at each change, and where an agent's
+//! terminal is ([`PaneInfo`]).
+//!
+//! `ui.subscribe` answers with the current snapshot, then sends a
+//! `ui.snapshot` notification at each new one. A snapshot is never a diff: it
+//! is small (tens of agents) and cannot drift.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use volee_core::state::AgentState;
+
+use crate::methods::{Empty, Method};
+
+/// The notification that carries a new [`Snapshot`].
+pub const UI_SNAPSHOT: &str = "ui.snapshot";
+
+/// Sends the current [`Snapshot`], then one [`UI_SNAPSHOT`] notification at
+/// each change, until the connection closes.
+#[derive(Debug, Clone, Copy)]
+pub struct UiSubscribe;
+
+impl Method for UiSubscribe {
+    const NAME: &'static str = "ui.subscribe";
+    type Params = Empty;
+    type Output = Snapshot;
+}
+
+/// Where one agent's terminal is, as far as the daemon knows.
+#[derive(Debug, Clone, Copy)]
+pub struct AgentPanes;
+
+impl Method for AgentPanes {
+    const NAME: &'static str = "agents.panes";
+    type Params = PaneParams;
+    type Output = PaneInfo;
+}
+
+/// Parameters of [`AgentPanes`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PaneParams {
+    /// The Claude Code session id.
+    pub session_id: String,
+}
+
+/// The variables a session's `SessionStart` hook sends about its terminal.
+/// Each is also the name of the header that carries it, after `X-Volee-`.
+pub const PANE_VARIABLES: &[&str] = &[
+    "TMUX",
+    "TMUX_PANE",
+    "REX_BLOCK",
+    "REX_SERVER",
+    "ZELLIJ_SESSION_NAME",
+    "ZELLIJ_PANE_ID",
+    "HERDR_PANE_ID",
+    "HERDR_SOCKET_PATH",
+    "PPID",
+];
+
+/// The header of one of the [`PANE_VARIABLES`]: `x-volee-tmux-pane`.
+pub fn pane_header(variable: &str) -> String {
+    format!(
+        "x-volee-{}",
+        variable.to_ascii_lowercase().replace('_', "-")
+    )
+}
+
+/// What the daemon knows of where an agent runs. The client turns it into a
+/// pane: the daemon never talks to a multiplexer for a client.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PaneInfo {
+    /// The agent's process id, when Claude Code lists one.
+    pub pid: Option<u32>,
+    /// The parent of the process that ran the `SessionStart` hook.
+    pub parent_pid: Option<u32>,
+    /// Its working directory.
+    pub cwd: PathBuf,
+    /// The pane variables of the session, without `PPID`.
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
+    /// Whether it runs in Claude Code's background supervisor.
+    pub background: bool,
+}
+
+/// Everything an interface shows.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Snapshot {
+    /// Grows with each snapshot that differs from the one before.
+    pub revision: u64,
+    /// When the sessions were last listed successfully, in milliseconds since
+    /// the Unix epoch.
+    pub updated_at: Option<i64>,
+    /// Why the last listing failed, when it did.
+    pub error: Option<String>,
+    /// The sessions.
+    pub agents: Vec<UiAgent>,
+    /// Held permission requests and questions, oldest first.
+    pub decisions: Vec<DecisionCard>,
+    /// The missions volee launched: the open ones by name, then the closed
+    /// ones, the newest first.
+    #[serde(default)]
+    pub missions: Vec<MissionCard>,
+}
+
+/// A mission volee launched.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MissionCard {
+    /// Its name.
+    pub name: String,
+    /// What it is for.
+    pub objective: Option<String>,
+    /// The day it was closed, as `YYYY-MM-DD`; `None` while it is open.
+    pub closed_on: Option<String>,
+    /// The line left when it was closed.
+    pub summary: Option<String>,
+}
+
+/// Where an agent stands in the tree of work.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Place {
+    /// The agent that hands out the work.
+    Lead,
+    /// The coordinator of a mission.
+    Mission,
+    /// One task in one repository.
+    Worker,
+    /// A session nobody launched as part of that tree.
+    #[default]
+    Own,
+}
+
+/// One Claude Code session, ready to draw.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+// Independent facts of one session, sent as they are.
+#[allow(clippy::struct_excessive_bools)]
+pub struct UiAgent {
+    /// The Claude Code session id.
+    pub session_id: String,
+    /// The session's name, as `claude agents --json` gives it.
+    pub name: Option<String>,
+    /// Its place in the tree of work.
+    pub place: Place,
+    /// The session above it, when there is one.
+    pub parent: Option<String>,
+    /// The mission it leads or works for.
+    pub mission: Option<String>,
+    /// What its mission is for.
+    pub objective: Option<String>,
+    /// What it does now, as Claude Code reports it.
+    pub state: Option<AgentState>,
+    /// What it waits for, in words, when it waits.
+    pub waiting_for: Option<String>,
+    /// Since when it has been in this state, in milliseconds since the Unix
+    /// epoch, when known.
+    pub since: Option<i64>,
+    /// Whether it runs in Claude Code's background supervisor.
+    pub background: bool,
+    /// Whether its process is alive.
+    pub alive: bool,
+    /// Its process id.
+    pub pid: Option<u32>,
+    /// Its working directory.
+    pub cwd: PathBuf,
+    /// The repository's name.
+    pub repo: Option<String>,
+    /// The checked-out branch.
+    pub branch: Option<String>,
+    /// The branch the work goes into.
+    pub base: Option<String>,
+    /// How `base` is known: `config`, `upstream`, `reflog`,
+    /// `main-checkout`, `remote-default` or `guess`.
+    #[serde(default)]
+    pub base_source: Option<String>,
+    /// What git says of the branch against its base.
+    pub changes: Option<Changes>,
+    /// The commit that was merged into `base`, when the branch is merged and
+    /// still points at it.
+    #[serde(default)]
+    pub merged_commit: Option<String>,
+    /// It stopped and left commits its base does not have.
+    pub finished: bool,
+    /// The model's short name, such as `Opus 5.5`.
+    pub model: Option<String>,
+    /// How much of the context window the last reply used, estimated.
+    pub context_percent: Option<u8>,
+    /// The subagents it started, oldest first.
+    pub subagents: Vec<Subagent>,
+    /// The last tool call it started, in one line.
+    pub doing: Option<String>,
+    /// The last messages it sent to other agents, oldest first.
+    #[serde(default)]
+    pub sent: Vec<Sent>,
+    /// It is part of an open mission, or leads to one: it stays listed after
+    /// its session ended.
+    #[serde(default)]
+    pub kept: bool,
+    /// It waits and volee has received no hook from it: why, when the
+    /// settings of its project say, with the command that fixes it.
+    #[serde(default)]
+    pub hooks_lead: Option<String>,
+}
+
+/// A message an agent sent with `SendMessage`: to whom and when, not what.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    /// The name or session id the agent wrote.
+    pub to: String,
+    /// When, in milliseconds since the Unix epoch.
+    pub at: i64,
+}
+
+/// What a branch changes against its base.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Changes {
+    /// Commits the branch has and its base does not.
+    pub ahead: u32,
+    /// Files changed.
+    pub files: u32,
+    /// Lines added.
+    pub insertions: u32,
+    /// Lines removed.
+    pub deletions: u32,
+    /// Uncommitted changes in the worktree.
+    pub dirty: bool,
+    /// The branch is merged into its base.
+    pub merged: bool,
+    /// The number of its pull request.
+    pub pull_request: Option<u64>,
+}
+
+/// A subagent of a session.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Subagent {
+    /// Claude Code's id for it.
+    pub id: String,
+    /// Its type, such as `Explore`.
+    pub kind: String,
+    /// What it was asked to do, when known.
+    pub task: Option<String>,
+    /// When it started, in milliseconds since the Unix epoch.
+    pub started_at: i64,
+    /// When it ended; `None` while it runs.
+    pub ended_at: Option<i64>,
+}
+
+/// What a held request asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DecisionKind {
+    /// A tool wants permission.
+    Permission,
+    /// The agent asks the person to choose or write.
+    Question,
+}
+
+/// A permission rule Claude Code suggests ("always allow ...").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Suggestion {
+    /// Its position among Claude Code's suggestions.
+    pub index: usize,
+    /// What it would allow, in words.
+    pub label: String,
+}
+
+/// A held request as an interface shows it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DecisionCard {
+    /// What `decisions.decide` takes.
+    pub id: String,
+    /// Permission or question.
+    pub kind: DecisionKind,
+    /// The session that asks.
+    pub session_id: String,
+    /// The tool.
+    pub tool_name: String,
+    /// One line that says what is asked (the command, the file).
+    pub summary: String,
+    /// The tool's input, as Claude Code sent it.
+    pub tool_input: Value,
+    /// The rules Claude Code suggests.
+    pub suggestions: Vec<Suggestion>,
+    /// For a question, the questions as the agent wrote them.
+    pub questions: Value,
+    /// When the request arrived, in milliseconds since the Unix epoch.
+    pub created_at: i64,
+    /// When the hold ends and the terminal takes over; 0 for a question
+    /// that waits as long as it takes.
+    pub expires_at: i64,
+    /// Who asked through volee's `ask_human`, when the request is not a hook
+    /// of a Claude Code session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_by: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pane_headers_are_named_after_their_variable() {
+        assert_eq!(pane_header("TMUX_PANE"), "x-volee-tmux-pane");
+        assert_eq!(pane_header("PPID"), "x-volee-ppid");
+    }
+
+    #[test]
+    fn a_snapshot_survives_the_wire() {
+        let snapshot = Snapshot {
+            revision: 3,
+            agents: vec![UiAgent {
+                session_id: "s1".into(),
+                state: Some(AgentState::Working),
+                place: Place::Worker,
+                ..UiAgent::default()
+            }],
+            ..Snapshot::default()
+        };
+        let line = serde_json::to_string(&snapshot).unwrap();
+        assert_eq!(serde_json::from_str::<Snapshot>(&line).unwrap(), snapshot);
+    }
+}

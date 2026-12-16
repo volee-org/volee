@@ -1,6 +1,6 @@
 # NNNN. Title in the imperative or as a statement
 
-- Status: Proposed | Accepted | Superseded by [NNNN](NNNN-title.md)
+- Status: Proposed | Accepted | Superseded by NNNN (link to it)
 - Date: YYYY-MM-DD
 
 ## Context

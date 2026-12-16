@@ -1,0 +1,1 @@
+{"id":"cli:pane:process_info","result":{"process_info":{"foreground_process_group_id":28315,"foreground_processes":[{"argv":["-sh"],"argv0":"sh","cmdline":"-sh","cwd":"/tmp/volee-probe/alpha","name":"bash","pid":28315}],"pane_id":"w1:p1","shell_pid":28315},"type":"pane_process_info"}}

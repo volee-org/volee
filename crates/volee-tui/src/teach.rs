@@ -1,0 +1,168 @@
+//! What a new user is taught: the tree drawn while there is no agent, and the
+//! lines under All until a lead or a mission exists. Static text, nothing is
+//! stored: what a person sees follows from what exists (the guided start,
+//! section 3).
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use volee_proto::ui::Place;
+
+use crate::app::App;
+use crate::draw::{put, windows};
+use crate::theme::{self, bold, fg};
+
+/// The one line glossary, on screen here and in the documentation. A mission
+/// is "one goal, several repositories; its coordinator splits it".
+pub(crate) const LEAD: &str = "you talk to it, it hands out work";
+pub(crate) const WORKER: &str = "one task, one repository, its own branch";
+
+/// The hierarchy, when there is room for it.
+const DRAWING: [&str; 13] = [
+    "                                you",
+    "                                 │",
+    "                  ╭ ◆ lead ──────┴────────────────────╮",
+    "                  │ you talk to it, it hands out work │",
+    "                  ╰──────┬─────────────────────┬───────╯",
+    "         ╭ ◆ mission ────┴────────╮     ╭ ◆ worker ──────────────╮",
+    "         │ one goal, several      │     │ one task, one          │",
+    "         │ repositories; its      │     │ repository, its own    │",
+    "         │ coordinator splits it  │     │ branch                 │",
+    "         ╰──┬──────────────────┬──╯     ╰────────────────────────╯",
+    "      ╭ ◆ worker ──╮     ╭ ◆ worker ──╮",
+    "      │ in api     │     │ in web     │",
+    "      ╰────────────╯     ╰────────────╯",
+];
+
+/// The columns the drawing and the text under it need.
+const DRAWING_WIDTH: u16 = 92;
+
+/// The same, as an outline for a small terminal.
+fn outline() -> Vec<String> {
+    vec![
+        "you".to_owned(),
+        format!("╰─ ◆ lead         {LEAD}"),
+        "   ├─ ◆ mission   one goal, several repositories;".to_owned(),
+        "   │  │           its coordinator splits it".to_owned(),
+        "   │  ╰─ ◆ worker  in api, in web".to_owned(),
+        format!("   ╰─ ◆ worker    {WORKER}"),
+    ]
+}
+
+fn start(width: usize) -> Vec<String> {
+    windows::wrap(
+        "Start small: run claude in a repository, as you always do. It shows up here, \
+         and its questions come to you. A lead and missions can wait.",
+        width.min(84),
+    )
+}
+
+/// The box of the Tree while no session is open.
+pub(crate) fn empty_tree(buffer: &mut Buffer, body: Rect) {
+    let mut art: Vec<String> = DRAWING.iter().map(|&line| line.to_owned()).collect();
+    let fixed = 9; // blanks, the text, the keys and the frame
+    if body.width < DRAWING_WIDTH + 4 || body.height < 13 + fixed {
+        art = outline();
+    }
+    let mut lines: Vec<(String, bool)> = vec![(String::new(), false)];
+    lines.extend(art.into_iter().map(|line| (line, true)));
+    lines.push((String::new(), false));
+    let width = usize::from(body.width.saturating_sub(8).min(88));
+    lines.extend(start(width).into_iter().map(|line| (line, false)));
+    lines.push((String::new(), false));
+    lines.push((
+        "+ start an agent      S setup and repositories      D demo      ? keys".to_owned(),
+        false,
+    ));
+    let height = u16::try_from(lines.len() + 3).unwrap_or(u16::MAX);
+    let title = "no agent yet · how volee arranges them";
+    let inside = windows::window(buffer, body, 94, height, title);
+    for (index, (line, drawn)) in lines.iter().enumerate() {
+        let y = inside.y + u16::try_from(index).unwrap_or(u16::MAX - inside.y);
+        if y >= inside.bottom() {
+            return;
+        }
+        let x = inside.x + 2;
+        let width = inside.width.saturating_sub(3);
+        if *drawn {
+            painted(buffer, x, y, width, line);
+        } else {
+            put(buffer, x, y, width, line, fg(theme::TEXT));
+        }
+    }
+}
+
+/// A line of the drawing: the links faint, each `◆ role` like a card's title.
+fn painted(buffer: &mut Buffer, x: u16, y: u16, width: u16, line: &str) {
+    put(buffer, x, y, width, line, fg(theme::TEXT));
+    let mut role = false;
+    for column in x..x.saturating_add(width).min(buffer.area.right()) {
+        let symbol = buffer[(column, y)].symbol().to_owned();
+        if symbol == "◆" {
+            role = true;
+        }
+        let edge = symbol.chars().all(|c| "╭╮╰╯─│┬┴├".contains(c));
+        if edge && !symbol.trim().is_empty() {
+            role = false;
+            buffer[(column, y)].set_style(fg(theme::FAINT));
+        } else if role {
+            buffer[(column, y)].set_style(bold(theme::MAUVE));
+            // The word ends at the two spaces before its line of the glossary.
+            if symbol == " " && buffer[(column - 1, y)].symbol() == " " {
+                role = false;
+            }
+        }
+    }
+}
+
+/// The three lines under the list of a new user.
+pub(crate) const FIRST_SESSIONS: [&str; 3] = [
+    "These are your Claude Code sessions, started as usual. When one needs you it turns",
+    "red: answer in the panel below, or ↵ to see its screen.",
+    "+ starts an agent that volee can follow: a worker first, later a lead or a mission.",
+];
+
+/// [`FIRST_SESSIONS`] cut to `width` columns, the last one on lines of its own.
+pub(crate) fn first_sessions(width: usize) -> Vec<String> {
+    let [a, b, last] = FIRST_SESSIONS;
+    let mut lines = windows::wrap(&format!("{a} {b}"), width);
+    lines.extend(windows::wrap(last, width));
+    lines
+}
+
+impl App {
+    /// Whether no lead and no mission exists yet, open or closed: the view
+    /// opens on All and says what these sessions are.
+    pub(crate) fn newcomer(&self) -> bool {
+        self.snapshot.missions.is_empty()
+            && !self
+                .snapshot
+                .agents
+                .iter()
+                .any(|a| matches!(a.place, Place::Lead | Place::Mission))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_drawing_says_the_glossary() {
+        let drawn = DRAWING.join(" ");
+        for word in LEAD.split(' ') {
+            assert!(drawn.contains(word), "{word}");
+        }
+        assert!(DRAWING.iter().all(|l| l.chars().count() < 70));
+    }
+
+    #[test]
+    fn the_three_lines_fit_a_narrow_box() {
+        for width in [40, 74, 90] {
+            assert!(
+                first_sessions(width)
+                    .iter()
+                    .all(|l| l.chars().count() <= width)
+            );
+        }
+    }
+}

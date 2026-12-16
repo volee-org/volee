@@ -1,0 +1,1044 @@
+//! The socket methods of `volee_proto::act`: what the terminal interface
+//! does. Each one calls the services the hook server shares.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+use volee_core::delivery::{PrState, PullRequest};
+use volee_proto::act::{
+    Acted, AgentRef, ChangedFile, DecideParams, Decision, EditorInfo, EditorParams, EditorRun,
+    Extended, Finding, FixParams, IdParams, JournalLine, JournalPage, JournalParams, MergeParams,
+    ReviewView, Risk, RiskParams, RunIn, Settings, TidyWorktree, WorkView, WorktreeList,
+    WorktreeRow,
+};
+use volee_proto::methods::AgentCard;
+use volee_proto::ui::DecisionCard;
+use volee_store::{JournalEntry, NewJournalEntry};
+
+use crate::actions::Actions;
+use crate::error::DaemonError;
+use crate::questions::CARD_PREFIX;
+use crate::review::{Requested, Target};
+use crate::server::Shared;
+use crate::services::Services;
+use crate::support::blocking;
+
+fn services(shared: &Arc<Shared>) -> Result<Services, DaemonError> {
+    shared.services.get().cloned().ok_or_else(|| {
+        DaemonError::Unavailable(format!(
+            "this needs the hook server and Claude Code, see `{} daemon status`",
+            volee_proto::command_name()
+        ))
+    })
+}
+
+fn actions(shared: &Arc<Shared>) -> Result<Arc<Actions>, DaemonError> {
+    services(shared)?.actions.ok_or_else(|| {
+        DaemonError::Unavailable("the actions are unavailable (no database)".to_owned())
+    })
+}
+
+async fn agent(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
+    let view = services(shared)?.agents.latest().await;
+    view.agents
+        .into_iter()
+        .find(|agent| agent.session_id == session)
+        .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))
+}
+
+fn acted(ok: bool, message: impl Into<String>) -> Acted {
+    Acted {
+        ok,
+        message: message.into(),
+    }
+}
+
+// ---- decisions --------------------------------------------------------------
+
+/// `decisions.decide`: a held hook, or a question asked with `ask_human`.
+pub(crate) async fn decide(
+    shared: &Arc<Shared>,
+    params: DecideParams,
+) -> Result<Acted, DaemonError> {
+    if let Some(id) = params.id.strip_prefix(CARD_PREFIX) {
+        return answer_question(shared, id, params.decision).await;
+    }
+    let services = services(shared)?;
+    let card = services
+        .decisions
+        .cards()
+        .into_iter()
+        .find(|c| c.id == params.id);
+    let done = services
+        .decisions
+        .decide(&params.id, params.decision.clone());
+    match done {
+        Ok(()) => {
+            if let Some(card) = card {
+                record(shared, &card, &params.decision).await;
+            }
+            Ok(acted(true, ""))
+        }
+        Err(crate::decisions::DecideError::Gone) => Ok(acted(
+            false,
+            "this request is gone: it was answered in the terminal or it expired",
+        )),
+        Err(crate::decisions::DecideError::Invalid(why)) => Ok(acted(false, why)),
+    }
+}
+
+/// Writes a decision in the journal, with the agent's branch when it has one.
+async fn record(shared: &Arc<Shared>, card: &DecisionCard, decision: &Decision) {
+    let Ok(actions) = actions(shared) else {
+        return;
+    };
+    let (kind, message) = match decision {
+        Decision::Allow { suggestion: None } => ("allow", format!("Allowed: {}", card.summary)),
+        Decision::Allow {
+            suggestion: Some(index),
+        } => (
+            "allow",
+            format!(
+                "Allowed ({}): {}",
+                card.suggestions
+                    .get(*index)
+                    .map_or("a suggested rule", |s| s.label.as_str()),
+                card.summary
+            ),
+        ),
+        Decision::Deny { message } => (
+            "deny",
+            match message.as_deref().filter(|m| !m.trim().is_empty()) {
+                Some(why) => format!("Denied: {} ({why})", card.summary),
+                None => format!("Denied: {}", card.summary),
+            },
+        ),
+        Decision::Answer { answers } => (
+            "answer",
+            answers
+                .iter()
+                .map(|(question, answer)| format!("Answered \"{question}\": {answer}"))
+                .collect::<Vec<_>>()
+                .join("; "),
+        ),
+        Decision::Terminal => (
+            "terminal",
+            format!("Left to the terminal: {}", card.summary),
+        ),
+    };
+    let target = agent(shared, &card.session_id)
+        .await
+        .ok()
+        .and_then(|agent| Target::of(&agent));
+    let name = card.asked_by.clone();
+    let session = card.session_id.clone();
+    let _ = blocking(move || {
+        let (repo, branch, tip) = target.map_or_else(
+            || (String::new(), name.unwrap_or(session), String::new()),
+            |target| {
+                let tip = target.tip().unwrap_or_default();
+                (target.repo_key(), target.branch.clone(), tip)
+            },
+        );
+        actions.note(&NewJournalEntry {
+            at: now(),
+            repo: &repo,
+            branch: &branch,
+            tip: &tip,
+            kind,
+            ok: true,
+            automatic: false,
+            message: &message,
+        });
+    })
+    .await;
+}
+
+/// The person's answer to an `ask_human` question, which the agent reads
+/// when it next asks for its answers.
+async fn answer_question(
+    shared: &Arc<Shared>,
+    id: &str,
+    decision: Decision,
+) -> Result<Acted, DaemonError> {
+    let body = match decision {
+        Decision::Answer { answers } => answers.into_values().collect::<Vec<_>>().join("\n"),
+        Decision::Deny { message } => message
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or_else(|| "I will not answer this question.".to_owned()),
+        Decision::Allow { .. } => return Ok(acted(false, "a question is answered, not allowed")),
+        Decision::Terminal => {
+            return Ok(acted(
+                false,
+                "this question was asked through volee: it has no terminal dialog",
+            ));
+        }
+    };
+    let id: i64 = id
+        .parse()
+        .map_err(|_| DaemonError::InvalidParams("not a question id".to_owned()))?;
+    let Some(question) = shared.questions.open(id)? else {
+        return Ok(acted(false, "this question is already answered"));
+    };
+    if !shared.questions.answer(id, &body, shared.now())? {
+        return Ok(acted(false, "this question is already answered"));
+    }
+    let card = crate::questions::card(&question);
+    record(
+        shared,
+        &card,
+        &Decision::Answer {
+            answers: BTreeMap::from([(question.question.clone(), body)]),
+        },
+    )
+    .await;
+    Ok(acted(true, ""))
+}
+
+/// `decisions.extend`.
+pub(crate) fn extend(shared: &Arc<Shared>, params: &IdParams) -> Result<Extended, DaemonError> {
+    Ok(Extended {
+        expires_at: services(shared)?.decisions.extend(&params.id),
+    })
+}
+
+// ---- finished work ----------------------------------------------------------
+
+/// `work.get`.
+pub(crate) async fn work(shared: &Arc<Shared>, params: AgentRef) -> Result<WorkView, DaemonError> {
+    let agent = agent(shared, &params.session_id).await?;
+    let services = services(shared)?;
+    blocking(move || build_view(&services, &agent)).await
+}
+
+fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
+    let read_at = now().max(0).unsigned_abs();
+    let target = Target::of(agent);
+    // The tip first, then everything at that tip: one consistent read.
+    let tip = target.as_ref().and_then(Target::tip);
+    let work = crate::work::build(agent, services.projects.as_deref(), tip.as_deref());
+    let risk = services
+        .assessments
+        .as_ref()
+        .zip(target.as_ref())
+        .and_then(|(assessments, target)| assessments.assess(target))
+        .map(|view| Risk {
+            level: view.level.as_str().to_owned(),
+            reasons: view.reasons,
+            computed: view.computed.as_str().to_owned(),
+            overridden: view.overridden,
+        });
+    let spelled = |value: &dyn erased::Word| value.word();
+    let plan = work
+        .plan
+        .iter()
+        .flat_map(|plan| &plan.steps)
+        .map(|step| {
+            let mark = match spelled(&step.status).as_str() {
+                "done" | "completed" => "✓",
+                "in-progress" | "in_progress" => "●",
+                _ => "○",
+            };
+            format!("{mark} {}", step.text)
+        })
+        .collect();
+    let tests = match (work.tests.ran, work.tests.last) {
+        (0, _) => "no test run seen".to_owned(),
+        (_, "passed") => "tests passed".to_owned(),
+        (_, "failed") => "tests failed".to_owned(),
+        _ => "tests ran, outcome unknown".to_owned(),
+    };
+    WorkView {
+        session_id: agent.session_id.clone(),
+        branch: work.diff.branch.clone(),
+        base: work.diff.base.clone(),
+        base_source: agent
+            .repo
+            .as_ref()
+            .and_then(|repo| repo.base_source.clone()),
+        tip,
+        read_at,
+        summary: work.summary.text.clone().unwrap_or(work.summary.line),
+        plan,
+        open_points: work.open_points,
+        commits: work
+            .commits
+            .iter()
+            .map(|c| format!("{} {}", &c.sha[..c.sha.len().min(7)], c.subject))
+            .collect(),
+        files: work
+            .files
+            .into_iter()
+            .map(|file| ChangedFile {
+                status: spelled(&file.status)
+                    .chars()
+                    .next()
+                    .map(|c| c.to_ascii_uppercase().to_string())
+                    .unwrap_or_default(),
+                path: file.path,
+                insertions: file.insertions,
+                deletions: file.deletions,
+            })
+            .collect(),
+        tests,
+        risk,
+        review: review_view(services, target.as_ref(), None),
+        pull_request: agent
+            .git
+            .as_ref()
+            .and_then(|git| git.pull_request.as_ref())
+            .map(|pr| pr.number),
+        diff_error: work.diff.error,
+        mergeable: agent.finished_work,
+    }
+}
+
+/// The word a serializable enum is written as.
+mod erased {
+    pub(super) trait Word {
+        fn word(&self) -> String;
+    }
+
+    impl<T: serde::Serialize> Word for T {
+        fn word(&self) -> String {
+            serde_json::to_value(self)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_default()
+        }
+    }
+}
+
+fn review_view(
+    services: &Services,
+    target: Option<&Target>,
+    message: Option<String>,
+) -> ReviewView {
+    let Some(reviews) = services.reviews.as_ref() else {
+        return ReviewView {
+            status: "disabled".to_owned(),
+            message,
+            ..ReviewView::default()
+        };
+    };
+    let Some(review) = target.and_then(|target| reviews.current(target)) else {
+        return ReviewView {
+            status: if reviews.enabled() {
+                "none"
+            } else {
+                "disabled"
+            }
+            .to_owned(),
+            message,
+            ..ReviewView::default()
+        };
+    };
+    ReviewView {
+        status: review.status,
+        model: Some(review.model),
+        findings: review
+            .findings
+            .into_iter()
+            .map(|finding| {
+                // The stored finding's types vary: read it through its JSON.
+                let text = |value: &Value| match value {
+                    Value::String(text) => Some(text.clone()),
+                    Value::Null => None,
+                    other => Some(other.to_string()),
+                };
+                let value = json!({
+                    "file": finding.file,
+                    "line": finding.line,
+                    "severity": finding.severity,
+                    "summary": finding.summary,
+                });
+                Finding {
+                    file: text(&value["file"]).unwrap_or_default(),
+                    line: value["line"].as_u64().and_then(|l| u32::try_from(l).ok()),
+                    severity: text(&value["severity"]),
+                    summary: text(&value["summary"]).unwrap_or_default(),
+                }
+            })
+            .collect(),
+        message: message.or(review.error),
+    }
+}
+
+async fn review_target(shared: &Arc<Shared>, session: &str) -> Result<Target, DaemonError> {
+    Target::of(&agent(shared, session).await?).ok_or_else(|| {
+        DaemonError::InvalidParams("this agent has no branch and base to review".to_owned())
+    })
+}
+
+/// `review.get`.
+pub(crate) async fn review_get(
+    shared: &Arc<Shared>,
+    params: AgentRef,
+) -> Result<ReviewView, DaemonError> {
+    let target = review_target(shared, &params.session_id).await?;
+    let services = services(shared)?;
+    blocking(move || review_view(&services, Some(&target), None)).await
+}
+
+/// `review.request`.
+pub(crate) async fn review_request(
+    shared: &Arc<Shared>,
+    params: AgentRef,
+) -> Result<ReviewView, DaemonError> {
+    let target = review_target(shared, &params.session_id).await?;
+    let services = services(shared)?;
+    let handle = tokio::runtime::Handle::current();
+    blocking(move || {
+        let Some(reviews) = services.reviews.clone() else {
+            return review_view(&services, Some(&target), None);
+        };
+        // A failed review is asked again; a finished one is kept.
+        let retry = reviews
+            .current(&target)
+            .is_some_and(|review| review.status == "failed");
+        // A queued review says so itself: its status is "running".
+        let said = match reviews.request(&handle, &target, retry) {
+            Requested::Queued => return review_view(&services, Some(&target), None),
+            Requested::Exists => "this tip has a review already",
+            Requested::Skipped => "the rules skip the review of this change (0 reviewers)",
+            Requested::Disabled => "reviews are switched off (review.enabled in config.lua)",
+            Requested::NoTip => "the branch has no tip",
+        };
+        review_view(&services, Some(&target), Some(said.to_owned()))
+    })
+    .await
+}
+
+/// `work.set_risk`.
+pub(crate) async fn set_risk(
+    shared: &Arc<Shared>,
+    params: RiskParams,
+) -> Result<Acted, DaemonError> {
+    let level = match params.level.as_deref() {
+        None => None,
+        Some("low") => Some(volee_rules::Risk::Low),
+        Some("medium") => Some(volee_rules::Risk::Medium),
+        Some("high") => Some(volee_rules::Risk::High),
+        Some(other) => {
+            return Ok(acted(false, format!("{other:?} is not a risk level")));
+        }
+    };
+    let target = review_target(shared, &params.session_id).await?;
+    let Some(assessments) = services(shared)?.assessments else {
+        return Ok(acted(false, "the risk of changes is unavailable"));
+    };
+    blocking(move || match assessments.set_override(&target, level) {
+        Some(view) => acted(true, format!("risk: {}", view.level.as_str())),
+        None => acted(false, "the branch has no tip"),
+    })
+    .await
+}
+
+/// `work.merge`: only the commit the person read.
+pub(crate) async fn merge(shared: &Arc<Shared>, params: MergeParams) -> Result<Acted, DaemonError> {
+    let agent = agent(shared, &params.session_id).await?;
+    let actions = actions(shared)?;
+    blocking(move || {
+        if Target::of(&agent)
+            .and_then(|target| target.tip())
+            .as_deref()
+            != Some(&params.tip)
+        {
+            return acted(
+                false,
+                "Not merged, nothing changed: the branch moved since you read it, read it again",
+            );
+        }
+        let base = agent.repo.as_ref().and_then(|repo| repo.base.as_deref());
+        if params.base.is_some() && params.base.as_deref() != base {
+            return acted(
+                false,
+                "Not merged, nothing changed: the base changed since you read the work, read it again",
+            );
+        }
+        let done = actions.merge(&agent, None);
+        acted(done.ok, done.message)
+    })
+    .await
+}
+
+/// `work.fix`.
+pub(crate) async fn fix(shared: &Arc<Shared>, params: FixParams) -> Result<Acted, DaemonError> {
+    let agent = agent(shared, &params.session_id).await?;
+    let actions = actions(shared)?;
+    let handle = tokio::runtime::Handle::current();
+    blocking(move || {
+        let done = actions.ask_fix(&handle, &agent, &params.text);
+        acted(done.ok, done.message)
+    })
+    .await
+}
+
+// ---- editors and settings ---------------------------------------------------
+
+/// The person's editors: `config.lua`, else their `rules.lua`, else `nvim`.
+/// Never a repository's.
+fn editors(shared: &Arc<Shared>) -> Vec<volee_config::EditorEntry> {
+    let own = &shared.settings.editors;
+    if !own.is_empty() {
+        return own.clone();
+    }
+    let rules = shared
+        .services
+        .get()
+        .and_then(Services::rules)
+        .map(|rules| rules.info(None).editors)
+        .unwrap_or_default();
+    if !rules.is_empty() {
+        return rules
+            .into_iter()
+            .map(|editor| volee_config::EditorEntry {
+                name: editor.name,
+                place: match editor.kind {
+                    volee_rules::EditorKind::Terminal => volee_config::EditorPlace::Pane,
+                    volee_rules::EditorKind::External => volee_config::EditorPlace::App,
+                },
+                open: editor.cmd,
+                open_dir: None,
+            })
+            .collect();
+    }
+    vec![volee_config::EditorEntry {
+        name: "nvim".to_owned(),
+        place: volee_config::EditorPlace::Pane,
+        open: "nvim +{line} {file}".to_owned(),
+        open_dir: Some("nvim {dir}".to_owned()),
+    }]
+}
+
+fn run_in(place: volee_config::EditorPlace) -> RunIn {
+    match place {
+        volee_config::EditorPlace::Pane => RunIn::Pane,
+        volee_config::EditorPlace::App => RunIn::App,
+    }
+}
+
+/// `ui.settings`.
+pub(crate) async fn settings(shared: &Arc<Shared>) -> Result<Settings, DaemonError> {
+    let shared = Arc::clone(shared);
+    blocking(move || Settings {
+        editors: editors(&shared)
+            .into_iter()
+            .map(|editor| EditorInfo {
+                name: editor.name,
+                run_in: run_in(editor.place),
+            })
+            .collect(),
+        diff: shared
+            .settings
+            .diff
+            .clone()
+            .unwrap_or_else(|| "delta".to_owned()),
+        back: shared.settings.view.back.clone().unwrap_or_default(),
+        animations: shared.settings.animations.unwrap_or(true),
+    })
+    .await
+}
+
+/// The command of `editor` for a file of the worktree `dir`, or for the
+/// whole worktree.
+#[allow(clippy::single_match_else)] // The two ways to open, side by side.
+fn editor_words(
+    editor: &volee_config::EditorEntry,
+    dir: &Path,
+    repo: &str,
+    file: Option<&str>,
+    line: u32,
+) -> Result<Vec<String>, String> {
+    let (cmd, path) = match file {
+        Some(file) => (
+            editor.open.clone(),
+            crate::actions::editor::inside(dir, file)?,
+        ),
+        None => {
+            let cmd = editor.open_dir.clone().unwrap_or_else(|| {
+                let program = editor.open.split_whitespace().next().unwrap_or_default();
+                format!("{program} {{dir}}")
+            });
+            (cmd, dir.to_path_buf())
+        }
+    };
+    volee_rules::Editor {
+        name: editor.name.clone(),
+        kind: volee_rules::EditorKind::Terminal,
+        cmd,
+    }
+    .command(&volee_rules::EditorTarget {
+        file: path.to_string_lossy().into_owned(),
+        line: line.max(1),
+        dir: dir.to_string_lossy().into_owned(),
+        repo: repo.to_owned(),
+    })
+    .map_err(|error| error.to_string())
+}
+
+/// `editor.command`: the daemon resolves, the client runs.
+pub(crate) async fn editor_command(
+    shared: &Arc<Shared>,
+    params: EditorParams,
+) -> Result<EditorRun, DaemonError> {
+    let agent = match &params.session_id {
+        Some(session) => Some(agent(shared, session).await?),
+        None => None,
+    };
+    let dir = agent
+        .as_ref()
+        .map(|agent| {
+            agent
+                .repo
+                .as_ref()
+                .and_then(|repo| repo.worktree.clone())
+                .unwrap_or_else(|| agent.cwd.clone())
+        })
+        .or_else(|| params.dir.clone())
+        .ok_or_else(|| DaemonError::InvalidParams("no worktree to open".to_owned()))?;
+    let repo = agent
+        .as_ref()
+        .and_then(|agent| agent.repo.as_ref())
+        .map_or_else(String::new, |repo| repo.name.clone());
+    let shared = Arc::clone(shared);
+    blocking(move || {
+        let mut run = EditorRun {
+            argv: Vec::new(),
+            cwd: dir.clone(),
+            run_in: RunIn::Pane,
+            error: None,
+        };
+        let Some(editor) = editors(&shared)
+            .into_iter()
+            .find(|editor| editor.name == params.editor)
+        else {
+            run.error = Some(format!("no editor named {:?}", params.editor));
+            return run;
+        };
+        run.run_in = run_in(editor.place);
+        match editor_words(&editor, &dir, &repo, params.file.as_deref(), params.line) {
+            Ok(argv) => run.argv = argv,
+            Err(why) => run.error = Some(why),
+        }
+        run
+    })
+    .await
+}
+
+// ---- journal ----------------------------------------------------------------
+
+fn line(entry: JournalEntry) -> JournalLine {
+    JournalLine {
+        id: entry.id,
+        at: entry.at,
+        repo: entry.repo,
+        branch: entry.branch,
+        kind: entry.kind,
+        ok: entry.ok,
+        automatic: entry.automatic,
+        message: entry.message,
+    }
+}
+
+/// `journal.list`.
+pub(crate) async fn journal(
+    shared: &Arc<Shared>,
+    params: JournalParams,
+) -> Result<JournalPage, DaemonError> {
+    let actions = actions(shared)?;
+    let limit = params.limit.clamp(1, 500);
+    blocking(move || {
+        // ponytail: the journal is read newest first and cut here; a query by
+        // id when it grows past a few hundred entries.
+        let entries = actions
+            .journal(if params.before.is_some() { 2000 } else { limit })
+            .into_iter()
+            .filter(|entry| params.before.is_none_or(|before| entry.id < before))
+            .take(limit as usize)
+            .map(line)
+            .collect();
+        JournalPage { entries }
+    })
+    .await
+}
+
+// ---- worktrees --------------------------------------------------------------
+
+/// What the worktree list needs besides git.
+struct Facts {
+    /// The repositories: main checkouts, with the base the person set.
+    repos: BTreeMap<PathBuf, Option<String>>,
+    /// Live sessions: their directory and name.
+    live: Vec<(PathBuf, String)>,
+    /// Tips volee merged.
+    merged: BTreeSet<String>,
+}
+
+async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
+    let services = services(shared)?;
+    let view = services.agents.latest().await;
+    let mut repos = BTreeMap::new();
+    let mut live = Vec::new();
+    for agent in &view.agents {
+        if let Some(repo) = &agent.repo {
+            repos.entry(repo.root.clone()).or_insert(None);
+        }
+        if agent.alive {
+            let dir = agent
+                .repo
+                .as_ref()
+                .and_then(|repo| repo.worktree.clone())
+                .unwrap_or_else(|| agent.cwd.clone());
+            live.push((
+                dir,
+                agent
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| agent.session_id.chars().take(8).collect()),
+            ));
+        }
+    }
+    for repo in shared.settings.current_repos().into_values() {
+        repos.insert(repo.path, repo.base);
+    }
+    let actions = actions(shared)?;
+    let merged = blocking(move || {
+        actions
+            .journal(2000)
+            .into_iter()
+            .filter(|entry| entry.ok && entry.kind == "merge")
+            .map(|entry| entry.tip)
+            .collect()
+    })
+    .await?;
+    Ok(Facts {
+        repos,
+        live,
+        merged,
+    })
+}
+
+fn same(a: &Path, b: &Path) -> bool {
+    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
+
+/// Whether `path` is `dir` or inside it.
+fn inside_dir(path: &Path, dir: &Path) -> bool {
+    path.starts_with(dir)
+        || matches!((path.canonicalize(), dir.canonicalize()), (Ok(a), Ok(b)) if a.starts_with(&b))
+}
+
+/// Whether `tip` is already part of `base`: an empty branch, a fast-forward
+/// merge or a merged branch all leave the tip in the history of the base, so
+/// nothing would be lost (ADR 0006).
+fn part_of_base(repo: &Path, base: &str, tip: &str) -> bool {
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["merge-base", "--is-ancestor", tip, base])
+        .output()
+        .is_ok_and(|out| out.status.success())
+}
+
+/// Whether a merge commit of `base` took `tip` in.
+fn merged_by_commit(repo: &Path, base: &str, tip: &str) -> bool {
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args([
+            "log",
+            "--merges",
+            "--max-count=500",
+            "--format=%P",
+            base,
+            "--",
+        ])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .is_some_and(|out| {
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .any(|parents| parents.split(' ').skip(1).any(|parent| parent == tip))
+        })
+}
+
+fn worktree_rows(
+    git: &dyn volee_git::Git,
+    forge: Option<&dyn volee_git::Forge>,
+    facts: &Facts,
+) -> WorktreeList {
+    let mut list = WorktreeList::default();
+    let mut seen: Vec<PathBuf> = Vec::new();
+    for (root, configured) in &facts.repos {
+        if seen.iter().any(|done| same(done, root)) {
+            continue;
+        }
+        seen.push(root.clone());
+        let worktrees = match git.worktrees(root) {
+            Ok(worktrees) => worktrees,
+            Err(error) => {
+                list.errors.push(format!("{}: {error}", root.display()));
+                continue;
+            }
+        };
+        let repo_name = root
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let origin = git.origin(root).ok().flatten();
+        for (index, worktree) in worktrees.iter().enumerate() {
+            if worktree.bare || !worktree.path.is_dir() {
+                continue;
+            }
+            let main = index == 0;
+            let (found, compare) = volee_git::base_and_comparison(
+                git,
+                root,
+                worktree.branch.as_deref(),
+                configured.as_deref(),
+            )
+            .unwrap_or_default();
+            let guessed = found
+                .as_ref()
+                .is_some_and(|found| found.source == volee_git::BaseSource::Guess);
+            let base_source = found.as_ref().map(|found| found.source.label().to_owned());
+            let base = found.map(|found| found.branch);
+            let mut row = WorktreeRow {
+                repo: root.clone(),
+                repo_name: repo_name.clone(),
+                path: worktree.path.clone(),
+                branch: worktree.branch.clone(),
+                base: base.clone(),
+                base_source,
+                main,
+                ..WorktreeRow::default()
+            };
+            row.agents = facts
+                .live
+                .iter()
+                .filter(|(dir, _)| {
+                    inside_dir(dir, &worktree.path)
+                        // A linked worktree may live inside the main checkout.
+                        && !worktrees.iter().skip(1).any(|other| {
+                            !same(&other.path, &worktree.path)
+                                && other.path.starts_with(&worktree.path)
+                                && inside_dir(dir, &other.path)
+                        })
+                })
+                .map(|(_, name)| name.clone())
+                .collect();
+            let mut tip = worktree.head.clone();
+            if let (Some(branch), Some(base)) = (&worktree.branch, &compare) {
+                match git.delivery(
+                    &worktree.path,
+                    &volee_git::DeliveryQuery {
+                        branch,
+                        base,
+                        unmerged_tip: None,
+                    },
+                ) {
+                    Ok(report) => {
+                        row.ahead = report.delivery.commits;
+                        row.dirty = report.delivery.dirty;
+                        tip = report.delivery.tip.or(tip);
+                    }
+                    Err(error) => list
+                        .errors
+                        .push(format!("{}: {error}", worktree.path.display())),
+                }
+            }
+            if let (false, Some(tip), Some(branch), Some(base)) =
+                (main, &tip, &worktree.branch, &base)
+            {
+                let pull_request = forge.zip(origin.as_ref()).and_then(|(forge, origin)| {
+                    let head = volee_git::BranchHead {
+                        branch,
+                        origin: Some(origin),
+                        tip,
+                    };
+                    forge.pull_request(root, &head).ok().flatten()
+                });
+                row.pull_request = pull_request.as_ref().map(|pr| pr.number);
+                // A guessed base proves nothing about delivery.
+                let base = (!guessed).then_some(base.as_str());
+                row.delivered = delivery_proof(root, base, tip, facts, pull_request.as_ref());
+            }
+            row.kept_because = kept_because(&row, worktree.locked.as_deref());
+            list.rows.push(row);
+        }
+    }
+    list
+}
+
+/// Why the work at `tip` counts as delivered, when it does.
+fn delivery_proof(
+    root: &Path,
+    base: Option<&str>,
+    tip: &str,
+    facts: &Facts,
+    pull_request: Option<&PullRequest>,
+) -> Option<String> {
+    if facts.merged.contains(tip) {
+        Some("merged by volee".to_owned())
+    } else if let Some(pr) = pull_request.filter(|pr| pr.state == PrState::Merged) {
+        Some(format!("pull request #{} is merged", pr.number))
+    } else {
+        base.filter(|base| part_of_base(root, base, tip) || merged_by_commit(root, base, tip))
+            .map(|base| format!("merged into {base}"))
+    }
+}
+
+/// Why a worktree stays: nothing is removed without evidence (ADR 0006).
+fn kept_because(row: &WorktreeRow, locked: Option<&str>) -> Option<String> {
+    if row.main {
+        Some("the main checkout".to_owned())
+    } else if !row.agents.is_empty() {
+        Some(format!("{} is in it", row.agents.join(", ")))
+    } else if row.dirty {
+        Some("uncommitted changes".to_owned())
+    } else if let Some(reason) = locked {
+        Some(format!("locked {reason}").trim().to_owned())
+    } else if row.branch.is_none() {
+        Some("no branch: nothing would keep its commits".to_owned())
+    } else if row.delivered.is_none() {
+        Some("no proof that its work landed".to_owned())
+    } else {
+        None
+    }
+}
+
+async fn read_worktrees(shared: &Arc<Shared>) -> Result<WorktreeList, DaemonError> {
+    let facts = facts(shared).await?;
+    let git = crate::support::git(shared)?;
+    let forge = shared.forge_client.clone();
+    blocking(move || worktree_rows(git.as_ref(), forge.as_deref(), &facts)).await
+}
+
+/// `worktrees.list`.
+pub(crate) async fn worktrees(shared: &Arc<Shared>) -> Result<WorktreeList, DaemonError> {
+    read_worktrees(shared).await
+}
+
+/// `worktrees.tidy`: judged again from git right before it is removed, never
+/// forced, and the branch stays.
+pub(crate) async fn tidy(shared: &Arc<Shared>, params: TidyWorktree) -> Result<Acted, DaemonError> {
+    let list = read_worktrees(shared).await?;
+    let Some(row) = list
+        .rows
+        .into_iter()
+        .find(|row| same(&row.path, &params.path) && same(&row.repo, &params.repo))
+    else {
+        return Ok(acted(false, "this worktree is gone"));
+    };
+    if let Some(why) = &row.kept_because {
+        return Ok(acted(false, format!("Kept: {why}")));
+    }
+    let actions = actions(shared)?;
+    let git = crate::support::git(shared)?;
+    blocking(move || {
+        if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
+            return acted(false, format!("Kept: {error}"));
+        }
+        let branch = row.branch.clone().unwrap_or_default();
+        let message = format!(
+            "Removed the worktree {} ({}); the branch {branch} is kept",
+            row.path.display(),
+            row.delivered.as_deref().unwrap_or_default()
+        );
+        actions.note(&NewJournalEntry {
+            at: now(),
+            repo: &row.repo.to_string_lossy(),
+            branch: &branch,
+            tip: "",
+            kind: "tidy",
+            ok: true,
+            automatic: false,
+            message: &message,
+        });
+        acted(true, message)
+    })
+    .await
+}
+
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+        })
+}
+
+#[cfg(test)]
+mod delivery_tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()
+            .expect("git runs");
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    fn repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("tempdir");
+        git(dir.path(), &["init", "-q", "-b", "main"]);
+        git(dir.path(), &["commit", "-q", "--allow-empty", "-m", "root"]);
+        dir
+    }
+
+    fn facts() -> Facts {
+        Facts {
+            repos: BTreeMap::default(),
+            live: Vec::default(),
+            merged: BTreeSet::default(),
+        }
+    }
+
+    #[test]
+    fn an_empty_branch_is_part_of_its_base() {
+        let dir = repo();
+        git(dir.path(), &["branch", "work"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        assert_eq!(proof.as_deref(), Some("merged into main"));
+    }
+
+    #[test]
+    fn a_fast_forward_merge_counts() {
+        let dir = repo();
+        git(dir.path(), &["switch", "-q", "-c", "work"]);
+        git(dir.path(), &["commit", "-q", "--allow-empty", "-m", "work"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        git(dir.path(), &["switch", "-q", "main"]);
+        git(dir.path(), &["merge", "-q", "--ff-only", "work"]);
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        assert!(proof.is_some());
+    }
+
+    #[test]
+    fn a_branch_with_its_own_commit_is_not_delivered() {
+        let dir = repo();
+        git(dir.path(), &["switch", "-q", "-c", "work"]);
+        git(dir.path(), &["commit", "-q", "--allow-empty", "-m", "work"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        git(dir.path(), &["switch", "-q", "main"]);
+        assert!(delivery_proof(dir.path(), Some("main"), &tip, &facts(), None).is_none());
+        // A guessed base proves nothing.
+        assert!(delivery_proof(dir.path(), None, &tip, &facts(), None).is_none());
+    }
+}

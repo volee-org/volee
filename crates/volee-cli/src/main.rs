@@ -4,32 +4,22 @@
 //! printing is allowed in this crate and only here.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
-mod background;
 mod cmd;
 mod connect;
-mod resolve;
+mod hook_token;
 mod table;
 mod text;
-mod tools;
 
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
-use volee_core::AgentId;
-use volee_core::message::MessageKind;
-use volee_core::mission::MissionKind;
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 
-/// See, launch and coordinate every coding agent on your machine. Without a
-/// command, opens the interface.
+/// See what your coding agents did and decide, with as little reading as the
+/// risk allows.
 #[derive(Debug, Parser)]
-#[command(name = "volee", version = volee_core::VERSION, about, long_about = None)]
+#[command(name = "volee", version = volee_core::LONG_VERSION, about, long_about = None)]
 struct Cli {
-    /// The interface's theme, instead of the one in the configuration: a
-    /// built-in one or a file in ~/.config/volee/themes. Without it and
-    /// without a configured theme, volee picks a light or a dark one to
-    /// match your terminal.
-    #[arg(long, value_name = "NAME")]
-    theme: Option<String>,
+    /// Without one, the terminal interface opens.
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -39,139 +29,89 @@ enum Command {
     /// Show, create or check the configuration file.
     #[command(subcommand)]
     Config(ConfigCommand),
+    /// Try the interface on an invented machine: the same screens and keys,
+    /// with no daemon, no Claude Code and no quota. Nothing is written.
+    Demo,
+    /// Set volee up with the help of a Claude Code session: it asks how you
+    /// work and proposes each change, which you run.
+    Setup {
+        /// Only print what was found: Claude Code, the multiplexer, the open
+        /// sessions, the repositories and the hooks. Nothing is written.
+        #[arg(long)]
+        detect: bool,
+        /// As JSON.
+        #[arg(long, requires = "detect")]
+        json: bool,
+        /// The model of the session.
+        #[arg(long, conflicts_with = "detect", default_value = volee_tui::launch::SETUP_MODEL)]
+        model: String,
+    },
+    /// List, add or remove the repositories volee knows.
+    #[command(subcommand)]
+    Repos(ReposCommand),
     /// Start, stop or inspect the background daemon.
     #[command(subcommand)]
     Daemon(DaemonCommand),
-    /// List every agent, the ones that need you first.
+    /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
         #[arg(long)]
         json: bool,
     },
-    /// Launch an agent on a new branch, in its own worktree.
-    Spawn {
-        /// The repository: a name from the configuration, or a directory.
-        repo: String,
-        /// The branch to create for the agent.
-        branch: String,
-        /// The task, as the agent's first prompt.
-        task: String,
-        /// The branch to start from; the repository's default branch when
-        /// absent.
+    /// List the Claude Code sessions the daemon sees: state, repository,
+    /// branch, how far the branch is from its base, and finished work with
+    /// its diff summary. `agents setup|status|remove` wires the agents' hooks.
+    #[command(args_conflicts_with_subcommands = true)]
+    Agents {
+        #[command(subcommand)]
+        action: Option<AgentsCommand>,
+        /// Print JSON instead of a table.
         #[arg(long)]
-        base: Option<String>,
-        /// The model; the configured one, else Claude Code's default.
-        #[arg(long)]
-        model: Option<String>,
-        /// A display name; derived from the repository and branch when
-        /// absent.
-        #[arg(long)]
-        name: Option<String>,
-        /// The harness: claude-code (the default) or opencode.
-        #[arg(long)]
-        harness: Option<String>,
-    },
-    /// Start a lead here and talk to it: it launches agents and missions
-    /// for you, and never codes; Ctrl+Space then q leaves it running.
-    Lead {
-        /// What you ask of it at once; without it, the lead waits for you.
-        task: Option<String>,
-        /// A display name; `lead-<this directory>` when absent.
-        #[arg(long)]
-        name: Option<String>,
-        /// The model; the configured one, else Claude Code's default.
-        #[arg(long)]
-        model: Option<String>,
-    },
-    /// Run any program as an agent, in this terminal; Ctrl+Space then q leaves it
-    /// running.
-    Run {
-        /// The agent's name; the name of this directory when absent.
-        #[arg(long)]
-        name: Option<String>,
-        /// The command line, after `--`.
-        #[arg(last = true, required = true)]
-        command: Vec<String>,
-    },
-    /// Take an agent over in this terminal; Ctrl+Space then q comes back.
-    Attach {
-        /// The agent: its name, short id or id.
-        agent: String,
-    },
-    /// Print an agent's screen as it looks now, as plain text.
-    Logs {
-        /// The agent: its name, short id or id.
-        agent: String,
-    },
-    /// Show an agent's changes against the branch it started from.
-    Diff {
-        /// The agent: its name, short id or id.
-        agent: String,
-        /// The full patch instead of a summary by file.
-        #[arg(long)]
-        full: bool,
-    },
-    /// Stop an agent volee launched; its conversation is kept.
-    Stop {
-        /// The agent: its name, short id or id.
-        agent: String,
-    },
-    /// Move an agent volee does not host (a background session, or one that
-    /// ended) into a volee host, so that you can take it over.
-    Adopt {
-        /// The agent: its name, short id or id.
-        agent: String,
-    },
-    /// Stop listing an agent that no longer runs; its sessions, worktree and
-    /// branch stay as they are.
-    Forget {
-        /// The agent: its name, short id or id.
-        agent: String,
-    },
-    /// Remove the worktree of an agent whose work landed; its branch is kept.
-    Tidy {
-        /// The agent: its name, short id or id.
-        #[arg(required_unless_present = "all", conflicts_with = "all")]
-        agent: Option<String>,
-        /// Every agent volee launched whose evidence allows it.
+        json: bool,
+        /// Include sessions whose process ended.
         #[arg(long)]
         all: bool,
-        /// Only say what would be removed and what kept.
+    },
+    /// Write the hook settings that make Claude Code post its events to the
+    /// daemon, and check that the daemon answers.
+    Doctor {
+        /// The git repository to write `.claude/settings.local.json` in;
+        /// when absent, the current directory if it is a repository's root.
+        #[arg(long, value_name = "DIR", conflicts_with = "user")]
+        project: Option<std::path::PathBuf>,
+        /// Write `~/.claude/settings.json` instead: every Claude Code session
+        /// of this user then reports to the daemon.
         #[arg(long)]
-        dry_run: bool,
+        user: bool,
+        /// Remove volee's hooks from that file instead of writing them.
+        #[arg(long)]
+        remove: bool,
     },
-    /// Send messages to agents.
-    #[command(subcommand)]
-    Msg(MsgCommand),
-    /// Summarize a mission's thread, or your thread with an agent, with a
-    /// model. Off unless `summaries = true` under `[messages]`.
-    Summary {
-        /// A mission (title, short id or id) or an agent (name, short id or
-        /// id).
-        target: String,
+    /// List the hook events the daemon stored, oldest first.
+    Events {
+        /// Only this Claude Code session.
+        #[arg(long, value_name = "ID")]
+        session: Option<String>,
+        /// Only the newest N events.
+        #[arg(long, value_name = "N")]
+        limit: Option<u32>,
+        /// Print JSON, with each raw payload, instead of a table.
+        #[arg(long)]
+        json: bool,
     },
-    /// Start, follow, abort or close missions across repositories.
+    /// List the missions: one goal over one or more repositories.
     #[command(subcommand)]
     Mission(MissionCommand),
-    /// Serve the MCP tools of an agent over stdio. Harnesses start this:
-    /// with --agent for the agents volee launches, with --join to bring an
-    /// agent of another harness (Codex CLI, Gemini CLI...) into volee.
+    /// Serve the `ask_human` tool over stdio, for an agent of any harness
+    /// (Codex CLI, Gemini CLI...) to ask you a question.
     Mcp {
-        /// The agent the server speaks for.
-        #[arg(long, required_unless_present = "join", conflicts_with = "join")]
-        agent: Option<AgentId>,
-        /// Join volee as an agent of another harness, under this name. The
-        /// same name, harness and directory find the same agent again.
+        /// The name you read next to its questions. The same name, harness
+        /// and directory find their answers again.
         #[arg(long, value_name = "NAME")]
-        join: Option<String>,
-        /// With --join: the harness it runs in, such as codex or gemini-cli.
-        #[arg(long, requires = "join", default_value = "other")]
+        join: String,
+        /// The harness it runs in, such as codex or gemini-cli.
+        #[arg(long, default_value = "other")]
         harness: String,
-        /// With --join: an open mission to take part in (its title, short id
-        /// or id), so that its members and this agent can write to each
-        /// other.
-        #[arg(long, requires = "join", conflicts_with = "agent")]
-        mission: Option<String>,
     },
     /// Print the completion script of a shell (bash, elvish, fish,
     /// powershell or zsh); the installation guide says where to put it.
@@ -179,139 +119,238 @@ enum Command {
         /// The shell.
         shell: clap_complete::Shell,
     },
-    /// Open the interface on a simulated team of agents, to try volee.
-    Demo {
-        /// The theme, instead of the one in the configuration: a built-in
-        /// one or a file in ~/.config/volee/themes.
-        #[arg(long)]
-        theme: Option<String>,
+    /// Start a worker, a mission or a lead: in a new tab of the multiplexer
+    /// this runs in, else in Claude Code's background.
+    #[command(subcommand)]
+    Launch(LaunchCommand),
+    /// List the themes of the terminal interface, or choose one.
+    #[command(subcommand)]
+    Theme(ThemeCommand),
+    /// Open a command in a pane beside this one, typed at a shell's prompt
+    /// and not run: the person presses Enter. With `--project <path>` (and
+    /// `--ignore <path> --because <why>`), the whole list of projects for the
+    /// setup screens instead: nothing is written until the person says so.
+    Propose {
+        /// The command: one quoted line, or its words after `--`.
+        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
+        command: Vec<String>,
     },
-    /// Run any command line in a volee host, watch hosts on a wall, take
-    /// them over (ADR 0019). The daemon starts every agent in a host.
-    Host(HostArgs),
-    /// Called by the hooks of agents volee launched. Not for people.
+    /// The command an agent's hooks run (`hook <Event>`, written by `agents
+    /// setup`); for the hooks of an earlier volee, nothing.
     #[command(hide = true)]
     Hook {
-        /// The hook event in kebab case, or `wait`.
-        event: String,
-        /// The agent the hook belongs to.
-        #[arg(long)]
-        agent: AgentId,
-        /// For `wait`: how long to wait for a message, in seconds.
-        #[arg(long, default_value_t = 3_600)]
-        timeout: u64,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
     },
-    /// The status line of agents volee launched: reports the context the
-    /// agent uses, then prints the person's own status line. Not for people.
-    #[command(hide = true)]
-    StatusLine {
-        /// The agent the status line belongs to.
+}
+
+/// What the hooks commands are asked.
+#[derive(Debug, clap::Args)]
+struct HooksArgs {
+    /// Only this agent: claude, codex or opencode.
+    #[arg(long, value_name = "AGENT")]
+    agent: Option<String>,
+    /// One project's settings instead of the account's: the git repository
+    /// (the current directory without a value). Its main checkout's
+    /// `.claude/settings.local.json` is the file.
+    #[arg(long, value_name = "DIR", num_args = 0..=1, default_missing_value = ".")]
+    project: Option<std::path::PathBuf>,
+    /// Write nothing: say what would be done.
+    #[arg(long)]
+    dry_run: bool,
+}
+
+#[derive(Debug, Subcommand)]
+enum AgentsCommand {
+    /// Add volee's hooks to the settings of every agent found, at account
+    /// level: its own entries only, safe to repeat. Running sessions take
+    /// them at their next turn.
+    Setup(HooksArgs),
+    /// Say, for each agent, whether it is found and its hooks are in place.
+    Status {
+        #[command(flatten)]
+        args: HooksArgs,
+        /// Print JSON.
         #[arg(long)]
-        agent: AgentId,
+        json: bool,
     },
+    /// Take volee's hooks out of the agents' settings, and nothing else.
+    Remove(HooksArgs),
+}
+
+#[derive(Debug, Subcommand)]
+enum ThemeCommand {
+    /// List the themes, the one in use marked with `*`.
+    Ls,
+    /// Choose a theme, as `T` does in the interface.
+    Set {
+        /// A theme of `theme ls`.
+        name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum LaunchCommand {
+    /// One task in one repository, in a worktree of its own.
+    Worker {
+        /// A repository of the configuration, or a directory.
+        repository: String,
+        /// The session's name and its worktree's.
+        name: String,
+        /// What it is asked to do.
+        task: String,
+        /// The mission it works for.
+        #[arg(long)]
+        mission: Option<String>,
+        /// Claude Code's `--model`.
+        #[arg(long)]
+        model: Option<String>,
+        /// Claude Code's `--effort`.
+        #[arg(long)]
+        effort: Option<String>,
+    },
+    /// An objective over several repositories, led by a coordinator.
+    Mission {
+        /// The mission's name.
+        name: String,
+        /// What the mission is to achieve, as the coordinator is told it.
+        objective: String,
+        /// A repository of the configuration, or a directory; repeatable.
+        #[arg(long = "repo", value_name = "REPOSITORY", required = true)]
+        repos: Vec<String>,
+        /// The coordinator's model.
+        #[arg(long)]
+        model: Option<String>,
+        /// The coordinator's effort, Claude Code's `--effort`.
+        #[arg(long)]
+        effort: Option<String>,
+        /// The model of the workers it launches.
+        #[arg(long)]
+        worker_model: Option<String>,
+        /// The effort of the workers it launches.
+        #[arg(long)]
+        worker_effort: Option<String>,
+    },
+    /// The agent that hands out the work.
+    Lead {
+        /// The lead's name.
+        name: String,
+        /// What it starts with, if anything.
+        task: Option<String>,
+        /// Where it runs: a repository or a directory; this one when absent.
+        #[arg(long = "repo", value_name = "REPOSITORY")]
+        repo: Option<String>,
+        /// The lead's model, Claude Code's `--model`.
+        #[arg(long)]
+        model: Option<String>,
+        /// The lead's effort, Claude Code's `--effort`.
+        #[arg(long)]
+        effort: Option<String>,
+        /// The model it gives what it launches; its own choice when absent.
+        #[arg(long)]
+        worker_model: Option<String>,
+        /// The effort it gives what it launches; its own choice when absent.
+        #[arg(long)]
+        worker_effort: Option<String>,
+    },
+}
+
+impl From<LaunchCommand> for cmd::launch::Asked {
+    fn from(command: LaunchCommand) -> Self {
+        use volee_tui::launch::Kind;
+        let asked = |kind, name, task| Self {
+            kind,
+            name,
+            task,
+            repos: Vec::new(),
+            mission: None,
+            model: None,
+            effort: None,
+            worker_model: None,
+            worker_effort: None,
+        };
+        match command {
+            LaunchCommand::Worker {
+                repository,
+                name,
+                task,
+                mission,
+                model,
+                effort,
+            } => Self {
+                repos: vec![repository],
+                mission,
+                model,
+                effort,
+                ..asked(Kind::Worker, name, task)
+            },
+            LaunchCommand::Mission {
+                name,
+                objective,
+                repos,
+                model,
+                effort,
+                worker_model,
+                worker_effort,
+            } => Self {
+                repos,
+                model,
+                effort,
+                worker_model,
+                worker_effort,
+                ..asked(Kind::Mission, name, objective)
+            },
+            LaunchCommand::Lead {
+                name,
+                task,
+                repo,
+                model,
+                effort,
+                worker_model,
+                worker_effort,
+            } => Self {
+                repos: repo.into_iter().collect(),
+                model,
+                effort,
+                worker_model,
+                worker_effort,
+                ..asked(Kind::Lead, name, task.unwrap_or_default())
+            },
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
 enum ConfigCommand {
     /// Print the path of the configuration file.
     Path,
-    /// Write a commented example, unless the file exists.
-    Init,
+    /// Write a commented example, unless the file exists. With --repo or
+    /// --no-auto-review, write a file that says just that.
+    Init {
+        /// A repository to list; repeatable.
+        #[arg(long = "repo", value_name = "DIR")]
+        repos: Vec<std::path::PathBuf>,
+        /// Do not review finished work on its own: it spends quota.
+        #[arg(long)]
+        no_auto_review: bool,
+    },
     /// Check the file and summarize what it sets.
     Check,
 }
 
-#[derive(Debug, clap::Args)]
-struct HostArgs {
-    /// The directory of hosts; `<state>/hosts` when absent.
-    #[arg(long, global = true)]
-    dir: Option<std::path::PathBuf>,
-    #[command(subcommand)]
-    command: HostCommand,
-}
-
 #[derive(Debug, Subcommand)]
-enum HostCommand {
-    /// Start a program in a new host, detached from this terminal, and print
-    /// the host's id.
-    Spawn {
-        /// The host's id; a new agent id when absent.
-        #[arg(long)]
-        id: Option<String>,
-        /// The program's directory; this one when absent.
-        #[arg(long)]
-        cwd: Option<std::path::PathBuf>,
-        /// Columns before anyone takes it over; this terminal's when absent.
-        #[arg(long, requires = "rows")]
-        cols: Option<u16>,
-        /// Rows before anyone takes it over; this terminal's when absent.
-        #[arg(long, requires = "cols")]
-        rows: Option<u16>,
-        /// The harness profile (ADR 0022).
-        #[arg(long, default_value = "generic")]
-        profile: String,
-        /// A display name for the host's clients.
-        #[arg(long)]
-        name: Option<String>,
-        /// Seconds the last screen stays after the program ends.
-        #[arg(long, default_value_t = 600)]
-        linger: u64,
-        /// End the program once nobody has held the host's input for this
-        /// many seconds: for a host that only exists while someone uses it.
-        #[arg(long)]
-        idle_exit: Option<u64>,
-        /// The command line, after `--`.
-        #[arg(last = true, required = true)]
-        command: Vec<String>,
+enum ReposCommand {
+    /// List the repositories, and which file each one comes from.
+    Ls,
+    /// Add a repository to repos.json, beside config.lua.
+    Add {
+        /// A directory of the repository; its main checkout is listed.
+        path: std::path::PathBuf,
     },
-    /// List hosts, running or ended.
-    Ls {
-        /// Print JSON instead of a table.
-        #[arg(long)]
-        json: bool,
-    },
-    /// Print a host's screen as plain text.
-    Peek {
-        /// The host's id.
-        id: String,
-    },
-    /// Take a host over in this terminal; Ctrl+Space then q comes back.
-    Attach {
-        /// The host's id.
-        id: String,
-    },
-    /// Ask a host to end its program.
-    Stop {
-        /// The host's id.
-        id: String,
-    },
-    /// Show every running host as a wall of live screens.
-    Wall {
-        /// Only these hosts, by id, separated by commas.
-        #[arg(long, value_delimiter = ',')]
-        ids: Vec<String>,
-    },
-    /// Run a host in this process. `spawn` starts this; not for people.
-    #[command(hide = true)]
-    Run {
-        #[arg(long)]
-        id: String,
-        #[arg(long)]
-        cwd: std::path::PathBuf,
-        #[arg(long)]
-        cols: u16,
-        #[arg(long)]
-        rows: u16,
-        #[arg(long)]
-        profile: String,
-        #[arg(long)]
-        name: Option<String>,
-        #[arg(long)]
-        linger: u64,
-        #[arg(long)]
-        idle_exit: Option<u64>,
-        #[arg(last = true, required = true)]
-        command: Vec<String>,
+    /// Forget a repository added with `add`. One of config.lua stays.
+    Rm {
+        /// Its name, as `ls` prints it.
+        name: String,
     },
 }
 
@@ -326,8 +365,8 @@ enum DaemonCommand {
     /// Show whether the daemon runs, and its counters.
     Status,
     /// Start the daemon at login (a launchd agent on macOS, a systemd user
-    /// unit on Linux), so that agents a reboot interrupted come back on
-    /// their own.
+    /// unit on Linux), so that it receives Claude Code's hooks without
+    /// volee being opened first.
     Install {
         /// Only print the file and where it would go.
         #[arg(long)]
@@ -338,158 +377,89 @@ enum DaemonCommand {
 }
 
 #[derive(Debug, Subcommand)]
-enum MsgCommand {
-    /// Send a message from you to an agent.
-    Send {
-        /// The recipient: an agent's name, its short id (as `volee ls` prints it) or its id.
-        to: String,
-        /// The message.
-        body: String,
-        /// What the message is for.
-        #[arg(long, value_enum, default_value_t = Kind::Note)]
-        kind: Kind,
-    },
-    /// List the questions agents asked you that you have not answered, with
-    /// the answers each one offers.
-    Questions,
-    /// Answer a question an agent asked you.
-    Answer {
-        /// The question: its id as `volee msg questions` prints it, or the
-        /// agent that asked it.
-        question: String,
-        /// Your answer: the number or the words of one of the answers the
-        /// question offers, or your own words.
-        answer: String,
-    },
-}
-
-#[derive(Debug, Subcommand)]
 enum MissionCommand {
-    /// Start a mission: one goal, carried out across one or more repositories.
-    New {
-        /// A short title.
-        title: String,
-        /// The goal, as the coordinator will read it.
-        goal: String,
-        /// A repository: a name from the configuration, or a directory.
-        /// Repeat the option or separate names with commas.
-        #[arg(long = "repo", short, required = true, value_delimiter = ',')]
-        repos: Vec<String>,
-        /// What the mission delivers.
-        #[arg(long, value_enum, default_value_t = MissionKindArg::Change)]
-        kind: MissionKindArg,
-    },
-    /// List open missions.
+    /// List the open missions.
     Ls {
-        /// Include closed and aborted missions.
+        /// Include closed missions.
         #[arg(long)]
         all: bool,
         /// Print JSON instead of a table.
         #[arg(long)]
         json: bool,
     },
-    /// Show a mission: its agents, the verdicts on its workers, and its thread.
-    Show {
-        /// The mission: its title, short id or id.
-        mission: String,
-    },
-    /// Abort a mission. Its agents are told to stop; nothing is deleted.
-    Abort {
-        /// The mission: its title, short id or id.
-        mission: String,
-        /// Why, told to the agents.
-        #[arg(long)]
-        reason: Option<String>,
-    },
-    /// Close a mission once every worker delivered.
-    Close {
-        /// The mission: its title, short id or id.
-        mission: String,
-        /// Close it even if some workers have not delivered.
-        #[arg(long)]
-        force: bool,
-    },
 }
 
-/// What a mission delivers.
-#[derive(Debug, Clone, Copy, clap::ValueEnum)]
-enum MissionKindArg {
-    /// Branches and pull requests.
-    Change,
-    /// Reports.
-    Analysis,
-}
-
-impl From<MissionKindArg> for MissionKind {
-    fn from(kind: MissionKindArg) -> Self {
-        match kind {
-            MissionKindArg::Change => Self::Change,
-            MissionKindArg::Analysis => Self::Analysis,
-        }
-    }
-}
-
-/// Message kinds a person sends from the command line.
-#[derive(Debug, Clone, Copy, clap::ValueEnum)]
-enum Kind {
-    Note,
-    Question,
-    Answer,
-    Contract,
-    Alert,
-}
-
-impl From<Kind> for MessageKind {
-    fn from(kind: Kind) -> Self {
-        match kind {
-            Kind::Note => Self::Note,
-            Kind::Question => Self::Question,
-            Kind::Answer => Self::Answer,
-            Kind::Contract => Self::Contract,
-            Kind::Alert => Self::Alert,
-        }
-    }
+/// The command line, called as the person calls it: in the usage lines,
+/// `--help` and `--version`.
+fn cli(name: &str) -> clap::Command {
+    <Cli as CommandFactory>::command()
+        .name(name.to_owned())
+        .bin_name(name.to_owned())
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
-    if let Err(error) = check_theme_flag(&cli) {
-        error.exit();
-    }
-    let theme = cli.theme;
-    match cli.command {
-        // Hooks run dozens of times per turn: no async runtime, no logging setup.
-        Some(Command::Hook {
-            event,
-            agent,
-            timeout,
-        }) => cmd::hook::run(&event, agent, timeout),
-        // As often as a hook: no async runtime either.
-        Some(Command::StatusLine { agent }) => cmd::status_line::run(agent),
-        Some(Command::Config(command)) => report(match command {
+    let mut matches = cli(&cmd::name()).get_matches();
+    let cli = match Cli::from_arg_matches_mut(&mut matches) {
+        Ok(cli) => cli,
+        Err(error) => error.exit(),
+    };
+    let Some(command) = cli.command else {
+        return cmd::tui::run();
+    };
+    match command {
+        Command::Hook { args } => cmd::hook::run(&args),
+        Command::Config(command) => report(match command {
             ConfigCommand::Path => cmd::config::path(),
-            ConfigCommand::Init => cmd::config::init(),
+            ConfigCommand::Init {
+                repos,
+                no_auto_review,
+            } => cmd::config::init(&repos, !no_auto_review),
             ConfigCommand::Check => cmd::config::check(),
         }),
-        // Hosts run without the async runtime: a host is plain threads.
-        Some(Command::Host(args)) => report(host(args)),
-        Some(Command::Demo { theme: own }) => block_on(cmd::demo::run(own.or(theme).as_deref())),
-        Some(command) => async_main(command),
-        None => block_on(cmd::interface::run(theme.as_deref())),
+        Command::Demo => cmd::tui::demo(),
+        Command::Setup {
+            detect,
+            json,
+            model,
+        } => report(if detect {
+            cmd::setup::detect(json)
+        } else {
+            cmd::setup::open(model)
+        }),
+        Command::Repos(command) => report(match command {
+            ReposCommand::Ls => cmd::repos::list(),
+            ReposCommand::Add { path } => cmd::repos::add(&path),
+            ReposCommand::Rm { name } => cmd::repos::remove(&name),
+        }),
+        Command::Doctor {
+            project,
+            user,
+            remove,
+        } => report(cmd::doctor::run(&cmd::doctor::Options {
+            project,
+            user,
+            remove,
+        })),
+        Command::Events {
+            session,
+            limit,
+            json,
+        } => report(cmd::events::run(session, limit, json)),
+        Command::Launch(command) => cmd::launch::run(command.into()),
+        Command::Propose { command } => cmd::launch::propose(&command),
+        Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
+        Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
+        command => async_main(command),
     }
 }
 
-/// `--theme` belongs to the interface and to `demo`; anywhere else it would
-/// be silently ignored.
-fn check_theme_flag(cli: &Cli) -> Result<(), clap::Error> {
-    use clap::CommandFactory;
-    if cli.theme.is_some() && !matches!(cli.command, None | Some(Command::Demo { .. })) {
-        return Err(Cli::command().error(
-            clap::error::ErrorKind::ArgumentConflict,
-            "`--theme` only applies to the interface (`volee --theme <NAME>`) and to `volee demo`",
-        ));
+fn hooks_options(args: HooksArgs, json: bool) -> cmd::agent_hooks::Options {
+    cmd::agent_hooks::Options {
+        agent: args.agent,
+        project: args.project,
+        dry_run: args.dry_run,
+        json,
     }
-    Ok(())
 }
 
 /// Runs a command on a multi-threaded runtime and reports how it ended.
@@ -500,7 +470,7 @@ fn block_on(command: impl Future<Output = anyhow::Result<()>>) -> ExitCode {
     {
         Ok(runtime) => runtime,
         Err(error) => {
-            eprintln!("volee: cannot start the async runtime: {error}");
+            eprintln!("{}: cannot start the async runtime: {error}", cmd::name());
             return ExitCode::FAILURE;
         }
     };
@@ -517,156 +487,46 @@ fn async_main(command: Command) -> ExitCode {
             Command::Daemon(DaemonCommand::Install { print }) => cmd::login::install(print),
             Command::Daemon(DaemonCommand::Uninstall) => cmd::login::uninstall(),
             Command::Ls { json } => cmd::ls::run(json).await,
-            Command::Attach { agent } => cmd::agent::attach(&agent).await,
-            Command::Logs { agent } => cmd::agent::logs(&agent).await,
-            Command::Run { name, command } => cmd::run::run(name, command).await,
-            Command::Lead { task, name, model } => cmd::lead::run(task, name, model).await,
-            Command::Diff { agent, full } => cmd::agent::diff(&agent, full).await,
-            Command::Stop { agent } => cmd::agent::stop(&agent).await,
-            Command::Adopt { agent } => cmd::agent::adopt(&agent).await,
-            Command::Forget { agent } => cmd::agent::forget(&agent).await,
-            Command::Tidy {
-                agent,
+            Command::Agents {
+                action: None,
+                json,
                 all,
-                dry_run,
-            } => cmd::tidy::run(agent.as_deref(), all, dry_run).await,
-            Command::Msg(MsgCommand::Send { to, body, kind }) => {
-                cmd::msg::send(&to, body, kind.into()).await
-            }
-            Command::Msg(MsgCommand::Questions) => cmd::msg::questions().await,
-            Command::Msg(MsgCommand::Answer { question, answer }) => {
-                cmd::msg::answer(&question, &answer).await
-            }
-            Command::Mission(command) => mission(command).await,
-            Command::Summary { target } => cmd::summary::run(&target).await,
-            Command::Spawn {
-                repo,
-                branch,
-                task,
-                base,
-                model,
-                name,
-                harness,
-            } => {
-                cmd::spawn::run(cmd::spawn::SpawnRequest {
-                    repo,
-                    branch,
-                    task,
-                    base,
-                    model,
-                    name,
-                    harness,
-                })
-                .await
-            }
-            Command::Mcp {
-                agent,
-                join,
-                harness,
-                mission,
-            } => match (agent, join) {
-                (Some(agent), _) => cmd::mcp::run(agent).await,
-                (None, Some(name)) => cmd::mcp::join(&name, &harness, mission.as_deref()).await,
-                (None, None) => unreachable!("clap requires --agent or --join"),
+            } => cmd::agents::run(json, all).await,
+            Command::Agents {
+                action: Some(action),
+                ..
+            } => match action {
+                AgentsCommand::Setup(args) => cmd::agent_hooks::setup(&hooks_options(args, false)),
+                AgentsCommand::Status { args, json } => {
+                    cmd::agent_hooks::status(&hooks_options(args, json))
+                }
+                AgentsCommand::Remove(args) => {
+                    cmd::agent_hooks::remove(&hooks_options(args, false))
+                }
             },
+            Command::Mission(MissionCommand::Ls { all, json }) => {
+                cmd::mission::list(all, json).await
+            }
+            Command::Mcp { join, harness } => cmd::mcp::join(&join, &harness).await,
             Command::Completions { shell } => match completions(shell, &mut std::io::stdout()) {
                 // The reader stopped early (`| head`): nothing to report.
                 Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
                 result => result.map_err(Into::into),
             },
-            Command::Demo { theme } => cmd::demo::run(theme.as_deref()).await,
             Command::Hook { .. }
-            | Command::StatusLine { .. }
+            | Command::Demo
             | Command::Config(_)
-            | Command::Host(_) => {
+            | Command::Setup { .. }
+            | Command::Repos(_)
+            | Command::Doctor { .. }
+            | Command::Launch(_)
+            | Command::Propose { .. }
+            | Command::Theme(_)
+            | Command::Events { .. } => {
                 unreachable!("these commands run without the async runtime")
             }
         }
     })
-}
-
-fn host(args: HostArgs) -> anyhow::Result<()> {
-    let dir = match args.dir {
-        Some(dir) => volee_host::HostDir::new(dir),
-        None => cmd::host::host_dir()?,
-    };
-    match args.command {
-        HostCommand::Spawn {
-            id,
-            cwd,
-            cols,
-            rows,
-            profile,
-            name,
-            linger,
-            idle_exit,
-            command,
-        } => cmd::host::spawn(
-            &dir,
-            cmd::host::Spawn {
-                id,
-                cwd,
-                size: cols.zip(rows),
-                profile,
-                name,
-                linger,
-                idle_exit,
-                command,
-            },
-        ),
-        HostCommand::Ls { json } => cmd::host::list(&dir, json),
-        HostCommand::Peek { id } => cmd::host::peek(&dir, &id),
-        HostCommand::Attach { id } => cmd::host::attach(&dir, &id),
-        HostCommand::Stop { id } => cmd::host::stop(&dir, &id),
-        HostCommand::Wall { ids } => cmd::host::wall(&dir, &ids),
-        HostCommand::Run {
-            id,
-            cwd,
-            cols,
-            rows,
-            profile,
-            name,
-            linger,
-            idle_exit,
-            command,
-        } => cmd::host::run(volee_host::HostConfig {
-            id,
-            dir,
-            command,
-            cwd,
-            env: Vec::new(),
-            env_remove: Vec::new(),
-            size: volee_host::Size { cols, rows },
-            profile,
-            name,
-            scrollback: 1_000,
-            linger: std::time::Duration::from_secs(linger),
-            idle_exit: idle_exit.map(std::time::Duration::from_secs),
-        }),
-    }
-}
-
-async fn mission(command: MissionCommand) -> anyhow::Result<()> {
-    match command {
-        MissionCommand::New {
-            title,
-            goal,
-            repos,
-            kind,
-        } => {
-            cmd::mission::new(cmd::mission::NewMission {
-                title,
-                goal,
-                kind: kind.into(),
-                repos,
-            })
-            .await
-        }
-        MissionCommand::Ls { all, json } => cmd::mission::list(all, json).await,
-        MissionCommand::Show { mission } => cmd::mission::show(&mission).await,
-        MissionCommand::Abort { mission, reason } => cmd::mission::abort(&mission, reason).await,
-        MissionCommand::Close { mission, force } => cmd::mission::close(&mission, force).await,
-    }
 }
 
 fn report(result: anyhow::Result<()>) -> ExitCode {
@@ -675,12 +535,12 @@ fn report(result: anyhow::Result<()>) -> ExitCode {
         Err(error) => {
             // A refusal from the daemon is meant for people: its code is not.
             // Both texts may quote names and messages that agents wrote.
-            match error.downcast_ref::<volee_proto::client::ClientError>() {
-                Some(volee_proto::client::ClientError::Rpc(refusal)) => {
-                    eprintln!("volee: {}", text::printable(&refusal.message));
-                }
-                _ => eprintln!("volee: {}", text::printable(&format!("{error:#}"))),
-            }
+            let name = cmd::name();
+            let said = match error.downcast_ref::<volee_proto::client::ClientError>() {
+                Some(volee_proto::client::ClientError::Rpc(refusal)) => refusal.message.clone(),
+                _ => format!("{error:#}"),
+            };
+            eprintln!("{name}: {}", text::printable(&said));
             ExitCode::FAILURE
         }
     }
@@ -690,20 +550,87 @@ fn report(result: anyhow::Result<()>) -> ExitCode {
 /// It is built in memory first: `clap_complete` panics on a failed write,
 /// such as a pipe closed by `head`.
 fn completions(shell: clap_complete::Shell, out: &mut dyn std::io::Write) -> std::io::Result<()> {
-    let mut command = <Cli as clap::CommandFactory>::command();
+    let name = cmd::name();
+    let mut command = cli(&name);
     let mut script = Vec::new();
-    clap_complete::generate(shell, &mut command, "volee", &mut script);
+    clap_complete::generate(shell, &mut command, name, &mut script);
     out.write_all(&script)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Cli, Command};
+    use super::{Cli, Command, cli};
     use clap::{CommandFactory, Parser};
 
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    /// Every subcommand, argument and option, however deep, says what it is
+    /// for. Hidden ones are skipped; clap's own `help` and `version` are
+    /// generated with text.
+    fn undocumented(command: &clap::Command, path: &str, found: &mut Vec<String>) {
+        for arg in command.get_arguments() {
+            if arg.is_hide_set() || matches!(arg.get_id().as_str(), "help" | "version") {
+                continue;
+            }
+            if arg
+                .get_help()
+                .is_none_or(|h| h.to_string().trim().is_empty())
+            {
+                found.push(format!("{path} argument `{}`", arg.get_id()));
+            }
+        }
+        for sub in command.get_subcommands() {
+            if sub.is_hide_set() || sub.get_name() == "help" {
+                continue;
+            }
+            let path = format!("{path} {}", sub.get_name());
+            if sub
+                .get_about()
+                .is_none_or(|a| a.to_string().trim().is_empty())
+            {
+                found.push(format!("{path} (subcommand)"));
+            }
+            undocumented(sub, &path, found);
+        }
+    }
+
+    #[test]
+    fn every_argument_and_subcommand_has_help_text() {
+        let mut found = Vec::new();
+        undocumented(&Cli::command(), "volee", &mut found);
+        assert!(found.is_empty(), "no help text for:\n{}", found.join("\n"));
+    }
+
+    /// The help of every command, as `name` shows it.
+    fn helps(command: &mut clap::Command, all: &mut String) {
+        all.push_str(&command.render_long_help().to_string());
+        let subcommands: Vec<String> = command
+            .get_subcommands()
+            .map(|sub| sub.get_name().to_owned())
+            .collect();
+        for name in subcommands {
+            if let Some(sub) = command.find_subcommand_mut(name) {
+                helps(sub, all);
+            }
+        }
+    }
+
+    #[test]
+    fn help_and_version_name_the_typed_command_and_the_build() {
+        let mut command = cli("volee-dev");
+        command.build();
+        let mut all = String::new();
+        helps(&mut command, &mut all);
+        assert!(all.contains("Usage: volee-dev doctor"), "{all}");
+        assert!(!all.contains("`volee "), "{all}");
+        assert!(!all.contains("Usage: volee "), "{all}");
+        assert_eq!(
+            command.render_version(),
+            format!("volee-dev {}\n", volee_core::LONG_VERSION)
+        );
     }
 
     #[test]
@@ -718,43 +645,9 @@ mod tests {
         let mut script = Vec::new();
         super::completions(clap_complete::Shell::Fish, &mut script).unwrap();
         let script = String::from_utf8(script).unwrap();
-        for command in ["spawn", "mission", "forget", "completions"] {
+        for command in ["mission", "repos", "completions"] {
             assert!(script.contains(command), "{command}");
         }
-    }
-
-    #[test]
-    fn demo_takes_an_optional_theme() {
-        let cli = Cli::try_parse_from(["volee", "demo", "--theme", "terminal"]).unwrap();
-        assert!(
-            matches!(cli.command, Some(Command::Demo { theme: Some(ref t) }) if t == "terminal")
-        );
-        let cli = Cli::try_parse_from(["volee", "demo"]).unwrap();
-        assert!(matches!(cli.command, Some(Command::Demo { theme: None })));
-    }
-
-    #[test]
-    fn the_interface_takes_an_optional_theme() {
-        let cli = Cli::try_parse_from(["volee", "--theme", "catppuccin-latte"]).unwrap();
-        assert_eq!(cli.theme.as_deref(), Some("catppuccin-latte"));
-        assert!(cli.command.is_none());
-        assert!(super::check_theme_flag(&cli).is_ok());
-        let cli = Cli::try_parse_from(["volee"]).unwrap();
-        assert_eq!(cli.theme, None);
-    }
-
-    #[test]
-    fn the_theme_flag_is_refused_where_it_would_do_nothing() {
-        let cli = Cli::try_parse_from(["volee", "--theme", "terminal", "ls"]).unwrap();
-        assert!(super::check_theme_flag(&cli).is_err());
-        let cli = Cli::try_parse_from(["volee", "--theme", "terminal", "demo"]).unwrap();
-        assert!(super::check_theme_flag(&cli).is_ok());
-    }
-
-    #[test]
-    fn no_command_opens_the_interface() {
-        let cli = Cli::try_parse_from(["volee"]).unwrap();
-        assert!(cli.command.is_none());
     }
 
     fn parse(args: &[&str]) -> Command {
@@ -762,83 +655,60 @@ mod tests {
     }
 
     #[test]
-    fn agent_commands_take_an_agent_as_people_type_it() {
-        assert!(matches!(
-            parse(&["volee", "attach", "alpha-feat-x"]),
-            Command::Attach { agent } if agent == "alpha-feat-x"
-        ));
-        assert!(matches!(
-            parse(&["volee", "logs", "ag_x7k2pq"]),
-            Command::Logs { agent } if agent == "ag_x7k2pq"
-        ));
-        assert!(matches!(
-            parse(&["volee", "diff", "alpha"]),
-            Command::Diff { agent, full: false } if agent == "alpha"
-        ));
-        assert!(matches!(
-            parse(&["volee", "diff", "alpha", "--full"]),
-            Command::Diff { full: true, .. }
-        ));
-        assert!(matches!(
-            parse(&["volee", "stop", "alpha"]),
-            Command::Stop { agent } if agent == "alpha"
-        ));
-        assert!(Cli::try_parse_from(["volee", "attach"]).is_err());
+    fn no_subcommand_opens_the_interface() {
+        assert!(Cli::try_parse_from(["volee"]).unwrap().command.is_none());
     }
 
     #[test]
-    fn tidy_takes_one_agent_or_all_of_them() {
+    fn the_setup_commands_parse() {
         assert!(matches!(
-            parse(&["volee", "tidy", "alpha"]),
-            Command::Tidy { agent: Some(agent), all: false, dry_run: false } if agent == "alpha"
-        ));
-        assert!(matches!(
-            parse(&["volee", "tidy", "--all", "--dry-run"]),
-            Command::Tidy {
-                agent: None,
-                all: true,
-                dry_run: true
-            }
-        ));
-        assert!(Cli::try_parse_from(["volee", "tidy"]).is_err());
-        assert!(Cli::try_parse_from(["volee", "tidy", "alpha", "--all"]).is_err());
-        assert!(
-            Cli::try_parse_from(["volee", "tidy", "alpha", "--force"]).is_err(),
-            "there is no way to force a removal"
-        );
-    }
-
-    #[test]
-    fn mcp_serves_an_agent_volee_knows_or_joins_one() {
-        let id = "ag_01jc5x8m3kq7v2c4b9e0f1g2h3";
-        assert!(matches!(
-            parse(&["volee", "mcp", "--agent", id]),
-            Command::Mcp {
-                agent: Some(_),
-                join: None,
+            parse(&["volee", "setup", "--detect", "--json"]),
+            Command::Setup {
+                detect: true,
+                json: true,
                 ..
             }
         ));
         assert!(matches!(
-            parse(&["volee", "mcp", "--join", "infra"]),
-            Command::Mcp { agent: None, join: Some(name), harness, mission: None }
-                if name == "infra" && harness == "other"
+            parse(&["volee", "setup"]),
+            Command::Setup { detect: false, model, .. } if model == "sonnet"
+        ));
+        assert!(Cli::try_parse_from(["volee", "setup", "--json"]).is_err());
+        assert!(Cli::try_parse_from(["volee", "setup", "--detect", "--model", "haiku"]).is_err());
+        assert!(matches!(
+            parse(&["volee", "repos", "add", "../web"]),
+            Command::Repos(super::ReposCommand::Add { .. })
         ));
         assert!(matches!(
-            parse(&[
-                "volee", "mcp", "--join", "docs", "--harness", "gemini-cli", "--mission", "Invoicing",
-            ]),
-            Command::Mcp { join: Some(_), harness, mission: Some(mission), .. }
-                if harness == "gemini-cli" && mission == "Invoicing"
+            parse(&["volee", "config", "init", "--repo", "a", "--repo", "b", "--no-auto-review"]),
+            Command::Config(super::ConfigCommand::Init { repos, no_auto_review: true })
+                if repos.len() == 2
         ));
-        assert!(
-            Cli::try_parse_from(["volee", "mcp"]).is_err(),
-            "one or the other"
-        );
-        assert!(Cli::try_parse_from(["volee", "mcp", "--agent", id, "--join", "x"]).is_err());
-        assert!(
-            Cli::try_parse_from(["volee", "mcp", "--agent", id, "--mission", "x"]).is_err(),
-            "only a joined agent picks its mission"
-        );
+    }
+
+    #[test]
+    fn mcp_joins_under_a_name() {
+        assert!(matches!(
+            parse(&["volee", "mcp", "--join", "infra"]),
+            Command::Mcp { join, harness } if join == "infra" && harness == "other"
+        ));
+        assert!(Cli::try_parse_from(["volee", "mcp"]).is_err());
+    }
+
+    #[test]
+    fn hooks_of_an_earlier_volee_are_accepted_whatever_they_say() {
+        let hooks: [&[&str]; 2] = [
+            &[
+                "volee",
+                "hook",
+                "stop",
+                "--agent",
+                "ag_01jc5x8m3kq7v2c4b9e0f1g2h3",
+            ],
+            &["volee", "hook", "wait", "--agent", "x", "--timeout", "3600"],
+        ];
+        for args in hooks {
+            assert!(matches!(parse(args), Command::Hook { .. }), "{args:?}");
+        }
     }
 }

@@ -1,271 +1,181 @@
 # Configuration
 
-volee reads `~/.config/volee/config.toml` (or `$XDG_CONFIG_HOME/volee`, or
-`$VOLEE_CONFIG_DIR`). Every setting is optional and a missing file means the
-defaults.
+Everything volee reads is in `~/.config/volee/` (or `$XDG_CONFIG_HOME/volee`,
+or `$VOLEE_CONFIG_DIR`). Every file is optional.
+
+| File | Holds | Written by | Read |
+| --- | --- | --- | --- |
+| `config.lua` | The machine's settings | You, or the setup when there is none | When the daemon starts |
+| `repos.json` | Repositories added without editing Lua | `volee repos add`, `rm`, the setup | When it changes |
+| `rules.lua` | Risk, review, merge and held questions | You | When it changes |
+| `tui.json` | The theme chosen in the interface | volee | When the interface starts |
+
+Rules are covered in [Rules files](../reference/rules.md), since a repository
+can bring its own. The other files are described here.
 
 ```sh
-volee config init    # write a commented example
-volee config check   # validate the file and show what it sets
-volee config path    # print where the file is
+volee config init                          # write a commented example config.lua
+volee config init --repo ~/code/api        # or one that lists these repositories
+volee config check                         # run it and show what it sets
+volee config path                          # where it is
 ```
 
-Unknown keys are errors, reported with their line, so a typo never turns into
-a setting that silently does nothing.
+Restart the daemon after changing `config.lua` (`volee daemon stop`; the next
+command starts it). A `config.lua` written while the daemon runs without one is
+picked up as it is.
 
-## Example
+## config.lua
 
-```toml
-[agents]
-model = "opus"
-permission_mode = "auto"
-wake_timeout = 3600
+It is Lua that returns a table, run in the same sandbox as the rules (no `io`,
+no `require`, limited time and memory). It is data: a function in it is an
+error. Unknown keys are errors, so a typo never becomes a setting that
+silently does nothing. When the file fails, the error says the file and the
+line, and the daemon runs with the defaults.
 
-[repos.billing]
-path = "~/code/billing"
-base = "develop"
-model = "sonnet"
-setup = ["bun install"]
-
-[tui]
-theme = "catppuccin-mocha"
-
-[tui.keys]
-take-over = "ctrl-a"
-
-[tui.tools]
-git = "gitui"
+```lua
+return {
+  repos = {
+    api = { path = "~/code/api", base = "develop", merge = "squash" },
+    web = { path = "~/code/web" },
+  },
+  hooks = { port = 47835, permission_timeout = 3600 },
+  review = { auto = false },
+  editors = {
+    { name = "nvim", where = "pane", open = "nvim +{line} {file}", open_dir = "nvim {dir}" },
+  },
+  theme = "nord",
+}
 ```
 
-## `[agents]`
+Because it is Lua, a value can be computed:
+
+```lua
+local repos = {}
+for _, name in ipairs({ "api", "web", "docs" }) do
+  repos[name] = { path = "~/code/" .. name }
+end
+return { repos = repos }
+```
+
+## repos
+
+One entry per repository you want to name. The key is a name made of letters,
+digits, `-`, `_` and `.`. volee finds the repository of every session by its
+directory whether it is listed or not; an entry adds a name and settings.
+
+| Key | Meaning |
+| --- | --- |
+| `path` | The main checkout. `~` is expanded. Required. |
+| `base` | The branch work is compared with and merged into. When unset, volee reads it from git. |
+| `merge` | How a pull request is merged: `"merge"`, `"squash"` or `"rebase"`. When unset, the first the repository allows. A repository without a remote is merged with a merge commit. |
+
+`repos.json`, beside `config.lua`, holds the repositories added with
+`volee repos add <path>` or by the setup. An entry of `config.lua` wins over one
+of the same name or path, and volee never rewrites `config.lua`.
+
+### The base branch
+
+Every screen and the merge use the same rule. The first of these applies:
+
+1. `repos.<name>.base`;
+2. the other branch the branch tracks;
+3. the branch its reflog says it was created from;
+4. the branch checked out in the main checkout, when it holds the commit the
+   branch was created at (where `claude -w` forks from);
+5. the default branch of `origin`;
+6. else a **guess**: the default branch, or the nearest local branch that is
+   not already merged into another.
+
+A guess is shown as `(guess)`. The merge confirmation says it, nothing is
+merged by itself on it, and a refused merge asks you to set `base`.
+
+## hooks
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `model` | the harness default | Model for the agents volee launches, unless the repository sets one. |
-| `permission_mode` | `manual` | `acceptEdits`, `auto`, `manual`, `dontAsk` or `plan`, passed to Claude Code with every launch and resume. `manual` asks before every tool that needs permission: the agent then waits until you take it over and answer. volee never passes `bypassPermissions`, and never leaves the mode to your own Claude Code default. OpenCode agents get `--auto` when the mode is `auto`, and nothing otherwise. |
-| `wake_timeout` | `3600` | Seconds an idle agent's wake-up hook waits for messages. Afterwards, volee types a message at the prompt of an agent in a volee host, once it has rested twenty seconds and nobody types into it; a session that ended is resumed with its messages. |
-| `resume_after_reboot` | `true` | Resume, in new volee hosts, the agents a reboot interrupted, the first time the daemon starts afterwards ([after a reboot](cli.md#after-a-reboot)). `false`: they show as stopped, and your next message to one resumes it. |
+| `port` | unset | The port on `127.0.0.1` where the daemon receives Claude Code's hooks. Unset, the daemon takes `47835` or, when that is taken, a free port, and remembers the choice in `hook-port` in the state directory so that it stays the same across restarts. `volee doctor` says which port is in use and why. Set it to choose; a port you set that is taken stops the daemon. |
+| `permission_timeout` | `3600` | Seconds a permission request waits for your decision; afterwards only Claude Code's own dialog remains. |
 
-## Worktrees
+Both are written into the hook entries by `volee agents setup`: run it again
+after a change. How long a **question** is held is a rule
+(`held_question_timeout`, see [rules](../reference/rules.md)), for the same
+reason.
 
-volee creates each agent's worktree inside its repository, at
-`.claude/worktrees/<name>`, where Claude Code keeps its own. `<name>` is the
-branch with every character other than a letter, a digit, `.`, `_` or `-`
-replaced by `-`: `feat/invoices` becomes `feat-invoices`. volee adds that
-folder to the repository's local exclude file so `git status` stays clean.
-The location is not configurable: Claude Code only trusts a session started
-from a repository you trust, and never a worktree elsewhere
-(see [ADR 0013](../adr/0013-worktrees-live-in-their-repository.md)). Run
-`claude` once in each repository you list below and accept its trust prompt.
-
-## `[repos.<name>]`
-
-One table per repository volee may launch agents in. `<name>` is what you type
-on the command line and what agents see; it uses letters, digits, `-`, `_`
-and `.`.
-
-| Key | Required | Meaning |
-| --- | --- | --- |
-| `path` | yes | The main checkout. `~` is expanded. A folder inside another repository is refused, so that agents never land in the repository around it. |
-| `base` | no | The branch work starts from. The repository's default branch when unset. |
-| `model` | no | Model for this repository's agents. |
-| `setup` | no | Commands that prepare each new worktree before its agent starts, such as `["bun install"]`. See below. |
-| `merge` | no | How volee merges this repository's pull requests once you approved a mission: `"merge"` (a merge commit), `"squash"` or `"rebase"`. When unset, the first of the three the repository allows on GitHub. A repository without a remote is always merged with a merge commit. |
-
-### Setup commands
-
-A new worktree holds the tracked files only: no dependencies, and none of
-the files git ignores. `setup` prepares it before the agent starts
-([ADR 0017](../adr/0017-setup-commands-for-new-worktrees.md)):
-
-```toml
-[repos.shop]
-path = "~/code/shop"
-setup = [
-  "cp \"$VOLEE_REPO_ROOT/.env.local\" .",
-  "bun install",
-]
-```
-
-The daemon runs the commands in order, each with `/bin/sh -c`, in the new
-worktree. Besides the daemon's environment, they get `VOLEE_REPO` (the
-repository's name), `VOLEE_REPO_ROOT` (its main checkout), `VOLEE_WORKTREE`,
-`VOLEE_BRANCH` and `VOLEE_BASE`. Each may run for 15 minutes, after which it
-is killed with everything it started. Meanwhile the agent is listed as
-launching, with the command that runs; what the commands print goes to
-`setup.log` in the agent's folder of volee's state directory as they print
-it, so `tail -f` follows it, and `volee spawn` says where it is. Until the
-agent's session starts, its preview in the interface and `volee logs` show
-the end of that log.
-
-If a command fails, the launch fails: no session starts, the worktree and
-branch stay, and the agent is listed as failed with the command and the last
-line it printed. Fix the cause and run the same `volee spawn` again: volee
-reuses the worktree while git sees it clean, and runs the setup again, so
-keep the commands safe to run twice. Commands that write only files git
-ignores, such as dependencies or a `.env.local` listed in `.gitignore`, keep
-the worktree clean; if the setup left other files, remove the worktree and
-its branch before launching again. If the agent's mission ends during the
-setup, the launch stops and no session starts. A mission's coordinator works
-in the main checkout and runs no setup.
-
-Some setups, each checked with `volee config check`:
-
-```toml
-# Bun, and a .env.local that git ignores, from the main checkout.
-setup = ['cp "$VOLEE_REPO_ROOT/.env.local" .', "bun install"]
-
-# npm, exactly as the lockfile says.
-setup = ["npm ci"]
-
-# Python with uv.
-setup = ["uv sync"]
-
-# A monorepo with a .env.local in several apps and packages.
-setup = [
-  '''cd "$VOLEE_REPO_ROOT" && find apps packages -maxdepth 2 -name .env.local | while read -r file; do mkdir -p "$VOLEE_WORKTREE/${file%/*}" && cp "$file" "$VOLEE_WORKTREE/$file"; done''',
-  "bun install",
-]
-```
-
-Package managers also run scripts: the project's own and its dependencies'
-(`postinstall`, `prepare`). They run in the new worktree, which shares the
-repository's git configuration with your main checkout, so a script that runs
-`git config` (to set `core.hooksPath`, for example) changes it for every
-checkout of the repository. If that matters, skip the scripts
-(`bun install --ignore-scripts`, `npm ci --ignore-scripts`) and run the ones
-you need as setup commands of their own.
-
-## `[messages]`
+## review
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `summaries` | `false` | Lets volee summarize a thread with a model when you ask (`volee summary`). Each summary runs Claude Code with your account, usually for a few cents. |
-| `summary_model` | `haiku` | The model summaries use. |
+| `enabled` | `true` | Whether finished work is reviewed at all. |
+| `auto` | `true` | Review as soon as an agent has finished work; `false`: only when you ask (`r`). |
+| `timeout` | `300` | Seconds one reviewer may run. |
+| `concurrency` | `1` | Reviews running at once. |
 
-A summary runs `claude -p` with no tools, no MCP server, none of your hooks
-and no saved session, in a directory of volee's own: the model reads the
-thread and nothing else.
+The review is Claude Code's `/code-review`, run read-only in the agent's
+worktree, and it uses your Claude account. The model and the number of
+reviewers come from the [rules](../reference/rules.md).
 
-## `[missions]`
-
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `max_workers` | `8` | The most agents one mission may launch besides its coordinator, counting those that already stopped. |
-
-A coordinator launches workers with its `spawn_worker` tool, without asking
-you, so this limit is what keeps a coordinator gone wrong from starting
-sessions without end. Launches that run at the same time all count. A
-coordinator that reaches the limit gets a refusal that tells it to ask you.
-Workers also stay in the repositories the mission names: volee compares their
-main checkouts, never their directory names.
-
-## `[git]`
+## claude
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `fetch` | `"launched"` | Which repositories the daemon fetches in the background: `"launched"` (those of agents volee launched), `"all"` (also those of sessions volee only discovered) or `"never"`. |
+| `command` | `"claude"` | The Claude Code program volee runs itself: the review and the resume of a stopped session. Set it when `claude` is not on the daemon's `PATH`. |
 
-To tell whether an agent's commits are pushed, and whether its branch was
-merged, volee compares the branch with `origin`. The daemon therefore runs
-`git fetch --prune origin` in an agent's repository at most every five
-minutes, in batch mode: a fetch that needs a password fails instead of
-waiting, and only your remote-tracking branches change (`--prune` forgets the
-ones deleted on the remote; `FETCH_HEAD` is left alone).
-
-By default it fetches only the repositories of agents volee launched: their
-remote is part of the work volee started. A session you started yourself is
-yours, and so is its remote: volee reads its repository but leaves fetching
-to you, and compares with what your last fetch brought. Set `"all"` to have
-those repositories fetched too, or `"never"` to fetch only by hand (for
-example on a metered connection, or with remotes that need a hardware key).
-With fetches off, push states and merges are as current as your last fetch,
-and new agents start from `origin/<base>` as that fetch left it.
-
-## `[tui]`
+## notifications
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `theme` | light or dark, matching the terminal | A built-in theme or a file in `~/.config/volee/themes/`; see [Themes](themes.md). Without it, volee uses `catppuccin-latte` on a light terminal and `catppuccin-mocha` otherwise. The theme picker (`Space t`) writes it for you, and `volee --theme <name>` overrides it for one run. |
-| `background` | `"terminal"` | Whose background shows under volee's text: `"terminal"`, your terminal's own (its color and its transparency), or `"theme"`, the theme's color. The theme colors the text, the borders and what fills a cell on purpose (a selection, a badge, a notice) either way; see [Themes](themes.md#the-background). |
-| `reduced_motion` | `false` | Stop animations: a new message lights up its line on the [network](interface.md#the-network) instead of travelling along it, and spinners stop. |
-| `keys` | none | Key overrides; see below. |
-| `tools` | found on the machine | Programs `o` opens an agent's worktree with; see below. |
+| `enabled` | `true` | A system notification (`osascript` on macOS, `notify-send` elsewhere) when an agent starts waiting for you and no volee interface is open. |
 
-### `[tui.keys]`
+## diff and editors
 
-Every key of the interface, the wall and a take over can be changed. Name
-the action (the [interface guide](interface.md#keys) lists them by
-context) and give it one key, a list of keys, or an empty list to unbind
-it. At the top of `[tui.keys]`, the keys replace the action's keys in
-every context where it has some; in a `[tui.keys.<context>]` table, only
-there:
-
-```toml
-[tui.keys]
-take-over = ["enter", "ctrl-a"]   # opening an agent
-new-agent = ["c", "space n"]
-adopt = []
-
-[tui.keys.agents]
-first = "home"
-
-[tui.keys.wall]
-take-over = "enter"
-
-[tui.keys.attached]
-leave = "ctrl-g q"     # the menu key ctrl-g, then q
+```lua
+return {
+  diff = "delta",  -- "delta", "lazygit", "nvim", or a command line
+  editors = {
+    { name = "nvim", where = "pane", open = "nvim +{line} {file}", open_dir = "nvim {dir}" },
+    { name = "vscode", where = "app", open = "code -g {file}:{line}", open_dir = "code {dir}" },
+  },
+}
 ```
 
-A key is written like `q`, `G`, `ctrl-c`, `alt-x`, `shift-tab`, `enter`,
-`esc`, `space`, `home`, `pgdn` or `f5`; a sequence of up to three keys
-with spaces between them, like `g g` or `space n` (`gg` works too). volee
-refuses, naming the action, an unknown action or context, two actions on
-the same key where both apply, and a key that both acts and starts a
-longer sequence. `leave` takes a menu key then a letter, like the default
-`ctrl-space q`, or Control and a letter for a single key that leaves at
-once, like `ctrl-q`; the Control key is Space or a letter other than `h`,
-`i`, `j` or `m`. The other keys of the edit-mode menu are `diff`,
-`next-agent`, `previous-agent` and `send-prefix`.
+`delta` falls back to `less` when it is not installed; `nvim` needs
+`diffview.nvim`; `lazygit` shows uncommitted changes only. A command line of
+your own receives `{base}`, `{branch}` and `{dir}`.
 
-### `[tui.tools]`
+An editor with `where = "pane"` is a terminal program, `"app"` opens its own
+window; `e` uses `open` on a file, `E` uses `open_dir` on a worktree. Commands
+are split into words before the placeholders are filled: no shell reads a path
+or a branch name. Without `editors`, those of your personal `rules.lua` are
+used, then `nvim`. A repository's rules file cannot define editors.
 
-The interface can open an agent's worktree in your own tools. None is
-required and none is forced: volee offers the ones it finds, and each key
-below replaces what it would find.
+## view
 
-| Key | Found when unset | Runs |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `editor` | `$VISUAL`, then `$EDITOR`, with `.` | in this terminal |
-| `diff` | `nvim -c 'DiffviewOpen {base}'`, when diffview.nvim is installed | in this terminal |
-| `git` | `lazygit`, when installed | in this terminal |
-| `ide` | `code {dir}`, when VS Code's `code` is installed | in a window of its own, in the background |
+| `view.back` | `"ctrl+q"` | The key that leaves the [live view](interface.md#the-live-view); every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`. |
 
-Each value is a command line, split like a shell would (quotes, no
-variables or pipes) and run in the agent's worktree. `{dir}` stands for
-the worktree and `{base}` for the branch the agent started from, each
-passed as one argument. Keep them out of `sh -c '...'`: the base may come
-from a coordinator agent (volee only accepts a plain branch name, but a
-shell is still the wrong place for text an agent chose). An empty string
-turns a tool off, even when it is installed:
-
-```toml
-[tui.tools]
-editor = "hx"                   # instead of $EDITOR
-diff = "git difftool -d {base}"
-git = ""                        # never offer lazygit
-ide = "zed {dir}"
+```lua
+return { view = { back = "f12" } }
 ```
 
-On macOS, an application with no command of its own opens with `open -a`,
-and the menu names the tool after the application:
+## animations and theme
 
-```toml
-[tui.tools]
-editor = "nvim ."                         # LazyVim, or any Neovim
-diff = "nvim -c 'DiffviewOpen {base}'"
-ide = "open -a WebStorm {dir}"            # shown as WebStorm
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `animations` | `true` | Cards that unfold, messages that travel, a border that pulses for you, a spinner on a working agent. They run only while something moves. `false`: a still screen. |
+| `theme` | unset | A name from `volee theme ls`. It wins over the theme chosen with `T`, which is kept in `tui.json`. Unset and unchosen, the interface [follows the terminal](../reference/themes.md). |
+
+## agents
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `agents.poll_interval` | `5` | Seconds between two listings of Claude Code's sessions, at least 1. A hook event asks for a new listing anyway. |
+
+## tui.json
+
+```json
+{ "theme": "nord", "background": "terminal" }
 ```
 
-Tools that run in the terminal take it over, as taking over an agent does,
-and the interface comes back when they exit.
+`background` is `"terminal"` (keep your terminal's) or `"theme"` (paint the
+theme's own). volee writes this file and keeps what else it holds.

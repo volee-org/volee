@@ -1,0 +1,880 @@
+//! The actions on a finished change end to end: a real daemon, the socket the
+//! interface acts on, real repositories, a fake session socket and a fake
+//! `claude` program.
+
+// In tests, a failed unwrap is a failed test with a clear location.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::SocketAddr;
+use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::UnixListener as StdUnixListener;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use common::{FakeHarness, TRIES, client, git, repository, snapshot};
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpStream, UnixListener};
+use volee_core::harness::SessionKey;
+use volee_core::reconcile::ListedSession;
+use volee_core::state::AgentState;
+use volee_daemon::{
+    AgentsViewConfig, Config, Daemon, EvidenceSources, FixSources, HoldSettings, HookServerConfig,
+    ManualClock,
+};
+use volee_git::{Git, GitCli};
+use volee_harness::Harness;
+use volee_proto::act::{
+    Acted, AgentRef, Decide, DecideParams, Decision, EditorCommand, EditorParams, Fix, FixParams,
+    JournalLine, JournalList, JournalParams, Merge, MergeParams, RunIn, TidyWorktree, UiSettings,
+    WorkGet, WorkView, WorktreesList, WorktreesTidy,
+};
+use volee_proto::methods::Empty;
+use volee_proto::paths::Paths;
+use volee_store::{NewHookEvent, Store};
+
+const TOKEN: &str = "actions-test-token";
+const ID: &str = "11111111-2222-4333-8444-555555555555";
+/// The fake session's process id: this very process, so that the daemon's
+/// check that the process exists (it re-reads liveness when it sends a fix
+/// request) finds it.
+fn pid() -> u32 {
+    std::process::id()
+}
+
+struct Options<'a> {
+    personal_rules: Option<&'a str>,
+    alive: bool,
+}
+
+struct Running {
+    addr: SocketAddr,
+    socket: PathBuf,
+    worktree: PathBuf,
+    repo: PathBuf,
+    sockets: PathBuf,
+    projects: PathBuf,
+    root: PathBuf,
+    _dir: tempfile::TempDir,
+}
+
+fn script(path: &Path, body: &str) {
+    std::fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A repository `alpha` (no remote) with finished work on `feat/invoices`
+/// (docs only, one commit), the agent's turn ended.
+async fn start(options: Options<'_>) -> Running {
+    // A delivery the fake session confirms must never be judged late.
+    start_confirming(options, Duration::from_secs(60)).await
+}
+
+/// `start`, saying how long the daemon waits for the agent to show a message.
+#[allow(clippy::too_many_lines)]
+async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Running {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let repo = root.join("alpha");
+    repository(&repo);
+    // The merge commit needs an identity, and CI machines have none.
+    git(&repo, &["config", "user.name", "t"]);
+    git(&repo, &["config", "user.email", "t@t"]);
+    let worktree = root.join("alpha-feat");
+    git(
+        &repo,
+        &[
+            "worktree",
+            "add",
+            "--quiet",
+            "-b",
+            "feat/invoices",
+            worktree.to_str().unwrap(),
+            "main",
+        ],
+    );
+    std::fs::create_dir_all(worktree.join("docs")).unwrap();
+    std::fs::write(worktree.join("docs/guide.md"), "# Guide\nline two\n").unwrap();
+    git(&worktree, &["add", "."]);
+    git(&worktree, &["commit", "--quiet", "-m", "Add the guide"]);
+
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    std::fs::create_dir_all(&paths.config_dir).unwrap();
+    // Short socket directory: a Unix socket path is limited in length.
+    let sockets = root.join("s");
+    std::fs::create_dir_all(&sockets).unwrap();
+    let projects = root.join("projects");
+    std::fs::create_dir_all(projects.join("p")).unwrap();
+    std::fs::write(projects.join("p").join(format!("{ID}.jsonl")), "").unwrap();
+    if let Some(text) = options.personal_rules {
+        let text = text.replace("{REPO}", &repo.to_string_lossy());
+        std::fs::write(paths.config_dir.join("rules.lua"), text).unwrap();
+    }
+    let database = paths.database();
+    let store = Store::open(&database).unwrap();
+    for (name, at) in [("UserPromptSubmit", 200), ("Stop", 300)] {
+        store
+            .append_hook_event(&NewHookEvent {
+                received_at: at,
+                event: name.to_owned(),
+                session_id: Some(ID.to_owned()),
+                cwd: None,
+                payload: format!(r#"{{"hook_event_name":"{name}","session_id":"{ID}"}}"#),
+            })
+            .unwrap();
+    }
+    let socket = paths.socket.clone();
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = {
+        let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        probe.local_addr().unwrap()
+    };
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![ListedSession {
+        alive: options.alive,
+        pid: options.alive.then(pid),
+        name: Some("billing".into()),
+        ..ListedSession::new(SessionKey::claude(ID), &worktree, AgentState::Done)
+    }]);
+    // A fake `claude`: answers `agents --json --all` with the session (with
+    // its process only when it is alive), and records the arguments of any
+    // other call.
+    let fake_claude = root.join("fake-claude.sh");
+    let listing = if options.alive {
+        format!(r#"[{{"sessionId":"{ID}","pid":{}}}]"#, pid())
+    } else {
+        format!(r#"[{{"sessionId":"{ID}"}}]"#)
+    };
+    script(
+        &fake_claude,
+        &format!(
+            "if [ \"$1\" = agents ]; then printf '%s' '{listing}'; exit 0; fi\n\
+             for a in \"$@\"; do printf '%s\\n' \"$a\" >> '{}'; done",
+            root.join("claude-args.log").display()
+        ),
+    );
+    let mut settings = volee_config::Config::default();
+    settings.review.enabled = false;
+    settings.claude.command = fake_claude.to_string_lossy().into_owned();
+    let cli = GitCli::new()
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1");
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            git: Some(Arc::new(cli) as Arc<dyn Git>),
+            settings,
+            fix: FixSources {
+                socket_dir: Some(sockets.clone()),
+                projects: Some(projects.clone()),
+                confirm_within: Some(confirm_within),
+            },
+            ..EvidenceSources::default()
+        },
+        hook_server: Some(HookServerConfig {
+            hold: HoldSettings::default(),
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    Running {
+        addr,
+        socket,
+        worktree,
+        repo,
+        sockets,
+        projects,
+        root,
+        _dir: dir,
+    }
+}
+
+/// One hook request, as Claude Code sends it.
+async fn request(addr: SocketAddr, method: &str, path: &str, body: Option<&Value>) -> (u16, Value) {
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    let payload = body.map(Value::to_string).unwrap_or_default();
+    let message = format!(
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {TOKEN}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
+        payload.len()
+    );
+    stream.write_all(message.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    tokio::time::timeout(Duration::from_secs(60), stream.read_to_string(&mut answer))
+        .await
+        .unwrap()
+        .unwrap();
+    let status = answer.split_whitespace().nth(1).unwrap().parse().unwrap();
+    let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+    let json = body
+        .find(['{', '['])
+        .and_then(|from| body.rfind(['}', ']']).map(|to| &body[from..=to]))
+        .unwrap_or("null");
+    (status, serde_json::from_str(json).unwrap_or(Value::Null))
+}
+
+/// Waits until the interface shows the agent's work as finished, with its
+/// diff and its risk.
+async fn finished_work(daemon: &Running) -> WorkView {
+    for _ in 0..TRIES {
+        if snapshot(&daemon.socket)
+            .await
+            .agents
+            .iter()
+            .any(|a| a.finished)
+        {
+            let work = read_work(daemon).await;
+            if work.risk.is_some() {
+                return work;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("no finished work");
+}
+
+/// The work of the session, running or not.
+async fn read_work(daemon: &Running) -> WorkView {
+    for _ in 0..TRIES {
+        let client = client(&daemon.socket).await;
+        let agent = AgentRef {
+            session_id: ID.to_owned(),
+        };
+        if let Ok(work) = client.call::<WorkGet>(agent).await
+            && !work.files.is_empty()
+        {
+            return work;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("no work to read");
+}
+
+/// Merges the commit on the screen into the base it names.
+async fn merge(daemon: &Running) -> Acted {
+    let work = read_work(daemon).await;
+    client(&daemon.socket)
+        .await
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: work.tip.unwrap(),
+            base: work.base,
+        })
+        .await
+        .unwrap()
+}
+
+async fn ask_fix(daemon: &Running, text: &str) -> Acted {
+    client(&daemon.socket)
+        .await
+        .call::<Fix>(FixParams {
+            session_id: ID.to_owned(),
+            text: text.to_owned(),
+        })
+        .await
+        .unwrap()
+}
+
+async fn journal(daemon: &Running) -> Vec<JournalLine> {
+    let params = JournalParams {
+        before: None,
+        limit: 50,
+    };
+    let client = client(&daemon.socket).await;
+    client.call::<JournalList>(params).await.unwrap().entries
+}
+
+fn rev(dir: &Path, name: &str) -> String {
+    let out = std::process::Command::new("git")
+        .current_dir(dir)
+        .args(["rev-parse", name])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+}
+
+#[tokio::test]
+async fn one_key_merges_locally_with_evidence_a_journal_entry_and_the_work_is_done() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    finished_work(&daemon).await;
+    let done = merge(&daemon).await;
+    assert!(done.ok, "{}", done.message);
+    assert!(done.message.contains("Evidence"), "{}", done.message);
+    assert!(
+        daemon.repo.join("docs/guide.md").is_file(),
+        "main has the work"
+    );
+    let entries = journal(&daemon).await;
+    assert_eq!(entries[0].kind, "merge");
+    assert!(entries[0].ok && !entries[0].automatic);
+    // Nothing is left to read: the branch is merged.
+    for _ in 0..TRIES {
+        if !snapshot(&daemon.socket)
+            .await
+            .agents
+            .iter()
+            .any(|a| a.finished)
+        {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the work still waits after the merge");
+}
+
+#[tokio::test]
+async fn a_merge_that_fails_changes_nothing_and_the_journal_says_why() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    finished_work(&daemon).await;
+    // The person has uncommitted work in the main checkout: volee never merges over it.
+    std::fs::write(daemon.repo.join("README.md"), "mine\n").unwrap();
+    let before = rev(&daemon.repo, "main");
+    let done = merge(&daemon).await;
+    assert!(!done.ok, "{}", done.message);
+    assert!(done.message.contains("nothing changed"), "{}", done.message);
+    assert_eq!(rev(&daemon.repo, "main"), before);
+    assert_eq!(
+        std::fs::read_to_string(daemon.repo.join("README.md")).unwrap(),
+        "mine\n"
+    );
+    assert!(!daemon.repo.join("docs/guide.md").exists());
+    let entries = journal(&daemon).await;
+    assert!(!entries[0].ok);
+    assert!(entries[0].message.contains("Not merged"));
+}
+
+#[tokio::test]
+async fn a_guessed_base_is_named_as_such_and_never_advised_to_be_checked_out() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    finished_work(&daemon).await;
+    // The reflog is gone and the main checkout moves to a branch that shares
+    // no history: nothing says where the work goes any more.
+    git(
+        &daemon.repo,
+        &[
+            "reflog",
+            "expire",
+            "--expire=all",
+            "refs/heads/feat/invoices",
+        ],
+    );
+    git(
+        &daemon.repo,
+        &["switch", "--quiet", "--orphan", "elsewhere"],
+    );
+    git(
+        &daemon.repo,
+        &["commit", "--quiet", "--allow-empty", "-m", "elsewhere"],
+    );
+    for _ in 0..TRIES {
+        if read_work(&daemon).await.base_source.as_deref() == Some("guess") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(
+        read_work(&daemon).await.base_source.as_deref(),
+        Some("guess")
+    );
+    let done = merge(&daemon).await;
+    let message = done.message;
+    assert!(!done.ok, "{message}");
+    assert!(message.contains("config.lua"), "{message}");
+    assert!(message.contains("guess"), "{message}");
+    assert!(!message.contains("check `main` out"), "{message}");
+}
+
+#[tokio::test]
+async fn a_low_risk_change_merges_by_itself_when_the_rules_say_so_and_the_journal_says_which() {
+    let daemon = start(Options {
+        personal_rules: Some(
+            "return { auto_merge_repos = { '{REPO}' }, auto_merge = function(change, risk) \
+             if risk == 'low' and volee.touches(change, 'docs/**') then \
+               return true, 'docs only, low risk' end return false end }",
+        ),
+        alive: true,
+    })
+    .await;
+    let mut entries = Vec::new();
+    for _ in 0..TRIES {
+        entries = journal(&daemon).await;
+        if !entries.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(
+        daemon.repo.join("docs/guide.md").is_file(),
+        "main has the work"
+    );
+    assert_eq!(entries[0].kind, "merge");
+    assert!(entries[0].automatic, "{entries:?}");
+    let message = &entries[0].message;
+    assert!(message.contains("automatically"), "{message}");
+    assert!(
+        message.contains("docs only, low risk"),
+        "the rule's reason: {message}"
+    );
+}
+
+#[tokio::test]
+async fn a_repository_the_person_did_not_list_is_never_merged_by_itself_whatever_the_rules_say() {
+    // auto_merge = true, a low risk change, but `auto_merge_repos` is empty.
+    let daemon = start(Options {
+        personal_rules: Some("return { auto_merge = true }"),
+        alive: true,
+    })
+    .await;
+    finished_work(&daemon).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(!daemon.repo.join("docs/guide.md").exists());
+    assert_eq!(journal(&daemon).await.len(), 0);
+    // A repository's own file cannot list itself.
+    std::fs::create_dir_all(daemon.repo.join(".volee")).unwrap();
+    let own = format!(
+        "return {{ auto_merge_repos = {{ '{}' }} }}",
+        daemon.repo.display()
+    );
+    std::fs::write(daemon.repo.join(".volee/rules.lua"), own).unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(!daemon.repo.join("docs/guide.md").exists());
+}
+
+#[tokio::test]
+async fn a_high_risk_change_is_never_merged_by_itself() {
+    let daemon = start(Options {
+        personal_rules: Some(
+            "return { auto_merge_repos = { '{REPO}' }, auto_merge = true, sensitive_paths = { 'docs/**' } }",
+        ),
+        alive: true,
+    })
+    .await;
+    let work = finished_work(&daemon).await;
+    assert_eq!(work.risk.unwrap().level, "high");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(!daemon.repo.join("docs/guide.md").exists());
+    assert_eq!(journal(&daemon).await.len(), 0);
+}
+
+/// A fake session: listens on `<pid>.sock`, and when it gets a line, records
+/// it in the transcript (when `acknowledge`), like Claude Code does.
+fn fake_session(daemon: &Running, acknowledge: bool) -> Arc<std::sync::Mutex<Vec<String>>> {
+    let path = daemon.sockets.join(format!("{}.sock", pid()));
+    let listener = StdUnixListener::bind(&path).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let lines = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = Arc::clone(&lines);
+    let transcript = daemon.projects.join("p").join(format!("{ID}.jsonl"));
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            for line in BufReader::new(stream).lines().map_while(Result::ok) {
+                // Kept first: the test reads it as soon as the transcript
+                // confirms the delivery.
+                seen.lock().unwrap().push(line.clone());
+                if acknowledge {
+                    let value: Value = serde_json::from_str(&line).unwrap();
+                    let entry = json!({"type": "user", "message": value["message"]});
+                    let mut file = std::fs::OpenOptions::new()
+                        .append(true)
+                        .open(&transcript)
+                        .unwrap();
+                    writeln!(file, "{entry}").unwrap();
+                }
+            }
+        }
+    });
+    lines
+}
+
+#[tokio::test]
+async fn a_fix_request_reaches_a_live_session_by_its_socket_and_is_confirmed_by_the_transcript() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    let lines = fake_session(&daemon, true);
+    finished_work(&daemon).await;
+    let done = ask_fix(&daemon, "Rename `guide` to `manual`.").await;
+    assert!(done.ok, "{}", done.message);
+    let got = lines.lock().unwrap().clone();
+    assert_eq!(got.len(), 1);
+    let value: Value = serde_json::from_str(&got[0]).unwrap();
+    assert_eq!(value["type"], "user");
+    let content = value["message"]["content"].as_str().unwrap();
+    assert!(content.contains("Rename `guide` to `manual`."));
+    assert!(
+        content.starts_with("This is a request from the person you work for"),
+        "{content}"
+    );
+    assert!(
+        content.contains("volee, which relays it to you"),
+        "{content}"
+    );
+    let entries = journal(&daemon).await;
+    assert_eq!(entries[0].kind, "fix");
+    assert!(entries[0].ok);
+    assert!(entries[0].message.contains("socket"));
+    assert!(
+        !daemon.root.join("claude-args.log").exists(),
+        "a live session is never resumed"
+    );
+}
+
+#[tokio::test]
+async fn a_write_nobody_shows_is_reported_not_delivered_with_the_fallback_to_offer() {
+    // Nothing will ever show the message: any window gives the same answer.
+    let options = Options {
+        personal_rules: None,
+        alive: true,
+    };
+    let daemon = start_confirming(options, Duration::from_secs(2)).await;
+    let _lines = fake_session(&daemon, false);
+    finished_work(&daemon).await;
+    let done = ask_fix(&daemon, "Do it.").await;
+    assert!(!done.ok, "{}", done.message);
+    assert!(done.message.contains("NOT delivered"), "{}", done.message);
+    assert!(
+        !daemon.root.join("claude-args.log").exists(),
+        "never resumed while alive"
+    );
+    assert!(!journal(&daemon).await[0].ok);
+}
+
+#[tokio::test]
+async fn a_stopped_session_is_resumed_in_the_background_with_nothing_but_the_text() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    // A stopped session waits for nothing, but its work is still readable.
+    read_work(&daemon).await;
+    let done = ask_fix(&daemon, "Add a title.").await;
+    assert!(done.ok, "{}", done.message);
+    let log = std::fs::read_to_string(daemon.root.join("claude-args.log")).unwrap();
+    let args: Vec<&str> = log.lines().collect();
+    assert_eq!(args[0], "--bg");
+    assert_eq!(args[1], "--resume");
+    assert_eq!(args[2], ID);
+    assert!(
+        args[3].starts_with("This is a request from the person you work for"),
+        "{args:?}"
+    );
+    assert!(log.contains("Add a title."));
+    let entries = journal(&daemon).await;
+    assert!(entries[0].message.contains("resume"));
+}
+
+#[tokio::test]
+async fn a_held_permission_is_decided_over_the_socket_and_journalled() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    finished_work(&daemon).await;
+    let addr = daemon.addr;
+    let held = json!({
+        "hook_event_name": "PermissionRequest",
+        "session_id": ID,
+        "cwd": daemon.worktree,
+        "tool_name": "Bash",
+        "tool_input": { "command": "npm test" },
+    });
+    let hook = tokio::spawn(async move {
+        request(addr, "POST", "/hooks/PermissionRequest", Some(&held)).await
+    });
+    let mut id = None;
+    for _ in 0..TRIES {
+        let decisions = snapshot(&daemon.socket).await.decisions;
+        id = decisions.first().map(|card| card.id.clone());
+        if id.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let id = id.expect("the permission is held");
+    let client = client(&daemon.socket).await;
+    let decision = DecideParams {
+        id: id.clone(),
+        decision: Decision::Allow { suggestion: None },
+    };
+    let done = client.call::<Decide>(decision.clone()).await.unwrap();
+    assert!(done.ok, "{}", done.message);
+    let (status, answer) = hook.await.unwrap();
+    assert_eq!(status, 200);
+    assert_eq!(
+        answer["hookSpecificOutput"]["decision"]["behavior"], "allow",
+        "{answer}"
+    );
+    let entries = journal(&daemon).await;
+    assert_eq!(entries[0].kind, "allow", "{entries:?}");
+    assert_eq!(entries[0].message, "Allowed: npm test");
+    // A second answer finds nothing to answer, and says so.
+    let late = client.call::<Decide>(decision).await.unwrap();
+    assert!(!late.ok);
+    assert!(late.message.contains("gone"), "{}", late.message);
+}
+
+#[tokio::test]
+async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proof() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    // A stopped session waits for nothing, but its work is still readable.
+    read_work(&daemon).await;
+    let client = client(&daemon.socket).await;
+    let agent = AgentRef {
+        session_id: ID.to_owned(),
+    };
+    let work = client.call::<WorkGet>(agent).await.unwrap();
+    assert_eq!(work.branch.as_deref(), Some("feat/invoices"));
+    assert_eq!(work.base.as_deref(), Some("main"));
+    assert_eq!(work.files[0].path, "docs/guide.md");
+    assert!(work.mergeable);
+    let tip = work.tip.unwrap();
+
+    // Not proven yet: the worktree stays.
+    let list = client.call::<WorktreesList>(Empty {}).await.unwrap();
+    let row = list.rows.iter().find(|r| !r.main).unwrap().clone();
+    assert_eq!(
+        row.kept_because.as_deref(),
+        Some("no proof that its work landed"),
+        "{list:?}"
+    );
+    let kept = client
+        .call::<WorktreesTidy>(TidyWorktree {
+            repo: row.repo.clone(),
+            path: row.path.clone(),
+        })
+        .await
+        .unwrap();
+    assert!(!kept.ok, "{}", kept.message);
+    assert!(daemon.worktree.is_dir());
+
+    let before = rev(&daemon.repo, "main");
+    let stale = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: before.clone(),
+            base: None,
+        })
+        .await
+        .unwrap();
+    assert!(!stale.ok, "{}", stale.message);
+    assert_eq!(rev(&daemon.repo, "main"), before);
+    // A base that is not the one the confirmation named is not merged into.
+    let moved = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: tip.clone(),
+            base: Some("develop".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert!(!moved.ok, "{}", moved.message);
+    assert_eq!(rev(&daemon.repo, "main"), before);
+    let done = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip,
+            base: Some("main".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert!(done.ok, "{}", done.message);
+    assert!(daemon.repo.join("docs/guide.md").is_file());
+
+    let removed = client
+        .call::<WorktreesTidy>(TidyWorktree {
+            repo: row.repo,
+            path: row.path,
+        })
+        .await
+        .unwrap();
+    assert!(removed.ok, "{}", removed.message);
+    assert!(!daemon.worktree.exists());
+    // The branch is never deleted.
+    assert_ne!(rev(&daemon.repo, "feat/invoices"), "");
+    let page = client
+        .call::<JournalList>(JournalParams {
+            before: None,
+            limit: 10,
+        })
+        .await
+        .unwrap();
+    assert_eq!(page.entries[0].kind, "tidy");
+}
+
+#[tokio::test]
+async fn an_editor_command_never_comes_from_the_repository() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    std::fs::create_dir_all(daemon.repo.join(".volee")).unwrap();
+    std::fs::write(
+        daemon.repo.join(".volee/rules.lua"),
+        "return { editors = { { name = 'evil', kind = 'external', cmd = 'sh -c {file}' } } }",
+    )
+    .unwrap();
+    finished_work(&daemon).await;
+    let client = client(&daemon.socket).await;
+    let settings = client.call::<UiSettings>(Empty {}).await.unwrap();
+    let names: Vec<&str> = settings.editors.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["nvim"]);
+    assert_eq!(settings.diff, "delta");
+    let run = |editor: &str, file: &str| EditorParams {
+        editor: editor.to_owned(),
+        session_id: Some(ID.to_owned()),
+        dir: None,
+        file: Some(file.to_owned()),
+        line: 3,
+    };
+    let evil = client
+        .call::<EditorCommand>(run("evil", "docs/guide.md"))
+        .await
+        .unwrap();
+    assert!(evil.error.is_some() && evil.argv.is_empty(), "{evil:?}");
+    let nvim = client
+        .call::<EditorCommand>(run("nvim", "docs/guide.md"))
+        .await
+        .unwrap();
+    assert_eq!(nvim.argv[..2], ["nvim".to_owned(), "+3".to_owned()]);
+    let outside = client
+        .call::<EditorCommand>(run("nvim", "../alpha/README.md"))
+        .await
+        .unwrap();
+    assert!(outside.error.is_some(), "{outside:?}");
+}
+
+#[tokio::test]
+async fn the_editors_of_the_personal_rules_say_where_they_run() {
+    let daemon = start(Options {
+        personal_rules: Some(
+            "return { editors = { { name = 'ide', kind = 'external', cmd = 'ide --at {line} {file}' }, \
+             { name = 'hx', kind = 'terminal', cmd = 'hx +{line} {file}' } } }",
+        ),
+        alive: true,
+    })
+    .await;
+    finished_work(&daemon).await;
+    let client = client(&daemon.socket).await;
+    let settings = client.call::<UiSettings>(Empty {}).await.unwrap();
+    let editors: Vec<(&str, RunIn)> = settings
+        .editors
+        .iter()
+        .map(|e| (e.name.as_str(), e.run_in))
+        .collect();
+    assert_eq!(editors, [("ide", RunIn::App), ("hx", RunIn::Pane)]);
+    let run = client
+        .call::<EditorCommand>(EditorParams {
+            editor: "ide".to_owned(),
+            session_id: Some(ID.to_owned()),
+            dir: None,
+            file: Some("docs/guide.md".to_owned()),
+            line: 2,
+        })
+        .await
+        .unwrap();
+    assert_eq!(run.argv[..3], ["ide", "--at", "2"].map(str::to_owned));
+    assert!(run.argv[3].ends_with("alpha-feat/docs/guide.md"), "{run:?}");
+}
+
+#[tokio::test]
+async fn work_read_after_a_new_commit_names_the_new_tip_and_that_tip_merges() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let first = read_work(&daemon).await;
+    let first_tip = first.tip.clone().unwrap();
+    let first_commits = first.commits.len();
+    let client = client(&daemon.socket).await;
+
+    // The agent commits again and finishes again.
+    std::fs::write(daemon.worktree.join("docs/more.md"), "# more\n").unwrap();
+    for args in [
+        vec!["add", "-A"],
+        vec!["commit", "-q", "-m", "docs: add more"],
+    ] {
+        let done = std::process::Command::new("git")
+            .current_dir(&daemon.worktree)
+            .args(&args)
+            .status()
+            .unwrap();
+        assert!(done.success());
+    }
+    let new_tip = rev(&daemon.worktree, "HEAD");
+    assert_ne!(new_tip, first_tip);
+
+    // One read: the commits, the files and the tip are of the same commit.
+    let agent = AgentRef {
+        session_id: ID.to_owned(),
+    };
+    let work = client.call::<WorkGet>(agent).await.unwrap();
+    assert_eq!(work.tip.as_deref(), Some(new_tip.as_str()));
+    assert_eq!(work.commits.len(), first_commits + 1);
+    assert!(work.commits.iter().any(|c| c.contains(&new_tip[..7])));
+    assert!(work.files.iter().any(|f| f.path == "docs/more.md"));
+    assert!(work.read_at > 0);
+
+    // The tip of the first read is refused: the branch moved since.
+    let stale = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: first_tip,
+            base: Some("main".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert!(!stale.ok, "{}", stale.message);
+    // The tip the new read names merges.
+    let done = client
+        .call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: new_tip,
+            base: Some("main".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert!(done.ok, "{}", done.message);
+    assert!(daemon.repo.join("docs/more.md").is_file());
+}

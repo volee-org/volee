@@ -1,24 +1,25 @@
-//! Durable storage of volee (ADR 0003).
+//! Durable storage of volee (ADR 0002): one SQLite database, [`Store`], with
+//! the hook events Claude Code posted, the journal of actions, reviews,
+//! caches, launch records and the questions agents asked.
 //!
-//! Two pieces live here:
-//!
-//! - [`Store`]: the append-only event log, kept in SQLite (WAL mode). The
-//!   daemon appends [`volee_core::Event`]s and replays them into a
-//!   [`volee_core::Registry`] when it starts.
-//! - [`Spool`]: a directory of newline-delimited JSON files that `volee hook`
-//!   appends to when the daemon is unreachable, so an agent is never slowed
-//!   down or blocked and nothing is lost. The daemon drains it at start.
-//!
-//! This crate performs no network IO and knows nothing about harnesses: the
-//! meaning of an event stays in `volee-core`.
+//! This crate performs no network IO and knows nothing about harnesses.
 
+mod actions;
+mod branches;
 mod error;
+mod hooks;
+mod launches;
 mod migrations;
-mod seq;
-pub mod spool;
+mod questions;
+mod reviews;
+mod risk;
 mod store;
 
+pub use actions::{JournalEntry, NewJournalEntry};
+pub use branches::CachedPullRequest;
 pub use error::StoreError;
-pub use seq::Seq;
-pub use spool::{Drained, Spool};
-pub use store::Store;
+pub use hooks::{HookEvent, HookFilter, NewHookEvent};
+pub use launches::ClosedMission;
+pub use questions::{Asker, Question};
+pub use reviews::{NewFinding, NewReview, StoredReview, status as review_status};
+pub use store::{Store, refuse_earlier};

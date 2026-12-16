@@ -1,0 +1,83 @@
+-- volee configuration (Lua). Every setting is optional.
+-- The file returns a table and runs in the same sandbox as the rules.
+-- Docs: https://volee-org.github.io/volee/guide/configuration.html
+-- Decisions about a change (risk, merge, how long a question is
+-- held) are not here: they live in rules.lua next to this file.
+
+return {
+  agents = {
+    -- How often the daemon lists Claude Code's sessions
+    -- (`claude agents --json`), in seconds.
+    -- poll_interval = 5,
+  },
+
+  -- One entry per repository. The key is the name used on the command line.
+  -- repos = {
+  --   billing = {
+  --     path = "~/code/billing",
+  --     base = "develop",      -- pins the base; unset, volee finds it from git (ADR 0018)
+  --     merge = "squash",      -- "merge", "squash" or "rebase"
+  --   },
+  -- },
+
+  review = {
+    -- The AI pre-review of finished work (Claude Code's /code-review).
+    -- The model and the number of reviewers come from rules.lua.
+    -- enabled = true,
+    -- auto = true,
+    -- timeout = 300,
+    -- concurrency = 1,
+  },
+
+  claude = {
+    -- The Claude Code program volee runs itself (the review, the resume of a
+    -- stopped session). Set it when `claude` is not on the daemon's PATH.
+    -- command = "claude",
+  },
+
+  notifications = {
+    -- A system notification when an agent waits for a permission or an
+    -- answer and no terminal interface is open.
+    -- enabled = true,
+  },
+
+  -- The live view of an agent (Enter in the terminal interface).
+  -- view = {
+  --   back = "ctrl+q",       -- the key that leaves it: ctrl+<key>, alt+<key>
+  --                          -- or f1 to f12
+  -- },
+
+  -- Animations of the terminal interface (cards that unfold, messages that
+  -- travel, a border that pulses for you, a working agent that spins). They
+  -- run only while something moves. false = a still screen, no frame clock.
+  -- animations = true,
+
+  -- The theme of the terminal interface (see `volee theme ls`). Set here, it
+  -- wins over the one chosen with `T` in the interface.
+  -- theme = "auto",
+
+  -- What `d` opens on a change: "delta" (default), "lazygit" (uncommitted
+  -- changes only), "nvim" (Diffview, needs diffview.nvim) or your own command
+  -- line with {base}, {branch} and {dir}.
+  -- diff = "delta",
+
+  -- Your editors for `e` (the file) and `E` (the worktree), the first one
+  -- first. `open` takes a file at a line, `open_dir` a whole worktree;
+  -- `where` is "pane" (a terminal program) or "app" (its own window). Without
+  -- this list, the editors of your rules.lua are used, then nvim.
+  -- editors = {
+  --   { name = "nvim", where = "pane", open = "nvim +{line} {file}", open_dir = "nvim {dir}" },
+  --   { name = "WebStorm", where = "app", open = "open -a WebStorm {file}", open_dir = "open -a WebStorm {dir}" },
+  -- },
+
+  hooks = {
+    -- The port on 127.0.0.1 where the daemon receives Claude Code's hooks.
+    -- Unset, volee takes 47835 or, when it is taken, a free port, and
+    -- remembers it (`volee doctor` says which). `volee doctor` writes it into
+    -- the hook settings: run it again after a change.
+    -- port = 47835,
+
+    -- Seconds a permission request waits for your decision in volee.
+    -- permission_timeout = 3600,
+  },
+}

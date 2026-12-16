@@ -30,11 +30,158 @@ const MIGRATIONS: &[&str] = &[
         value TEXT NOT NULL
     );
     ",
+    // 2: the hook events Claude Code posts to the daemon.
+    "
+    CREATE TABLE hook_events (
+        seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+        received_at INTEGER NOT NULL,
+        event       TEXT    NOT NULL,
+        session_id  TEXT,
+        cwd         TEXT,
+        payload     TEXT    NOT NULL
+    );
+    CREATE INDEX hook_events_session ON hook_events (session_id, seq)
+        WHERE session_id IS NOT NULL;
+    ",
+    // 3: what the agents view remembers about branches.
+    "
+    CREATE TABLE branch_memory (
+        repo         TEXT    NOT NULL,
+        branch       TEXT    NOT NULL,
+        unmerged_tip TEXT    NOT NULL,
+        updated_at   INTEGER NOT NULL,
+        PRIMARY KEY (repo, branch)
+    );
+    CREATE TABLE pull_request_cache (
+        repo       TEXT    NOT NULL,
+        branch     TEXT    NOT NULL,
+        tip        TEXT    NOT NULL,
+        state      TEXT    NOT NULL,
+        number     INTEGER,
+        url        TEXT,
+        checked_at INTEGER NOT NULL,
+        PRIMARY KEY (repo, branch, tip)
+    );
+    ",
+    // 4: the AI pre-reviews of a branch tip and their findings.
+    "
+    CREATE TABLE reviews (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        repo         TEXT    NOT NULL,
+        branch       TEXT    NOT NULL,
+        tip          TEXT    NOT NULL,
+        base         TEXT    NOT NULL,
+        status       TEXT    NOT NULL,
+        reviewers    INTEGER NOT NULL,
+        model        TEXT    NOT NULL,
+        requested_at INTEGER NOT NULL,
+        started_at   INTEGER,
+        finished_at  INTEGER,
+        error        TEXT,
+        raw          TEXT,
+        cost_usd     REAL,
+        UNIQUE (repo, branch, tip)
+    );
+    CREATE TABLE review_findings (
+        review_id        INTEGER NOT NULL REFERENCES reviews (id) ON DELETE CASCADE,
+        position         INTEGER NOT NULL,
+        file             TEXT    NOT NULL,
+        line             INTEGER,
+        severity         TEXT    NOT NULL,
+        summary          TEXT    NOT NULL,
+        failure_scenario TEXT,
+        PRIMARY KEY (review_id, position)
+    );
+    ",
+    // 5: the risk a person set by hand on a branch tip. It is
+    // per tip: a new commit is judged by the rules again.
+    "
+    CREATE TABLE risk_overrides (
+        repo   TEXT    NOT NULL,
+        tip    TEXT    NOT NULL,
+        level  TEXT    NOT NULL,
+        set_at INTEGER NOT NULL,
+        PRIMARY KEY (repo, tip)
+    );
+    ",
+    // 6: what the person does on a finished change: the line
+    // comments, per branch tip, and the journal of actions.
+    "
+    CREATE TABLE line_comments (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        repo       TEXT    NOT NULL,
+        tip        TEXT    NOT NULL,
+        file       TEXT    NOT NULL,
+        line       INTEGER NOT NULL,
+        text       TEXT    NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX line_comments_tip ON line_comments (repo, tip);
+    CREATE TABLE journal (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        at        INTEGER NOT NULL,
+        repo      TEXT    NOT NULL,
+        branch    TEXT    NOT NULL,
+        tip       TEXT    NOT NULL,
+        kind      TEXT    NOT NULL,
+        ok        INTEGER NOT NULL,
+        automatic INTEGER NOT NULL,
+        message   TEXT    NOT NULL
+    );
+    CREATE INDEX journal_tip ON journal (repo, tip, kind);
+    ",
+    // 7: the sessions volee launched (lead, mission, worker), until closed.
+    "
+    CREATE TABLE launch_records (
+        id        TEXT    PRIMARY KEY,
+        body      TEXT    NOT NULL,
+        opened_at INTEGER NOT NULL,
+        closed_at INTEGER
+    );
+    ",
+    // 8: the missions the person closed, with what they left to say.
+    "
+    CREATE TABLE closed_missions (
+        id        INTEGER PRIMARY KEY AUTOINCREMENT,
+        name      TEXT    NOT NULL,
+        objective TEXT,
+        summary   TEXT    NOT NULL,
+        closed_at INTEGER NOT NULL
+    );
+    ",
+    // 9: the questions agents ask the person with `ask_human`.
+    "
+    CREATE TABLE questions (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        asked_by    TEXT    NOT NULL,
+        harness     TEXT    NOT NULL,
+        cwd         TEXT    NOT NULL,
+        question    TEXT    NOT NULL,
+        options     TEXT    NOT NULL,
+        asked_at    INTEGER NOT NULL,
+        answer      TEXT,
+        answered_at INTEGER,
+        read_at     INTEGER
+    );
+    ",
 ];
 
 /// The newest schema version this build understands.
 pub(crate) fn latest() -> u32 {
     u32::try_from(MIGRATIONS.len()).unwrap_or(u32::MAX)
+}
+
+/// A database at version 1 is the event log of volee 0.18 and earlier (this
+/// volee applies all its scripts in one open, so it never leaves one there).
+/// Those refuse a database that a newer volee changed, so it is not touched.
+pub(crate) fn refuse(connection: &Connection, version: u32) -> Result<(), StoreError> {
+    if version == 1 {
+        let events = connection
+            .query_row("SELECT count(*) FROM events", [], |row| row.get(0))
+            .unwrap_or(0);
+        return Err(StoreError::LegacyDatabase { events });
+    }
+    Ok(())
 }
 
 /// Brings the database to [`latest`]. Safe to call on every open.
@@ -46,6 +193,7 @@ pub(crate) fn run(connection: &mut Connection) -> Result<(), StoreError> {
             supported: latest(),
         });
     }
+    refuse(connection, current)?;
     for (index, script) in MIGRATIONS.iter().enumerate().skip(current as usize) {
         let version = u32::try_from(index + 1).unwrap_or(u32::MAX);
         let transaction = connection.transaction()?;
@@ -95,6 +243,35 @@ mod tests {
         connection.pragma_update(None, "user_version", 999).unwrap();
         let error = run(&mut connection).unwrap_err();
         assert!(matches!(error, StoreError::SchemaTooNew { found: 999, .. }));
+    }
+
+    #[test]
+    fn a_0_18_database_is_refused_and_left_exactly_as_it_was() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        // What volee 0.18 leaves: its event log at schema version 1.
+        connection.execute_batch(MIGRATIONS[0]).unwrap();
+        connection.pragma_update(None, "user_version", 1).unwrap();
+        connection
+            .execute(
+                "INSERT INTO events (at, kind, agent, payload) VALUES (1, 'x', NULL, '{}')",
+                [],
+            )
+            .unwrap();
+        let error = run(&mut connection).unwrap_err();
+        assert!(
+            matches!(error, StoreError::LegacyDatabase { events: 1 }),
+            "{error:?}"
+        );
+        assert!(error.to_string().contains("volee 0.18"));
+        assert_eq!(version(&connection), 1, "the version is untouched");
+        let tables: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'hook_events'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(tables, 0, "no table was added");
     }
 
     #[test]
