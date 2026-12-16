@@ -1025,5 +1025,30 @@ fn an_ignored_folder_says_it_takes_every_project_under_it() {
         .unwrap()
         .to_string_lossy()
         .into_owned();
-    insta::assert_snapshot!("start_ignored_folder_100x30", shown.replace(&name, "TMP"));
+    insta::assert_snapshot!("start_ignored_folder_100x30", portable_paths(&shown, &name));
+}
+
+/// The screen with each path that runs through the temporary directory `name` reduced to
+/// `TMP/<what follows>`, and the spaces of those lines squeezed: how much of a path the
+/// screen abbreviates, and what comes before the name, depend on the system's temporary
+/// folder (`/tmp`, `/var/folders/...`, `/private/var/...`), so no part of it may be kept.
+fn portable_paths(shown: &str, name: &str) -> String {
+    shown
+        .lines()
+        .map(|line| {
+            if !line.contains(name) {
+                return line.to_owned();
+            }
+            let mut out = Vec::new();
+            for word in line.split(' ').filter(|word| !word.is_empty()) {
+                match word.find(name) {
+                    Some(at) => out.push(format!("TMP{}", &word[at + name.len()..])),
+                    None => out.push(word.to_owned()),
+                }
+            }
+            let indent = &line[..line.len() - line.trim_start().len()];
+            format!("{indent}{}", out.join(" "))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
