@@ -186,6 +186,8 @@ pub struct Wizard {
     pub(crate) session: Option<&'static str>,
     /// Whether it was ever listed: it has ended when it was and is gone.
     pub(crate) seen_session: bool,
+    /// The person asked for the result now.
+    now: bool,
     /// The projects listed, as the last light look says.
     pub(crate) listed: Vec<(String, PathBuf)>,
     /// One line to say until the next key.
@@ -213,6 +215,7 @@ impl Wizard {
             told: Vec::new(),
             session: None,
             seen_session: false,
+            now: false,
             listed: Vec::new(),
             note: None,
             busy: true,
@@ -266,6 +269,7 @@ impl Wizard {
                 self.step = Step::Following;
                 self.cursor = 0;
                 self.seen_session = false;
+                self.now = false;
                 self.session = None;
                 Some(Ask::Follow)
             }
@@ -289,7 +293,8 @@ impl Wizard {
                         .collect();
                     self.proposal = progress.proposal;
                 }
-                let over = self.seen_session && matches!(progress.session, None | Some("ended"));
+                let over = self.now
+                    || (self.seen_session && matches!(progress.session, None | Some("ended")));
                 Some(if over {
                     self.after_session()
                 } else {
@@ -605,8 +610,10 @@ impl Wizard {
                 }
             }
             (Step::Following, KeyCode::Enter) => {
-                let ask = self.after_session();
-                return Outcome::Ask(ask);
+                // A last look first: a list handed over a second ago is not
+                // read yet.
+                self.now = true;
+                return Outcome::Ask(Ask::Follow);
             }
             (Step::Done, KeyCode::Enter) => return Outcome::Close,
             (Step::Projects, KeyCode::Left) | (Step::Known, KeyCode::Char('s')) => {

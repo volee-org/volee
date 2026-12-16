@@ -442,7 +442,10 @@ fn a_session_not_yet_listed_is_waited_for_and_enter_shows_the_result_now() {
     assert!(app.setup_said(reply).is_some());
     assert_eq!(step(&app), Some(Step::Following));
     let effect = press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(effect, Some(Effect::Setup(Ask::Detect)));
+    assert_eq!(effect, Some(Effect::Setup(Ask::Follow)));
+    // One last look, then the result.
+    let reply = Reply::Followed(Box::new(host.follow()));
+    assert_eq!(app.setup_said(reply), Some(Effect::Setup(Ask::Detect)));
 }
 
 #[test]

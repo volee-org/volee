@@ -116,9 +116,7 @@ def run(j):
     j.check("it is ticked", any("[x]" in line and "] beta " in line
                                 for line in ui.screen().splitlines()), ui.screen()[-600:])
     ui.keys("Enter")
-    j.require("Enter asks before listing", ui.sees("List 1 project?"))
-    ui.keys("y")
-    j.require("y lists it", ui.sees("PROJECTS VOLEE KNOWS", timeout=30))
+    j.require("one Enter lists it", ui.sees("PROJECTS VOLEE KNOWS", timeout=30))
     j.check("repos.json names the sandbox, only the sandbox",
             box.path in (J.read_text(repos_file) or "")
             and not any(path in (J.read_text(repos_file) or "") for path in others))

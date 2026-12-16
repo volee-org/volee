@@ -144,7 +144,6 @@ impl SetupSession {
             format!("Bash({volee} propose:*)"),
             "Read(~/**)".to_owned(),
             "Bash(ls *)".to_owned(),
-            "Bash(git -C * rev-parse *)".to_owned(),
         ]
     }
 
@@ -211,7 +210,7 @@ no file.
 - The detection above, and again when you check your work: `{volee} setup --detect --json`
 - The disk, read only, to complete the list of projects, without being asked each time: your \
 Read, Glob and Grep tools anywhere under the home (to find repositories, look for \
-`<folder>/*/.git/HEAD` with Glob), `ls <folder>`, and `git -C <path> rev-parse --show-toplevel`. \
+`<folder>/*/.git/HEAD` with Glob), `ls <folder>`. Never call a tool of an MCP server. \
 Nothing else is allowed, and a shell loop, `cd`, `;`, `&&`, a pipe or a `for` always stops to ask the person: use one simple command per call, or better the Glob tool, which asks nothing. No `find`, no `cat`. Look in the folders where the person works (the \
 paths above show where), never the whole disk, never `node_modules`, `Library` or hidden \
 folders. Say what you are looking at in one short line, not before each command.
@@ -350,7 +349,6 @@ mod tests {
                 "--allowedTools=Bash(volee propose:*)",
                 "--allowedTools=Read(~/**)",
                 "--allowedTools=Bash(ls *)",
-                "--allowedTools=Bash(git -C * rev-parse *)",
                 "--append-system-prompt-file",
                 "/state/briefs/setup.md",
                 "--",
@@ -370,7 +368,6 @@ mod tests {
                 "Bash('/a b/volee-dev' propose:*)",
                 "Read(~/**)",
                 "Bash(ls *)",
-                "Bash(git -C * rev-parse *)",
             ]
         );
         for path in ["'/a*/volee'", "'/a (b)/volee'", "'/a:*/volee'"] {
@@ -382,7 +379,7 @@ mod tests {
     #[test]
     fn the_home_is_read_without_asking_and_claude_own_folder_is_not() {
         let argv = session().argv();
-        for rule in ["Read(~/**)", "Bash(ls *)", "Bash(git -C * rev-parse *)"] {
+        for rule in ["Read(~/**)", "Bash(ls *)"] {
             assert!(
                 argv.contains(&format!("--allowedTools={rule}")),
                 "{rule}: {argv:?}"

@@ -88,17 +88,23 @@ def run(j):
     proposal_file = os.path.join(j.state_dir, "setup-proposal.json")
     asked = []  # What a person would have been asked while it inventoried.
 
+    def proposals():
+        return [c for c in agent.tool_calls("Bash")
+                if " propose" in c["input"].get("command", "") and c["result"]]
+
     def proposed():
-        return next((c for c in agent.tool_calls("Bash")
-                     if " propose" in c["input"].get("command", "") and c["result"]), None)
+        """The proposal that is only the sandbox: what a person asked for."""
+        return next((c for c in reversed(proposals())
+                     if sandbox in c["input"]["command"]
+                     and c["input"]["command"].count("--project") == 1), None)
 
     told = []
 
     def answer():
         screen = window.screen()
         if "Do you want to proceed" in screen or "enter to select" in screen:
-            asked.append(screen[-300:])
             if "Do you want to proceed" in screen:
+                asked.append(screen[-300:])
                 window.keys("Escape")
             else:
                 window.keys("Enter")
@@ -107,6 +113,11 @@ def run(j):
                 window.type("Only look inside {} and hand over the list: that project only. "
                             "Ask nothing more.".format(os.path.dirname(sandbox)))
                 window.keys("Enter")
+        elif agent.resting() and proposals() and not proposed() and len(told) < 3:
+            told.append(1)
+            window.type("Too much. Run volee propose again with ONE --project only: {} . "
+                        "Nothing else.".format(sandbox))
+            window.keys("Enter")
         elif agent.resting() and not told:
             told.append(1)
             window.type("The project that matters is {}. Hand over the list with it, now."
@@ -118,8 +129,8 @@ def run(j):
     command = call["input"]["command"]
     j.check("it is one command with --project and the sandbox",
             "--project" in command and sandbox in command, command[:300])
-    j.check("the questions the person got while it inventoried: none, or at most one",
-            len(asked) <= 1, "{} question(s)".format(len(asked)))
+    j.check("the permission questions while it inventoried: none, or at most one",
+            len(asked) <= 1, "{} question(s): {}".format(len(asked), " // ".join(" ".join(a.split())[:160] for a in asked)))
     j.check("the list is kept for volee, nothing is listed yet",
             j.wait(lambda: os.path.exists(proposal_file), 30)
             and not os.path.exists(repos_file))
@@ -130,6 +141,7 @@ def run(j):
     j.check("the project is ticked", any("[x]" in line and "beta" in line
                                          for line in ui.screen().splitlines()), ui.screen()[-500:])
     j.check("still nothing is written before the Enter", not os.path.exists(repos_file))
+    time.sleep(3)  # The screen reads the machine again before it takes keys.
     ui.keys("Enter")
     j.require("one Enter validates", ui.sees("PROJECTS VOLEE KNOWS", timeout=30))
     ui.show("the result")

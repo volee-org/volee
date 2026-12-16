@@ -39,16 +39,29 @@ where you are.
    files in full; `↵` then `y` writes, `esc` writes nothing.
 4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
    in this version. `↵` opens a session of it in a new tab of your multiplexer
-   with a prompt that gives it what volee found. It looks at your disk with
-   you, asks when it hesitates, and **proposes** each project as a command typed
-   in a pane of its own, which you run with Enter. volee follows the session
-   and shows the result when it ends. `m` skips the AI: you tick the projects
-   volee saw yourself.
+   with a prompt that gives it what volee found. It reads your home without
+   asking each time (it cannot write anything), asks when it hesitates, and
+   hands over the **whole list at once**, with a reason per project and the
+   test or scratch folders it suggests to ignore. volee follows the session and,
+   when it ends (or on `↵`), shows the list on its own screen: one line per
+   project, `space` unticks one, `Z` ignores one, and a single `↵` validates
+   everything. Nothing is written before that `↵`. `m` skips the AI: you tick
+   the projects volee saw yourself.
 
 `esc` closes the setup at any step, `S` opens it again later: once a
 `config.lua` exists, `S` lists your projects (`space` lists one that was only
 seen, `x` forgets one, `g` connects the AIs, `s` goes to the AI step).
 Projects go in `repos.json` beside `config.lua`, never in `config.lua`.
+
+### Ignoring a project
+
+`Z` on a session's card (after a `y`), or on a line of the projects screen
+(`P`), ignores its project: volee hides its sessions and their events, and a
+permission or a question from it is never held for you (Claude Code asks in its
+own terminal). The project is the main checkout of the repository, so its
+worktrees are covered. `z` on the projects screen takes it back. The list lives
+in `ignored-projects.json` in volee's state directory. Unticking a project in
+the setup only leaves it out of `repos.json`: `Z` is a different thing.
 
 To undo: `volee agents remove`, and `volee repos rm <name>` for a project.
 

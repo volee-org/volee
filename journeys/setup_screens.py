@@ -217,9 +217,7 @@ def run(j):
     j.check("space ticks it", j.wait(lambda: "[x]" in row("delta"), 10), row("delta"))
     j.check("no repos.json yet", not os.path.exists(repos_json))
     ui.keys("Enter")
-    j.require("Enter asks before listing", ui.sees("List 4 projects?", "y yes"))
-    ui.keys("y")
-    j.require("y lists them and shows the result", ui.sees("PROJECTS VOLEE KNOWS", "listed", timeout=30))
+    j.require("one Enter lists them and shows the result", ui.sees("PROJECTS VOLEE KNOWS", "listed", timeout=30))
     try:
         listed = json.loads(J.read_text(repos_json) or "{}").get("repos", {})
     except json.JSONDecodeError:
