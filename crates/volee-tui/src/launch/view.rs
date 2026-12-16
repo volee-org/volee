@@ -40,6 +40,7 @@ pub(crate) fn draw(form: &Form, setup: &Setup, place: Where, buffer: &mut Buffer
         }
         Field::Path => "tab complete, then next field   ↑↓ suggestion   ↵ launch   esc cancel",
         Field::Remember => "tab next field   space tick   ↵ launch   esc cancel",
+        Field::Name => "tab next field   shift+tab back to the kind   ↵ launch   esc cancel",
         _ => "tab next field   ←→ change   ↵ launch   esc cancel",
     };
     for (y, (line, style)) in (inside.y..).zip(lines) {
