@@ -51,7 +51,11 @@ pub fn inventory(found: &Detection, home: &Path) -> String {
             out,
             "- {}: {}, {} projects with its marks",
             ai.name,
-            if ai.installed { "installed" } else { "not installed" },
+            if ai.installed {
+                "installed"
+            } else {
+                "not installed"
+            },
             ai.projects
         );
     }
@@ -383,7 +387,7 @@ mod tests {
             "proposes nothing",
             "until your Bash call has returned",
             "## Check your work",
-            "have `listed_in` set",
+            "has `listed_in` set",
             "## Report",
             "`env VOLEE_CONFIG_DIR=/tmp/c volee repos rm <name>`",
         ] {

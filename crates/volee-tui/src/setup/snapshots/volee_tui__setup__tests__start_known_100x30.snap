@@ -1,0 +1,35 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+assertion_line: 571
+expression: "screen(&mut app, 100, 30)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┏━ setup · projects ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                                              ┃
+  ┃    NAME        PATH                              FROM          SESSIONS                      ┃
+  ┃  ▸ api         ~/code/api                        config.lua    1                             ┃
+  ┃    web         ~/code/web                        added here    1                             ┃
+  ┃                                                                                              ┃
+  ┃  SEEN, NOT IN THE LIST                                                                       ┃
+  ┃    cli         ~/code/cli                        holds .codex                                ┃
+  ┃                                                                                              ┃
+  ┃  AIs     not connected: g connects it                                                        ┃
+  ┃  volee never rewrites your config.lua. What you list here goes in repos.json beside it.      ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  space list a seen project   x forget   g connect the AIs   s choose an AI                   ┃
+  ┃  c check again                          esc close                                            ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   api                                                    space list   x forget   esc close

@@ -148,7 +148,9 @@ fn offer(found: &Detection, multiplexer: Option<&str>, model: &str) -> String {
             count => format!("{count} open"),
         },
     );
-    out.push_str("\nNext, a Claude Code session looks for your projects and proposes to list them.\n\n");
+    out.push_str(
+        "\nNext, a Claude Code session looks for your projects and proposes to list them.\n\n",
+    );
     line(&mut out, "  model", model);
     line(
         &mut out,
@@ -610,7 +612,7 @@ mod tests {
     fn found() -> Detection {
         let dir = tempfile::tempdir().unwrap();
         let input = Input {
-                env: Vars::from([("HOME".to_owned(), dir.path().display().to_string())]),
+            env: Vars::from([("HOME".to_owned(), dir.path().display().to_string())]),
             cwd: dir.path().to_owned(),
             config_file: dir.path().join("config.lua"),
             command: "volee".to_owned(),
@@ -635,14 +637,9 @@ mod tests {
     #[test]
     fn without_ai_the_commands_are_printed() {
         let text = by_hand(&found(), "volee");
-        assert!(
-            text.contains("volee config init --repo <repository> --no-auto-review"),
-            "{text}"
-        );
-        assert!(
-            text.contains("volee doctor --project <repository>"),
-            "{text}"
-        );
+        assert!(text.contains("volee agents setup"), "{text}");
+        assert!(text.contains("volee repos add <repository>"), "{text}");
+        assert!(!text.contains("doctor"), "{text}");
     }
 
     #[test]

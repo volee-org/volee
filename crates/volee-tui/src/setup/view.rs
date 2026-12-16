@@ -200,18 +200,15 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
         let area = Rect::new(x, inside.y + 1, SAMPLE_WIDTH, inside.height - 1);
         write(buffer, area, area.y, &sample());
     }
-    match &wizard.prompt {
-        Some(Prompt::Whole(whole)) => {
-            let mut lines: Lines = whole.iter().map(|l| (l.clone(), fg(theme::TEXT))).collect();
-            let room = usize::from(body.height.saturating_sub(5));
-            if lines.len() > room {
-                lines.truncate(room);
-                lines.push(("…".to_owned(), fg(theme::DIM)));
-            }
-            dim(&mut lines, "any key closes");
-            popup(buffer, body, "the whole file", &lines);
+    if let Some(Prompt::Whole(whole)) = &wizard.prompt {
+        let mut lines: Lines = whole.iter().map(|l| (l.clone(), fg(theme::TEXT))).collect();
+        let room = usize::from(body.height.saturating_sub(5));
+        if lines.len() > room {
+            lines.truncate(room);
+            lines.push(("…".to_owned(), fg(theme::DIM)));
         }
-        _ => {}
+        dim(&mut lines, "any key closes");
+        popup(buffer, body, "the whole file", &lines);
     }
 }
 
@@ -237,7 +234,6 @@ fn write(buffer: &mut Buffer, inside: Rect, from: u16, lines: &Lines) {
         );
     }
 }
-
 
 /// The last lines of the window: the keys, or the question `y` answers.
 fn footer(wizard: &Wizard, keys: Lines) -> Lines {
@@ -323,7 +319,12 @@ fn content(
                 &mut keys,
                 "space take/leave   o the files   ↵ write ticked   ← back   esc none",
             );
-            ("your choices · space takes or leaves a line", lines, cursor, keys)
+            (
+                "your choices · space takes or leaves a line",
+                lines,
+                cursor,
+                keys,
+            )
         }
         Step::Ai => {
             let (lines, cursor) = ais(wizard, found);
@@ -334,7 +335,10 @@ fn content(
             ("choose your AI", lines, cursor, keys)
         }
         Step::Following => {
-            dim(&mut keys, "↵ show the result now   esc close, the session goes on");
+            dim(
+                &mut keys,
+                "↵ show the result now   esc close, the session goes on",
+            );
             ("your AI is working", following(wizard), 0, keys)
         }
         Step::Projects => {
@@ -343,7 +347,12 @@ fn content(
                 &mut keys,
                 "space take/leave   ↵ list ticked   ← back   esc skip",
             );
-            ("your projects · space takes or leaves one", lines, cursor, keys)
+            (
+                "your projects · space takes or leaves one",
+                lines,
+                cursor,
+                keys,
+            )
         }
         Step::Done => {
             dim(&mut keys, "↵ see your sessions");
@@ -355,7 +364,10 @@ fn content(
                 &mut keys,
                 "space list a seen project   x forget   g connect the AIs   s choose an AI",
             );
-            dim(&mut keys, "c check again                          esc close");
+            dim(
+                &mut keys,
+                "c check again                          esc close",
+            );
             ("setup · projects", lines, cursor, keys)
         }
     }
@@ -463,7 +475,7 @@ fn found_lines(found: &Detection, wizard: &Wizard, context: &Context<'_>) -> Lin
         None => fact(&mut lines, "✗", "Claude Code", &claude.how),
     }
     for ai in found.ais.iter().filter(|ai| ai.id != "claude") {
-        fact(&mut lines, mark(ai.usable), &ai.name, &ai_words(ai));
+        fact(&mut lines, mark(ai.usable), ai.name, &ai_words(ai));
     }
     let (some, multiplexers) = multiplexer_line(&found.multiplexers);
     fact(&mut lines, mark(some), "multiplexer", &multiplexers);
@@ -547,7 +559,7 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
         let (what, more) = match item {
             Item::Agents => (
                 format!("connect volee to {}", connect_names(wizard)),
-                "hooks in its own settings, so volee hears every session, and no file in your projects",
+                "hooks in its own settings: volee hears every session of it",
             ),
             Item::Review => (
                 "review every finished work with Claude (haiku, uses your quota)".to_owned(),
@@ -575,7 +587,10 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
         ));
     } else if !wizard.to_connect() && found.ais.iter().any(|ai| ai.usable) {
         blank(&mut lines);
-        dim(&mut lines, "✓ volee is connected to the AIs it works with already");
+        dim(
+            &mut lines,
+            "✓ volee is connected to the AIs it works with already",
+        );
     }
     blank(&mut lines);
     if !found.configuration.exists {
@@ -592,13 +607,19 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
 fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
     let mut lines = Lines::new();
     let mut cursor = 0;
-    for line in wizard.wrote.iter().filter_map(|(task, outcome)| match (task, outcome) {
-        (_, Err(why)) => Some((format!("✗ {why}"), fg(theme::RED))),
-        (Task::Config { .. }, Ok(())) => Some(("✓ config.lua written".to_owned(), fg(theme::DIM))),
-        (Task::Agents, Ok(())) => Some(("✓ volee is connected".to_owned(), fg(theme::DIM))),
-        (Task::Theme(_), Ok(())) => Some(("✓ colors kept".to_owned(), fg(theme::DIM))),
-        (Task::Project { .. }, Ok(())) => None,
-    }) {
+    for line in wizard
+        .wrote
+        .iter()
+        .filter_map(|(task, outcome)| match (task, outcome) {
+            (_, Err(why)) => Some((format!("✗ {why}"), fg(theme::RED))),
+            (Task::Config { .. }, Ok(())) => {
+                Some(("✓ config.lua written".to_owned(), fg(theme::DIM)))
+            }
+            (Task::Agents, Ok(())) => Some(("✓ volee is connected".to_owned(), fg(theme::DIM))),
+            (Task::Theme(_), Ok(())) => Some(("✓ colors kept".to_owned(), fg(theme::DIM))),
+            (Task::Project { .. }, Ok(())) => None,
+        })
+    {
         lines.push(line);
     }
     blank(&mut lines);
@@ -626,7 +647,12 @@ fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
             fg(theme::DIM)
         };
         lines.push((
-            format!("{pointer} {} {}{}", mark(ai.usable), column(ai.name, 14), ai_words(ai)),
+            format!(
+                "{pointer} {} {}{}",
+                mark(ai.usable),
+                column(ai.name, 14),
+                ai_words(ai)
+            ),
             style,
         ));
     }
@@ -677,17 +703,17 @@ fn following(wizard: &Wizard) -> Lines {
         text(&mut lines, format!("  {name}"));
     }
     if wizard.listed.len() > 8 {
-        dim(&mut lines, format!("  and {} more", wizard.listed.len() - 8));
+        dim(
+            &mut lines,
+            format!("  and {} more", wizard.listed.len() - 8),
+        );
     }
     blank(&mut lines);
     dim(
         &mut lines,
         "Each project is proposed in a pane beside the session: read it, Enter runs it.",
     );
-    dim(
-        &mut lines,
-        "When the session ends, volee shows the result.",
-    );
+    dim(&mut lines, "When the session ends, volee shows the result.");
     lines
 }
 
@@ -878,10 +904,10 @@ fn known(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines, u
     }
     blank(&mut lines);
     let connected = match &wizard.agents {
-        Ok(links) if !links.is_empty() && links.iter().all(|link| link.connected) => {
+        Ok(all) if !all.is_empty() && all.iter().all(|link| link.connected) => {
             "connected".to_owned()
         }
-        Ok(links) if links.is_empty() => "none to connect".to_owned(),
+        Ok(all) if all.is_empty() => "none to connect".to_owned(),
         Ok(_) => "not connected: g connects it".to_owned(),
         Err(why) => format!("not read ({why})"),
     };
@@ -921,7 +947,10 @@ fn step_status(wizard: &Wizard) -> (String, &'static str) {
                 "↵ write   esc write nothing",
             )
         }
-        Step::Ai => ("4 of 4 · your AI".to_owned(), "↵ open its session   m by hand"),
+        Step::Ai => (
+            "4 of 4 · your AI".to_owned(),
+            "↵ open its session   m by hand",
+        ),
         Step::Following => ("your AI is working".to_owned(), "↵ result   esc close"),
         Step::Projects => ("your projects".to_owned(), "↵ list ticked   esc skip"),
         Step::Done => ("done".to_owned(), "↵ close"),

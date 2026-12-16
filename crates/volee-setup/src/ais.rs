@@ -352,10 +352,13 @@ mod tests {
         );
         let marked = marks_of(&both);
         assert_eq!(marked.ais, ["claude", "codex"]);
-        assert_eq!(marked.files, [".claude", "CLAUDE.md", ".codex", "AGENTS.md"]);
+        assert_eq!(
+            marked.files,
+            [".claude", "CLAUDE.md", ".codex", "AGENTS.md"]
+        );
         let shared = repository(dir.path(), "shared", &["AGENTS.md"]);
         let marked = marks_of(&shared);
-        assert!(marked.ais.is_empty());
+        assert_eq!(marked.ais.len(), 0);
         assert_eq!(marked.files, ["AGENTS.md"]);
     }
 
@@ -384,7 +387,7 @@ mod tests {
         repository(&outside, "api", &["CLAUDE.md"]);
         fs::create_dir_all(&home).unwrap();
         std::os::unix::fs::symlink(&outside, home.join("link")).unwrap();
-        assert!(scan(&home).repositories.is_empty());
+        assert_eq!(scan(&home).repositories.len(), 0);
     }
 
     #[test]
@@ -426,6 +429,6 @@ mod tests {
         assert_eq!(repository_of(&tree, &home), Some(api.clone()));
         assert_eq!(repository_of(&api, &home), Some(api));
         assert_eq!(repository_of(&home, &home), None);
-        assert!(history("codex", &home).is_empty());
+        assert_eq!(history("codex", &home).len(), 0);
     }
 }

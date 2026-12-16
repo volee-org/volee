@@ -345,6 +345,11 @@ fn the_setup_expects_hooks_on_the_port_the_daemon_remembered() {
     let found = world.detect_in(&api, "2.1.400", &[], Some(state));
     assert_eq!(found.configuration.hook_port, 51234);
     assert!(found.configuration.hook_port_why.contains("taken"));
-    let session = world.detect_in(&api, "2.1.400", &[("s", &api)], Some(world.home.join("state")));
+    let session = world.detect_in(
+        &api,
+        "2.1.400",
+        &[("s", &api)],
+        Some(world.home.join("state")),
+    );
     assert_eq!(session.sessions.list[0].hooks, "yes");
 }

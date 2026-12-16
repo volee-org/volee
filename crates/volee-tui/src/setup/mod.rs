@@ -217,16 +217,9 @@ impl Wizard {
                 self.found = Some(found);
                 self.agents = agents;
                 self.items = self.choices();
-                match self.step {
-                    Step::Looking => {
-                        self.step = if configured {
-                            Step::Known
-                        } else {
-                            Step::Found
-                        };
-                        self.cursor = 0;
-                    }
-                    _ => {}
+                if self.step == Step::Looking {
+                    self.step = if configured { Step::Known } else { Step::Found };
+                    self.cursor = 0;
                 }
                 self.cursor = self.cursor.min(self.lines().saturating_sub(1));
                 None
@@ -240,7 +233,7 @@ impl Wizard {
                 self.cursor = 0;
                 if projects || failed {
                     // Said on the last screen, with what volee knows now.
-                    return self.finish();
+                    return Some(self.finish());
                 }
                 // The choices are made: the AI comes next.
                 self.step = Step::Ai;
@@ -267,9 +260,8 @@ impl Wizard {
                 self.listed = progress.listed;
                 self.session = progress.session;
                 self.seen_session |= progress.session.is_some();
-                let over = self.seen_session
-                    && matches!(progress.session, None | Some("ended"));
-                if over { self.finish() } else { Some(Ask::Follow) }
+                let over = self.seen_session && matches!(progress.session, None | Some("ended"));
+                Some(if over { self.finish() } else { Ask::Follow })
             }
             Reply::Changed(said) => {
                 self.note = Some(said.unwrap_or_else(|why| why));
@@ -280,11 +272,11 @@ impl Wizard {
     }
 
     /// The last screen, once the machine is read again.
-    fn finish(&mut self) -> Option<Ask> {
+    fn finish(&mut self) -> Ask {
         self.step = Step::Done;
         self.cursor = 0;
         self.busy = true;
-        Some(Ask::Detect)
+        Ask::Detect
     }
 
     /// The choices: connect the AIs that are not, the review, the theme.
@@ -346,16 +338,19 @@ impl Wizard {
     /// Whether a project is ticked: where a session runs, where volee was
     /// started, or where an AI volee works with left its marks.
     pub(crate) fn ticked(&self, repository: &Repository) -> bool {
-        self.chosen.get(&repository.path).copied().unwrap_or_else(|| {
-            let usable = |id: &str| {
-                self.found
-                    .as_deref()
-                    .is_some_and(|f| f.ais.iter().any(|ai| ai.usable && ai.id == id))
-            };
-            repository.sessions > 0
-                || repository.started_here
-                || repository.ais.iter().any(|id| usable(id))
-        })
+        self.chosen
+            .get(&repository.path)
+            .copied()
+            .unwrap_or_else(|| {
+                let usable = |id: &str| {
+                    self.found
+                        .as_deref()
+                        .is_some_and(|f| f.ais.iter().any(|ai| ai.usable && ai.id == id))
+                };
+                repository.sessions > 0
+                    || repository.started_here
+                    || repository.ais.iter().any(|id| usable(id))
+            })
     }
 
     /// The projects ticked.
@@ -492,10 +487,6 @@ impl Wizard {
                 self.step = Step::Projects;
                 self.cursor = 0;
             }
-            (Step::Projects, KeyCode::Left) => {
-                self.step = Step::Ai;
-                self.cursor = self.first_usable().unwrap_or(0);
-            }
             (Step::Projects, KeyCode::Char(' ')) => {
                 if let Some(path) = self.candidates().get(self.cursor).map(|r| r.path.clone()) {
                     let on = !self
@@ -514,10 +505,10 @@ impl Wizard {
             }
             (Step::Following, KeyCode::Enter) => {
                 self.finish();
-                return self.ask(Ask::Detect);
+                return Outcome::Ask(Ask::Detect);
             }
             (Step::Done, KeyCode::Enter) => return Outcome::Close,
-            (Step::Known, KeyCode::Char('s')) => {
+            (Step::Projects, KeyCode::Left) | (Step::Known, KeyCode::Char('s')) => {
                 self.step = Step::Ai;
                 self.cursor = self.first_usable().unwrap_or(0);
             }

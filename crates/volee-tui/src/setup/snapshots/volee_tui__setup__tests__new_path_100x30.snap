@@ -1,0 +1,35 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+assertion_line: 792
+expression: "screen(&mut app, 100, 30)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ✓ nothing waits for you · no session open
+────────────────────────────────────────────────────────────────────────────────────────────────────
+    ┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+    ┃    ● worker   one task in one repository, on its own branch. Say it in one sentence.     ┃
+    ┃    ○ mission  one goal over several repositories. A coordinator splits it.               ┃
+    ┃    ○ lead     a session you talk to. It starts the others and edits nothing.             ┃
+    ┃                                                                                          ┃
+    ┃    repository   ‹ a path ›                                                               ┃
+    ┃  ▸ path         ~/code/blog▏                                                             ┃
+    ┃    name                                                                                  ┃
+    ┃    task                                                                                  ┃
+    ┃    under        ‹ nobody ›                                                               ┃
+    ┃    model        ‹ sonnet ›                                                               ┃
+    ┃    effort       ‹ medium ›                                                               ┃
+    ┃    [x] remember this repository as "blog"                                                ┃
+    ┃                                                                                          ┃
+    ┃  One session, the cheapest: take it when the task fits in one sentence.                  ┃
+    ┃  It gets volee's hooks. The repository's files are not changed.                          ┃
+    ┃                                                                                          ┃
+    ┃  WILL RUN  in a new Rex tab                                                              ┃
+    ┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-` n…  ┃
+    ┃                                                                                          ┃
+    ┃                                                                                          ┃
+    ┃                                                                                          ┃
+    ┃  tab complete, then next field   ↑↓ suggestion   ↵ launch   esc cancel                   ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+
+  NEW   no agent                                                                         esc close

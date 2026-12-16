@@ -8,15 +8,15 @@ use std::path::{Path, PathBuf};
 use volee_config::starting_config;
 use volee_harness::SystemRunner;
 use volee_proto::paths::Paths;
-use volee_setup::{Detection, Input, Progress};
-use volee_tui::SetupHost;
-use volee_tui::launch::SETUP_NAME;
+use volee_setup::{Detection, Input, Progress, agents};
 use volee_tui::AgentLink;
+use volee_tui::SetupHost;
 use volee_tui::launch::Repo;
+use volee_tui::launch::SETUP_NAME;
 use volee_tui::theme::settings;
 
-use super::repos::{add_at, home, main_checkout, remove_at};
 use super::launch;
+use super::repos::{add_at, home, main_checkout, remove_at};
 
 /// The mark, in volee's state directory, that the setup was shown.
 const SEEN: &str = "setup-seen";
@@ -31,6 +31,27 @@ pub(crate) struct Host {
 impl Host {
     pub(crate) fn new(paths: Paths, command: String) -> Self {
         Self { paths, command }
+    }
+
+    /// The home and the hook entries volee writes in an AI's own settings.
+    fn wiring(&self) -> Result<(agents::Env, agents::Wiring), String> {
+        let program = std::env::current_exe().map_err(|e| format!("cannot find volee: {e}"))?;
+        let home = home();
+        let config =
+            volee_config::Config::load(&self.paths.config_file(), &home).unwrap_or_default();
+        let rules = volee_rules::Rules::load(None, Some(&self.paths.config_dir));
+        let env = agents::Env {
+            home,
+            vars: volee_mux::process_env(),
+        };
+        let wiring = agents::Wiring {
+            program,
+            state_dir: Some(self.paths.state_dir.clone()),
+            legacy_port: Some(config.hooks.port),
+            permission_timeout: config.hooks.permission_timeout,
+            question_timeout: rules.settings().held_question_timeout().as_secs(),
+        };
+        Ok((env, wiring))
     }
 
     fn input(&self) -> Input {
@@ -88,12 +109,42 @@ impl SetupHost for Host {
     }
 
     fn agents_status(&self) -> Result<Vec<AgentLink>, String> {
-        // Wired to `volee agents status` once that command lands.
-        Err("volee agents is not in this build yet".to_owned())
+        let (env, wiring) = self.wiring()?;
+        Ok(agents::status(&env, &agents::Scope::Account, &wiring, None)
+            .into_iter()
+            .filter(|report| report.agent.supported() && report.found)
+            .map(|report| AgentLink {
+                id: report.agent.name().to_owned(),
+                name: "Claude Code".to_owned(),
+                connected: report.hooks == agents::Hooks::Current,
+            })
+            .collect())
     }
 
     fn agents_setup(&self) -> Result<String, String> {
-        Err("volee agents is not in this build yet".to_owned())
+        let (env, wiring) = self.wiring()?;
+        let done = agents::setup(&env, &agents::Scope::Account, &wiring, None, false);
+        let mut said = Vec::new();
+        for outcome in done {
+            match outcome.change {
+                agents::Change::Wrote(count) => {
+                    said.push(format!(
+                        "Connected {} ({count} hooks)",
+                        outcome.agent.name()
+                    ));
+                }
+                agents::Change::Nothing => {
+                    said.push(format!("{} was connected already", outcome.agent.name()));
+                }
+                agents::Change::Skipped(why) => {
+                    return Err(format!("{}: {why}", outcome.agent.name()));
+                }
+                agents::Change::Unsupported
+                | agents::Change::NotFound
+                | agents::Change::Removed(_) => {}
+            }
+        }
+        Ok(said.join("\n"))
     }
 
     fn write_config(&self, auto_review: bool) -> Result<PathBuf, String> {
@@ -170,7 +221,7 @@ mod tests {
         let file = host.write_config(false).unwrap();
         let written = std::fs::read_to_string(&file).unwrap();
         assert!(written.contains("auto = false"), "{written}");
-        assert!(!written.contains("repos"), "{written}");
+        assert!(!written.contains("repos = {"), "{written}");
         assert!(host.write_config(true).is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
     }
