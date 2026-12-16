@@ -130,7 +130,8 @@ enum Command {
         #[arg(required = true, trailing_var_arg = true)]
         command: Vec<String>,
     },
-    /// Does nothing: some sessions have hooks that call it.
+    /// The command an agent's hooks run (`hook <Event>`, written by `agents
+    /// setup`); for the hooks of an earlier volee, nothing.
     #[command(hide = true)]
     Hook {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -367,7 +368,7 @@ fn main() -> ExitCode {
         return cmd::tui::run();
     };
     match command {
-        Command::Hook { .. } => cmd::hook::run(),
+        Command::Hook { args } => cmd::hook::run(&args),
         Command::Config(command) => report(match command {
             ConfigCommand::Path => cmd::config::path(),
             ConfigCommand::Init {

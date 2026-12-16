@@ -36,6 +36,9 @@ SANDBOXES = os.environ.get("VOLEE_JOURNEY_SANDBOXES",
 # The volee the person has installed, and where it keeps its files. A journey must
 # neither run it nor change them: `Guard` checks both.
 INSTALLED_BIN = os.path.join(REAL_HOME, ".local", "volee-v2", "bin")
+# The person's own Claude Code settings: volee writes hooks into the account's file only
+# when asked to (`volee agents setup`), never in a journey. `Guard` checks its digest.
+ACCOUNT_SETTINGS = os.path.join(REAL_HOME, ".claude", "settings.json")
 INSTALLED_FILES = [os.path.join(REAL_HOME, ".local", "volee-v2"),
                    os.path.join(REAL_HOME, ".config", "volee"),
                    # Where this volee keeps its state with no variable to say otherwise.
@@ -164,6 +167,7 @@ class Guard:
 
     def __init__(self):
         self.files = self.read_files()
+        self.settings_digest = self.digest_settings()
         self.before = set(self.processes())
         self.started = {}
         self.done = threading.Event()
@@ -182,6 +186,16 @@ class Guard:
             if any(word.startswith(INSTALLED_BIN + os.sep) for word in program):
                 found[int(pid)] = command[:200]
         return found
+
+    @staticmethod
+    def digest_settings():
+        """The sha256 of the person's ~/.claude/settings.json, or None when it is not
+        there. The file is only read, to be summed."""
+        try:
+            with open(ACCOUNT_SETTINGS, "rb") as file:
+                return hashlib.sha256(file.read()).hexdigest()
+        except OSError:
+            return None
 
     @staticmethod
     def read_files():
@@ -221,6 +235,8 @@ class Guard:
         changed = sorted(path for path in set(self.files) | set(now)
                          if self.files.get(path) != now.get(path))
         journey.check("the person's volee files did not change", not changed, changed or "")
+        journey.check("the person's ~/.claude/settings.json did not change",
+                      self.digest_settings() == self.settings_digest)
 
 
 class Terminal:
