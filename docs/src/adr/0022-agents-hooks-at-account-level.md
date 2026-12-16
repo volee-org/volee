@@ -65,6 +65,16 @@ Measured on 2026-12-16 with real Claude Code sessions (`journeys/command_hooks.p
   file is one (Stow).
 - Sessions volee launches keep their hooks by `--settings`, with the same
   entries; Claude Code runs a handler once however many files name it.
+- An update leaves the `http` entries that `volee doctor --project` wrote in
+  projects. They are a second handler beside the account's commands, so each
+  event would arrive twice (measured: `UserPromptSubmit`, `PreToolUse` and
+  `PermissionRequest` twice each; the daemon held one card for the two
+  requests, and `y` let the session go on within about a second). `volee agents
+  setup` therefore also takes the earlier `http` entries of this daemon, and only
+  those of its own port, out of the project settings of the repositories volee
+  knows (`config.lua`, `repos.json`), says so line by line, and `status`
+  reports them. A project not in that list keeps its entries until `volee
+  agents setup --project` or `volee doctor --project` is run there.
 - One module per agent. Only Claude Code is wired in this version: `status`
   says Codex and OpenCode found or not, and `unsupported`.
 - **volee writes into the settings file of an agent's account only through
@@ -81,6 +91,9 @@ Measured on 2026-12-16 with real Claude Code sessions (`journeys/command_hooks.p
 - No secret in a settings file, and none to keep out of version control.
 - Every command hook costs a process per event, about 10 ms; the held decisions
   are not slower than with `http`.
+- Until the earlier entries of an unlisted project are migrated, each event of
+  its sessions arrives twice (journal and counts), though a permission is still
+  one card.
 - A hook written by one volee binary and a launched session of another name the
   same handler twice with different commands: the event arrives twice. `status`
   shows entries of another volee so that it can be cleaned.

@@ -40,7 +40,7 @@ volee agents remove [--agent claude] [--project [DIR]] [--dry-run]  # volee's en
 Code reads for every work tree). It keeps everything else in the file, changes
 nothing when run again, leaves the entries of another volee (another binary or
 home) alone and says so, follows a link (Stow) and never writes a file that is
-not valid JSON. Each entry is a command, `<volee> hook <Event>`; see
+not valid JSON. With no `--project`, it also takes the earlier `http` entries of this daemon out of the project settings of the repositories volee knows, and says so; `status` reports them. Each entry is a command, `<volee> hook <Event>`; see
 [installation](installation.md#hooks). Claude Code reads its settings again as a
 session goes: a session takes the hooks at its next turn.
 

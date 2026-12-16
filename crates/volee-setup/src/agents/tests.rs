@@ -365,3 +365,43 @@ fn a_project_has_its_own_file_and_claude_config_dir_moves_the_account_one() {
         Some(PathBuf::from("/x/conf/settings.json"))
     );
 }
+
+#[test]
+fn only_the_earlier_entries_of_this_daemon_leave_a_project_file() {
+    let world = World::new();
+    let root = world.env.home.join("repo");
+    let scope = Scope::Project(root.clone());
+    let file = root.join(".claude/settings.local.json");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let ours = json!({ "hooks": [{ "type": "http", "url": "http://127.0.0.1:47835/hooks/Stop" }] });
+    let other =
+        json!({ "hooks": [{ "type": "http", "url": "http://127.0.0.1:50000/hooks/Stop" }] });
+    let mine = json!({ "hooks": [{ "type": "command", "command": "tuios agent-hook" }] });
+    let settings =
+        json!({ "model": "opus", "hooks": { "Stop": [ours, other.clone(), mine.clone()] } });
+    fs::write(&file, settings.to_string()).unwrap();
+    let dry = drop_earlier(&world.env, &scope, &world.wiring, true);
+    assert_eq!(dry.change, Change::Removed(1));
+    assert_eq!(fs::read_to_string(&file).unwrap(), settings.to_string());
+    let done = drop_earlier(&world.env, &scope, &world.wiring, false);
+    assert_eq!((done.change, done.other_volee), (Change::Removed(1), 1));
+    let after: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(after["hooks"]["Stop"], json!([other, mine]));
+    assert_eq!(after["model"], "opus");
+    // Its own commands, written by `--project`, stay.
+    let _ = setup(
+        &world.env,
+        &scope,
+        &world.wiring,
+        Some(Agent::Claude),
+        false,
+    );
+    assert_eq!(
+        drop_earlier(&world.env, &scope, &world.wiring, false).change,
+        Change::Nothing
+    );
+    assert_eq!(
+        status(&world.env, &scope, &world.wiring, Some(Agent::Claude))[0].hooks,
+        Hooks::Current
+    );
+}

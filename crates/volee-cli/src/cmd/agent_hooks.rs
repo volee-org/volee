@@ -168,6 +168,17 @@ pub(crate) fn status(options: &Options) -> Result<()> {
     for report in &reports {
         println!("{}", describe(report));
     }
+    if matches!(scope, Scope::Account) {
+        for (name, project, count) in earlier_in_projects(&paths, &wiring) {
+            let file = agents::claude_file(&env(), &project);
+            println!(
+                "earlier hooks: {name} holds {count} http entries of this daemon in {}; \
+                 `{} agents setup` migrates them",
+                file.display(),
+                super::name()
+            );
+        }
+    }
     Ok(())
 }
 
@@ -229,6 +240,53 @@ pub(crate) fn say(outcome: &Outcome, dry_run: bool, adding: bool) -> String {
     line
 }
 
+/// The repositories volee knows (`config.lua` and `repos.json`) whose project
+/// settings still hold earlier `http` entries of this daemon, with the number
+/// of entries: next to the account's command hooks they would make each event
+/// arrive twice.
+fn earlier_in_projects(paths: &Paths, wiring: &Wiring) -> Vec<(String, Scope, usize)> {
+    let home = env().home;
+    let Ok(config) = volee_config::Config::load(&paths.config_file(), &home) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for (name, repo) in &config.repos {
+        let Some(root) = main_checkout(&repo.path) else {
+            continue;
+        };
+        let scope = Scope::Project(root);
+        let report = agents::status(&env(), &scope, wiring, Some(Agent::Claude)).remove(0);
+        if report.earlier > 0 {
+            found.push((name.clone(), scope, report.earlier));
+        }
+    }
+    found
+}
+
+/// After the account's hooks are in place: takes out of the known repositories
+/// the earlier `http` entries of this daemon, and says so line by line. Only
+/// its own: an entry of another port is another volee's.
+fn migrate_projects(paths: &Paths, wiring: &Wiring, dry_run: bool) {
+    let would = if dry_run { "would " } else { "" };
+    for (name, scope, _) in earlier_in_projects(paths, wiring) {
+        let outcome = agents::drop_earlier(&env(), &scope, wiring, dry_run);
+        let file = outcome.file.as_ref().map(|file| file.display().to_string());
+        match (&outcome.change, file) {
+            (Change::Removed(count), Some(file)) => {
+                let removed = if dry_run { "remove" } else { "removed" };
+                println!(
+                    "  migrated {name}: {would}{removed} {count} earlier http entries in {file}"
+                );
+                if !dry_run && let Err(error) = tidy(paths, &outcome) {
+                    println!("  warning  {error}");
+                }
+            }
+            (Change::Skipped(why), _) => println!("  warning  {name}: {why}"),
+            _ => {}
+        }
+    }
+}
+
 /// `volee agents setup`.
 pub(crate) fn setup(options: &Options) -> Result<()> {
     let paths = paths()?;
@@ -249,9 +307,13 @@ pub(crate) fn setup(options: &Options) -> Result<()> {
     }
     if let Scope::Project(root) = &scope {
         warn_unignored(root);
-    } else if outcomes
-        .iter()
-        .any(|o| matches!(o.change, Change::Wrote(_)))
+    } else {
+        migrate_projects(&paths, &wiring, options.dry_run);
+    }
+    if matches!(scope, Scope::Account)
+        && outcomes
+            .iter()
+            .any(|o| matches!(o.change, Change::Wrote(_)))
     {
         println!(
             "  scope    every session of the account; a running one takes the hooks at its next \
