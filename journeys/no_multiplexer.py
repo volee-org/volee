@@ -85,8 +85,14 @@ def run(j):
     j.check("volee still lists it", SETUP in listed(j), list(listed(j)))
 
     # ---- Enter opens it again, ctrl+q leaves it ----------------------------------------------------------
+    # On the step screen Enter means "show the result now": Esc closes it (the session goes
+    # on), and the session is then a row of the list like any background session.
+    ui.keys("Escape")
+    ui.keys("/")
+    ui.type(SETUP)
     ui.keys("Enter")
-    j.check("Enter opens it again", N.opened(ui, SETUP, 30))
+    ui.keys("Enter")
+    j.check("Esc, then Enter on its row, opens it again", N.opened(ui, SETUP, 30))
     j.check("under volee again", j.wait(lambda: N.held_by_volee(j, session), 30))
     ui.keys(N.BACK)
     j.check("ctrl+q again", N.closed(ui, SETUP) and N.session_alive(j, SETUP))

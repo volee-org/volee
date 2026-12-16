@@ -91,7 +91,7 @@ def check_no_multiplexer(j):
     names = j.wait(lambda: environment_names(j), 10) or []
     j.check("volee's process has no multiplexer variable (REX_*, TMUX, TMUX_PANE, HERDR_*, "
             "ZELLIJ*)", bool(names) and not mux_variables(names),
-            mux_variables(names) or "no environment was recorded")
+            "no variable" if names else "no environment was recorded")
     j.check("and its environment is otherwise a normal one (HOME, PATH, VOLEE_CONFIG_DIR)",
             all(name in names for name in ("HOME", "PATH", "VOLEE_CONFIG_DIR")), names[:8])
 
