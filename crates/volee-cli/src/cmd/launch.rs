@@ -7,7 +7,8 @@ use std::process::ExitCode;
 
 use anyhow::{Context, Result, bail};
 use volee_proto::paths::Paths;
-use volee_tui::launch::{self, Done, Kind, Repo, Request, Setup, Where};
+use volee_tui::launch::{self, Done, Kind, Repo, Request, Setup};
+use volee_tui::terminal::Way;
 
 use super::agent_hooks;
 use crate::connect::{connect_or_start, paths};
@@ -109,8 +110,9 @@ fn perform(asked: Asked) -> Result<()> {
         worker_effort: asked.worker_effort,
     };
     let adapters = adapters(&setup);
-    let place = volee_mux::current(&adapters, &setup.env)
-        .map_or(Where::Background, |a| Where::Tab(a.name()));
+    let place =
+        Way::for_new(volee_mux::current(&adapters, &setup.env).map(volee_mux::Multiplexer::name))
+            .place();
     let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
         .map_err(anyhow::Error::msg)?;
     say(&launch::launch(&plan, &setup, &adapters))
@@ -282,7 +284,7 @@ mod tests {
             repos: vec![Repo::at(Path::new("/code/api"))],
             ..Request::default()
         };
-        let result = launch::plan(&request, &setup, "id", Where::Background)
+        let result = launch::plan(&request, &setup, "id", launch::Where::Background)
             .map_err(anyhow::Error::msg)
             .map(|_| ());
         let why = format!("{:#}", result.as_ref().unwrap_err());

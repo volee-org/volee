@@ -66,6 +66,11 @@ pub(crate) struct LiveView {
     /// `Rex` or `tmux`, once the pane is found.
     pub(crate) multiplexer: &'static str,
     pub(crate) phase: Phase,
+    /// Whether the terminal is volee's own (ADR 0036): it is as big as the
+    /// view, and closing the view closes it.
+    pub(crate) own: bool,
+    /// The size last told to volee's own terminal.
+    pub(crate) sized: Option<volee_live::Size>,
     /// The last screen read.
     pub(crate) frame: Option<Box<Frame>>,
     pub(crate) placed: Placed,
@@ -80,9 +85,21 @@ impl LiveView {
             name: name.to_owned(),
             multiplexer: "",
             phase: Phase::Opening,
+            own: false,
+            sized: None,
             frame: None,
             placed: Placed::default(),
             cursor: None,
+        }
+    }
+
+    /// The view of a terminal of volee's own, for a session that may not be
+    /// an agent of the daemon yet (`session` empty).
+    pub(crate) fn own(session: &str, name: &str) -> Self {
+        Self {
+            multiplexer: "volee",
+            own: true,
+            ..Self::opening(session, name)
         }
     }
 
@@ -97,6 +114,8 @@ impl LiveView {
 pub(crate) enum Said {
     /// The pane was found, in this multiplexer.
     Found(&'static str),
+    /// The session opened in a terminal of volee's own.
+    Own,
     Update(Update),
     /// There is no view of this agent: what to tell instead.
     Instead(Report),
@@ -156,7 +175,8 @@ fn why_not(command: &str, inside: Option<&str>, sight: &Sight) -> String {
             "A multiplexer did not answer: the pane is not found. ↵ tries again.".to_owned()
         }
         None if sight.background => {
-            "It runs in the background, with no pane. ↵ says how to attach.".to_owned()
+            "It runs in Claude Code's background, with no pane. ↵ opens it here, in volee."
+                .to_owned()
         }
         None => "No pane found for this agent. ↵ says where it is.".to_owned(),
     }
@@ -349,6 +369,10 @@ impl App {
             Said::Found(multiplexer) => {
                 view.multiplexer = multiplexer;
                 self.panes.insert(view.session.clone(), multiplexer);
+            }
+            Said::Own => {
+                view.multiplexer = "volee";
+                view.own = true;
             }
             Said::Update(Update::Frame(frame)) => {
                 view.frame = Some(frame);

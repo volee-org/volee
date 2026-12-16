@@ -152,7 +152,7 @@ used, then `nvim`. A repository's rules file cannot define editors.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `view.back` | `"ctrl+q"` | The key that leaves the [live view](interface.md#the-live-view); every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`. |
+| `view.back` | `"ctrl+q"` | The key that leaves the [live view](interface.md#the-live-view), a pane or a terminal of volee's own; every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`. |
 
 ```lua
 return { view = { back = "f12" } }

@@ -11,7 +11,7 @@ use volee_setup::{
     SettingsFile, Tool,
 };
 
-use super::{AgentLink, Ask, Reply, SetupHost, Step, Task};
+use super::{AgentLink, Ask, Launched, Reply, SetupHost, Step, Task};
 use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
@@ -202,11 +202,12 @@ impl SetupHost for Fake {
     fn home(&self) -> PathBuf {
         PathBuf::from(HOME)
     }
-    fn open_claude(&self) -> Result<Vec<String>, String> {
+    fn open_claude(&self) -> Result<Launched, String> {
         self.did("claude".to_owned());
-        Ok(vec![
-            "✓ started in a new Rex tab, \"volee setup\"".to_owned(),
-        ])
+        Ok(Launched {
+            lines: vec!["✓ started in a new Rex tab, \"volee setup\"".to_owned()],
+            attach: None,
+        })
     }
     fn command(&self) -> &'static str {
         "volee"
@@ -1051,4 +1052,32 @@ fn portable_paths(shown: &str, name: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[test]
+fn a_setup_session_started_in_the_background_opens_in_volee_and_is_still_followed() {
+    use crate::terminal::attach_background;
+
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    press(&mut app, &[KeyCode::Enter]);
+    let attach = attach_background("/bin/claude", "1a2b3c4d", Path::new("/code"), "setup", None);
+    let launched = Launched {
+        lines: vec!["✓ started in Claude Code's background, 1a2b3c4d".to_owned()],
+        attach: Some(attach.clone()),
+    };
+    let effect = app.setup_said(Reply::Claude(Ok(launched)));
+    // Its terminal opens over everything, and the setup goes on following it.
+    assert_eq!(
+        effect,
+        Some(Effect::Terminal(Box::new(attach), Some(Ask::Follow)))
+    );
+    assert_eq!(step(&app), Some(Step::Following));
+    assert!(app.live.as_ref().is_some_and(|view| view.own));
+    // Leaving the view gives the setup back.
+    let back = app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    assert_eq!(back, None);
+    assert!(app.live.is_none());
+    assert_eq!(step(&app), Some(Step::Following));
 }

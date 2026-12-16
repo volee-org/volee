@@ -38,8 +38,9 @@ where you are.
    holding only these choices is written when there is none. `o` reads the
    files in full; `↵` then `y` writes, `esc` writes nothing.
 4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
-   in this version. `↵` opens a session of it in a new tab of your multiplexer
-   with a prompt that gives it what volee found. It reads your home without
+   in this version. `↵` opens a session of it, in a new tab of your multiplexer or,
+   with none, inside volee itself (`ctrl+q` comes back to the setup, which keeps
+   following the session), with a prompt that gives it what volee found. It reads your home without
    asking each time (it cannot write anything), asks when it hesitates, and
    hands over the **whole list at once**, with a reason per project and the
    test or scratch folders it suggests to ignore. volee follows the session and,

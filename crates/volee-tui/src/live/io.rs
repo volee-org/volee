@@ -51,8 +51,23 @@ fn whereabouts(info: &PaneInfo) -> Whereabouts {
     }
 }
 
+/// What a view of an agent needs to open.
+pub(crate) struct Opening {
+    /// The agent's session.
+    pub(crate) session: String,
+    /// What it is called.
+    pub(crate) name: String,
+    /// The `claude` program, to attach to a session of the background.
+    pub(crate) claude: String,
+    /// The size of the view, for a terminal of volee's own.
+    pub(crate) size: volee_live::Size,
+}
+
 /// Why there is no pane to view.
 enum Not {
+    /// There is no pane, and the session lives in Claude Code's background:
+    /// it opens in a terminal of volee's own, with `claude attach`.
+    Attach(volee_live::Program),
     /// A multiplexer did not answer: the view says so and can try again.
     Unreachable(String),
     /// There is no view of this agent: what to tell instead.
@@ -61,12 +76,12 @@ enum Not {
 
 /// The pane to view, or why not.
 fn target(
-    name: &str,
-    session: &str,
+    opening: &Opening,
     info: &PaneInfo,
     adapters: &[Box<dyn Multiplexer>],
     env: &Vars,
 ) -> Result<(volee_live::Target, &'static str), Not> {
+    let (name, session) = (opening.name.as_str(), opening.session.as_str());
     let instead = |lines: Vec<String>| {
         Not::Instead(Report {
             title: format!("view {name}"),
@@ -78,6 +93,22 @@ fn target(
     let go = || see::see(name, session, info, adapters, env, &see::terminal_of);
     let (found, failures) = volee_mux::locate(adapters, &whereabouts(info));
     let Some((adapter, found)) = found else {
+        // A session of Claude Code's background has no pane: it is opened
+        // here, as a client of the session (ADR 0036), with or without a
+        // multiplexer.
+        if info.background {
+            let short: String = session.chars().take(8).collect();
+            return Err(Not::Attach(
+                crate::terminal::attach_background(
+                    &opening.claude,
+                    &short,
+                    &info.cwd,
+                    name,
+                    Some(session.to_owned()),
+                )
+                .program,
+            ));
+        }
         let silent = failures
             .iter()
             .find(|why| matches!(why, MuxError::Program(_)));
@@ -119,8 +150,7 @@ fn target(
 pub(crate) fn open(
     socket: &Path,
     home: &Path,
-    session: String,
-    name: String,
+    opening: Opening,
     said: impl Fn(Said) + Send + 'static,
 ) -> volee_live::Handle {
     let (handle, inbox) = volee_live::channel();
@@ -128,15 +158,21 @@ pub(crate) fn open(
     thread::spawn(move || {
         let env = volee_mux::process_env();
         let adapters = volee_mux::detect(&home, &env);
-        let found = ask(&socket, &session)
+        let found = ask(&socket, &opening.session)
             .map_err(|error| {
                 Not::Instead(Report {
-                    title: format!("view {name}"),
+                    title: format!("view {}", opening.name),
                     lines: vec![error],
                 })
             })
-            .and_then(|info| target(&name, &session, &info, &adapters, &env));
+            .and_then(|info| target(&opening, &info, &adapters, &env));
         match found {
+            Err(Not::Attach(program)) => {
+                said(Said::Own);
+                volee_live::run_program(inbox, &program, opening.size, &mut |update| {
+                    said(Said::Update(update));
+                });
+            }
             Ok((target, multiplexer)) => {
                 said(Said::Found(multiplexer));
                 volee_live::run(inbox, &target, &mut |update| said(Said::Update(update)));
@@ -144,6 +180,23 @@ pub(crate) fn open(
             Err(Not::Unreachable(why)) => said(Said::Update(Update::Unreachable(why))),
             Err(Not::Instead(report)) => said(Said::Instead(report)),
         }
+    });
+    handle
+}
+
+/// Starts the view of a program in a terminal of volee's own: its handle takes
+/// keys at once, and `said` hears what happens, until the handle is dropped.
+pub(crate) fn open_program(
+    program: volee_live::Program,
+    size: volee_live::Size,
+    said: impl Fn(Said) + Send + 'static,
+) -> volee_live::Handle {
+    let (handle, inbox) = volee_live::channel();
+    thread::spawn(move || {
+        said(Said::Own);
+        volee_live::run_program(inbox, &program, size, &mut |update| {
+            said(Said::Update(update));
+        });
     });
     handle
 }

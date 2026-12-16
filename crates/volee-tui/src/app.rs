@@ -233,6 +233,9 @@ pub enum Effect {
     View(String),
     /// Say why "view in" is not offered for this session, or go there.
     Where(String),
+    /// Open a session in a terminal of volee's own, then do what the setup
+    /// asked for next, if anything.
+    Terminal(Box<crate::terminal::Attach>, Option<Ask>),
     /// Send this to the pane viewed.
     Relay(volee_live::Input),
     /// Start this agent.
@@ -795,7 +798,7 @@ impl App {
 
     /// Where a launched agent goes.
     pub(crate) fn launches_in(&self) -> Where {
-        self.inside.map_or(Where::Background, Where::Tab)
+        crate::terminal::Way::for_new(self.inside).place()
     }
 
     /// The dialog of `+`, on the selection's repository.
@@ -857,9 +860,33 @@ impl App {
     pub(crate) fn setup_said(&mut self, reply: SetupReply) -> Option<Effect> {
         self.setup.as_ref()?;
         let wizard = self.setup.as_mut()?;
+        // The session was started in Claude Code's background: it opens in
+        // volee's own terminal, and the setup goes on following it.
+        let mut reply = reply;
+        let attach = match &mut reply {
+            SetupReply::Claude(Ok(launched)) => launched.attach.take(),
+            _ => None,
+        };
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
-        next.map(Effect::Setup)
+        match attach {
+            Some(attach) => Some(self.open_terminal(attach, next)),
+            None => next.map(Effect::Setup),
+        }
+    }
+
+    /// Opens `attach` in volee's own terminal, over everything.
+    pub(crate) fn open_terminal(
+        &mut self,
+        attach: crate::terminal::Attach,
+        then: Option<Ask>,
+    ) -> Effect {
+        self.overlay = None;
+        self.live = Some(crate::live::LiveView::own(
+            attach.session.as_deref().unwrap_or_default(),
+            &attach.name,
+        ));
+        Effect::Terminal(Box::new(attach), then)
     }
 
     fn close_setup(&mut self) {

@@ -64,15 +64,32 @@ work, are on [decisions and finished work](decisions.md).
 
 ## The live view
 
-`↵` opens the agent's screen inside volee, as it is now, and what you type goes
-to it. The agent stays in its pane, which volee neither moves nor resizes.
-`ctrl+q` comes back ([`view.back`](configuration.md#view) changes the key).
+`↵` (also `i`, `a`, or a double click) opens the agent's screen inside volee,
+as it is now, and what you type goes to it. `ctrl+q` comes back
+([`view.back`](configuration.md#view) changes the key). Where the screen comes
+from depends on where the agent runs:
 
-volee reads a screen and relays keys only while this view is open, and only in
-a pane it found for sure. It works for agents in Rex and tmux panes; see
-[Multiplexers](multiplexers.md). Elsewhere `↵` goes to the agent's pane, or
-says where it is. `p` goes to the pane instead, when volee runs in the same
-multiplexer, and says in one line why when it cannot.
+| The agent runs in | The view |
+| --- | --- |
+| A Rex or tmux pane | Its pane, read and typed into. The pane stays where it is: volee neither moves nor resizes it. |
+| Claude Code's background (no pane), **with or without a multiplexer** | A terminal of volee's own running `claude attach <id>`, exactly the size of the view and following it when the window changes. The session lives in Claude Code: `ctrl+q` ends the client and the session keeps running. |
+| A bare terminal tab | Nothing to open: the view says to press `←` on its empty prompt, in its terminal. Claude Code then moves it to the background, and `↵` opens it here. |
+
+What volee starts itself (the setup session, `+` worker, mission or lead)
+opens the same way when no multiplexer runs volee: it starts in Claude Code's
+background, with the arguments it has in a tab, and opens at once in volee. With
+a multiplexer it is a new tab, as before. Either way, leaving volee, or
+`ctrl+q`, ends only what volee opened: nothing it did not start is stopped.
+
+volee reads a screen and relays keys only while this view is open, and, for a
+pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
+goes to the pane instead, when volee runs in the same multiplexer, and says in
+one line why when it cannot.
+
+An editor, the diff tool or a pager opened from volee takes the whole terminal
+until it ends when there is no multiplexer to float it in, as git's editor
+does, and volee comes back after. A command that `volee propose` types stays
+text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 
 ## New worker, mission or lead
 
@@ -106,8 +123,8 @@ A worker starts in Claude Code's own permission mode: `+` passes none, so under
 `auto` it decides permissions itself and none reaches volee (see
 [See it work](getting-started.md#see-it-work)).
 
-The session opens in a new tab of the multiplexer volee runs in, else as a
-Claude Code background session. Claude Code asks to trust a directory it never
+The session opens in a new tab of the multiplexer volee runs in, else it starts
+as a Claude Code background session and opens at once inside volee. Claude Code asks to trust a directory it never
 worked in: answer it there. [`volee launch`](cli.md#launching) does the same
 from a shell.
 

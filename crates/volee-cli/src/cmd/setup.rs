@@ -14,6 +14,7 @@ use volee_harness::SystemRunner;
 use volee_mux::Vars;
 use volee_setup::{Detection, Input, SettingsFile};
 use volee_tui::launch::{SETUP_MODEL, SETUP_NAME, SetupSession, new_session_id};
+use volee_tui::terminal::Way;
 
 use super::repos::home;
 use crate::connect::paths;
@@ -269,29 +270,40 @@ fn session(input: Input, found: &Detection, model: String) -> Result<SetupSessio
     })
 }
 
-/// The setup session in a new tab, asked for from the interface, which holds
-/// the terminal: there is no running it here.
-pub(crate) fn open_in_tab() -> Result<Vec<String>> {
+/// The setup session, asked for from the interface, which holds the terminal:
+/// in a new tab of the multiplexer, and without one in Claude Code's
+/// background, with the same arguments, for the interface to open in a
+/// terminal of its own (ADR 0036).
+pub(crate) fn start() -> Result<volee_tui::Launched> {
     let (input, found) = look()?;
     supported(&found)?;
     let adapters = volee_mux::detect(&home(), &input.env);
-    let Some(multiplexer) = volee_mux::current(&adapters, &input.env) else {
-        bail!(
-            "No multiplexer here to open a tab in: run `{} setup` in a terminal.",
-            input.command
-        );
-    };
+    let way =
+        Way::for_new(volee_mux::current(&adapters, &input.env).map(volee_mux::Multiplexer::name));
     // `VOLEE_SETUP_MODEL` picks the model of the session opened from the interface
     // (the journeys use a small one).
     let model = std::env::var("VOLEE_SETUP_MODEL")
         .ok()
         .filter(|model| !model.trim().is_empty())
         .unwrap_or_else(|| SETUP_MODEL.to_owned());
-    let done = session(input, &found, model)?.open_tab(multiplexer);
+    let session = session(input, &found, model)?;
+    let done = match way {
+        Way::Tab(name) => {
+            let multiplexer = adapters
+                .iter()
+                .find(|a| a.name() == name)
+                .context("the multiplexer is gone")?;
+            session.open_tab(multiplexer.as_ref())
+        }
+        Way::InVolee => session.start_background(),
+    };
     if !done.ok {
         bail!("{}", done.report.lines.join(" "));
     }
-    Ok(done.report.lines)
+    Ok(volee_tui::Launched {
+        lines: done.report.lines,
+        attach: done.open,
+    })
 }
 
 /// `volee setup`: shows what was found, asks, then opens the session.

@@ -20,7 +20,7 @@ expression: "screen(&mut app, 80, 24)"
 ┗┃  You launch the mission; its coordinator launches one worker per task an…  ┃┛
 ╭┃  Each worker spends your quota.                                            ┃╮
 │┃                                                                            ┃│
-│┃  WILL RUN  no multiplexer here: a Claude background session                ┃│
+│┃  WILL RUN  opens here, in volee: a Claude background session               ┃│
 │┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with…  ┃│
 │┃                                                                            ┃│
 │┃  tab next field   ←→ change   ↵ launch   esc cancel                        ┃│

@@ -297,7 +297,7 @@ fn will_run(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(Strin
             let name = if name == "rex" { "Rex" } else { name };
             format!("in a new {name} tab")
         }
-        Where::Background => "no multiplexer here: a Claude background session".to_owned(),
+        Where::Background => "opens here, in volee: a Claude background session".to_owned(),
     };
     lines.push((format!("WILL RUN  {place_line}"), bold(theme::MAUVE)));
     match plan(&form.request(), setup, "…", place) {
