@@ -7,9 +7,9 @@
 //! history reader: the others have the same shape and no implementation yet.
 //!
 //! The search for marks never scans the disk: it starts at the home
-//! directory, goes at most [`DEPTH`] folders down, stops at a repository,
+//! directory, goes at most four folders down, stops at a repository,
 //! skips hidden folders and the ones that only hold what is built or
-//! installed, and gives up after [`ENTRIES`] folders read.
+//! installed, and gives up after 30,000 folders read.
 
 use std::fs;
 use std::path::{Path, PathBuf};
