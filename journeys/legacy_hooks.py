@@ -87,18 +87,18 @@ def run(j):
 
     # 2. The account's `agents setup` (the journey's own home, never the person's) migrates
     # the earlier entries of the repositories volee knows.
-    # The account's file of THIS home: Claude Code's own directory is not the person's.
-    home_only = {k: v for k, v in j.env.items() if k != "CLAUDE_CONFIG_DIR"}
-    account = os.path.join(j.home, ".claude", "settings.json")
-    j.require("the account file of the journey's home is the one that is written",
-              not os.path.exists(account) and home_only["HOME"] == j.home)
-    j.run([j.binary, "repos", "add", j.sandbox.path], env=home_only)
-    status = j.run([j.binary, "agents", "status", "--agent", "claude"], env=home_only)
+    # The account's file is the run's own: the harness gives volee a Claude Code directory
+    # of its own, whatever a command is run with.
+    account = os.path.join(j.claude_config, "settings.json")
+    j.require("the account file of the run is the one that is written",
+              not os.path.exists(account))
+    j.volee("repos", "add", j.sandbox.path)
+    status = j.volee("agents", "status", "--agent", "claude")
     j.say(status.stdout)
     j.check("status says the project holds earlier http entries",
             "earlier hooks" in status.stdout and "http entries of this daemon" in status.stdout,
             status.stdout[-200:])
-    done = j.run([j.binary, "agents", "setup", "--agent", "claude"], env=home_only)
+    done = j.volee("agents", "setup", "--agent", "claude")
     j.say(done.stdout)
     after = J.read_text(j.sandbox.hooks_file)
     j.check("agents setup migrated them, said line by line, and left the file in place",
