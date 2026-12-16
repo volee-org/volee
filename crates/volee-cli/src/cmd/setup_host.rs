@@ -103,6 +103,7 @@ impl SetupHost for Host {
                 id: report.agent.name().to_owned(),
                 name: "Claude Code".to_owned(),
                 connected: report.hooks == agents::Hooks::Current,
+                file: report.file.clone(),
             })
             .collect())
     }

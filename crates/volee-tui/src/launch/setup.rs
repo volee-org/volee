@@ -125,6 +125,33 @@ pub struct SetupSession {
     pub env: Vars,
 }
 
+/// The only files the session reads without asking: the marks of a project.
+const READABLE: [&str; 9] = [
+    "CLAUDE.md",
+    "AGENTS.md",
+    "GEMINI.md",
+    "README*",
+    ".git/HEAD",
+    "package.json",
+    "Cargo.toml",
+    "pyproject.toml",
+    "go.mod",
+];
+
+/// What the session can never read, asked or not: keys, credentials, the
+/// configuration of the machine, Claude Code's own folder, environment files.
+const CLOSED: [&str; 9] = [
+    "Read(~/.claude/**)",
+    "Read(~/.ssh/**)",
+    "Read(~/.aws/**)",
+    "Read(~/.gnupg/**)",
+    "Read(~/.config/**)",
+    "Read(~/.netrc)",
+    "Read(~/Library/**)",
+    "Read(**/.env*)",
+    "Read(**/*.pem)",
+];
+
 impl SetupSession {
     /// What the session runs without Claude Code asking: the two commands of
     /// its instructions, written as they are there. None when the program's
@@ -135,16 +162,16 @@ impl SetupSession {
         if volee.contains(['*', '(', ')']) || volee.contains(":*") {
             return Vec::new();
         }
-        // The home is read without a question each time: the read tools
-        // (Read, Glob and Grep follow the `Read` rule), `ls` and `git
-        // rev-parse`. Nothing there writes. `--add-dir` would ask the person
-        // to trust the folder, so the rules do it.
-        vec![
+        // Folders are listed without a question (`ls`, Glob), and only the
+        // marks that describe a project are read: never a secret of the home.
+        let mut rules = vec![
             format!("Bash({volee} setup --detect --json)"),
             format!("Bash({volee} propose:*)"),
-            "Read(~/**)".to_owned(),
             "Bash(ls *)".to_owned(),
-        ]
+            "Glob".to_owned(),
+        ];
+        rules.extend(READABLE.iter().map(|mark| format!("Read(~/**/{mark})")));
+        rules
     }
 
     /// `claude` and its arguments.
@@ -160,8 +187,12 @@ impl SetupSession {
             // `=`: it takes several values and would swallow the prompt.
             "--disallowedTools=Edit,Write,NotebookEdit".to_owned(),
         ];
-        // Claude Code's own folder stays closed, whatever is allowed.
-        argv.push("--disallowedTools=Read(~/.claude/**)".to_owned());
+        // What holds secrets stays closed, whatever is allowed.
+        argv.extend(
+            CLOSED
+                .iter()
+                .map(|rule| format!("--disallowedTools={rule}")),
+        );
         argv.extend(
             self.allowed()
                 .into_iter()
@@ -209,8 +240,11 @@ no file.
 
 - The detection above, and again when you check your work: `{volee} setup --detect --json`
 - The disk, read only, to complete the list of projects, without being asked each time: your \
-Read, Glob and Grep tools anywhere under the home (to find repositories, look for \
-`<folder>/*/.git/HEAD` with Glob), `ls <folder>`. Never call a tool of an MCP server. \
+the Glob tool anywhere under the home, which asks nothing: to find repositories glob \
+`<folder>/*/.git/HEAD` and `<folder>/*/*/.git/HEAD` (a plain `ls` of a folder asks the person, so do \
+not), and Read for the marks of a project only: CLAUDE.md, \
+AGENTS.md, GEMINI.md, README*, .git/HEAD, package.json, Cargo.toml, pyproject.toml, go.mod. \
+Anything else is refused, and keys, credentials, `.env` files and `~/.config` are closed: do not try. Never call a tool of an MCP server. \
 Nothing else is allowed, and a shell loop, `cd`, `;`, `&&`, a pipe or a `for` always stops to ask the person: use one simple command per call, or better the Glob tool, which asks nothing. No `find`, no `cat`. Look in the folders where the person works (the \
 paths above show where), never the whole disk, never `node_modules`, `Library` or hidden \
 folders. Say what you are looking at in one short line, not before each command.
@@ -333,8 +367,9 @@ mod tests {
 
     #[test]
     fn the_session_asks_before_commands_and_has_no_edit_tool() {
+        let argv = session().argv();
         assert_eq!(
-            session().argv(),
+            argv[..8],
             [
                 "/bin/claude",
                 "--name",
@@ -344,11 +379,13 @@ mod tests {
                 "--permission-mode",
                 "manual",
                 "--disallowedTools=Edit,Write,NotebookEdit",
-                "--disallowedTools=Read(~/.claude/**)",
-                "--allowedTools=Bash(volee setup --detect --json)",
-                "--allowedTools=Bash(volee propose:*)",
-                "--allowedTools=Read(~/**)",
-                "--allowedTools=Bash(ls *)",
+            ]
+        );
+        assert!(argv.contains(&"--allowedTools=Bash(volee setup --detect --json)".to_owned()));
+        assert!(argv.contains(&"--allowedTools=Bash(volee propose:*)".to_owned()));
+        assert_eq!(
+            argv[argv.len() - 4..],
+            [
                 "--append-system-prompt-file",
                 "/state/briefs/setup.md",
                 "--",
@@ -361,15 +398,9 @@ mod tests {
     fn the_rules_name_the_program_of_the_instructions_and_never_a_pattern() {
         let mut wrapped = session();
         wrapped.volee = "'/a b/volee-dev'".to_owned();
-        assert_eq!(
-            wrapped.allowed(),
-            [
-                "Bash('/a b/volee-dev' setup --detect --json)",
-                "Bash('/a b/volee-dev' propose:*)",
-                "Read(~/**)",
-                "Bash(ls *)",
-            ]
-        );
+        let rules = wrapped.allowed();
+        assert_eq!(rules[0], "Bash('/a b/volee-dev' setup --detect --json)");
+        assert_eq!(rules[1], "Bash('/a b/volee-dev' propose:*)");
         for path in ["'/a*/volee'", "'/a (b)/volee'", "'/a:*/volee'"] {
             wrapped.volee = path.to_owned();
             assert!(wrapped.allowed().is_empty(), "{path}");
@@ -377,17 +408,42 @@ mod tests {
     }
 
     #[test]
-    fn the_home_is_read_without_asking_and_claude_own_folder_is_not() {
+    fn only_the_marks_of_a_project_are_read_and_nothing_secret() {
         let argv = session().argv();
-        for rule in ["Read(~/**)", "Bash(ls *)"] {
+        for rule in [
+            "Read(~/**/CLAUDE.md)",
+            "Read(~/**/.git/HEAD)",
+            "Read(~/**/README*)",
+            "Bash(ls *)",
+            "Glob",
+        ] {
             assert!(
                 argv.contains(&format!("--allowedTools={rule}")),
                 "{rule}: {argv:?}"
             );
         }
-        assert!(argv.contains(&"--disallowedTools=Read(~/.claude/**)".to_owned()));
-        // No folder is added (it would ask to be trusted), no edit tool is
-        // allowed, and the mode stays manual.
+        // No blanket read of the home, no search of contents.
+        assert!(
+            !argv
+                .iter()
+                .any(|a| a == "--allowedTools=Read(~/**)" || a.contains("Grep"))
+        );
+        for rule in [
+            "Read(~/.ssh/**)",
+            "Read(~/.aws/**)",
+            "Read(~/.gnupg/**)",
+            "Read(~/.config/**)",
+            "Read(~/.netrc)",
+            "Read(~/Library/**)",
+            "Read(~/.claude/**)",
+            "Read(**/.env*)",
+        ] {
+            assert!(
+                argv.contains(&format!("--disallowedTools={rule}")),
+                "{rule}"
+            );
+        }
+        // No folder is added, no edit tool is allowed, and the mode stays manual.
         assert!(!argv.iter().any(|word| word.starts_with("--add-dir")));
         assert!(argv.contains(&"--disallowedTools=Edit,Write,NotebookEdit".to_owned()));
         assert!(argv.contains(&"manual".to_owned()));

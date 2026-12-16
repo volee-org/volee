@@ -12,6 +12,7 @@ import glob
 import hashlib
 import json
 import os
+import time
 import re
 
 import journey as J
@@ -54,6 +55,15 @@ def run(j):
                                                  "changed" if hooks else "unchanged"))
 
     agent = j.agent("seen", hooks=False, sources="project")
+    # q on the very first screen leaves volee, and does not mark the start as seen: it
+    # comes back by itself next time.
+    reflex = j.interface(cwd=box.path)
+    j.require("the setup opens", reflex.sees("welcome to volee", timeout=30))
+    time.sleep(2)
+    reflex.keys("q")
+    j.check("q leaves volee", reflex.sees("volee-ended", timeout=15))
+    j.check("q did not mark the setup as seen",
+            not os.path.exists(os.path.join(j.state_dir, "setup-seen")))
     ui = j.interface(cwd=box.path)
     j.require("the setup opens by itself on an empty home",
               ui.sees("welcome to volee · what it found", timeout=30))
