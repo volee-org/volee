@@ -60,7 +60,8 @@ volee setup
 
 The same AI session without the screens: it prints what it found and asks
 before it opens. The session runs in manual permission mode, has no editing
-tools and uses your Claude account (Sonnet, or `--model`). Answer `n` for the
+tools and uses your Claude account (Sonnet, or `--model`; from the screens,
+`VOLEE_SETUP_MODEL`). Answer `n` for the
 screens, or run `volee setup --detect` to only see what volee finds.
 
 ## See it work

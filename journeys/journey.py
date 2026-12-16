@@ -575,7 +575,7 @@ class Journey:
         """`bin/volee`: the volee under test on the journey's own files, whatever the
         environment it is typed in. Both names a person could type reach it."""
         kept = ["HOME", "CLAUDE_CONFIG_DIR", "VOLEE_CONFIG_DIR", "VOLEE_STATE_DIR",
-                "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_AGENT_REGISTRY"]
+                "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_AGENT_REGISTRY", "VOLEE_SETUP_MODEL"]
         lines = ["#!/bin/sh"]
         lines += ["export {}={}".format(key, shlex.quote(self.env[key])) for key in kept]
         bin_dir = os.path.dirname(self.command)
@@ -600,7 +600,8 @@ class Journey:
                     VOLEE_SOCKET=self.socket,
                     VOLEE_COMMAND=self.command,
                     # The repository lists of this machine are not the journey's.
-                    VOLEE_AGENT_REGISTRY="")
+                    VOLEE_AGENT_REGISTRY="",
+                    VOLEE_SETUP_MODEL="haiku")
 
     def use(self, name):
         """Takes the sandbox repository `name` (alpha, beta or gamma) for this run."""

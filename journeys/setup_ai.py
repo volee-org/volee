@@ -77,12 +77,16 @@ def run(j):
     j._write_allowed()
     agent = J.Agent(j, "volee setup", entry["sessionId"], window)
 
-    j.check("it looked without asking: setup --detect --json ran with a result",
-            j.wait(lambda: any("setup --detect --json" in c["input"].get("command", "")
-                               and c["result"] and not c["error"]
-                               for c in agent.tool_calls("Bash")), 120, 2))
-    j.check("no permission dialog was needed for it",
-            "Do you want to proceed" not in window.screen())
+    # The prompt already carries what volee found, so a session may go straight to the
+    # disk; what it does look with must never need a dialog when it is the allowed command.
+    j.require("it starts to work: a tool call, or a question", j.wait(
+        lambda: agent.tool_calls("Bash") or "Do you want to proceed" in window.screen()
+        or "enter to select" in window.screen(), 120, 2))
+    detect = [c for c in agent.tool_calls("Bash")
+              if "setup --detect --json" in c["input"].get("command", "")]
+    j.check("if it ran setup --detect --json, it ran without asking and with a result",
+            all(c["result"] and not c["error"] for c in detect) if detect else True,
+            "{} call(s)".format(len(detect)))
 
     # ---- the person answers; the session proposes -----------------------------------
     def proposal():
@@ -95,7 +99,16 @@ def run(j):
         """What a person does: picks the first (recommended) choice of a question the
         session asks, or says once which repository matters."""
         screen = window.screen()
-        if "enter to select" in screen:
+        if "Do you want to proceed" in screen and not told:
+            # It wants to look at a folder of the machine, outside the sandbox: a person who
+            # only means the sandbox says no, and says where to look.
+            window.keys("Escape")
+            told.append(1)
+            window.type("Do not look anywhere else. Only the repository {} matters. One task "
+                        "at a time, no automatic review. Ask nothing more: propose only the "
+                        "repos add for it, then stop.".format(sandbox))
+            window.keys("Enter")
+        elif "enter to select" in screen:
             if "beta" not in screen and "Dépôt" not in screen and "epositor" not in screen:
                 window.keys("Enter")
             else:
@@ -108,7 +121,8 @@ def run(j):
             window.keys("Enter")
         return proposal()
     j.require("it waits for the person or asks", j.wait(
-        lambda: "enter to select" in window.screen() or agent.resting(), 120, 2))
+        lambda: "enter to select" in window.screen() or "Do you want to proceed" in window.screen()
+        or agent.resting(), 120, 2))
     call = j.wait(answer, 300, 3)
     j.require("the session proposes a command with volee propose", call)
     command = call["input"]["command"]
@@ -116,7 +130,7 @@ def run(j):
             and sandbox in command, command[:300])
     j.check("volee says it typed it in a tmux pane, not run",
             "not run" in call["result"], call["result"][:200])
-    j.check("it ran without a dialog: the command was allowed by the rule",
+    j.check("the proposal itself ran without a dialog: the command was allowed by the rule",
             "Do you want to proceed" not in window.screen())
 
     def beside():

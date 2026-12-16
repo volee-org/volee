@@ -30,7 +30,8 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
 | Journey | Sandbox | Agents | What a person does |
 | --- | --- | --- | --- |
 | `cli` | none | none | every `--help`; `--version`, completions, `config`, `repos`, `theme`, `daemon`, `ls`, `agents`, `events`, `mission ls`, `setup --detect`, `doctor` |
-| `first-run` | beta | one idle | the setup opens on an empty home, shows what it found, proposes, writes only after Enter then `y`, and does not come back |
+| `first-run` | beta | one idle | the setup opens on an empty home, shows what it found, asks for the colors and two choices, writes only after Enter then `y`, lists a project by hand, and does not come back |
+| `setup-tui-ai` | beta | haiku | from the screens, Claude Code opens in a tab, proposes a project, the person runs it, volee follows and shows the result |
 | `permission` | gamma | one, two requests | a card waits, `y` allows, `n` denies; proved by the transcript, the disk and the stored events |
 
 Not covered yet: questions, finished work (read, review, merge), the live view and `p`,

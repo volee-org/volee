@@ -277,7 +277,13 @@ pub(crate) fn open_in_tab() -> Result<Vec<String>> {
             input.command
         );
     };
-    let done = session(input, &found, SETUP_MODEL.to_owned())?.open_tab(multiplexer);
+    // `VOLEE_SETUP_MODEL` picks the model of the session opened from the interface
+    // (the journeys use a small one).
+    let model = std::env::var("VOLEE_SETUP_MODEL")
+        .ok()
+        .filter(|model| !model.trim().is_empty())
+        .unwrap_or_else(|| SETUP_MODEL.to_owned());
+    let done = session(input, &found, model)?.open_tab(multiplexer);
     if !done.ok {
         bail!("{}", done.report.lines.join(" "));
     }
