@@ -96,6 +96,10 @@ fn hook_server(paths: &Paths) -> Result<volee_daemon::HookServerConfig> {
         volee_config::hook_port::Asker::Daemon,
     )?;
     tracing::info!(port = port.port, "hook port: {}", port.why());
+    // For `volee hook`, which finds the daemon of its home from this.
+    let listening = paths.state_dir.join(super::hook::LISTENING_FILE);
+    std::fs::write(&listening, format!("{}\n", port.port))
+        .with_context(|| format!("cannot write {}", listening.display()))?;
     Ok(volee_daemon::HookServerConfig {
         addr: std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port.port)),
         token,

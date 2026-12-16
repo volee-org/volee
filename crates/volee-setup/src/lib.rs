@@ -7,6 +7,7 @@
 //! Everything comes from the environment in [`Input`], so that a test gives a
 //! home and a `PATH` of its own.
 
+pub mod agents;
 pub mod ais;
 pub mod hooks;
 mod machine;
