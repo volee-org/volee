@@ -115,6 +115,28 @@ method!(
     Acted
 );
 
+method!(
+    /// The projects volee ignores, and the ones with sessions.
+    ProjectsList,
+    "projects.list",
+    Empty,
+    ProjectList
+);
+method!(
+    /// Ignores a project: its sessions and their events vanish from volee.
+    ProjectsIgnore,
+    "projects.ignore",
+    IgnoreProject,
+    Acted
+);
+method!(
+    /// Takes a project back.
+    ProjectsRestore,
+    "projects.restore",
+    ProjectRef,
+    Acted
+);
+
 /// How long past its delay a held question may be kept while the person
 /// types. `volee doctor` gives the hook that much more time than the delay.
 pub const QUESTION_EXTENSION_SECS: u64 = 600;
@@ -464,6 +486,57 @@ pub struct TidyWorktree {
     /// The repository's main checkout.
     pub repo: PathBuf,
     /// The worktree to remove.
+    pub path: PathBuf,
+}
+
+/// A project volee ignores. A project is told by its main checkout, which
+/// covers its worktrees.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IgnoredProject {
+    /// The project's main checkout.
+    pub path: PathBuf,
+    /// Why it is ignored, in the words of whoever asked.
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// A project with sessions, or an ignored one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectRow {
+    /// Its main checkout.
+    pub path: PathBuf,
+    /// Its display name.
+    pub name: String,
+    /// Whether volee ignores it.
+    pub ignored: bool,
+    /// Why it is ignored.
+    #[serde(default)]
+    pub reason: Option<String>,
+    /// The sessions volee shows for it (none while it is ignored).
+    pub sessions: usize,
+}
+
+/// The result of [`ProjectsList`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectList {
+    /// Ignored projects first, then the ones with sessions.
+    pub projects: Vec<ProjectRow>,
+}
+
+/// Parameters of [`ProjectsIgnore`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IgnoreProject {
+    /// A directory of the project: its main checkout is ignored.
+    pub path: PathBuf,
+    /// Why, when it is worth saying.
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// Parameters of [`ProjectsRestore`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectRef {
+    /// The project's main checkout, as listed.
     pub path: PathBuf,
 }
 

@@ -927,3 +927,33 @@ async fn a_base_that_moves_is_seen_at_once_though_the_worktree_did_not_move() {
     assert_eq!(only_card(&daemon).await.git.unwrap().behind, 1);
     assert_eq!(costly_readings(&daemon), 2);
 }
+
+#[tokio::test]
+async fn an_ignored_project_has_no_card_in_its_worktrees_either_until_it_is_restored() {
+    use volee_proto::act::{IgnoreProject, ProjectRef, ProjectsIgnore, ProjectsRestore};
+    let daemon = start(true);
+    daemon
+        .harness
+        .set(vec![session(ID, &daemon.worktree, AgentState::Idle)]);
+    assert_eq!(view(&daemon).await.agents.len(), 1);
+    // The person ignores the project from its linked worktree: its main
+    // checkout is what is ignored.
+    let client = Client::connect(&daemon.socket).await.unwrap();
+    let done = client
+        .call::<ProjectsIgnore>(IgnoreProject {
+            path: daemon.worktree.clone(),
+            reason: None,
+        })
+        .await
+        .unwrap();
+    assert!(done.ok, "{}", done.message);
+    assert!(view(&daemon).await.agents.is_empty());
+    let done = client
+        .call::<ProjectsRestore>(ProjectRef {
+            path: daemon.repo.canonicalize().unwrap(),
+        })
+        .await
+        .unwrap();
+    assert!(done.ok, "{}", done.message);
+    assert_eq!(view(&daemon).await.agents.len(), 1);
+}

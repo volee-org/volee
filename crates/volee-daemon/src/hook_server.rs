@@ -145,6 +145,15 @@ async fn hook(
     let Some(mut event) = describe(&path_event, payload) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    // A project the person ignores: nothing is stored, nothing is held, so
+    // Claude Code asks in its own terminal as if volee were not there.
+    if event
+        .cwd
+        .as_deref()
+        .is_some_and(|cwd| ignores(&shared, std::path::Path::new(cwd)))
+    {
+        return StatusCode::OK.into_response();
+    }
     if event.event == "SessionStart" {
         add_pane_variables(&mut event.payload, &headers);
     }
@@ -208,6 +217,14 @@ async fn hook(
     answer(decisions.hold(held).await)
 }
 
+/// Whether the person asked volee to ignore the project `cwd` is in.
+fn ignores(shared: &Shared, cwd: &std::path::Path) -> bool {
+    shared
+        .agents
+        .as_ref()
+        .is_some_and(|agents| agents.ignored().covers(cwd))
+}
+
 /// Puts the pane variables the `SessionStart` command sends as headers into
 /// the stored payload, under `volee_pane`.
 fn add_pane_variables(payload: &mut String, headers: &HeaderMap) {
@@ -247,6 +264,13 @@ async fn decide(
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    if value
+        .get("cwd")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|cwd| ignores(&shared, std::path::Path::new(cwd)))
+    {
+        return StatusCode::OK.into_response();
+    }
     let text = |key: &str| value.get(key).and_then(serde_json::Value::as_str);
     let input = value.get("tool_input").cloned().unwrap_or_default();
     let (Some(session_id), true, true) = (

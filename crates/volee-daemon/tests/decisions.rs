@@ -534,3 +534,69 @@ async fn a_slow_reading_of_the_agents_never_delays_a_card() {
     held.await.unwrap();
     assert_eq!(decisions(&daemon.socket, 0).await.len(), 0);
 }
+
+#[tokio::test]
+async fn an_ignored_project_is_never_held_and_comes_back_when_restored() {
+    use volee_proto::act::{
+        IgnoreProject, ProjectList, ProjectRef, ProjectsIgnore, ProjectsList, ProjectsRestore,
+    };
+    let daemon = start(600_000, 600_000).await;
+    let ignored = client(&daemon.socket)
+        .await
+        .call::<ProjectsIgnore>(IgnoreProject {
+            path: PathBuf::from("/work/app"),
+            reason: Some("a trial".into()),
+        })
+        .await
+        .unwrap();
+    assert!(ignored.ok, "{}", ignored.message);
+    let listed: ProjectList = client(&daemon.socket)
+        .await
+        .call::<ProjectsList>(Empty {})
+        .await
+        .unwrap();
+    assert_eq!(listed.projects[0].path, PathBuf::from("/work/app"));
+    assert!(listed.projects[0].ignored);
+    assert_eq!(listed.projects[0].reason.as_deref(), Some("a trial"));
+
+    // The request is answered at once, with no opinion, and nothing is held.
+    let (status, body) = call(
+        daemon.addr,
+        "POST",
+        "/hooks/PermissionRequest",
+        TOKEN,
+        &permission_request("s1", "npm test"),
+    )
+    .await;
+    assert_eq!((status, body.as_str()), (200, ""));
+    assert_eq!(snapshot(&daemon.socket).await.decisions, []);
+    // So is a question.
+    let mut question = question_request("s1");
+    question["cwd"] = json!("/work/app");
+    let (status, body) = call(
+        daemon.addr,
+        "POST",
+        "/decide/AskUserQuestion",
+        TOKEN,
+        &question,
+    )
+    .await;
+    assert_eq!((status, body.as_str()), (200, ""));
+    assert_eq!(snapshot(&daemon.socket).await.decisions, []);
+
+    let restored = client(&daemon.socket)
+        .await
+        .call::<ProjectsRestore>(ProjectRef {
+            path: PathBuf::from("/work/app"),
+        })
+        .await
+        .unwrap();
+    assert!(restored.ok, "{}", restored.message);
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        permission_request("s1", "npm test"),
+    );
+    decisions(&daemon.socket, 1).await;
+    assert!(!held.is_finished());
+}

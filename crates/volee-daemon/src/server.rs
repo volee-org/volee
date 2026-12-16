@@ -149,6 +149,9 @@ impl Daemon {
             config.evidence.forge.clone(),
             Some(Arc::clone(&rules)),
             config.evidence.settings.clone(),
+            Arc::new(crate::ignored::Ignored::load(
+                config.paths.state_dir.join("ignored-projects.json"),
+            )),
         );
         let shared = Arc::new(Shared {
             started_at: config.clock.now(),
