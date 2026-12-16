@@ -196,7 +196,6 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             && (options.setup || host.first_run())
             && let Some(Effect::Setup(ask)) = app.open_setup()
         {
-            host.mark_seen();
             set_up(host, ask, &sender);
         }
         fetch_settings(&options.socket, &sender);

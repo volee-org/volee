@@ -880,6 +880,8 @@ impl App {
         match outcome {
             Outcome::Stay => None,
             Outcome::Close => {
+                // Only a way through the setup, not a quit, marks it seen.
+                host.mark_seen();
                 self.close_setup();
                 None
             }

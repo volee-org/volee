@@ -21,6 +21,8 @@ pub struct AgentLink {
     pub name: String,
     /// Whether the connection is in place.
     pub connected: bool,
+    /// The settings file of the account that holds the hooks.
+    pub file: Option<PathBuf>,
 }
 
 /// The machine and volee's files. Every method may touch the disk or run a

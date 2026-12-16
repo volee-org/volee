@@ -292,6 +292,10 @@ impl Wizard {
                         .map(proposed_row)
                         .collect();
                     self.proposal = progress.proposal;
+                    // The list is shown as soon as it is handed over.
+                    if !self.proposed.is_empty() {
+                        return Some(self.after_session());
+                    }
                 }
                 let over = self.now
                     || (self.seen_session && matches!(progress.session, None | Some("ended")));
@@ -692,10 +696,23 @@ impl Wizard {
                     crate::theme::settings::FILE,
                     chosen.theme.as_deref().unwrap_or_default()
                 )),
-                Task::Agents => lines.push(format!(
-                    "{} agents setup: hooks in the settings of each AI's account",
-                    host.command()
-                )),
+                Task::Agents => {
+                    lines.push(format!(
+                        "{} agents setup: volee's hooks, added to the account settings",
+                        host.command()
+                    ));
+                    let files: Vec<String> = host
+                        .agents_status()
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|link| link.file.as_ref())
+                        .map(|file| file.display().to_string())
+                        .collect();
+                    if files.is_empty() {
+                        lines.push("of each AI that is connected.".to_owned());
+                    }
+                    lines.extend(files.into_iter().map(|file| format!("  {file}")));
+                }
                 Task::Project { .. } | Task::Ignore { .. } => {}
             }
             lines.push(String::new());
