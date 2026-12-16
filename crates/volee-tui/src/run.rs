@@ -588,6 +588,26 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     }
                 })
             }
+            Call::Projects => {
+                blocking::call::<volee_proto::act::ProjectsList>(&socket, Empty {}, quick)
+                    .map(Reply::Projects)
+            }
+            Call::Ignore(path) => acted(
+                "ignore",
+                blocking::call::<volee_proto::act::ProjectsIgnore>(
+                    &socket,
+                    volee_proto::act::IgnoreProject { path, reason: None },
+                    quick,
+                ),
+            ),
+            Call::Restore(path) => acted(
+                "restore",
+                blocking::call::<volee_proto::act::ProjectsRestore>(
+                    &socket,
+                    volee_proto::act::ProjectRef { path },
+                    quick,
+                ),
+            ),
             Call::Tidy(repo, path) => acted(
                 "tidy",
                 blocking::call::<WorktreesTidy>(&socket, TidyWorktree { repo, path }, slow),

@@ -255,6 +255,10 @@ impl App {
                 });
                 self.done("close", format!("Mission {name} is closed."))
             }
+            Call::Projects => None,
+            Call::Ignore(_) | Call::Restore(_) => {
+                self.done("ignore", "Projects are not ignored in the demo.".to_owned())
+            }
             Call::Tidy(_, path) => {
                 if let Some(demo) = &mut self.demo {
                     demo.worktrees.retain(|row| row.path != path);

@@ -855,3 +855,59 @@ fn the_merge_confirmation_names_the_tip_read_at_m_not_the_one_on_screen() {
         )))
     );
 }
+
+#[test]
+fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() {
+    use volee_proto::act::{ProjectList, ProjectRow};
+    let mut app = app();
+    key(&mut app, KeyCode::Esc);
+    // Nothing is sent by the key alone: a line names the project.
+    assert_eq!(keys(&mut app, "Z"), None);
+    let window = screen(&mut app);
+    assert!(window.contains("ignore the project"), "{window}");
+    assert!(window.contains("are hidden and their events are ignored"), "{window}");
+    insta::assert_snapshot!("ignore_100x30", window);
+    // Another key than y sends nothing.
+    assert_eq!(keys(&mut app, "n"), None);
+    assert!(!screen(&mut app).contains("ignore the project"));
+    keys(&mut app, "Z");
+    let sent = keys(&mut app, "y");
+    assert!(matches!(sent, Some(Effect::Call(Call::Ignore(_)))), "{sent:?}");
+
+    // The projects window.
+    assert_eq!(keys(&mut app, "P"), Some(Effect::Call(Call::Projects)));
+    app.reply(Reply::Projects(ProjectList {
+        projects: vec![
+            ProjectRow {
+                path: "/w/trial".into(),
+                name: "trial".to_owned(),
+                ignored: true,
+                reason: Some("a trial".to_owned()),
+                sessions: 0,
+            },
+            ProjectRow {
+                path: "/w/shop".into(),
+                name: "shop".to_owned(),
+                ignored: false,
+                reason: None,
+                sessions: 2,
+            },
+        ],
+    }));
+    insta::assert_snapshot!("projects_100x30", screen(&mut app));
+    // z takes back an ignored row, and nothing else.
+    assert_eq!(
+        keys(&mut app, "z"),
+        Some(Effect::Call(Call::Restore("/w/trial".into())))
+    );
+    keys(&mut app, "j");
+    assert_eq!(keys(&mut app, "z"), None);
+    // Z on a listed project asks, and comes back to the window.
+    assert_eq!(keys(&mut app, "Z"), None);
+    assert!(screen(&mut app).contains("ignore the project shop?"));
+    assert_eq!(
+        keys(&mut app, "y"),
+        Some(Effect::Call(Call::Ignore("/w/shop".into())))
+    );
+    assert!(screen(&mut app).contains("projects"));
+}

@@ -57,6 +57,12 @@ pub enum Call {
     Tidy(PathBuf, PathBuf),
     /// Close a mission, keeping this line.
     CloseMission(String, String),
+    /// The projects, ignored and with sessions.
+    Projects,
+    /// Ignore the project of a directory.
+    Ignore(PathBuf),
+    /// Take an ignored project back.
+    Restore(PathBuf),
 }
 
 /// What the daemon answered.
@@ -79,6 +85,8 @@ pub enum Reply {
     Journal(Vec<JournalLine>),
     /// The worktrees.
     Worktrees(WorktreeList),
+    /// The projects.
+    Projects(volee_proto::act::ProjectList),
     /// Editors and diff tool.
     Settings(Settings),
     /// A call failed.
@@ -129,6 +137,15 @@ pub(crate) enum Mode {
         path: PathBuf,
         branch: String,
     },
+    /// `y` ignores the project; `back` returns to the projects window.
+    Ignore {
+        path: PathBuf,
+        name: String,
+        sessions: usize,
+        back: bool,
+    },
+    /// The projects window: `Z` ignores one, `z` takes one back.
+    Projects,
     /// Which editor.
     Editors(EditorParams),
     /// `↵` closes the mission, with the line being typed.
@@ -171,6 +188,10 @@ pub struct Act {
     pub(crate) journal: Vec<JournalLine>,
     pub(crate) worktrees: WorktreeList,
     pub(crate) worktrees_read: bool,
+    /// The projects window's rows.
+    pub(crate) projects: volee_proto::act::ProjectList,
+    /// The row of the projects window.
+    pub(crate) project_row: usize,
     /// The worktrees are being read; `again` when what they depend on moved
     /// since that read was asked.
     reading: bool,
@@ -1005,6 +1026,52 @@ impl App {
                 }
                 return Some(None);
             }
+            Mode::Ignore { path, back, .. } => {
+                let after = if back { Mode::Projects } else { Mode::None };
+                if code == KeyCode::Char('y') && !offline {
+                    self.act.mode = after;
+                    return Some(Some(Effect::Call(Call::Ignore(path))));
+                }
+                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                    self.act.mode = after;
+                }
+                return Some(None);
+            }
+            Mode::Projects => {
+                let last = self.act.projects.projects.len().saturating_sub(1);
+                let row = self
+                    .act
+                    .projects
+                    .projects
+                    .get(self.act.project_row)
+                    .cloned();
+                match code {
+                    KeyCode::Esc | KeyCode::Char('q' | 'P') => self.act.mode = Mode::None,
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        self.act.project_row = self.act.project_row.saturating_sub(1);
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        self.act.project_row = (self.act.project_row + 1).min(last);
+                    }
+                    KeyCode::Char('Z') if !offline => {
+                        if let Some(row) = row.filter(|row| !row.ignored) {
+                            self.act.mode = Mode::Ignore {
+                                path: row.path,
+                                name: row.name,
+                                sessions: row.sessions,
+                                back: true,
+                            };
+                        }
+                    }
+                    KeyCode::Char('z') if !offline => {
+                        if let Some(row) = row.filter(|row| row.ignored) {
+                            return Some(Some(Effect::Call(Call::Restore(row.path))));
+                        }
+                    }
+                    _ => {}
+                }
+                return Some(None);
+            }
             Mode::End {
                 session,
                 target,
@@ -1116,6 +1183,11 @@ impl App {
         if offline {
             return None;
         }
+        if code == KeyCode::Char('P') {
+            self.act.mode = Mode::Projects;
+            self.act.project_row = 0;
+            return Some(Some(Effect::Call(Call::Projects)));
+        }
         let listed =
             self.zone == Zone::View && matches!(self.view, View::Journal | View::Worktrees);
         if listed {
@@ -1151,6 +1223,10 @@ impl App {
                 Some(None)
             }
             KeyCode::Char('X') => Some(self.end_key()),
+            KeyCode::Char('Z') => {
+                self.ignore_key();
+                Some(None)
+            }
             KeyCode::Char(c @ ('y' | 'a' | 'n' | 'r' | 't'))
                 if self
                     .request()
@@ -1161,6 +1237,38 @@ impl App {
             KeyCode::Char(c @ ('d' | 'r' | 'f' | 'm' | 'e' | 'E')) => self.work_key(c),
             _ => None,
         }
+    }
+
+    /// `Z` on a card: asks before hiding the whole project of the selected
+    /// session.
+    fn ignore_key(&mut self) {
+        let Some(agent) = self.selected_agent() else {
+            return;
+        };
+        let (path, name) = (
+            agent.cwd.clone(),
+            agent.repo.clone().unwrap_or_else(|| {
+                agent
+                    .cwd
+                    .file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+            }),
+        );
+        let sessions = self
+            .snapshot
+            .agents
+            .iter()
+            .filter(|other| match &agent.repo {
+                Some(repo) => other.repo.as_ref() == Some(repo),
+                None => other.cwd == agent.cwd,
+            })
+            .count();
+        self.act.mode = Mode::Ignore {
+            path,
+            name,
+            sessions,
+            back: false,
+        };
     }
 
     /// Opens the merge confirmation from the read `m` asked for, and from
@@ -1213,6 +1321,9 @@ impl App {
                     self.told(title, &acted.message);
                 }
                 // What it changed is read again.
+                if matches!(self.act.mode, Mode::Projects) {
+                    return Some(Effect::Call(Call::Projects));
+                }
                 if let Mode::Work(session) = &self.act.mode {
                     return Some(Effect::Call(Call::Work(session.clone())));
                 }
@@ -1273,6 +1384,13 @@ impl App {
                 if std::mem::take(&mut self.act.again) && self.view == View::Worktrees {
                     return self.read_worktrees();
                 }
+            }
+            Reply::Projects(list) => {
+                self.act.project_row = self
+                    .act
+                    .project_row
+                    .min(list.projects.len().saturating_sub(1));
+                self.act.projects = list;
             }
             Reply::Settings(settings) => self.act.settings = settings,
             Reply::Failed(why) => {

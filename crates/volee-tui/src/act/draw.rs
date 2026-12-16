@@ -458,6 +458,74 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "y remove   esc cancel",
             );
         }
+        Mode::Ignore {
+            path,
+            name,
+            sessions,
+            ..
+        } => {
+            let mut lines = Vec::new();
+            wrapped(
+                &mut lines,
+                &path.display().to_string(),
+                width,
+                fg(theme::DIM),
+            );
+            wrapped(
+                &mut lines,
+                &format!(
+                    "{sessions} session(s) of {name} are hidden and their events are ignored: \
+                     nothing is held for you, Claude Code asks in its own terminal. \
+                     P lists the ignored projects, z there takes one back."
+                ),
+                width,
+                fg(theme::TEXT),
+            );
+            small(
+                buffer,
+                area,
+                &format!("ignore the project {name}?"),
+                &lines,
+                "y ignore   esc cancel",
+            );
+        }
+        Mode::Projects => {
+            let rows = &app.act.projects.projects;
+            let mut lines: Vec<Line> = Vec::new();
+            if rows.is_empty() {
+                lines.push((
+                    "No project yet: sessions give them.".to_owned(),
+                    fg(theme::DIM),
+                ));
+            }
+            for (at, row) in rows.iter().enumerate() {
+                let mark = if at == app.act.project_row {
+                    "▸"
+                } else {
+                    " "
+                };
+                let state = if row.ignored {
+                    match &row.reason {
+                        Some(reason) => format!("ignored · {reason}"),
+                        None => "ignored".to_owned(),
+                    }
+                } else {
+                    format!("{} session(s)", row.sessions)
+                };
+                let color = if row.ignored { theme::DIM } else { theme::TEXT };
+                lines.push((
+                    format!("{mark} {:<18} {state}   {}", row.name, row.path.display()),
+                    fg(color),
+                ));
+            }
+            small(
+                buffer,
+                area,
+                "projects",
+                &lines,
+                "Z ignore   z take back   esc close",
+            );
+        }
         Mode::CloseMission { name, text } => close_mission(app, buffer, area, &name, &text),
         Mode::End {
             session, target, ..
@@ -1098,7 +1166,12 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
-        Mode::Merge { .. } | Mode::Tidy { .. } | Mode::End { .. } => {
+        Mode::Projects => (
+            "PROJECTS",
+            theme::LAVENDER.into(),
+            "Z ignore   z back   esc close",
+        ),
+        Mode::Merge { .. } | Mode::Tidy { .. } | Mode::End { .. } | Mode::Ignore { .. } => {
             ("CONFIRM", theme::YELLOW.into(), "y yes   esc no")
         }
         Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW.into(), "↵ close   esc cancel"),
