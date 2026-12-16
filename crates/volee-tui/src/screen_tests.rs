@@ -454,8 +454,10 @@ fn x_asks_before_it_closes_a_mission() {
 #[test]
 fn a_mission_with_work_going_on_or_unread_is_not_closed() {
     let mut app = on_mission("docs-api");
-    assert_eq!(press(&mut app, &[KeyCode::Char('x'), KeyCode::Enter]), None);
-    app.overlay = None;
+    assert_eq!(press(&mut app, &[KeyCode::Char('x')]), None);
+    assert!(matches!(app.overlay, Some(Overlay::Told(_))));
+    assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
+    assert!(app.overlay.is_none());
     press(&mut app, &[KeyCode::Char('x')]);
     insta::assert_snapshot!("close_refused_100x30", screen(&mut app, 100, 30));
 
@@ -768,4 +770,85 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
     let shown = app.urgent();
     let pay = shown.iter().find(|a| a.session_id == "pay-worker").unwrap();
     assert_eq!(app.status(pay).words(), "ended");
+}
+
+#[test]
+fn help_scrolls_in_a_terminal_of_24_rows() {
+    let mut app = app();
+    screen(&mut app, 80, 24);
+    press(&mut app, &[KeyCode::Char('?')]);
+    let top = screen(&mut app, 80, 24);
+    assert!(top.contains("EVERYWHERE"), "{top}");
+    assert!(top.contains("more keys"), "{top}");
+    assert!(!top.contains("No key decides"), "{top}");
+    press(&mut app, &[KeyCode::Down; 12]);
+    let end = screen(&mut app, 80, 24);
+    assert!(end.contains("e E"), "{end}");
+    assert!(end.contains("No key decides"), "{end}");
+    // Any other key closes it.
+    press(&mut app, &[KeyCode::Char('x')]);
+    assert!(app.overlay.is_none());
+}
+
+#[test]
+fn a_window_that_only_reports_gives_way_to_the_next_key_and_the_key_acts() {
+    let mut app = app();
+    app.overlay = Some(Overlay::Told(Report {
+        title: "end".to_owned(),
+        lines: vec!["✓ ended web-checkout.".to_owned()],
+    }));
+    press(&mut app, &[KeyCode::Char('4')]);
+    assert!(app.overlay.is_none());
+    assert_eq!(app.view, View::Journal);
+    // `esc` closes it and does nothing else.
+    app.overlay = Some(Overlay::Told(Report {
+        title: "end".to_owned(),
+        lines: vec!["done".to_owned()],
+    }));
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(app.overlay.is_none());
+    assert_eq!(app.view, View::Journal);
+}
+
+#[test]
+fn an_agent_that_ended_and_left_the_list_passes_the_selection_on_and_o_never_opens_it() {
+    let mut app = app();
+    let gone = "web-checkout".to_owned();
+    app.selected = Some(gone.clone());
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == gone {
+            agent.alive = false;
+            agent.finished = false;
+        }
+    }
+    let snapshot = app.snapshot.clone();
+    app.take(snapshot);
+    let now = app.selected.clone().unwrap();
+    assert_ne!(now, gone);
+    assert!(app.selected_agent().is_some_and(|a| app.shown(a)));
+    // Selected by hand, a hidden agent opens nothing.
+    app.selected = Some(gone);
+    press(&mut app, &[KeyCode::Char('o')]);
+    assert!(app.overlay.is_none());
+}
+
+#[test]
+fn when_nothing_waits_the_selection_goes_to_the_neighbour_of_the_agent_that_left() {
+    let mut app = app();
+    app.take(resting());
+    assert!(!app.urgent().iter().any(|a| app.status(a).waits_for_you()));
+    let order: Vec<String> = app.urgent().iter().map(|a| a.session_id.clone()).collect();
+    assert!(order.len() >= 3, "{order:?}");
+    let leaving = order[1].clone();
+    app.selected = Some(leaving.clone());
+    let mut next = resting();
+    for agent in &mut next.agents {
+        if agent.session_id == leaving {
+            agent.alive = false;
+            agent.finished = false;
+        }
+    }
+    app.take(next);
+    // The line that took its place: the one after it.
+    assert_eq!(app.selected.as_deref(), Some(order[2].as_str()));
 }

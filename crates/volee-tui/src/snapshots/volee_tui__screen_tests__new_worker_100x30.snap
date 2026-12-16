@@ -27,7 +27,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ┃                                                                                          ┃   │
 │ y ┃                                                                                          ┃   │
 │   ┃                                                                                          ┃   │
-│   ┃  tab next field   ←→ change   ↵ launch   esc cancel                                      ┃   │
+│   ┃  tab next field   shift+tab back to the kind   ↵ launch   esc cancel                     ┃   │
 │ sh┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
 │ ↵ View    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

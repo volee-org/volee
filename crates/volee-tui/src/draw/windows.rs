@@ -76,7 +76,7 @@ fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, ratatui::style::St
 
 pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     match app.overlay.clone() {
-        Some(Overlay::Help) => help(buffer, area, &app.back_key().to_string()),
+        Some(Overlay::Help) => help(buffer, area, &app.back_key().to_string(), app.help_scroll),
         Some(Overlay::Card) => card(app, buffer, area),
         Some(Overlay::Rail) => {
             let width = 34.min(area.width);
@@ -110,7 +110,7 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
-fn help(buffer: &mut Buffer, area: Rect, back: &str) {
+fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
     let back = format!("  {back:<12} in the view: back to the tree");
     let head = bold(theme::MAUVE);
     let text = fg(theme::TEXT);
@@ -171,6 +171,18 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str) {
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
     .collect();
+    // In a terminal too small for the whole list, it scrolls: the window
+    // keeps its last line to say so.
+    let room = usize::from(area.height.saturating_sub(4));
+    let lines = if lines.len() > room && room > 2 {
+        let shown = room - 1;
+        let from = scroll.min(lines.len() - shown);
+        let mut part: Vec<_> = lines.into_iter().skip(from).take(shown).collect();
+        part.push(("↑↓ jk   more keys   esc closes".to_owned(), fg(theme::DIM)));
+        part
+    } else {
+        lines
+    };
     let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
     let inside = window(buffer, area, 70, height, "keys");
     write(buffer, inside, &lines);

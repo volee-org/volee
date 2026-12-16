@@ -953,12 +953,14 @@ impl App {
             }
             'R' if self.mode_work().is_some() => {
                 let risk = self.act.work.as_ref().and_then(|w| w.risk.clone())?;
-                // Low, medium, high, then back to what the rules say.
+                // The next level up from what is shown, high to low; a level
+                // the rules already gave is no change, so it is never the one
+                // asked for. After a high set by hand, back to the rules.
                 let next = match (risk.overridden, risk.level.as_str()) {
+                    (_, "low") => Some("medium"),
+                    (_, "medium") => Some("high"),
                     (false, _) => Some("low"),
-                    (true, "low") => Some("medium"),
-                    (true, "medium") => Some("high"),
-                    _ => None,
+                    (true, _) => None,
                 };
                 Some(Effect::Call(Call::Risk(session, next.map(str::to_owned))))
             }

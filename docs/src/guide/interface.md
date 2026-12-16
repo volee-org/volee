@@ -82,6 +82,10 @@ multiplexer, and says in one line why when it cannot.
 | **Mission** | One goal over several repositories: a coordinator splits it |
 | **Lead** | A session you talk to: it starts the others |
 
+The dialog opens on the name, with the repository above it. To change the kind,
+press `shift+tab` until the cursor is on the worker, mission and lead lines
+(twice from the name), then `←` `→`.
+
 Fields: the repository (a name, or a path you type, completed with `tab`), the
 name, the task or objective, **under** (the mission or lead it works for, or
 `nobody`), the model and the effort, and for a
@@ -95,6 +99,10 @@ The model cycles through `sonnet` (the one it starts on), `opus`, `haiku` and
 `default`. `default` passes nothing, so Claude Code uses its own setting. The same
 choices apply to the workers a mission or a lead starts; for a lead they start
 on `its choice`.
+
+A worker starts in Claude Code's own permission mode: `+` passes none, so under
+`auto` it decides permissions itself and none reaches volee (see
+[See it work](getting-started.md#see-it-work)).
 
 The session opens in a new tab of the multiplexer volee runs in, else as a
 Claude Code background session. Claude Code asks to trust a directory it never

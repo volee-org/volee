@@ -855,3 +855,29 @@ fn the_merge_confirmation_names_the_tip_read_at_m_not_the_one_on_screen() {
         )))
     );
 }
+
+/// `R` never asks for the level the rules already gave: it would change nothing,
+/// and the key would seem dead.
+#[test]
+fn r_moves_the_risk_up_from_what_is_shown() {
+    let mut app = reading();
+    assert_eq!(
+        keys(&mut app, "R"),
+        Some(Effect::Call(Call::Risk(
+            "docs-api".to_owned(),
+            Some("medium".to_owned())
+        )))
+    );
+    let mut raised = work();
+    raised.risk = Some(Risk {
+        level: "high".to_owned(),
+        reasons: vec!["set by you (the rules said low)".to_owned()],
+        computed: "low".to_owned(),
+        overridden: true,
+    });
+    app.reply(Reply::Work(Box::new(raised)));
+    assert_eq!(
+        keys(&mut app, "R"),
+        Some(Effect::Call(Call::Risk("docs-api".to_owned(), None)))
+    );
+}
