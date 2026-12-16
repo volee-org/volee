@@ -130,8 +130,8 @@ def run(j):
 
     ui.keys("m")
     j.require("m lists the projects volee saw, the one a session runs in ticked",
-              ui.sees("your projects", "beta"))
-    j.check("it is ticked", any("[x]" in line and "] beta " in line
+              ui.sees("your projects", os.path.basename(box.path)[:10]))
+    j.check("it is ticked", any("[x]" in line and "] " + os.path.basename(box.path)[:10] in line
                                 for line in ui.screen().splitlines()), ui.screen()[-600:])
     ui.keys("Enter")
     j.require("one Enter lists it", ui.sees("PROJECTS VOLEE KNOWS", timeout=30))

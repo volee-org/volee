@@ -955,6 +955,9 @@ def main(name, run, sandbox=None, description=None):
     started = time.time()
     try:
         journey.check_account_isolated()
+        # VOLEE_JOURNEY_SANDBOX puts a journey in another sandbox than its own, when the
+        # usual one is taken by a run that is going on.
+        sandbox = sandbox and os.environ.get("VOLEE_JOURNEY_SANDBOX") or sandbox
         if sandbox:
             journey.use(sandbox)
         run(journey)
