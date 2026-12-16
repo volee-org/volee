@@ -1,5 +1,5 @@
 //! What the setup screens of the interface read and write, through the same
-//! code as `setup --detect`, `config init`, `doctor --project` and `repos`.
+//! code as `setup --detect`, `agents` and `repos`.
 
 use std::fs::OpenOptions;
 use std::io::Write as _;
@@ -8,13 +8,15 @@ use std::path::{Path, PathBuf};
 use volee_config::starting_config;
 use volee_harness::SystemRunner;
 use volee_proto::paths::Paths;
-use volee_setup::{Detection, Input};
+use volee_setup::{Detection, Input, Progress};
 use volee_tui::SetupHost;
+use volee_tui::launch::SETUP_NAME;
+use volee_tui::AgentLink;
 use volee_tui::launch::Repo;
 use volee_tui::theme::settings;
 
 use super::repos::{add_at, home, main_checkout, remove_at};
-use super::{doctor, launch};
+use super::launch;
 
 /// The mark, in volee's state directory, that the setup was shown.
 const SEEN: &str = "setup-seen";
@@ -29,6 +31,16 @@ pub(crate) struct Host {
 impl Host {
     pub(crate) fn new(paths: Paths, command: String) -> Self {
         Self { paths, command }
+    }
+
+    fn input(&self) -> Input {
+        Input {
+            env: volee_mux::process_env(),
+            cwd: Self::here(),
+            config_file: self.paths.config_file(),
+            command: self.command.clone(),
+            state_dir: Some(self.paths.state_dir.clone()),
+        }
     }
 
     fn here() -> PathBuf {
@@ -55,16 +67,12 @@ impl SetupHost for Host {
         }
     }
 
-    fn detect(&self, typed: &[PathBuf]) -> Detection {
-        let input = Input {
-            env: volee_mux::process_env(),
-            cwd: Self::here(),
-            config_file: self.paths.config_file(),
-            command: self.command.clone(),
-            typed: typed.to_vec(),
-            state_dir: Some(self.paths.state_dir.clone()),
-        };
-        volee_setup::detect(&input, &SystemRunner)
+    fn detect(&self) -> Detection {
+        volee_setup::detect(&self.input(), &SystemRunner)
+    }
+
+    fn follow(&self) -> Progress {
+        volee_setup::follow(&self.input(), SETUP_NAME, &SystemRunner)
     }
 
     fn home(&self) -> PathBuf {
@@ -79,21 +87,19 @@ impl SetupHost for Host {
         &self.command
     }
 
-    fn hook_events(&self) -> usize {
-        doctor::hook_events()
+    fn agents_status(&self) -> Result<Vec<AgentLink>, String> {
+        // Wired to `volee agents status` once that command lands.
+        Err("volee agents is not in this build yet".to_owned())
     }
 
-    fn hooks_preview(&self, repository: &Path) -> Result<String, String> {
-        doctor::hooks_preview(&self.paths, repository).map_err(|e| said(&e))
+    fn agents_setup(&self) -> Result<String, String> {
+        Err("volee agents is not in this build yet".to_owned())
     }
 
-    fn write_config(
-        &self,
-        repositories: &[(String, PathBuf)],
-        auto_review: bool,
-    ) -> Result<PathBuf, String> {
+    fn write_config(&self, auto_review: bool) -> Result<PathBuf, String> {
         let file = self.paths.config_file();
-        let text = starting_config(repositories, &home(), auto_review, &self.command);
+        // Only what the person chose: the projects are in `repos.json`.
+        let text = starting_config(&[], &home(), auto_review, &self.command);
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)
                 .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
@@ -113,14 +119,6 @@ impl SetupHost for Host {
         let file = super::theme::file(&self.paths);
         settings::save(&file, chosen)
             .map_err(|error| format!("cannot write {}: {error}", file.display()))
-    }
-
-    fn write_hooks(&self, repository: &Path) -> Result<(), String> {
-        doctor::hooks_on(&self.paths, repository).map_err(|e| said(&e))
-    }
-
-    fn remove_hooks(&self, repository: &Path) -> Result<(), String> {
-        doctor::hooks_off(&self.paths, repository).map_err(|e| said(&e))
     }
 
     fn add_repository(&self, path: &Path) -> Result<String, String> {
@@ -169,16 +167,16 @@ mod tests {
         assert!(host.first_run());
         host.mark_seen();
         assert!(!host.first_run());
-        let repos = [("api".to_owned(), dir.path().join("api"))];
-        let file = host.write_config(&repos, false).unwrap();
+        let file = host.write_config(false).unwrap();
         let written = std::fs::read_to_string(&file).unwrap();
         assert!(written.contains("auto = false"), "{written}");
-        assert!(host.write_config(&repos, true).is_err());
+        assert!(!written.contains("repos"), "{written}");
+        assert!(host.write_config(true).is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
     }
 
     #[test]
-    fn the_hooks_of_the_screens_are_those_of_doctor() {
+    fn a_project_goes_in_repos_json_and_the_config_keeps_none() {
         let dir = tempfile::tempdir().unwrap();
         let project = dir.path().join("api");
         std::fs::create_dir(&project).unwrap();
@@ -189,15 +187,11 @@ mod tests {
             .unwrap();
         assert!(git.success());
         let host = host(dir.path());
-        let file = project.join(".claude/settings.local.json");
-        let preview = host.hooks_preview(&project).unwrap();
-        assert!(preview.contains("<a token>"), "{preview}");
-        assert!(!file.exists(), "a preview writes nothing");
-        host.write_hooks(&project).unwrap();
-        assert!(file.exists());
-        host.remove_hooks(&project).unwrap();
-        // volee had created the file and nothing else is in it.
-        assert!(!file.exists());
-        assert!(host.write_hooks(dir.path()).is_err(), "not a repository");
+        host.write_config(false).unwrap();
+        host.add_repository(&project).unwrap();
+        let repos = std::fs::read_to_string(dir.path().join("config/repos.json")).unwrap();
+        assert!(repos.contains("api"), "{repos}");
+        let config = std::fs::read_to_string(dir.path().join("config/config.lua")).unwrap();
+        assert!(!config.contains("path ="), "{config}");
     }
 }

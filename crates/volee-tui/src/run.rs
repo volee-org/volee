@@ -44,6 +44,8 @@ use crate::{act, draw, end, live, see};
 const TICK: Duration = Duration::from_secs(30);
 /// How long between two tries to reach a daemon that went away.
 const RECONNECT: Duration = Duration::from_millis(500);
+/// How long the setup waits between two looks at the AI's session.
+const FOLLOW: Duration = Duration::from_secs(3);
 
 /// How the interface is started.
 #[derive(Debug)]
@@ -833,41 +835,40 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
 fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
     let (host, sender) = (Arc::clone(host), sender.clone());
     thread::spawn(move || {
-        let changes = !matches!(ask, Ask::Detect(_) | Ask::Claude);
+        let changes = !matches!(ask, Ask::Detect | Ask::Claude | Ask::Follow);
+        let first_line = |said: Result<String, String>| {
+            said.map(|said| said.lines().next().unwrap_or_default().to_owned())
+        };
         let reply = match ask {
-            Ask::Detect(typed) => SetupReply::Found(Box::new(host.detect(&typed))),
+            Ask::Detect => {
+                let found = host.detect();
+                SetupReply::Found(Box::new(found), host.agents_status())
+            }
+            // Often enough to follow, rarely enough to cost nothing.
+            Ask::Follow => {
+                thread::sleep(FOLLOW);
+                SetupReply::Followed(Box::new(host.follow()))
+            }
             Ask::Write(tasks) => SetupReply::Wrote(
                 tasks
                     .into_iter()
                     .map(|task| {
                         let outcome = match &task {
-                            Task::Config {
-                                repositories,
-                                auto_review,
-                            } => host.write_config(repositories, *auto_review).map(drop),
-                            Task::Hooks { path, .. } => host.write_hooks(path),
+                            Task::Config { auto_review } => {
+                                host.write_config(*auto_review).map(drop)
+                            }
+                            Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
+                            Task::Project { path, .. } => host.add_repository(path).map(drop),
                         };
                         (task, outcome)
                     })
                     .collect(),
             ),
             Ask::Claude => SetupReply::Claude(host.open_claude()),
-            Ask::Add(path) => SetupReply::Changed(
-                host.add_repository(&path)
-                    .map(|said| said.lines().next().unwrap_or_default().to_owned()),
-            ),
-            Ask::Forget(name) => SetupReply::Changed(
-                host.forget_repository(&name)
-                    .map(|said| said.lines().next().unwrap_or_default().to_owned()),
-            ),
-            Ask::Hooks(path, on) => SetupReply::Changed(if on {
-                host.write_hooks(&path)
-                    .map(|()| "Hooks written. Sessions read them when they start.".to_owned())
-            } else {
-                host.remove_hooks(&path)
-                    .map(|()| "Hooks removed.".to_owned())
-            }),
+            Ask::Add(path) => SetupReply::Changed(first_line(host.add_repository(&path))),
+            Ask::Forget(name) => SetupReply::Changed(first_line(host.forget_repository(&name))),
+            Ask::Connect => SetupReply::Changed(first_line(host.agents_setup())),
         };
         if changes {
             let _ = sender.send(Message::Repositories(host.repositories()));

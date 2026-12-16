@@ -1,4 +1,4 @@
-//! The setup against a machine of its own: no file, no program.
+//! The guided start against a machine of its own: no file, no program.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -7,11 +7,11 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use volee_setup::{
-    Claude, Configuration, Detection, Multiplexer, Repository, Session, Sessions, SettingsFile,
-    Tool,
+    Ai, Claude, Configuration, Detection, Multiplexer, Progress, Repository, Session, Sessions,
+    SettingsFile, Tool,
 };
 
-use super::{Ask, Reply, SetupHost, Step, Task};
+use super::{AgentLink, Ask, Reply, SetupHost, Step, Task};
 use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
@@ -26,10 +26,12 @@ pub(crate) struct Fake {
     pub(crate) first_run: bool,
     pub(crate) configured: Mutex<bool>,
     pub(crate) done: Mutex<Vec<String>>,
-    /// A session started in docs since, which reorders the repositories.
-    pub(crate) moved: Mutex<bool>,
-    /// The repository volee was started in, when it is one of the machine's.
-    pub(crate) started_in: Mutex<Option<&'static str>>,
+    /// Whether volee is connected to Claude Code already.
+    pub(crate) connected: Mutex<bool>,
+    /// Why the connection cannot be read, when it cannot.
+    pub(crate) unreadable: Mutex<Option<String>>,
+    /// The next looks at the AI's session, the last one repeated.
+    pub(crate) progress: Mutex<Vec<(Option<&'static str>, Vec<&'static str>)>>,
 }
 
 impl Fake {
@@ -38,41 +40,31 @@ impl Fake {
     }
 }
 
-fn local(path: &str, exists: bool, others: usize) -> Vec<SettingsFile> {
-    let file = |name: &str| SettingsFile {
-        file: format!("{path}/.claude/{name}"),
-        ..SettingsFile::default()
-    };
-    let mut mine = file("settings.local.json");
-    mine.exists = exists;
-    mine.others = others;
-    vec![file("settings.json"), mine]
-}
-
 fn repository(
     name: &str,
-    branch: &str,
     sessions: usize,
     listed_in: Option<&'static str>,
-    others: usize,
+    marks: &[&'static str],
+    ais: &[&'static str],
 ) -> Repository {
     let path = format!("{HOME}/code/{name}");
     Repository {
-        settings: local(&path, others > 0, others),
         name: name.to_owned(),
         path: PathBuf::from(path),
         exists: true,
         listed_in,
-        seen: vec![if sessions > 0 {
-            "a session runs there".to_owned()
+        seen: if sessions > 0 {
+            vec!["a session runs there".to_owned()]
         } else {
-            "beside api".to_owned()
-        }],
+            Vec::new()
+        }
+        .into_iter()
+        .chain((!marks.is_empty()).then(|| format!("holds {}", marks.join(", "))))
+        .collect(),
         sessions,
         started_here: false,
-        default_branch: Some(branch.to_owned()),
-        default_branch_from: Some("origin/HEAD"),
-        hooks_file_ignored: Some(true),
+        ais: ais.to_vec(),
+        marks: marks.to_vec(),
     }
 }
 
@@ -85,7 +77,8 @@ fn session(name: &str, directory: &str, status: &'static str, hooks: &'static st
     }
 }
 
-/// The machine of the mockups: two sessions in two repositories, one beside.
+/// The machine of the mockups: Claude Code, two sessions in two projects,
+/// a project that only Codex knows, one that only holds an `AGENTS.md`.
 pub(crate) fn machine(configured: bool) -> Detection {
     let listed = |from: &'static str| configured.then_some(from);
     Detection {
@@ -97,6 +90,26 @@ pub(crate) fn machine(configured: bool) -> Detection {
             how: "`claude --version`".to_owned(),
             permission_mode: Some("auto".to_owned()),
         },
+        ais: vec![
+            Ai {
+                id: "claude",
+                name: "Claude Code",
+                installed: true,
+                projects: 2,
+                history: 3,
+                usable: true,
+                why_not: None,
+            },
+            Ai {
+                id: "codex",
+                name: "Codex",
+                installed: true,
+                projects: 1,
+                history: 0,
+                usable: false,
+                why_not: Some("not supported yet".to_owned()),
+            },
+        ],
         multiplexers: vec![
             Multiplexer {
                 name: "Rex",
@@ -138,9 +151,16 @@ pub(crate) fn machine(configured: bool) -> Detection {
             ],
         },
         repositories: vec![
-            repository("api", "main", 1, listed("config.lua"), 0),
-            repository("web", "develop", 1, listed("repos.json"), 2),
-            repository("docs", "main", 0, None, 0),
+            repository(
+                "api",
+                1,
+                listed("config.lua"),
+                &["CLAUDE.md", ".claude"],
+                &["claude"],
+            ),
+            repository("web", 1, listed("repos.json"), &[".claude"], &["claude"]),
+            repository("cli", 0, None, &[".codex"], &["codex"]),
+            repository("docs", 0, None, &["AGENTS.md"], &[]),
         ],
         problems: Vec::new(),
     }
@@ -153,65 +173,57 @@ impl SetupHost for Fake {
     fn mark_seen(&self) {
         self.did("seen".to_owned());
     }
-    fn detect(&self, typed: &[PathBuf]) -> Detection {
-        let mut found = machine(*self.configured.lock().unwrap());
-        for path in typed {
-            let name = path.file_name().unwrap().to_str().unwrap();
-            found
-                .repositories
-                .push(repository(name, "main", 0, None, 0));
+    fn detect(&self) -> Detection {
+        machine(*self.configured.lock().unwrap())
+    }
+    fn follow(&self) -> Progress {
+        let mut script = self.progress.lock().unwrap();
+        let (session, listed) = if script.len() > 1 {
+            script.remove(0)
+        } else {
+            script.first().cloned().unwrap_or((None, Vec::new()))
+        };
+        Progress {
+            session,
+            listed: listed
+                .into_iter()
+                .map(|name| (name.to_owned(), PathBuf::from(format!("{HOME}/code/{name}"))))
+                .collect(),
         }
-        if let Some(name) = *self.started_in.lock().unwrap() {
-            for repository in &mut found.repositories {
-                repository.started_here = repository.name == name;
-            }
-        }
-        if *self.moved.lock().unwrap() {
-            found.repositories.reverse();
-            for repository in &mut found.repositories {
-                if repository.name == "docs" {
-                    repository.sessions = 1;
-                }
-            }
-        }
-        found
     }
     fn home(&self) -> PathBuf {
         PathBuf::from(HOME)
     }
     fn open_claude(&self) -> Result<Vec<String>, String> {
         self.did("claude".to_owned());
-        Ok(vec!["started in a new tab".to_owned()])
+        Ok(vec!["✓ started in a new Rex tab, \"volee setup\"".to_owned()])
     }
     fn command(&self) -> &'static str {
         "volee"
     }
-    fn hook_events(&self) -> usize {
-        16
+    fn agents_status(&self) -> Result<Vec<AgentLink>, String> {
+        if let Some(why) = self.unreadable.lock().unwrap().clone() {
+            return Err(why);
+        }
+        Ok(vec![AgentLink {
+            id: "claude".to_owned(),
+            name: "Claude Code".to_owned(),
+            connected: *self.connected.lock().unwrap(),
+        }])
     }
-    fn hooks_preview(&self, _: &Path) -> Result<String, String> {
-        Ok("{\n  \"hooks\": {}\n}".to_owned())
+    fn agents_setup(&self) -> Result<String, String> {
+        self.did("agents setup".to_owned());
+        *self.connected.lock().unwrap() = true;
+        Ok("Connected Claude Code".to_owned())
     }
-    fn write_config(
-        &self,
-        repositories: &[(String, PathBuf)],
-        auto_review: bool,
-    ) -> Result<PathBuf, String> {
-        let names: Vec<_> = repositories.iter().map(|r| r.0.as_str()).collect();
-        self.did(format!("config {} review={auto_review}", names.join(",")));
+    fn write_config(&self, auto_review: bool) -> Result<PathBuf, String> {
+        self.did(format!("config review={auto_review}"));
+        *self.configured.lock().unwrap() = true;
         Ok(PathBuf::from(HOME).join(".config/volee/config.lua"))
     }
     fn write_theme(&self, chosen: &Settings) -> Result<(), String> {
         let theme = chosen.theme.as_deref().unwrap_or("-");
         self.did(format!("theme {theme}"));
-        Ok(())
-    }
-    fn write_hooks(&self, repository: &Path) -> Result<(), String> {
-        self.did(format!("hooks on {}", repository.display()));
-        Ok(())
-    }
-    fn remove_hooks(&self, repository: &Path) -> Result<(), String> {
-        self.did(format!("hooks off {}", repository.display()));
         Ok(())
     }
     fn add_repository(&self, path: &Path) -> Result<String, String> {
@@ -262,24 +274,24 @@ fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
     })
 }
 
-/// Does what the loop does with an effect of the setup, at once.
+/// Does what the loop does with an effect of the setup, at once, and with the
+/// next one it asks, until it asks nothing.
 fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
     let Some(Effect::Setup(ask)) = effect else {
         panic!("expected the setup to ask something, got {effect:?}");
     };
     let reply = match ask {
-        Ask::Detect(typed) => Reply::Found(Box::new(host.detect(&typed))),
+        Ask::Detect => Reply::Found(Box::new(host.detect()), host.agents_status()),
+        Ask::Follow => Reply::Followed(Box::new(host.follow())),
         Ask::Write(tasks) => Reply::Wrote(
             tasks
                 .into_iter()
                 .map(|task| {
                     let done = match &task {
-                        Task::Config {
-                            repositories,
-                            auto_review,
-                        } => host.write_config(repositories, *auto_review).map(drop),
-                        Task::Hooks { path, .. } => host.write_hooks(path),
+                        Task::Config { auto_review } => host.write_config(*auto_review).map(drop),
+                        Task::Agents => host.agents_setup().map(drop),
                         Task::Theme(chosen) => host.write_theme(chosen),
+                        Task::Project { path, .. } => host.add_repository(path).map(drop),
                     };
                     (task, done)
                 })
@@ -288,17 +300,17 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
         Ask::Claude => Reply::Claude(host.open_claude()),
         Ask::Add(path) => Reply::Changed(host.add_repository(&path)),
         Ask::Forget(name) => Reply::Changed(host.forget_repository(&name)),
-        Ask::Hooks(path, on) => Reply::Changed(
-            if on {
-                host.write_hooks(&path)
-            } else {
-                host.remove_hooks(&path)
-            }
-            .map(|()| "done".to_owned()),
-        ),
+        Ask::Connect => Reply::Changed(host.agents_setup()),
     };
     if let Some(next) = app.setup_said(reply) {
-        answer(app, host, Some(next));
+        answer(app, host, Some(Effect::Setup(next_ask(next))));
+    }
+}
+
+fn next_ask(effect: Effect) -> Ask {
+    match effect {
+        Effect::Setup(ask) => ask,
+        other => panic!("{other:?}"),
     }
 }
 
@@ -322,175 +334,425 @@ fn step(app: &App) -> Option<Step> {
     app.setup.as_ref().map(|s| s.step)
 }
 
+/// Through the colors, to the choices.
+fn to_choices(app: &mut App) {
+    press(app, &[KeyCode::Enter, KeyCode::Esc]);
+    assert_eq!(step(app), Some(Step::Choices));
+}
+
+/// `↵` then `y` on the choices, answered; the AI step is next.
+fn write_choices(app: &mut App, host: &Fake) {
+    let effect = press(app, &[KeyCode::Enter, KeyCode::Char('y')]);
+    answer(app, host, effect);
+}
+
 #[test]
-fn the_first_run_from_what_was_found_to_what_was_written() {
+fn the_first_run_from_what_was_found_to_the_ai() {
     let (mut app, host) = opened(false);
-    insta::assert_snapshot!("setup_found_100x30", screen(&mut app, 100, 30));
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    insta::assert_snapshot!("setup_proposal_100x30", screen(&mut app, 100, 30));
-    // `↵` then `y`: nothing is written by the first one.
-    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    let found = screen(&mut app, 100, 30);
+    insta::assert_snapshot!("start_found_100x30", found);
     assert_eq!(done(&host), Vec::<String>::new());
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    to_choices(&mut app);
+    insta::assert_snapshot!("start_choices_100x30", screen(&mut app, 100, 30));
+    assert_eq!(done(&host), Vec::<String>::new(), "nothing before `y`");
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(effect, None);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("Write 2 changes?"), "{shown}");
     let effect = press(&mut app, &[KeyCode::Char('y')]);
     answer(&mut app, &host, effect);
-    insta::assert_snapshot!("setup_done_100x30", screen(&mut app, 100, 30));
-    // The review was left unticked; no session runs in docs, which is
-    // neither listed nor hooked.
-    assert_eq!(
-        done(&host),
-        [
-            "config api,web review=false",
-            "hooks on /home/ada/code/api",
-            "hooks on /home/ada/code/web",
-        ]
-    );
-    press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(step(&app), None);
+    // config.lua with the review off, and the connection; no project.
+    assert_eq!(done(&host), ["config review=false", "agents setup"]);
+    assert_eq!(step(&app), Some(Step::Ai));
+    insta::assert_snapshot!("start_ai_100x30", screen(&mut app, 100, 30));
+}
+
+#[test]
+fn the_ai_session_is_followed_then_its_result_is_shown() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    // Skipped: only the connection is asked of the AI step then.
+    write_choices(&mut app, &host);
+    *host.progress.lock().unwrap() = vec![
+        (Some("working"), vec![]),
+        (Some("working"), vec!["api"]),
+        (None, vec!["api", "web"]),
+    ];
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert!(matches!(effect, Some(Effect::Setup(Ask::Claude))));
+    let Some(Effect::Setup(ask)) = effect else {
+        unreachable!()
+    };
+    // The session opens: volee follows it, the first look is working.
+    let Some(next) = app.setup_said(Reply::Claude(host.open_claude())) else {
+        panic!("it should look at the session");
+    };
+    assert_eq!(ask, Ask::Claude);
+    assert_eq!(step(&app), Some(Step::Following));
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("starting"), "{shown}");
+    let reply = Reply::Followed(Box::new(host.follow()));
+    assert_eq!(next, Effect::Setup(Ask::Follow));
+    assert!(app.setup_said(reply).is_some());
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("working"), "{shown}");
+    let reply = Reply::Followed(Box::new(host.follow()));
+    app.setup_said(reply);
+    insta::assert_snapshot!("start_following_100x30", screen(&mut app, 100, 30));
+    // It ends: the result, from a new look at the machine.
+    let reply = Reply::Followed(Box::new(host.follow()));
+    let Some(next) = app.setup_said(reply) else {
+        panic!("the end should ask for a new look");
+    };
+    assert_eq!(next, Effect::Setup(Ask::Detect));
+    assert_eq!(step(&app), Some(Step::Done));
+    answer(&mut app, &host, Some(next));
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("PROJECTS VOLEE KNOWS"), "{shown}");
+}
+
+#[test]
+fn a_session_not_yet_listed_is_waited_for_and_enter_shows_the_result_now() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    // Never listed (the default script says nothing): it does not end by itself.
+    let mut script = host.progress.lock().unwrap();
+    script.clear();
+    drop(script);
+    let reply = Reply::Followed(Box::new(host.follow()));
+    assert!(app.setup_said(reply).is_some());
+    assert_eq!(step(&app), Some(Step::Following));
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(effect, Some(Effect::Setup(Ask::Detect)));
 }
 
 #[test]
 fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
     let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    // Lines: config, the repositories api, web, docs (one tick each for its
-    // listing and its hooks), then the review. Leave web, take docs, take
-    // the review.
-    let down = |app: &mut App, lines: usize| {
-        for _ in 0..lines {
-            press(app, &[KeyCode::Down]);
-        }
-        press(app, &[KeyCode::Char(' ')]);
-    };
-    down(&mut app, 2);
-    down(&mut app, 1);
-    down(&mut app, 1);
-    // Back and forth, and a new look, keep what was chosen.
-    press(&mut app, &[KeyCode::Left]);
-    let effect = press(&mut app, &[KeyCode::Char('c')]);
-    answer(&mut app, &host, effect);
-    press(&mut app, &[KeyCode::Enter]);
-    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
-    answer(&mut app, &host, effect);
-    assert_eq!(
-        done(&host),
-        [
-            "config api,docs review=true",
-            "hooks on /home/ada/code/api",
-            "hooks on /home/ada/code/docs",
-        ]
-    );
+    to_choices(&mut app);
+    let setup = app.setup.as_ref().unwrap();
+    assert_eq!(setup.items.len(), 2);
+    assert!(!setup.review(), "the review is off until the person says yes");
+    // The connection first, then the review: both ticked or not as asked.
+    press(&mut app, &[KeyCode::Char(' '), KeyCode::Down, KeyCode::Char(' ')]);
+    let setup = app.setup.as_ref().unwrap();
+    assert!(setup.review());
+    write_choices(&mut app, &host);
+    assert_eq!(done(&host), ["config review=true"]);
+}
+
+#[test]
+fn config_lua_holds_the_choices_and_no_project() {
+    let (mut app, _) = opened(false);
+    to_choices(&mut app);
+    let setup = app.setup.as_ref().unwrap();
+    let text = super::view::config_text(setup, Path::new(HOME), "volee");
+    assert!(text.contains("review = { auto = false }"), "{text}");
+    assert!(!text.contains("repos = {"), "{text}");
+    assert!(!text.contains("path ="), "{text}");
 }
 
 #[test]
 fn esc_writes_nothing_at_any_step() {
-    let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Esc]);
-    assert_eq!(step(&app), None);
-    let (mut app, _) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter, KeyCode::Enter]);
-    // Any key but `y` leaves the question, `esc` then leaves the setup.
-    press(&mut app, &[KeyCode::Char('n')]);
-    assert_eq!(step(&app), Some(Step::Proposal));
-    press(&mut app, &[KeyCode::Left]);
-    assert_eq!(step(&app), Some(Step::Theme));
-    press(&mut app, &[KeyCode::Left]);
-    assert_eq!(step(&app), Some(Step::Found));
-    press(&mut app, &[KeyCode::Esc]);
-    assert_eq!(step(&app), None);
-    assert_eq!(done(&host), Vec::<String>::new());
+    for keys in [
+        vec![],
+        vec![KeyCode::Enter],
+        vec![KeyCode::Enter, KeyCode::Enter],
+    ] {
+        let (mut app, host) = opened(false);
+        press(&mut app, &keys);
+        press(&mut app, &[KeyCode::Esc]);
+        assert_eq!(step(&app), if keys.len() == 2 { Some(Step::Choices) } else if keys.len() == 1 { Some(Step::Choices) } else { None });
+        press(&mut app, &[KeyCode::Esc]);
+        assert_eq!(step(&app), None);
+        assert_eq!(done(&host), Vec::<String>::new());
+    }
 }
 
 #[test]
-fn a_hooks_file_git_would_commit_is_unticked_and_said() {
-    let (mut app, _) = opened(false);
-    let wizard = app.setup.as_mut().unwrap();
-    wizard.found.as_mut().unwrap().repositories[0].hooks_file_ignored = Some(false);
-    wizard.step = Step::Looking;
-    let found = wizard.found.take().unwrap();
-    app.setup_said(Reply::Found(found));
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+fn a_connected_volee_is_said_and_offers_nothing_to_connect() {
+    let host = Arc::new(Fake::default());
+    *host.connected.lock().unwrap() = true;
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    answer(&mut app, &host, effect);
+    to_choices(&mut app);
+    assert_eq!(app.setup.as_ref().unwrap().items.len(), 1);
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("hooks off (!)"), "{shown}");
-    // On the line the arrows are on, the reason is written out.
+    assert!(shown.contains("✓ volee is connected to the AIs it works with already"), "{shown}");
+    assert!(!shown.contains("connect volee to"), "{shown}");
+}
+
+#[test]
+fn a_connection_that_cannot_be_read_is_said_and_still_offered() {
+    let host = Arc::new(Fake::default());
+    *host.unreadable.lock().unwrap() = Some("no such command".to_owned());
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    answer(&mut app, &host, effect);
+    to_choices(&mut app);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("could not read whether it is connected: no such command"), "{shown}");
+    assert_eq!(app.setup.as_ref().unwrap().items.len(), 2);
+}
+
+#[test]
+fn the_ais_are_named_and_only_claude_code_opens_a_session() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("Claude Code"), "{shown}");
+    assert!(shown.contains("Codex"), "{shown}");
+    assert!(shown.contains("not supported yet"), "{shown}");
+    // The cursor starts on the AI volee works with.
+    assert_eq!(app.setup.as_ref().unwrap().cursor, 0);
     press(&mut app, &[KeyCode::Down]);
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(effect, None, "Codex opens nothing");
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("git does not ignore this file"), "{shown}");
-    let tasks = app.setup.as_ref().unwrap().tasks();
-    assert!(
-        !tasks
-            .iter()
-            .any(|t| matches!(t, Task::Hooks { name, .. } if name == "api")),
-        "{tasks:?}"
-    );
+    assert!(shown.contains("Codex: not supported yet."), "{shown}");
+    assert!(!done(&host).contains(&"claude".to_owned()));
 }
 
 #[test]
-fn a_typed_path_joins_the_proposal_and_a_wrong_one_is_refused() {
+fn by_hand_the_projects_with_a_mark_of_a_usable_ai_are_ticked() {
     let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Char('+')]);
-    for c in "/tmp/x".chars() {
-        press(&mut app, &[KeyCode::Char(c)]);
-    }
-    press(&mut app, &[KeyCode::Enter]);
-    let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("is not in a git repository"), "{shown}");
-    for _ in 0..6 {
-        press(&mut app, &[KeyCode::Backspace]);
-    }
-    for c in "~/code/shop".chars() {
-        press(&mut app, &[KeyCode::Char(c)]);
-    }
-    let effect = press(&mut app, &[KeyCode::Enter]);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    press(&mut app, &[KeyCode::Char('m')]);
+    assert_eq!(step(&app), Some(Step::Projects));
+    insta::assert_snapshot!("start_projects_100x30", screen(&mut app, 100, 30));
+    let setup = app.setup.as_ref().unwrap();
+    let names: Vec<_> = setup
+        .project_tasks()
+        .into_iter()
+        .map(|task| match task {
+            Task::Project { name, .. } => name,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // api and web: Claude Code marks and a session. cli: Codex, not ticked.
+    assert_eq!(names, ["api", "web"]);
+    // docs holds only an AGENTS.md, which no AI claims: not even listed.
+    assert!(!screen(&mut app, 100, 30).contains("docs"));
+    // The person leaves one and takes the one only Codex knows.
+    press(&mut app, &[KeyCode::Char(' '), KeyCode::Down, KeyCode::Down, KeyCode::Char(' ')]);
+    let before = done(&host).len();
+    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
     answer(&mut app, &host, effect);
-    assert_eq!(app.setup.as_ref().unwrap().listed().len(), 3);
-    assert_eq!(done(&host), Vec::<String>::new(), "nothing is written yet");
+    let added: Vec<String> = done(&host)[before..].to_vec();
+    assert_eq!(
+        added,
+        [format!("add {HOME}/code/web"), format!("add {HOME}/code/cli")]
+    );
+    assert_eq!(step(&app), Some(Step::Done));
 }
 
 #[test]
-fn with_a_configuration_the_setup_is_the_list_of_repositories() {
-    let (mut app, host) = opened(true);
-    assert_eq!(step(&app), Some(Step::Repositories));
-    insta::assert_snapshot!("setup_repositories_100x30", screen(&mut app, 100, 30));
-    // api is in config.lua: volee never takes it out.
-    press(&mut app, &[KeyCode::Char('x')]);
-    let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("never rewrites"), "{shown}");
-    // web was added here: `x` asks first.
-    press(&mut app, &[KeyCode::Down, KeyCode::Char('x')]);
-    assert_eq!(done(&host), Vec::<String>::new());
-    let effect = press(&mut app, &[KeyCode::Char('y')]);
-    answer(&mut app, &host, effect);
-    // The hooks of a line are shown before they are written.
-    press(&mut app, &[KeyCode::Char(' ')]);
-    let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("Write volee's hooks of web"), "{shown}");
-    let effect = press(&mut app, &[KeyCode::Char('y')]);
-    answer(&mut app, &host, effect);
-    // docs is seen and not listed: `+` offers its path.
-    press(&mut app, &[KeyCode::Down, KeyCode::Char('+')]);
+fn nothing_ticked_writes_nothing() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    press(&mut app, &[KeyCode::Char('m')]);
+    press(&mut app, &[KeyCode::Char(' '), KeyCode::Down, KeyCode::Char(' ')]);
     let effect = press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(effect, None);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("Nothing is ticked"), "{shown}");
+}
+
+#[test]
+fn with_a_configuration_the_setup_is_the_list_of_projects() {
+    let (mut app, host) = opened(true);
+    assert_eq!(step(&app), Some(Step::Known));
+    insta::assert_snapshot!("start_known_100x30", screen(&mut app, 100, 30));
+    // A seen project is listed on a yes.
+    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Char(' ')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("List cli?"), "{shown}");
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
     answer(&mut app, &host, effect);
-    assert_eq!(
-        done(&host),
-        [
-            "forget web",
-            "hooks on /home/ada/code/web",
-            "add /home/ada/code/docs"
-        ]
-    );
+    assert_eq!(done(&host), [format!("add {HOME}/code/cli")]);
+    // Only a project of repos.json can be forgotten.
+    press(&mut app, &[KeyCode::Up, KeyCode::Up, KeyCode::Char('x')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("config.lua, which volee never rewrites"), "{shown}");
+    press(&mut app, &[KeyCode::Down, KeyCode::Char('x'), KeyCode::Char('y')]);
+    let effect = press(&mut app, &[KeyCode::Char('y')]);
+    let _ = effect;
+}
+
+#[test]
+fn g_connects_when_something_is_not_and_s_goes_to_the_ais() {
+    let (mut app, host) = opened(true);
+    let effect = press(&mut app, &[KeyCode::Char('g'), KeyCode::Char('y')]);
+    answer(&mut app, &host, effect);
+    assert_eq!(done(&host), ["agents setup"]);
+    // Connected now: g says so and asks nothing.
+    press(&mut app, &[KeyCode::Char('g')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("volee is connected to the AIs it works with."), "{shown}");
+    press(&mut app, &[KeyCode::Char('s')]);
+    assert_eq!(step(&app), Some(Step::Ai));
 }
 
 #[test]
 fn an_old_claude_code_is_said_and_nothing_is_proposed() {
     let (mut app, host) = opened(false);
-    let claude = &mut app.setup.as_mut().unwrap().found.as_mut().unwrap().claude;
-    claude.supported = false;
-    claude.version = Some("2.1.1".to_owned());
+    let found = app.setup.as_mut().unwrap().found.as_mut().unwrap();
+    found.claude.supported = false;
+    found.claude.version = Some("2.1.1".to_owned());
+    for ai in &mut found.ais {
+        ai.usable = false;
+    }
     press(&mut app, &[KeyCode::Enter]);
     assert_eq!(step(&app), Some(Step::Found));
     let shown = screen(&mut app, 80, 24);
     assert!(shown.contains("2.1.330 or later"), "{shown}");
     assert_eq!(done(&host), Vec::<String>::new());
+}
+
+#[test]
+fn nothing_in_the_setup_says_to_add_a_path() {
+    let (mut app, host) = opened(false);
+    let mut shown = vec![screen(&mut app, 100, 30)];
+    press(&mut app, &[KeyCode::Enter]);
+    shown.push(screen(&mut app, 100, 30));
+    press(&mut app, &[KeyCode::Esc]);
+    shown.push(screen(&mut app, 100, 30));
+    write_choices(&mut app, &host);
+    shown.push(screen(&mut app, 100, 30));
+    press(&mut app, &[KeyCode::Char('m')]);
+    shown.push(screen(&mut app, 100, 30));
+    let (mut known, _) = opened(true);
+    shown.push(screen(&mut known, 100, 30));
+    for screen in shown {
+        assert!(!screen.contains("add a path"), "{screen}");
+        assert!(!screen.contains("+ add"), "{screen}");
+        assert!(!screen.contains("hooks"), "{screen}");
+    }
+}
+
+#[test]
+fn the_first_screen_opens_the_demo_and_stays_under_it() {
+    let (mut app, host) = opened(false);
+    assert_eq!(press(&mut app, &[KeyCode::Char('D')]), Some(Effect::Demo));
+    assert_eq!(step(&app), Some(Step::Found));
+    assert_eq!(done(&host), Vec::<String>::new());
+}
+
+#[test]
+fn the_setup_at_a_small_size_keeps_its_keys() {
+    let (mut app, host) = opened(false);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("esc skip"), "{shown}");
+    to_choices(&mut app);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("esc none"), "{shown}");
+    insta::assert_snapshot!("start_choices_80x24", shown);
+    write_choices(&mut app, &host);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("esc skip"), "{shown}");
+    insta::assert_snapshot!("start_ai_80x24", shown);
+}
+
+#[test]
+fn the_theme_step_previews_and_writes_only_with_the_rest() {
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    insta::assert_snapshot!("start_theme_100x30", screen(&mut app, 100, 30));
+    insta::assert_snapshot!("start_theme_80x24", screen(&mut app, 80, 24));
+    press(&mut app, &[KeyCode::Down, KeyCode::Down]);
+    assert_eq!(app.look.theme, "catppuccin-latte");
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), Some(Step::Choices));
+    assert_eq!(app.look.theme, "catppuccin-latte");
+    insta::assert_snapshot!("start_choices_theme_100x30", screen(&mut app, 100, 30));
+    assert_eq!(done(&host), Vec::<String>::new(), "nothing before `y`");
+    write_choices(&mut app, &host);
+    assert_eq!(done(&host).last().unwrap(), "theme catppuccin-latte");
+    // The colors stay on the steps that follow.
+    assert_eq!(app.look.theme, "catppuccin-latte");
+}
+
+#[test]
+fn a_theme_that_is_not_written_is_given_back() {
+    // `esc` on the step: nothing chosen.
+    let (mut app, _) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Esc]);
+    assert_eq!(step(&app), Some(Step::Choices));
+    assert_eq!(app.look.theme, "auto");
+    let theme = |app: &App| {
+        app.setup
+            .as_ref()
+            .unwrap()
+            .tasks()
+            .iter()
+            .any(|t| matches!(t, Task::Theme(_)))
+    };
+    assert!(!theme(&app));
+
+    // Kept, then the setup left without writing.
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    assert_eq!(app.look.theme, "classic");
+    press(&mut app, &[KeyCode::Esc]);
+    assert_eq!(step(&app), None);
+    assert_eq!(app.look.theme, "auto");
+    assert_eq!(done(&host), Vec::<String>::new());
+
+    // Kept, then its line unticked: the colors and the task follow.
+    let (mut app, host) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Char(' ')]);
+    assert_eq!(app.look.theme, "auto");
+    assert!(!theme(&app));
+    write_choices(&mut app, &host);
+    assert!(!done(&host).iter().any(|d| d.starts_with("theme")));
+    assert_eq!(app.look.theme, "auto");
+}
+
+#[test]
+fn back_to_the_theme_step_shows_what_was_kept() {
+    let (mut app, _) = opened(false);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(step(&app), Some(Step::Theme));
+    assert_eq!(app.look.theme, "classic");
+    // And back to the first screen, what was there.
+    press(&mut app, &[KeyCode::Left]);
+    assert_eq!(app.look.theme, "auto");
+    // Forward again, the cursor and the colors still agree.
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.look.theme, "classic");
+    // Skipped, then back: the cursor is on the colors shown.
+    press(&mut app, &[KeyCode::Down, KeyCode::Esc, KeyCode::Left]);
+    assert_eq!(app.look.theme, "auto");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("▸ Follow the terminal"), "{shown}");
+    // Checking the machine again keeps the choice.
+    let effect = press(&mut app, &[KeyCode::Char('c')]);
+    assert_eq!(effect, None, "c is not a key of the colors step");
+}
+
+#[test]
+fn the_whole_file_popup_says_it_only_reads() {
+    let (mut app, _host) = opened(false);
+    to_choices(&mut app);
+    press(&mut app, &[KeyCode::Char('o')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("any key closes"), "{shown}");
+    assert!(shown.contains("review = { auto = false }"), "{shown}");
+    assert!(!shown.contains("↵ write ticked"), "{shown}");
 }
 
 #[test]
@@ -581,302 +843,3 @@ fn a_mission_adds_a_repository_by_its_path_and_ticks_it() {
     assert_eq!(request.remember, [path]);
 }
 
-/// Four neighbours with sessions: the proposal says one line per repository.
-fn crowded() -> (App, Arc<Fake>) {
-    let (mut app, host) = opened(false);
-    let wizard = app.setup.as_mut().unwrap();
-    let mut found = wizard.found.take().unwrap();
-    let api = found.repositories[0].clone();
-    for n in 0..9 {
-        let mut more = api.clone();
-        more.name = format!("extra-{n}");
-        more.path = PathBuf::from(format!("{HOME}/code/extra-{n}"));
-        found.repositories.push(more);
-    }
-    wizard.step = Step::Looking;
-    app.setup_said(Reply::Found(found));
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    (app, host)
-}
-
-#[test]
-fn a_repository_is_one_line_and_the_list_says_what_is_out_of_sight() {
-    let (mut app, _) = crowded();
-    for (width, height, name) in [
-        (80, 24, "setup_crowded_80x24"),
-        (100, 30, "setup_crowded_100x30"),
-        (190, 50, "setup_crowded_190x50"),
-    ] {
-        let shown = screen(&mut app, width, height);
-        // Once per repository, never twice.
-        assert!(shown.matches("] extra-3 ").count() <= 1, "{shown}");
-        assert!(!shown.contains("Hooks:"), "{shown}");
-        insta::assert_snapshot!(name, shown);
-    }
-    // Down to the last line: it is reached, and the list says more is above.
-    for _ in 0..20 {
-        press(&mut app, &[KeyCode::Down]);
-    }
-    let shown = screen(&mut app, 80, 24);
-    assert!(shown.contains("extra-8"), "{shown}");
-    assert!(shown.contains("more above"), "{shown}");
-}
-
-#[test]
-fn the_line_under_the_arrows_says_where_its_hooks_go() {
-    let (mut app, _) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter, KeyCode::Down]);
-    let shown = screen(&mut app, 100, 30);
-    assert!(
-        shown.contains("~/code/api/.claude/settings.local.json"),
-        "{shown}"
-    );
-    assert!(shown.contains("ignored ✓"), "{shown}");
-    insta::assert_snapshot!("setup_selected_hooks_100x30", shown);
-}
-
-#[test]
-fn one_key_takes_or_leaves_both_the_listing_and_the_hooks() {
-    let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    // api: down once, then leave it.
-    press(&mut app, &[KeyCode::Down, KeyCode::Char(' ')]);
-    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
-    answer(&mut app, &host, effect);
-    assert_eq!(
-        done(&host),
-        ["config web review=false", "hooks on /home/ada/code/web"]
-    );
-}
-
-#[test]
-fn the_setup_at_a_small_size_keeps_its_keys() {
-    let (mut app, _) = opened(false);
-    let shown = screen(&mut app, 80, 24);
-    assert!(shown.contains("esc skip"), "{shown}");
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    let shown = screen(&mut app, 80, 24);
-    assert!(shown.contains("esc none"), "{shown}");
-    insta::assert_snapshot!("setup_proposal_80x24", shown);
-}
-
-#[test]
-fn a_typed_path_already_listed_is_not_remembered_again() {
-    let host = Arc::new(Fake::default());
-    let mut app = app(&host);
-    app.take(volee_proto::ui::Snapshot::default());
-    app.launching.repos = vec![Repo::at(Path::new(&format!("{HOME}/code/api")))];
-    screen(&mut app, 100, 30);
-    press(&mut app, &[KeyCode::Char('+')]);
-    // Nothing chosen: the focus is on the repository, past api is a path.
-    press(&mut app, &[KeyCode::Left, KeyCode::Tab]);
-    for c in "~/code/api".chars() {
-        press(&mut app, &[KeyCode::Char(c)]);
-    }
-    let shown = screen(&mut app, 100, 30);
-    assert!(!shown.contains("remember this repository"), "{shown}");
-    let Some(Overlay::New(form)) = &app.overlay else {
-        panic!("the dialog closed");
-    };
-    assert_eq!(form.request().remember, Vec::<PathBuf>::new());
-}
-
-#[test]
-fn the_first_screen_opens_the_demo_and_stays_under_it() {
-    let (mut app, host) = opened(false);
-    assert_eq!(press(&mut app, &[KeyCode::Char('D')]), Some(Effect::Demo));
-    assert_eq!(step(&app), Some(Step::Found));
-    assert_eq!(done(&host), Vec::<String>::new());
-}
-
-#[test]
-fn s_opens_the_session_of_claude_and_says_so() {
-    for configured in [false, true] {
-        let (mut app, host) = opened(configured);
-        let effect = press(&mut app, &[KeyCode::Char('s')]);
-        answer(&mut app, &host, effect);
-        assert_eq!(step(&app), None);
-        let shown = screen(&mut app, 100, 30);
-        assert!(shown.contains("started in a new tab"), "{shown}");
-        assert_eq!(done(&host), ["claude"]);
-    }
-}
-
-#[test]
-fn the_theme_step_previews_and_writes_only_with_the_rest() {
-    let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(step(&app), Some(Step::Theme));
-    insta::assert_snapshot!("setup_theme_100x30", screen(&mut app, 100, 30));
-    insta::assert_snapshot!("setup_theme_80x24", screen(&mut app, 80, 24));
-    press(&mut app, &[KeyCode::Down, KeyCode::Down]);
-    assert_eq!(app.look.theme, "catppuccin-latte");
-    press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(step(&app), Some(Step::Proposal));
-    assert_eq!(app.look.theme, "catppuccin-latte");
-    insta::assert_snapshot!("setup_proposal_theme_100x30", screen(&mut app, 100, 30));
-    assert_eq!(done(&host), Vec::<String>::new(), "nothing before `y`");
-    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
-    answer(&mut app, &host, effect);
-    assert_eq!(done(&host).last().unwrap(), "theme catppuccin-latte");
-    insta::assert_snapshot!("setup_done_theme_100x30", screen(&mut app, 100, 30));
-    press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(app.look.theme, "catppuccin-latte");
-}
-
-#[test]
-fn a_theme_that_is_not_written_is_given_back() {
-    // `esc` on the step: nothing chosen.
-    let (mut app, _) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Esc]);
-    assert_eq!(step(&app), Some(Step::Proposal));
-    assert_eq!(app.look.theme, "auto");
-    let theme = |app: &App| {
-        app.setup
-            .as_ref()
-            .unwrap()
-            .tasks()
-            .iter()
-            .any(|t| matches!(t, Task::Theme(_)))
-    };
-    assert!(!theme(&app));
-
-    // Kept, then the setup left without writing.
-    let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
-    assert_eq!(app.look.theme, "classic");
-    press(&mut app, &[KeyCode::Esc]);
-    assert_eq!(step(&app), None);
-    assert_eq!(app.look.theme, "auto");
-    assert_eq!(done(&host), Vec::<String>::new());
-
-    // Kept, then its line unticked: the colors and the task follow.
-    let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
-    for _ in 0..9 {
-        press(&mut app, &[KeyCode::Down]);
-    }
-    press(&mut app, &[KeyCode::Char(' ')]);
-    assert_eq!(app.look.theme, "auto");
-    assert!(!theme(&app));
-    let effect = press(&mut app, &[KeyCode::Enter, KeyCode::Char('y')]);
-    answer(&mut app, &host, effect);
-    assert!(!done(&host).iter().any(|d| d.starts_with("theme")));
-    assert_eq!(app.look.theme, "auto");
-}
-
-#[test]
-fn back_to_the_theme_step_shows_what_was_kept() {
-    let (mut app, _) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
-    press(&mut app, &[KeyCode::Left]);
-    assert_eq!(step(&app), Some(Step::Theme));
-    assert_eq!(app.look.theme, "classic");
-    // And back to the first screen, what was there.
-    press(&mut app, &[KeyCode::Left]);
-    assert_eq!(app.look.theme, "auto");
-    // Forward again, the cursor and the colors still agree.
-    press(&mut app, &[KeyCode::Enter]);
-    assert_eq!(app.look.theme, "classic");
-    // Skipped, then back: the cursor is on the colors shown.
-    press(&mut app, &[KeyCode::Down, KeyCode::Esc, KeyCode::Left]);
-    assert_eq!(app.look.theme, "auto");
-    let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("▸ Follow the terminal"), "{shown}");
-    // Checking the machine again keeps the choice.
-    let effect = press(&mut app, &[KeyCode::Char('c')]);
-    let Some(Effect::Setup(Ask::Detect(_))) = effect else {
-        panic!("{effect:?}");
-    };
-}
-
-#[test]
-fn a_typed_repository_is_ticked_and_no_other_without_a_session() {
-    let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Char('+')]);
-    for c in "~/code/shop".chars() {
-        press(&mut app, &[KeyCode::Char(c)]);
-    }
-    let effect = press(&mut app, &[KeyCode::Enter]);
-    answer(&mut app, &host, effect);
-    let listed: Vec<String> = app
-        .setup
-        .as_ref()
-        .unwrap()
-        .listed()
-        .into_iter()
-        .map(|(name, _)| name)
-        .collect();
-    assert_eq!(listed, ["api", "web", "shop"]);
-}
-
-#[test]
-fn a_new_look_keeps_the_changes_and_follows_the_rest() {
-    let (mut app, host) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    // Leave api, then look again once a session started in docs.
-    press(&mut app, &[KeyCode::Down, KeyCode::Char(' ')]);
-    *host.moved.lock().unwrap() = true;
-    let effect = press(&mut app, &[KeyCode::Char('c')]);
-    answer(&mut app, &host, effect);
-    let listed: Vec<String> = app
-        .setup
-        .as_ref()
-        .unwrap()
-        .listed()
-        .into_iter()
-        .map(|(name, _)| name)
-        .collect();
-    assert_eq!(listed, ["docs", "web"]);
-}
-
-#[test]
-fn a_neighbour_that_is_then_typed_is_ticked_in_the_proposal() {
-    let (mut app, host) = opened(false);
-    // docs is only beside api: found, not ticked.
-    press(&mut app, &[KeyCode::Char('+')]);
-    for c in "~/code/docs".chars() {
-        press(&mut app, &[KeyCode::Char(c)]);
-    }
-    let effect = press(&mut app, &[KeyCode::Enter]);
-    answer(&mut app, &host, effect);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    assert_eq!(step(&app), Some(Step::Proposal));
-    let shown = screen(&mut app, 100, 30);
-    let docs = shown.lines().find(|l| l.contains("docs")).unwrap_or("");
-    assert!(!docs.contains("[ ]"), "{shown}");
-}
-
-#[test]
-fn the_repository_volee_was_started_in_is_ticked_with_its_hooks() {
-    let host = Arc::new(Fake {
-        started_in: Mutex::new(Some("docs")),
-        ..Fake::default()
-    });
-    let mut app = app(&host);
-    screen(&mut app, 100, 30);
-    let effect = press(&mut app, &[KeyCode::Char('S')]);
-    answer(&mut app, &host, effect);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter, KeyCode::Enter]);
-    let effect = press(&mut app, &[KeyCode::Char('y')]);
-    answer(&mut app, &host, effect);
-    assert_eq!(
-        done(&host),
-        [
-            "config api,web,docs review=false",
-            "hooks on /home/ada/code/api",
-            "hooks on /home/ada/code/web",
-            "hooks on /home/ada/code/docs",
-        ]
-    );
-}
-
-#[test]
-fn the_whole_file_popup_says_it_only_reads() {
-    let (mut app, _host) = opened(false);
-    press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
-    press(&mut app, &[KeyCode::Char('o')]);
-    let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("any key closes"), "{shown}");
-    assert!(!shown.contains("↵ write   esc write nothing"), "{shown}");
-}

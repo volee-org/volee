@@ -12,7 +12,7 @@ use anyhow::{Context, Result, bail};
 use volee_config::with_tilde;
 use volee_harness::SystemRunner;
 use volee_mux::Vars;
-use volee_setup::{Detection, Input, Repository, SettingsFile};
+use volee_setup::{Detection, Input, SettingsFile};
 use volee_tui::launch::{SETUP_MODEL, SETUP_NAME, SetupSession, new_session_id};
 
 use super::repos::home;
@@ -27,7 +27,6 @@ fn look() -> Result<(Input, Detection)> {
         cwd: std::env::current_dir().context("cannot read the current directory")?,
         config_file: paths.config_file(),
         command: super::name(),
-        typed: Vec::new(),
         state_dir: Some(paths.state_dir),
     };
     let found = volee_setup::detect(&input, &SystemRunner);
@@ -133,12 +132,6 @@ fn offer(found: &Detection, multiplexer: Option<&str>, model: &str) -> String {
     let claude = &found.claude;
     let mode = claude.permission_mode.as_deref().unwrap_or("not set");
     let version = claude.version.as_deref().unwrap_or("?");
-    let hooked: Vec<String> = found
-        .repositories
-        .iter()
-        .filter(|repo| repo.settings.iter().any(|file| file.volee > 0))
-        .map(|repo| cell(&repo.name))
-        .collect();
     let repositories: Vec<String> = found.repositories.iter().map(|r| cell(&r.name)).collect();
     line(
         &mut out,
@@ -146,7 +139,7 @@ fn offer(found: &Detection, multiplexer: Option<&str>, model: &str) -> String {
         &format!("{version} · permission mode {mode}"),
     );
     line(&mut out, "  multiplexer", multiplexer.unwrap_or("none"));
-    line(&mut out, "  repositories", &named(&repositories));
+    line(&mut out, "  projects seen", &named(&repositories));
     line(
         &mut out,
         "  sessions",
@@ -155,16 +148,7 @@ fn offer(found: &Detection, multiplexer: Option<&str>, model: &str) -> String {
             count => format!("{count} open"),
         },
     );
-    line(
-        &mut out,
-        "  hooks",
-        &if hooked.is_empty() {
-            "none".to_owned()
-        } else {
-            format!("in {}", named(&hooked))
-        },
-    );
-    out.push_str("\nNext, a Claude Code session asks how you work and proposes a setup.\n\n");
+    out.push_str("\nNext, a Claude Code session looks for your projects and proposes to list them.\n\n");
     line(&mut out, "  model", model);
     line(
         &mut out,
@@ -207,8 +191,7 @@ fn offer(found: &Detection, multiplexer: Option<&str>, model: &str) -> String {
     out
 }
 
-/// The same setup by hand: the commands, for the repositories where a session
-/// runs.
+/// The same by hand: the commands, for the projects where a session runs.
 fn by_hand(found: &Detection, typed: &str) -> String {
     let paths: Vec<String> = found
         .repositories
@@ -222,16 +205,9 @@ fn by_hand(found: &Detection, typed: &str) -> String {
         paths
     };
     let mut out = String::from("No AI. To set volee up by hand:\n\n");
-    if found.configuration.exists {
-        for path in &paths {
-            let _ = writeln!(out, "  {typed} repos add {path}");
-        }
-    } else {
-        let repos = paths.join(" --repo ");
-        let _ = writeln!(out, "  {typed} config init --repo {repos} --no-auto-review");
-    }
+    let _ = writeln!(out, "  {typed} agents setup");
     for path in &paths {
-        let _ = writeln!(out, "  {typed} doctor --project {path}");
+        let _ = writeln!(out, "  {typed} repos add {path}");
     }
     let _ = writeln!(out, "  {typed}");
     out
@@ -282,6 +258,7 @@ fn session(input: Input, found: &Detection, model: String) -> Result<SetupSessio
             .join(format!("setup-{}.md", new_session_id())),
         volee,
         typed,
+        found: volee_tui::launch::inventory(found, &home()),
         env: input.env,
     })
 }
@@ -377,6 +354,7 @@ fn line(out: &mut String, label: &str, text: &str) {
 fn render(found: &Detection, home: &Path) -> String {
     let mut out = String::from("Read only: nothing was written, no AI was used.\n\n");
     machine(&mut out, found, home);
+    ais(&mut out, found);
     sessions(&mut out, found, home);
     repositories(&mut out, found, home);
     if !found.problems.is_empty() {
@@ -501,30 +479,22 @@ fn sessions(out: &mut String, found: &Detection, home: &Path) {
 }
 
 fn repositories(out: &mut String, found: &Detection, home: &Path) {
-    let _ = writeln!(out, "\nREPOSITORIES");
+    let _ = writeln!(out, "\nPROJECTS");
     if found.repositories.is_empty() {
         let _ = writeln!(out, "  none seen");
     } else {
-        let mut rows = vec![
-            [
-                "NAME",
-                "PATH",
-                "LISTED IN",
-                "DEFAULT BRANCH",
-                "HOOKS",
-                "HOOKS FILE",
-                "SEEN BECAUSE",
-            ]
-            .map(str::to_owned),
-        ];
+        let mut rows =
+            vec![["NAME", "PATH", "LISTED IN", "AIS", "SEEN BECAUSE"].map(str::to_owned)];
         for repo in &found.repositories {
             rows.push([
                 cell(&repo.name),
                 cell(&with_tilde(&repo.path, home)),
                 repo.listed_in.unwrap_or("-").to_owned(),
-                cell(&branch(repo)),
-                hooks_summary(&repo.settings),
-                ignored(repo).to_owned(),
+                if repo.ais.is_empty() {
+                    "-".to_owned()
+                } else {
+                    repo.ais.join(", ")
+                },
                 cell(&repo.seen.join(", ")),
             ]);
         }
@@ -532,20 +502,22 @@ fn repositories(out: &mut String, found: &Detection, home: &Path) {
     }
 }
 
-fn branch(repo: &Repository) -> String {
-    match (&repo.default_branch, repo.default_branch_from) {
-        (Some(branch), Some(from)) => format!("{branch} ({from})"),
-        _ if !repo.exists => "missing".to_owned(),
-        _ => "-".to_owned(),
+/// The coding AIs seen, with what volee does with each.
+fn ais(out: &mut String, found: &Detection) {
+    let _ = writeln!(out, "\nAIS");
+    let mut rows = vec![["NAME", "INSTALLED", "VOLEE", "MARKS IN", "WORKED IN"].map(str::to_owned)];
+    for ai in &found.ais {
+        rows.push([
+            ai.name.to_owned(),
+            if ai.installed { "yes" } else { "no" }.to_owned(),
+            ai.why_not
+                .clone()
+                .unwrap_or_else(|| "works with it".to_owned()),
+            format!("{} projects", ai.projects),
+            format!("{} places", ai.history),
+        ]);
     }
-}
-
-fn ignored(repo: &Repository) -> &'static str {
-    match repo.hooks_file_ignored {
-        Some(true) => "ignored by git",
-        Some(false) => "NOT ignored",
-        None => "-",
-    }
+    out.push_str(&align(&rows));
 }
 
 /// `volee's (port 47835), 2 others`.
@@ -638,8 +610,7 @@ mod tests {
     fn found() -> Detection {
         let dir = tempfile::tempdir().unwrap();
         let input = Input {
-            typed: Vec::new(),
-            env: Vars::from([("HOME".to_owned(), dir.path().display().to_string())]),
+                env: Vars::from([("HOME".to_owned(), dir.path().display().to_string())]),
             cwd: dir.path().to_owned(),
             config_file: dir.path().join("config.lua"),
             command: "volee".to_owned(),

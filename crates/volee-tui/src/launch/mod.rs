@@ -20,7 +20,7 @@ use volee_proto::ui::Place;
 
 pub use form::{Form, FormKey, Parents};
 pub use run::{Done, launch, new_session_id, propose};
-pub use setup::{SETUP_MODEL, SETUP_NAME, SetupSession};
+pub use setup::{SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
 pub(crate) use view::draw;
 
 /// The models the dialog offers; the first is the default of a worker.

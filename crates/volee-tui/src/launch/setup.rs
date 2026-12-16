@@ -1,5 +1,6 @@
-//! The Claude Code session of `volee setup` (ADR 0021): it reads what volee detected, asks a few questions and types
-//! each change as a proposed command, which the person runs.
+//! The Claude Code session of the guided start (ADR 0021): it reads what volee
+//! detected, looks at the disk with the person, asks when it hesitates and
+//! types each project as a proposed command, which the person runs.
 //!
 //! It is started with no edit tool and in manual permission mode. It gets no
 //! hook settings: its permission requests stay in its own terminal, and it
@@ -11,11 +12,14 @@
 //! agreement left. Claude Code still asks for every other command, also one
 //! chained to an allowed one.
 
+use std::fmt::Write as _;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
+use volee_config::with_tilde;
 use volee_mux::{Multiplexer, Shown, Vars};
+use volee_setup::Detection;
 
 use super::run::{SETTLE, about_a_session, spoken, write_brief};
 use super::{Done, forwarded};
@@ -26,7 +30,73 @@ pub const SETUP_MODEL: &str = "sonnet";
 /// The session's name, and its tab's.
 pub const SETUP_NAME: &str = "volee setup";
 /// What the session is told first, so that it starts without being typed to.
-const FIRST_PROMPT: &str = "Set volee up on this machine.";
+const FIRST_PROMPT: &str = "Find my projects and list them in volee.";
+
+/// How many projects the instructions name; the detection holds them all.
+const NAMED: usize = 40;
+
+/// What volee found, written for the session: the AIs, the multiplexer, the
+/// projects with where they were seen and why. Paths are written with `~`.
+pub fn inventory(found: &Detection, home: &Path) -> String {
+    let mut out = String::new();
+    let claude = &found.claude;
+    let _ = writeln!(
+        out,
+        "- Claude Code {} (permission mode {})",
+        claude.version.as_deref().unwrap_or("not found"),
+        claude.permission_mode.as_deref().unwrap_or("not set")
+    );
+    for ai in found.ais.iter().filter(|ai| ai.id != "claude") {
+        let _ = writeln!(
+            out,
+            "- {}: {}, {} projects with its marks",
+            ai.name,
+            if ai.installed { "installed" } else { "not installed" },
+            ai.projects
+        );
+    }
+    let multiplexer = found
+        .multiplexers
+        .iter()
+        .find(|m| m.runs_in)
+        .map_or("none", |m| m.name);
+    let _ = writeln!(out, "- multiplexer: {multiplexer}");
+    let _ = writeln!(out, "- sessions open: {}", found.sessions.list.len());
+    let listed: Vec<&str> = found
+        .repositories
+        .iter()
+        .filter(|r| r.listed_in.is_some())
+        .map(|r| r.name.as_str())
+        .collect();
+    let _ = writeln!(
+        out,
+        "- projects listed in volee already: {}",
+        if listed.is_empty() {
+            "none".to_owned()
+        } else {
+            listed.join(", ")
+        }
+    );
+    let seen: Vec<_> = found
+        .repositories
+        .iter()
+        .filter(|r| r.listed_in.is_none() && r.exists)
+        .collect();
+    let _ = writeln!(out, "- projects seen, not listed ({}):", seen.len());
+    for repository in seen.iter().take(NAMED) {
+        let _ = writeln!(
+            out,
+            "  - {}: {} ({})",
+            repository.name,
+            with_tilde(&repository.path, home),
+            repository.seen.join("; ")
+        );
+    }
+    if seen.len() > NAMED {
+        let _ = writeln!(out, "  - and {} more, in the detection", seen.len() - NAMED);
+    }
+    out.trim_end().to_owned()
+}
 
 /// One setup session, before anything happens.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,6 +114,9 @@ pub struct SetupSession {
     /// The words the person's shell needs to run the same volee on the same
     /// directories, quoted: what a proposed command starts with.
     pub typed: String,
+    /// What the detection found, as the instructions give it (see
+    /// [`inventory`]).
+    pub found: String,
     /// The client's variables.
     pub env: Vars,
 }
@@ -91,14 +164,22 @@ impl SetupSession {
         argv
     }
 
-    /// The instructions added to Claude Code's own.
+    /// The instructions added to Claude Code's own, on the model of a
+    /// migration prompt: what was read for it, where to look, what to write
+    /// (nothing itself), how to check, what to report.
     pub fn instructions(&self) -> String {
-        let Self { volee, typed, .. } = self;
+        let Self {
+            volee,
+            typed,
+            found,
+            ..
+        } = self;
         format!(
-            "You are volee's setup assistant. The person ran the setup to have volee set up on \
-this machine with your help. volee is a control tower for Claude Code sessions: it shows what \
-each one does and puts what needs a decision (a permission, a question, finished work) in one \
-place.
+            "You are volee's setup assistant. The person is setting volee up on this machine and \
+asked you to find their projects and list them in volee. volee is a control tower for coding \
+agents: it shows what each one does and puts what needs a decision (a permission, a question, \
+finished work) in one place. The colors, the AI review and the connection to the agents are \
+already settled on the screens before you: do not touch them.
 
 Four words, always used in this sense:
 - worker: one Claude session, one task, one repository, on its own branch.
@@ -108,66 +189,62 @@ and reports.
 - lead: a Claude session the person talks to: it starts workers and missions for them and edits \
 no file.
 
-## Rules
+## What volee already found
 
-- You change nothing yourself. You have no edit tool, and you never write or change a file with \
-a shell command either (no redirection, `tee`, `sed -i`, `cp`, `mkdir`, no `git` command that \
-writes). Never write `rules.lua`. Never touch `~/.claude`.
-- Every change is a command you propose: volee types it in a pane, not run, and the person reads \
-it and presses Enter. Never run `config init`, `repos add`, `repos rm` or `doctor` yourself.
-- Read nothing of this machine besides the detection below without saying why first.
-- Only propose changes for repositories the person chose.
-- Answer in the person's language, in short messages.
+{found}
 
-## Your two commands
+## Read these, and nothing else without saying why first
 
-- Look (read only): `{volee} setup --detect --json`
-- Propose one change: `{volee} propose -- {typed} <arguments>`
-  The proposed command starts with exactly `{typed}`. Give each word separately, with absolute \
-paths, quoted when they hold a space. One command per proposal.
+- The detection above, and again when you check your work: `{volee} setup --detect --json`
+- The disk, read only, to complete the list of projects: `ls`, `find <folder> -maxdepth 3 \
+-name .git -type d`, `git -C <path> rev-parse --show-toplevel`. Look in the folders where the \
+person works (the paths above show where), never the whole disk, never `node_modules`, \
+`Library` or hidden folders. Say what you are about to look at before each command.
+- Never read `~/.claude`: volee has read the names of its folders for you, nothing more.
+
+## Write here
+
+Nothing yourself. You have no edit tool, and you never write or change a file with a shell \
+command (no redirection, `tee`, `sed -i`, `cp`, `mkdir`, no `git` command that writes). Every \
+change is a command you propose: volee types it in a pane, not run, and the person reads it and \
+presses Enter. Propose one `repos add` for each project the person wants listed:
+
+`{volee} propose -- {typed} repos add <absolute path>`
+
+The proposed command starts with exactly `{typed}`. Give each word separately, with absolute \
+paths, quoted when they hold a space. One command per proposal. Skip what the detection shows \
+as listed already (`listed_in` is not null). Never propose `config init`, `doctor`, `theme` or \
+`repos rm`.
 
 To propose is to RUN `{volee} propose -- {typed} <arguments>` with your Bash tool. Showing a \
 command in your reply, in a code block or in a sentence, proposes nothing: the person sees no \
 pane and nothing waits for their Enter. Never say a command is proposed, waiting or done until \
-your Bash call has returned.
+your Bash call has returned. Run each of them alone, written as above: no pipe, redirection, `;` \
+or `&&`. So written, Claude Code runs them without asking, since they only read or only type: \
+nothing is run or changed until the person presses Enter in the pane.
 
-Run each of them alone, written as above: no pipe, redirection, `;` or `&&`. So written, \
-Claude Code runs them without asking, since one only reads and the other only types: nothing \
-is run or changed until the person presses Enter in the pane.
+## Ask the person
 
-## What to do, in this order
+Ask only when you hesitate: a folder that looks like a test, a copy, a fork or an archive, or one \
+that holds several repositories. At most three questions, one at a time, with the choices written \
+out, and wait for each answer. Answer in the person's language, in short messages. Do not ask \
+which projects matter before you have looked: propose your list first.
 
-1. Look. Summarise what you found in five lines at most: Claude Code, the multiplexer, the open \
-sessions, the repositories, the hooks. If `claude.supported` is false, say so and stop.
-2. Ask at most three questions, one at a time, and wait for each answer: which repositories \
-matter; whether work is usually one task at a time or goals that span repositories; whether \
-Claude should review each finished work on its own (it spends quota, so it is no unless they \
-say yes).
-3. Say in two or three lines which of worker, mission and lead fits them, and that all of it \
-can wait.
-4. Propose the changes, one at a time, skipping what the detection shows is already done:
-   - when `configuration.exists` is false: `config init --repo <path>` (one `--repo` for each \
-chosen repository) `--no-auto-review` (leave that last flag out only if they said yes to the \
-review);
-   - when it is true: `repos add <path>` for each chosen repository whose `listed_in` is null. \
-An existing `config.lua` is never rewritten, so never `config init` then;
-   - then, for each chosen repository: `doctor --project <path>`. It writes the hooks that let \
-volee hear the sessions of that repository, in `.claude/settings.local.json`. That file holds a \
-token: when `hooks_file_ignored` is false, say that git would commit it and ask before \
-proposing;
-   - last, say once that the interface has themes, without pressing: `{volee} theme ls` lists \
-them (read only), and you propose `theme set <name>` only when they name one.
-   Each proposal is one Bash call to `propose`, made in the same turn as the sentence that \
-announces it.
-   After each proposal, say that the command waits in the pane beside this one, what Enter will \
-do, and that closing that pane refuses it. Then stop and wait for the person to say they ran \
-it. Then look again to check, before the next one.
-5. When `propose` says \"Not run\", nothing was typed: show the command it prints in a code \
-block, ask the person to run it in another terminal, and wait.
-6. End with: what was set up; that sessions already open in those repositories get the hooks \
-after `claude` is restarted there; how to undo (`{typed} doctor --remove --project <path>` for \
-hooks, `{typed} repos rm <name>` for a repository added that way, deleting `config.lua` for \
-the one this setup wrote); and that `{typed}` opens the interface.
+## Check your work
+
+After the last proposal the person ran, run `{volee} setup --detect --json` and check that each \
+project they chose has `listed_in` set. Say which ones do not. After each proposal, say that the \
+command waits in the pane beside this one, what Enter will do, and that closing that pane refuses \
+it. Then stop and wait for the person to say they ran it.
+
+When `propose` says \"Not run\", nothing was typed: show the command it prints in a code block, \
+ask the person to run it in another terminal, and wait.
+
+## Report
+
+Keep it short, eight lines at most: the projects listed (name and path), those left out and why, \
+and what is left to do. Then how to undo: `{typed} repos rm <name>` for a project, and that \
+`{typed}` opens the interface, where this report is shown when you are done.
 "
         )
     }
@@ -241,6 +318,7 @@ mod tests {
             brief: PathBuf::from("/state/briefs/setup.md"),
             volee: "volee".to_owned(),
             typed: "env VOLEE_CONFIG_DIR=/tmp/c volee".to_owned(),
+            found: "- Claude Code 2.1.347".to_owned(),
             env: Vars::new(),
         }
     }
@@ -263,7 +341,7 @@ mod tests {
                 "--append-system-prompt-file",
                 "/state/briefs/setup.md",
                 "--",
-                "Set volee up on this machine.",
+                "Find my projects and list them in volee.",
             ]
         );
     }
@@ -286,27 +364,31 @@ mod tests {
     }
 
     #[test]
-    fn the_instructions_teach_the_words_and_propose_every_change() {
+    fn the_instructions_follow_the_model_of_a_migration_prompt() {
         let text = session().instructions();
         for line in [
             "- worker: one Claude session, one task, one repository, on its own branch.",
-            "- mission: one goal that needs more than one task, usually over several \
-             repositories.",
             "- coordinator: the Claude session that runs a mission",
             "- lead: a Claude session the person talks to",
+            "## What volee already found\n\n- Claude Code 2.1.347",
+            "## Read these, and nothing else without saying why first",
+            "never the whole disk, never `node_modules`",
+            "## Write here",
             "nothing is run or changed until the person presses Enter in the pane",
             "`volee setup --detect --json`",
-            "`volee theme ls`",
-            "`theme set <name>`",
-            "`volee propose -- env VOLEE_CONFIG_DIR=/tmp/c volee <arguments>`",
-            "Never run `config init`, `repos add`, `repos rm` or `doctor` yourself",
+            "`volee propose -- env VOLEE_CONFIG_DIR=/tmp/c volee repos add <absolute path>`",
+            "Never propose `config init`, `doctor`, `theme` or `repos rm`.",
             "To propose is to RUN `",
             "with your Bash tool. Showing a command in your reply",
             "proposes nothing",
             "until your Bash call has returned",
-            "`env VOLEE_CONFIG_DIR=/tmp/c volee doctor --remove --project <path>`",
+            "## Check your work",
+            "have `listed_in` set",
+            "## Report",
+            "`env VOLEE_CONFIG_DIR=/tmp/c volee repos rm <name>`",
         ] {
             assert!(text.contains(line), "{line}\n{text}");
         }
+        assert!(!text.contains("doctor --project"));
     }
 }

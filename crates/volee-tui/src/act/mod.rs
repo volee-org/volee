@@ -644,10 +644,8 @@ impl App {
             self.filter.push_str(clean.trim_end_matches('\n'));
             return None;
         }
-        if self.overlay.is_none()
-            && let (Some(setup), Some(host)) = (&mut self.setup, &self.host)
-        {
-            setup.paste(&clean, host.as_ref());
+        // The setup has no field to type in.
+        if self.overlay.is_none() && self.setup.is_some() {
             return None;
         }
         // The launch dialog reads keys: a pasted line break must not launch.

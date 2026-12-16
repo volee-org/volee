@@ -222,55 +222,6 @@ fn report_rules(rules: &volee_rules::Rules) {
     }
 }
 
-/// The holds a project's hooks are written with: the configuration's, and the
-/// question delay of the project's rules.
-fn holds_of(paths: &Paths, project: &Path) -> Result<(u16, Holds)> {
-    let (port, mut holds) = settings(paths)?;
-    let rules = volee_rules::Rules::load(Some(project), Some(&paths.config_dir));
-    holds.question_delay = rules.settings().held_question_timeout().as_secs();
-    Ok((port.port, holds))
-}
-
-/// The settings file of the repository at `project`, as `doctor --project`
-/// takes it: only inside a git repository.
-fn project_file(project: &Path, remove: bool) -> Result<PathBuf> {
-    let options = Options {
-        project: Some(project.to_owned()),
-        user: false,
-        remove,
-    };
-    settings_file(&options, project)
-}
-
-/// What `doctor --project` does, without printing: for the setup screens.
-pub(crate) fn hooks_on(paths: &Paths, project: &Path) -> Result<()> {
-    let target = project_file(project, false)?;
-    let (port, holds) = holds_of(paths, project)?;
-    let token = hook_token::read_or_create(&paths.hook_token_file())
-        .with_context(|| format!("cannot create {}", paths.hook_token_file().display()))?;
-    let list = paths.state_dir.join(CREATED_FILE);
-    install(&target, port, holds, &token, &list)
-}
-
-/// What `doctor --remove --project` does, without printing.
-pub(crate) fn hooks_off(paths: &Paths, project: &Path) -> Result<()> {
-    let target = project_file(project, true)?;
-    uninstall(&target, &paths.state_dir.join(CREATED_FILE)).map(drop)
-}
-
-/// The file as [`hooks_on`] would write it, its token not shown.
-pub(crate) fn hooks_preview(paths: &Paths, project: &Path) -> Result<String> {
-    let target = project_file(project, false)?;
-    let (port, holds) = holds_of(paths, project)?;
-    let merged = with_hooks(read_settings(&target)?, port, holds, "<a token>")?;
-    Ok(serde_json::to_string_pretty(&merged)?)
-}
-
-/// How many events volee's hooks post.
-pub(crate) const fn hook_events() -> usize {
-    EVENTS.len()
-}
-
 /// The hook port and the holds, from the configuration (defaults when it
 /// cannot be read).
 fn settings(paths: &Paths) -> Result<(HookPort, Holds)> {
