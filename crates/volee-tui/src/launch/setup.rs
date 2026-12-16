@@ -349,7 +349,7 @@ mod tests {
                 "--allowedTools=Bash(volee setup --detect --json)",
                 "--allowedTools=Bash(volee propose:*)",
                 "--allowedTools=Read(~/**)",
-                "--allowedTools=Bash(ls:*)",
+                "--allowedTools=Bash(ls *)",
                 "--allowedTools=Bash(git -C * rev-parse *)",
                 "--append-system-prompt-file",
                 "/state/briefs/setup.md",
