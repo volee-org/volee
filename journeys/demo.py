@@ -146,6 +146,9 @@ def scenes(j, opened, label, back=None):
     ui.keys("y")
     check("y ends it, and says its worktree and branch stay", ui.sees("worktree and branch stay"))
     ui.keys("Escape")
+    # The selection left the ended agent for what waits for the person; x needs one of
+    # the mission's own agents.
+    check("refunds-web, a worker of the mission, can be selected again", select(ui, "refunds-web"))
     ui.keys("x")
     check("x refuses to close a mission with an agent that works, and says why",
           ui.sees("close mission refunds", "Not closed, nothing changed", "refunds-web is working"),
