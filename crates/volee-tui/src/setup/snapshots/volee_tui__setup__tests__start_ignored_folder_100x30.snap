@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: "shown.replace(&name, \"TMP\")"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┏━ your projects · space takes or leaves one ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                                              ┃
+  ┃  ▸ [x] shop          …/T/TMP/shop               a shop                                ┃
+  ┃    [x] alpha         …/T/TMP/sandbox/alpha      a trial                               ┃
+  ┃    [✗] sandbox       …/T/TMP/sandbox            test folder                           ┃
+  ┃        sandbox/ and every project under it (1 known)                                         ┃
+  ┃                                                                                              ┃
+  ┃  ↵ lists the ticked, and ignores the [✗]: their sessions are hidden.                         ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  space take/leave   Z ignore   ↵ validate   ← back   esc skip                                ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   your projects                                                      ↵ validate   esc skip

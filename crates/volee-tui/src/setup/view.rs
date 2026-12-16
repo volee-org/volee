@@ -715,6 +715,21 @@ fn following(wizard: &Wizard) -> Lines {
     lines
 }
 
+/// What an ignored line says when the folder holds other projects: the
+/// ignore covers all of them. A repository with nothing under it says nothing.
+fn covers(wizard: &Wizard, repository: &volee_setup::Repository) -> Option<String> {
+    if !wizard.is_ignored(repository) {
+        return None;
+    }
+    let below = wizard.known_under(&repository.path);
+    (below > 0).then(|| {
+        format!(
+            "{}/ and every project under it ({below} known)",
+            repository.name
+        )
+    })
+}
+
 fn projects(wizard: &Wizard, context: &Context<'_>) -> (Lines, usize) {
     let mut lines = Lines::new();
     let mut cursor = 0;
@@ -758,6 +773,9 @@ fn projects(wizard: &Wizard, context: &Context<'_>) -> (Lines, usize) {
             ),
             style,
         ));
+        if let Some(says) = covers(wizard, repository) {
+            lines.push((format!("      {says}"), fg(theme::DIM)));
+        }
     }
     blank(&mut lines);
     dim(

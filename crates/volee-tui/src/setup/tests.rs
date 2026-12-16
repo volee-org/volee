@@ -983,3 +983,47 @@ fn the_preview_names_the_account_file_the_connection_touches() {
         "{shown}"
     );
 }
+
+#[test]
+fn an_ignored_folder_says_it_takes_every_project_under_it() {
+    use volee_setup::proposal::{Proposal, Proposed};
+    let dir = tempfile::tempdir().unwrap();
+    let (sandbox, alpha, shop) = (
+        dir.path().join("sandbox"),
+        dir.path().join("sandbox").join("alpha"),
+        dir.path().join("shop"),
+    );
+    for path in [&alpha, &shop] {
+        std::fs::create_dir_all(path).unwrap();
+    }
+    let proposed = |path: &PathBuf, note: &str| Proposed {
+        path: path.clone(),
+        note: note.to_owned(),
+    };
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    *host.proposal.lock().unwrap() = Some(Proposal {
+        projects: vec![proposed(&shop, "a shop"), proposed(&alpha, "a trial")],
+        ignore: vec![proposed(&sandbox, "test folder")],
+    });
+    *host.progress.lock().unwrap() = vec![(Some("working"), vec![]), (None, vec![])];
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(app.setup_said(Reply::Claude(host.open_claude())).is_some());
+    app.setup_said(Reply::Followed(Box::new(host.follow())));
+    answer(&mut app, &host, Some(Effect::Setup(Ask::Detect)));
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("sandbox/ and every project under it (1 known)"),
+        "{shown}"
+    );
+    // A repository with nothing under it says what the AI said, and no more.
+    assert!(!shown.contains("shop/ and every"), "{shown}");
+    let name = dir
+        .path()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    insta::assert_snapshot!("start_ignored_folder_100x30", shown.replace(&name, "TMP"));
+}

@@ -504,7 +504,19 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 } else {
                     " "
                 };
-                let state = if row.ignored {
+                let below = if row.ignored {
+                    rows.iter()
+                        .filter(|other| other.path != row.path && other.path.starts_with(&row.path))
+                        .count()
+                } else {
+                    0
+                };
+                let state = if row.ignored && below > 0 {
+                    format!(
+                        "ignored · {}/ and every project under it ({below} known)",
+                        row.name
+                    )
+                } else if row.ignored {
                     match &row.reason {
                         Some(reason) => format!("ignored · {reason}"),
                         None => "ignored".to_owned(),
