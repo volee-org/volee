@@ -9,40 +9,36 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.19.0] - 2026-12-16
 
+volee is a light terminal interface that watches the coding agents on your machine, starting with Claude Code.
+It puts what waits for you on one screen: permission requests, questions, and finished work with its diff, an AI review and the merge.
+Start a lead, then missions and workers, and follow each branch and worktree from the same screen.
+Go to any agent's own terminal through the Rex, tmux and herdr adapters, or watch and type into its pane from volee.
+A guided start sets your theme and AI review, then lets an AI session list your projects; nothing is written until you confirm once.
+`volee agents setup` connects Claude Code once, at account level, so each of its sessions reports to volee; `volee agents status` shows it and `volee agents remove` takes it out.
+A project you do not want followed is set aside with one key, and comes back with another.
+Themes follow your terminal or Rex.app, or pick one of a dozen with `T`, Catppuccin among them.
+Upgrading: volee starts with a fresh state in ~/.local/state/volee/daemon and never reads the database of an earlier install; the installer replaces the volee binary in ~/.local/bin.
+
 ### Added
 
-- **tui**: The leader opens a panel in the manner of tuios's prefix panel ([#193](https://github.com/volee-org/volee/pull/193))
-- **tui**: The leader's panel, ? and : in the size and violet of tuios's prefix panel ([#195](https://github.com/volee-org/volee/pull/195))
-- **tui**: Draw every modal window as the cockpit draws its own ([#196](https://github.com/volee-org/volee/pull/196))
-- **tui**: Leave the cockpit's air inside modal windows ([#197](https://github.com/volee-org/volee/pull/197))
-- **cli**: Name a tool opened with open -a after its application ([#198](https://github.com/volee-org/volee/pull/198))
-- **tui**: Open a menu on Ctrl+Space in edit mode, in place of Ctrl+Q ([#199](https://github.com/volee-org/volee/pull/199))
 - **store**: Keep the hook events Claude Code posts, raw, in SQLite
 - Receive Claude Code's http hooks, with volee doctor and volee events
 - **git**: Say how far a branch is behind and which commits are not in the base yet
 - List agents with their branch, git facts and finished work
 - Compare an agent's branch with the branch it was created from
 - Remember merged branches across restarts and see squash merges through gh
-- **ui**: Add the inbox web interface in Svelte and TypeScript
-- **daemon**: Serve the web interface, its API and a live event stream
 - **rules**: Add the volee-rules crate, a sandboxed Lua rules engine
 - **config**: Add the hold times of permission requests and questions
 - **daemon**: Hold permission requests and questions until the person decides
 - **cli**: Let doctor write the long permission timeout and the held question hook
-- **ui**: Decide permission and question cards from the browser
 - **store**: Keep AI pre-reviews and their findings per branch tip
 - **config**: Add the [review] table of the AI pre-review
 - **daemon**: Run Claude Code's /code-review as a read-only pre-review opinion
 - **daemon**: Serve a finished change in layers from git and the transcript
-- **ui**: Read a finished change in collapsible layers
-- **ui**: Render the agent's messages as safe markdown
-- **daemon**: Tell the web interface when a review changes and brief each finished card
-- **ui**: Show the AI review as a layer, inline in the diff and as a badge
 - **config**: Make Lua the only configuration, config.lua next to rules.lua
 - **rules**: Do not trust a repository's rules file to lower a risk or enable auto merge
 - **daemon**: Evaluate the Lua rules on a worker thread and feed cards, layers, review and held questions
 - **daemon**: Add the actions on a finished change: merge, fix request, comments, editors
-- **ui**: Merge a low risk change from its card and refresh the diff after an editor save
 - **rules**: Run automatic merge only in repositories the personal file lists
 - **cli**: Make volee doctor report what a first run is missing
 - **tui**: Show every agent in the terminal, and go to its own terminal
@@ -70,7 +66,7 @@ see [RELEASING.md](RELEASING.md).
 - **setup**: Tick the repository volee was started in
 - **daemon**: Say why a waiting session's hooks do not reach volee
 - **cli**: Relay hooks to the daemon with `volee hook <Event>`
-- **setup**: Wire agents hooks at account level as commands (limit: whether a running session reloads the account settings file without a restart has not been measured, ADR 0022)
+- **setup**: Wire agents' hooks at account level as commands
 - **cli**: Add volee agents setup, status and remove
 - **daemon**: Tell a silent session it joins at its next turn, and drop the restart advice
 - **cli**: Migrate the earlier http hooks of this daemon out of known projects
@@ -91,7 +87,6 @@ see [RELEASING.md](RELEASING.md).
 - **proto**: **Breaking:** Remove the request types no daemon serves any more
 - **Breaking:** Remove volee-mux and the interface settings of volee-config
 - Read an idle agent's git facts once, not at every poll
-- **Breaking:** Remove the web page
 - **Breaking:** Remove the 0.x registry and its commands
 - **Breaking:** Remove the code only the removed commands used
 - **rules**: **Breaking:** Remove the card layers
@@ -100,9 +95,7 @@ see [RELEASING.md](RELEASING.md).
 
 ### Fixed
 
-- **cli**: Post SessionStart through curl, since it takes no http hook
 - **core**: Subagent and task events are neither activity nor stop
-- **ui**: Word the age and the wait of a card plainly
 - **git**: Give the default branch no base and never pick a descendant as base
 - **daemon**: Stop the last plan step at its sentence and read open points under their heading
 - **daemon**: Show uncommitted changes to tracked files in the work diff
@@ -173,6 +166,9 @@ see [RELEASING.md](RELEASING.md).
 - **tui**: Say that enter sends the chosen answer, not that it chooses
 - **tui**: Make R move the risk up from the level shown, not set the one the rules gave
 - **tui**: A result window no longer eats the next key, and the selection leaves an ended agent
+- **setup**: Read only the marks of a project, show the list at once, q does not mark the setup seen
+- **tui**: Close .env, key and pem files anywhere under the home to the setup session
+- **tui**: Wrap the agents setup line and shorten the Rex themes text
 
 ### Documentation
 
@@ -184,7 +180,6 @@ see [RELEASING.md](RELEASING.md).
 - **v2**: Reopen the restart question and add working rules
 - **adr**: Mark the ADRs superseded by the v2 restart
 - **architecture**: Rewrite the overview for v2 stage 1
-- Record the web interface decision and describe stage 3
 - Record held permissions and questions (ADR 0038)
 - **daemon**: Link no private module from the hook server docs
 - Record the pre-review decision (ADR 0039) and its measurements
@@ -239,8 +234,15 @@ see [RELEASING.md](RELEASING.md).
 - Say exactly which actions write a Journal line
 - **tui**: Say how to reach the kind of a new agent, and that workers follow Claude Code's permission mode
 - The guided start of 0.19, ADR 0023 and the AI detection
+- **journeys**: Say command-hooks proves the account file wiring
+
+### refactor
+
+- **Breaking:** Remove the web page
 
 ## [0.18.0] - 2026-11-17
+
+volee v0.18.0
 
 ### Added
 
@@ -259,6 +261,8 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.17.2] - 2026-11-16
 
+v0.17.2
+
 ### Fixed
 
 - **tui**: Name the group of sessions in a terminal tab or a pane TERMINALS again ([#181](https://github.com/volee-org/volee/pull/181))
@@ -268,6 +272,8 @@ see [RELEASING.md](RELEASING.md).
 - **roadmap**: Record 0.17.1, sessions by hand or in the background and the answer above a pinned prompt ([#177](https://github.com/volee-org/volee/pull/177))
 
 ## [0.17.1] - 2026-11-13
+
+v0.17.1
 
 ### Fixed
 
@@ -280,6 +286,8 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.17.0] - 2026-11-12
 
+v0.17.0
+
 ### Added
 
 - **tui**: Bring the tree to life like the cockpit, add a large zoom and a vim-like status line ([#171](https://github.com/volee-org/volee/pull/171))
@@ -289,6 +297,8 @@ see [RELEASING.md](RELEASING.md).
 - **roadmap**: Record 0.16, the cockpit's main screen ([#170](https://github.com/volee-org/volee/pull/170))
 
 ## [0.16.0] - 2026-11-11
+
+v0.16.0
 
 ### Added
 
@@ -310,6 +320,8 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.15.0] - 2026-11-11
 
+v0.15.0
+
 ### Added
 
 - **tui**: Open a Claude Code session typed in a terminal once it left it ([#158](https://github.com/volee-org/volee/pull/158))
@@ -320,6 +332,8 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.14.1] - 2026-11-11
 
+v0.14.1
+
 ### Fixed
 
 - **daemon**: Have a lead act on what you write to it through volee ([#155](https://github.com/volee-org/volee/pull/155))
@@ -329,6 +343,8 @@ see [RELEASING.md](RELEASING.md).
 - **roadmap**: Record what 0.14 delivered ([#153](https://github.com/volee-org/volee/pull/153))
 
 ## [0.14.0] - 2026-11-11
+
+v0.14.0
 
 ### Added
 
@@ -342,6 +358,8 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.13.0] - 2026-11-11
 
+volee v0.13.0
+
 ### Added
 
 - **daemon**: Open an agent of another AI where it runs, in its pane ([#144](https://github.com/volee-org/volee/pull/144))
@@ -350,11 +368,15 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.12.3] - 2026-11-11
 
+volee v0.12.3
+
 ### Fixed
 
 - **tui**: Say what the preview and the wall fold of a replay, and show every row full size ([#142](https://github.com/volee-org/volee/pull/142))
 
 ## [0.12.2] - 2026-11-11
+
+volee v0.12.2
 
 ### Fixed
 
@@ -367,11 +389,15 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.12.1] - 2026-11-11
 
+volee v0.12.1
+
 ### Fixed
 
 - The preview and the wall show an agent's cursor and every row of its screen, as the full-screen view does ([#133](https://github.com/volee-org/volee/pull/133))
 
 ## [0.12.0] - 2026-11-11
+
+volee v0.12.0
 
 ### Added
 
@@ -380,11 +406,15 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.11.0] - 2026-11-10
 
+volee v0.11.0
+
 ### Added
 
 - Enter opens any agent where it runs, and the list shows what runs ([#127](https://github.com/volee-org/volee/pull/127))
 
 ## [0.10.0] - 2026-11-10
+
+v0.10.0
 
 ### Added
 
@@ -392,11 +422,15 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.9.1] - 2026-11-09
 
+volee v0.9.1
+
 ### Fixed
 
 - Pressing a on a background session adopts it and takes it over, and an untrusted repository asks for trust ([#121](https://github.com/volee-org/volee/pull/121))
 
 ## [0.9.0] - 2026-11-09
+
+volee v0.9.0
 
 ### Added
 
@@ -404,11 +438,15 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.8.1] - 2026-11-09
 
+volee v0.8.1
+
 ### Fixed
 
 - Adopted agents receive messages, stop and resume like launched ones, and a failed adoption says why ([#116](https://github.com/volee-org/volee/pull/116))
 
 ## [0.8.0] - 2026-11-09
+
+volee v0.8.0
 
 ### Added
 
@@ -416,11 +454,15 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.7.0] - 2026-11-08
 
+volee v0.7.0
+
 ### Added
 
 - **daemon**: Preview a background session from the pane that shows it ([#112](https://github.com/volee-org/volee/pull/112))
 
 ## [0.6.2] - 2026-11-08
+
+volee v0.6.2
 
 ### Fixed
 
@@ -431,6 +473,8 @@ see [RELEASING.md](RELEASING.md).
 - Say where an agent's screen comes from and what a replay can miss ([#109](https://github.com/volee-org/volee/pull/109))
 
 ## [0.6.1] - 2026-11-08
+
+volee v0.6.1
 
 ### Fixed
 
@@ -443,11 +487,15 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.6.0] - 2026-11-08
 
+volee v0.6.0
+
 ### Added
 
 - **tui**: Wrap long lines in the full-screen view of an agent ([#103](https://github.com/volee-org/volee/pull/103))
 
 ## [0.5.1] - 2026-11-08
+
+volee v0.5.1
 
 ### Fixed
 
@@ -459,6 +507,8 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.5.0] - 2026-11-08
 
+volee v0.5.0
+
 ### Added
 
 - **tui**: Show an agent screen full size ([#98](https://github.com/volee-org/volee/pull/98))
@@ -468,6 +518,8 @@ see [RELEASING.md](RELEASING.md).
 - **tui**: Let a launch go on when its dialog closes, and say how it went ([#97](https://github.com/volee-org/volee/pull/97))
 
 ## [0.4.1] - 2026-11-08
+
+volee v0.4.1
 
 ### Fixed
 
@@ -479,6 +531,8 @@ see [RELEASING.md](RELEASING.md).
 - Add setup recipes and say what package-manager scripts change ([#94](https://github.com/volee-org/volee/pull/94))
 
 ## [0.4.0] - 2026-11-07
+
+volee v0.4.0
 
 ### Added
 
@@ -495,6 +549,8 @@ see [RELEASING.md](RELEASING.md).
 - Present setup commands and tuios and tmux panes in the README ([#90](https://github.com/volee-org/volee/pull/90))
 
 ## [0.3.0] - 2026-11-07
+
+volee v0.3.0
 
 ### Added
 
@@ -514,6 +570,8 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.2.0] - 2026-11-07
 
+volee v0.2.0
+
 ### Added
 
 - **cli**: Let people forget an agent that no longer runs ([#60](https://github.com/volee-org/volee/pull/60))
@@ -530,6 +588,8 @@ see [RELEASING.md](RELEASING.md).
 - **tui**: Name direct threads from your side and say how to see a tuios pane ([#74](https://github.com/volee-org/volee/pull/74))
 
 ## [0.1.0] - 2026-11-07
+
+volee v0.1.0
 
 ### Added
 
