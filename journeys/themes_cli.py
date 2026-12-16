@@ -46,7 +46,7 @@ def run(j):
     # ---- the list --------------------------------------------------------------------------------------
     listed = j.volee("theme", "ls")
     lines = listed.stdout.splitlines()
-    gone = [line for line in lines if line.strip() == "Rex themes · Rex not found"]
+    gone = [line for line in lines if line.strip() == "Rex themes · Rex.app not found"]
     ids = [line.lstrip("* ").split()[0] for line in lines
            if line.strip() and "wins" not in line and line not in gone]
     # Without Rex its three entries are one greyed line; with Rex they stay as they are.
@@ -148,7 +148,7 @@ def run(j):
     rex_cases(j, printed)
 
 
-NOT_FOUND = "Rex themes · Rex not found"
+NOT_FOUND = "Rex themes · Rex.app not found"
 
 
 def rex_ids():
