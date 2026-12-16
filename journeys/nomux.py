@@ -26,14 +26,39 @@ import journey as J
 OLD_REFUSAL = "No multiplexer here"
 # What the step 4 screen said when the session opened in a tab of the multiplexer.
 OLD_TAB_WORDS = "a new tmux tab"
-# Claude Code's own prompt mark: it shows when the agent's screen is in volee's frame.
+# Step 4 with no multiplexer, and with tmux.
+STEP4_HERE = "opens a session in volee, in a terminal of its own"
+STEP4_TMUX = "in a new tmux tab"
+# Step "your AI is working", where ctrl+q comes back to.
+SETUP_BACK = ("your AI is working", "started in Claude Code's background",
+              "To attach in another terminal")
+# The dialog of `+` says where the worker opens.
+WILL_RUN_HERE = "opens here, in volee: a Claude background session"
+# The terminal view: the line at the foot says whose keys, and how to leave. Claude Code's
+# own prompt mark may stay on the screen as one more sign.
 AGENT_SCREEN = "❯"
+LIVE_WORDS = ("LIVE", "ctrl+q back to the tree")
 # The key that gives the list back (`view.back`).
 BACK = "ctrl+q"
 
 # The names of the variables that say "a multiplexer is here".
 MUX_EXACT = ("TMUX", "TMUX_PANE")
 MUX_PREFIXES = ("REX_", "HERDR_", "ZELLIJ")
+
+
+def live_words(name):
+    """What the foot of the screen says while the terminal view of `name` is open."""
+    return LIVE_WORDS + ("keys go to " + name,)
+
+
+def opened(ui, name, timeout=60):
+    """Whether the terminal view of agent `name` is open in volee."""
+    return ui.sees(*live_words(name), timeout=timeout)
+
+
+def closed(ui, name, timeout=20):
+    """Whether it has been left."""
+    return ui.lacks("keys go to " + name, timeout=timeout)
 
 
 def mux_variables(names):

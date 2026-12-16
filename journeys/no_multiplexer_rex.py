@@ -45,7 +45,7 @@ def run(j):
             j.wait(lambda: len(windows(j, session)) > before, 30),
             "{} window(s) before, {} now".format(before, len(windows(j, session))))
     j.check("and not in volee: no agent screen in volee's frame, no `claude attach` under it",
-            N.AGENT_SCREEN not in ui.screen() and not N.held_by_volee(j, found), ui.screen()[-300:])
+            "keys go to " + worker not in ui.screen() and not N.held_by_volee(j, found), ui.screen()[-300:])
     j.check("the old refusal is not on the screen", N.OLD_REFUSAL not in ui.screen())
 
     # ---- a session with no pane: it opens in volee --------------------------------------------------
@@ -67,12 +67,12 @@ def run(j):
     j.require("volee lists it", ui.sees(name, timeout=40))
     ui.keys("Enter")
     j.check("Enter opens it in volee: Claude Code's screen is in its frame",
-            ui.sees(N.AGENT_SCREEN, timeout=60))
+            N.opened(ui, name, 60))
     j.check("a `claude attach` runs under volee's process: volee holds the terminal",
             j.wait(lambda: N.held_by_volee(j, session_bg), 30))
     ui.show("the background session in volee, in Rex")
     ui.keys(N.BACK)
-    j.check("ctrl+q gives the list back", ui.lacks(N.AGENT_SCREEN, timeout=20))
+    j.check("ctrl+q gives the list back", N.closed(ui, name))
     j.check("the session lives", N.session_alive(j, name))
     j.check("and the `claude attach` is gone", j.wait(lambda: not N.attach_processes(session_bg), 20))
     ui.keys("Escape")

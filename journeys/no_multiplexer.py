@@ -44,12 +44,16 @@ def run(j):
     ui.keys("y")
     j.require("the AI step", ui.sees("choose your AI", "Claude Code", timeout=30))
     j.config()
+    j.check("step 4 says the session opens in volee, in a terminal of its own, not in a tab",
+            ui.sees(N.STEP4_HERE) and N.STEP4_TMUX not in ui.screen() and N.OLD_REFUSAL not in ui.screen())
     ui.keys("Enter")
 
     # ---- the setup session opens in volee --------------------------------------------------------
     j.require("the setup session opens in volee: Claude Code's screen is in its frame",
-              ui.sees(N.AGENT_SCREEN, timeout=90))
+              N.opened(ui, SETUP, 90))
     ui.show("the setup session in volee")
+    j.check("the foot says LIVE, whose keys, and ctrl+q back; the header names a terminal",
+            ui.sees("▸ terminal", SETUP))
     j.check("volee does not say there is no multiplexer, nor that it opened a tab",
             N.OLD_REFUSAL not in ui.screen() and N.OLD_TAB_WORDS not in ui.screen())
     call = j.wait(lambda: N.named_call(j, SETUP), 30)
@@ -69,8 +73,10 @@ def run(j):
 
     # ---- ctrl+q: the list, and the session lives -----------------------------------------------------
     ui.keys(N.BACK)
-    j.check("ctrl+q gives volee's own screen back: the agent's screen is gone",
-            ui.lacks(N.AGENT_SCREEN, timeout=20))
+    j.check("ctrl+q gives volee's own screen back: the view is gone",
+            N.closed(ui, SETUP))
+    j.check("it is the step \"your AI is working\", with the id to attach elsewhere",
+            ui.sees(*N.SETUP_BACK, timeout=20))
     ui.show("after ctrl+q")
     j.check("the session lives: Claude Code lists it with a live process",
             N.session_alive(j, SETUP))
@@ -80,10 +86,10 @@ def run(j):
 
     # ---- Enter opens it again, ctrl+q leaves it ----------------------------------------------------------
     ui.keys("Enter")
-    j.check("Enter opens it again", ui.sees(N.AGENT_SCREEN, timeout=30))
+    j.check("Enter opens it again", N.opened(ui, SETUP, 30))
     j.check("under volee again", j.wait(lambda: N.held_by_volee(j, session), 30))
     ui.keys(N.BACK)
-    j.check("ctrl+q again", ui.lacks(N.AGENT_SCREEN, timeout=20) and N.session_alive(j, SETUP))
+    j.check("ctrl+q again", N.closed(ui, SETUP) and N.session_alive(j, SETUP))
     j.check("the person's own ~/.claude/settings.json did not change",
             J.Guard.digest_settings() == real)
 
@@ -95,13 +101,14 @@ def run(j):
     j.require("volee opens on its list", ui.sees("1 Tree", timeout=30))
     worker = j.prefix + "-w"
     new_worker(j, ui, sandbox, worker, "Reply with the single word ok. Use no tool.")
+    j.check("the dialog says it opens here, in volee", ui.sees(N.WILL_RUN_HERE))
     ui.keys("Enter")
     found = j.wait(lambda: N.find_session(j, worker, sandbox), 90, 1)
     j.require("Claude Code lists the worker", found)
     N.adopt_id(j, found)
     agent = J.Agent(j, worker, found["sessionId"], None)
     j.check("the worker opens in volee: Claude Code's screen is in its frame",
-            ui.sees(N.AGENT_SCREEN, timeout=60))
+            N.opened(ui, worker, 60))
     j.check("under volee's process", j.wait(lambda: N.held_by_volee(j, found), 30))
     j.require("the worker has answered its first task", N.resting(j, worker))
     first = TEXT + "alpha" + j.id
@@ -113,14 +120,14 @@ def run(j):
 
     # ---- ctrl+q: it goes on, Enter opens it again ----------------------------------------------------------------
     ui.keys(N.BACK)
-    j.check("ctrl+q gives the list back", ui.lacks(N.AGENT_SCREEN, timeout=20))
+    j.check("ctrl+q gives the list back", N.closed(ui, worker))
     j.check("the worker continues: its process is alive and Claude Code lists it",
             N.session_alive(j, worker))
     ui.keys("/")
     ui.type(worker)
     ui.keys("Enter")
     ui.keys("Enter")
-    j.check("Enter opens it again", ui.sees(N.AGENT_SCREEN, timeout=30))
+    j.check("Enter opens it again", N.opened(ui, worker, 30))
     second = TEXT + "beta" + j.id
     ui.type(second)
     ui.keys("Enter")
@@ -128,7 +135,7 @@ def run(j):
             j.wait(lambda: second in agent.prompts(), 40), agent.prompts()[-2:])
     j.require("the agent answers", N.resting(j, worker))
     ui.keys(N.BACK)
-    j.check("ctrl+q", ui.lacks(N.AGENT_SCREEN, timeout=20) and N.session_alive(j, worker))
+    j.check("ctrl+q", N.closed(ui, worker) and N.session_alive(j, worker))
     ui.show("the end")
     j.check("the person's own ~/.claude/settings.json did not change",
             J.Guard.digest_settings() == real)

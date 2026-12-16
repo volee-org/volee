@@ -97,7 +97,7 @@ def _run(j, sandbox, real, v):
         j.require("volee ran claude for the setup", call)
         j.check("in the background (--bg), under the name `volee setup`", "--bg" in call,
                 N.show_arguments(call))
-        j.require("the session opens in volee", ui.sees(N.AGENT_SCREEN, timeout=90))
+        j.require("the session opens in volee", N.opened(ui, "volee setup", 90))
         rules = []
         for at, arg in enumerate(call):
             if arg.startswith(("--disallowedTools", "--allowedTools")):
