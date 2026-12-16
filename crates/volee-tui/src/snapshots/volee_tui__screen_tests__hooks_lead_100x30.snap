@@ -26,7 +26,7 @@ expression: shown
 │ Waits for permission, in its terminal.                                                           │
 │ Edit: src/cart/CartPage.tsx                                                                      │
 │ Its hooks do not reach volee: they post to port 52116, the daemon listens on 52200.              │
-│ Run volee doctor --project /work/shop, then restart the session.                                 │
+│ Run volee agents setup: it joins at its next turn.                                               │
 │                                                                                                  │
 │ shop-web · feat/checkout · worker of checkout                                                    │
 │ ↵ View    o Open its card    / Filter    x Close mission                                         │

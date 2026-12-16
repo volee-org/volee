@@ -37,16 +37,16 @@ last screen. The status line at the bottom says where you are.
    where a session runs, where you started volee, or where you typed the path;
    `space` ticks or unticks a line, `o` reads a change in full (the file opens
    as a viewer: any key closes it). `↵` then `y` writes; `esc` writes nothing.
-4. **Done**. What was written, which sessions started before their hooks and
-   must be restarted, and how to undo it (`volee doctor --remove --project
-   <repository>`).
+4. **Done**. What was written and how to undo it (`volee agents remove`; for
+   a project, `volee agents remove --project <repository>`).
 
 `esc` closes it at any step, `S` opens it again later: once a `config.lua`
 exists, `S` lists your repositories, where `+` adds one, `space` turns its
 hooks on or off and `x` forgets one.
 
-**Claude Code reads hooks when a session starts.** Restart the sessions that
-were already open, or volee only lists them.
+**Claude Code reads its settings again as a session goes**, so a session that
+was already open takes the hooks at its next turn: there is nothing to restart.
+Until then volee only lists it.
 
 ## With Claude's help
 

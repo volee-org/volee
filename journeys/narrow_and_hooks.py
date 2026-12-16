@@ -5,11 +5,12 @@ volee runs in 90 columns. The rail is not on screen: `tab` opens it as a panel a
 closes it (`esc` opens it too). A real haiku session whose project settings send their hooks
 to a port nobody listens on asks for a permission in its own terminal: volee cannot hold it,
 and says why, with the port the hooks use, the port of the daemon and the command to run
-(`volee doctor --project ...`). Proved by the process table, the transcript and the
+(`volee agents setup`). Proved by the process table, the transcript and the
 settings file, never by what the agent says.
 
     python3 journeys/narrow_and_hooks.py
 """
+import json
 import os
 
 import journey as J
@@ -27,13 +28,13 @@ def run(j):
     while dead == j.port:
         dead = J.free_port()
 
-    # The project's hooks go to a port nobody listens on: volee's own file, with another
-    # port. The harness gives the file back as it was.
-    written = J.read_text(j.hook_settings())
-    j.require("volee doctor wrote hooks for the journey's port",
-              ":{}/".format(j.port) in (written or ""))
-    J.write_text(j.sandbox.hooks_file, written.replace(":{}/".format(j.port), ":{}/".format(dead)))
-    j.check("the project's settings now name a dead port, and the daemon's is not among them",
+    # The project's hooks are of the earlier format: `http` hooks to a port nobody
+    # listens on (a command hook finds the daemon by itself and has no port). The
+    # harness gives the file back as it was.
+    J.write_text(j.sandbox.hooks_file, json.dumps({"hooks": {"PermissionRequest": [{"hooks": [
+        {"type": "http", "url": "http://127.0.0.1:{}/hooks/PermissionRequest".format(dead),
+         "headers": {"Authorization": "Bearer none"}, "timeout": 5}]}]}}))
+    j.check("the project's settings name a dead port, and the daemon's is not among them",
             ":{}/".format(dead) in J.read_text(j.sandbox.hooks_file)
             and ":{}/".format(j.port) not in J.read_text(j.sandbox.hooks_file))
 
@@ -76,10 +77,11 @@ def run(j):
             ui.sees("hooks do not reach volee", "port {}".format(dead),
                     "listens on {}".format(j.port), timeout=30))
     shown = ui.screen()
-    j.check("and the command to run, doctor, for the project",
-            "volee doctor --project" in shown and j.sandbox.name in shown)
-    j.check("and what to do next, whole: then restart the session",
-            "restart the session" in shown, [l for l in shown.splitlines() if "doctor" in l])
+    j.check("and the command to run",
+            "volee agents setup" in shown)
+    j.check("and what to do next, whole: it joins at its next turn, no restart",
+            "at its next turn" in shown and "restart" not in shown,
+            [l for l in shown.splitlines() if "doctor" in l])
     ui.show("the lead")
     j.check("the token in the settings file is not shown",
             "Bearer" not in ui.screen() and "token" not in ui.screen().lower().replace(

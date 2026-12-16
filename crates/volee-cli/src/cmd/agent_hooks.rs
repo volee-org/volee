@@ -3,6 +3,7 @@
 //! `--project`. The work is in `volee-setup`; this is what a person types and
 //! reads, and what `volee doctor` and the guided start call.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -190,13 +191,14 @@ fn describe(report: &Report) -> String {
     };
     let mut line = format!("{name}: {found}, {hooks}");
     if let Some(file) = &report.file {
-        line.push_str(&format!(" ({})", file.display()));
+        let _ = write!(line, " ({})", file.display());
     }
     if report.other_volee > 0 {
-        line.push_str(&format!(
+        let _ = write!(
+            line,
             "; {} entries of another volee, left alone",
             report.other_volee
-        ));
+        );
     }
     line
 }
@@ -218,10 +220,11 @@ pub(crate) fn say(outcome: &Outcome, dry_run: bool, adding: bool) -> String {
         Change::NotFound => format!("{name}: not found, nothing written"),
     };
     if outcome.other_volee > 0 {
-        line.push_str(&format!(
+        let _ = write!(
+            line,
             "; {} entries of another volee (another binary or home) left alone",
             outcome.other_volee
-        ));
+        );
     }
     line
 }

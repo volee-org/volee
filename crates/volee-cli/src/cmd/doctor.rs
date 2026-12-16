@@ -63,7 +63,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     let env = agent_hooks::env();
     if options.remove {
         let Some(scope) = scope else {
-            return Err(target.unwrap_err());
+            return target.map(drop);
         };
         let wiring = agent_hooks::wiring(&paths, None)?;
         for outcome in agents::remove(&env, &scope, &wiring, Some(Agent::Claude), false) {
@@ -91,7 +91,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     }
     let Some(scope) = scope.clone() else {
         report_daemon(port);
-        return Err(target.unwrap_err());
+        return target.map(drop);
     };
     let wiring = agent_hooks::wiring(&paths, project)?;
     let outcomes = agents::setup(&env, &scope, &wiring, Some(Agent::Claude), false);

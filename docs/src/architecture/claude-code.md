@@ -14,11 +14,13 @@ format tolerantly. It never parses Claude Code's internal files
 
 ## Hooks
 
-`volee doctor` writes hook entries into one settings file: the project's
-`.claude/settings.local.json`, or `~/.claude/settings.json` with `--user`.
-Everything else in the file is kept, a rerun replaces volee's entries,
-`--remove` takes them out, and a file that is not valid JSON is never
-overwritten.
+`volee agents setup` writes hook entries into the account's settings file
+(`~/.claude/settings.json`), or with `--project` into a project's
+`.claude/settings.local.json` ([ADR 0022](../adr/0022-agents-hooks-at-account-level.md)).
+Everything else in the file is kept, a rerun changes nothing, `remove` takes
+volee's entries out, and a file that is not valid JSON is never overwritten.
+Claude Code reads its settings again as a session goes, so a session takes the
+hooks at its next turn.
 
 Sixteen events are subscribed: `SessionStart`, `SessionEnd`,
 `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`,
@@ -27,22 +29,33 @@ Sixteen events are subscribed: `SessionStart`, `SessionEnd`,
 `PreCompact`. A second `PreToolUse` entry, for `AskUserQuestion`, is the one
 that can answer a question.
 
-Each posts the event's JSON to `http://127.0.0.1:<port>/hooks/<event>` with the
-per-install token. Two facts shape the entries:
+Each is a command, `VOLEE_HOOK=1 <path of volee> hook <Event>`. It reads the
+event's JSON on its standard input, finds the daemon of its own home (the port
+the daemon says it listens on and the per-install token, both in volee's state
+directory: neither is in Claude Code's files) and posts the event to
+`http://127.0.0.1:<port>/hooks/<event>`. Facts that shape the entries:
 
-- the token is written in the file, which is created readable by its owner
-  only: Claude Code would only read it from a variable set in every environment
-  that starts it;
-- `SessionStart` takes no `http` hook, so it is a silent `curl` command, which
-  also sends the multiplexer variables of the session.
+- only the answer to a permission request (or to the held question) is printed:
+  the output of a `SessionStart` command goes to the model;
+- the command also sends the multiplexer variables of the session on
+  `SessionStart`;
+- a home that is not the default one is given to the command
+  (`VOLEE_STATE_DIR=...` before the path), because the hook runs in Claude
+  Code's environment;
+- `VOLEE_HOOK=1` marks the entry as volee's, so that `remove` finds it; the
+  earlier `http` entries have a loopback address and a token instead, and are
+  recognised by those. Entries of another binary or home are left alone;
+- sessions that volee launches get the same entries by `--settings`: Claude Code
+  runs a handler once however many files name it, so each event arrives once.
 
 The server accepts a request only with the token (`401` otherwise) and a JSON
 object body of at most 8 MiB (`400` otherwise). `GET /healthz` answers without
 a token.
 
-**When the daemon is down,** a refused connection, a timeout and any non-`2xx`
-answer are non-blocking errors for Claude Code: the session goes on. volee
-never sets `onFailure: "block"`. The events of that time are not recorded.
+**When the daemon is down,** the command finds no daemon, prints nothing and
+exits 0 at once (it never starts one): the session goes on and asks its own
+permissions. volee never sets `onFailure: "block"`. The events of that time are
+not recorded.
 
 ## The listing
 

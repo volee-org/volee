@@ -12,18 +12,18 @@ what ended.
 
 ## An agent appears, but its permissions and questions stay in its terminal
 
-Its hooks are missing, post to another port than the daemon listens on, or
-were added after it started. When volee can tell, the panel of the waiting
-agent says which, with the command: `volee doctor --project <path>`. Run it at
-the root of its repository (or `--user`), then restart the session. Sessions
-that volee launched carry the hooks by themselves.
+Its hooks are missing, or are of the earlier format and post to another port
+than the daemon listens on. When volee can tell, the panel of the waiting agent
+says which, with the command: `volee agents setup`. Run it: the session takes
+the hooks at its next turn, no restart. `volee agents status` says what is in
+place. Sessions that volee launched carry the hooks by themselves.
 
 ## `↵` does not open the agent's screen
 
 The [live view](interface.md#the-live-view) works for agents in Rex and tmux
 panes found for sure. volee says where the agent is otherwise. A session that
 started before the hooks were installed is found by its process or guessed from
-its directory; restart it.
+its directory until its next turn brings the hooks.
 
 ## The daemon does not start
 
@@ -31,7 +31,7 @@ The log says why. Without a `hooks.port`, volee takes `47835` or, when it is
 taken, a free port and remembers it (`volee doctor` says which, and why). When
 you set [`hooks.port`](configuration.md#hooks) yourself, `cannot listen for
 hooks on 127.0.0.1:...` means that port is taken: set another and run
-`volee doctor` again where you installed hooks. `cannot find a port` means no
+`volee agents setup` again only if you wrote the earlier `http` hooks (`volee doctor`). `cannot find a port` means no
 port at all could be bound on `127.0.0.1`.
 
 ## `config.lua` is ignored

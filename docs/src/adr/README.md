@@ -27,6 +27,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0019](0019-closing-a-mission.md) | A mission is closed by the person |
 | [0020](0020-ending-an-agent.md) | The person ends an agent from the interface |
 | [0021](0021-guided-start.md) | The guided start writes nothing the person did not agree to |
+| [0022](0022-agents-hooks-at-account-level.md) | Agents' hooks at account level |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

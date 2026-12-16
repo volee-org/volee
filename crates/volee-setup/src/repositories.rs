@@ -150,7 +150,7 @@ pub(crate) fn find(
     let mut sessions = Vec::new();
     for session in listed {
         let tree = tree_of(&git, &session.directory, problems);
-        let reached = reached(user, tree.as_ref().map(|t| t.root.as_path()), port);
+        let reached = reached(user, tree.as_ref(), port);
         sessions.push(Session {
             name: session.name.clone(),
             directory: session.directory.display().to_string(),
@@ -285,15 +285,25 @@ fn default_branch(git: &GitCli, repo: &Path) -> (Option<String>, Option<&'static
     }
 }
 
-/// Whether volee's hooks reach a session: those of the person's settings, or
-/// of the work tree it runs in.
-fn reached(user: &SettingsFile, root: Option<&Path>, port: u16) -> &'static str {
+/// Whether volee's hooks reach a session: those of the person's settings, of
+/// the work tree it runs in (its committed settings), or of the repository's
+/// main checkout, whose local settings Claude Code reads for every work tree.
+fn reached(user: &SettingsFile, tree: Option<&Tree>, port: u16) -> &'static str {
     let mut files = vec![user.clone()];
-    if let Some(root) = root {
-        files.push(hooks::read(&root.join(".claude/settings.json")));
-        files.push(hooks::read(&root.join(HOOKS_FILE)));
+    let root = tree.map(|tree| tree.root.as_path());
+    if let Some(tree) = tree {
+        files.push(hooks::read(&tree.root.join(".claude/settings.json")));
+        files.push(hooks::read(&tree.root.join(HOOKS_FILE)));
+        if tree.main != tree.root {
+            files.push(hooks::read(&tree.main.join(".claude/settings.json")));
+            files.push(hooks::read(&tree.main.join(HOOKS_FILE)));
+        }
     }
-    if files.iter().any(|file| file.volee_ports.contains(&port)) {
+    // A command hook names no port: it finds the daemon of its home itself.
+    if files
+        .iter()
+        .any(|file| file.volee_commands > 0 || file.volee_ports.contains(&port))
+    {
         "yes"
     } else if files.iter().any(|file| file.volee > 0) {
         "another port"

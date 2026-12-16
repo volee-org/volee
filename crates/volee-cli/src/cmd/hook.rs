@@ -13,6 +13,7 @@
 //!   silence, because an unknown command would exit 2, which Claude Code
 //!   reads as "block this".
 
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::process::ExitCode;
@@ -115,10 +116,11 @@ fn post(port: u16, token: &str, target: &Target, payload: &[u8]) -> Option<Vec<u
                 std::env::var(variable).ok()
             };
             if let Some(value) = value.filter(|value| header_safe(value)) {
-                head.push_str(&format!(
+                let _ = write!(
+                    head,
                     "{}: {value}\r\n",
                     volee_proto::ui::pane_header(variable)
-                ));
+                );
             }
         }
     }

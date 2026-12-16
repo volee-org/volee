@@ -35,9 +35,7 @@ pub const EVENTS: &[&str] = &[
 /// Seconds Claude Code waits for the command of an event that decides nothing.
 const QUICK: u64 = 5;
 
-/// What marks a command as volee's: an environment variable it sets for
-/// itself, and that no other tool sets.
-pub(super) const MARKER: &str = "VOLEE_HOOK=1 ";
+use crate::hooks::MARKER;
 
 /// The file of the scope.
 pub(super) fn file(env: &Env, scope: &Scope) -> PathBuf {
