@@ -36,4 +36,16 @@ sh "$here/install-local.sh" --dry-run "$tmp/b" >/dev/null
 if sh "$here/install-local.sh" --dry-run 2>/dev/null; then fail "no prefix was accepted"; fi
 if sh "$here/install-local.sh" --dry-run --command a/b "$tmp/c" 2>/dev/null; then fail "a path was accepted as a name"; fi
 
+# The installer runs with an XDG_CONFIG_HOME of the run, and the script checks
+# the real ~/.config/volee-cli by fingerprint (the real run is the proof: see
+# RELEASING.md; here, that the guard is wired).
+grep -q 'XDG_CONFIG_HOME="\$xdg"' "$here/install-local.sh" || fail "the installer does not get its own XDG_CONFIG_HOME"
+grep -q 'real_config_fingerprint' "$here/install-local.sh" || fail "no fingerprint of ~/.config/volee-cli"
+
+# A dry run never writes outside its prefix: ~/.config/volee-cli is the same.
+fp() { [ -d "$HOME/.config/volee-cli" ] && find "$HOME/.config/volee-cli" -type f -exec shasum -a 256 {} + | sort -k2 || true; }
+before="$(fp)"
+sh "$here/install-local.sh" --dry-run --command volee3 "$tmp/d" >/dev/null
+[ "$before" = "$(fp)" ] || fail "~/.config/volee-cli changed"
+
 echo "install-local.sh: ok"
