@@ -33,6 +33,13 @@ fn volee_target(entry: &Value) -> Option<&str> {
     })
 }
 
+/// The port the `http` (or `curl`) hook of the entry posts to, when it is a volee
+/// hook of the earlier format: `Some` for those, which `volee agents setup`
+/// replaces and `remove` takes out.
+pub fn legacy_port(entry: &Value) -> Option<u16> {
+    volee_target(entry).and_then(port_of)
+}
+
 fn port_of(target: &str) -> Option<u16> {
     let (_, after) = target.split_once(LOOPBACK)?;
     after.split('/').next()?.parse().ok()
