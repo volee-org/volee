@@ -54,7 +54,7 @@ it cannot be read, the screen shows what git and the hooks know.
 | `r` | Ask for the AI review |
 | `f` | Write a fix request |
 | `m`, then `y` | Merge: on the open work `m` asks at once; from a Messages line the first `m` opens the work (and says so), the next one asks |
-| `R` | Set the risk by hand, until the next commit |
+| `R` | Raise the risk by hand one level (low, medium, high), then back to the rules' own; kept until the next commit |
 | `e`, `E` | Open the selected file, or the whole worktree, in your editor |
 | `↵` | View the agent |
 | `j` `k`, `esc` | Move, scroll; close |
