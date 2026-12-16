@@ -12,6 +12,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 
 import journey as J
 
@@ -61,6 +62,13 @@ def run(j):
             any("✓ Claude Code" in line for line in lines)
             and any("tmux (volee runs in it)" in line for line in lines))
     j.check("it offers no path to type", "add a path" not in ui.screen())
+    # The detection reads the journey's own home: the history of the person's real
+    # projects must not reach the screen, only the sandboxes.
+    foreign = [line.strip() for line in ui.screen().splitlines()
+               if re.search(r"(~|/Users/[^/ ]+)/(Developer|Documents|Desktop)/", line)
+               and os.path.basename(os.path.dirname(J.SANDBOXES + "/x")) not in line
+               and "sandbox" not in line]
+    j.check("no path outside the sandboxes is on the detection screen", not foreign, foreign[:3])
     nothing_written("while the machine is shown")
 
     ui.keys("Enter")
