@@ -697,10 +697,8 @@ impl Wizard {
                     chosen.theme.as_deref().unwrap_or_default()
                 )),
                 Task::Agents => {
-                    lines.push(format!(
-                        "{} agents setup: volee's hooks, added to the account settings",
-                        host.command()
-                    ));
+                    lines.push(format!("{} agents setup", host.command()));
+                    lines.push("  volee's hooks, added to the account settings".to_owned());
                     let files: Vec<String> = host
                         .agents_status()
                         .unwrap_or_default()
