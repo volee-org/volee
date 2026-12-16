@@ -23,7 +23,7 @@ JOURNEYS = ["cli", "first-run", "permission", "question", "finished-work", "upgr
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
             "animations",
-            "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "setup-ai", "setup-tui-ai", "command-hooks", "legacy-hooks", "ignore"]
+            "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "setup-ai", "setup-tui-ai", "setup-read-refusal", "command-hooks", "legacy-hooks", "ignore"]
 
 
 def main():

@@ -85,6 +85,13 @@ REAL, HOME, ALLOWED = {real!r}, {home!r}, {allowed!r}
 env = dict(os.environ, HOME=HOME)
 env.pop("CLAUDE_CONFIG_DIR", None)
 args = sys.argv[1:]
+for index, arg in enumerate(args):
+    value = arg.split("=", 1)[1] if arg.startswith("--setting-sources=") else (
+        args[index + 1] if arg == "--setting-sources" and index + 1 < len(args) else "")
+    if "user" in value.split(","):
+        sys.stderr.write("journeys shim: refused: the person's own settings are never read "
+                         "(--setting-sources " + value + ")\n")
+        sys.exit(97)
 if args[:1] != ["agents"] or "--json" not in args:
     os.execve(REAL, [REAL] + args, env)
 done = subprocess.run([REAL] + args, env=env, stdout=subprocess.PIPE)
@@ -99,6 +106,13 @@ def ours(session):
     return inside and (named or session.get("sessionId") in allowed["ids"])
 print(json.dumps([session for session in json.loads(done.stdout or b"[]") if ours(session)]))
 '''
+
+
+def check_sources(sources):
+    """Refuses `user` among the setting sources of a throwaway session: it would read the
+    person's own `~/.claude/settings.json`, whatever the run's environment says."""
+    if "user" in [part.strip() for part in str(sources).split(",")]:
+        raise ValueError("the person's own settings are never read (sources " + repr(sources) + ")")
 
 
 def clean_environment():
@@ -831,12 +845,30 @@ class Journey:
             self.hooks_json = os.path.join(path, ".claude", "settings.local.json")
         return self.hooks_json
 
+    def account_file(self):
+        """The account settings file of this run, as volee itself resolves it: the one
+        `volee agents setup` writes, never the person's `~/.claude/settings.json`."""
+        done = self.volee("agents", "status", "--agent", "claude", "--json")
+        try:
+            path = json.loads(done.stdout)[0].get("file") or ""
+        except (json.JSONDecodeError, IndexError, AttributeError):
+            path = ""
+        if not path or os.path.realpath(path) == os.path.realpath(ACCOUNT_SETTINGS):
+            raise RuntimeError("the run's account file is not its own: " + repr(path))
+        return path
+
     def agent(self, label, prompt=None, mode="manual", hooks=True, sources="project,local",
-              extra=()):
+              extra=(), account=False):
         """Starts a real Claude Code session in the sandbox, in a window of its own,
         as a person would in their terminal, and waits until it is listed. It is
         named `<prefix>-<label>`. `extra` is more `claude` arguments (`-w <name>`). `sources` are the settings it reads beside
-        volee's hooks: never `user`, the person's own."""
+        volee's hooks: never `user`, the person's own (refused). With `account`, the run's own
+        account file, as `volee agents setup` wrote it, is given with `--settings`, in
+        place of the hooks of `hooks`."""
+        check_sources(sources)
+        if account:
+            hooks = False
+            extra = tuple(extra) + ("--settings", self.account_file())
         name = self.prefix + "-" + label
         session_id = str(uuid.uuid4())
         self.ids.append(session_id)
@@ -923,6 +955,9 @@ def main(name, run, sandbox=None, description=None):
     started = time.time()
     try:
         journey.check_account_isolated()
+        # VOLEE_JOURNEY_SANDBOX puts a journey in another sandbox than its own, when the
+        # usual one is taken by a run that is going on.
+        sandbox = sandbox and os.environ.get("VOLEE_JOURNEY_SANDBOX") or sandbox
         if sandbox:
             journey.use(sandbox)
         run(journey)

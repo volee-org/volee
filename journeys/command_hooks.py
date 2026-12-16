@@ -218,6 +218,26 @@ def run(j):
             {"Bash calls": calls, "PreToolUse": kinds.count("PreToolUse"),
              "UserPromptSubmit": kinds.count("UserPromptSubmit")})
 
+    # f. The account file of the run, as `volee agents setup` writes it, given with
+    # `--settings`: the events reach the run's daemon. Proves the wiring without ever
+    # reading the person's own file.
+    real = J.digest(J.ACCOUNT_SETTINGS)
+    done = j.volee("agents", "setup", "--agent", "claude")
+    j.require("`volee agents setup` writes the run's account file",
+              done.returncode == 0 and "hook" in done.stdout.lower(), (done.stdout + done.stderr)[:200])
+    account = j.account_file()
+    j.check("the file is inside the run, not the person's", account.startswith(j.workdir + os.sep), account)
+    wired = j.agent("account", None, hooks=False, account=True,
+                    extra=("--allowedTools", "Bash(echo *)"))
+    time.sleep(4)
+    wired.pane.type("Use the Bash tool once to run exactly: echo account . Nothing else.", pause=1)
+    wired.pane.keys("Enter")
+    j.wait(lambda: any(c["result"] is not None for c in wired.tool_calls("Bash")), 90, 1)
+    arrived = j.wait(lambda: {"PreToolUse", "UserPromptSubmit"} <= {e.get("event") for e in j.events(wired.session_id)}, 30, 1)
+    j.check("an agent given the run's account file reaches the run's daemon", arrived,
+            sorted({e.get("event") for e in j.events(wired.session_id)}))
+    j.check("the person's own ~/.claude/settings.json did not change", J.digest(J.ACCOUNT_SETTINGS) == real)
+
 
 if __name__ == "__main__":
     J.main("command-hooks", run, sandbox="gamma", description=__doc__)

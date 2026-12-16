@@ -219,6 +219,7 @@ impl SetupHost for Fake {
             id: "claude".to_owned(),
             name: "Claude Code".to_owned(),
             connected: *self.connected.lock().unwrap(),
+            file: Some(PathBuf::from(format!("{HOME}/.claude/settings.json"))),
         }])
     }
     fn agents_setup(&self) -> Result<String, String> {
@@ -491,8 +492,16 @@ fn esc_writes_nothing_at_any_step() {
             press(&mut app, &[KeyCode::Esc]);
         }
         assert_eq!(step(&app), None);
-        assert_eq!(done(&host), Vec::<String>::new());
+        assert_eq!(done(&host), ["seen"]);
     }
+}
+
+#[test]
+fn q_leaves_volee_without_marking_the_setup_as_seen() {
+    let (mut app, host) = opened(false);
+    let effect = press(&mut app, &[KeyCode::Char('q')]);
+    assert_eq!(effect, Some(Effect::Quit));
+    assert_eq!(done(&host), Vec::<String>::new(), "q must not mark it seen");
 }
 
 #[test]
@@ -760,7 +769,8 @@ fn a_theme_that_is_not_written_is_given_back() {
     press(&mut app, &[KeyCode::Esc]);
     assert_eq!(step(&app), None);
     assert_eq!(app.look.theme, "auto");
-    assert_eq!(done(&host), Vec::<String>::new());
+    // Only the mark that it was seen: nothing else is written.
+    assert_eq!(done(&host), ["seen"]);
 
     // Kept, then its line unticked: the colors and the task follow.
     let (mut app, host) = opened(false);
@@ -923,16 +933,19 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
     *host.progress.lock().unwrap() = vec![(Some("working"), vec![]), (None, vec![])];
     press(&mut app, &[KeyCode::Enter]);
     assert!(app.setup_said(Reply::Claude(host.open_claude())).is_some());
+    // The first look shows a session that works: nothing yet.
     app.setup_said(Reply::Followed(Box::new(host.follow())));
+    assert_eq!(
+        step(&app),
+        Some(Step::Projects),
+        "the list is shown at once"
+    );
     // Nothing was written by the proposal alone.
     assert_eq!(
         done(&host),
         ["config review=false", "agents setup", "claude"]
     );
-    let Some(next) = app.setup_said(Reply::Followed(Box::new(host.follow()))) else {
-        panic!("the end asks for a new look");
-    };
-    assert_eq!(step(&app), Some(Step::Projects));
+    let next = Effect::Setup(Ask::Detect);
     answer(&mut app, &host, Some(next));
     let shown = screen(&mut app, 100, 30);
     assert!(
@@ -953,4 +966,20 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
         ]
     );
     assert_eq!(step(&app), Some(Step::Done));
+}
+
+#[test]
+fn the_preview_names_the_account_file_the_connection_touches() {
+    let (mut app, _host) = opened(false);
+    to_choices(&mut app);
+    press(&mut app, &[KeyCode::Char('o')]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains(&format!("{HOME}/.claude/settings.json")),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("hooks in the settings of each AI"),
+        "{shown}"
+    );
 }

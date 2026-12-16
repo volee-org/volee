@@ -1,5 +1,6 @@
 ---
 source: crates/volee-tui/src/theme/tests.rs
+assertion_line: 360
 expression: "text(&cells(&mut app, 100, 30))"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
@@ -20,7 +21,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │   ● nightly-deps     ● │ ┃                  ┃   Gruvbox Light                                    ┃
 │                        │ ┃                  ┃   Nord                                             ┃
 │                        │ ┃                  ┃   Dracula                                          ┃
-│                        │ ┃                  ┃   Rex themes · Rex not found                       ┃
+│                        │ ┃                  ┃   Rex themes · Rex.app not found                   ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━┃                                                    ┃
 ╭─ ▸ worker · api-orders · permission ────────┃ b  background: the terminal's                      ┃
 │ Bash  pytest tests/orders -q                ┃ theme "rex": Rex not found, following the terminal ┃

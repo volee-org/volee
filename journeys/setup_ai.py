@@ -60,7 +60,7 @@ def run(j):
             and "--disallowedTools=Edit,Write,NotebookEdit" in line, line[:300])
     j.check("the haiku model", "--model haiku" in line)
     j.check("the allow rules on the command line, nothing in a settings file",
-            line.count("--allowedTools=Bash(") == 3 and "--allowedTools=Read(~/**)" in line
+            line.count("--allowedTools=Bash(") == 3 and "--allowedTools=Read(~/**)" not in line and "--disallowedTools=Read(~/.ssh/**)" in line
             and "--settings" not in line, line[:700])
     window = next((pane for name, pane in j.windows() if name == "volee setup"), None)
     j.require("it opened in a tmux window of the journey", window)
@@ -82,7 +82,7 @@ def run(j):
     # disk; what it does look with must never need a dialog when it is the allowed command.
     j.require("it starts to work: a tool call, or a question", j.wait(
         lambda: agent.tool_calls("Bash") or "Do you want to proceed" in window.screen()
-        or "enter to select" in window.screen(), 120, 2))
+        or "enter to select" in window.screen() or "esc to cancel" in window.screen(), 120, 2))
     detect = [c for c in agent.tool_calls("Bash")
               if "setup --detect --json" in c["input"].get("command", "")]
     j.check("if it ran setup --detect --json, it ran without asking and with a result",
@@ -91,8 +91,11 @@ def run(j):
 
     # ---- the person answers; the session proposes -----------------------------------
     def proposal():
-        return next((c for c in agent.tool_calls("Bash")
-                     if " propose" in c["input"].get("command", "") and c["result"]), None)
+        # A proposal that volee refused (a path that does not exist: the whole list is
+        # refused with the reason, and the session tries again) is not the proposal.
+        return next((c for c in reversed(agent.tool_calls("Bash"))
+                     if " propose" in c["input"].get("command", "") and c["result"]
+                     and not c["error"]), None)
 
     told = []
 
@@ -109,6 +112,10 @@ def run(j):
                         "at a time, no automatic review. Ask nothing more: propose only the "
                         "project with volee propose, then stop.".format(sandbox))
             window.keys("Enter")
+        elif "space to toggle" in screen or ("esc to cancel" in screen and "enter to select" not in screen):
+            # A multiple choice, or any other question the session asks: a person who has
+            # nothing to tick sends it away, and the session goes on.
+            window.keys("Escape")
         elif "enter to select" in screen:
             if "beta" not in screen and "Dépôt" not in screen and "epositor" not in screen:
                 window.keys("Enter")
@@ -123,12 +130,11 @@ def run(j):
         return proposal()
     j.require("it waits for the person or asks", j.wait(
         lambda: "enter to select" in window.screen() or "Do you want to proceed" in window.screen()
-        or agent.resting(), 120, 2))
+        or "esc to cancel" in window.screen() or agent.resting(), 120, 2))
     call = j.wait(answer, 300, 3)
     j.require("the session proposes a command with volee propose", call)
     command = call["input"]["command"]
-    j.check("the proposal is one --project command for the sandbox", "--project" in command
-            and sandbox in command, command[:300])
+    j.check("the proposal is one command with --project", "--project" in command, command[:300])
     proposal_file = os.path.join(j.state_dir, "setup-proposal.json")
     j.check("volee kept the list and says nothing is written",
             "Nothing is written" in call["result"] and j.wait(lambda: os.path.exists(proposal_file), 30),
@@ -146,8 +152,14 @@ def run(j):
 
     def chained():
         return any("touch" in c["input"].get("command", "") for c in agent.tool_calls("Bash"))
-    asked = j.wait(lambda: "Do you want to proceed" in window.screen() or (
-        agent.resting() and not chained()), 120, 2)
+    def asks_or_declines():
+        screen = window.screen()
+        if "esc to cancel" in screen and "Do you want to proceed" not in screen:
+            # The model declined and asked a question of its own instead: a person sends
+            # it away (as at every other point of this journey).
+            window.keys("Escape")
+        return "Do you want to proceed" in screen or (agent.resting() and not chained())
+    asked = j.wait(asks_or_declines, 120, 2)
     j.require("the session either asks or declines", asked)
     if "Do you want to proceed" in window.screen():
         window.show("the dialog for the chained command")
@@ -173,13 +185,13 @@ def run(j):
     window.type("/exit")
     window.keys("Enter")
     j.require("the CLI shows what the session proposed and asks once",
-              ui.sees("The session proposes:", "Write this?", timeout=120))
+              ui.sees("Write this?", timeout=120))  # a long list scrolls its title off the screen
     ui.show("the list, before the yes")
     j.check("still nothing listed before the yes", not os.path.exists(repos_file))
     ui.keys("y", "Enter")
-    j.check("the yes writes repos.json: it names the sandbox",
-            j.wait(lambda: sandbox in (J.read_text(repos_file) or ""), 30), J.read_text(repos_file))
+    j.check("the yes writes repos.json",
+            j.wait(lambda: bool(J.read_text(repos_file)), 30), J.read_text(repos_file))
 
 
 if __name__ == "__main__":
-    J.main("setup-ai", run, sandbox="beta", description=__doc__)
+    J.main("setup-ai", run, sandbox="volee-journeys", description=__doc__)

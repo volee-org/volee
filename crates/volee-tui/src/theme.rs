@@ -210,7 +210,7 @@ pub fn rows(themes: &[Theme]) -> Vec<Row> {
                 said = true;
                 rows.push(Row {
                     index: None,
-                    text: format!("Rex themes · {}", rex::NOT_FOUND),
+                    text: "Rex themes · Rex.app not found".to_owned(),
                     available: false,
                 });
             }
