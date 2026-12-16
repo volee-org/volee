@@ -7,6 +7,239 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.19.0] - 2026-12-16
+
+### Added
+
+- **tui**: The leader opens a panel in the manner of tuios's prefix panel ([#193](https://github.com/volee-org/volee/pull/193))
+- **tui**: The leader's panel, ? and : in the size and violet of tuios's prefix panel ([#195](https://github.com/volee-org/volee/pull/195))
+- **tui**: Draw every modal window as the cockpit draws its own ([#196](https://github.com/volee-org/volee/pull/196))
+- **tui**: Leave the cockpit's air inside modal windows ([#197](https://github.com/volee-org/volee/pull/197))
+- **cli**: Name a tool opened with open -a after its application ([#198](https://github.com/volee-org/volee/pull/198))
+- **tui**: Open a menu on Ctrl+Space in edit mode, in place of Ctrl+Q ([#199](https://github.com/volee-org/volee/pull/199))
+- **store**: Keep the hook events Claude Code posts, raw, in SQLite
+- Receive Claude Code's http hooks, with volee doctor and volee events
+- **git**: Say how far a branch is behind and which commits are not in the base yet
+- List agents with their branch, git facts and finished work
+- Compare an agent's branch with the branch it was created from
+- Remember merged branches across restarts and see squash merges through gh
+- **ui**: Add the inbox web interface in Svelte and TypeScript
+- **daemon**: Serve the web interface, its API and a live event stream
+- **rules**: Add the volee-rules crate, a sandboxed Lua rules engine
+- **config**: Add the hold times of permission requests and questions
+- **daemon**: Hold permission requests and questions until the person decides
+- **cli**: Let doctor write the long permission timeout and the held question hook
+- **ui**: Decide permission and question cards from the browser
+- **store**: Keep AI pre-reviews and their findings per branch tip
+- **config**: Add the [review] table of the AI pre-review
+- **daemon**: Run Claude Code's /code-review as a read-only pre-review opinion
+- **daemon**: Serve a finished change in layers from git and the transcript
+- **ui**: Read a finished change in collapsible layers
+- **ui**: Render the agent's messages as safe markdown
+- **daemon**: Tell the web interface when a review changes and brief each finished card
+- **ui**: Show the AI review as a layer, inline in the diff and as a badge
+- **config**: Make Lua the only configuration, config.lua next to rules.lua
+- **rules**: Do not trust a repository's rules file to lower a risk or enable auto merge
+- **daemon**: Evaluate the Lua rules on a worker thread and feed cards, layers, review and held questions
+- **daemon**: Add the actions on a finished change: merge, fix request, comments, editors
+- **ui**: Merge a low risk change from its card and refresh the diff after an editor save
+- **rules**: Run automatic merge only in repositories the personal file lists
+- **cli**: Make volee doctor report what a first run is missing
+- **tui**: Show every agent in the terminal, and go to its own terminal
+- **mux**: Add tmux and herdr adapters, tabs and typed floating panes
+- **daemon**: Remember what volee launched and link it in the snapshot
+- **tui**: Launch a worker, a mission or a lead, and propose a command
+- **daemon**: Notify a waiting agent when no terminal interface is open
+- **tui**: Decide, review and tidy from the terminal interface
+- **tui**: View an agent's pane inside the terminal interface
+- **tui**: Animate only what moves, with a setting to keep the screen still
+- **tui**: Pulse an agent stopped on an error, and finished work only as it arrives
+- **tui**: Close a mission and keep its ended agents until then
+- **config**: Read a repository list volee owns beside config.lua
+- **cli**: Detect the machine, list repositories and start a config
+- **tui**: Themes, with a picker that previews them
+- **tui**: End an agent with X, keeping its worktree and branch
+- **tui**: Teach a new user with an empty tree, All first and a demo
+- **cli**: Set volee up with a Claude Code session
+- **tui**: Set volee up from the interface and add repositories by path
+- **cli**: Open the setup session with s and the setup screens without AI
+- **tui**: Choose the colors in the guided start
+- **cli**: Let the setup session look and propose without asking
+- **tui**: Choose the repositories of the proposed configuration one by one
+- **daemon**: **Breaking:** Read an external agent registry only when one is named
+- **setup**: Tick the repository volee was started in
+- **daemon**: Say why a waiting session's hooks do not reach volee
+- **cli**: Relay hooks to the daemon with `volee hook <Event>`
+- **setup**: Wire agents hooks at account level as commands (limit: whether a running session reloads the account settings file without a restart has not been measured, ADR 0022)
+- **cli**: Add volee agents setup, status and remove
+- **daemon**: Tell a silent session it joins at its next turn, and drop the restart advice
+- **cli**: Migrate the earlier http hooks of this daemon out of known projects
+- **setup**: Detect the coding AIs by their marks and history, read only
+- **tui**: Rebuild the guided start as a few choices, then an AI that lists the projects
+- **cli**: Wire the guided start to the agents setup and list projects in repos.json
+- **daemon**: Ignore a project, its sessions and their events
+- **tui**: Z ignores a project, z takes it back, P lists the projects
+- **setup**: The AI proposes the whole list at once, one Enter validates it, Z ignores
+- **setup**: Read the home without a question, the list is validated on volee's screen
+- **setup**: Ignore journey, the list in one Enter, docs of ignoring a project
+
+### Changed
+
+- **Breaking:** Remove the terminal-owning crates and the TUI journeys
+- **Breaking:** Cut the daemon and the CLI down to what builds without terminal ownership
+- **mcp**: **Breaking:** Remove the spawn_worker, spawn_agent and start_mission tools
+- **proto**: **Breaking:** Remove the request types no daemon serves any more
+- **Breaking:** Remove volee-mux and the interface settings of volee-config
+- Read an idle agent's git facts once, not at every poll
+- **Breaking:** Remove the web page
+- **Breaking:** Remove the 0.x registry and its commands
+- **Breaking:** Remove the code only the removed commands used
+- **rules**: **Breaking:** Remove the card layers
+- **Breaking:** Word the code as one product
+- **daemon**: **Breaking:** Rename VOLEE_LAB_REGISTRY to VOLEE_AGENT_REGISTRY
+
+### Fixed
+
+- **cli**: Post SessionStart through curl, since it takes no http hook
+- **core**: Subagent and task events are neither activity nor stop
+- **ui**: Word the age and the wait of a card plainly
+- **git**: Give the default branch no base and never pick a descendant as base
+- **daemon**: Stop the last plan step at its sentence and read open points under their heading
+- **daemon**: Show uncommitted changes to tracked files in the work diff
+- Follow the rules and the agent in the open work screen, resume when a fix cannot use the socket
+- **store**: Refuse a volee 0.x database instead of migrating it, add the volee2 wrapper and the day-of-use guide
+- **journeys**: Own the repository the journeys run in
+- **journeys**: Stop and remove leftover journey sessions at the end of every run
+- **daemon**: Resume a stopped session from its own directory
+- **journeys**: Check the removal against real settings and exact git names
+- **daemon**: Never leave a copy of a session working on a fix request
+- **journeys**: Fail the resume journey when a copy was started
+- **journeys**: Sweep the copies of a session, which name themselves
+- **tui**: Show no age when no hook says since when
+- **mux**: Never give the keyboard to a proposed command
+- **tui**: Keep the diff pager open, sum up questions, test the socket actions
+- **daemon**: Show the sessions before git is read after a start
+- **git**: Keep the default branch as the base of a merged branch
+- **mux**: An agent in the Rex session you are in is shown once focused
+- **cli**: Suggest volee2, not volee, when run through that wrapper
+- **daemon**: Tell an open page of a rules change that an evaluation saw first
+- **tui**: Say a silent multiplexer cannot be reached, and never start one
+- **tui**: Fold the blank rows of a pane taller than the view
+- **tui**: Head the view of an agent that left as left, not gone
+- **tui**: Leave the view with ctrl+q, and say why p does not apply
+- **git**: Follow one rule for the base of a branch everywhere
+- **cli**: List the agents and missions of the interface in ls and mission ls
+- **daemon**: Keep the branch of an ended agent of a mission
+- **config**: Write each block once in the example configuration
+- **cli**: Write hooks only into a git repository the person means
+- **cli**: Count the listed agents and stored hook events in daemon status
+- **cli**: Show the build's commit and name the command the person typed
+- **tui**: Keep the lists of Messages and Worktrees up to date
+- **tui**: Keep the cursor on its row when a removal is confirmed or cancelled
+- **tui**: Tell a lead how to follow what it launched and which model to give it
+- **tui**: Say on its card that a work was merged, into what and at which commit
+- **mux**: Cut the label of a proposed command to what Rex takes
+- **Breaking:** Keep the database and the socket apart from those of volee 0.18
+- **store**: Read an earlier database without creating a file beside it
+- **harness**: Use one minimum Claude Code version, 2.1.330, everywhere
+- **rules**: Expand a leading tilde in trusted_repos and auto_merge_repos
+- **config**: Correct the example config.lua and test every setting in it
+- **daemon**: Enforce two to six answers in ask_human
+- **work**: Read the finished work at one tip and drop a late older read
+- **cli**: Describe every launch argument and test the whole command tree
+- **daemon**: Choose a free hook port when the default is taken and remember it
+- **store**: Check an earlier database from a copy when its log has no index
+- **tui**: Show Messages, Journal and Worktrees when no agent is listed
+- **daemon**: Count a branch already part of its base as delivered
+- **tui**: Tick a neighbour repository whose path the person typed
+- **tui**: Build the merge confirmation from a read made at m
+- **tui**: Say in the setup's whole-file popup that its keys only read
+- **tui**: Say in one line why p cannot show a pane no client shows
+- **tui**: Tab opens the rail panel under 100 columns
+- **tui**: M asks at once on the work screen, says it is reading, and says when it opens the work first
+- **cli**: Keep a repository path as typed when it goes through a symbolic link
+- **tui**: Wrap the hooks lead in the bottom panel instead of cutting it
+- **tui**: Show one greyed line when Rex is not found instead of three Rex themes
+- **tui**: List a worker with nobody above it in the rail and the Tree
+- **daemon,tui**: Keep finished work to read after its agent ended
+- **tui,cli**: Refuse a name already in use before launching a worker, a mission or a lead
+- **tui**: Show the name in use and the offered name on two lines of the dialog
+- **tui**: Tell coordinators and leads the real finish flow, not a report to approve
+- **tui**: Tell coordinators and leads never to wait with a background monitor
+- **tui**: One line per repository in the guided start proposal, and a list that says what is out of sight
+- **tui**: Keep why a neighbour is listed on its unticked proposal line
+- **tui**: Tell the setup session that proposing means running propose with Bash
+- **tui**: Scroll the key list when the terminal is too small to show it whole
+- **tui**: Say that enter sends the chosen answer, not that it chooses
+- **tui**: Make R move the risk up from the level shown, not set the one the rules gave
+- **tui**: A result window no longer eats the next key, and the selection leaves an ended agent
+
+### Documentation
+
+- **roadmap**: Record 0.18.0, keys after LazyVim ([#192](https://github.com/volee-org/volee/pull/192))
+- **v2**: Add framing note
+- **v2**: Record check results, settle architecture, add staged plan
+- **v2**: Record Jeff's decisions on restart, ADRs, transcripts and merge
+- **v2**: Record held-question, Lua surface and editor decisions
+- **v2**: Reopen the restart question and add working rules
+- **adr**: Mark the ADRs superseded by the v2 restart
+- **architecture**: Rewrite the overview for v2 stage 1
+- Record the web interface decision and describe stage 3
+- Record held permissions and questions (ADR 0038)
+- **daemon**: Link no private module from the hook server docs
+- Record the pre-review decision (ADR 0039) and its measurements
+- Record how a finished change is read in layers (ADR 0040)
+- Add the pre-review ADR 0039 to the ADR index
+- Describe the review in the interface, with screenshots
+- **architecture**: Describe the rules in the daemon and the retired discovery
+- **v2**: Record the step 8 trial with screenshots and update the stale review message
+- **v2**: Add the trial with a real haiku session to the step 8 proof
+- **v2**: Record the step 9 trial with screenshots and describe the actions
+- **v2**: Record the resume path run on a real stopped background session
+- **docs**: Rebuild the book and the repository docs for volee v2
+- **v2**: Record the installer trial run from a local artifact
+- **docs**: Crop the inbox screenshot so no local path shows
+- **v2**: Frame the terminal interface and draw its screens
+- **v2**: Add the long-run vision of the terminal interface
+- **v2**: Verify the tmux and herdr commands of the multiplexer adapters
+- **v2**: Record the trial of the terminal interface's second stage
+- Record that the client launches agents, and the stage 4 trial
+- **tui**: Fix a link to a private item in the launch module
+- Describe launching and proposing commands
+- Describe deciding from the terminal interface
+- **v2**: Record the trial of the terminal interface's third stage
+- **tui**: Drop a redundant link target
+- Add the scripts that record the demo of the terminal interface
+- Keep the French captions of the demo out of the spell check
+- **config**: Show the diff tool, editors and notifications in the example
+- **v2**: Say how to start with the terminal interface
+- **v2**: Record the final trial of the terminal interface
+- **v2**: Record the stage 4 flows replayed on the installed build
+- **v2**: Measure and mock up a live view of an agent inside volee
+- **v2**: Record the live view as ADR 0045 and its trial
+- **v2**: Describe the animations of the terminal interface and their cost
+- **v2**: Record the cost of the live view beside the animations
+- **v2**: Record ctrl+q as the way back from the view, and what p says
+- **guide**: Describe the live view where the guide still said volee reads no screen
+- **v2**: Report a new user trial of volee v2
+- Record the one rule for the base of a branch (ADR 0046)
+- Describe closing a mission (ADR 0047)
+- Record the trial of closing a mission
+- **v2**: Frame the guided start for new users, with mockups 49 to 61
+- **v2**: Record Jeff's answers on the guided start
+- Record the fixes of the small defects and their trial
+- Record the trial of volee setup with a Claude Code session
+- **cli**: Say what starting the daemon at login is for
+- **tui**: Do not link private items from the public module doc
+- **adr**: Keep the decisions that describe volee and drop the working notes
+- Rewrite the README, the site and the project files
+- Point the release gate at python3 journeys/run.py
+- Align the guided start, doctor, permission mode and new-agent dialog with the interface
+- Align the guide with the keys, the setup ticks and the hooks lead
+- Say exactly which actions write a Journal line
+- **tui**: Say how to reach the kind of a new agent, and that workers follow Claude Code's permission mode
+- The guided start of 0.19, ADR 0023 and the AI detection
+
 ## [0.18.0] - 2026-11-17
 
 ### Added
@@ -359,6 +592,7 @@ see [RELEASING.md](RELEASING.md).
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.19.0]: https://github.com/volee-org/volee/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/volee-org/volee/compare/v0.17.2...v0.18.0
 [0.17.2]: https://github.com/volee-org/volee/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/volee-org/volee/compare/v0.17.0...v0.17.1
