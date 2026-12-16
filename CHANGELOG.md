@@ -9,14 +9,15 @@ see [RELEASING.md](RELEASING.md).
 
 ## [0.19.0] - 2026-12-16
 
-volee is a light terminal interface that watches the coding agents on your machine, starting with Claude Code.
-It puts what waits for you on one screen: permission requests, questions, and finished work with its diff, an AI review and the merge.
-Start a lead, then missions and workers, and follow each branch and worktree from the same screen.
-Go to any agent's own terminal through the Rex, tmux and herdr adapters, or watch and type into its pane from volee.
-A guided start sets your theme and AI review, then lets an AI session list your projects; nothing is written until you confirm once.
-`volee agents setup` connects Claude Code once, at account level, so each of its sessions reports to volee; `volee agents status` shows it and `volee agents remove` takes it out.
-A project you do not want followed is set aside with one key, and comes back with another.
-Themes follow your terminal or Rex.app, or pick one of a dozen with `T`, Catppuccin among them.
+volee is a light terminal interface that watches the coding agents on your machine, starting with Claude Code. It puts what waits for you on one screen: permission requests, questions, and finished work with its diff, an AI review and the merge.
+
+- Start a lead, then missions and workers, and follow each branch and worktree from the same screen.
+- Go to any agent's own terminal through the Rex, tmux and herdr adapters, or watch and type into its pane from volee.
+- A guided start sets your theme and AI review, then lets an AI session list your projects; nothing is written until you confirm once.
+- `volee agents setup` connects Claude Code once, at account level, so each of its sessions reports to volee; `volee agents status` shows it and `volee agents remove` takes it out.
+- A project you do not want followed is set aside with one key, and comes back with another.
+- Themes follow your terminal or Rex.app, or pick one of a dozen with `T`, Catppuccin among them.
+
 Upgrading: volee starts with a fresh state in ~/.local/state/volee/daemon and never reads the database of an earlier install; the installer replaces the volee binary in ~/.local/bin.
 
 ### Added
@@ -169,6 +170,7 @@ Upgrading: volee starts with a fresh state in ~/.local/state/volee/daemon and ne
 - **setup**: Read only the marks of a project, show the list at once, q does not mark the setup seen
 - **tui**: Close .env, key and pem files anywhere under the home to the setup session
 - **tui**: Wrap the agents setup line and shorten the Rex themes text
+- **tui**: Say what ignoring a folder covers, in the start list and the projects window
 
 ### Documentation
 
