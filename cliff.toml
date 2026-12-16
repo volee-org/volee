@@ -31,6 +31,9 @@ body = """
 {% else -%}
     ## [Unreleased]
 {% endif -%}
+{% if message %}
+    {{ message }}
+{% endif -%}
 {% for group, commits in commits | group_by(attribute="group") %}
     ### {{ group | striptags | trim }}
     {% for commit in commits %}
@@ -74,8 +77,6 @@ split_commits = false
 commit_preprocessors = [
   # A fix whose title starts with "drop" would be filed under Removed.
   { pattern = '^fix\(cli\): drop bidirectional formatting characters from agent text', replace = 'fix(cli): keep bidirectional formatting characters out of agent text' },
-  # Say the limit of ADR 0022 where the feature is announced.
-  { pattern = '(?i)^feat\(setup\): wire agents. hooks at account level as commands', replace = 'feat(setup): Wire agents hooks at account level as commands (limit: whether a running session reloads the account settings file without a restart has not been measured, ADR 0022)' },
   { pattern = '\(#([0-9]+)\)', replace = "([#${1}](https://github.com/volee-org/volee/pull/${1}))" },
 ]
 # Map Conventional Commits types to Keep a Changelog sections. The first
