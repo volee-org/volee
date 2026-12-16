@@ -60,8 +60,11 @@ enum Command {
     },
     /// List the Claude Code sessions the daemon sees: state, repository,
     /// branch, how far the branch is from its base, and finished work with
-    /// its diff summary.
+    /// its diff summary. `agents setup|status|remove` wires the agents' hooks.
+    #[command(args_conflicts_with_subcommands = true)]
     Agents {
+        #[command(subcommand)]
+        action: Option<AgentsCommand>,
         /// Print JSON instead of a table.
         #[arg(long)]
         json: bool,
@@ -137,6 +140,40 @@ enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+}
+
+/// What the hooks commands are asked.
+#[derive(Debug, clap::Args)]
+struct HooksArgs {
+    /// Only this agent: claude, codex or opencode.
+    #[arg(long, value_name = "AGENT")]
+    agent: Option<String>,
+    /// One project's settings instead of the account's: the git repository
+    /// (the current directory without a value). Its main checkout's
+    /// `.claude/settings.local.json` is the file.
+    #[arg(long, value_name = "DIR", num_args = 0..=1, default_missing_value = ".")]
+    project: Option<std::path::PathBuf>,
+    /// Write nothing: say what would be done.
+    #[arg(long)]
+    dry_run: bool,
+}
+
+#[derive(Debug, Subcommand)]
+enum AgentsCommand {
+    /// Add volee's hooks to the settings of every agent found, at account
+    /// level: its own entries only, safe to repeat. Running sessions take
+    /// them at their next turn.
+    Setup(HooksArgs),
+    /// Say, for each agent, whether it is found and its hooks are in place.
+    Status {
+        #[command(flatten)]
+        args: HooksArgs,
+        /// Print JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Take volee's hooks out of the agents' settings, and nothing else.
+    Remove(HooksArgs),
 }
 
 #[derive(Debug, Subcommand)]
@@ -414,6 +451,15 @@ fn main() -> ExitCode {
     }
 }
 
+fn hooks_options(args: HooksArgs, json: bool) -> cmd::agent_hooks::Options {
+    cmd::agent_hooks::Options {
+        agent: args.agent,
+        project: args.project,
+        dry_run: args.dry_run,
+        json,
+    }
+}
+
 /// Runs a command on a multi-threaded runtime and reports how it ended.
 fn block_on(command: impl Future<Output = anyhow::Result<()>>) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_multi_thread()
@@ -439,7 +485,23 @@ fn async_main(command: Command) -> ExitCode {
             Command::Daemon(DaemonCommand::Install { print }) => cmd::login::install(print),
             Command::Daemon(DaemonCommand::Uninstall) => cmd::login::uninstall(),
             Command::Ls { json } => cmd::ls::run(json).await,
-            Command::Agents { json, all } => cmd::agents::run(json, all).await,
+            Command::Agents {
+                action: None,
+                json,
+                all,
+            } => cmd::agents::run(json, all).await,
+            Command::Agents {
+                action: Some(action),
+                ..
+            } => match action {
+                AgentsCommand::Setup(args) => cmd::agent_hooks::setup(&hooks_options(args, false)),
+                AgentsCommand::Status { args, json } => {
+                    cmd::agent_hooks::status(&hooks_options(args, json))
+                }
+                AgentsCommand::Remove(args) => {
+                    cmd::agent_hooks::remove(&hooks_options(args, false))
+                }
+            },
             Command::Mission(MissionCommand::Ls { all, json }) => {
                 cmd::mission::list(all, json).await
             }

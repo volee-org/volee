@@ -2,6 +2,7 @@
 
 pub(crate) use volee_proto::command_name as name;
 
+pub(crate) mod agent_hooks;
 pub(crate) mod agents;
 pub(crate) mod config;
 pub(crate) mod daemon;

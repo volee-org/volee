@@ -14,7 +14,7 @@ use volee_tui::launch::Repo;
 use volee_tui::theme::settings;
 
 use super::repos::{add_at, home, main_checkout, remove_at};
-use super::{doctor, launch};
+use super::{agent_hooks, launch};
 
 /// The mark, in volee's state directory, that the setup was shown.
 const SEEN: &str = "setup-seen";
@@ -80,11 +80,11 @@ impl SetupHost for Host {
     }
 
     fn hook_events(&self) -> usize {
-        doctor::hook_events()
+        agent_hooks::hook_events()
     }
 
     fn hooks_preview(&self, repository: &Path) -> Result<String, String> {
-        doctor::hooks_preview(&self.paths, repository).map_err(|e| said(&e))
+        agent_hooks::hooks_preview(&self.paths, repository).map_err(|e| said(&e))
     }
 
     fn write_config(
@@ -116,11 +116,11 @@ impl SetupHost for Host {
     }
 
     fn write_hooks(&self, repository: &Path) -> Result<(), String> {
-        doctor::hooks_on(&self.paths, repository).map_err(|e| said(&e))
+        agent_hooks::hooks_on(&self.paths, repository).map_err(|e| said(&e))
     }
 
     fn remove_hooks(&self, repository: &Path) -> Result<(), String> {
-        doctor::hooks_off(&self.paths, repository).map_err(|e| said(&e))
+        agent_hooks::hooks_off(&self.paths, repository).map_err(|e| said(&e))
     }
 
     fn add_repository(&self, path: &Path) -> Result<String, String> {
@@ -191,7 +191,9 @@ mod tests {
         let host = host(dir.path());
         let file = project.join(".claude/settings.local.json");
         let preview = host.hooks_preview(&project).unwrap();
-        assert!(preview.contains("<a token>"), "{preview}");
+        assert!(preview.contains("VOLEE_HOOK=1"), "{preview}");
+        assert!(preview.contains("hook PermissionRequest"), "{preview}");
+        assert!(!preview.contains("Bearer"), "no token in an agent's file");
         assert!(!file.exists(), "a preview writes nothing");
         host.write_hooks(&project).unwrap();
         assert!(file.exists());

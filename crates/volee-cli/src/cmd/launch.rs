@@ -9,7 +9,7 @@ use anyhow::{Context, Result, bail};
 use volee_proto::paths::Paths;
 use volee_tui::launch::{self, Done, Kind, Repo, Request, Setup, Where};
 
-use super::doctor;
+use super::agent_hooks;
 use crate::connect::{connect_or_start, paths};
 
 /// What `volee launch` and the interface need to start a session. The
@@ -27,7 +27,7 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
             .display()
             .to_string(),
         claude,
-        settings: Some(doctor::launch_settings(paths)?),
+        settings: Some(agent_hooks::launch_settings(paths)?),
         briefs: paths.state_dir.join("briefs"),
         repos: listed(&config),
         socket: paths.socket.clone(),
