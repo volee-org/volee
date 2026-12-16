@@ -173,17 +173,17 @@ fn offer(found: &Detection, multiplexer: Option<&str>, model: &str) -> String {
     line(
         &mut out,
         "",
-        "not to look (setup --detect) or to type a proposal",
+        "not to look (setup --detect, and reading your home) or to hand",
     );
-    line(&mut out, "", "(propose); your own allow rules still apply");
+    line(
+        &mut out,
+        "",
+        "over its list (propose); your own allow rules still apply",
+    );
     line(
         &mut out,
         "  it writes",
-        if multiplexer.is_some() {
-            "nothing itself: each command is typed in a pane, you press Enter"
-        } else {
-            "nothing itself: it prints each command, you run it"
-        },
+        "nothing itself: it hands over one list, you read it and say yes",
     );
     line(
         &mut out,
@@ -343,12 +343,82 @@ pub(crate) fn open(model: String) -> Result<()> {
             bail!("{text}");
         }
         println!("{}", printable(&text));
+        println!(
+            "\nvolee follows it and shows what it proposes when it ends (Ctrl+C leaves it running)."
+        );
+        wait_for_the_session()?;
     } else {
         let status = session.run_here().context("cannot start Claude Code")?;
         if !status.success() {
             bail!("Claude Code ended with {status}");
         }
     }
+    validate_proposal()
+}
+
+/// Waits, a light look every few seconds, until the setup session has ended.
+fn wait_for_the_session() -> Result<()> {
+    let mut seen = false;
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let (input, _) = look()?;
+        let progress = volee_setup::follow(&input, SETUP_NAME, &SystemRunner);
+        seen |= progress.session.is_some();
+        if seen && matches!(progress.session, None | Some("ended")) {
+            return Ok(());
+        }
+    }
+}
+
+/// What the session proposed, said whole, and written on one yes.
+fn validate_proposal() -> Result<()> {
+    use volee_tui::SetupHost as _;
+    let (input, _) = look()?;
+    let Some(state_dir) = &input.state_dir else {
+        return Ok(());
+    };
+    let Some(proposal) = volee_setup::proposal::read(state_dir) else {
+        println!("\nThe session proposed no list: nothing was written.");
+        return Ok(());
+    };
+    let home = home();
+    println!("\nThe session proposes:");
+    for project in &proposal.projects {
+        println!(
+            "  list    {}  {}",
+            with_tilde(&project.path, &home),
+            printable(&project.note)
+        );
+    }
+    for project in &proposal.ignore {
+        println!(
+            "  ignore  {}  {}",
+            with_tilde(&project.path, &home),
+            printable(&project.note)
+        );
+    }
+    print!("\nWrite this? [y] yes   [n] nothing: ");
+    std::io::stdout().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    if !matches!(answer.trim(), "y" | "yes") {
+        println!("Nothing was written.");
+        return Ok(());
+    }
+    let host = super::setup_host::Host::new(paths()?, super::name());
+    for project in &proposal.projects {
+        match host.add_repository(&project.path) {
+            Ok(said) => println!("{said}"),
+            Err(why) => println!("not listed: {why}"),
+        }
+    }
+    for project in &proposal.ignore {
+        match host.ignore_project(&project.path, &project.note) {
+            Ok(said) => println!("{said}"),
+            Err(why) => println!("not ignored: {why}"),
+        }
+    }
+    volee_setup::proposal::clear(state_dir);
     Ok(())
 }
 
@@ -636,11 +706,11 @@ mod tests {
         let found = found();
         let tab = offer(&found, Some("Rex"), "sonnet");
         assert!(tab.contains("a new Rex tab, \"volee setup\""), "{tab}");
-        assert!(tab.contains("typed in a pane, you press Enter"), "{tab}");
+        assert!(tab.contains("one list, you read it and say yes"), "{tab}");
         assert!(tab.contains("it cannot edit files"), "{tab}");
         let alone = offer(&found, None, "haiku");
         assert!(alone.contains("this terminal"), "{alone}");
-        assert!(alone.contains("it prints each command"), "{alone}");
+        assert!(alone.contains("one list"), "{alone}");
         assert!(alone.contains("haiku"), "{alone}");
     }
 

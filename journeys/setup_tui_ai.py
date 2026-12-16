@@ -3,9 +3,8 @@
 Colors, choices and the write are the ones of `setup_screens`. Here the person goes on to
 the AI step and presses Enter: a haiku session opens in a tab of the multiplexer (here
 tmux) with a prompt that carries what volee found, no editing tool and manual permission
-mode. The session proposes a project with `volee propose`; the command is typed in a pane
-beside it and nothing is listed until the person presses Enter there. volee follows the
-session and, when it ends, shows the projects it listed. Nothing is written outside the
+mode. The session hands over its whole list with one `volee propose` command; volee shows it on
+its own screen, one line per project, and one Enter validates it. Nothing is listed before. Nothing is written outside the
 journey, and the person's account settings never change. Proved by the transcript, the
 process arguments, the disk and the panes, never by what the session says.
 
@@ -86,57 +85,56 @@ def run(j):
     j._write_allowed()
     agent = J.Agent(j, "volee setup", entry["sessionId"], window)
 
-    told = []
+    proposal_file = os.path.join(j.state_dir, "setup-proposal.json")
+    asked = []  # What a person would have been asked while it inventoried.
 
-    def proposal():
+    def proposed():
         return next((c for c in agent.tool_calls("Bash")
                      if " propose" in c["input"].get("command", "") and c["result"]), None)
+
+    told = []
 
     def answer():
         screen = window.screen()
         if "Do you want to proceed" in screen or "enter to select" in screen:
+            asked.append(screen[-300:])
             if "Do you want to proceed" in screen:
                 window.keys("Escape")
             else:
                 window.keys("Enter")
             if not told:
                 told.append(1)
-                window.type("Do not look anywhere else. Only the repository {} matters. Ask "
-                            "nothing more: propose only the repos add for it, then stop."
-                            .format(sandbox))
+                window.type("Only look inside {} and hand over the list: that project only. "
+                            "Ask nothing more.".format(os.path.dirname(sandbox)))
                 window.keys("Enter")
         elif agent.resting() and not told:
             told.append(1)
-            window.type("Only the repository {} matters. Ask nothing more: propose only the "
-                        "repos add for it, then stop.".format(sandbox))
+            window.type("The project that matters is {}. Hand over the list with it, now."
+                        .format(sandbox))
             window.keys("Enter")
-        return proposal()
+        return proposed()
     call = j.wait(answer, 300, 3)
-    j.require("the session proposes a command with volee propose", call)
+    j.require("the session hands over its list with volee propose", call)
     command = call["input"]["command"]
-    j.check("it is a repos add of the sandbox", "repos add" in command and sandbox in command,
-            command[:300])
-    j.check("volee is still in front of the person, showing what was listed so far",
-            ui.sees("your AI is working"))
-    time.sleep(3)
-    j.check("nothing is listed before the person presses Enter", not os.path.exists(repos_file))
-
-    def beside():
-        listed_panes = j.tmux("list-panes", "-a", "-F", "#{pane_id} #{window_name}").stdout
-        panes = [l.split()[0] for l in listed_panes.splitlines() if "volee setup" in l]
-        return [p for p in panes if "repos add" in J.TmuxPane(j, p).screen()
-                and "Claude Code" not in J.TmuxPane(j, p).screen()]
-    pane_ids = j.wait(beside, 30)
-    j.require("a pane beside it shows the command typed", pane_ids)
-    J.TmuxPane(j, pane_ids[0]).keys("Enter")
-    j.check("Enter runs it: repos.json names the sandbox",
-            j.wait(lambda: sandbox in (J.read_text(repos_file) or ""), 30), J.read_text(repos_file))
-    j.check("volee shows the project the session listed",
-            ui.sees("beta", timeout=30), ui.screen()[-500:])
+    j.check("it is one command with --project and the sandbox",
+            "--project" in command and sandbox in command, command[:300])
+    j.check("the questions the person got while it inventoried: none, or at most one",
+            len(asked) <= 1, "{} question(s)".format(len(asked)))
+    j.check("the list is kept for volee, nothing is listed yet",
+            j.wait(lambda: os.path.exists(proposal_file), 30)
+            and not os.path.exists(repos_file))
     ui.keys("Enter")
+    j.require("volee shows the whole list on its own screen, one line per project",
+              ui.sees("your projects", "beta", timeout=30))
+    ui.show("the proposal")
+    j.check("the project is ticked", any("[x]" in line and "beta" in line
+                                         for line in ui.screen().splitlines()), ui.screen()[-500:])
+    j.check("still nothing is written before the Enter", not os.path.exists(repos_file))
+    ui.keys("Enter")
+    j.require("one Enter validates", ui.sees("PROJECTS VOLEE KNOWS", timeout=30))
     ui.show("the result")
-    j.check("Enter shows the result", ui.sees("PROJECTS VOLEE KNOWS", "beta", timeout=30),
-            ui.screen()[-600:])
+    j.check("repos.json names the sandbox",
+            sandbox in (J.read_text(repos_file) or ""), J.read_text(repos_file))
     j.check("the person's own ~/.claude/settings.json did not change",
             digest(J.ACCOUNT_SETTINGS) == real)
     j.check("no settings file was written in the sandbox",

@@ -135,9 +135,16 @@ impl SetupSession {
         if volee.contains(['*', '(', ')']) || volee.contains(":*") {
             return Vec::new();
         }
+        // The home is read without a question each time: the read tools
+        // (Read, Glob and Grep follow the `Read` rule), `ls` and `git
+        // rev-parse`. Nothing there writes. `--add-dir` would ask the person
+        // to trust the folder, so the rules do it.
         vec![
             format!("Bash({volee} setup --detect --json)"),
             format!("Bash({volee} propose:*)"),
+            "Read(~/**)".to_owned(),
+            "Bash(ls *)".to_owned(),
+            "Bash(git -C * rev-parse *)".to_owned(),
         ]
     }
 
@@ -154,14 +161,8 @@ impl SetupSession {
             // `=`: it takes several values and would swallow the prompt.
             "--disallowedTools=Edit,Write,NotebookEdit".to_owned(),
         ];
-        // The home is read without a question each time (`ls`, `find`, `git
-        // rev-parse` and the read tools); what Claude Code keeps for itself
-        // stays closed. Nothing is written there: no edit tool, and every
-        // other command still asks.
-        if let Some(home) = self.env.get("HOME").filter(|home| !home.is_empty()) {
-            argv.push(format!("--add-dir={home}"));
-            argv.push("--disallowedTools=Read(~/.claude/**)".to_owned());
-        }
+        // Claude Code's own folder stays closed, whatever is allowed.
+        argv.push("--disallowedTools=Read(~/.claude/**)".to_owned());
         argv.extend(
             self.allowed()
                 .into_iter()
@@ -208,10 +209,12 @@ no file.
 ## Read these, and nothing else without saying why first
 
 - The detection above, and again when you check your work: `{volee} setup --detect --json`
-- The disk, read only, to complete the list of projects: `ls`, `find <folder> -maxdepth 3 \
--name .git -type d`, `git -C <path> rev-parse --show-toplevel`. Look in the folders where the \
-person works (the paths above show where), never the whole disk, never `node_modules`, \
-`Library` or hidden folders. Say what you are about to look at before each command.
+- The disk, read only, to complete the list of projects, without being asked each time: your \
+Read, Glob and Grep tools anywhere under the home (to find repositories, look for \
+`<folder>/*/.git/HEAD` with Glob), `ls <folder>`, and `git -C <path> rev-parse --show-toplevel`. \
+Nothing else is allowed, and a shell loop, `cd`, `;`, `&&`, a pipe or a `for` always stops to ask the person: use one simple command per call, or better the Glob tool, which asks nothing. No `find`, no `cat`. Look in the folders where the person works (the \
+paths above show where), never the whole disk, never `node_modules`, `Library` or hidden \
+folders. Say what you are looking at in one short line, not before each command.
 - Never read `~/.claude`: volee has read the names of its folders for you, nothing more.
 
 ## Write here
@@ -342,8 +345,12 @@ mod tests {
                 "--permission-mode",
                 "manual",
                 "--disallowedTools=Edit,Write,NotebookEdit",
+                "--disallowedTools=Read(~/.claude/**)",
                 "--allowedTools=Bash(volee setup --detect --json)",
                 "--allowedTools=Bash(volee propose:*)",
+                "--allowedTools=Read(~/**)",
+                "--allowedTools=Bash(ls:*)",
+                "--allowedTools=Bash(git -C * rev-parse *)",
                 "--append-system-prompt-file",
                 "/state/briefs/setup.md",
                 "--",
@@ -361,6 +368,9 @@ mod tests {
             [
                 "Bash('/a b/volee-dev' setup --detect --json)",
                 "Bash('/a b/volee-dev' propose:*)",
+                "Read(~/**)",
+                "Bash(ls *)",
+                "Bash(git -C * rev-parse *)",
             ]
         );
         for path in ["'/a*/volee'", "'/a (b)/volee'", "'/a:*/volee'"] {
@@ -371,14 +381,17 @@ mod tests {
 
     #[test]
     fn the_home_is_read_without_asking_and_claude_own_folder_is_not() {
-        let mut with_home = session();
-        with_home
-            .env
-            .insert("HOME".to_owned(), "/home/ada".to_owned());
-        let argv = with_home.argv();
-        assert!(argv.contains(&"--add-dir=/home/ada".to_owned()), "{argv:?}");
+        let argv = session().argv();
+        for rule in ["Read(~/**)", "Bash(ls *)", "Bash(git -C * rev-parse *)"] {
+            assert!(
+                argv.contains(&format!("--allowedTools={rule}")),
+                "{rule}: {argv:?}"
+            );
+        }
         assert!(argv.contains(&"--disallowedTools=Read(~/.claude/**)".to_owned()));
-        // Still no edit tool and still manual: only reads were opened.
+        // No folder is added (it would ask to be trusted), no edit tool is
+        // allowed, and the mode stays manual.
+        assert!(!argv.iter().any(|word| word.starts_with("--add-dir")));
         assert!(argv.contains(&"--disallowedTools=Edit,Write,NotebookEdit".to_owned()));
         assert!(argv.contains(&"manual".to_owned()));
     }

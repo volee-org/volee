@@ -1,6 +1,5 @@
 ---
 source: crates/volee-tui/src/setup/tests.rs
-assertion_line: 403
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
@@ -16,8 +15,8 @@ expression: "screen(&mut app, 100, 30)"
   ┃  PROJECTS LISTED SO FAR                                                                      ┃
   ┃    api                                                                                       ┃
   ┃                                                                                              ┃
-  ┃  Each project is proposed in a pane beside the session: read it, Enter runs it.              ┃
-  ┃  When the session ends, volee shows the result.                                              ┃
+  ┃  The session hands over the whole list at once; nothing is written until you validate it.    ┃
+  ┃  When it ends, volee shows the list here: one line per project, one Enter.                   ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃

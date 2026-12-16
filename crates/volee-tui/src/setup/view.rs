@@ -706,9 +706,12 @@ fn following(wizard: &Wizard) -> Lines {
     blank(&mut lines);
     dim(
         &mut lines,
-        "Each project is proposed in a pane beside the session: read it, Enter runs it.",
+        "The session hands over the whole list at once; nothing is written until you validate it.",
     );
-    dim(&mut lines, "When the session ends, volee shows the result.");
+    dim(
+        &mut lines,
+        "When it ends, volee shows the list here: one line per project, one Enter.",
+    );
     lines
 }
 
