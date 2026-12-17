@@ -96,7 +96,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.require("it opened in a tmux window of the journey", window)
 
     def listed():
-        done = j.run([j.claude_program, "agents", "--json", "--all"], env=j.person)
+        done = j.run([j.claude_program, "agents", "--json", "--all"], env=dict(j.env, VJ_UNFILTERED="1"))
         try:
             return next((s for s in json.loads(done.stdout or "[]") if s.get("pid") == pid), None)
         except json.JSONDecodeError:

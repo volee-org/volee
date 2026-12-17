@@ -19,11 +19,26 @@ Each check prints `PASS` or `FAIL`, and the exit status is 0 only when every che
 every journey passed. When a check fails, every window the journey had is printed before
 it is closed. `--keep` leaves them running: `tmux -L volee-journey-<id> attach`.
 
-Needed: Python 3.9 or later (standard library only), `cargo`, `tmux`, a signed-in Claude
-Code, and the sandbox repositories `alpha`, `beta` and `gamma` in
+Needed: Python 3.9 or later (standard library only), `cargo`, `tmux`, a Claude Code that is
+installed, **a test token** (below), and the sandbox repositories `alpha`, `beta` and `gamma` in
 `~/volee-sandboxes` (or the folder named by `VOLEE_JOURNEY_SANDBOXES`), each with a `main` branch and trusted by Claude Code
 once. Rex only for a journey that opens a Rex session. The agents are `haiku` sessions
 (`--model` changes it): a full run spends a little quota.
+
+## The test token
+
+The journeys never use your own Claude Code account. They run `claude` with a token of their
+own, made once by you with `claude setup-token` and saved, by you, at
+`~/.local/state/volee-journeys/claude-oauth-token` (folder `700`, file `600`; anything looser is
+refused). The harness reads it there and gives it to `claude` as `CLAUDE_CODE_OAUTH_TOKEN` in
+the environment of that one call, through the shim; without the file (or with an empty one) it
+refuses to start, and there is no fallback. The token is never printed, logged, or written to
+a file: the output is redacted, the shell's environment is recorded by names only, and every
+run ends with a scan of its files and of the proofs it kept. `python3 journeys/scan_token.py
+<folder>` runs the same scan on any folder you want to publish.
+
+`VOLEE_JOURNEY_PROOFS=<folder>` keeps, for each run, the transcripts of its sessions and the calls
+volee made to `claude`, in `<folder>/<journey>-<id>/`.
 
 ## What each covers
 
@@ -49,11 +64,19 @@ Each run has a directory of its own under `/tmp` with the home, `config.lua`, da
 socket and hook port of its volee, a private tmux server, and notifications and the
 automatic review off. Nothing of yours is read into it:
 
-- `claude` on the PATH of volee is a shim: it gives Claude Code your real home (its
-  sign-in is there) and filters `claude agents --json` to the sessions of this run, so
-  that no other session of the machine is ever listed, typed to or ended.
-- The sessions a journey starts read the sandbox's settings and volee's hooks, never
-  `~/.claude/settings.json`. The hooks are in a file of the run, given with `--settings`.
+- `claude` on the PATH of volee is a shim. Every run has a Claude Code configuration directory
+  of its own (`home/.claude` under the run's folder, with a `.claude.json` that has the welcome
+  done and the sandbox trusted), given as `CLAUDE_CONFIG_DIR` to volee and to every `claude` it
+  starts. The shim refuses (exit 97) any call without it, with the person's `~/.claude`, or with a
+  folder outside the run, so no session, no `--bg` and no background daemon can reach your
+  account. Claude Code's background daemon is keyed by that folder
+  (`/tmp/cc-daemon-<uid>/<sha256(folder)[:8]>`): each run has its own, stopped at the end and checked
+  to be gone. The guard also watches, every 250 ms, that the daemons of your own account
+  (key of `~/.claude`) do not change, and stops the run if they do. The shim also filters
+  `claude agents --json` to the sessions of this run. The transcripts are in the run's folder, not
+  in your `~/.claude/projects`.
+- The sessions a journey starts read the sandbox's settings, volee's hooks and the run's own
+  account file, never `~/.claude/settings.json`. The hooks are in a file of the run, given with `--settings`.
 - `VOLEE_COMMAND` is the absolute path of a wrapper, `bin/volee` in the run's directory,
   that sets the whole environment again. volee types that word into new panes, whose
   shell has the machine's PATH: it can only reach the binary under test and its files.

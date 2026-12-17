@@ -74,7 +74,8 @@ def interface(j, cwd=None, cols=200, rows=40):
     shell writes its environment to `<workdir>/volee-env.txt` before it starts volee, which
     inherits it. Returns the pane."""
     envfile = os.path.join(j.workdir, "volee-env.txt")
-    script = 'env > "$1"; shift; "$0" "$@"; echo "volee-ended $?"; exec sleep 600'
+    # Only the NAMES are written: no value of the environment ever reaches a file.
+    script = 'env | cut -d= -f1 > "$1"; shift; "$0" "$@"; echo "volee-ended $?"; exec sleep 600'
     return j.window(["env", "-u", "TMUX", "-u", "TMUX_PANE", "sh", "-c", script, j.command,
                      envfile], cwd=cwd, cols=cols, rows=rows, name="volee")
 
@@ -82,8 +83,8 @@ def interface(j, cwd=None, cols=200, rows=40):
 def environment_names(j):
     """The names of the variables volee's terminal had, as the shell wrote them."""
     text = J.read_text(os.path.join(j.workdir, "volee-env.txt")) or ""
-    return [line.split("=", 1)[0] for line in text.splitlines()
-            if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", line)]
+    return [line.strip() for line in text.splitlines()
+            if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", line.strip())]
 
 
 def check_no_multiplexer(j):
@@ -144,7 +145,7 @@ def show_arguments(call):
 def background_sessions(j):
     """Every session `claude agents --json --all` lists, whoever started it: the account
     is the machine's, so a journey keeps only the one it names (by name and folder)."""
-    done = j.run([j.claude_program, "agents", "--json", "--all"], env=j.person)
+    done = j.run([j.claude_program, "agents", "--json", "--all"], env=dict(j.env, VJ_UNFILTERED="1"))
     try:
         data = json.loads(done.stdout or "[]")
     except json.JSONDecodeError:
@@ -245,3 +246,13 @@ def attach_report(j, session):
     rows = ["{} <- {}: {}".format(pid, parent, command[:110])
             for pid, (parent, command) in table.items() if " attach" in command]
     return {"volee": volee_pid(j), "attach": rows[:6], "wanted": (session.get("id") or "")[:8]}
+
+
+def check_run_daemon(j):
+    """After a `--bg` of the run: Claude Code's background daemon is the run's own, keyed by
+    the run's configuration directory, and not the one of the person's account."""
+    made = j.wait(lambda: j.daemon_sockets(), 20)
+    j.check("the run's own background daemon exists, keyed by the run's directory "
+            "(/tmp/cc-daemon-<uid>/<key>)", bool(made), j.daemon_keys())
+    j.check("and it is not the person's: the key is not the one of ~/.claude",
+            J.REAL_DAEMON_KEY not in j.daemon_keys())

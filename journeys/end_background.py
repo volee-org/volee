@@ -32,7 +32,7 @@ def run(j):
                   "--name", name, "--permission-mode",
                   "acceptEdits", "--setting-sources", "project,local", "--settings",
                   j.hook_settings(), "-w", name, "--", IDLE],
-                 env=j.person, cwd=j.sandbox.path)
+                 cwd=j.sandbox.path)
     j.require("claude --bg backgrounds the session", made.returncode == 0
               and "backgrounded" in made.stdout, made.stdout + made.stderr)
     j.require("Claude Code lists it as a background session with a process",

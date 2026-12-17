@@ -53,12 +53,13 @@ def run(j):
     made = j.run([os.path.join(j.workdir, "bin", "claude"), "--bg", "--model", j.model,
                   "--name", name, "--permission-mode", "acceptEdits", "--setting-sources",
                   "project,local", "--settings", j.hook_settings(), "--", IDLE],
-                 env=j.person, cwd=sandbox)
+                 cwd=sandbox)
     j.require("claude --bg backgrounds the session", made.returncode == 0
               and "backgrounded" in made.stdout, made.stdout + made.stderr)
     session_bg = j.wait(lambda: N.find_session(j, name, sandbox), 90, 1)
     j.require("Claude Code lists it as a background session", session_bg)
     N.adopt_id(j, session_bg)
+    N.check_run_daemon(j)
     j.require("it finishes its turn", N.resting(j, name))
     K.clear_filter(ui)
     ui.keys("/")

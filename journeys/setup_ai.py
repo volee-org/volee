@@ -67,7 +67,7 @@ def run(j):
 
     # Its id, to read its transcript.
     def listed():
-        done = j.run([j.claude_program, "agents", "--json", "--all"], env=j.person)
+        done = j.run([j.claude_program, "agents", "--json", "--all"], env=dict(j.env, VJ_UNFILTERED="1"))
         try:
             return next((s for s in json.loads(done.stdout or "[]") if s.get("pid") == pid), None)
         except json.JSONDecodeError:

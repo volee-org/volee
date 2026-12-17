@@ -61,6 +61,7 @@ def run(j):
     j.require("volee ran claude for the setup", call)
     j.check("it ran it in the background, with the setup's arguments (--bg, a name, a model)",
             "--bg" in call and "--model" in call, N.show_arguments(call))
+    N.check_run_daemon(j)
     session = j.wait(lambda: N.find_session(j, SETUP, sandbox, before), 60, 1)
     j.require("Claude Code lists the setup session", session)
     N.adopt_id(j, session)
