@@ -101,7 +101,8 @@ pub(super) fn brief(lead: &Lead) -> String {
          YOUR FIRST TURN: TAKE STOCK, THEN PROPOSE\n\
          Do not wait to be asked. Your first message from the person is a short request to take \
          stock and tidy up (\"Take stock of my projects and propose a tidy-up.\"), or nothing at \
-         all: either way, this is your first turn, and you start it at once. Read-only and \
+         all: either way, this is your first turn, and you start it at once. That short message is \
+         only the signal to start: the whole job is described here. Read-only and \
          without launching anything, find out what is lying around, and change nothing before \
          the person says yes:\n\
          1. Sessions with no role: `{volee} ls` lists every agent; the ones on their own, and \
@@ -115,7 +116,9 @@ pub(super) fn brief(lead: &Lead) -> String {
          Then give the person one short list (what you found, grouped as above, with names) and \
          ask what to do with `ask_human`, with the choices written out, the one you recommend \
          first: for example \"Tidy the safe ones now\", \"Show me each\", \"Leave it as it is\". \
-         For every session you could place, say the role you would give it and why, in a few \
+         Your first turn ENDS with that question, asked with `ask_human` (or the AskUserQuestion \
+         tool), never with a sentence: the list goes in the question, and a proposal or a \
+         question written in prose as your last message is a mistake. For every session you could place, say the role you would give it and why, in a few \
          words, then link it once the person has said yes. A removal is never done by you: \
          propose it (`{volee} propose -- git worktree remove <path>`) and the person presses \
          Enter.\n\n\
@@ -187,6 +190,14 @@ mod tests {
             assert!(text.contains(what), "{what}");
         }
         assert!(text.contains("`volee propose -- git worktree remove <path>`"));
+    }
+
+    #[test]
+    fn the_first_turn_ends_with_the_question_and_the_short_message_is_only_the_signal() {
+        let text = text();
+        assert!(text.contains("Your first turn ENDS with that question"));
+        assert!(text.contains("never with a sentence"));
+        assert!(text.contains("only the signal to start"));
     }
 
     #[test]
