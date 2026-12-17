@@ -1,13 +1,16 @@
-"""Question: a real agent asks with choices, then with free text, and is answered from volee.
+"""Question: a real agent asks with choices, then with free text, and is answered from volee
+or from its own terminal, whichever comes first.
 
-A haiku session is asked to use AskUserQuestion, three times: single choice, free text, multiple choice (space or its number ticks). The question shows in the panel; `o`
-opens it, a number chooses and Enter sends. The second one is answered on the "Other
-answer" line with typed text. What the agent received is read in its transcript (the
-tool result), never in what it says.
+A haiku session is asked to use AskUserQuestion, four times: single choice, free text, multiple choice (space or its number ticks). The question shows in the panel while
+Claude Code shows its own dialog; `o` opens it, a number chooses and Enter sends, and the
+dialog goes. The second one is answered on the "Other answer" line with typed text. The
+fourth is answered in the agent's own terminal: the card leaves. What the agent received is
+read in its transcript (the tool result), never in what it says.
 
     python3 journeys/question.py
 """
 import journey as J
+import nomux as N
 
 CHOICE = ("Use the AskUserQuestion tool exactly once, with one question \"Which fruit?\" "
           "(header \"Fruit\"), single choice, and exactly these three options: Apple, "
@@ -20,7 +23,14 @@ MULTI = ("Use the AskUserQuestion tool exactly once, with one question \"Which c
          "Blue. Do nothing else, whatever the answer.")
 
 
-def run(j):
+TERMINAL = ("Use the AskUserQuestion tool exactly once, with one question \"Which tree?\" "
+            "(header \"Tree\"), single choice, and exactly these two options: Oak, Pine. "
+            "Do nothing else, whatever the answer.")
+# What Claude Code's own question dialog says at its foot.
+DIALOG = "enter to select"
+
+
+def run(j, nomux=False):
     j.require("the journey's daemon starts", j.start_daemon())
     typed = "teal-" + j.prefix
 
@@ -31,8 +41,12 @@ def run(j):
         return find
 
     agent = j.agent("ask", CHOICE)
-    ui = j.interface()
+    ui = N.interface(j) if nomux else j.interface()
+    if nomux:
+        N.check_no_multiplexer(j)
     j.require("the question shows in the panel", ui.card("Which fruit?", "Banana"))
+    j.check("and Claude Code shows its own question dialog in the agent's terminal meanwhile",
+            agent.pane.sees("Which fruit?", DIALOG, timeout=10), agent.pane.screen()[-400:])
     call = asked(agent, "Which fruit?")
     j.check("while it is held the agent has no answer yet",
             (call() or {}).get("result") is None)
@@ -46,6 +60,8 @@ def run(j):
             got and got["result"][:160])
     j.check("the answer was not a refusal", got and not got["error"])
     j.check("the card leaves", ui.lacks("Which fruit?"))
+    j.check("and the dialog of the agent's terminal closes by itself",
+            agent.pane.lacks(DIALOG, timeout=15), agent.pane.screen()[-400:])
 
     j.require("the agent finishes its turn", j.wait(agent.resting, 90, 1))
     agent.pane.type(FREE, pause=1)
@@ -85,8 +101,24 @@ def run(j):
             and "Green" not in got["result"].replace("Which colours?", ""),
             got and got["result"][:160])
     j.check("the card leaves", ui.lacks("Which colours?"))
+    j.require("the agent finishes its turn", j.wait(agent.resting, 90, 1))
+    agent.pane.type(TERMINAL, pause=1)
+    agent.pane.keys("Enter")
+    j.require("a fourth question reaches the agent",
+              j.wait(lambda: any("Which tree?" in text for text in agent.prompts()), 30))
+    call = asked(agent, "Which tree?")
+    j.require("it shows as a question", ui.card("Which tree?", "Pine"))
+    j.require("and the agent's terminal shows its dialog",
+              agent.pane.sees("Which tree?", DIALOG, timeout=10))
+    # Answered where the agent is, not in volee: the second option.
+    agent.pane.keys("Down", "Enter")
+    got = j.wait(lambda: (call() or {}).get("result") is not None and call(), 40)
+    j.check("the agent's tool result carries the option chosen in its terminal, Pine",
+            got and "Pine" in got["result"] and "Oak" not in got["result"].replace(
+                "Which tree?", ""), got and got["result"][:160])
+    j.check("the card leaves volee by itself", ui.lacks("Which tree?"))
     events = [e for e in j.events(agent.session_id) if "AskUserQuestion" in str(e)]
-    j.check("volee stored the three questions", len(events) >= 3, "{} events".format(len(events)))
+    j.check("volee stored the four questions", len(events) >= 4, "{} events".format(len(events)))
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
 

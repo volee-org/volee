@@ -144,7 +144,7 @@ impl SetupHost for Host {
             match outcome.change {
                 agents::Change::Wrote(count) => {
                     said.push(format!(
-                        "Connected {} ({count} hooks)",
+                        "Connected {} ({count} hook entries written)",
                         outcome.agent.name()
                     ));
                 }
