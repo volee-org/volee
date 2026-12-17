@@ -488,7 +488,7 @@ fn validate_proposal() -> Result<bool> {
     Ok(true)
 }
 
-/// Whether an answer to "[Enter] yes   [n] no" is a yes: only an empty line,
+/// Whether an answer to "Enter yes, n no" is a yes: only an empty line,
 /// `y` or `yes`. Anything else, a typo included, writes nothing.
 fn is_yes(answer: &str) -> bool {
     matches!(answer.trim().to_lowercase().as_str(), "" | "y" | "yes")
