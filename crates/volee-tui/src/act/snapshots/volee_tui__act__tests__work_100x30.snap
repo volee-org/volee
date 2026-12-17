@@ -20,7 +20,7 @@ expression: screen(&mut app)
 │                        │ ┃  ▸ A docs/orders.md  +40 −0                                           ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│                        │ ┃  d diff  r review  f fix  m merge  e/E edit  R risk  ↵ view  esc      ┃
+│                        │ ┃  d diff  r review  f fix  m merge  e/E edit  ↵ view  esc close        ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
 │ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
