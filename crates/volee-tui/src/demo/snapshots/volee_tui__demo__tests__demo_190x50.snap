@@ -7,13 +7,13 @@ expression: "screen(&mut demo, width, height)"
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead · Opus 5.5 ────────────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 2              │
-│   ◆ lead                   ◉ │ ┃                                    │ ● working · 24 min                       │                                     ┃│ refunds-api    permission   2 min  │
+│   ◆ lead                   ◉ │ ┃                                    │ ● working · 24 min                       │                                     ┃│ refunds-api   permission    2 min  │
 │                              │ ┃                                    │ missions 1  workers 3                    │                                     ┃│   Bash: make migrate               │
-│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▱▱▱▱▱▱▱▱ 31%                     │                                     ┃│ search-spike   question     4 min  │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▱▱▱▱▱▱▱▱ 31%                     │                                     ┃│ search-spike  question      4 min  │
 │   ◆ refunds                ◉ │ ┃                                    │ api                                      │                                     ┃│   Which search index should I try… │
 │                              │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
 │ ▾ ON THEIR OWN ───────────── │ ┃                                                          ┊                                                          ┃│ ✓ TO READ · 1                      │
-│   ○ notes                  ○ │ ┃                                             •┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                               ┃│ docs-fix       finished     9 min  │
+│   ○ notes                  ○ │ ┃                                             •┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                               ┃│ docs-fix      finished      9 min  │
 │   ◉ search-spike           ◉ │ ┃                                             ┊                                       ┊                               ┃│   +15 −12 ↑1                       │
 │                              │ ┃                             ╭─ refunds · Sonnet 5.5 ───────╮            ╭─ docs-fix ────────────╮                   ┃│                                    │
 │                              │ ┃                             │ ● working · 17 min           │            │ ✓ finished · 9 min    │                   ┃│                                    │

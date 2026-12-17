@@ -9,7 +9,7 @@ expression: text(&buffer)
 │ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 0              │
 │   ◆ lead-shop              ○ │ ┃                                    │ ○ idle · 41 min                          │                                     ┃│                                    │
 │                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│ ✓ TO READ · 1                      │
-│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│ docs-api       finished     26 min │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│ docs-api      finished      26 min │
 │   ◆ auth-refactor          ⠴ │ ┃                                    │ shop                                     │                                     ┃│   +40 −0 ↑1                        │
 │   ◆ checkout               ○ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
 │                              │ ┃                                                          ┊                                                          ┃│                                    │

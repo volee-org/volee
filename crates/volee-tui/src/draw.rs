@@ -727,10 +727,10 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 fg(theme::TEXT)
             };
             let status = app.status(agent);
-            put(buffer, inside.x + 1, y, 14, &App::name(agent), style);
+            put(buffer, inside.x + 1, y, 13, &App::name(agent), style);
             put(
                 buffer,
-                inside.x + 16,
+                inside.x + 15,
                 y,
                 13,
                 &status.words(),

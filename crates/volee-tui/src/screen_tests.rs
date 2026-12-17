@@ -1179,3 +1179,25 @@ fn the_command_of_the_dialog_breaks_between_words_and_a_blank_name_is_not_an_err
         "{shown}"
     );
 }
+
+#[test]
+fn the_column_keeps_a_space_between_what_an_agent_waits_for_and_since_when() {
+    let mut app = app();
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == "docs-api" {
+            agent.alive = true;
+            agent.state = Some(AgentState::NeedsInput {
+                request: volee_core::state::InputRequest::Dialog,
+            });
+        }
+    }
+    let shown = screen(&mut app, 190, 50);
+    let row = shown
+        .lines()
+        .find(|line| line.contains("waits for you "))
+        .expect("a row says it waits for you");
+    assert!(
+        !row.contains("waits for you1") && !row.contains("waits for you2"),
+        "{row}"
+    );
+}
