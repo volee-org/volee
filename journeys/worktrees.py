@@ -3,7 +3,7 @@
 Two workers (haiku) are launched with `volee launch worker`, each in a worktree of the
 sandbox: `wa` does nothing (its branch is empty), `wb` commits one file under trials/.
 The Worktrees screen (`5`) shows both with their branch and the base. `c` on one whose
-agent still runs is refused with the reason. After `X` ends the agents: the empty
+agent still runs is refused with the reason. After `Space a k` ends the agents: the empty
 branch is a worktree that holds nothing and `c` removes it; the committed one is kept
 until its work has landed, which the journey does as a person would, with
 `git merge --no-ff`. Then `c`, `y` removes it, the branch stays, the row leaves and the
@@ -51,11 +51,12 @@ def select(ui, branch):
 
 
 def end(j, ui, name):
-    """Ends the agent `name` from the Tree: `X`, then `y`."""
+    """Ends the agent `name` from the Tree: `Space a k`, then `y`."""
     ui.keys("1", "/")
     ui.type(name)
-    ui.keys("Enter", "X")
-    j.require("X asks before it ends " + name, ui.sees("end " + name + "?"))
+    ui.keys("Enter")
+    ui.keys("Space", "a", "k")
+    j.require("Space a k asks before it ends " + name, ui.sees("end " + name + "?"))
     time.sleep(1)  # A decision key is ignored for half a second after a window opens.
     ui.keys("y")
     j.require(name + " ends",
@@ -148,7 +149,7 @@ def run(j):
     ui.keys("5")
     j.check("the worker's commit is not delivered: its worktree stays, and says why",
             ui.sees("worktree-" + commits, "no proof that its work landed", timeout=30))
-    ui.show("after X")
+    ui.show("after Space a k")
     # Its agent ended, its commit did not land: the work is still to read, and the
     # worker is still in the rail (on its own, nobody is above it).
     ui.keys("3")
