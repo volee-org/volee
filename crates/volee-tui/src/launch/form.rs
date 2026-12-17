@@ -1,4 +1,4 @@
-//! The dialog of `+`: its fields and what the keys do to them. The only IO
+//! The dialog of `space a w`: its fields and what the keys do to them. The only IO
 //! is listing the directories that complete a typed path.
 
 use std::path::{Path, PathBuf};

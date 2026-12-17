@@ -190,7 +190,7 @@ enum AgentsCommand {
 enum ThemeCommand {
     /// List the themes, the one in use marked with `*`.
     Ls,
-    /// Choose a theme, as `T` does in the interface.
+    /// Choose a theme, as `space u t` does in the interface.
     Set {
         /// A theme of `theme ls`.
         name: String,

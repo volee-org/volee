@@ -53,7 +53,7 @@ return {
   -- animations = true,
 
   -- The theme of the terminal interface (see `volee theme ls`). Set here, it
-  -- wins over the one chosen with `T` in the interface.
+  -- wins over the one chosen with `space u t` in the interface.
   -- theme = "auto",
 
   -- What `d` opens on a change: "delta" (default), "lazygit" (uncommitted

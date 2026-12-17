@@ -1,4 +1,4 @@
-//! `volee launch` and `volee propose`: what the interface does with `+`, for
+//! `volee launch` and `volee propose`: what the interface does with `space a w`, for
 //! a lead or a coordinator to type from its own pane, so that what it
 //! launches lands in the same multiplexer.
 

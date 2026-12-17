@@ -4,7 +4,7 @@
 //!
 //! - [`app`]: the state and what keys and clicks do to it, without any IO.
 //! - [`draw`]: the screen as a function of that state.
-//! - [`theme`]: the colors, chosen with `T`.
+//! - [`theme`]: the colors, chosen with `space u t`.
 //! - [`see`]: finding an agent's terminal and saying where it is.
 //! - `live`: the live view of an agent inside volee.
 //! - `teach` and `demo`: what a new user is shown, and an invented machine.

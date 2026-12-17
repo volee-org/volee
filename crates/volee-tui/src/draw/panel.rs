@@ -320,7 +320,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         keys.extend(there.as_deref());
         keys.extend(["L Link", "o Open its card", "/ Filter"]);
         if app.selected_mission().is_some() {
-            keys.push("x Close mission");
+            keys.push("space a c Close mission");
         }
         keys.join("    ")
     };

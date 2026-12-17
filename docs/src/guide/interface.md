@@ -25,7 +25,7 @@ The mouse selects with a click and scrolls with the wheel.
 
 With no agent, the Tree says so: what will show up there (a permission to
 give, a question to answer, a piece of finished work to read) and how to start
-one (`claude` in a repository, or `+` here). The keys it names are read from
+one (`claude` in a repository, or `space a w` here). The keys it names are read from
 the same list as the guided start's last screen, so they cannot disagree with
 what the interface does.
 
@@ -141,7 +141,7 @@ from depends on where the agent runs:
 | Claude Code's background (no pane), **with or without a multiplexer** | A terminal of volee's own running `claude attach <id>`, exactly the size of the view and following it when the window changes. The session lives in Claude Code: `ctrl+q` ends the client and the session keeps running. |
 | A bare terminal tab | Nothing to open: the view says to press `←` on its empty prompt, in its terminal. Claude Code then moves it to the background, and `↵` opens it here. |
 
-What volee starts itself (the setup session, `+` worker, mission or lead)
+What volee starts itself (the setup session, `space a w`, `a m` or `a l`: worker, mission or lead)
 opens the same way when no multiplexer runs volee: it starts in Claude Code's
 background, with the arguments it has in a tab, and opens at once in volee. With
 a multiplexer it is a new tab, as before. Either way, leaving volee, or
@@ -159,7 +159,7 @@ text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 
 ## New worker, mission or lead
 
-`+` opens a dialog:
+`space a w` (worker), `space a m` (mission) and `space a l` (lead) open a dialog:
 
 | Choice | What it starts |
 | --- | --- |
@@ -185,7 +185,7 @@ The model cycles through `sonnet` (the one it starts on), `opus`, `haiku` and
 choices apply to the workers a mission or a lead starts; for a lead they start
 on `its choice`.
 
-A worker starts in Claude Code's own permission mode: `+` passes none, so under
+A worker starts in Claude Code's own permission mode: `space a w` passes none, so under
 `auto` it decides permissions itself and none reaches volee (see
 [See it work](getting-started.md#see-it-work)).
 
@@ -206,7 +206,7 @@ other key drops the offer.
 
 A mission stays on screen until you close it: its coordinator, its workers and
 who asked for it are still listed after their sessions ended, as `ended`.
-Select one of them and press `x`. A window names the agents and offers a line
+Select one of them and press `space a c`. A window names the agents and offers a line
 saying how it ended (the objective's first line unless you change it); `↵`
 closes, `esc` cancels.
 
@@ -219,7 +219,7 @@ worktree. Closed missions fold into a `closed (N)` line under **Missions**:
 
 ## Ending an agent
 
-Select it and press `X`. A window says what happens; `y` ends it, `esc` leaves
+Select it and press `space a k`. A window says what happens; `y` ends it, `esc` leaves
 it. Claude Code is told to quit (`SIGTERM`; `claude stop` for a background
 session): nothing is typed into its pane. A turn in progress stops. Its
 worktree and branch stay, and `claude --resume` takes the conversation up
@@ -246,7 +246,7 @@ the view.
 
 ## Themes
 
-`T` lists the themes and shows the one under the cursor on the whole screen.
+`space u t` lists the themes and shows the one under the cursor on the whole screen.
 `↵` keeps it, `esc` goes back. `b` paints the theme's background instead of
 keeping your terminal's. The default follows the terminal. See
 [Themes](../reference/themes.md).

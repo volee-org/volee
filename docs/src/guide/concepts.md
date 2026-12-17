@@ -20,14 +20,14 @@ its work. It is shown under its agent.
 | **Mission** | One goal that needs more than one task, usually over several repositories |
 | **Coordinator** | The session that runs a mission: it splits the goal, launches the workers and follows them. It edits no file |
 | **Lead** | A session you talk to: it starts workers and missions, and edits no file |
-| **On their own** | Sessions you started yourself, and workers launched with nobody above them (`+` with no parent). **Background** holds those in Claude Code's background |
+| **On their own** | Sessions you started yourself, and workers launched with nobody above them (`space a w` with no parent). **Background** holds those in Claude Code's background |
 
 A coordinator or a lead merges nothing and closes nothing. The finished work of
 each of its workers reaches you like any other (`m`, then `y`, see
 [Decisions and finished work](decisions.md)), and you close the mission
-yourself with `x`.
+yourself with `space a c`.
 
-volee knows these links for what it launched (from `+` or `volee launch`). A
+volee knows these links for what it launched (from `space a w` or `volee launch`). A
 session started by hand is on its own, unless an
 [external agent registry](../reference/environment.md#external-agent-registry)
 you named says who it works for.

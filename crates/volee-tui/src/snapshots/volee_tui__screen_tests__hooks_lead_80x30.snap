@@ -29,6 +29,6 @@ expression: shown
 │ 52200.                                                                       │
 │ Run volee agents setup: it joins at its next turn.                           │
 │ shop-web · feat/checkout · worker of checkout                                │
-│ ↵ View    L Link    o Open its card    / Filter    x Close mission           │
+│ ↵ View    L Link    o Open its card    / Filter    space a c Close mission   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   web-checkout  . 1 hidden   ↵ view   o open   ␣ menu   ? help   q quit
