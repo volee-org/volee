@@ -103,8 +103,8 @@ def run(j):
     j.volee("repos", "add", j.sandbox.path)
     status = j.volee("agents", "status", "--agent", "claude")
     j.say(status.stdout)
-    j.check("status says the project holds earlier http entries",
-            "earlier hooks" in status.stdout and "http entries of this daemon" in status.stdout,
+    j.check("status says the project holds earlier entries volee no longer writes",
+            "earlier hooks" in status.stdout and "entries volee no longer writes" in status.stdout,
             status.stdout[-200:])
     done = j.volee("agents", "setup", "--agent", "claude")
     j.say(done.stdout)
