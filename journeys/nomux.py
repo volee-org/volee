@@ -256,3 +256,47 @@ def check_run_daemon(j):
             "(/tmp/cc-daemon-<uid>/<key>)", bool(made), j.daemon_keys())
     j.check("and it is not the person's: the key is not the one of ~/.claude",
             J.REAL_DAEMON_KEY not in j.daemon_keys())
+
+
+# ---- the end of the setup session: its last message, read in the transcript ----------------
+
+NEXT_STEPS = {  # path -> (words the last message must contain, words of the other paths' steps)
+    "volee": (("ctrl+q",), ("/exit", "tmux")),
+    "here": (("/exit",), ("ctrl+q", "tmux")),
+    "tab": (("tmux", "volee"), ("ctrl+q", "/exit")),
+}
+ASKS = ("tell me", "let me know when", "let me know once", "dis-moi", "confirm when")
+
+
+def last_assistant_text(agent):
+    """The text of the last assistant message of the transcript that has some, or None."""
+    last = None
+    for entry in agent.transcript():
+        if entry.get("type") != "assistant":
+            continue
+        content = (entry.get("message") or {}).get("content")
+        text = "\n".join(block.get("text", "") for block in content
+                         if isinstance(block, dict) and block.get("type") == "text") \
+            if isinstance(content, list) else (content if isinstance(content, str) else "")
+        if text.strip():
+            last = text
+    return last
+
+
+def check_end(j, agent, path):
+    """The session says it is done and ends with the step of its own path: read in the
+    transcript, never on the screen."""
+    must, must_not = NEXT_STEPS[path]
+    text = j.wait(lambda: last_assistant_text(agent), 60, 2) or ""
+    low = text.lower()
+    last_line = next((line for line in reversed(text.splitlines()) if line.strip()), "")
+    j.say("last message of the setup session ({} path), final line: {}".format(path, last_line.strip()[:200]))
+    j.check("{}: the last assistant message has the step of its path ({})".format(path, " + ".join(must)),
+            all(word in low for word in must), last_line.strip()[:200])
+    j.check("{}: and the step is its last line".format(path), all(word in last_line.lower() for word in must),
+            last_line.strip()[:200])
+    j.check("{}: it has none of the other paths' steps ({})".format(path, ", ".join(must_not)),
+            not any(word in low for word in must_not), [w for w in must_not if w in low])
+    j.check("{}: it does not ask to be told when it is done".format(path),
+            not any(phrase in low for phrase in ASKS), [p for p in ASKS if p in low])
+    return text
