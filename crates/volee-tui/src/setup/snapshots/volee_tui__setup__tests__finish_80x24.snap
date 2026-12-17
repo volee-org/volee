@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  · …
+────────────────────────────────────────────────────────────────────────────────
+  ┏━ you're set ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                          ┃
+  ┃  WHAT IS SET                                                             ┃
+  ┃  ✓ Theme           Follow the terminal                                   ┃
+  ┃  ✓ AI              Claude Code                                           ┃
+  ┃  ✓ Projects        api and web                                           ┃
+  ┃  ○ Agents          not connected: volee agents setup connects them       ┃
+  ┃                                                                          ┃
+  ┃  FOUR GESTURES                                                           ┃
+  ┃    ↵    opens an agent, to see it or to answer it                        ┃
+  ┃    top  what waits for you is shown at the top of the screen             ┃
+  ┃    +    starts an agent that volee follows                               ┃
+  ┃    ?    shows every key                                                  ┃
+  ┃                                                                          ┃
+  ┃  Undo   volee agents remove, and volee repos rm <name>                   ┃
+  ┃  Again  S, on any screen: this setup, with what has changed              ┃
+  ┃                                                                          ┃
+  ┃                                                                          ┃
+  ┃  ↵ go to volee                                                           ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   you're set                                             ↵ go to volee

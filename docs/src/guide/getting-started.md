@@ -57,6 +57,14 @@ where you are.
    everything. Nothing is written before that `↵`. `m` skips the AI: you tick
    the projects volee saw yourself.
 
+The setup ends on a **you're set** screen, before the main screen: what is set
+(theme, AI, projects, whether volee is connected to your agents), then four
+gestures, each with the key it has in your keymap: `↵` opens an agent, what
+waits for you is shown at the top of the screen, `+` starts an agent and `?`
+shows every key. One `↵` goes on to the main screen. The gestures are one list
+in the code (`gestures.rs`), and the keys printed are the ones the interface
+reacts to.
+
 `esc` closes the setup at any step, `S` opens it again later: once a
 `config.lua` exists, `S` lists your projects (`space` lists one that was only
 seen, `x` forgets one, `g` connects the AIs, `s` goes to the AI step).
@@ -89,6 +97,10 @@ before it opens. The session runs in manual permission mode, has no editing
 tools and uses your Claude account (Sonnet, or `--model`; from the screens,
 `VOLEE_SETUP_MODEL`). Answer `n` for the
 screens, or run `volee setup --detect` to only see what volee finds.
+
+When you started it in a terminal (no multiplexer) and the list is written,
+`volee setup` opens volee by itself: you do not type `volee`. On a first start
+it opens on the **you're set** screen above.
 
 ## See it work
 

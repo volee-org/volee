@@ -21,6 +21,14 @@ are on, and the bar at the bottom shows those that work right now.
 
 The mouse selects with a click and scrolls with the wheel.
 
+### When nothing waits for you
+
+With no agent, the Tree says so: what will show up there (a permission to
+give, a question to answer, a piece of finished work to read) and how to start
+one (`claude` in a repository, or `+` here). The keys it names are read from
+the same list as the guided start's last screen, so they cannot disagree with
+what the interface does.
+
 ## Views
 
 | Key | View | Holds |

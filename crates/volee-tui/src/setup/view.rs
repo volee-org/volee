@@ -350,8 +350,8 @@ fn content(
             )
         }
         Step::Done => {
-            dim(&mut keys, "↵ see your sessions");
-            ("done", done(wizard, found, context), 0, keys)
+            dim(&mut keys, "↵ go to volee");
+            ("you're set", done(wizard, found, context), 0, keys)
         }
         Step::Known => {
             let (lines, cursor) = known(wizard, found, context);
@@ -783,91 +783,90 @@ fn projects(wizard: &Wizard, context: &Context<'_>) -> (Lines, usize) {
 
 fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
     let mut lines = Lines::new();
-    let mut listed = Vec::new();
-    let mut ignored = Vec::new();
+    // What failed is said first, in red; what is set follows from the machine.
     for (task, outcome) in &wizard.wrote {
-        match (task, outcome) {
-            (Task::Theme(chosen), Ok(())) => {
-                let file = Path::new(&found.configuration.file).with_file_name(FILE);
-                let name = chosen.theme.as_deref().unwrap_or_default();
-                text(
-                    &mut lines,
-                    format!(
-                        "✓ wrote {} theme {name}",
-                        path_column(&tilde(&file, context), 45)
-                    ),
-                );
-            }
-            (Task::Config { .. }, Ok(())) => {
-                let file = tilde(Path::new(&found.configuration.file), context);
-                text(&mut lines, format!("✓ wrote {file}"));
-            }
-            (Task::Agents, Ok(())) => text(&mut lines, "✓ volee is connected to your agents"),
-            (Task::Project { name, .. }, Ok(())) => listed.push(name.as_str()),
-            (Task::Ignore { name, .. }, Ok(())) => ignored.push(name.as_str()),
-            (Task::Ignore { name, .. }, Err(why)) => {
-                lines.push((format!("✗ ignoring {name}: {why}"), fg(theme::RED)));
-            }
-            (Task::Theme(_), Err(why)) => {
-                lines.push((format!("✗ {FILE}: {why}"), fg(theme::RED)));
-            }
-            (Task::Config { .. }, Err(why)) => {
-                lines.push((format!("✗ config.lua: {why}"), fg(theme::RED)));
-            }
-            (Task::Agents, Err(why)) => {
-                lines.push((format!("✗ connecting the agents: {why}"), fg(theme::RED)));
-            }
-            (Task::Project { name, .. }, Err(why)) => {
-                lines.push((format!("✗ {name}: {why}"), fg(theme::RED)));
-            }
-        }
+        let Err(why) = outcome else { continue };
+        let line = match task {
+            Task::Ignore { name, .. } => format!("✗ ignoring {name}: {why}"),
+            Task::Theme(_) => format!("✗ {FILE}: {why}"),
+            Task::Config { .. } => format!("✗ config.lua: {why}"),
+            Task::Agents => format!("✗ connecting the agents: {why}"),
+            Task::Project { name, .. } => format!("✗ {name}: {why}"),
+        };
+        lines.push((line, fg(theme::RED)));
     }
-    if !listed.is_empty() {
-        text(&mut lines, format!("✓ listed {}", list(&listed)));
-    }
-    if !ignored.is_empty() {
-        text(
-            &mut lines,
-            format!("✓ ignored {}: their sessions are hidden", list(&ignored)),
-        );
-    }
-    blank(&mut lines);
-    head(&mut lines, "PROJECTS VOLEE KNOWS");
-    let known = wizard.known();
-    if wizard.busy {
-        dim(&mut lines, "  reading…");
-    } else if known.is_empty() {
-        dim(&mut lines, "  none: S lists them from the interface");
-    }
-    for repository in known.iter().take(10) {
-        text(
-            &mut lines,
-            format!(
-                "  {}{}",
-                column(&repository.name, 14),
-                path_column(&tilde(&repository.path, context), 50)
-            ),
-        );
-    }
-    if known.len() > 10 {
-        dim(&mut lines, format!("  and {} more", known.len() - 10));
-    }
-    blank(&mut lines);
-    text(
-        &mut lines,
-        "Sessions already open are followed from their next turn.",
+    let name = Path::new(&context.command).file_name().map_or_else(
+        || context.command.to_string(),
+        |n| n.to_string_lossy().into_owned(),
     );
     blank(&mut lines);
-    text(&mut lines, {
-        let name = Path::new(&context.command).file_name().map_or_else(
-            || context.command.to_string(),
-            |n| n.to_string_lossy().into_owned(),
+    head(&mut lines, "WHAT IS SET");
+    let look = context.look;
+    let theme_name = look
+        .themes()
+        .get(look.position())
+        .map_or_else(String::new, |t| t.name.clone());
+    fact(&mut lines, "✓", "Theme", &theme_name);
+    let ais: Vec<&str> = found
+        .ais
+        .iter()
+        .filter(|ai| ai.usable)
+        .map(|ai| ai.name)
+        .collect();
+    if ais.is_empty() {
+        fact(&mut lines, "○", "AI", "none volee works with yet");
+    } else {
+        fact(&mut lines, "✓", "AI", &list(&ais));
+    }
+    let known = wizard.known();
+    if wizard.busy {
+        fact(&mut lines, "○", "Projects", "reading…");
+    } else if known.is_empty() {
+        fact(
+            &mut lines,
+            "○",
+            "Projects",
+            "none yet: S lists them from the interface",
         );
-        format!("Undo      {name} agents remove, and {name} repos rm <name>")
-    });
-    text(
+    } else {
+        let names: Vec<&str> = known.iter().take(4).map(|r| r.name.as_str()).collect();
+        let more = known.len().saturating_sub(names.len());
+        let tail = if more > 0 {
+            format!(" and {more} more")
+        } else {
+            String::new()
+        };
+        fact(
+            &mut lines,
+            "✓",
+            "Projects",
+            &format!("{}{tail}", list(&names)),
+        );
+    }
+    let connected = matches!(&wizard.agents, Ok(all) if !all.is_empty() && all.iter().all(|link| link.connected));
+    if connected {
+        fact(&mut lines, "✓", "Agents", "volee is connected to them");
+    } else {
+        fact(
+            &mut lines,
+            "○",
+            "Agents",
+            &format!("not connected: {name} agents setup connects them"),
+        );
+    }
+    blank(&mut lines);
+    head(&mut lines, "FOUR GESTURES");
+    for gesture in crate::gestures::lines() {
+        text(&mut lines, format!("  {gesture}"));
+    }
+    blank(&mut lines);
+    dim(
         &mut lines,
-        "Again     S, on any screen: this setup, with what has changed",
+        format!("Undo   {name} agents remove, and {name} repos rm <name>"),
+    );
+    dim(
+        &mut lines,
+        "Again  S, on any screen: this setup, with what has changed",
     );
     lines
 }
@@ -983,7 +982,7 @@ fn step_status(wizard: &Wizard) -> (String, &'static str) {
         ),
         Step::Following => ("your AI is working".to_owned(), "↵ result   esc close"),
         Step::Projects => ("your projects".to_owned(), "↵ validate   esc skip"),
-        Step::Done => ("done".to_owned(), "↵ close"),
+        Step::Done => ("you're set".to_owned(), "↵ go to volee"),
         Step::Known => (
             wizard
                 .rows()

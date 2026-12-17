@@ -1074,7 +1074,12 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         };
         keys.extend(line.iter().map(|&key| key.to_owned()));
     } else if app.snapshot.agents.is_empty() && app.view == View::Tree {
-        keys.extend(["+ new", "S setup", "? help", "q quit"].map(str::to_owned));
+        keys.extend([
+            format!("{} new", crate::gestures::NEW.label()),
+            "S setup".to_owned(),
+            format!("{} help", crate::gestures::HELP.label()),
+            "q quit".to_owned(),
+        ]);
     } else if newcomer {
         keys.extend(["↵ view", "+ new", "? help", "q quit"].map(str::to_owned));
     } else {

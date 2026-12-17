@@ -9,6 +9,7 @@ use volee_proto::ui::Place;
 
 use crate::app::App;
 use crate::draw::{put, windows};
+use crate::gestures;
 use crate::theme::{self, bold, fg};
 
 /// The one line glossary, on screen here and in the documentation. A mission
@@ -49,11 +50,21 @@ fn outline() -> Vec<String> {
 }
 
 fn start(width: usize) -> Vec<String> {
-    windows::wrap(
-        "Start small: run claude in a repository, as you always do. It shows up here, \
-         and its questions come to you. A lead and missions can wait.",
+    let new = gestures::NEW.label();
+    let mut lines = windows::wrap(
+        "Nothing waits for you. What will show up here: a permission to give, a question \
+         to answer, a piece of finished work to read.",
         width.min(84),
-    )
+    );
+    lines.push(String::new());
+    lines.extend(windows::wrap(
+        &format!(
+            "To start: run claude in a repository, as you always do, or press {new} to \
+             start an agent volee follows. A lead and missions can wait."
+        ),
+        width.min(84),
+    ));
+    lines
 }
 
 /// The box of the Tree while no session is open.
@@ -70,7 +81,11 @@ pub(crate) fn empty_tree(buffer: &mut Buffer, body: Rect) {
     lines.extend(start(width).into_iter().map(|line| (line, false)));
     lines.push((String::new(), false));
     lines.push((
-        "+ start an agent      S setup and repositories      D demo      ? keys".to_owned(),
+        format!(
+            "{} start an agent      S setup and repositories      D demo      {} keys",
+            gestures::NEW.label(),
+            gestures::HELP.label()
+        ),
         false,
     ));
     let height = u16::try_from(lines.len() + 3).unwrap_or(u16::MAX);

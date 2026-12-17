@@ -336,6 +336,10 @@ pub(crate) fn open(model: String) -> Result<()> {
     let here = volee_mux::current(&adapters, &env);
     let multiplexer = here.map(|a| if a.name() == "rex" { "Rex" } else { a.name() });
     let typed = typed_of(&input)?.1;
+    let first = {
+        use volee_tui::SetupHost as _;
+        super::setup_host::Host::new(paths()?, super::name()).first_run()
+    };
 
     print!("{}", offer(&found, multiplexer, &model));
     print!("\nOpen it? [y] yes   [n] the same setup without AI   [q] quit: ");
@@ -381,13 +385,20 @@ pub(crate) fn open(model: String) -> Result<()> {
             "\nvolee follows it and shows what it proposes when it ends (Ctrl+C leaves it running)."
         );
         wait_for_the_session()?;
+        validate_proposal()?;
     } else {
         let status = session.run_here().context("cannot start Claude Code")?;
         if !status.success() {
             bail!("Claude Code ended with {status}");
         }
+        // The list is written: volee opens by itself, the person has nothing
+        // more to type.
+        if validate_proposal()? && std::io::stdout().is_terminal() {
+            println!("\nOpening volee…");
+            return super::tui::after_setup(first);
+        }
     }
-    validate_proposal()
+    Ok(())
 }
 
 /// Waits, a light look every few seconds, until the setup session has ended.
@@ -410,15 +421,16 @@ fn wait_for_the_session() -> Result<()> {
 }
 
 /// What the session proposed, said whole, and written on one yes.
-fn validate_proposal() -> Result<()> {
+/// Whether it wrote anything.
+fn validate_proposal() -> Result<bool> {
     use volee_tui::SetupHost as _;
     let (input, _) = look()?;
     let Some(state_dir) = &input.state_dir else {
-        return Ok(());
+        return Ok(false);
     };
     let Some(proposal) = volee_setup::proposal::read(state_dir) else {
         println!("\nThe session proposed no list: nothing was written.");
-        return Ok(());
+        return Ok(false);
     };
     let home = home();
     println!("\nThe session proposes:");
@@ -442,7 +454,7 @@ fn validate_proposal() -> Result<()> {
     std::io::stdin().read_line(&mut answer)?;
     if !matches!(answer.trim(), "" | "y" | "yes") {
         println!("Nothing was written.");
-        return Ok(());
+        return Ok(false);
     }
     let host = super::setup_host::Host::new(paths()?, super::name());
     for project in &proposal.projects {
@@ -458,7 +470,7 @@ fn validate_proposal() -> Result<()> {
         }
     }
     volee_setup::proposal::clear(state_dir);
-    Ok(())
+    Ok(true)
 }
 
 /// A name or a path as a table cell: they come from the machine.

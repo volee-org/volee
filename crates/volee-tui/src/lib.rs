@@ -23,6 +23,7 @@ pub mod app;
 mod demo;
 pub mod draw;
 mod end;
+mod gestures;
 
 pub use end::Target as EndTarget;
 pub mod launch;
