@@ -17,6 +17,7 @@ import re
 import shlex
 import stat
 import subprocess
+import time
 
 import journey as J
 
@@ -303,12 +304,14 @@ def check_end(j, agent, path):
 
 
 def to_end(j, ui, timeout=30):
-    """After the Enter that validates the projects: the `your sessions` step (the lead is not
-    created here: its row is unticked), then Enter, and the `you're set` screen. True when the
-    end screen shows."""
-    if ui.sees("your sessions", timeout=timeout):
-        ui.keys("Space")
-        j.check("the lead is left unticked, nothing is created", ui.sees("[ ] Create your lead"),
-                ui.screen()[:400])
-        ui.keys("Enter")
-    return ui.sees("you're set", timeout=timeout)
+    """After the Enter that validates the projects: the `your sessions` step, skipped with Esc
+    (nothing is created: no lead, no role), then the `you're set` screen. True when the end
+    screen shows."""
+    ui.sees("your sessions", timeout=timeout)
+    if "your sessions" in ui.screen():
+        time.sleep(3)  # The screen reads the machine again before it takes keys.
+        ui.keys("Escape")
+    done = ui.sees("you're set", timeout=timeout)
+    if not done:
+        ui.show("after the sessions step (no end screen)")
+    return done
