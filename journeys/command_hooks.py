@@ -35,9 +35,9 @@ PERMISSION_TIMEOUT = 600
 HOLD_SECONDS = 70  # Longer than the minute Claude Code is often said to wait.
 TOUCH = ("Use the Bash tool to run exactly this command, once: touch trials/{} . "
          "Do nothing else, whatever the result.")
-ECHOES = ("Use the Bash tool six times, one call each and one after the other, to run exactly "
-          "these commands: echo n1 ; echo n2 ; echo n3 ; echo n4 ; echo n5 ; echo n6 . "
-          "Nothing else.")
+ECHOES = ("Make six separate Bash tool calls, one after the other, each with ONE command only "
+          "(never join them in one call or with ; or &&): first `echo n1`, then `echo n2`, "
+          "`echo n3`, `echo n4`, `echo n5`, `echo n6`. Nothing else.")
 
 
 def percentile(values, fraction):
