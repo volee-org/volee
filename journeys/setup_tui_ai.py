@@ -190,7 +190,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.check("still nothing is written before the Enter", not os.path.exists(repos_file))
     time.sleep(3)  # The screen reads the machine again before it takes keys.
     ui.keys("Enter")
-    j.require("one Enter validates", ui.sees("you're set", timeout=30))
+    j.require("one Enter validates", N.to_end(j, ui))
     ui.show("the result")
     j.check("repos.json was written by that one Enter",
             bool(J.read_text(repos_file)), J.read_text(repos_file))

@@ -300,3 +300,15 @@ def check_end(j, agent, path):
     j.check("{}: it does not ask to be told when it is done".format(path),
             not any(phrase in low for phrase in ASKS), [p for p in ASKS if p in low])
     return text
+
+
+def to_end(j, ui, timeout=30):
+    """After the Enter that validates the projects: the `your sessions` step (the lead is not
+    created here: its row is unticked), then Enter, and the `you're set` screen. True when the
+    end screen shows."""
+    if ui.sees("your sessions", timeout=timeout):
+        ui.keys("Space")
+        j.check("the lead is left unticked, nothing is created", ui.sees("[ ] Create your lead"),
+                ui.screen()[:400])
+        ui.keys("Enter")
+    return ui.sees("you're set", timeout=timeout)

@@ -91,7 +91,7 @@ def run(j):
     time.sleep(3)
     ui.keys("Enter")
     j.require("one Enter validates: volee goes on to the end screen of the setup",
-              ui.sees("you're set", timeout=30))
+              N.to_end(j, ui))
     ui.show("the result")
     j.check("repos.json was written by that one Enter", bool(J.read_text(repos_file)), J.read_text(repos_file))
     j.check("the person's own ~/.claude/settings.json did not change", J.Guard.digest_settings() == real)

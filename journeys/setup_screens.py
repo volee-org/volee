@@ -22,6 +22,7 @@ import re
 import time
 
 import journey as J
+import nomux as N
 
 SGR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -220,7 +221,7 @@ def run(j):
     j.check("space ticks it", j.wait(lambda: "[x]" in row("delta"), 10), row("delta"))
     j.check("no repos.json yet", not os.path.exists(repos_json))
     ui.keys("Enter")
-    j.require("one Enter lists them and shows the result", ui.sees("you're set", timeout=30))
+    j.require("one Enter lists them and shows the result", N.to_end(j, ui))
     try:
         listed = json.loads(J.read_text(repos_json) or "{}").get("repos", {})
     except json.JSONDecodeError:
