@@ -130,6 +130,22 @@ def _run(j, sandbox, nomux, merged, branch):
     j.say("answering option {}".format(safe))
     ui.keys(str(safe))
     ui.keys("Enter")
+    # A model may ask in several questions ("QUESTION 2 of 3"): the same no to each.
+    for _ in range(3):
+        time.sleep(2)
+        shown = re.search(r"QUESTION (\d+) of (\d+)", ui.screen())
+        if not shown or shown.group(1) == "1":
+            break
+        window = ui.screen().split(" asks", 1)[-1]
+        more = [(int(m.group(1)), m.group(2)) for m in
+                (re.search(r"┃\W*(\d)\s+(\S.*?)\s*┃", l) for l in window.splitlines()) if m]
+        pick_ = next((n for n, l in more if re.search(r"nothing|none|skip|leave|keep|later|not now|no\b", l, re.I)
+                      and not l.startswith("Other")), None)
+        if pick_ is None:
+            break
+        j.say("answering question {} with option {}".format(shown.group(1), pick_))
+        ui.keys(str(pick_))
+        ui.keys("Enter")
 
     def asked():
         return [c for c in agent.tool_calls() if "ask_human" in c["name"] or c["name"] == "AskUserQuestion"]
