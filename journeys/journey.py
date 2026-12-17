@@ -752,6 +752,8 @@ class Journey:
         self.config_file = os.path.join(self.config_dir, "config.lua")
         self.guard = Guard()
         self.guard.own = self.binary
+        self.daemon_stopped_by = None
+        self.helpers_before = set(self.claude_helpers())
         # What `VOLEE_COMMAND` names: volee types this word into new panes, whose
         # shell has the machine's PATH and home.
         self.command = os.path.join(self.workdir, "bin", "volee")
@@ -1145,18 +1147,47 @@ class Journey:
                     found.append(int(pid))
         return found
 
+    @staticmethod
+    def claude_helpers():
+        """pid -> command of every Claude Code background daemon or helper in the process table
+        (`daemon run`, `bg-pty-host`, `bg-spare`), whoever's: by `ps`, not by sockets."""
+        listed = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True,
+                                text=True, check=False).stdout
+        found = {}
+        for line in listed.splitlines():
+            pid, _, command = line.strip().partition(" ")
+            if pid.isdigit() and ("bg-pty-host" in command or "bg-spare" in command or (
+                    " daemon run" in " " + command and "claude" in command.split(" daemon run")[0])):
+                found[int(pid)] = command[:140]
+        return found
+
+    def helpers_left(self):
+        """The helpers the run started and that still run: not there before the run."""
+        return {pid: command for pid, command in self.claude_helpers().items()
+                if pid not in self.helpers_before}
+
     def stop_claude_daemon(self):
         """Stops the Claude Code background daemon of this run (keyed by its configuration
         directory, never the person's), and checks that nothing of its key is left."""
-        if self.daemon_sockets() or self.daemon_pids():
-            self.run([self.claude_program, "daemon", "stop"], timeout=60)
+        had = bool(self.daemon_sockets() or self.daemon_pids())
+        by = "no daemon was running"
+        if had:
+            done = self.run([self.claude_program, "daemon", "stop"], timeout=60)
+            by = "`claude daemon stop` (exit {})".format(done.returncode)
         gone = self.wait(lambda: not self.daemon_sockets() and not self.daemon_pids(), 20)
-        if not gone:
+        if had and not gone:
             for pid in self.daemon_pids():  # Its own, by the key it holds: never another.
                 os.kill(pid, signal.SIGTERM)
+            by = "SIGTERM on the pids that hold its key (`claude daemon stop` did not do it)"
             gone = self.wait(lambda: not self.daemon_pids(), 10)
+        self.daemon_stopped_by = by
+        self.say("daemon of the run (key {}): stopped by {}".format(",".join(self.daemon_keys()), by))
         self.check("the run's own Claude Code daemon is stopped and nothing of its key is left",
                    bool(gone), self.daemon_sockets() or "")
+        # By `ps` and not by sockets: no daemon, `bg-pty-host` or `bg-spare` of the run is left.
+        left = self.wait(lambda: not self.helpers_left(), 15)
+        self.check("by ps: no `claude daemon run`, bg-pty-host or bg-spare started by the run is "
+                   "left", bool(left), list(self.helpers_left().values())[:3] or "")
 
     def keep_proofs(self):
         """Copies what the proofs need out of the run, to VOLEE_JOURNEY_PROOFS when it is set
