@@ -14,6 +14,40 @@ def processes(word):
             if word in line and " ps " not in line and "grep" not in line]
 
 
+def tmux_server_pid(j):
+    """The pid of the journey's private tmux server, or None."""
+    done = j.tmux("display-message", "-p", "#{pid}")
+    return int(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip().isdigit() else None
+
+
+def run_processes(j, word):
+    """The command lines of the processes that carry `word` AND belong to this run: those
+    whose parent chain reaches the journey's own tmux server. A session of the same name
+    that the person started in their own terminal is never one of them."""
+    server = tmux_server_pid(j)
+    if not server:
+        return []
+    listed = subprocess.run(["ps", "-axww", "-o", "pid=,ppid=,command="], capture_output=True,
+                            text=True, check=False).stdout
+    table = {}
+    for line in listed.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            table[int(parts[0])] = (int(parts[1]), parts[2])
+
+    def under(pid):
+        seen = set()
+        while pid in table and pid not in seen:
+            seen.add(pid)
+            pid = table[pid][0]
+            if pid == server:
+                return True
+        return False
+    return [str(pid) + " " + command for pid, (_, command) in table.items()
+            if word in command and " ps " not in command and "grep" not in command
+            and under(pid)]
+
+
 def claude_line(word):
     """The command line of the `claude` process started with `--name word`, or None."""
     return next((p for p in processes("--name " + word)

@@ -185,6 +185,11 @@ class Guard:
         self.tripped = False
         self.before = set(self.processes())
         self.started = {}
+        # A volee that is not the run's, seen while it ran (set `own` to the binary under
+        # test): when the person's files change, this says whose writes they may be.
+        self.own = None
+        self.foreign = {}
+        self.ticks = 0
         self.done = threading.Event()
         self.thread = threading.Thread(target=self._watch, daemon=True)
         self.thread.start()
@@ -247,6 +252,26 @@ class Guard:
             for pid, command in self.processes().items():
                 if pid not in self.before:
                     self.started[pid] = command
+            self.ticks += 1
+            if self.ticks % 4 == 0:
+                self.foreign.update(self.other_volee())
+
+    def other_volee(self):
+        """The processes of a volee that is not the run's: `volee`, `volee2` or the binary of
+        another checkout, started by someone else, with their pid and start time."""
+        listed = subprocess.run(["ps", "-axww", "-o", "pid=,lstart=,command="],
+                                capture_output=True, text=True, check=False).stdout
+        found = {}
+        for line in listed.splitlines():
+            parts = line.split(None, 6)
+            if len(parts) < 7 or not parts[0].isdigit():
+                continue
+            command = parts[6]
+            program = command.split()[0] if command.split() else ""
+            if os.path.basename(program) in ("volee", "volee2", "volee-host") and program != self.own:
+                found[int(parts[0])] = "pid {} since {}: {}".format(
+                    parts[0], " ".join(parts[1:6]), command[:120])
+        return found
 
     def check(self, journey):
         self.done.set()
@@ -256,7 +281,12 @@ class Guard:
         now = self.read_files()
         changed = sorted(path for path in set(self.files) | set(now)
                          if self.files.get(path) != now.get(path))
-        journey.check("the person's volee files did not change", not changed, changed or "")
+        who = ""
+        if changed and self.foreign:
+            who = " · not necessarily this run: a volee that is not the run's was running: " \
+                  + "; ".join(self.foreign.values())
+        journey.check("the person's volee files did not change", not changed,
+                      (str(changed) + who) if changed else "")
         journey.check("the person's ~/.claude/settings.json did not change",
                       self.digest_settings() == self.settings_digest)
 
@@ -560,6 +590,7 @@ class Journey:
         self.claude_config = os.path.join(self.workdir, "claude-config")
         self.config_file = os.path.join(self.config_dir, "config.lua")
         self.guard = Guard()
+        self.guard.own = self.binary
         # What `VOLEE_COMMAND` names: volee types this word into new panes, whose
         # shell has the machine's PATH and home.
         self.command = os.path.join(self.workdir, "bin", "volee")

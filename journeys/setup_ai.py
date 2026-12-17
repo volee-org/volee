@@ -18,12 +18,12 @@ import re
 import time
 
 import journey as J
-from common import processes
+from common import run_processes
 
 
-def setup_process():
+def setup_process(j):
     """The `claude` process of the setup session of this run: (pid, command line)."""
-    found = [p for p in processes("--name volee setup")
+    found = [p for p in run_processes(j, "--name volee setup")
              if "/claude " in p and "--append-system-prompt-file" in p]
     return (int(found[0].split()[0]), found[0]) if found else (None, None)
 
@@ -52,9 +52,9 @@ def run(j):
     j.check("it says it writes nothing itself", ui.sees("nothing itself: it hands over one list"))
     ui.keys("y", "Enter")
     pid, line = None, None
-    found = j.wait(lambda: setup_process()[0], 60)
+    found = j.wait(lambda: setup_process(j)[0], 60)
     j.require("a claude process runs under the name `volee setup`", found)
-    pid, line = setup_process()
+    pid, line = setup_process(j)
     j.check("manual permission mode and no editing tools",
             "--permission-mode manual" in line
             and "--disallowedTools=Edit,Write,NotebookEdit" in line, line[:300])

@@ -111,8 +111,8 @@ def _run(j, sandbox, real, v):
     else:
         j.require("the session starts", ui.sees("your AI is working", timeout=60))
         j.require("a claude process runs under the name `volee setup`",
-                  j.wait(lambda: setup_process()[0], 60))
-        pid, line = setup_process()
+                  j.wait(lambda: setup_process(j)[0], 60))
+        pid, line = setup_process(j)
         for rule in ("--disallowedTools=Read(~/.ssh/**)", "--disallowedTools=Read(**/.env*)",
                      "--allowedTools=Read(~/**/CLAUDE.md)"):
             j.check("the process has the rule " + rule, rule in line)

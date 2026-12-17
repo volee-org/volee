@@ -17,7 +17,7 @@ import shutil
 import time
 
 import journey as J
-from common import processes
+from common import run_processes
 
 
 def digest(path):
@@ -28,8 +28,8 @@ def digest(path):
         return None
 
 
-def setup_process():
-    found = [p for p in processes("--name volee setup")
+def setup_process(j):
+    found = [p for p in run_processes(j, "--name volee setup")
              if "/claude " in p and "--append-system-prompt-file" in p]
     return (int(found[0].split()[0]), found[0]) if found else (None, None)
 
@@ -85,9 +85,9 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.require("volee says the session started and follows it",
               ui.sees("your AI is working", 'a new tmux tab, "volee setup"', timeout=60))
     ui.show("following the session")
-    found = j.wait(lambda: setup_process()[0], 60)
+    found = j.wait(lambda: setup_process(j)[0], 60)
     j.require("a claude process runs under the name `volee setup`", found)
-    pid, line = setup_process()
+    pid, line = setup_process(j)
     j.check("manual permission mode, no editing tools, haiku",
             "--permission-mode manual" in line
             and "--disallowedTools=Edit,Write,NotebookEdit" in line
