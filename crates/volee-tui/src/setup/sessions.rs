@@ -48,7 +48,12 @@ pub(crate) struct LeadRow {
     pub(crate) dir: PathBuf,
     /// The name is being typed.
     pub(crate) editing: bool,
+    /// The model, an index of [`MODELS`].
+    pub(crate) model: usize,
 }
+
+/// The models offered to the lead: Claude Code's default first.
+pub(crate) const MODELS: [Option<&str>; 4] = [None, Some("opus"), Some("sonnet"), Some("haiku")];
 
 /// The step.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -74,7 +79,8 @@ impl SessionsStep {
             }
             rows.push(Row {
                 line: line.clone(),
-                ticked: !line.unsure,
+                // A doubt is left to the person; a link they made is kept.
+                ticked: !line.unsure && line.source != Source::Linked,
                 ai_said: None,
             });
         }
@@ -110,6 +116,7 @@ impl SessionsStep {
             name: "lead".to_owned(),
             dir: lead_folder(found, home),
             editing: false,
+            model: 0,
         });
         Self { lead, rows }
     }
@@ -140,7 +147,9 @@ impl SessionsStep {
             if let Some(lead) = &mut self.lead {
                 lead.ticked = !lead.ticked;
             }
-        } else if let Some(row) = self.row_at(cursor) {
+        } else if let Some(row) = self.row_at(cursor)
+            && row.line.source != Source::Linked
+        {
             row.ticked = !row.ticked;
         }
     }
@@ -150,6 +159,10 @@ impl SessionsStep {
         let Some(row) = self.row_at(cursor) else {
             return;
         };
+        // What the person linked is changed with `L`, not here.
+        if row.line.source == Source::Linked {
+            return;
+        }
         if row.ai_said.is_none() {
             row.ai_said = Some((row.line.role, row.line.under.clone()));
         }
@@ -203,7 +216,7 @@ impl SessionsStep {
     pub(crate) fn choices(&self) -> Vec<RoleChoice> {
         self.rows
             .iter()
-            .filter(|row| row.ticked)
+            .filter(|row| row.ticked && row.line.source != Source::Linked)
             .map(|row| RoleChoice {
                 session: row.line.session.clone(),
                 id: row.line.id.clone(),
@@ -217,11 +230,24 @@ impl SessionsStep {
     }
 
     /// The lead to create, when its line is ticked.
-    pub(crate) fn lead_to_create(&self) -> Option<(String, PathBuf)> {
+    pub(crate) fn lead_to_create(&self) -> Option<(String, PathBuf, Option<String>)> {
         self.lead
             .as_ref()
             .filter(|lead| lead.ticked && !lead.name.is_empty())
-            .map(|lead| (lead.name.clone(), lead.dir.clone()))
+            .map(|lead| {
+                (
+                    lead.name.clone(),
+                    lead.dir.clone(),
+                    MODELS[lead.model % MODELS.len()].map(str::to_owned),
+                )
+            })
+    }
+
+    /// `m`: the next model of the lead.
+    pub(crate) fn next_model(&mut self) {
+        if let Some(lead) = &mut self.lead {
+            lead.model = (lead.model + 1) % MODELS.len();
+        }
     }
 
     /// How many things `↵` will do.

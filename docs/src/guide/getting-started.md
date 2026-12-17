@@ -59,21 +59,30 @@ where you are.
 
 The last step is **your sessions** (5 of 5), shown when sessions are already
 running or you have no lead. Each running session gets a role (lead,
-coordinator, worker, or on its own). The roles that rex-cockpit's registry
-states are read, never written, and come ticked and marked `◆ registry`; the
-setup's AI proposes the others with a short reason (`volee propose --session
-<name> --role <role> --because <why>`, in the same single call as the
-projects). `space` takes or leaves a line, `←`/`→` change its role, `tab` its
-mission, and one `↵` records every ticked line: volee keeps them in its own
-`roles.json`, and nothing is typed into any session. Sessions you leave
-unticked stay without a role: `volee link` sets one later.
+coordinator, worker, or on its own). The roles that another tool's registry
+states (rex-cockpit's) are read, never written, and come ticked and marked
+`◆ stated`; the setup's AI proposes the others with a short reason (`volee
+propose --session <name or id> --role <role> --because <why>`, in the same
+single call as the projects, and never a mission or a coordinator that does not
+exist). A role you linked yourself is shown under **linked by you**, kept as it
+is, and never proposed to undo. Sessions are matched by their identifier; a
+name shared by two sessions links nothing and gives an unticked line. `space`
+takes or leaves a line, `←`/`→` change its role, `tab` its mission, and one
+`↵` records every ticked line: volee keeps them in its own `roles.json`, and
+nothing is typed into any session. Sessions you leave unticked stay without a
+role: link them later. `esc` skips the step and still ends on **you're set**.
 
-With no lead yet, the first line is **Create your lead** (ticked, `e` edits its
-name). The lead is the session you talk to: it edits nothing, hands out the
-work, and from its first turn takes stock (sessions without a role, worktrees
-whose branch is merged, finished or dead sessions, orphan branches) and
-proposes a tidy-up with choices written out. It deletes nothing without your
-yes, whatever AI runs the session.
+With no lead yet, the first line is **Create your lead** (ticked; `e` edits its
+name, `m` its model: the default, opus, sonnet or haiku). The lead is the
+session you talk to: it edits nothing and hands out the work. It starts with a
+first message of its own, so it never opens on an empty prompt: it takes stock
+(sessions without a role, worktrees whose branch is merged, finished or dead
+sessions, orphan branches) and proposes a tidy-up with choices written out. It
+deletes nothing without your yes, whatever AI runs the session. **You're set**
+then says where to write to it: in its own terminal (`↵` on it opens it).
+
+While the AI session works (**your AI is working**), `↵` goes back into it
+(`ctrl+q` comes back to the setup), and `n` shows its result now.
 
 The setup ends on a **you're set** screen, before the main screen: what is set
 (theme, AI, projects, whether volee is connected to your agents), then four
@@ -120,8 +129,9 @@ tools and uses your Claude account (Sonnet, or `--model`; from the screens,
 screens, or run `volee setup --detect` to only see what volee finds.
 
 When you started it in a terminal (no multiplexer) and the list is written,
-`volee setup` opens volee by itself: you do not type `volee`. It opens on the
-**you're set** screen above, first start or not.
+`volee setup` opens volee by itself: you do not type `volee`. It opens on **your
+sessions** when there are roles to record, then on the **you're set** screen
+above, first start or not.
 
 ## See it work
 

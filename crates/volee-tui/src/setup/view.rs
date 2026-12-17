@@ -169,6 +169,8 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
             usize::from(at.height.saturating_sub(4)),
         ),
     );
+    // A sentence is wrapped at the window's width, never cut in a word.
+    let (lines, cursor) = wrap_lines(lines, cursor, usize::from(at.width.saturating_sub(4)));
     let inside = boxed(buffer, at, title, Frame::Focused);
     if inside.height < 3 {
         return;
@@ -216,6 +218,81 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
         dim(&mut lines, "any key closes");
         popup(buffer, body, "the whole file", &lines);
     }
+}
+
+/// Wraps the lines of prose that are wider than `wide`, on word boundaries and
+/// with their own indentation; lines laid out in columns are left alone.
+/// Returns the lines and where the line that was `cursor` is now.
+fn wrap_lines(lines: Lines, cursor: usize, wide: usize) -> (Lines, usize) {
+    use unicode_width::UnicodeWidthStr;
+    let mut out = Lines::new();
+    let mut at = 0;
+    for (index, (line, style)) in lines.into_iter().enumerate() {
+        if index == cursor {
+            at = out.len();
+        }
+        let indent = line.len() - line.trim_start().len();
+        let columns = line.trim_start().contains("  ");
+        if line.width() <= wide.saturating_sub(2) || wide < indent + 12 {
+            out.push((line, style));
+            continue;
+        }
+        if columns {
+            // `label   value`: the value wraps under itself; anything with more
+            // than two columns is left alone.
+            let body = line.trim_start();
+            let gap = body.find("  ").unwrap_or(0);
+            let value_at = indent + gap + body[gap..].len() - body[gap..].trim_start().len();
+            let value = &line[value_at..];
+            if value.contains("  ") || value_at > 24 || wide < value_at + 16 {
+                out.push((line, style));
+                continue;
+            }
+            let room = wide.saturating_sub(2 + value_at);
+            let mut current = String::new();
+            let mut first = true;
+            let mut push = |current: &mut String, first: &mut bool| {
+                let lead = if *first {
+                    line[..value_at].to_owned()
+                } else {
+                    " ".repeat(value_at)
+                };
+                out.push((format!("{lead}{current}"), style));
+                current.clear();
+                *first = false;
+            };
+            for word in value.split_whitespace() {
+                if !current.is_empty() && current.width() + 1 + word.width() > room {
+                    push(&mut current, &mut first);
+                }
+                if !current.is_empty() {
+                    current.push(' ');
+                }
+                current.push_str(word);
+            }
+            if !current.is_empty() {
+                push(&mut current, &mut first);
+            }
+            continue;
+        }
+        let pad = " ".repeat(indent);
+        let room = wide.saturating_sub(2 + indent);
+        let mut current = String::new();
+        for word in line.split_whitespace() {
+            if !current.is_empty() && current.width() + 1 + word.width() > room {
+                out.push((format!("{pad}{current}"), style));
+                current.clear();
+            }
+            if !current.is_empty() {
+                current.push(' ');
+            }
+            current.push_str(word);
+        }
+        if !current.is_empty() {
+            out.push((format!("{pad}{current}"), style));
+        }
+    }
+    (out, at)
 }
 
 fn popup(buffer: &mut Buffer, body: Rect, title: &str, lines: &Lines) {
@@ -281,6 +358,7 @@ fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
 }
 
 /// The title, the lines, the line of the cursor and the keys of a step.
+#[allow(clippy::too_many_lines)] // one arm per step
 fn content(
     wizard: &Wizard,
     context: &Context<'_>,
@@ -338,7 +416,11 @@ fn content(
         Step::Following => {
             dim(
                 &mut keys,
-                "↵ show the result now   esc close, the session goes on",
+                if wizard.reopen.is_some() {
+                    "↵ back into the session   n show the result now   esc close, the session goes on"
+                } else {
+                    "↵ show the result now   esc close, the session goes on"
+                },
             );
             ("your AI is working", following(wizard), 0, keys)
         }
@@ -359,10 +441,10 @@ fn content(
             let (lines, cursor) = sessions(wizard, context, wide);
             dim(
                 &mut keys,
-                "space take/leave   ←/→ role   tab mission   e name   ↵ apply all   esc skip",
+                "space take/leave   ←/→ role   tab mission   e name   m model   ↵ apply all   esc skip",
             );
             (
-                "your sessions · rex-cockpit's registry is read, the AI proposes the rest",
+                "your sessions · what is known, what the AI proposes",
                 lines,
                 cursor,
                 keys,
@@ -700,6 +782,7 @@ fn following(wizard: &Wizard) -> Lines {
         Some("idle") => "idle",
         Some(_) => "ended",
         None if wizard.seen_session => "ended",
+        None if wizard.unlisted_looks >= 3 => "running: Claude Code does not list it yet",
         None => "starting",
     };
     head(&mut lines, "THE SESSION");
@@ -727,6 +810,12 @@ fn following(wizard: &Wizard) -> Lines {
         &mut lines,
         "When it ends, volee shows the list here: one line per project, one Enter.",
     );
+    if wizard.reopen.is_some() {
+        dim(
+            &mut lines,
+            "↵ goes back into the session; ctrl+q comes back here.",
+        );
+    }
     lines
 }
 
@@ -832,10 +921,12 @@ fn sessions(wizard: &Wizard, context: &Context<'_>, wide: usize) -> (Lines, usiz
         };
         lines.push((
             format!(
-                "{} {} Create your lead  {}  in {}",
+                "{} {} Create your lead  {}  model {}  in {}",
                 pointer(selected),
                 checkbox(lead.ticked),
                 column(&name, 14),
+                super::sessions::MODELS[lead.model % super::sessions::MODELS.len()]
+                    .unwrap_or("default"),
                 tilde(&lead.dir, context)
             ),
             style(selected),
@@ -859,8 +950,9 @@ fn sessions(wizard: &Wizard, context: &Context<'_>, wide: usize) -> (Lines, usiz
             head(
                 &mut lines,
                 match from {
-                    Source::Registry => "FROM THE REGISTRY OF REX-COCKPIT · already ticked",
+                    Source::Registry => "ALREADY STATED BY YOUR TOOLS · ticked",
                     Source::Ai => "PROPOSED BY THE AI · change what is wrong",
+                    Source::Linked => "LINKED BY YOU · kept as they are",
                 },
             );
         }
@@ -882,8 +974,9 @@ fn sessions(wizard: &Wizard, context: &Context<'_>, wide: usize) -> (Lines, usiz
             format!(" [{}]", row.line.harness)
         };
         let mark = match from {
-            Source::Registry => "◆ registry".to_owned(),
+            Source::Registry => "◆ stated".to_owned(),
             Source::Ai => "AI".to_owned(),
+            Source::Linked => "you".to_owned(),
         };
         let head_line = format!(
             "{} {} {}{}{}{}",
@@ -898,7 +991,7 @@ fn sessions(wizard: &Wizard, context: &Context<'_>, wide: usize) -> (Lines, usiz
         let why = match (&row.ai_said, from) {
             (Some((was, _)), _) => format!("      the AI said {}: {}", was.word(), row.line.note),
             (None, Source::Ai) => format!("      why: {}", row.line.note),
-            (None, Source::Registry) => String::new(),
+            (None, Source::Registry | Source::Linked) => String::new(),
         };
         if !why.is_empty() && wide >= 60 {
             lines.push((why, fg(theme::DIM)));
@@ -912,11 +1005,12 @@ fn sessions(wizard: &Wizard, context: &Context<'_>, wide: usize) -> (Lines, usiz
     );
     dim(
         &mut lines,
-        "Roles are recorded by volee; rex-cockpit's registry is read, never written.",
+        "Roles are recorded by volee, in its own file. Your other tools' files are only read.",
     );
     (lines, cursor)
 }
 
+#[allow(clippy::too_many_lines)] // the facts, one after the other
 fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
     let mut lines = Lines::new();
     // What failed is said first, in red; what is set follows from the machine.
@@ -963,7 +1057,10 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
             &mut lines,
             "○",
             "Projects",
-            "none yet: S lists them from the interface",
+            &format!(
+                "none yet: {} lists them from the interface",
+                crate::leader::sequence(crate::leader::Act::Setup)
+            ),
         );
     } else {
         let names: Vec<&str> = known.iter().take(4).map(|r| r.name.as_str()).collect();
@@ -978,6 +1075,14 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
             "✓",
             "Projects",
             &format!("{}{tail}", list(&names)),
+        );
+    }
+    if let Some(lead) = &wizard.lead_started {
+        fact(
+            &mut lines,
+            "✓",
+            "Lead",
+            &format!("{lead} takes stock: write to it in its terminal"),
         );
     }
     let connected = matches!(&wizard.agents, Ok(all) if !all.is_empty() && all.iter().all(|link| link.connected));
@@ -1119,6 +1224,10 @@ fn step_status(wizard: &Wizard) -> (String, &'static str) {
         Step::Ai => (
             "4 of 4 · your AI".to_owned(),
             "↵ open its session   m by hand",
+        ),
+        Step::Following if wizard.reopen.is_some() => (
+            "your AI is working".to_owned(),
+            "↵ back into it   n result   esc close",
         ),
         Step::Following => ("your AI is working".to_owned(), "↵ result   esc close"),
         Step::Projects => ("your projects".to_owned(), "↵ validate   esc skip"),

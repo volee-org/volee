@@ -10,17 +10,17 @@ expression: shown
   ┃  ✓ volee is connected                                                    ┃
   ┃                                                                          ┃
   ┃  An AI can look at your disk with you and list your projects in volee.   ┃
-  ┃  It asks when it is not sure, and proposes: nothing is written until y…  ┃
+  ┃  It asks when it is not sure, and proposes: nothing is written until     ┃
+  ┃  you press Enter.                                                        ┃
   ┃                                                                          ┃
   ┃  THE AIS OF THIS MACHINE                                                 ┃
-  ┃  ▸ ✓ Claude Code   volee works with it · its marks in 2 projects · wor…  ┃
+  ┃  ▸ ✓ Claude Code   volee works with it · its marks in 2 projects ·       ┃
+  ┃                        worked in 3 places                                ┃
   ┃    ○ Codex         not supported yet · its marks in 1 project            ┃
   ┃                                                                          ┃
   ┃  ↵ opens a session in a new Rex tab: it reads, it cannot edit files,     ┃
   ┃  and volee follows it here. It uses your account's quota.                ┃
   ┃  m  no AI: tick the projects yourself                                    ┃
-  ┃                                                                          ┃
-  ┃                                                                          ┃
   ┃                                                                          ┃
   ┃                                                                          ┃
   ┃  ↑↓ choose   ↵ open its session   m by hand   c check again   esc skip   ┃

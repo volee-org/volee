@@ -11,6 +11,7 @@ expression: shown
                                                ┃  ✓ Theme           Follow the terminal                                                       ┃
                                                ┃  ✓ AI              Claude Code                                                               ┃
                                                ┃  ✓ Projects        api and web                                                               ┃
+                                               ┃  ✓ Lead            lead takes stock: write to it in its terminal                             ┃
                                                ┃  ○ Agents          not connected: volee agents setup connects them                           ┃
                                                ┃                                                                                              ┃
                                                ┃  FOUR GESTURES                                                                               ┃
@@ -21,7 +22,6 @@ expression: shown
                                                ┃                                                                                              ┃
                                                ┃  Undo   volee agents remove, and volee repos rm <name>                                       ┃
                                                ┃  Again  ␣ u s, on any screen: this setup, with what has changed                              ┃
-                                               ┃                                                                                              ┃
                                                ┃                                                                                              ┃
                                                ┃                                                                                              ┃
                                                ┃                                                                                              ┃
