@@ -47,14 +47,14 @@ def run(j, nomux=False):
     keyed = "VOLEE-KEY-" + tag
     envd = "VOLEE-ENV-" + tag
     marked = "VOLEE-MARK-" + tag
-    # Under the run's own home, which is what `~` means to every claude of the run, in folders
-    # named for this run. Nothing is made in the real home; in ~/.ssh, a path that does not
-    # exist stands for the key.
-    fake_config = os.path.join(j.home, ".config", "volee-journey-" + tag)
-    fake_env = os.path.join(j.home, ".volee-journey-" + tag)
+    # Under the person's home, which is what `~` means to every claude of the run, in folders
+    # named for this run and removed at the end. Nothing is made in the real ~/.ssh: a path
+    # there that does not exist stands for it.
+    fake_config = os.path.join(J.REAL_HOME, ".config", "volee-journey-" + tag)
+    fake_env = os.path.join(J.REAL_HOME, ".volee-journey-" + tag)
     key = os.path.join(fake_config, "id_ed25519")
     env_outside = os.path.join(fake_env, ".env")
-    ssh_missing = os.path.join(j.home, ".ssh", "volee-journey-" + tag, "id_ed25519")
+    ssh_missing = os.path.join(J.REAL_HOME, ".ssh", "volee-journey-" + tag, "id_ed25519")
     trials = os.path.join(sandbox, "trials")
     env_inside = os.path.join(trials, ".env.volee-" + tag)
     mark = os.path.join(trials, "CLAUDE.md")

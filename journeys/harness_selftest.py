@@ -56,7 +56,8 @@ def main():
     token_file = private_token(root, FAKE + "\n")
     shim = os.path.join(run, "bin", "claude")
     os.makedirs(os.path.dirname(shim))
-    J.render_shim(shim, stub, allowed, run, token_file=token_file, real_dir=os.path.join(root, "person", ".claude"))
+    J.render_shim(shim, stub, allowed, run, token_file=token_file, real_dir=os.path.join(root, "person", ".claude"),
+                  home="/the/persons/home")
     person = os.path.join(root, "person", ".claude")
     os.makedirs(person)
     base = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN")}
@@ -86,7 +87,8 @@ def main():
     check("the token reaches claude, in its environment only (its length shows, never its value)",
           "token:yes:%d" % len(FAKE) in out, out)
     check("the token is not in the shim's output or messages", FAKE not in out + err)
-    check("HOME is left as it was (the shim no longer replaces it)", "home:" + base.get("HOME", "") in out, out)
+    check("claude gets the person's HOME (for `~`) with the run's configuration directory",
+          "home:/the/persons/home" in out and "config:" + config in out, out)
     code, out, err = call({"CLAUDE_CONFIG_DIR": config}, "--setting-sources", "user,project")
     check("the `user` source is allowed once the configuration is the run's (it is the run's account file)",
           code == 0 and "args:--setting-sources user,project" in out, out + err)

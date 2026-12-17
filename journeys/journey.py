@@ -102,7 +102,7 @@ REX_KEYS = {"Enter": "enter", "Escape": "escape", "Space": "space", "Tab": "tab"
 SHIM = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys
 REAL, ALLOWED, RUN_ROOT = {real!r}, {allowed!r}, {run_root!r}
-REAL_DIR, TOKEN_FILE = {real_dir!r}, {token_file!r}
+REAL_DIR, TOKEN_FILE, HOME = {real_dir!r}, {token_file!r}, {home!r}
 def refuse(why):
     sys.stderr.write("journeys shim: refused: " + why + "\n")
     sys.exit(97)
@@ -121,7 +121,11 @@ except OSError:
     token = ""
 if not token:
     refuse("no test token (" + TOKEN_FILE + "): the journeys never fall back to the person's account")
-env = dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN=token)
+# HOME is the person's, so that `~` in a rule or a path means what it means to them (the
+# folders a setup session looks in). Its account is not: that is CLAUDE_CONFIG_DIR, the run's,
+# which Claude Code uses for .claude.json, settings, transcripts and daemon (measured: with a
+# HOME of its own files and this variable set, none of them is read or written).
+env = dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN=token, HOME=HOME)
 args = sys.argv[1:]
 if args[:1] != ["agents"] or "--json" not in args or os.environ.get("VJ_UNFILTERED"):
     os.execve(REAL, [REAL] + args, env)
@@ -139,12 +143,12 @@ print(json.dumps([session for session in json.loads(done.stdout or b"[]") if our
 '''
 
 
-def render_shim(path, real, allowed, run_root, token_file=None, real_dir=None):
+def render_shim(path, real, allowed, run_root, token_file=None, real_dir=None, home=None):
     """Writes the shim to `path`: it runs `real` (a claude program) for a run whose files are
     under `run_root`."""
     write_text(path, SHIM.format(real=real, allowed=allowed, run_root=os.path.realpath(run_root),
                                  real_dir=real_dir or CLAUDE_DIR,
-                                 token_file=token_file or TOKEN_FILE))
+                                 token_file=token_file or TOKEN_FILE, home=home or REAL_HOME))
     os.chmod(path, 0o755)
 
 

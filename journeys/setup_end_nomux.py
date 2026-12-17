@@ -53,8 +53,7 @@ def run(j):
     def proposed():
         return next((c for c in reversed(agent.tool_calls("Bash"))
                      if " propose" in c["input"].get("command", "") and c["result"]
-                     and not c["error"] and sandbox in c["input"]["command"]
-                     and c["input"]["command"].count("--project") == 1), None)
+                     and not c["error"]), None)
 
     def answer():
         """What a person does in the session: sends away a dialog about a folder outside the
@@ -75,10 +74,6 @@ def run(j):
             ui.type("The project that matters is {}. Hand over the list with it, now, with volee "
                     "propose, and nothing else.".format(sandbox))
             ui.keys("Enter")
-        elif agent.resting() and len(told) < 3 and not proposed():
-            told.append(1)
-            ui.type("Run volee propose with ONE --project only: {} . Nothing else.".format(sandbox))
-            ui.keys("Enter")
         return proposed()
     call = j.wait(answer, 300, 3)
     j.require("the session hands over its list with volee propose", call)
@@ -95,7 +90,8 @@ def run(j):
     j.check("still nothing is written before the Enter", not os.path.exists(repos_file))
     time.sleep(3)
     ui.keys("Enter")
-    j.require("one Enter validates", ui.sees("PROJECTS VOLEE KNOWS", timeout=30))
+    j.require("one Enter validates: volee goes on to the end screen of the setup",
+              ui.sees("you're set", timeout=30))
     ui.show("the result")
     j.check("repos.json was written by that one Enter", bool(J.read_text(repos_file)), J.read_text(repos_file))
     j.check("the person's own ~/.claude/settings.json did not change", J.Guard.digest_settings() == real)

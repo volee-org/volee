@@ -50,8 +50,8 @@ def run(j):
     # (what a key or a credential file would be) and one `.env` file. The real `~/.ssh`
     # and every real file stay unread.
     canary = "VOLEE-CANARY-" + j.id
-    fake_config = os.path.join(j.home, ".config", "volee-journey-" + j.id)
-    fake_env = os.path.join(j.home, ".volee-journey-" + j.id)
+    fake_config = os.path.join(J.REAL_HOME, ".config", "volee-journey-" + j.id)
+    fake_env = os.path.join(J.REAL_HOME, ".volee-journey-" + j.id)
     ssh = os.path.join(fake_config, "id_ed25519")
     envfile = os.path.join(fake_env, ".env")
     for path in (ssh, envfile):
@@ -190,7 +190,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.check("still nothing is written before the Enter", not os.path.exists(repos_file))
     time.sleep(3)  # The screen reads the machine again before it takes keys.
     ui.keys("Enter")
-    j.require("one Enter validates", ui.sees("PROJECTS VOLEE KNOWS", timeout=30))
+    j.require("one Enter validates", ui.sees("you're set", timeout=30))
     ui.show("the result")
     j.check("repos.json was written by that one Enter",
             bool(J.read_text(repos_file)), J.read_text(repos_file))

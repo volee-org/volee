@@ -73,7 +73,7 @@ automatic review off. Nothing of yours is read into it:
   account. Claude Code's background daemon is keyed by that folder
   (`/tmp/cc-daemon-<uid>/<sha256(folder)[:8]>`): each run has its own, stopped at the end and checked
   to be gone. The guard also watches, every 250 ms, that the daemons of your own account
-  (key of `~/.claude`) do not change, and stops the run if they do. The shim also filters
+  (key of `~/.claude`) do not change, and stops the run if they do. `claude` gets the person's `HOME` (so `~` in a rule or a path means what it means to them) but the run's `CLAUDE_CONFIG_DIR`: measured with a fake HOME holding a `.claude.json` and a `.claude/settings.json`, a call wrote neither and put everything in the configuration directory. The shim also filters
   `claude agents --json` to the sessions of this run. The transcripts are in the run's folder, not
   in your `~/.claude/projects`.
 - The sessions a journey starts read the sandbox's settings, volee's hooks and the run's own
