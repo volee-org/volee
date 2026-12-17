@@ -3,7 +3,7 @@ source: crates/volee-tui/src/act/tests.rs
 expression: window
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ┏━ RAIL ━━━━━━━━━━━━━━━━━┓ ╭─ TREE · lead-shop ────────────────────────────────────────────────────╮
 ┃ ▾ LEADS ────────────── ┃ │                                                                       │
@@ -16,7 +16,7 @@ expression: window
 ┃ ▾┏━ projects ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
 ┃  ┃  ▸ sandbox            ignored · sandbox/ and every project under it (1 known)   /w/sandb…  ┃  │
 ┃  ┃    alpha              ignored · test folder   /w/sandbox/alpha                             ┃  │
-┃ ▾┃    trial              ignored · test folder   /w/trial                                     ┃  │
+┃  ┃    trial              ignored · test folder   /w/trial                                     ┃  │
 ┃  ┃                                                                                            ┃  │
 ┃  ┃  Z ignore   z take back   esc close                                                        ┃  │
 ┃  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
@@ -29,6 +29,6 @@ expression: window
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   PROJECTS   api-orders                                              Z ignore   z back   esc close

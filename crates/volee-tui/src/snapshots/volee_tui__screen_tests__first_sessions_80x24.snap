@@ -23,6 +23,6 @@ expression: "screen(&mut app, width, height)"
 │       Run the order tests                                                    │
 │ y allow once  a always  n deny  r reason  t terminal  o whole                │
 │ shop-api · feat/orders · on its own                                          │
-│ ↵ View    o Open its card    / Filter                                        │
+│ ↵ View    L Link    o Open its card    / Filter                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   DECIDE   api-orders                       y allow   n deny   ↵ view   ? help

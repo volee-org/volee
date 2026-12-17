@@ -638,6 +638,26 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     }
                 })
             }
+            Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
+                &socket,
+                volee_proto::roles::LinkParams {
+                    session,
+                    role,
+                    source: volee_proto::roles::RoleSource::Linked,
+                },
+                quick,
+            )
+            .map(|linked| Reply::Acted {
+                title: "link",
+                acted: Acted {
+                    ok: true,
+                    message: format!(
+                        "{} is now {}. It stays where it is and is not typed in.",
+                        linked.name.as_deref().unwrap_or(&linked.session_id),
+                        linked.said
+                    ),
+                },
+            }),
             Call::Projects => {
                 blocking::call::<volee_proto::act::ProjectsList>(&socket, Empty {}, quick)
                     .map(Reply::Projects)

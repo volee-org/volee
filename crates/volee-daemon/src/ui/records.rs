@@ -68,7 +68,7 @@ fn agent_of<'a>(record: &LaunchRecord, agents: &'a [UiAgent]) -> Option<&'a UiAg
 /// Sets the place, the mission, its objective and the parent of each agent
 /// volee launched. `records` are the open ones, the oldest first: a later
 /// one wins.
-pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) {
+pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<String> {
     let found: Vec<(&LaunchRecord, String)> = records
         .iter()
         .filter_map(|record| Some((record, agent_of(record, agents)?.session_id.clone())))
@@ -100,6 +100,7 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) {
             agent.parent = parent;
         }
     }
+    found.into_iter().map(|(_, session)| session).collect()
 }
 
 #[cfg(test)]

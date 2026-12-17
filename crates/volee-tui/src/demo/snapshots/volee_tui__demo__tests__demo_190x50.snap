@@ -25,11 +25,11 @@ expression: "screen(&mut demo, width, height)"
 │ ctx      48%                 │ ┃                               ┊                          ┊              │                       │                   ┃│                                    │
 │ state    ◉ permission 2 min  │ ┃                   ┏━ refunds-api ━━━━━━━━━┓  ╭─ refunds-web ─────────╮  ╰───────────────────────╯                   ┃│                                    │
 │ mission  refunds             │ ┃                   ┃ ◉ permission · 2 min  ┃  │ ● working · 6 min     │                                              ┃│                                    │
-│ changes  +184 −12 ↑2         │ ┃                   ┃ refunds-api           ┃  │ refunds-web           │                                              ┃│                                    │
-│ where    a terminal          │ ┃                   ┃ Sonnet 5.5            ┃  │ Sonnet 5.5            │                                              ┃│                                    │
-│                              │ ┃                   ┃ ctx ▰▰▰▰▱▱▱▱ 48%      ┃  │ ctx ▰▰▱▱▱▱▱▱ 27%      │                                              ┃│                                    │
-│ ◇ how orders are paid        │ ┃                   ┃ +184 −12 ↑2           ┃  │ +71 −5 ↑1             │                                              ┃│                                    │
-│                              │ ┃                   ┃ Bash: make migrate    ┃  │ Edit: src/orders/Ref… │                                              ┃│                                    │
+│ role     worker              │ ┃                   ┃ refunds-api           ┃  │ refunds-web           │                                              ┃│                                    │
+│ changes  +184 −12 ↑2         │ ┃                   ┃ Sonnet 5.5            ┃  │ Sonnet 5.5            │                                              ┃│                                    │
+│ where    a terminal          │ ┃                   ┃ ctx ▰▰▰▰▱▱▱▱ 48%      ┃  │ ctx ▰▰▱▱▱▱▱▱ 27%      │                                              ┃│                                    │
+│                              │ ┃                   ┃ +184 −12 ↑2           ┃  │ +71 −5 ↑1             │                                              ┃│                                    │
+│ ◇ how orders are paid        │ ┃                   ┃ Bash: make migrate    ┃  │ Edit: src/orders/Ref… │                                              ┃│                                    │
 │                              │ ┃                   ┃                       ┃  │                       │                                              ┃│                                    │
 │                              │ ┃                   ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                              ┃│                                    │
 │                              │ ┃                     ╰─◇ how order… ● 3 min                                                                          ┃│                                    │
@@ -49,6 +49,6 @@ expression: "screen(&mut demo, width, height)"
 │ y allow once  a always  n deny  r reason  t terminal  o whole                                                                                                                              │
 │                                                                                                                                                                                            │
 │ api · refunds-api · worker of refunds                                                                                                                                                      │
-│ ↵ View    o Open its card    / Filter    x Close mission                                                                                                                                   │
+│ ↵ View    L Link    o Open its card    / Filter    x Close mission                                                                                                                         │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   DEMO   refunds-api                                                                                                                                     y allow   n deny   ? help   q leave

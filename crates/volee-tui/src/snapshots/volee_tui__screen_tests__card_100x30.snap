@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -14,10 +14,10 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆┃  state      ● working 3 min                                                            ┃n   ┃
 │    ┃  mission    checkout                                                                   ┃n   ┃
 │ ▾ O┃  repo       shop-web                                                                   ┃8%  ┃
-│   ○┃  branch     feat/checkout                                                              ┃2%  ┃
-│    ┃  base       main                                                                       ┃    ┃
-│ ▾ B┃  changes    +96 −4 ↑1                                                                  ┃    ┃
-│   ●┃  model      Opus 5.5                                                                   ┃    ┃
+│   ●┃  branch     feat/checkout                                                              ┃2%  ┃
+│   ○┃  base       main                                                                       ┃    ┃
+│    ┃  changes    +96 −4 ↑1                                                                  ┃    ┃
+│    ┃  model      Opus 5.5                                                                   ┃    ┃
 │    ┃  ctx        22%                                                                        ┃    ┃
 │    ┃  directory  /work/shop-web                                                             ┃    ┃
 │    ┃  process    48000                                                                      ┃    ┃
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-web · feat/checkout · worker of checkout                                                    │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   web-checkout                                                                    esc close

@@ -72,21 +72,18 @@ pub enum Section {
     Leads,
     /// Mission coordinators.
     Missions,
-    /// Sessions in a terminal that nobody launched.
+    /// Sessions nobody ranked under a lead or a mission, wherever they run.
     Own,
-    /// Sessions in Claude Code's background that nobody launched.
-    Background,
 }
 
 impl Section {
-    pub(crate) const ALL: [Self; 4] = [Self::Leads, Self::Missions, Self::Own, Self::Background];
+    pub(crate) const ALL: [Self; 3] = [Self::Leads, Self::Missions, Self::Own];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Leads => "LEADS",
             Self::Missions => "MISSIONS",
             Self::Own => "ON THEIR OWN",
-            Self::Background => "BACKGROUND",
         }
     }
 
@@ -98,7 +95,6 @@ impl Section {
             Place::Lead => Some(Self::Leads),
             Place::Mission => Some(Self::Missions),
             Place::Worker if !orphan => None,
-            Place::Worker | Place::Own if agent.background => Some(Self::Background),
             Place::Worker | Place::Own => Some(Self::Own),
         }
     }
@@ -209,6 +205,8 @@ pub enum Overlay {
     New(Box<Form>),
     /// The theme picker.
     Themes(crate::picker::Picker),
+    /// Where a session goes: lead, mission, or on its own.
+    Link(Box<crate::link::LinkForm>),
 }
 
 /// What `see` found, to tell the person.
@@ -602,6 +600,15 @@ impl App {
     }
 
     /// The listed agents of a section of the rail, by name.
+    /// The sessions with no role: on their own, and nobody said so.
+    pub(crate) fn without_role(&self) -> Vec<&UiAgent> {
+        self.snapshot
+            .agents
+            .iter()
+            .filter(|a| a.alive && a.place == Place::Own && a.role_source.is_none())
+            .collect()
+    }
+
     pub(crate) fn section(&self, section: Section) -> Vec<&UiAgent> {
         let mut agents: Vec<&UiAgent> = self
             .snapshot
@@ -1080,6 +1087,20 @@ impl App {
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
         }
+        if let Some(Overlay::Link(form)) = &mut self.overlay {
+            return match form.key(key.code) {
+                crate::link::LinkKey::Open => None,
+                crate::link::LinkKey::Cancel => {
+                    self.overlay = None;
+                    None
+                }
+                crate::link::LinkKey::Link(role) => {
+                    let session = form.session.clone();
+                    self.overlay = None;
+                    Some(Effect::Call(Call::Link(session, role)))
+                }
+            };
+        }
         // A window that only reports a result gives way to the next key, and
         // that key does what it always does: `esc` is the only one it keeps.
         if matches!(self.overlay, Some(Overlay::Told(_))) {
@@ -1130,6 +1151,20 @@ impl App {
                 return Some(Effect::Demo);
             }
             KeyCode::Char('S') => return self.open_setup(),
+            code if crate::gestures::LINK.is(code) => {
+                if let Some(agent) = self.selected_agent().filter(|a| self.shown(a)) {
+                    let there = if agent.background {
+                        "background".to_owned()
+                    } else {
+                        self.panes
+                            .get(&agent.session_id)
+                            .map_or("a terminal", |m| m)
+                            .to_owned()
+                    };
+                    let form = crate::link::LinkForm::new(agent, &self.snapshot, &there);
+                    self.overlay = Some(Overlay::Link(Box::new(form)));
+                }
+            }
             code if crate::gestures::NEW.is(code) => {
                 if matches!(self.connection, Connection::Online) {
                     self.overlay = Some(Overlay::New(Box::new(self.new_form())));

@@ -57,6 +57,8 @@ pub enum Call {
     Tidy(PathBuf, PathBuf),
     /// Close a mission, keeping this line.
     CloseMission(String, String),
+    /// Record the role of a session.
+    Link(String, volee_proto::roles::Role),
     /// The projects, ignored and with sessions.
     Projects,
     /// Ignore the project of a directory.

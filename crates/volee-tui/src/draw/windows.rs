@@ -106,6 +106,7 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             write(buffer, inside, &lines);
         }
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
+        Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
         None => {}
     }
 }

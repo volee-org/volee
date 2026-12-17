@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
 │ ▾ LEADS ────────────── │ ┃    NAME              STATE        SINCE   REPOSITORY      CTX   CHANGES
@@ -14,10 +14,10 @@ expression: "screen(&mut app, width, height)"
 │   ◆ checkout         ◉ │ ┃  ● auth-refactor     working      7 min   shop-api        38%         ┃
 │                        │ ┃  ● nightly-deps      working      1 h     shop            38%         ┃
 │ ▾ ON THEIR OWN ─────── │ ┃  ◉ checkout          1 waits      12 min  shop            38%         ┃
-│   ○ try-ratatui      ○ │ ┃  ◉ lead-shop         1 waits      41 min  shop            38%         ┃
-│                        │ ┃  ○ try-ratatui       idle         52 min  sandbox         ?           ┃
-│ ▾ BACKGROUND ───────── │ ┃                                                                       ┃
-│   ● nightly-deps     ● │ ┃                                                                       ┃
+│   ● nightly-deps     ● │ ┃  ◉ lead-shop         1 waits      41 min  shop            38%         ┃
+│   ○ try-ratatui      ○ │ ┃  ○ try-ratatui       idle         52 min  sandbox         ?           ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
@@ -29,6 +29,6 @@ expression: "screen(&mut app, width, height)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   ALL   api-orders               . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

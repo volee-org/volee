@@ -3,7 +3,7 @@ source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
 {cdd6f4/1e1e2e}  {cba6f7/1e1e2e}VOLEE   {b4befe/1e1e2e}[1 Tree]  {a6adc8/1e1e2e}2 All   3 Messages   4 Journal   5 Worktrees                              tmux  
-{cdd6f4/1e1e2e} {f38ba8/1e1e2e}◉ 1 waits for you     {a6adc8/1e1e2e}leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+{cdd6f4/1e1e2e} {f38ba8/1e1e2e}◉ 1 waits for you   {cba6f7/1e1e2e}◇ 2 without a role  ·  L links them     {a6adc8/1e1e2e}leads 1  ·  missions 2  ·  workers 3  …
 {585b70/1e1e2e}────────────────────────────────────────────────────────────────────────────────────────────────────
 {585b70/1e1e2e}╭─ {cba6f7/1e1e2e}RAIL {585b70/1e1e2e}─────────────────╮ {b4befe/1e1e2e}┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 {585b70/1e1e2e}│ {cba6f7/1e1e2e}▾ LEADS {585b70/1e1e2e}────────────── │ {b4befe/1e1e2e}┃                                                                       ┃
@@ -14,10 +14,10 @@ expression: colored(&buffer)
 {585b70/1e1e2e}│   {cba6f7/1e1e2e}◆ {cdd6f4/1e1e2e}checkout         {f38ba8/1e1e2e}◉ {585b70/1e1e2e}│ {b4befe/1e1e2e}┃      {585b70/1e1e2e}│  ├─ {89b4fa/1e1e2e}◇ {a6adc8/1e1e2e}Explore: cart totals                           {89b4fa/1e1e2e}● 2 min   {b4befe/1e1e2e}┃
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃      {585b70/1e1e2e}│  ╰─ {a6e3a1/1e1e2e}◇ {a6adc8/1e1e2e}run tests: pytest orders                       {a6e3a1/1e1e2e}✓ 3 min   {b4befe/1e1e2e}┃
 {585b70/1e1e2e}│ {cba6f7/1e1e2e}▾ ON THEIR OWN {585b70/1e1e2e}─────── │ {b4befe/1e1e2e}┃      {585b70/1e1e2e}├─ {a6e3a1/1e1e2e}● {cdd6f4/1e1e2e}docs-api                   {a6adc8/1e1e2e}worker      {a6e3a1/1e1e2e}✓ finished      {a6adc8/1e1e2e}38%  {b4befe/1e1e2e}┃
-{585b70/1e1e2e}│   {a6adc8/1e1e2e}○ {cdd6f4/1e1e2e}try-ratatui      {a6adc8/1e1e2e}○ {585b70/1e1e2e}│ {b4befe/1e1e2e}┃      {585b70/1e1e2e}╰─ {89b4fa/1e1e2e}● {cdd6f4/1e1e2e}web-checkout               {a6adc8/1e1e2e}worker      {89b4fa/1e1e2e}● working       {a6adc8/1e1e2e}22%  {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│   {89b4fa/1e1e2e}● {cdd6f4/1e1e2e}nightly-deps     {89b4fa/1e1e2e}● {585b70/1e1e2e}│ {b4befe/1e1e2e}┃      {585b70/1e1e2e}╰─ {89b4fa/1e1e2e}● {cdd6f4/1e1e2e}web-checkout               {a6adc8/1e1e2e}worker      {89b4fa/1e1e2e}● working       {a6adc8/1e1e2e}22%  {b4befe/1e1e2e}┃
+{585b70/1e1e2e}│   {a6adc8/1e1e2e}○ {cdd6f4/1e1e2e}try-ratatui      {a6adc8/1e1e2e}○ {585b70/1e1e2e}│ {b4befe/1e1e2e}┃                                                                       ┃
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
-{585b70/1e1e2e}│ {cba6f7/1e1e2e}▾ BACKGROUND {585b70/1e1e2e}───────── │ {b4befe/1e1e2e}┃                                                                       ┃
-{585b70/1e1e2e}│   {89b4fa/1e1e2e}● {cdd6f4/1e1e2e}nightly-deps     {89b4fa/1e1e2e}● {585b70/1e1e2e}│ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
@@ -29,6 +29,6 @@ expression: colored(&buffer)
 {f38ba8/1e1e2e}│                                                                                                  │
 {f38ba8/1e1e2e}│                                                                                                  │
 {f38ba8/1e1e2e}│ {a6adc8/1e1e2e}shop-api · feat/orders · worker of checkout                                                      {f38ba8/1e1e2e}│
-{f38ba8/1e1e2e}│ {b4befe/1e1e2e}↵ View    o Open its card    / Filter                                                            {f38ba8/1e1e2e}│
+{f38ba8/1e1e2e}│ {b4befe/1e1e2e}↵ View    L Link    o Open its card    / Filter                                                  {f38ba8/1e1e2e}│
 {f38ba8/1e1e2e}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 {cdd6f4/1e1e2e} {cdd6f4/b4befe} {1e1e2e/b4befe}TREE {1e1e2e/1e1e2e}  {cdd6f4/1e1e2e}api-orders              {a6adc8/1e1e2e}. 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

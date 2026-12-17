@@ -1,10 +1,9 @@
 ---
 source: crates/volee-tui/src/theme/tests.rs
-assertion_line: 360
 expression: "text(&cells(&mut app, 100, 30))"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                  ┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -15,10 +14,10 @@ expression: "text(&cells(&mut app, 100, 30))"
 │   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Expl┃   Catppuccin Frappé                                ┃
 │                        │ ┃      │  ╰─ ◇ run ┃   Catppuccin Macchiato                             ┃
 │ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-ap┃   Catppuccin Mocha                                 ┃
-│   ○ try-ratatui      ○ │ ┃      ╰─ ● web-che┃   Tokyo Night                                      ┃
-│                        │ ┃                  ┃   Tokyo Night Light                                ┃
-│ ▾ BACKGROUND ───────── │ ┃                  ┃   Gruvbox Dark                                     ┃
-│   ● nightly-deps     ● │ ┃                  ┃   Gruvbox Light                                    ┃
+│   ● nightly-deps     ● │ ┃      ╰─ ● web-che┃   Tokyo Night                                      ┃
+│   ○ try-ratatui      ○ │ ┃                  ┃   Tokyo Night Light                                ┃
+│                        │ ┃                  ┃   Gruvbox Dark                                     ┃
+│                        │ ┃                  ┃   Gruvbox Light                                    ┃
 │                        │ ┃                  ┃   Nord                                             ┃
 │                        │ ┃                  ┃   Dracula                                          ┃
 │                        │ ┃                  ┃   Rex themes · Rex.app not found                   ┃
@@ -30,6 +29,6 @@ expression: "text(&cells(&mut app, 100, 30))"
 │                                             ┃ ↑↓ look   ↵ keep   esc back                        ┃
 │                                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                                             ↵ keep   esc back

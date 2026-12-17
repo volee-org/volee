@@ -852,3 +852,58 @@ fn when_nothing_waits_the_selection_goes_to_the_neighbour_of_the_agent_that_left
     // The line that took its place: the one after it.
     assert_eq!(app.selected.as_deref(), Some(order[2].as_str()));
 }
+
+/// `L` links the session under the cursor: the window, then one `↵`.
+#[test]
+fn l_asks_where_a_session_goes_and_records_it_without_typing_in_it() {
+    let mut app = app();
+    screen(&mut app, 100, 30);
+    // A session nobody ranked.
+    let alone = app
+        .snapshot
+        .agents
+        .iter()
+        .find(|a| a.place == volee_proto::ui::Place::Own && a.role_source.is_none())
+        .map(|a| a.session_id.clone())
+        .expect("the fixture has a session on its own");
+    app.selected = Some(alone.clone());
+    press(&mut app, &[KeyCode::Char('L')]);
+    for (width, height) in [(100, 30), (190, 50)] {
+        insta::assert_snapshot!(
+            format!("link_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
+    press(&mut app, &[KeyCode::Char('1')]);
+    let Some(Effect::Call(Call::Link(session, role))) =
+        press(&mut app, &[KeyCode::Enter])
+    else {
+        panic!("↵ records the link");
+    };
+    assert_eq!(session, alone);
+    assert!(matches!(
+        role,
+        volee_proto::roles::Role::Worker { lead: Some(_), .. }
+    ));
+    assert!(app.overlay.is_none());
+    // esc closes the window and records nothing.
+    press(&mut app, &[KeyCode::Char('L')]);
+    assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
+    assert!(app.overlay.is_none());
+}
+
+#[test]
+fn the_band_counts_the_sessions_without_a_role_and_the_panel_says_where_a_role_comes_from() {
+    let mut app = app();
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("without a role  ·  L links them"), "{shown}");
+    assert!(!shown.contains("BACKGROUND"), "{shown}");
+    // A linked session says by whom.
+    for agent in &mut app.snapshot.agents {
+        if agent.place == volee_proto::ui::Place::Own {
+            agent.role_source = Some(volee_proto::roles::RoleSource::Linked);
+        }
+    }
+    let shown = screen(&mut app, 100, 30);
+    assert!(!shown.contains("without a role"), "{shown}");
+}

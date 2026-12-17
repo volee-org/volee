@@ -386,18 +386,23 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         );
         return;
     }
+    // Outside the first start, the sessions nobody ranked are counted, with
+    // the key that ranks them.
+    let without = app.without_role().len();
+    if without > 0 && !app.newcomer() {
+        let band = format!(
+            "◇ {without} without a role  ·  {} links them",
+            crate::gestures::LINK.label()
+        );
+        x = put(buffer, x + 3, area.y, area.width, &band, fg(theme::MAUVE));
+    }
     let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
     let subagents = agents
         .iter()
         .flat_map(|a| &a.subagents)
         .filter(|s| s.ended_at.is_none())
         .count();
-    let own = |background: bool| {
-        agents
-            .iter()
-            .filter(|a| a.place == Place::Own && a.background == background)
-            .count()
-    };
+    let own = agents.iter().filter(|a| a.place == Place::Own).count();
     let pull_requests = agents
         .iter()
         .filter(|a| a.changes.is_some_and(|c| c.pull_request.is_some()))
@@ -407,8 +412,7 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         ("missions", place(Place::Mission)),
         ("workers", place(Place::Worker)),
         ("subagents", subagents),
-        ("on their own", own(false)),
-        ("background", own(true)),
+        ("on their own", own),
         ("PR", pull_requests),
     ]
     .into_iter()
