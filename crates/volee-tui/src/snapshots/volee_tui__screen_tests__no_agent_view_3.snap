@@ -31,4 +31,4 @@ expression: text
 │                                                                                                  │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  MESSAGES   no agent                                                      + new   ? help   q quit
+  MESSAGES   no agent                                                     ␣ menu   ? help   q quit

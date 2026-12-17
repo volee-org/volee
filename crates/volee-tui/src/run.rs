@@ -638,6 +638,41 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     }
                 })
             }
+            Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
+                &socket,
+                volee_proto::roles::LinkParams {
+                    session,
+                    role,
+                    source: volee_proto::roles::RoleSource::Linked,
+                },
+                quick,
+            )
+            .map(|linked| Reply::Acted {
+                title: "link",
+                acted: Acted {
+                    ok: true,
+                    message: format!(
+                        "{} is now {}. It stays where it is and is not typed in. Its role: {}.",
+                        linked.name.as_deref().unwrap_or(&linked.session_id),
+                        linked.said,
+                        linked.told
+                    ),
+                },
+            }),
+            Call::TellRole(session) => blocking::call::<volee_proto::notice::RolesTell>(
+                &socket,
+                volee_proto::notice::TellParams {
+                    session_id: session,
+                },
+                Duration::from_secs(40),
+            )
+            .map(|done| Reply::Acted {
+                title: "tell its role",
+                acted: Acted {
+                    ok: done.ok,
+                    message: done.message,
+                },
+            }),
             Call::Projects => {
                 blocking::call::<volee_proto::act::ProjectsList>(&socket, Empty {}, quick)
                     .map(Reply::Projects)
@@ -915,7 +950,10 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
 fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
     let (host, sender) = (Arc::clone(host), sender.clone());
     thread::spawn(move || {
-        let changes = !matches!(ask, Ask::Detect | Ask::Claude | Ask::Follow);
+        let changes = !matches!(
+            ask,
+            Ask::Detect | Ask::Claude | Ask::Follow | Ask::StartLead { .. }
+        );
         let first_line = |said: Result<String, String>| {
             said.map(|said| said.lines().next().unwrap_or_default().to_owned())
         };
@@ -943,12 +981,14 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                             Task::Ignore { path, reason, .. } => {
                                 host.ignore_project(path, reason).map(drop)
                             }
+                            Task::Roles(roles) => host.write_roles(roles).map(drop),
                         };
                         (task, outcome)
                     })
                     .collect(),
             ),
             Ask::Claude => SetupReply::Claude(host.open_claude()),
+            Ask::StartLead { name, dir } => SetupReply::Lead(host.start_lead(&name, &dir)),
             Ask::Add(path) => SetupReply::Changed(first_line(host.add_repository(&path))),
             Ask::Forget(name) => SetupReply::Changed(first_line(host.forget_repository(&name))),
             Ask::Connect => SetupReply::Changed(first_line(host.agents_setup())),

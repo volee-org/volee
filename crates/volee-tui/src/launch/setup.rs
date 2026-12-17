@@ -317,6 +317,23 @@ person unticks, ignores and validates there with one Enter. Run it alone, exactl
 pipe, redirection, `;` or `&&`. Run it again with the full list when something changes; it \
 replaces the last one. Never propose `config init`, `doctor`, `theme` or `repos rm`.
 
+## The roles of the sessions already open
+
+Every session has a role: `lead` (the one the person talks to, it starts the others and edits \
+nothing), `coordinator` (leads one mission), `worker` (one task in one repository) or `alone` \
+(tied to nothing: a role, not a gap). The detection lists the sessions open (`sessions.list`) and, \
+under `roles`, the ones another tool's registry already states: leave those alone. For each other \
+session, in the same command, propose a role with a few words of reason taken from what you can \
+read (its name, its folder, a worktree of a mission, who started it):
+
+`--session <name> --role <lead|coordinator|worker|alone> [--under <mission>] [--harness <ai>] \
+--because <a few words>`
+
+Sessions of other AIs (Codex, OpenCode, Gemini...) count too: `ps` shows them, give them a role the \
+same way and name their AI with `--harness`. When nothing ties a session to anything, propose \
+`alone`; never invent a lead or a mission you did not see evidence for. The person changes any \
+line on volee's screen and validates all of it with one Enter.
+
 ## Ask the person
 
 Ask only when you hesitate: a folder that looks like a test, a copy, a fork or an archive, or one \

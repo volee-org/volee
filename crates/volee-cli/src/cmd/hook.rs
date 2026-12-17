@@ -36,8 +36,9 @@ pub(crate) const LISTENING_FILE: &str = "hook-listening";
 #[derive(Debug, PartialEq, Eq)]
 struct Target {
     path: String,
-    /// Only a decision has an answer for the agent. The output of the other
-    /// events, `SessionStart` above all, would reach the model.
+    /// Only a decision, and the hooks whose answer may carry the notice of a
+    /// role (ADR 0025), have an answer for the agent. The output of the
+    /// other events would reach the model for nothing.
     prints: bool,
 }
 
@@ -54,7 +55,17 @@ fn target(args: &[String]) -> Option<Target> {
         [event] if word(event) && event.starts_with(|c: char| c.is_ascii_uppercase()) => {
             Some(Target {
                 path: format!("/hooks/{event}"),
-                prints: event == "PermissionRequest",
+                // A permission is answered; the four hooks whose answer may carry
+                // the notice of a role print what the daemon says, which is
+                // nothing unless a notice waits.
+                prints: matches!(
+                    event.as_str(),
+                    "PermissionRequest"
+                        | "UserPromptSubmit"
+                        | "PreToolUse"
+                        | "PostToolUse"
+                        | "SessionStart"
+                ),
             })
         }
         _ => None,
@@ -189,10 +200,23 @@ mod tests {
                 prints: true
             })
         );
-        assert_eq!(
-            target(&words(&["SessionStart"])).map(|t| t.prints),
-            Some(false)
-        );
+        // The hooks whose answer may carry the notice of a role print it; the
+        // others, and `Stop` above all, never do.
+        for (event, prints) in [
+            ("SessionStart", true),
+            ("UserPromptSubmit", true),
+            ("PreToolUse", true),
+            ("PostToolUse", true),
+            ("Stop", false),
+            ("Notification", false),
+            ("SessionEnd", false),
+        ] {
+            assert_eq!(
+                target(&words(&[event])).map(|t| t.prints),
+                Some(prints),
+                "{event}"
+            );
+        }
         assert_eq!(
             target(&words(&["decide", "AskUserQuestion"])).map(|t| t.path),
             Some("/decide/AskUserQuestion".to_owned())

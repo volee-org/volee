@@ -145,6 +145,16 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
     lines
 }
 
+/// Where the role comes from, said under the selection: `worker of checkout ·
+/// linked by you`, or why a session has none.
+fn role_line(agent: &UiAgent) -> String {
+    match (agent.role_source, agent.place) {
+        (Some(source), _) => format!("{} · {}", role(agent), source.words()),
+        (None, Place::Own) => "on its own · no lead or mission is tied to it".to_owned(),
+        (None, _) => role(agent).to_owned(),
+    }
+}
+
 /// `shop-api · feat/orders · worker of checkout`.
 fn whose(agent: &UiAgent) -> String {
     let mut parts = vec![place_of(agent)];
@@ -153,6 +163,13 @@ fn whose(agent: &UiAgent) -> String {
         (Some(mission), Place::Worker) => format!("worker of {mission}"),
         _ => role(agent).to_owned(),
     });
+    parts.extend(agent.role_source.map(|source| source.words().to_owned()));
+    parts.extend(
+        agent
+            .role_notice
+            .as_ref()
+            .map(volee_proto::notice::NoticeView::words),
+    );
     parts.retain(|p| !p.is_empty());
     parts.join(" · ")
 }
@@ -301,7 +318,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     } else {
         let mut keys = vec!["↵ View"];
         keys.extend(there.as_deref());
-        keys.extend(["o Open its card", "/ Filter"]);
+        keys.extend(["L Link", "o Open its card", "/ Filter"]);
         if app.selected_mission().is_some() {
             keys.push("x Close mission");
         }
@@ -318,6 +335,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     held
 }
 
+#[allow(clippy::too_many_lines)] // One line per fact.
 pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
     let Some(agent) = app.selected_agent() else {
         boxed(buffer, area, "", Frame::Plain);
@@ -349,6 +367,24 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
             "mission",
             agent.mission.clone().unwrap_or_default(),
             theme::TEXT.into(),
+        ),
+        ("role", role_line(agent), theme::TEXT.into()),
+        (
+            "told",
+            agent
+                .role_notice
+                .as_ref()
+                .map(volee_proto::notice::NoticeView::words)
+                .unwrap_or_default(),
+            if agent
+                .role_notice
+                .as_ref()
+                .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
+            {
+                theme::YELLOW.into()
+            } else {
+                theme::DIM.into()
+            },
         ),
         (
             "changes",

@@ -50,7 +50,7 @@ fn outline() -> Vec<String> {
 }
 
 fn start(width: usize) -> Vec<String> {
-    let new = gestures::NEW.label();
+    let new = crate::leader::sequence(crate::leader::Act::NewWorker);
     let mut lines = windows::wrap(
         "Nothing waits for you. What will show up here: a permission to give, a question \
          to answer, a piece of finished work to read.",
@@ -82,8 +82,10 @@ pub(crate) fn empty_tree(buffer: &mut Buffer, body: Rect) {
     lines.push((String::new(), false));
     lines.push((
         format!(
-            "{} start an agent      S setup and repositories      D demo      {} keys",
-            gestures::NEW.label(),
+            "{} start an agent      {} setup      {} demo      {} keys",
+            crate::leader::sequence(crate::leader::Act::NewWorker),
+            crate::leader::sequence(crate::leader::Act::Setup),
+            crate::leader::sequence(crate::leader::Act::Demo),
             gestures::HELP.label()
         ),
         false,
@@ -129,18 +131,23 @@ fn painted(buffer: &mut Buffer, x: u16, y: u16, width: u16, line: &str) {
     }
 }
 
-/// The three lines under the list of a new user.
-pub(crate) const FIRST_SESSIONS: [&str; 3] = [
-    "These are your Claude Code sessions, started as usual. When one needs you it turns",
-    "red: answer in the panel below, or ↵ to see its screen.",
-    "+ starts an agent that volee can follow: a worker first, later a lead or a mission.",
-];
-
-/// [`FIRST_SESSIONS`] cut to `width` columns, the last one on lines of its own.
+/// The lines under the list of a new user, cut to `width` columns, the last
+/// one on lines of its own. The key sequence is read from the menu.
 pub(crate) fn first_sessions(width: usize) -> Vec<String> {
-    let [a, b, last] = FIRST_SESSIONS;
-    let mut lines = windows::wrap(&format!("{a} {b}"), width);
-    lines.extend(windows::wrap(last, width));
+    let start = crate::leader::sequence(crate::leader::Act::NewWorker);
+    let link = gestures::LINK.label();
+    let mut lines = windows::wrap(
+        "These are your Claude Code sessions, started as usual. When one needs you it turns \
+         red: answer in the panel below, or ↵ to see its screen.",
+        width,
+    );
+    lines.extend(windows::wrap(
+        &format!(
+            "{start} starts an agent that volee can follow; {link} puts a session under a \
+             lead or a mission."
+        ),
+        width,
+    ));
     lines
 }
 

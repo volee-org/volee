@@ -72,21 +72,18 @@ pub enum Section {
     Leads,
     /// Mission coordinators.
     Missions,
-    /// Sessions in a terminal that nobody launched.
+    /// Sessions nobody ranked under a lead or a mission, wherever they run.
     Own,
-    /// Sessions in Claude Code's background that nobody launched.
-    Background,
 }
 
 impl Section {
-    pub(crate) const ALL: [Self; 4] = [Self::Leads, Self::Missions, Self::Own, Self::Background];
+    pub(crate) const ALL: [Self; 3] = [Self::Leads, Self::Missions, Self::Own];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Leads => "LEADS",
             Self::Missions => "MISSIONS",
             Self::Own => "ON THEIR OWN",
-            Self::Background => "BACKGROUND",
         }
     }
 
@@ -98,7 +95,6 @@ impl Section {
             Place::Lead => Some(Self::Leads),
             Place::Mission => Some(Self::Missions),
             Place::Worker if !orphan => None,
-            Place::Worker | Place::Own if agent.background => Some(Self::Background),
             Place::Worker | Place::Own => Some(Self::Own),
         }
     }
@@ -209,6 +205,10 @@ pub enum Overlay {
     New(Box<Form>),
     /// The theme picker.
     Themes(crate::picker::Picker),
+    /// Where a session goes: lead, mission, or on its own.
+    Link(Box<crate::link::LinkForm>),
+    /// The menu `␣` opens, at the end of the keys pressed so far.
+    Leader(Vec<char>),
 }
 
 /// What `see` found, to tell the person.
@@ -602,6 +602,15 @@ impl App {
     }
 
     /// The listed agents of a section of the rail, by name.
+    /// The sessions with no role: on their own, and nobody said so.
+    pub(crate) fn without_role(&self) -> Vec<&UiAgent> {
+        self.snapshot
+            .agents
+            .iter()
+            .filter(|a| a.alive && a.place == Place::Own && a.role_source.is_none())
+            .collect()
+    }
+
     pub(crate) fn section(&self, section: Section) -> Vec<&UiAgent> {
         let mut agents: Vec<&UiAgent> = self
             .snapshot
@@ -847,10 +856,123 @@ impl App {
         )
     }
 
+    /// Opens the window that links the selected session.
+    fn open_link(&mut self) {
+        let Some(agent) = self.selected_agent().filter(|a| self.shown(a)) else {
+            return;
+        };
+        let there = if agent.background {
+            "background".to_owned()
+        } else {
+            self.panes
+                .get(&agent.session_id)
+                .map_or("a terminal", |m| m)
+                .to_owned()
+        };
+        let form = crate::link::LinkForm::new(agent, &self.snapshot, &there);
+        self.overlay = Some(Overlay::Link(Box::new(form)));
+    }
+
+    /// A key of the menu: a letter goes down a group or does the action,
+    /// backspace goes up, `esc` closes.
+    fn leader_key(&mut self, mut path: Vec<char>, code: KeyCode) -> Option<Effect> {
+        match code {
+            KeyCode::Esc => self.overlay = None,
+            KeyCode::Backspace => {
+                if path.pop().is_some() {
+                    self.overlay = Some(Overlay::Leader(path));
+                } else {
+                    self.overlay = None;
+                }
+            }
+            KeyCode::Char(key) => {
+                let found = crate::leader::at(&path)?.iter().find(|e| e.key == key)?;
+                match found.to {
+                    crate::leader::To::Group(_) => {
+                        path.push(key);
+                        self.overlay = Some(Overlay::Leader(path));
+                    }
+                    crate::leader::To::Do(act) => {
+                        self.overlay = None;
+                        return self.leader_do(act);
+                    }
+                }
+            }
+            _ => {}
+        }
+        None
+    }
+
+    /// What an action of the menu does.
+    fn leader_do(&mut self, act: crate::leader::Act) -> Option<Effect> {
+        use crate::leader::Act;
+        let new = |app: &mut Self, kind: launch::Kind| {
+            if matches!(app.connection, Connection::Online) {
+                let mut form = app.new_form();
+                form.kind = kind;
+                app.overlay = Some(Overlay::New(Box::new(form)));
+            }
+        };
+        match act {
+            Act::NewWorker => new(self, launch::Kind::Worker),
+            Act::NewMission => new(self, launch::Kind::Mission),
+            Act::NewLead => new(self, launch::Kind::Lead),
+            Act::Link => self.open_link(),
+            Act::Unlink => {
+                let session = self.selected_agent()?.session_id.clone();
+                return Some(Effect::Call(Call::Link(
+                    session,
+                    volee_proto::roles::Role::Alone,
+                )));
+            }
+            Act::TellRole => {
+                let agent = self.selected_agent()?;
+                if agent
+                    .role_notice
+                    .as_ref()
+                    .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
+                {
+                    let session = agent.session_id.clone();
+                    return Some(Effect::Call(Call::TellRole(session)));
+                }
+                self.note = Some("no role waits to be told to this session.".to_owned());
+            }
+            Act::CloseMission => self.close_key(),
+            Act::EndAgent => return self.end_key(),
+            Act::Work(c) => return self.work_key(c).flatten(),
+            Act::Card => {
+                if self.selected_agent().is_some_and(|a| self.shown(a)) {
+                    self.overlay = Some(Overlay::Card);
+                }
+            }
+            Act::Setup => return self.open_setup(),
+            Act::Theme => self.choose_theme(),
+            Act::Demo => {
+                if self.demo.is_none() && self.snapshot.agents.is_empty() {
+                    return Some(Effect::Demo);
+                }
+                self.note = Some("the demo is offered while no session is open.".to_owned());
+            }
+            Act::Keys => {
+                self.help_scroll = 0;
+                self.overlay = Some(Overlay::Help);
+            }
+            Act::Messages => {
+                self.view = View::Messages;
+                self.opened = true;
+                self.zone = Zone::View;
+                return self.entered();
+            }
+            Act::Quit => return Some(Effect::Quit),
+        }
+        None
+    }
+
     /// Opens the setup, which first looks at the machine.
     pub fn open_setup(&mut self) -> Option<Effect> {
-        self.host.as_ref()?;
-        let (wizard, ask) = Wizard::new();
+        let home = self.host.as_ref()?.home();
+        let (mut wizard, ask) = Wizard::new();
+        wizard.home = home;
         self.setup = Some(Box::new(wizard));
         self.overlay = None;
         Some(Effect::Setup(ask))
@@ -858,8 +980,9 @@ impl App {
 
     /// The last screen of the setup, for a list that was written elsewhere.
     pub fn open_finish(&mut self) -> Option<Effect> {
-        self.host.as_ref()?;
-        let (wizard, ask) = Wizard::finished();
+        let home = self.host.as_ref()?.home();
+        let (mut wizard, ask) = Wizard::finished();
+        wizard.home = home;
         self.setup = Some(Box::new(wizard));
         self.overlay = None;
         Some(Effect::Setup(ask))
@@ -873,7 +996,9 @@ impl App {
         // volee's own terminal, and the setup goes on following it.
         let mut reply = reply;
         let attach = match &mut reply {
-            SetupReply::Claude(Ok(launched)) => launched.attach.take(),
+            SetupReply::Claude(Ok(launched)) | SetupReply::Lead(Ok(launched)) => {
+                launched.attach.take()
+            }
             _ => None,
         };
         let next = wizard.take(reply);
@@ -1076,6 +1201,28 @@ impl App {
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
         }
+        if let Some(Overlay::Leader(path)) = self.overlay.clone() {
+            return self.leader_key(path, key.code);
+        }
+        if let Some(Overlay::Link(form)) = &mut self.overlay {
+            return match form.key(key.code) {
+                crate::link::LinkKey::Open => None,
+                crate::link::LinkKey::Cancel => {
+                    self.overlay = None;
+                    None
+                }
+                crate::link::LinkKey::Tell => {
+                    let session = form.session.clone();
+                    self.overlay = None;
+                    Some(Effect::Call(Call::TellRole(session)))
+                }
+                crate::link::LinkKey::Link(role) => {
+                    let session = form.session.clone();
+                    self.overlay = None;
+                    Some(Effect::Call(Call::Link(session, role)))
+                }
+            };
+        }
         // A window that only reports a result gives way to the next key, and
         // that key does what it always does: `esc` is the only one it keeps.
         if matches!(self.overlay, Some(Overlay::Told(_))) {
@@ -1121,16 +1268,8 @@ impl App {
                 self.help_scroll = 0;
                 self.overlay = Some(Overlay::Help);
             }
-            KeyCode::Char('T') => self.choose_theme(),
-            KeyCode::Char('D') if self.demo.is_none() && self.snapshot.agents.is_empty() => {
-                return Some(Effect::Demo);
-            }
-            KeyCode::Char('S') => return self.open_setup(),
-            code if crate::gestures::NEW.is(code) => {
-                if matches!(self.connection, Connection::Online) {
-                    self.overlay = Some(Overlay::New(Box::new(self.new_form())));
-                }
-            }
+            KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
+            code if crate::gestures::LINK.is(code) => self.open_link(),
             KeyCode::Char('o') => {
                 if self.selected_agent().is_some_and(|a| self.shown(a)) {
                     self.overlay = Some(Overlay::Card);

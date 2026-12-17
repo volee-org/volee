@@ -3,7 +3,7 @@ source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -16,7 +16,7 @@ expression: screen(&mut app)
 │ ▾┃  Its Claude Code process (pid 4242, in Rex) is told to quit. Nothing is typed into its     ┃  ┃
 │  ┃  pane.                                                                                     ┃  ┃
 │  ┃  It waits for you: what it asks is dropped.                                                ┃  ┃
-│ ▾┃                                                                                            ┃  ┃
+│  ┃                                                                                            ┃  ┃
 │  ┃  Its worktree and branch stay, with what is not committed. Nothing is merged or removed,   ┃  ┃
 │  ┃  and claude --resume takes the conversation up again.                                      ┃  ┃
 │  ┃                                                                                            ┃  ┃
@@ -29,6 +29,6 @@ expression: screen(&mut app)
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   api-orders                                                              y yes   esc no

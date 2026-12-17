@@ -311,6 +311,10 @@ async fn start_hook_server(
         let mut services = crate::services::Services::detect(agents, decisions);
         services.reviews = reviews;
         services.assessments.clone_from(&assessments);
+        services.notices_file = hook_config
+            .database
+            .parent()
+            .map(|dir| dir.join(crate::notices::FILE));
         services
     });
     // The actions on finished changes: merge and fix requests.

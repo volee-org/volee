@@ -28,6 +28,7 @@ use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
 use volee_proto::records::{CloseMissionParams, LaunchRecord, RecordsCloseMission, RecordsPut};
+use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::rpc::Notification;
 use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiSubscribe};
 
@@ -127,6 +128,7 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
                 projects: Some(root.join("projects")),
                 external_registry: Some(registry),
                 hook_port: None,
+                roles_file: None,
             },
             ..EvidenceSources::default()
         },
@@ -533,4 +535,148 @@ async fn finished_work_stays_listed_after_its_agent_ended() {
     assert_eq!(pay.name.as_deref(), Some("pay"));
     assert_eq!(pay.branch.as_deref(), Some("feat/pay"));
     assert_eq!(pay.changes.map(|c| c.ahead), Some(1));
+}
+
+/// The person links sessions: the roles go to `roles.json`, win over the
+/// rest, and come back in the snapshot with where they come from.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let roles_file = paths.state_dir.join("roles.json");
+    let work = root.join("shop");
+    common::repository(&work);
+    let listed = |id: &str, name: &str| ListedSession {
+        alive: true,
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), &work, AgentState::Idle)
+    };
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![
+        listed("s-alpha", "alpha"),
+        listed("s-beta", "beta"),
+        listed("s-gamma", "gamma"),
+    ]);
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources {
+            git: Some(Arc::new(
+                volee_git::GitCli::new()
+                    .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                    .env("GIT_CONFIG_NOSYSTEM", "1"),
+            )),
+            ui: UiFiles {
+                roles_file: Some(roles_file.clone()),
+                ..UiFiles::default()
+            },
+            ..EvidenceSources::default()
+        },
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    until(&mut updates, |s| s.agents.len() == 3).await;
+
+    let link = |session: &str, role: Role| LinkParams {
+        session: session.to_owned(),
+        role,
+        source: RoleSource::Linked,
+    };
+    let said = client
+        .call::<RolesLink>(link("alpha", Role::Lead))
+        .await
+        .unwrap();
+    assert_eq!(said.said, "lead");
+    client
+        .call::<RolesLink>(link(
+            "s-beta",
+            Role::Worker {
+                mission: None,
+                lead: Some("alpha".to_owned()),
+            },
+        ))
+        .await
+        .unwrap();
+    let linked = until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-beta" && a.parent.as_deref() == Some("s-alpha"))
+    })
+    .await;
+    let alpha = linked.agents.iter().find(|a| a.session_id == "s-alpha");
+    assert_eq!(alpha.unwrap().place, Place::Lead);
+    assert_eq!(alpha.unwrap().role_source, Some(RoleSource::Linked));
+    let gamma = linked.agents.iter().find(|a| a.session_id == "s-gamma");
+    assert_eq!(gamma.unwrap().place, Place::Own);
+    assert!(
+        std::fs::read_to_string(&roles_file)
+            .unwrap()
+            .contains("s-beta")
+    );
+
+    // What cannot be linked is refused, and says why.
+    let refused = client
+        .call::<RolesLink>(link("nobody", Role::Lead))
+        .await
+        .unwrap_err();
+    assert!(refused.to_string().contains("nobody"), "{refused}");
+    let no_lead = client
+        .call::<RolesLink>(link(
+            "gamma",
+            Role::Worker {
+                mission: None,
+                lead: Some("beta".to_owned()),
+            },
+        ))
+        .await
+        .unwrap_err();
+    assert!(no_lead.to_string().contains("not a lead"), "{no_lead}");
+
+    client
+        .call::<RolesLink>(link("beta", Role::Alone))
+        .await
+        .unwrap();
+    let unlinked = until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-beta" && a.place == Place::Own)
+    })
+    .await;
+    let beta = unlinked.agents.iter().find(|a| a.session_id == "s-beta");
+    assert_eq!(
+        (beta.unwrap().parent.clone(), beta.unwrap().role_source),
+        (None, Some(RoleSource::Linked))
+    );
 }

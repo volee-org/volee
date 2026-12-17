@@ -29,6 +29,6 @@ expression: "screen(&mut demo, width, height)"
 │                                                                                                  │
 │                                                                                                  │
 │ api · refunds-api · worker of refunds                                                            │
-│ ↵ View    o Open its card    / Filter    x Close mission                                         │
+│ ↵ View    L Link    o Open its card    / Filter    x Close mission                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   DEMO   refunds-api                                           y allow   n deny   ? help   q leave

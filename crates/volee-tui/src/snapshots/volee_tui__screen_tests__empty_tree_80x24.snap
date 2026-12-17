@@ -18,11 +18,11 @@ expression: "screen(&mut app, width, height)"
  ┃  Nothing waits for you. What will show up here: a permission to give, a    ┃
  ┃  question to answer, a piece of finished work to read.                     ┃
  ┃                                                                            ┃
- ┃  To start: run claude in a repository, as you always do, or press + to     ┃
- ┃  start an agent volee follows. A lead and missions can wait.               ┃
+ ┃  To start: run claude in a repository, as you always do, or press ␣ a w    ┃
+ ┃  to start an agent volee follows. A lead and missions can wait.            ┃
  ┃                                                                            ┃
- ┃  + start an agent      S setup and repositories      D demo      ? keys    ┃
+ ┃  ␣ a w start an agent      ␣ u s setup      ␣ u d demo      ? keys         ┃
  ┃                                                                            ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
-  TREE   no agent                            + new   S setup   ? help   q quit
+  TREE   no agent                    ␣ a w new   ␣ u s setup   ? help   q quit

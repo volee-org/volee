@@ -476,6 +476,56 @@ pub(crate) async fn fix(shared: &Arc<Shared>, params: FixParams) -> Result<Acted
     .await
 }
 
+/// `roles.tell`: the person asks for the notice of a role now. The session
+/// is told on its socket (their turn, not volee's); one that does not run is
+/// never woken, and the notice keeps waiting.
+pub(crate) async fn tell_role(
+    shared: &Arc<Shared>,
+    params: volee_proto::notice::TellParams,
+) -> Result<Acted, DaemonError> {
+    let agent = agent(shared, &params.session_id).await?;
+    let actions = actions(shared)?;
+    let path = services(shared)?
+        .notices_file
+        .ok_or_else(|| DaemonError::Unavailable("this daemon keeps no notices".to_owned()))?;
+    let waiting = crate::notices::read(&path)
+        .into_iter()
+        .find(|n| {
+            n.session_id == params.session_id
+                && n.view(now_ms()).state == volee_proto::notice::NoticeState::Waiting
+        })
+        .ok_or_else(|| DaemonError::NotFound("no notice waits for this session".to_owned()))?;
+    let handle = tokio::runtime::Handle::current();
+    blocking(move || {
+        let done = actions.tell_role(&handle, &agent, &waiting.text);
+        if done.ok {
+            let _ = crate::notices::delivered_now(&path, &waiting.session_id, "socket");
+        }
+        actions.note(&NewJournalEntry {
+            at: now_ms(),
+            repo: "",
+            branch: waiting.name.as_deref().unwrap_or(&waiting.session_id),
+            tip: "",
+            kind: "role",
+            ok: done.ok,
+            automatic: false,
+            message: &if done.ok {
+                "role told: delivered (asked for now, on its socket)".to_owned()
+            } else {
+                format!("role told: not delivered now, {}", done.message)
+            },
+        });
+        acted(done.ok, done.message)
+    })
+    .await
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
 // ---- editors and settings ---------------------------------------------------
 
 /// The person's editors: `config.lua`, else their `rules.lua`, else `nvim`.

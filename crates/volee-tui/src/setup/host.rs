@@ -92,4 +92,18 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
 
     /// The main checkout of the repository the directory `path` is in.
     fn main_checkout(&self, path: &Path) -> Result<PathBuf, String>;
+
+    /// Records the roles the person validated, one per session; returns what
+    /// to tell the person.
+    fn write_roles(&self, roles: &[super::RoleChoice]) -> Result<String, String> {
+        let _ = roles;
+        Err("this build cannot record roles".to_owned())
+    }
+
+    /// Starts the lead `name` in `dir`: in a new tab of the multiplexer, and
+    /// without one in Claude Code's background, to open in volee.
+    fn start_lead(&self, name: &str, dir: &Path) -> Result<Launched, String> {
+        let _ = (name, dir);
+        Err("this build cannot start a lead".to_owned())
+    }
 }

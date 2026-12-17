@@ -13,10 +13,10 @@ fail() {
 }
 
 # A named wrapper: own directories under the prefix, its own command name.
-sh "$here/install-local.sh" --dry-run --command volee2 "$tmp/a" >/dev/null
-wrapper="$tmp/a/bin/volee2"
+sh "$here/install-local.sh" --dry-run --command volee-try "$tmp/a" >/dev/null
+wrapper="$tmp/a/bin/volee-try"
 [ -x "$wrapper" ] || fail "no wrapper at $wrapper"
-grep -q "^VOLEE_COMMAND=volee2\$" "$wrapper" || fail "VOLEE_COMMAND is not volee2"
+grep -q "^VOLEE_COMMAND=volee-try\$" "$wrapper" || fail "VOLEE_COMMAND is not volee-try"
 grep -q "$tmp/a/home" "$wrapper" || fail "the home is not under the prefix"
 grep -q 'exec "$(dirname "$0")/volee" "$@"' "$wrapper" || fail "the wrapper does not run the volee beside it"
 
@@ -24,7 +24,7 @@ grep -q 'exec "$(dirname "$0")/volee" "$@"' "$wrapper" || fail "the wrapper does
 printf '#!/bin/sh\nprintf "%%s %%s %%s %%s\\n" "$VOLEE_COMMAND" "$VOLEE_CONFIG_DIR" "$VOLEE_STATE_DIR" "$VOLEE_SOCKET"\n' >"$tmp/a/bin/volee"
 chmod +x "$tmp/a/bin/volee"
 seen="$("$wrapper")"
-want="volee2 $tmp/a/home/config $tmp/a/home/state $tmp/a/home/state/volee.sock"
+want="volee-try $tmp/a/home/config $tmp/a/home/state $tmp/a/home/state/volee.sock"
 [ "$seen" = "$want" ] || fail "wrapper passed '$seen', wanted '$want'"
 
 # Without --command: the binary is installed as it is, no wrapper.

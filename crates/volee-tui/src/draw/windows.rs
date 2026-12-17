@@ -106,12 +106,31 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             write(buffer, inside, &lines);
         }
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
+        Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
+        Some(Overlay::Leader(path)) => {
+            let subject = app.selected_agent().map_or_else(String::new, App::name);
+            crate::leader::draw(&path, &subject, buffer, area);
+        }
         None => {}
     }
 }
 
 fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
     let back = format!("  {back:<12} in the view: back to the tree");
+    let line = |act, what: &str| format!("  {:<12} {what}", crate::leader::sequence(act));
+    let new = line(
+        crate::leader::Act::NewWorker,
+        "new worker (a m mission, a l lead)",
+    );
+    let close = line(
+        crate::leader::Act::CloseMission,
+        "close the mission of the agent selected",
+    );
+    let end = line(
+        crate::leader::Act::EndAgent,
+        "end the agent selected (asks first)",
+    );
+    let theme_line = line(crate::leader::Act::Theme, "theme; u s: setup");
     let head = bold(theme::MAUVE);
     let text = fg(theme::TEXT);
     let lines: Vec<(String, ratatui::style::Style)> = [
@@ -138,16 +157,16 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
             "  tab esc      next zone, rail    ← →  fold its section",
             text,
         ),
+        ("  . /          show what ended, filter", text),
+        ("  L            link a session to a lead or a mission", text),
         (
-            "  . / + T      show what ended, filter, new agent, theme",
+            "  space        the menu: agents, git, interface, search",
             text,
         ),
-        ("  S            setup: what volee found, repositories", text),
-        (
-            "  x            close the mission of the agent selected",
-            text,
-        ),
-        ("  X            end the agent selected (asks first)", text),
+        (new.as_str(), text),
+        (close.as_str(), text),
+        (end.as_str(), text),
+        (theme_line.as_str(), text),
         ("  q  ctrl+c    quit (the daemon keeps running)", text),
         ("A PERMISSION OR A QUESTION", head),
         ("  o            read the whole of it, answer it", text),

@@ -20,9 +20,11 @@ pub mod act;
 pub mod blocking;
 pub mod client;
 pub mod methods;
+pub mod notice;
 pub mod paths;
 pub mod questions;
 pub mod records;
+pub mod roles;
 pub mod rpc;
 pub mod ui;
 

@@ -31,4 +31,4 @@ expression: text
 │                                                                                                  │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  WORKTREES   no agent                                                     + new   ? help   q quit
+  WORKTREES   no agent                                                    ␣ menu   ? help   q quit

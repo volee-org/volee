@@ -21,7 +21,7 @@ expression: "screen(&mut app, 80, 24)"
   ┃    Dracula                                                               ┃
   ┃                                                                          ┃
   ┃  background: the terminal's                                              ┃
-  ┃  Change it at any time with T.                                           ┃
+  ┃  Change it at any time with ␣ u t.                                       ┃
   ┃                                                                          ┃
   ┃  ↑↓ look   ↵ keep   b background   ← back   esc skip                     ┃
   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

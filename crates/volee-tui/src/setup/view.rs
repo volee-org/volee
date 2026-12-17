@@ -63,7 +63,13 @@ fn themes(wizard: &Wizard, context: &Context<'_>, names: usize) -> (Lines, usize
         &mut lines,
         format!("background: {}", context.look.background_words()),
     );
-    dim(&mut lines, "Change it at any time with T.");
+    dim(
+        &mut lines,
+        format!(
+            "Change it at any time with {}.",
+            crate::leader::sequence(crate::leader::Act::Theme)
+        ),
+    );
     (lines, cursor)
 }
 
@@ -349,6 +355,19 @@ fn content(
                 keys,
             )
         }
+        Step::Sessions => {
+            let (lines, cursor) = sessions(wizard, context, wide);
+            dim(
+                &mut keys,
+                "space take/leave   ←/→ role   tab mission   e name   ↵ apply all   esc skip",
+            );
+            (
+                "your sessions · rex-cockpit's registry is read, the AI proposes the rest",
+                lines,
+                cursor,
+                keys,
+            )
+        }
         Step::Done => {
             dim(&mut keys, "↵ go to volee");
             ("you're set", done(wizard, found, context), 0, keys)
@@ -612,7 +631,7 @@ fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
             }
             (Task::Agents, Ok(())) => Some(("✓ volee is connected".to_owned(), fg(theme::DIM))),
             (Task::Theme(_), Ok(())) => Some(("✓ colors kept".to_owned(), fg(theme::DIM))),
-            (Task::Project { .. } | Task::Ignore { .. }, Ok(())) => None,
+            (Task::Project { .. } | Task::Ignore { .. } | Task::Roles(_), Ok(())) => None,
         })
     {
         lines.push(line);
@@ -781,6 +800,123 @@ fn projects(wizard: &Wizard, context: &Context<'_>) -> (Lines, usize) {
     (lines, cursor)
 }
 
+/// The roles: the registry's lines, then the AI's, one line each.
+#[allow(clippy::too_many_lines)] // one screen, drawn top to bottom
+fn sessions(wizard: &Wizard, context: &Context<'_>, wide: usize) -> (Lines, usize) {
+    use volee_setup::roles::{Role, Source};
+    let mut lines = Lines::new();
+    let mut cursor = 0;
+    let Some(step) = &wizard.sessions else {
+        return (lines, cursor);
+    };
+    let mut at = 0;
+    let pointer = |selected: bool| if selected { "▸" } else { " " };
+    let style = |selected: bool| {
+        if selected {
+            bold(theme::LAVENDER)
+        } else {
+            fg(theme::TEXT)
+        }
+    };
+    blank(&mut lines);
+    if let Some(lead) = &step.lead {
+        let selected = at == wizard.cursor;
+        if selected {
+            cursor = lines.len();
+        }
+        head(&mut lines, "YOU HAVE NO LEAD YET");
+        let name = if lead.editing {
+            format!("{}▏", lead.name)
+        } else {
+            lead.name.clone()
+        };
+        lines.push((
+            format!(
+                "{} {} Create your lead  {}  in {}",
+                pointer(selected),
+                checkbox(lead.ticked),
+                column(&name, 14),
+                tilde(&lead.dir, context)
+            ),
+            style(selected),
+        ));
+        dim(
+            &mut lines,
+            "      The session you talk to: it hands out the work and edits nothing.",
+        );
+        dim(
+            &mut lines,
+            "      Its first turn is a tidy-up proposal: it deletes nothing without your yes.",
+        );
+        blank(&mut lines);
+        at += 1;
+    }
+    let mut section = None;
+    for row in &step.rows {
+        let from = row.line.source;
+        if section != Some(from) {
+            section = Some(from);
+            head(
+                &mut lines,
+                match from {
+                    Source::Registry => "FROM THE REGISTRY OF REX-COCKPIT · already ticked",
+                    Source::Ai => "PROPOSED BY THE AI · change what is wrong",
+                },
+            );
+        }
+        let selected = at == wizard.cursor;
+        if selected {
+            cursor = lines.len();
+        }
+        let role = match (selected, row.line.role) {
+            (true, role) => format!("‹ {} ›", role.word()),
+            (false, role) => role.word().to_owned(),
+        };
+        let under = match (row.line.role, &row.line.under) {
+            (Role::Worker | Role::Coordinator, Some(under)) => format!("mission {under}"),
+            _ => String::new(),
+        };
+        let harness = if row.line.harness.is_empty() || row.line.harness == "claude" {
+            String::new()
+        } else {
+            format!(" [{}]", row.line.harness)
+        };
+        let mark = match from {
+            Source::Registry => "◆ registry".to_owned(),
+            Source::Ai => "AI".to_owned(),
+        };
+        let head_line = format!(
+            "{} {} {}{}{}{}",
+            pointer(selected),
+            checkbox(row.ticked),
+            column(&format!("{}{harness}", row.line.session), 29),
+            column(&role, 15),
+            column(&under, 18),
+            mark
+        );
+        lines.push((head_line, style(selected)));
+        let why = match (&row.ai_said, from) {
+            (Some((was, _)), _) => format!("      the AI said {}: {}", was.word(), row.line.note),
+            (None, Source::Ai) => format!("      why: {}", row.line.note),
+            (None, Source::Registry) => String::new(),
+        };
+        if !why.is_empty() && wide >= 60 {
+            lines.push((why, fg(theme::DIM)));
+        }
+        at += 1;
+    }
+    blank(&mut lines);
+    dim(
+        &mut lines,
+        "Unticked stays WITHOUT a role: link it later. \"on its own\" is a role, not a gap.",
+    );
+    dim(
+        &mut lines,
+        "Roles are recorded by volee; rex-cockpit's registry is read, never written.",
+    );
+    (lines, cursor)
+}
+
 fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
     let mut lines = Lines::new();
     // What failed is said first, in red; what is set follows from the machine.
@@ -792,6 +928,7 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
             Task::Config { .. } => format!("✗ config.lua: {why}"),
             Task::Agents => format!("✗ connecting the agents: {why}"),
             Task::Project { name, .. } => format!("✗ {name}: {why}"),
+            Task::Roles(_) => format!("✗ recording the roles: {why}"),
         };
         lines.push((line, fg(theme::RED)));
     }
@@ -866,7 +1003,10 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
     );
     dim(
         &mut lines,
-        "Again  S, on any screen: this setup, with what has changed",
+        format!(
+            "Again  {}, on any screen: this setup, with what has changed",
+            crate::leader::sequence(crate::leader::Act::Setup)
+        ),
     );
     lines
 }
@@ -982,6 +1122,16 @@ fn step_status(wizard: &Wizard) -> (String, &'static str) {
         ),
         Step::Following => ("your AI is working".to_owned(), "↵ result   esc close"),
         Step::Projects => ("your projects".to_owned(), "↵ validate   esc skip"),
+        Step::Sessions => {
+            let count = wizard
+                .sessions
+                .as_ref()
+                .map_or(0, super::sessions::SessionsStep::count);
+            (
+                format!("your sessions · {count} to record"),
+                "↵ apply all   esc skip",
+            )
+        }
         Step::Done => ("you're set".to_owned(), "↵ go to volee"),
         Step::Known => (
             wizard

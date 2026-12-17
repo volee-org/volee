@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                                               ┏━ your sessions · rex-cockpit's registry is read, the AI proposes the rest ━━━━━━━━━━━━━━━━━━━┓
+                                               ┃                                                                                              ┃
+                                               ┃  YOU HAVE NO LEAD YET                                                                        ┃
+                                               ┃  ▸ [x] Create your lead  lead            in ~/code                                           ┃
+                                               ┃        The session you talk to: it hands out the work and edits nothing.                     ┃
+                                               ┃        Its first turn is a tidy-up proposal: it deletes nothing without your yes.            ┃
+                                               ┃                                                                                              ┃
+                                               ┃  FROM THE REGISTRY OF REX-COCKPIT · already ticked                                           ┃
+                                               ┃    [x] api-fix                      coordinator    mission shop      ◆ registry              ┃
+                                               ┃    [x] web-ui                       worker         mission shop      ◆ registry              ┃
+                                               ┃  PROPOSED BY THE AI · change what is wrong                                                   ┃
+                                               ┃    [x] codex-forever [codex]        on its own                       AI                      ┃
+                                               ┃        why: Codex in druid-forever, no mission there                                         ┃
+                                               ┃    [x] opencode-sandbox [opencode]  worker         mission shop      AI                      ┃
+                                               ┃        why: its folder is a worktree of the shop mission                                     ┃
+                                               ┃    [ ] notes                        on its own                       AI                      ┃
+                                               ┃        why: no proposal: it stays without a role                                             ┃
+                                               ┃                                                                                              ┃
+                                               ┃  Unticked stays WITHOUT a role: link it later. "on its own" is a role, not a gap.            ┃
+                                               ┃  Roles are recorded by volee; rex-cockpit's registry is read, never written.                 ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃                                                                                              ┃
+                                               ┃  space take/leave   ←/→ role   tab mission   e name   ↵ apply all   esc skip                 ┃
+                                               ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   your sessions · 5 to record                                                                                                                                 ↵ apply all   esc skip

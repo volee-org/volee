@@ -163,7 +163,7 @@ return { view = { back = "f12" } }
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `animations` | `true` | Cards that unfold, messages that travel, a border that pulses for you, a spinner on a working agent. They run only while something moves. `false`: a still screen. |
-| `theme` | unset | A name from `volee theme ls`. It wins over the theme chosen with `T`, which is kept in `tui.json`. Unset and unchosen, the interface [follows the terminal](../reference/themes.md). |
+| `theme` | unset | A name from `volee theme ls`. It wins over the theme chosen with `space u t`, which is kept in `tui.json`. Unset and unchosen, the interface [follows the terminal](../reference/themes.md). |
 
 ## agents
 

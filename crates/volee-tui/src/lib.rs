@@ -24,6 +24,8 @@ mod demo;
 pub mod draw;
 mod end;
 mod gestures;
+mod leader;
+pub mod link;
 
 pub use end::Target as EndTarget;
 pub mod launch;
@@ -45,4 +47,4 @@ mod fixture;
 mod screen_tests;
 
 pub use run::{Options, RunError, demo, run};
-pub use setup::{AgentLink, Launched, SetupHost};
+pub use setup::{AgentLink, Launched, RoleChoice, SetupHost};

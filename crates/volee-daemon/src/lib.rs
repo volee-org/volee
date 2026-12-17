@@ -18,6 +18,7 @@ mod evidence;
 mod handlers;
 pub mod hook_server;
 mod ignored;
+mod notices;
 mod notify;
 mod project_acts;
 mod questions;

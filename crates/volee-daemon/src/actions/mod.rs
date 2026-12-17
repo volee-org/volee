@@ -246,6 +246,76 @@ impl Actions {
 
     // ---- fix ------------------------------------------------------------
 
+    /// What says the agent took a message carrying `nonce`: the nonce in its
+    /// transcript, or the agent turning to working.
+    fn confirmation<'a>(
+        &self,
+        handle: &'a tokio::runtime::Handle,
+        agent: &AgentCard,
+        nonce: String,
+    ) -> impl FnMut() -> bool + 'a {
+        let transcript = self.projects.as_deref().and_then(|projects| {
+            crate::transcript::locate(projects, &agent.cwd, &agent.session_id)
+        });
+        let before = transcript
+            .as_ref()
+            .and_then(|path| std::fs::metadata(path).ok())
+            .map_or(0, |meta| meta.len());
+        let was_working = matches!(agent.state, AgentState::Working);
+        let (agents, id, marker) = (Arc::clone(&self.agents), agent.session_id.clone(), nonce);
+        let mut last_state_check = std::time::Instant::now();
+        move || {
+            if let Some(path) = &transcript
+                && tail_has(path, before, &marker)
+            {
+                return true;
+            }
+            // The agent turning to working is the other sign, for an agent
+            // that was not working when the message was sent.
+            if !was_working && last_state_check.elapsed() >= Duration::from_secs(1) {
+                last_state_check = std::time::Instant::now();
+                let view = handle.block_on(agents.get(Duration::from_millis(500)));
+                return view.agents.iter().any(|card| {
+                    card.session_id == id && matches!(card.state, AgentState::Working)
+                });
+            }
+            false
+        }
+    }
+
+    /// Tells a session its role now, because the person asked: on its socket
+    /// if it runs, never by resuming it. Blocking.
+    pub(crate) fn tell_role(
+        &self,
+        handle: &tokio::runtime::Handle,
+        agent: &AgentCard,
+        text: &str,
+    ) -> Done {
+        let refuse = |message: &str| Done {
+            ok: false,
+            message: message.to_owned(),
+        };
+        let Some(pid) = agent.pid.filter(|_| agent.alive) else {
+            return refuse(
+                "the session is not running: volee does not wake it, the notice waits for its next turn",
+            );
+        };
+        let nonce = format!(
+            "{:x}{:x}",
+            now() & 0xffff_ffff,
+            self.counter.fetch_add(1, Ordering::Relaxed)
+        );
+        let mut confirmed = self.confirmation(handle, agent, nonce.clone());
+        let line = format!("{text}\n\n(volee message {nonce})");
+        match fix::tell(pid, &line, &self.timing, &mut confirmed) {
+            Ok(message) => Done { ok: true, message },
+            Err(why) => Done {
+                ok: false,
+                message: format!("{why}; the notice waits for its next turn"),
+            },
+        }
+    }
+
     /// Sends `request` to the agent and confirms it arrived. Blocking.
     pub(crate) fn ask_fix(
         &self,
@@ -272,37 +342,7 @@ impl Actions {
             pid: agent.pid,
             alive: agent.alive,
         };
-        let transcript = self.projects.as_deref().and_then(|projects| {
-            crate::transcript::locate(projects, &agent.cwd, &agent.session_id)
-        });
-        let before = transcript
-            .as_ref()
-            .and_then(|path| std::fs::metadata(path).ok())
-            .map_or(0, |meta| meta.len());
-        let was_working = matches!(agent.state, AgentState::Working);
-        let (agents, id, marker) = (
-            Arc::clone(&self.agents),
-            agent.session_id.clone(),
-            nonce.clone(),
-        );
-        let mut last_state_check = std::time::Instant::now();
-        let mut confirmed = move || {
-            if let Some(path) = &transcript
-                && tail_has(path, before, &marker)
-            {
-                return true;
-            }
-            // The agent turning to working is the other sign, for an agent
-            // that was not working when the message was sent.
-            if !was_working && last_state_check.elapsed() >= Duration::from_secs(1) {
-                last_state_check = std::time::Instant::now();
-                let view = handle.block_on(agents.get(Duration::from_millis(500)));
-                return view.agents.iter().any(|card| {
-                    card.session_id == id && matches!(card.state, AgentState::Working)
-                });
-            }
-            false
-        };
+        let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let outcome = fix::deliver(
             &subject,
             request,

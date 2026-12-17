@@ -361,6 +361,20 @@ pub(crate) fn deliver(
     })
 }
 
+/// Writes `text` on the socket of a running session, never resuming it, and
+/// says when the agent took it.
+pub(crate) fn tell(
+    pid: u32,
+    text: &str,
+    timing: &Timing,
+    confirmed: &mut dyn FnMut() -> bool,
+) -> Result<String, String> {
+    match by_socket(pid, text, timing, confirmed)? {
+        Outcome::Delivered(_, message) => Ok(message),
+        Outcome::NotDelivered(message) => Err(message),
+    }
+}
+
 /// `Err` when the socket cannot be used at all: the caller resumes instead.
 fn by_socket(
     pid: u32,

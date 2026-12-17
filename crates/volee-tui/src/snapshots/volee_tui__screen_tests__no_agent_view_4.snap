@@ -31,4 +31,4 @@ expression: text
 │                                                                                                  │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  JOURNAL   no agent                                                       + new   ? help   q quit
+  JOURNAL   no agent                                                      ␣ menu   ? help   q quit

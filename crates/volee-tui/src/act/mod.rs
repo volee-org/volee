@@ -57,6 +57,10 @@ pub enum Call {
     Tidy(PathBuf, PathBuf),
     /// Close a mission, keeping this line.
     CloseMission(String, String),
+    /// Record the role of a session.
+    Link(String, volee_proto::roles::Role),
+    /// Tell a session the role that waits for it, now.
+    TellRole(String),
     /// The projects, ignored and with sessions.
     Projects,
     /// Ignore the project of a directory.
@@ -777,13 +781,16 @@ impl App {
     }
 
     /// `x`: close the mission of the selection.
-    fn close_key(&mut self) {
+    pub(crate) fn close_key(&mut self) {
         let Some(name) = self.selected_mission().map(str::to_owned) else {
             let elsewhere = self.selected_agent().is_some_and(|a| a.mission.is_some());
             self.note = Some(if elsewhere {
                 "volee did not launch this mission: close it where it was started.".to_owned()
             } else {
-                "`x` closes a mission: select its coordinator or one of its workers.".to_owned()
+                format!(
+                    "{} closes a mission: select its coordinator or one of its workers.",
+                    crate::leader::sequence(crate::leader::Act::CloseMission)
+                )
             });
             return;
         };
@@ -804,9 +811,12 @@ impl App {
 
     /// `X`: end the selected agent. Where it runs is looked up first; the
     /// confirmation comes with the answer.
-    fn end_key(&mut self) -> Option<Effect> {
+    pub(crate) fn end_key(&mut self) -> Option<Effect> {
         let Some(agent) = self.selected_agent() else {
-            self.note = Some("`X` ends an agent: select one.".to_owned());
+            self.note = Some(format!(
+                "{} ends an agent: select one.",
+                crate::leader::sequence(crate::leader::Act::EndAgent)
+            ));
             return None;
         };
         if !agent.alive {
@@ -899,7 +909,7 @@ impl App {
     }
 
     /// `d`, `r`, `f`, `m`, `e`, `E`, `R` on an agent.
-    fn work_key(&mut self, c: char) -> Option<Option<Effect>> {
+    pub(crate) fn work_key(&mut self, c: char) -> Option<Option<Effect>> {
         let agent = match &self.act.mode {
             Mode::Work(session) => self.agent(session),
             _ => self.selected_agent(),
@@ -1220,11 +1230,6 @@ impl App {
         }
         match code {
             KeyCode::Char('o') => self.open_selected(),
-            KeyCode::Char('x') => {
-                self.close_key();
-                Some(None)
-            }
-            KeyCode::Char('X') => Some(self.end_key()),
             KeyCode::Char('Z') => {
                 self.ignore_key();
                 Some(None)

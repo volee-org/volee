@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: shown
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  on their own 1  ·  background 1
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -15,10 +15,10 @@ expression: shown
 │   ▸ closed (2)         │ ┃ ▸    ╰─ ● web-checkout               worker      ◉ permission    22%  ┃
 │                        │ ┃                                                                       ┃
 │ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃
+│   ● nightly-deps     ● │ ┃                                                                       ┃
 │   ○ try-ratatui      ○ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│ ▾ BACKGROUND ───────── │ ┃                                                                       ┃
-│   ● nightly-deps     ● │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 hidden · . show ━━┛
@@ -29,6 +29,6 @@ expression: shown
 │ Run volee agents setup: it joins at its next turn.                                               │
 │                                                                                                  │
 │ shop-web · feat/checkout · worker of checkout                                                    │
-│ ↵ View    o Open its card    / Filter    x Close mission                                         │
+│ ↵ View    L Link    o Open its card    / Filter    x Close mission                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   web-checkout  . 1 hidden   ↵ view   o open   x close mission   / filter   + new   ? help  …
+  TREE   web-checkout           . 1 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
