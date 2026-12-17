@@ -220,7 +220,7 @@ def run(j):
     j.check("space ticks it", j.wait(lambda: "[x]" in row("delta"), 10), row("delta"))
     j.check("no repos.json yet", not os.path.exists(repos_json))
     ui.keys("Enter")
-    j.require("one Enter lists them and shows the result", ui.sees("PROJECTS VOLEE KNOWS", "listed", timeout=30))
+    j.require("one Enter lists them and shows the result", ui.sees("you're set", timeout=30))
     try:
         listed = json.loads(J.read_text(repos_json) or "{}").get("repos", {})
     except json.JSONDecodeError:
@@ -232,7 +232,7 @@ def run(j):
     j.check("the person's own account settings still did not change", digest(J.ACCOUNT_SETTINGS) == real)
 
     ui.keys("Enter")
-    j.check("Enter closes the setup on the tree", ui.lacks("PROJECTS VOLEE KNOWS") and ui.sees("no agent yet"))
+    j.check("Enter closes the setup on the tree", ui.lacks("you're set") and ui.sees("no agent yet"))
     ui.keys("q")
     j.require("q quits", ui.sees("volee-ended 0"))
     again = j.interface(cwd=j.workdir, cols=200, rows=40)

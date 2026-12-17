@@ -1174,17 +1174,23 @@ class Journey:
 
     def helpers_left(self):
         """The helpers the run started and that still run: not there before the run."""
+        keys = self.daemon_keys()
         return {pid: command for pid, command in self.claude_helpers().items()
-                if pid not in self.helpers_before}
+                if pid not in self.helpers_before
+                and (any("/" + key + "/" in command for key in keys)
+                     or self.workdir in command or Guard.daemon_key_of(pid) in keys)}
 
     def stop_claude_daemon(self):
         """Stops the Claude Code background daemon of this run (keyed by its configuration
         directory, never the person's), and checks that nothing of its key is left."""
-        had = bool(self.daemon_sockets() or self.daemon_pids())
+        had = bool(self.daemon_sockets() or self.daemon_pids() or self.helpers_left())
         by = "no daemon was running"
         if had:
-            done = self.run([self.claude_program, "daemon", "stop"], timeout=60)
-            by = "`claude daemon stop` (exit {})".format(done.returncode)
+            # `--any`: without it a daemon started by a `claude --bg` ("transient") is refused.
+            # It acts on the account of CLAUDE_CONFIG_DIR, which is the run's own.
+            done = self.run([self.claude_program, "daemon", "stop", "--any"], timeout=60)
+            by = "`claude daemon stop --any` (exit {}: {})".format(
+                done.returncode, " ".join((done.stdout + done.stderr).split())[:80])
         gone = self.wait(lambda: not self.daemon_sockets() and not self.daemon_pids(), 20)
         if had and not gone:
             for pid in self.daemon_pids():  # Its own, by the key it holds: never another.
