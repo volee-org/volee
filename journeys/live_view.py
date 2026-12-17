@@ -12,6 +12,7 @@ when its pane closes, LEFT when a shell stays, and no key reaches that shell.
     python3 journeys/live_view_rex.py
 """
 import os
+import re
 import time
 
 import journey as J
@@ -106,7 +107,7 @@ def run(j, rex=False):
     ui.type("/mode")
     ui.keys("Tab")
     j.check("Tab completes the slash command (agent's pane)",
-            j.wait(lambda: "/model [model]" in agent_screen(agent), 10))
+            j.wait(lambda: re.search(r"/model\s+\[model\]", agent_screen(agent)), 10), agent_screen(agent)[-700:])
     for _ in range(3):
         ui.keys("ctrl+u")
         # What may stay after "❯" is Claude Code's own suggestion for the next prompt.

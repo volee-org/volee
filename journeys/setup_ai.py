@@ -205,7 +205,7 @@ def run(j):
               ui.sees("Connect Claude Code to volee?", timeout=60))
     ui.show("the question to connect")
     j.check("nothing is connected before the answer", not os.path.exists(account))
-    ui.keys("n")
+    ui.keys("n", "Enter")
     j.check("`n` writes nothing in the run's account file",
             ui.sees("Nothing was written to Claude Code's settings", timeout=30)
             and not os.path.exists(account), J.read_text(account))
