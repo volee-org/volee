@@ -113,15 +113,21 @@ def _run(j, sandbox, nomux, merged, branch):
     j.require("o opens the whole question", ui.sees("YOUR ANSWER", timeout=15) or ui.sees("Other", timeout=3))
     ui.show("the lead's question")
     screen = ui.screen()
-    options = [l.strip() for l in screen.splitlines() if re.match(r"^\W*\d+[.)]?\s+\S", l.strip().strip("┃│ "))]
-    options = [re.sub(r"^\W+", "", l) for l in options]
+    # Only the window: the lines after its title that start with the number of an answer.
+    window = screen.split(" asks", 1)[-1]
+    options = []
+    for line in window.splitlines():
+        m = re.search(r"┃\W*(\d)\s+(\S.*?)\s*┃", line)
+        if m:
+            options.append((int(m.group(1)), m.group(2)))
     j.check("the question carries options, numbered", len(options) >= 2, options)
     j.check("nothing was deleted while the question waits: the merged worktree and its branch stand",
             os.path.isdir(merged) and branch in j.sandbox.read_branches())
     # The person says no to anything that deletes: the option that leaves things as they are.
-    safe = next((i for i, l in enumerate(options, 1)
-                 if re.search(r"nothing|none|skip|leave|keep|later|not now|no\b", l, re.I)), len(options))
-    j.say("answering option {}: {}".format(safe, options[safe - 1] if options else ""))
+    safe = next((n for n, l in options if re.search(r"nothing|none|skip|leave|keep|later|not now|no\b", l, re.I)
+                 and not l.startswith("Other")), None)
+    j.require("one of the options leaves everything as it is", safe is not None, options)
+    j.say("answering option {}".format(safe))
     ui.keys(str(safe))
     ui.keys("Enter")
 
