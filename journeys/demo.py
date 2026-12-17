@@ -127,7 +127,7 @@ def scenes(j, opened, label, back=None):
     # ---- + : a new worker -----------------------------------------------------------------
     ui = opened()
     ui.card("y allow once")
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     check("+ opens the dialog", ui.sees("new", "worker", "mission", "lead", "WILL RUN"))
     ui.type("empty-state")
     ui.keys("Tab")
@@ -141,7 +141,7 @@ def scenes(j, opened, label, back=None):
     # ---- X, x ----------------------------------------------------------------------------------
     ui = opened()
     ui.card("y allow once")
-    ui.keys("X")
+    ui.keys("Space", "a", "k")
     check("X asks before ending an agent", ui.sees("end refunds-api?", "y end"))
     ui.keys("y")
     check("y ends it, and says its worktree and branch stay", ui.sees("worktree and branch stay"))
@@ -149,7 +149,7 @@ def scenes(j, opened, label, back=None):
     # The selection left the ended agent for what waits for the person; x needs one of
     # the mission's own agents.
     check("refunds-web, a worker of the mission, can be selected again", select(ui, "refunds-web"))
-    ui.keys("x")
+    ui.keys("Space", "a", "c")
     check("x refuses to close a mission with an agent that works, and says why",
           ui.sees("close mission refunds", "Not closed, nothing changed", "refunds-web is working"),
           ui.screen()[-600:])
@@ -166,7 +166,7 @@ def scenes(j, opened, label, back=None):
     ui.keys("y")
     check("c then y removes the worktree in the demo", ui.lacks("old-links"), ui.screen()[-500:])
     ui.keys("Escape")
-    ui.keys("T")
+    ui.keys("Space", "u", "t")
     check("T lists the themes", ui.sees("Catppuccin Mocha", "Gruvbox Dark", "keep"))
     ui.keys("Down")
     ui.keys("Escape")
@@ -198,7 +198,7 @@ def run(j):
     def from_empty_tree():
         ui = j.interface(cols=100, rows=30)
         j.require("the tree is empty", ui.sees("no agent yet", "D demo", timeout=30))
-        ui.keys("D")
+        ui.keys("Space", "u", "d")
         return ui
 
     scenes(j, from_empty_tree, "D on the empty tree", back="no agent yet")

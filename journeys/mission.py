@@ -75,7 +75,7 @@ def run(j):
     ui.keys("/")
     ui.type(worker)
     ui.keys("Enter")
-    ui.keys("x")
+    ui.keys("Space", "a", "c")
     j.check("x is refused with the reason: the worker is working",
             ui.sees("Not closed, nothing changed", worker + " is working"))
     ui.show("x refused")
@@ -93,7 +93,7 @@ def run(j):
               {n: state(a) for n, a in listed(j).items()})
 
     # ---- an agent ends: it stays, as ended, while the mission is open ----------
-    ui.keys("X")
+    ui.keys("Space", "a", "k")
     j.check("X asks before it ends the worker", ui.sees("end " + worker + "?", "y yes"))
     time.sleep(1)  # A decision key is ignored for half a second after a window opens.
     ui.keys("y")
@@ -107,7 +107,7 @@ def run(j):
 
     # ---- x is accepted when nothing works --------------------------------------
     ui.keys("Escape")
-    ui.keys("x")
+    ui.keys("Space", "a", "c")
     j.check("x opens the close window", ui.sees("close mission " + mission))
     ui.show("close window")
     ui.keys("Enter")

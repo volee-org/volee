@@ -58,7 +58,7 @@ def run(j):
     ui.keys("Enter")
     j.require("it is selected", ui.sees(name))
 
-    ui.keys("X")
+    ui.keys("Space", "a", "k")
     j.require("X opens the window", ui.sees("claude stop", timeout=20))
     j.check("it says the background session is stopped by claude stop <id>",
             ui.sees("background session is stopped: claude stop " + short))
@@ -72,7 +72,7 @@ def run(j):
             J.alive(pid) and (entry() or {}).get("pid") == pid
             and (entry() or {}).get("status") == "idle", entry())
 
-    ui.keys("X")
+    ui.keys("Space", "a", "k")
     j.require("X opens it again", ui.sees("claude stop " + short, timeout=20))
     time.sleep(1.2)
     ui.keys("y")

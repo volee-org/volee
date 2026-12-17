@@ -107,7 +107,7 @@ def run(j):
     j.volee("theme", "set", "auto")
     ui = j.interface(cols=120, rows=30)
     ui.sees("no agent yet", timeout=30)
-    ui.keys("T")
+    ui.keys("Space", "u", "t")
     j.require("T lists the themes", ui.sees("theme", "Dracula", "↵ keep"))
     for _ in range(11):
         ui.keys("Down", pause=0.2)
@@ -135,7 +135,7 @@ def run(j):
     ui.sees("no agent yet", timeout=30)
     j.check("the interface starts in nord, not in the dracula of tui.json",
             colours(ui) == printed["nord"] != printed["dracula"], colours(ui)[:100])
-    ui.keys("T")
+    ui.keys("Space", "u", "t")
     j.require("the picker opens", ui.sees("theme", "Dracula"))
     j.check("the picker says config.lua wins and that ↵ will not keep the choice",
             ui.sees('config.lua sets theme = "nord"', "it wins"), ui.screen()[-600:])
@@ -219,7 +219,7 @@ def rex_cases(j, printed):
 
     ui = j.interface(cols=120, rows=34)
     ui.sees("no agent yet", timeout=30)
-    ui.keys("T")
+    ui.keys("Space", "u", "t")
     j.require("T opens the picker", ui.sees("theme", "Dracula"))
     shown = ui.screen()
     j.check("the picker has the one greyed line, and not three Rex entries",
@@ -274,7 +274,7 @@ def rex_cases(j, printed):
     codes = colours(ui)
     j.check("the interface starts in the Rex theme: its colours, none of the others'",
             "38;2;171;205;239" in codes and codes not in printed.values(), codes[:120])
-    ui.keys("T")
+    ui.keys("Space", "u", "t")
     j.check("the picker lists the three Rex entries, and no greyed line",
             ui.sees("Rex: follow the terminal", "Rex: Fixture Night", "Rex: Fixture Day")
             and NOT_FOUND not in ui.screen(), ui.screen()[-700:])

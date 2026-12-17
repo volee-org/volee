@@ -48,7 +48,7 @@ def run(j):
 
     def dialog():
         """Presses X; returns the pid the window names, or None."""
-        ui.keys("X")
+        ui.keys("Space", "a", "k")
         if not ui.sees("pid", timeout=20):
             return None
         found = re.search(r"pid (\d+)", ui.screen())

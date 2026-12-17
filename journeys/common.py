@@ -88,7 +88,7 @@ def to_field(ui, label):
 def new_lead(j, ui, name, task, model_steps=2, worker_model_steps=3, worker_effort_steps=2):
     """Fills `+` as a lead in the directory volee runs in: haiku for itself (two steps
     right of sonnet), haiku and low for its workers. Returns after pressing Enter."""
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     j.require("the dialog opens", ui.sees("● worker"))
     ui.keys("BTab", "BTab", "Right", "Right")
     j.require("it is a lead", ui.sees("● lead", "its workers"))
@@ -109,7 +109,7 @@ def new_mission(j, ui, name, goal, sandbox, under_steps=1):
     its goal, put under the lead (`under_steps` right of nobody), the box of the
     repository unticked and ticked again, haiku and low for the coordinator and for its
     workers. Returns just before the final Enter."""
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     j.require("the dialog opens", ui.sees("● worker"))
     ui.keys("BTab", "BTab", "Right")
     j.require("it is a mission", ui.sees("● mission"))
@@ -138,7 +138,7 @@ def new_worker(j, ui, sandbox, name, task, model_steps=2):
     """Fills `+` as a worker in `sandbox`: its path typed and completed with tab the
     first time, then listed by volee (the dialog opens on it), haiku and low. Returns
     just before the final Enter."""
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     j.require("the dialog opens on a worker", ui.sees("new", "● worker"))
     if ui.sees("▸ path", timeout=2):
         ui.type(sandbox[:-1])

@@ -157,7 +157,7 @@ def run(j):
     other = (work.listed() or {}).get("pid")
     j.require("Claude Code lists a process for it", pid)
     j.require("it is selected", select(bye))
-    ui.keys("X")
+    ui.keys("Space", "a", "k")
     j.require("X opens a window that names its process", ui.sees("pid", timeout=20))
     found = re.search(r"pid (\d+)", ui.screen())
     j.check("it names the process Claude Code lists", found and int(found.group(1)) == pid,
