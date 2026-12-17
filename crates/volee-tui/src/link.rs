@@ -42,6 +42,8 @@ pub struct LinkForm {
     pub naming: Option<String>,
     /// Why what was asked cannot be done.
     pub refusal: Option<String>,
+    /// What the session was told of its role, and whether that arrived.
+    pub notice: Option<volee_proto::notice::NoticeView>,
 }
 
 /// What a key did.
@@ -53,6 +55,8 @@ pub enum LinkKey {
     Cancel,
     /// Record this.
     Link(Role),
+    /// Tell the session the role that waits, now.
+    Tell,
 }
 
 /// A name the daemon and the files accept: letters, digits, `.`, `_`, `-`.
@@ -151,6 +155,7 @@ impl LinkForm {
             at: 0,
             naming: None,
             refusal: None,
+            notice: agent.role_notice.clone(),
         }
     }
 
@@ -177,6 +182,13 @@ impl LinkForm {
             Role::Alone => format!("« {name} » is on its own: no lead, no mission."),
             Role::Worker { .. } => String::new(),
         }
+    }
+
+    /// Whether a notice of a role waits for this session.
+    pub fn waiting(&self) -> bool {
+        self.notice
+            .as_ref()
+            .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
     }
 
     /// A key of the window.
@@ -213,6 +225,7 @@ impl LinkForm {
         }
         match key {
             KeyCode::Esc => return LinkKey::Cancel,
+            KeyCode::Char('t') if self.waiting() => return LinkKey::Tell,
             KeyCode::Up | KeyCode::Char('k') => self.at = self.at.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => {
                 self.at = (self.at + 1).min(self.choices.len().saturating_sub(1));
@@ -254,10 +267,40 @@ fn role_words(agent: &UiAgent) -> String {
     }
 }
 
+/// What the session was told of its role: its state, and its words, to copy
+/// for an AI that has no hook. Nothing is ever typed.
+fn notice_lines(form: &LinkForm, width: usize) -> Vec<(String, ratatui::style::Style)> {
+    let Some(notice) = &form.notice else {
+        return Vec::new();
+    };
+    let mut lines = vec![
+        (String::new(), fg(theme::TEXT)),
+        (
+            format!("ROLE NOTICE   {}", notice.words()),
+            if notice.state == volee_proto::notice::NoticeState::Waiting {
+                fg(theme::YELLOW)
+            } else {
+                fg(theme::TEXT)
+            },
+        ),
+    ];
+    lines.extend(
+        windows::wrap(&notice.text, width.saturating_sub(4))
+            .into_iter()
+            .map(|text| (format!("  {text}"), fg(theme::DIM))),
+    );
+    lines.push((
+        "An AI without hooks: copy these words to it yourself.".to_owned(),
+        fg(theme::DIM),
+    ));
+    lines
+}
+
 /// Draws the window over `area`.
 pub(crate) fn draw(form: &LinkForm, buffer: &mut Buffer, area: Rect) {
     let rows = u16::try_from(form.choices.len()).unwrap_or(u16::MAX);
-    let height = rows + 13;
+    let notice = notice_lines(form, 88);
+    let height = rows + 13 + u16::try_from(notice.len()).unwrap_or(0);
     let inside = windows::window(buffer, area, 92, height, &format!("link · {}", form.name));
     let width = inside.width.saturating_sub(4);
     let mut y = inside.y;
@@ -310,15 +353,23 @@ pub(crate) fn draw(form: &LinkForm, buffer: &mut Buffer, area: Rect) {
         "It stays where it is and is not typed in.",
         fg(theme::DIM),
     );
+    for (text, style) in notice {
+        line(buffer, &text, style);
+    }
     if let Some(why) = &form.refusal {
         line(buffer, why, fg(theme::RED));
     } else {
         line(buffer, "", fg(theme::TEXT));
     }
     line(buffer, "", fg(theme::TEXT));
+    let tell = if form.waiting() {
+        "   t tell it now"
+    } else {
+        ""
+    };
     line(
         buffer,
-        "1-9 or ↑↓ choose   ↵ link   esc cancel",
+        &format!("1-9 or ↑↓ choose   ↵ link{tell}   esc cancel"),
         fg(theme::DIM),
     );
 }

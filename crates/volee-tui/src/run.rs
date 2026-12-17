@@ -652,10 +652,25 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 acted: Acted {
                     ok: true,
                     message: format!(
-                        "{} is now {}. It stays where it is and is not typed in.",
+                        "{} is now {}. It stays where it is and is not typed in. Its role: {}.",
                         linked.name.as_deref().unwrap_or(&linked.session_id),
-                        linked.said
+                        linked.said,
+                        linked.told
                     ),
+                },
+            }),
+            Call::TellRole(session) => blocking::call::<volee_proto::notice::RolesTell>(
+                &socket,
+                volee_proto::notice::TellParams {
+                    session_id: session,
+                },
+                Duration::from_secs(40),
+            )
+            .map(|done| Reply::Acted {
+                title: "tell its role",
+                acted: Acted {
+                    ok: done.ok,
+                    message: done.message,
                 },
             }),
             Call::Projects => {

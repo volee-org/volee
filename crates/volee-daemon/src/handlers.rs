@@ -45,6 +45,9 @@ pub(crate) async fn dispatch(
         volee_proto::roles::RolesLink::NAME => respond(
             crate::ui::link_role(shared, parse::<volee_proto::roles::RolesLink>(params)?).await,
         ),
+        volee_proto::notice::RolesTell::NAME => {
+            respond(acts::tell_role(shared, parse::<volee_proto::notice::RolesTell>(params)?).await)
+        }
         RecordsCloseMission::NAME => {
             respond(crate::ui::close_mission(shared, parse::<RecordsCloseMission>(params)?).await)
         }

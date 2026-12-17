@@ -35,8 +35,26 @@ letter was sometimes two things (`a` is *allow always* on a permission).
   that names it. The four base gestures (`gestures.rs`) are `↵` open, `y`/`n`
   answer, `L` link, `space` the menu.
 
-Not decided here, and not built: telling a linked session its role (it would
-use the hook answer of the next prompt, never a typed message).
+- **A linked session is told its role once, at its next turn, never by a
+  message typed or a wake-up.** Linking makes a *notice*, signed `from volee`,
+  kept in `role-notices.json` of the state directory. It waits. The next hook
+  of that session among `SessionStart`, `UserPromptSubmit`, `PreToolUse` and
+  `PostToolUse` answers with it as `hookSpecificOutput.additionalContext`
+  (the `volee hook` command prints that answer for these four events and for
+  no other); `Stop` never carries it, its answer means "keep going". The
+  snapshot says it (`✉` on the row, a line in the panel, the L window); the
+  Journal has two lines, `role told: waiting for the session's next turn` and
+  `role told: delivered (hook X)`. After 24 hours it is *not delivered*.
+  A new link replaces the notice that waits; linking to *on its own* cancels
+  it; a project the person ignores hears nothing (its hooks are not even
+  stored).
+- **Telling it now is the person's turn, not volee's.** `L` then `t`, or
+  `space a t`, writes the notice on the socket of a session that runs (the
+  path of fix requests, confirmed by its transcript). A session that does not
+  run is never resumed for this: the notice keeps waiting. volee never wakes a
+  session by itself.
+- **An AI without hooks** (Codex, OpenCode) gets nothing from volee: the L
+  window and `volee link` show the words to copy, and nothing is typed.
 
 ## Consequences
 

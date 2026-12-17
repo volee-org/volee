@@ -189,6 +189,7 @@ impl App {
     }
 
     /// What the daemon would answer.
+    #[allow(clippy::too_many_lines)] // One arm per call.
     fn answer(&mut self, call: Call) -> Option<Effect> {
         match call {
             Call::Decide(id, decision) => self.decided(&id, decision),
@@ -249,6 +250,10 @@ impl App {
                 let done = self.done("link", format!("Linked: {said}."));
                 done.or(moved)
             }
+            Call::TellRole(_) => self.done(
+                "tell its role",
+                "Told on its socket (demo: nothing is sent).".to_owned(),
+            ),
             Call::Journal => {
                 let journal = self.demo.as_ref()?.journal.clone();
                 self.reply(Reply::Journal(journal))

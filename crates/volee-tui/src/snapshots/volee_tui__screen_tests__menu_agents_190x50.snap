@@ -41,13 +41,13 @@ expression: "screen(&mut app, width, height)"
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╭─ ␣ a · agents · applies to api-orders ─────────────────────╮╯
-╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ l new lead       a session you talk to                     │╮
-│ Bash  pytest tests/orders -q                                                                                                 │ w new worker     one task, one repository                  ││
-│       Run the order tests                                                                                                    │ m new mission    one goal, several repositories            ││
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                │ a link…          put the selected one under a lead         ││
-│                                                                                                                              │ u unlink         back to: on its own                       ││
+│                              │ ┃                                                                                             ╭─ ␣ a · agents · applies to api-orders ─────────────────────╮│
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━│ l new lead       a session you talk to                     │╯
+╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ w new worker     one task, one repository                  │╮
+│ Bash  pytest tests/orders -q                                                                                                 │ m new mission    one goal, several repositories            ││
+│       Run the order tests                                                                                                    │ a link…          put the selected one under a lead         ││
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                │ u unlink         back to: on its own                       ││
+│                                                                                                                              │ t tell its role n…your turn, on its socket                 ││
 │ shop-api · feat/orders · worker of checkout                                                                                  │ c close mission  its coordinator is told (asks)            ││
 │ ↵ View    L Link    o Open its card    / Filter                                                                              │ k end agent      asks first, never by typing               ││
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯

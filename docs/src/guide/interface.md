@@ -80,6 +80,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a l`, `a w`, `a m` | New [lead, worker, mission](#new-worker-mission-or-lead) |
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
+| `space a t` | Tell it the role that waits, now |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
 | `space a k` | [End the selected agent](#ending-an-agent) |
 | `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
@@ -111,6 +112,21 @@ of a mission, new mission under a lead, make it a lead, or on its own (which
 unlinks). It records a fact in `roles.json` of the state directory, and types
 nothing into the session. It works for any AI volee sees, not only Claude Code.
 From a script: `volee link <session> lead|alone|worker --lead L|mission NAME`.
+
+### Telling the session its role
+
+Linking does not type into the session. It makes a short notice, signed
+*from volee*, that goes **once, with the session's next turn**: the answer to
+its next prompt or tool call carries it (never the end of a turn, and never a
+wake-up). Until then the row shows `✉`, the panel says *role not told yet*,
+and the Journal has `role told: waiting`; then `role told: delivered (hook …)`.
+A notice that waited 24 hours is *not delivered*. A new link replaces it, and
+`on its own` cancels it. A project you ignore is told nothing.
+
+To tell it now, press `t` in the L window or `space a t`: that is your turn,
+and the notice is written on the socket of a session that runs. A session that
+does not run is not woken. For an AI without hooks (Codex, OpenCode), the L
+window and `volee link` show the words: copy them to it yourself.
 
 ## The live view
 

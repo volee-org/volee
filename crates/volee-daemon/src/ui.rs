@@ -402,11 +402,111 @@ pub(crate) async fn link_role(
     .map_err(|error| DaemonError::Unavailable(error.to_string()))?
     .map_err(|error| DaemonError::Unavailable(format!("cannot write roles.json: {error}")))?;
     ui.launched.send_modify(|count| *count += 1);
+    let (told, notice) = notify_role(
+        shared,
+        &path,
+        agents,
+        &session,
+        name.as_deref(),
+        &params.role,
+        at,
+    );
     Ok(Linked {
         session_id: session,
         name,
         said: params.role.words(),
+        told,
+        notice,
     })
+}
+
+/// The file of the notices, beside `roles.json`.
+fn notices_path(roles_file: &Path) -> PathBuf {
+    roles_file.with_file_name(crate::notices::FILE)
+}
+
+/// Makes the notice of a new role: it waits for the next turn of the
+/// session, unless its project is ignored. Returns what to say of it, and its
+/// words (for an AI that has no hook).
+fn notify_role(
+    shared: &Arc<Shared>,
+    roles_file: &Path,
+    agents: &[UiAgent],
+    session: &str,
+    name: Option<&str>,
+    role: &Role,
+    at: i64,
+) -> (String, Option<String>) {
+    let path = notices_path(roles_file);
+    if matches!(role, Role::Alone) {
+        let _ = crate::notices::cancel(&path, session);
+        return ("nothing to tell it".to_owned(), None);
+    }
+    let cwd = agents
+        .iter()
+        .find(|a| a.session_id == session)
+        .map(|a| a.cwd.clone());
+    let ignored = cwd.as_deref().is_some_and(|cwd| {
+        shared
+            .agents
+            .as_ref()
+            .is_some_and(|agents| agents.ignored().covers(cwd))
+    });
+    if ignored {
+        return (
+            "not told: its project is ignored, volee says nothing there".to_owned(),
+            None,
+        );
+    }
+    let lead = match role {
+        Role::Worker {
+            lead: Some(lead), ..
+        }
+        | Role::Coordinator {
+            lead: Some(lead), ..
+        } => roles::lead_of(lead, agents).and_then(|id| {
+            agents
+                .iter()
+                .find(|a| a.session_id == id)
+                .and_then(|a| a.name.clone())
+        }),
+        _ => None,
+    };
+    let text = crate::notices::text(role, lead.as_deref());
+    let notice = crate::notices::Notice {
+        session_id: session.to_owned(),
+        name: name.map(str::to_owned),
+        text: text.clone(),
+        created_at: at,
+        state: volee_proto::notice::NoticeState::Waiting,
+        hook: None,
+    };
+    if crate::notices::put(&path, notice).is_err() {
+        return (
+            "not told: the notice could not be written".to_owned(),
+            Some(text),
+        );
+    }
+    if let Some(actions) = shared
+        .services
+        .get()
+        .and_then(|services| services.actions.as_ref())
+    {
+        actions.note(&volee_store::NewJournalEntry {
+            at,
+            repo: "",
+            branch: name.unwrap_or(session),
+            tip: "",
+            kind: "role",
+            ok: true,
+            automatic: true,
+            message: "role told: waiting for the session's next turn",
+        });
+    }
+    (
+        "waiting: it goes with the session's next turn, nothing is typed".to_owned(),
+        Some(text),
+    )
 }
 
 /// `records.close`: the session of that launch is on its own again.
@@ -547,6 +647,19 @@ impl Sources {
         missions.extend(self.closed_missions());
         if let Some(path) = self.files.roles_file.as_deref() {
             roles::apply(&roles::read(path), &mut agents, &mut missions);
+            let notices = crate::notices::read(&notices_path(path));
+            let now = i64::try_from(
+                SystemTime::now()
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_millis()),
+            )
+            .unwrap_or(i64::MAX);
+            for agent in &mut agents {
+                agent.role_notice = notices
+                    .iter()
+                    .find(|n| n.session_id == agent.session_id)
+                    .map(|n| n.view(now));
+            }
         }
         // A held request says since when better than the last hook does.
         for agent in &mut agents {

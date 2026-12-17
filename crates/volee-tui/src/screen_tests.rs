@@ -1023,3 +1023,64 @@ fn space_a_w_opens_the_dialog_and_space_u_t_the_themes() {
     space(&mut app, "ut");
     assert!(matches!(app.overlay, Some(Overlay::Themes(_))));
 }
+
+fn waiting() -> volee_proto::notice::NoticeView {
+    volee_proto::notice::NoticeView {
+        state: volee_proto::notice::NoticeState::Waiting,
+        text: "From volee (said once): volee now follows this session as a lead. Nothing changes \
+               for the work in progress."
+            .to_owned(),
+        created_at: NOW,
+        hook: None,
+    }
+}
+
+#[test]
+fn a_role_that_waits_is_said_on_the_row_the_panel_and_the_link_window_and_can_be_told_now() {
+    let mut app = app();
+    screen(&mut app, 100, 30);
+    let alone = app
+        .snapshot
+        .agents
+        .iter()
+        .find(|a| a.place == volee_proto::ui::Place::Own)
+        .map(|a| a.session_id.clone())
+        .unwrap();
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == alone {
+            agent.role_notice = Some(waiting());
+        }
+    }
+    app.selected = Some(alone.clone());
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains('✉'), "{shown}");
+    assert!(shown.contains("role not told yet"), "{shown}");
+    press(&mut app, &[KeyCode::Char('L')]);
+    insta::assert_snapshot!("link_waiting_notice_100x30", screen(&mut app, 100, 30));
+    assert_eq!(
+        press(&mut app, &[KeyCode::Char('t')]),
+        Some(Effect::Call(Call::TellRole(alone.clone())))
+    );
+    // The menu says it too, and it only works while a role waits.
+    space(&mut app, "at");
+    assert!(app.overlay.is_none());
+    for agent in &mut app.snapshot.agents {
+        agent.role_notice = None;
+    }
+    assert_eq!(press(&mut app, &[KeyCode::Char('t')]), None);
+}
+
+#[test]
+fn space_a_t_tells_the_role_that_waits() {
+    let mut app = app();
+    screen(&mut app, 100, 30);
+    let id = app.selected.clone().unwrap();
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == id {
+            agent.role_notice = Some(waiting());
+        }
+    }
+    space(&mut app, "a");
+    let effect = press(&mut app, &[KeyCode::Char('t')]);
+    assert_eq!(effect, Some(Effect::Call(Call::TellRole(id))));
+}

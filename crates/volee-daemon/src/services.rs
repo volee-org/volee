@@ -22,6 +22,8 @@ pub(crate) struct Services {
     pub(crate) projects: Option<PathBuf>,
     /// Merge, fix requests and the journal.
     pub(crate) actions: Option<Arc<crate::actions::Actions>>,
+    /// Where the notices of roles wait for a turn of their session.
+    pub(crate) notices_file: Option<PathBuf>,
 }
 
 impl Services {
@@ -39,6 +41,7 @@ impl Services {
             assessments: None,
             projects,
             actions: None,
+            notices_file: None,
         }
     }
 

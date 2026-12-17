@@ -59,6 +59,8 @@ pub enum Call {
     CloseMission(String, String),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
+    /// Tell a session the role that waits for it, now.
+    TellRole(String),
     /// The projects, ignored and with sessions.
     Projects,
     /// Ignore the project of a directory.

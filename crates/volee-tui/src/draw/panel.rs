@@ -164,6 +164,12 @@ fn whose(agent: &UiAgent) -> String {
         _ => role(agent).to_owned(),
     });
     parts.extend(agent.role_source.map(|source| source.words().to_owned()));
+    parts.extend(
+        agent
+            .role_notice
+            .as_ref()
+            .map(volee_proto::notice::NoticeView::words),
+    );
     parts.retain(|p| !p.is_empty());
     parts.join(" · ")
 }
@@ -329,6 +335,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     held
 }
 
+#[allow(clippy::too_many_lines)] // One line per fact.
 pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
     let Some(agent) = app.selected_agent() else {
         boxed(buffer, area, "", Frame::Plain);
@@ -362,6 +369,23 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
             theme::TEXT.into(),
         ),
         ("role", role_line(agent), theme::TEXT.into()),
+        (
+            "told",
+            agent
+                .role_notice
+                .as_ref()
+                .map(volee_proto::notice::NoticeView::words)
+                .unwrap_or_default(),
+            if agent
+                .role_notice
+                .as_ref()
+                .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
+            {
+                theme::YELLOW.into()
+            } else {
+                theme::DIM.into()
+            },
+        ),
         (
             "changes",
             super::changes_within(agent, inside.width.saturating_sub(10)),

@@ -164,4 +164,10 @@ pub struct Linked {
     pub name: Option<String>,
     /// The role it has now, in words.
     pub said: String,
+    /// What happens to the notice of the role, in words.
+    #[serde(default)]
+    pub told: String,
+    /// The words of the notice, to give to an AI that has no hook.
+    #[serde(default)]
+    pub notice: Option<String>,
 }

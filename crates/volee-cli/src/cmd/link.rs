@@ -21,5 +21,11 @@ pub(crate) async fn run(session: String, role: Role) -> Result<()> {
         linked.name.as_deref().unwrap_or(&linked.session_id),
         linked.said
     );
+    println!("Its role is told: {}.", linked.told);
+    if let Some(words) = linked.notice {
+        println!(
+            "For an AI without hooks, give it these words yourself (volee never types them):\n{words}"
+        );
+    }
     Ok(())
 }

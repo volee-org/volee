@@ -925,6 +925,18 @@ impl App {
                     volee_proto::roles::Role::Alone,
                 )));
             }
+            Act::TellRole => {
+                let agent = self.selected_agent()?;
+                if agent
+                    .role_notice
+                    .as_ref()
+                    .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
+                {
+                    let session = agent.session_id.clone();
+                    return Some(Effect::Call(Call::TellRole(session)));
+                }
+                self.note = Some("no role waits to be told to this session.".to_owned());
+            }
             Act::CloseMission => self.close_key(),
             Act::EndAgent => return self.end_key(),
             Act::Work(c) => return self.work_key(c).flatten(),
@@ -1198,6 +1210,11 @@ impl App {
                 crate::link::LinkKey::Cancel => {
                     self.overlay = None;
                     None
+                }
+                crate::link::LinkKey::Tell => {
+                    let session = form.session.clone();
+                    self.overlay = None;
+                    Some(Effect::Call(Call::TellRole(session)))
                 }
                 crate::link::LinkKey::Link(role) => {
                     let session = form.session.clone();

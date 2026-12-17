@@ -20,6 +20,7 @@ pub(crate) enum Act {
     NewLead,
     Link,
     Unlink,
+    TellRole,
     CloseMission,
     EndAgent,
     /// One of the keys of the work screen: `d`, `r`, `f`, `m`, `e`, `E`.
@@ -88,6 +89,12 @@ const AGENTS: &[Entry] = &[
     ),
     go('a', "link…", "put the selected one under a lead", Act::Link),
     go('u', "unlink", "back to: on its own", Act::Unlink),
+    go(
+        't',
+        "tell its role now",
+        "your turn, on its socket",
+        Act::TellRole,
+    ),
     go(
         'c',
         "close mission",

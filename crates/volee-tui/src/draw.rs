@@ -649,6 +649,13 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     ("○", color(status))
                 };
                 put(buffer, inside.right() - 2, y, 1, badge, fg(badge_color));
+                if agent
+                    .role_notice
+                    .as_ref()
+                    .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
+                {
+                    put(buffer, inside.right() - 4, y, 1, "✉", fg(theme::YELLOW));
+                }
                 hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
             }
         }
