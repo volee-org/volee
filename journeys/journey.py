@@ -295,8 +295,8 @@ class Guard:
 
     def __init__(self):
         self.files = self.read_files()
-        self.real_daemons = self.daemons_of_real_account()
         self._keys = {}
+        self.real_daemons = self.daemons_of_real_account()
         self.settings_digest = self.digest_settings()
         self.tripped = False
         self.before = set(self.processes())
