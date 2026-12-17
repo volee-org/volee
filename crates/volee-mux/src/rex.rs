@@ -510,7 +510,8 @@ fn find_binary(home: &Path, env: &dyn Fn(&str) -> Option<String>) -> Option<Path
         return Some(current);
     }
     let mut builds: Vec<u64> = std::fs::read_dir(&versions)
-        .ok()?
+        .into_iter()
+        .flatten()
         .flatten()
         .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
         .collect();
@@ -518,6 +519,16 @@ fn find_binary(home: &Path, env: &dyn Fn(&str) -> Option<String>) -> Option<Path
     builds
         .into_iter()
         .map(|build| versions.join(build.to_string()).join(APP_BIN))
+        .find(|path| path.is_file())
+        .or_else(|| on_path(env))
+}
+
+/// The `rex` command of the `PATH`: where the home is not the one Rex was
+/// installed under (a client started with a home of its own) but the pane
+/// still has the command.
+fn on_path(env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    std::env::split_paths(&env("PATH")?)
+        .map(|dir| dir.join("rex"))
         .find(|path| path.is_file())
 }
 
@@ -913,5 +924,16 @@ mod tests {
         }
         let bin = find_binary(home.path(), &|_| None).unwrap();
         assert!(bin.to_string_lossy().contains("/2061/"), "{bin:?}");
+    }
+
+    #[test]
+    fn a_client_with_a_home_of_its_own_still_finds_the_rex_of_its_path() {
+        let home = tempfile::tempdir().unwrap();
+        let bin = tempfile::tempdir().unwrap();
+        std::fs::write(bin.path().join("rex"), "").unwrap();
+        let path = bin.path().to_string_lossy().into_owned();
+        let found = find_binary(home.path(), &|name| (name == "PATH").then(|| path.clone()));
+        assert_eq!(found, Some(bin.path().join("rex")));
+        assert_eq!(find_binary(home.path(), &|_| None), None);
     }
 }
