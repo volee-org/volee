@@ -14,7 +14,7 @@ expression: "screen(&mut app, width, height)"
 │                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃  These are your Claude Code sessions, started as usual. When one needs you it turns red:                                                                  ┃
 │                              │ ┃  answer in the panel below, or ↵ to see its screen.                                                                                                       ┃
-│                              │ ┃  + starts an agent that volee can follow: a worker first, later a lead or a mission.                                                                      ┃
+│                              │ ┃  ␣ a w starts an agent that volee can follow; L puts a session under a lead or a mission.                                                                 ┃
 │                              │ ┃                                                                                                                                                           ┃
 ╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
 ╭─ on its own · api-orders ────╮ ┃                                                                                                                                                           ┃
