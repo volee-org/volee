@@ -109,7 +109,7 @@ def start_agent(j, label, rex=False, shell=False, into=None, **options):
 def rex_session(j, what, command, cwd=None):
     """A Rex session `rc-test-journey-<id>-<what>` running `command`, and its pane."""
     label = "rc-test-journey-" + j.id + "-" + what
-    pairs = ["{}={}".format(key, j.env[key]) for key in ("PATH", "SHELL", "TERM", "LANG")]
+    pairs = ["{}={}".format(key, j.env[key]) for key in ("PATH", "SHELL", "TERM", "LANG", "HOME", "CLAUDE_CONFIG_DIR")]
     done = j.run(["rex", "new", label, "--json", "--cwd", cwd or j.workdir, "--",
                   "/usr/bin/env", *pairs, *command], env=j.person)
     if done.returncode != 0:
@@ -135,7 +135,7 @@ def link_rex(j):
 
 def rex_beside(j, pane, command, cwd=None):
     """A new block of `pane`'s Rex session, beside it and not focused, running `command`."""
-    pairs = ["{}={}".format(key, j.env[key]) for key in ("PATH", "SHELL", "TERM", "LANG")]
+    pairs = ["{}={}".format(key, j.env[key]) for key in ("PATH", "SHELL", "TERM", "LANG", "HOME", "CLAUDE_CONFIG_DIR")]
     done = j.run(["rex", "split", "-s", pane.session, "-b", pane.block, "--split=right",
                   "--focus=false", "--json", "--cwd", cwd or j.workdir, "--",
                   "/usr/bin/env", *pairs, *command], env=j.person)

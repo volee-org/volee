@@ -63,7 +63,13 @@ fn themes(wizard: &Wizard, context: &Context<'_>, names: usize) -> (Lines, usize
         &mut lines,
         format!("background: {}", context.look.background_words()),
     );
-    dim(&mut lines, "Change it at any time with T.");
+    dim(
+        &mut lines,
+        format!(
+            "Change it at any time with {}.",
+            crate::leader::sequence(crate::leader::Act::Theme)
+        ),
+    );
     (lines, cursor)
 }
 
@@ -163,6 +169,8 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
             usize::from(at.height.saturating_sub(4)),
         ),
     );
+    // A sentence is wrapped at the window's width, never cut in a word.
+    let (lines, cursor) = wrap_lines(lines, cursor, usize::from(at.width.saturating_sub(4)));
     let inside = boxed(buffer, at, title, Frame::Focused);
     if inside.height < 3 {
         return;
@@ -210,6 +218,81 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
         dim(&mut lines, "any key closes");
         popup(buffer, body, "the whole file", &lines);
     }
+}
+
+/// Wraps the lines of prose that are wider than `wide`, on word boundaries and
+/// with their own indentation; lines laid out in columns are left alone.
+/// Returns the lines and where the line that was `cursor` is now.
+fn wrap_lines(lines: Lines, cursor: usize, wide: usize) -> (Lines, usize) {
+    use unicode_width::UnicodeWidthStr;
+    let mut out = Lines::new();
+    let mut at = 0;
+    for (index, (line, style)) in lines.into_iter().enumerate() {
+        if index == cursor {
+            at = out.len();
+        }
+        let indent = line.len() - line.trim_start().len();
+        let columns = line.trim_start().contains("  ");
+        if line.width() <= wide.saturating_sub(2) || wide < indent + 12 {
+            out.push((line, style));
+            continue;
+        }
+        if columns {
+            // `label   value`: the value wraps under itself; anything with more
+            // than two columns is left alone.
+            let body = line.trim_start();
+            let gap = body.find("  ").unwrap_or(0);
+            let value_at = indent + gap + body[gap..].len() - body[gap..].trim_start().len();
+            let value = &line[value_at..];
+            if value.contains("  ") || value_at > 24 || wide < value_at + 16 {
+                out.push((line, style));
+                continue;
+            }
+            let room = wide.saturating_sub(2 + value_at);
+            let mut current = String::new();
+            let mut first = true;
+            let mut push = |current: &mut String, first: &mut bool| {
+                let lead = if *first {
+                    line[..value_at].to_owned()
+                } else {
+                    " ".repeat(value_at)
+                };
+                out.push((format!("{lead}{current}"), style));
+                current.clear();
+                *first = false;
+            };
+            for word in value.split_whitespace() {
+                if !current.is_empty() && current.width() + 1 + word.width() > room {
+                    push(&mut current, &mut first);
+                }
+                if !current.is_empty() {
+                    current.push(' ');
+                }
+                current.push_str(word);
+            }
+            if !current.is_empty() {
+                push(&mut current, &mut first);
+            }
+            continue;
+        }
+        let pad = " ".repeat(indent);
+        let room = wide.saturating_sub(2 + indent);
+        let mut current = String::new();
+        for word in line.split_whitespace() {
+            if !current.is_empty() && current.width() + 1 + word.width() > room {
+                out.push((format!("{pad}{current}"), style));
+                current.clear();
+            }
+            if !current.is_empty() {
+                current.push(' ');
+            }
+            current.push_str(word);
+        }
+        if !current.is_empty() {
+            out.push((format!("{pad}{current}"), style));
+        }
+    }
+    (out, at)
 }
 
 fn popup(buffer: &mut Buffer, body: Rect, title: &str, lines: &Lines) {
@@ -275,6 +358,7 @@ fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
 }
 
 /// The title, the lines, the line of the cursor and the keys of a step.
+#[allow(clippy::too_many_lines)] // one arm per step
 fn content(
     wizard: &Wizard,
     context: &Context<'_>,
@@ -332,7 +416,11 @@ fn content(
         Step::Following => {
             dim(
                 &mut keys,
-                "↵ show the result now   esc close, the session goes on",
+                if wizard.reopen.is_some() {
+                    "↵ back into the session   n show the result now   esc close, the session goes on"
+                } else {
+                    "↵ show the result now   esc close, the session goes on"
+                },
             );
             ("your AI is working", following(wizard), 0, keys)
         }
@@ -349,9 +437,22 @@ fn content(
                 keys,
             )
         }
+        Step::Sessions => {
+            let (lines, cursor) = sessions(wizard, context, wide);
+            dim(
+                &mut keys,
+                "space take/leave   ←/→ role   tab mission   e name   m model   ↵ apply all   esc skip",
+            );
+            (
+                "your sessions · what is known, what the AI proposes",
+                lines,
+                cursor,
+                keys,
+            )
+        }
         Step::Done => {
-            dim(&mut keys, "↵ see your sessions");
-            ("done", done(wizard, found, context), 0, keys)
+            dim(&mut keys, "↵ go to volee");
+            ("you're set", done(wizard, found, context), 0, keys)
         }
         Step::Known => {
             let (lines, cursor) = known(wizard, found, context);
@@ -612,7 +713,7 @@ fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
             }
             (Task::Agents, Ok(())) => Some(("✓ volee is connected".to_owned(), fg(theme::DIM))),
             (Task::Theme(_), Ok(())) => Some(("✓ colors kept".to_owned(), fg(theme::DIM))),
-            (Task::Project { .. } | Task::Ignore { .. }, Ok(())) => None,
+            (Task::Project { .. } | Task::Ignore { .. } | Task::Roles(_), Ok(())) => None,
         })
     {
         lines.push(line);
@@ -652,17 +753,13 @@ fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
         ));
     }
     blank(&mut lines);
-    let multiplexer = found
-        .multiplexers
-        .iter()
-        .find(|m| m.runs_in)
-        .map(|m| format!("a new {} tab", m.name));
+    let multiplexer = found.multiplexers.iter().find(|m| m.runs_in).map_or_else(
+        || "volee, in a terminal of its own".to_owned(),
+        |m| format!("a new {} tab", m.name),
+    );
     text(
         &mut lines,
-        format!(
-            "↵ opens a session in {}: it reads, it cannot edit files,",
-            multiplexer.unwrap_or_else(|| "a new tab".to_owned())
-        ),
+        format!("↵ opens a session in {multiplexer}: it reads, it cannot edit files,"),
     );
     text(
         &mut lines,
@@ -685,6 +782,7 @@ fn following(wizard: &Wizard) -> Lines {
         Some("idle") => "idle",
         Some(_) => "ended",
         None if wizard.seen_session => "ended",
+        None if wizard.unlisted_looks >= 3 => "running: Claude Code does not list it yet",
         None => "starting",
     };
     head(&mut lines, "THE SESSION");
@@ -712,6 +810,12 @@ fn following(wizard: &Wizard) -> Lines {
         &mut lines,
         "When it ends, volee shows the list here: one line per project, one Enter.",
     );
+    if wizard.reopen.is_some() {
+        dim(
+            &mut lines,
+            "↵ goes back into the session; ctrl+q comes back here.",
+        );
+    }
     lines
 }
 
@@ -785,93 +889,229 @@ fn projects(wizard: &Wizard, context: &Context<'_>) -> (Lines, usize) {
     (lines, cursor)
 }
 
+/// The roles: the registry's lines, then the AI's, one line each.
+#[allow(clippy::too_many_lines)] // one screen, drawn top to bottom
+fn sessions(wizard: &Wizard, context: &Context<'_>, wide: usize) -> (Lines, usize) {
+    use volee_setup::roles::{Role, Source};
+    let mut lines = Lines::new();
+    let mut cursor = 0;
+    let Some(step) = &wizard.sessions else {
+        return (lines, cursor);
+    };
+    let mut at = 0;
+    let pointer = |selected: bool| if selected { "▸" } else { " " };
+    let style = |selected: bool| {
+        if selected {
+            bold(theme::LAVENDER)
+        } else {
+            fg(theme::TEXT)
+        }
+    };
+    blank(&mut lines);
+    if let Some(lead) = &step.lead {
+        let selected = at == wizard.cursor;
+        if selected {
+            cursor = lines.len();
+        }
+        head(&mut lines, "YOU HAVE NO LEAD YET");
+        let name = if lead.editing {
+            format!("{}▏", lead.name)
+        } else {
+            lead.name.clone()
+        };
+        lines.push((
+            format!(
+                "{} {} Create your lead  {}  model {}  in {}",
+                pointer(selected),
+                checkbox(lead.ticked),
+                column(&name, 14),
+                super::sessions::MODELS[lead.model % super::sessions::MODELS.len()]
+                    .unwrap_or("default"),
+                tilde(&lead.dir, context)
+            ),
+            style(selected),
+        ));
+        dim(
+            &mut lines,
+            "      The session you talk to: it hands out the work and edits nothing.",
+        );
+        dim(
+            &mut lines,
+            "      Its first turn is a tidy-up proposal: it deletes nothing without your yes.",
+        );
+        blank(&mut lines);
+        at += 1;
+    }
+    let mut section = None;
+    for row in &step.rows {
+        let from = row.line.source;
+        if section != Some(from) {
+            section = Some(from);
+            head(
+                &mut lines,
+                match from {
+                    Source::Registry => "ALREADY STATED BY YOUR TOOLS · ticked",
+                    Source::Ai => "PROPOSED BY THE AI · change what is wrong",
+                    Source::Linked => "LINKED BY YOU · kept as they are",
+                },
+            );
+        }
+        let selected = at == wizard.cursor;
+        if selected {
+            cursor = lines.len();
+        }
+        let role = match (selected, row.line.role) {
+            (true, role) => format!("‹ {} ›", role.word()),
+            (false, role) => role.word().to_owned(),
+        };
+        let under = match (row.line.role, &row.line.under) {
+            (Role::Worker | Role::Coordinator, Some(under)) => format!("mission {under}"),
+            _ => String::new(),
+        };
+        let harness = if row.line.harness.is_empty() || row.line.harness == "claude" {
+            String::new()
+        } else {
+            format!(" [{}]", row.line.harness)
+        };
+        let mark = match from {
+            Source::Registry => "◆ stated".to_owned(),
+            Source::Ai => "AI".to_owned(),
+            Source::Linked => "you".to_owned(),
+        };
+        let head_line = format!(
+            "{} {} {}{}{}{}",
+            pointer(selected),
+            checkbox(row.ticked),
+            column(&format!("{}{harness}", row.line.session), 29),
+            column(&role, 15),
+            column(&under, 18),
+            mark
+        );
+        lines.push((head_line, style(selected)));
+        let why = match (&row.ai_said, from) {
+            (Some((was, _)), _) => format!("      the AI said {}: {}", was.word(), row.line.note),
+            (None, Source::Ai) => format!("      why: {}", row.line.note),
+            (None, Source::Registry | Source::Linked) => String::new(),
+        };
+        if !why.is_empty() && wide >= 60 {
+            lines.push((why, fg(theme::DIM)));
+        }
+        at += 1;
+    }
+    blank(&mut lines);
+    dim(
+        &mut lines,
+        "Unticked stays WITHOUT a role: link it later. \"on its own\" is a role, not a gap.",
+    );
+    dim(
+        &mut lines,
+        "Roles are recorded by volee, in its own file. Your other tools' files are only read.",
+    );
+    (lines, cursor)
+}
+
+#[allow(clippy::too_many_lines)] // the facts, one after the other
 fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
     let mut lines = Lines::new();
-    let mut listed = Vec::new();
-    let mut ignored = Vec::new();
+    // What failed is said first, in red; what is set follows from the machine.
     for (task, outcome) in &wizard.wrote {
-        match (task, outcome) {
-            (Task::Theme(chosen), Ok(())) => {
-                let file = Path::new(&found.configuration.file).with_file_name(FILE);
-                let name = chosen.theme.as_deref().unwrap_or_default();
-                text(
-                    &mut lines,
-                    format!(
-                        "✓ wrote {} theme {name}",
-                        path_column(&tilde(&file, context), 45)
-                    ),
-                );
-            }
-            (Task::Config { .. }, Ok(())) => {
-                let file = tilde(Path::new(&found.configuration.file), context);
-                text(&mut lines, format!("✓ wrote {file}"));
-            }
-            (Task::Agents, Ok(())) => text(&mut lines, "✓ volee is connected to your agents"),
-            (Task::Project { name, .. }, Ok(())) => listed.push(name.as_str()),
-            (Task::Ignore { name, .. }, Ok(())) => ignored.push(name.as_str()),
-            (Task::Ignore { name, .. }, Err(why)) => {
-                lines.push((format!("✗ ignoring {name}: {why}"), fg(theme::RED)));
-            }
-            (Task::Theme(_), Err(why)) => {
-                lines.push((format!("✗ {FILE}: {why}"), fg(theme::RED)));
-            }
-            (Task::Config { .. }, Err(why)) => {
-                lines.push((format!("✗ config.lua: {why}"), fg(theme::RED)));
-            }
-            (Task::Agents, Err(why)) => {
-                lines.push((format!("✗ connecting the agents: {why}"), fg(theme::RED)));
-            }
-            (Task::Project { name, .. }, Err(why)) => {
-                lines.push((format!("✗ {name}: {why}"), fg(theme::RED)));
-            }
-        }
+        let Err(why) = outcome else { continue };
+        let line = match task {
+            Task::Ignore { name, .. } => format!("✗ ignoring {name}: {why}"),
+            Task::Theme(_) => format!("✗ {FILE}: {why}"),
+            Task::Config { .. } => format!("✗ config.lua: {why}"),
+            Task::Agents => format!("✗ connecting the agents: {why}"),
+            Task::Project { name, .. } => format!("✗ {name}: {why}"),
+            Task::Roles(_) => format!("✗ recording the roles: {why}"),
+        };
+        lines.push((line, fg(theme::RED)));
     }
-    if !listed.is_empty() {
-        text(&mut lines, format!("✓ listed {}", list(&listed)));
-    }
-    if !ignored.is_empty() {
-        text(
-            &mut lines,
-            format!("✓ ignored {}: their sessions are hidden", list(&ignored)),
-        );
-    }
-    blank(&mut lines);
-    head(&mut lines, "PROJECTS VOLEE KNOWS");
-    let known = wizard.known();
-    if wizard.busy {
-        dim(&mut lines, "  reading…");
-    } else if known.is_empty() {
-        dim(&mut lines, "  none: S lists them from the interface");
-    }
-    for repository in known.iter().take(10) {
-        text(
-            &mut lines,
-            format!(
-                "  {}{}",
-                column(&repository.name, 14),
-                path_column(&tilde(&repository.path, context), 50)
-            ),
-        );
-    }
-    if known.len() > 10 {
-        dim(&mut lines, format!("  and {} more", known.len() - 10));
-    }
-    blank(&mut lines);
-    text(
-        &mut lines,
-        "Sessions already open are followed from their next turn.",
+    let name = Path::new(&context.command).file_name().map_or_else(
+        || context.command.to_string(),
+        |n| n.to_string_lossy().into_owned(),
     );
     blank(&mut lines);
-    text(&mut lines, {
-        let name = Path::new(&context.command).file_name().map_or_else(
-            || context.command.to_string(),
-            |n| n.to_string_lossy().into_owned(),
+    head(&mut lines, "WHAT IS SET");
+    let look = context.look;
+    let theme_name = look
+        .themes()
+        .get(look.position())
+        .map_or_else(String::new, |t| t.name.clone());
+    fact(&mut lines, "✓", "Theme", &theme_name);
+    let ais: Vec<&str> = found
+        .ais
+        .iter()
+        .filter(|ai| ai.usable)
+        .map(|ai| ai.name)
+        .collect();
+    if ais.is_empty() {
+        fact(&mut lines, "○", "AI", "none volee works with yet");
+    } else {
+        fact(&mut lines, "✓", "AI", &list(&ais));
+    }
+    let known = wizard.known();
+    if wizard.busy {
+        fact(&mut lines, "○", "Projects", "reading…");
+    } else if known.is_empty() {
+        fact(
+            &mut lines,
+            "○",
+            "Projects",
+            &format!(
+                "none yet: {} lists them from the interface",
+                crate::leader::sequence(crate::leader::Act::Setup)
+            ),
         );
-        format!("Undo      {name} agents remove, and {name} repos rm <name>")
-    });
-    text(
+    } else {
+        let names: Vec<&str> = known.iter().take(4).map(|r| r.name.as_str()).collect();
+        let more = known.len().saturating_sub(names.len());
+        let tail = if more > 0 {
+            format!(" and {more} more")
+        } else {
+            String::new()
+        };
+        fact(
+            &mut lines,
+            "✓",
+            "Projects",
+            &format!("{}{tail}", list(&names)),
+        );
+    }
+    if let Some(lead) = &wizard.lead_started {
+        fact(
+            &mut lines,
+            "✓",
+            "Lead",
+            &format!("{lead} takes stock: write to it in its terminal"),
+        );
+    }
+    let connected = matches!(&wizard.agents, Ok(all) if !all.is_empty() && all.iter().all(|link| link.connected));
+    if connected {
+        fact(&mut lines, "✓", "Agents", "volee is connected to them");
+    } else {
+        fact(
+            &mut lines,
+            "○",
+            "Agents",
+            &format!("not connected: {name} agents setup connects them"),
+        );
+    }
+    blank(&mut lines);
+    head(&mut lines, "FOUR GESTURES");
+    for gesture in crate::gestures::lines() {
+        text(&mut lines, format!("  {gesture}"));
+    }
+    blank(&mut lines);
+    dim(
         &mut lines,
-        "Again     S, on any screen: this setup, with what has changed",
+        format!("Undo   {name} agents remove, and {name} repos rm <name>"),
+    );
+    dim(
+        &mut lines,
+        format!(
+            "Again  {}, on any screen: this setup, with what has changed",
+            crate::leader::sequence(crate::leader::Act::Setup)
+        ),
     );
     lines
 }
@@ -985,9 +1225,23 @@ fn step_status(wizard: &Wizard) -> (String, &'static str) {
             "4 of 4 · your AI".to_owned(),
             "↵ open its session   m by hand",
         ),
+        Step::Following if wizard.reopen.is_some() => (
+            "your AI is working".to_owned(),
+            "↵ back into it   n result   esc close",
+        ),
         Step::Following => ("your AI is working".to_owned(), "↵ result   esc close"),
         Step::Projects => ("your projects".to_owned(), "↵ validate   esc skip"),
-        Step::Done => ("done".to_owned(), "↵ close"),
+        Step::Sessions => {
+            let count = wizard
+                .sessions
+                .as_ref()
+                .map_or(0, super::sessions::SessionsStep::count);
+            (
+                format!("your sessions · {count} to record"),
+                "↵ apply all   esc skip",
+            )
+        }
+        Step::Done => ("you're set".to_owned(), "↵ go to volee"),
         Step::Known => (
             wizard
                 .rows()

@@ -3,7 +3,7 @@ source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
 {4c4f69/eff1f5}  {8839ef/eff1f5}VOLEE   {7287fd/eff1f5}[1 Tree]  {6c6f85/eff1f5}2 All   3 Messages   4 Journal   5 Worktrees                              tmux  
-{4c4f69/eff1f5} {d20f39/eff1f5}◉ 1 waits for you     {6c6f85/eff1f5}leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+{4c4f69/eff1f5} {d20f39/eff1f5}◉ 1 waits for you   {8839ef/eff1f5}◇ 2 without a role  ·  L links them     {6c6f85/eff1f5}leads 1  ·  missions 2  ·  workers 3   
 {acb0be/eff1f5}────────────────────────────────────────────────────────────────────────────────────────────────────
 {acb0be/eff1f5}╭─ {8839ef/eff1f5}RAIL {acb0be/eff1f5}─────────────────╮ {7287fd/eff1f5}┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 {acb0be/eff1f5}│ {8839ef/eff1f5}▾ LEADS {acb0be/eff1f5}────────────── │ {7287fd/eff1f5}┃                                                                       ┃
@@ -14,10 +14,10 @@ expression: colored(&buffer)
 {acb0be/eff1f5}│   {8839ef/eff1f5}◆ {4c4f69/eff1f5}checkout         {d20f39/eff1f5}◉ {acb0be/eff1f5}│ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ├─ {1e66f5/eff1f5}◇ {6c6f85/eff1f5}Explore: cart totals                           {1e66f5/eff1f5}● 2 min   {7287fd/eff1f5}┃
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃      {acb0be/eff1f5}│  ╰─ {40a02b/eff1f5}◇ {6c6f85/eff1f5}run tests: pytest orders                       {40a02b/eff1f5}✓ 3 min   {7287fd/eff1f5}┃
 {acb0be/eff1f5}│ {8839ef/eff1f5}▾ ON THEIR OWN {acb0be/eff1f5}─────── │ {7287fd/eff1f5}┃      {acb0be/eff1f5}├─ {40a02b/eff1f5}● {4c4f69/eff1f5}docs-api                   {6c6f85/eff1f5}worker      {40a02b/eff1f5}✓ finished      {6c6f85/eff1f5}38%  {7287fd/eff1f5}┃
-{acb0be/eff1f5}│   {6c6f85/eff1f5}○ {4c4f69/eff1f5}try-ratatui      {6c6f85/eff1f5}○ {acb0be/eff1f5}│ {7287fd/eff1f5}┃      {acb0be/eff1f5}╰─ {1e66f5/eff1f5}● {4c4f69/eff1f5}web-checkout               {6c6f85/eff1f5}worker      {1e66f5/eff1f5}● working       {6c6f85/eff1f5}22%  {7287fd/eff1f5}┃
+{acb0be/eff1f5}│   {1e66f5/eff1f5}● {4c4f69/eff1f5}nightly-deps     {1e66f5/eff1f5}● {acb0be/eff1f5}│ {7287fd/eff1f5}┃      {acb0be/eff1f5}╰─ {1e66f5/eff1f5}● {4c4f69/eff1f5}web-checkout               {6c6f85/eff1f5}worker      {1e66f5/eff1f5}● working       {6c6f85/eff1f5}22%  {7287fd/eff1f5}┃
+{acb0be/eff1f5}│   {6c6f85/eff1f5}○ {4c4f69/eff1f5}try-ratatui      {6c6f85/eff1f5}○ {acb0be/eff1f5}│ {7287fd/eff1f5}┃                                                                       ┃
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
-{acb0be/eff1f5}│ {8839ef/eff1f5}▾ BACKGROUND {acb0be/eff1f5}───────── │ {7287fd/eff1f5}┃                                                                       ┃
-{acb0be/eff1f5}│   {1e66f5/eff1f5}● {4c4f69/eff1f5}nightly-deps     {1e66f5/eff1f5}● {acb0be/eff1f5}│ {7287fd/eff1f5}┃                                                                       ┃
+{acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
@@ -29,6 +29,6 @@ expression: colored(&buffer)
 {d20f39/eff1f5}│                                                                                                  │
 {d20f39/eff1f5}│                                                                                                  │
 {d20f39/eff1f5}│ {6c6f85/eff1f5}shop-api · feat/orders · worker of checkout                                                      {d20f39/eff1f5}│
-{d20f39/eff1f5}│ {7287fd/eff1f5}↵ View    o Open its card    / Filter                                                            {d20f39/eff1f5}│
+{d20f39/eff1f5}│ {7287fd/eff1f5}↵ View    L Link    o Open its card    / Filter                                                  {d20f39/eff1f5}│
 {d20f39/eff1f5}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-{4c4f69/eff1f5} {4c4f69/7287fd} {eff1f5/7287fd}TREE {eff1f5/eff1f5}  {4c4f69/eff1f5}api-orders              {6c6f85/eff1f5}. 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit
+{4c4f69/eff1f5} {4c4f69/7287fd} {eff1f5/7287fd}TREE {eff1f5/eff1f5}  {4c4f69/eff1f5}api-orders             {6c6f85/eff1f5}. 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

@@ -93,6 +93,10 @@ struct Shared {
     decisions: Option<Arc<crate::decisions::Decisions>>,
     /// The rules, which say how long a question is held in each repository.
     rules: Option<Arc<crate::rules::RulesService>>,
+    /// Where the notices of roles wait, and the journal that says when they
+    /// leave.
+    notices: Option<PathBuf>,
+    actions: Option<Arc<crate::actions::Actions>>,
 }
 
 /// How long the rules of the repository of `session_id` hold a question,
@@ -121,6 +125,8 @@ fn router(token: String, store: Store, services: Option<&crate::services::Servic
         agents: services.map(|s| Arc::clone(&s.agents)),
         decisions: services.map(|s| Arc::clone(&s.decisions)),
         rules: services.and_then(crate::services::Services::rules),
+        notices: services.and_then(|s| s.notices_file.clone()),
+        actions: services.and_then(|s| s.actions.clone()),
     };
     Router::new()
         .route("/healthz", get(|| async { "ok" }))
@@ -159,6 +165,7 @@ async fn hook(
     }
     let store = Arc::clone(&shared.store);
     let name = event.event.clone();
+    let session = event.session_id.clone();
     let stored = tokio::task::spawn_blocking(move || {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
         store.append_hook_event(&event)
@@ -177,6 +184,17 @@ async fn hook(
     }
     if let Some(agents) = &shared.agents {
         agents.nudge();
+    }
+    // A role the person gave waits for a turn of this session: this hook
+    // answer carries it, once, and never wakes anything.
+    if let Some(context) = role_notice(&shared, session.as_deref(), &name) {
+        return Json(serde_json::json!({
+            "hookSpecificOutput": {
+                "hookEventName": name,
+                "additionalContext": context,
+            }
+        }))
+        .into_response();
     }
     let Some(decisions) = &shared.decisions else {
         return StatusCode::OK.into_response();
@@ -215,6 +233,39 @@ async fn hook(
             .unwrap_or_default(),
     };
     answer(decisions.hold(held).await)
+}
+
+/// The words of the notice that waits for `session`, when `event` may carry
+/// them; the journal says it left.
+fn role_notice(shared: &Shared, session: Option<&str>, event: &str) -> Option<String> {
+    let (path, session) = (shared.notices.as_deref()?, session?);
+    let (taken, notice) = crate::notices::take(path, session, event, now_millis())?;
+    let name = notice.name.clone().unwrap_or_else(|| session.to_owned());
+    let (ok, said, text) = match taken {
+        crate::notices::Taken::Text(text) => (
+            true,
+            format!("role told: delivered (hook {event})"),
+            Some(text),
+        ),
+        crate::notices::Taken::Expired => (
+            false,
+            "role told: not delivered, it waited 24 hours for a turn".to_owned(),
+            None,
+        ),
+    };
+    if let Some(actions) = &shared.actions {
+        actions.note(&volee_store::NewJournalEntry {
+            at: now_millis(),
+            repo: "",
+            branch: &name,
+            tip: "",
+            kind: "role",
+            ok,
+            automatic: true,
+            message: &said,
+        });
+    }
+    text
 }
 
 /// Whether the person asked volee to ignore the project `cwd` is in.

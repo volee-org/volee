@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 190, 50)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ✓ nothing waits for you     leads 1  ·  missions 2  ·  workers 2  ·  on their own 1  ·  background 1
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 2  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ TREE · lead-shop ──────────────────────────────────────────────────────────────────────────────────────────────────╮╭─ FOR YOU ──────────────────────────╮
 ┃ ▾ LEADS ──────────────────── ┃ │                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ││ ◉ WAITING FOR YOU · 0              │
@@ -19,14 +19,14 @@ expression: "screen(&mut app, 190, 50)"
 ┃       Passkeys               ┃ │  │ ● working · 7 min            │                         │ ○ idle · 12 min              │                          ││                                    │
 ┃                              ┃ │  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ││                                    │
 ┃ ▾ ON THEIR OWN ───────────── ┃ │  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ││                                    │
-┃   ○ try-ratatui            ○ ┃ │  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ││                                    │
-┃                              ┃ │                                                                           ┊                                         ││                                    │
-┃ ▾ BACKGROUND ─────────────── ┃ │                                                •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•              ││                                    │
-┃   ● nightly-deps           ● ┃ │                                                ┊                          ┊                          ┊              ││                                    │
-┃                              ┃ │                                    ╭─ api-orders ──────────╮  ╭─ docs-api ────────────╮  ╭─ web-checkout ────────╮  ││                                    │
-┃                              ┃ │                                    │ ○ idle · 12 min       │  │ ✓ finished · 26 min   │  │ ◌ ended · 3 min       │  ││                                    │
-┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━┛ │                                    │ feat/orders           │  │ docs/orders           │  │ feat/checkout         │  ││                                    │
-╭──────────────────────────────╮ │                                    │ Opus 5.5              │  │ Haiku 4.5             │  │ Opus 5.5              │  ││                                    │
+┃   ● nightly-deps           ● ┃ │  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ││                                    │
+┃   ○ try-ratatui            ○ ┃ │                                                                           ┊                                         ││                                    │
+┃                              ┃ │                                                •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•              ││                                    │
+┃                              ┃ │                                                ┊                          ┊                          ┊              ││                                    │
+┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━┛ │                                    ╭─ api-orders ──────────╮  ╭─ docs-api ────────────╮  ╭─ web-checkout ────────╮  ││                                    │
+╭──────────────────────────────╮ │                                    │ ○ idle · 12 min       │  │ ✓ finished · 26 min   │  │ ◌ ended · 3 min       │  ││                                    │
+│                              │ │                                    │ feat/orders           │  │ docs/orders           │  │ feat/checkout         │  ││                                    │
+│                              │ │                                    │ Opus 5.5              │  │ Haiku 4.5             │  │ Opus 5.5              │  ││                                    │
 │                              │ │                                    │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ││                                    │
 │                              │ │                                    │ +212 −18 ↑3           │  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ││                                    │
 │                              │ │                                    │                       │  │                       │  │ Edit: src/cart/CartP… │  ││                                    │
@@ -51,4 +51,4 @@ expression: "screen(&mut app, 190, 50)"
 │                                                                                                                                                                                            │
 │ ↵ fold them in the rail                                                                                                                                                                    │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE                                                                                                                     . 1 hidden   ↵ view   o open   / filter   + new   ? help   q quit
+  TREE                                                                                                                    . 1 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

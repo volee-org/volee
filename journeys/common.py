@@ -14,6 +14,40 @@ def processes(word):
             if word in line and " ps " not in line and "grep" not in line]
 
 
+def tmux_server_pid(j):
+    """The pid of the journey's private tmux server, or None."""
+    done = j.tmux("display-message", "-p", "#{pid}")
+    return int(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip().isdigit() else None
+
+
+def run_processes(j, word):
+    """The command lines of the processes that carry `word` AND belong to this run: those
+    whose parent chain reaches the journey's own tmux server. A session of the same name
+    that the person started in their own terminal is never one of them."""
+    server = tmux_server_pid(j)
+    if not server:
+        return []
+    listed = subprocess.run(["ps", "-axww", "-o", "pid=,ppid=,command="], capture_output=True,
+                            text=True, check=False).stdout
+    table = {}
+    for line in listed.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            table[int(parts[0])] = (int(parts[1]), parts[2])
+
+    def under(pid):
+        seen = set()
+        while pid in table and pid not in seen:
+            seen.add(pid)
+            pid = table[pid][0]
+            if pid == server:
+                return True
+        return False
+    return [str(pid) + " " + command for pid, (_, command) in table.items()
+            if word in command and " ps " not in command and "grep" not in command
+            and under(pid)]
+
+
 def claude_line(word):
     """The command line of the `claude` process started with `--name word`, or None."""
     return next((p for p in processes("--name " + word)
@@ -54,7 +88,7 @@ def to_field(ui, label):
 def new_lead(j, ui, name, task, model_steps=2, worker_model_steps=3, worker_effort_steps=2):
     """Fills `+` as a lead in the directory volee runs in: haiku for itself (two steps
     right of sonnet), haiku and low for its workers. Returns after pressing Enter."""
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     j.require("the dialog opens", ui.sees("● worker"))
     ui.keys("BTab", "BTab", "Right", "Right")
     j.require("it is a lead", ui.sees("● lead", "its workers"))
@@ -75,7 +109,7 @@ def new_mission(j, ui, name, goal, sandbox, under_steps=1):
     its goal, put under the lead (`under_steps` right of nobody), the box of the
     repository unticked and ticked again, haiku and low for the coordinator and for its
     workers. Returns just before the final Enter."""
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     j.require("the dialog opens", ui.sees("● worker"))
     ui.keys("BTab", "BTab", "Right")
     j.require("it is a mission", ui.sees("● mission"))
@@ -104,7 +138,7 @@ def new_worker(j, ui, sandbox, name, task, model_steps=2):
     """Fills `+` as a worker in `sandbox`: its path typed and completed with tab the
     first time, then listed by volee (the dialog opens on it), haiku and low. Returns
     just before the final Enter."""
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     j.require("the dialog opens on a worker", ui.sees("new", "● worker"))
     if ui.sees("▸ path", timeout=2):
         ui.type(sandbox[:-1])

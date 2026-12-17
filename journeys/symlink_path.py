@@ -17,7 +17,7 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     j.require("the dialog opens on the path", ui.sees("new", "▸ path"))
     ui.type(link_dir + "/alpha-l")
     j.check("a suggestion lists the link, said to be a repository",

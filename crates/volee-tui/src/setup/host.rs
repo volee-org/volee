@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use volee_setup::{Detection, Progress};
 
 use crate::launch::Repo;
+use crate::terminal::Attach;
 use crate::theme::settings::Settings;
 
 /// Whether volee is connected to one AI's own settings, at the level of the
@@ -23,6 +24,16 @@ pub struct AgentLink {
     pub connected: bool,
     /// The settings file of the account that holds the hooks.
     pub file: Option<PathBuf>,
+}
+
+/// The setup session, started.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Launched {
+    /// What to tell the person.
+    pub lines: Vec<String>,
+    /// A session to open in volee's own terminal, when it was started in
+    /// Claude Code's background (there was no multiplexer to open a tab in).
+    pub attach: Option<Attach>,
 }
 
 /// The machine and volee's files. Every method may touch the disk or run a
@@ -45,9 +56,10 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// The person's home directory, to write `~`.
     fn home(&self) -> PathBuf;
 
-    /// Opens the AI session that registers the projects, in a new tab: what to
-    /// tell the person, or why there is none.
-    fn open_claude(&self) -> Result<Vec<String>, String>;
+    /// Starts the AI session that registers the projects: in a new tab of the
+    /// multiplexer, and without one in Claude Code's background, to open in
+    /// volee. What to tell the person, or why there is none.
+    fn open_claude(&self) -> Result<Launched, String>;
 
     /// How the person calls this program.
     fn command(&self) -> &str;
@@ -80,4 +92,18 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
 
     /// The main checkout of the repository the directory `path` is in.
     fn main_checkout(&self, path: &Path) -> Result<PathBuf, String>;
+
+    /// Records the roles the person validated, one per session; returns what
+    /// to tell the person.
+    fn write_roles(&self, roles: &[super::RoleChoice]) -> Result<String, String> {
+        let _ = roles;
+        Err("this build cannot record roles".to_owned())
+    }
+
+    /// Starts the lead `name` in `dir`: in a new tab of the multiplexer, and
+    /// without one in Claude Code's background, to open in volee.
+    fn start_lead(&self, name: &str, dir: &Path, model: Option<&str>) -> Result<Launched, String> {
+        let _ = (name, dir, model);
+        Err("this build cannot start a lead".to_owned())
+    }
 }

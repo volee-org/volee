@@ -35,6 +35,7 @@ use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::launch::{self, Repo, Setup};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
+use crate::terminal::Attach;
 use crate::theme::{self, Look};
 use crate::{act, draw, end, live, see};
 
@@ -64,6 +65,8 @@ pub struct Options {
     pub host: Option<Arc<dyn SetupHost>>,
     /// Open the setup at start, first run or not.
     pub setup: bool,
+    /// Open its last screen at start: the list was just written elsewhere.
+    pub finish: bool,
 }
 
 /// Why the interface stopped on its own.
@@ -82,6 +85,9 @@ enum Message {
     Lost,
     Refused(String),
     Saw(Report),
+    /// A session started in Claude Code's background: it opens in volee's own
+    /// terminal.
+    Opened(Box<Attach>),
     Reply(Box<Reply>),
     /// From the view opened with this number.
     Live(u64, live::Said),
@@ -133,6 +139,7 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         theme,
         host: None,
         setup: false,
+        finish: false,
     };
     interface(&nothing, true)
 }
@@ -193,8 +200,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         app.host.clone_from(&options.host);
         // Once, at the first run without a `config.lua`.
         if let Some(host) = &options.host
-            && (options.setup || host.first_run())
-            && let Some(Effect::Setup(ask)) = app.open_setup()
+            && (options.setup || options.finish || host.first_run())
+            && let Some(Effect::Setup(ask)) = if options.finish {
+                app.open_finish()
+            } else {
+                app.open_setup()
+            }
         {
             set_up(host, ask, &sender);
         }
@@ -286,6 +297,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     app.overlay = Some(Overlay::Told(report));
                     None
                 }
+                Message::Opened(attach) => Some(app.open_terminal(*attach, None)),
             };
             match effect {
                 // In the demo, `q` leaves it and not volee.
@@ -319,12 +331,30 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     view = Some(live::io::open(
                         &options.socket,
                         &home,
-                        session,
-                        name,
+                        live::io::Opening {
+                            session,
+                            name,
+                            claude: app.launching.claude.clone(),
+                            size: view_size(terminal.size().ok()),
+                        },
                         move |said| {
                             let _ = feed.send(Message::Live(number, said));
                         },
                     ));
+                }
+                Some(Effect::Terminal(attach, then)) => {
+                    views += 1;
+                    let (number, feed) = (views, sender.clone());
+                    view = Some(live::io::open_program(
+                        attach.program,
+                        view_size(terminal.size().ok()),
+                        move |said| {
+                            let _ = feed.send(Message::Live(number, said));
+                        },
+                    ));
+                    if let (Some(ask), Some(host)) = (then, &options.host) {
+                        set_up(host, ask, &sender);
+                    }
                 }
                 Some(Effect::Relay(input)) => {
                     if let Some(view) = &view {
@@ -427,6 +457,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 let _ = locator.send(session.clone());
             }
         }
+        // A terminal of volee's own is as big as the view, and follows it.
+        if let (Some(handle), Some(live)) = (&view, app.live.as_mut())
+            && live.own
+        {
+            let wanted = view_size(Some(size));
+            if live.sized != Some(wanted) {
+                live.sized = Some(wanted);
+                handle.resize(wanted);
+            }
+        }
         let mut next = Buffer::empty(Rect::new(0, 0, size.width, size.height));
         let shown = front(&mut demo, &mut app);
         draw::draw(shown, &mut next);
@@ -474,6 +514,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     }
     ratatui::restore();
     result
+}
+
+/// The size of a terminal of volee's own: what the view leaves of the screen,
+/// under its header and above its bottom line.
+fn view_size(screen: Option<ratatui::layout::Size>) -> volee_live::Size {
+    let screen = screen.unwrap_or(ratatui::layout::Size::new(80, 24));
+    volee_live::Size {
+        columns: screen.width.max(2),
+        rows: screen.height.saturating_sub(2).max(1),
+    }
 }
 
 /// A demo to show over `app`, in its theme.
@@ -588,6 +638,41 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     }
                 })
             }
+            Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
+                &socket,
+                volee_proto::roles::LinkParams {
+                    session,
+                    role,
+                    source: volee_proto::roles::RoleSource::Linked,
+                },
+                quick,
+            )
+            .map(|linked| Reply::Acted {
+                title: "link",
+                acted: Acted {
+                    ok: true,
+                    message: format!(
+                        "{} is now {}. It stays where it is and is not typed in. Its role: {}.",
+                        linked.name.as_deref().unwrap_or(&linked.session_id),
+                        linked.said,
+                        linked.told
+                    ),
+                },
+            }),
+            Call::TellRole(session) => blocking::call::<volee_proto::notice::RolesTell>(
+                &socket,
+                volee_proto::notice::TellParams {
+                    session_id: session,
+                },
+                Duration::from_secs(40),
+            )
+            .map(|done| Reply::Acted {
+                title: "tell its role",
+                acted: Acted {
+                    ok: done.ok,
+                    message: done.message,
+                },
+            }),
             Call::Projects => {
                 blocking::call::<volee_proto::act::ProjectsList>(&socket, Empty {}, quick)
                     .map(Reply::Projects)
@@ -836,8 +921,13 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
                 let _ = sender.send(Message::Repositories(host.repositories()));
             }
         }
+        let mut open = None;
         let mut report = match launch::plan(&request, &setup, &launch::new_session_id(), place) {
-            Ok(plan) => launch::launch(&plan, &setup, &adapters).report,
+            Ok(plan) => {
+                let done = launch::launch(&plan, &setup, &adapters);
+                open = done.open;
+                done.report
+            }
             Err(why) => Report {
                 title: format!("new {}", request.kind.word()),
                 lines: vec![why],
@@ -847,7 +937,12 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
             said.iter()
                 .filter_map(|line| line.lines().next().map(str::to_owned)),
         );
-        let _ = sender.send(Message::Saw(report));
+        // A session started in Claude Code's background opens at once, as a
+        // multiplexer switches to the new tab: no report to read first.
+        let _ = match open {
+            Some(attach) => sender.send(Message::Opened(Box::new(attach))),
+            None => sender.send(Message::Saw(report)),
+        };
     });
 }
 
@@ -855,7 +950,10 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
 fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
     let (host, sender) = (Arc::clone(host), sender.clone());
     thread::spawn(move || {
-        let changes = !matches!(ask, Ask::Detect | Ask::Claude | Ask::Follow);
+        let changes = !matches!(
+            ask,
+            Ask::Detect | Ask::Claude | Ask::Follow | Ask::StartLead { .. }
+        );
         let first_line = |said: Result<String, String>| {
             said.map(|said| said.lines().next().unwrap_or_default().to_owned())
         };
@@ -883,12 +981,16 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                             Task::Ignore { path, reason, .. } => {
                                 host.ignore_project(path, reason).map(drop)
                             }
+                            Task::Roles(roles) => host.write_roles(roles).map(drop),
                         };
                         (task, outcome)
                     })
                     .collect(),
             ),
             Ask::Claude => SetupReply::Claude(host.open_claude()),
+            Ask::StartLead { name, dir, model } => {
+                SetupReply::Lead(host.start_lead(&name, &dir, model.as_deref()))
+            }
             Ask::Add(path) => SetupReply::Changed(first_line(host.add_repository(&path))),
             Ask::Forget(name) => SetupReply::Changed(first_line(host.forget_repository(&name))),
             Ask::Connect => SetupReply::Changed(first_line(host.agents_setup())),

@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ✓ nothing waits for you     leads 1  ·  missions 2  ·  workers 2  ·  on their own 1  ·  background…
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -17,7 +17,7 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾┃                                                                                            ┃  ┃
 │  ┃  It is marked closed, with today's date and this line:                                     ┃  ┃
 │  ┃  │ Sell more than one thing per cart▏                                                      ┃  ┃
-│ ▾┃  Nothing is deleted: branches and worktrees stay (tidy them in 5 Worktrees), and a         ┃  ┃
+│  ┃  Nothing is deleted: branches and worktrees stay (tidy them in 5 Worktrees), and a         ┃  ┃
 │  ┃  session still running goes on, on its own.                                                ┃  ┃
 │  ┃                                                                                            ┃  ┃
 │  ┃  ↵ close   ^u clear   esc cancel                                                           ┃  ┃
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop · main · mission                                                                            │
-│ ↵ View    o Open its card    / Filter    x Close mission                                         │
+│ ↵ View    L Link    o Open its card    / Filter    space a c Close mission                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   checkout                                                          ↵ close   esc cancel

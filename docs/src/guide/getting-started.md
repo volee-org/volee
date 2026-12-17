@@ -27,8 +27,8 @@ where you are.
    Code, and the others it only names: Codex, Gemini CLI, Cursor, OpenCode,
    Aider), the multiplexer you are in, `git`, `gh`, `delta`, and how many
    projects hold the marks of an AI (`CLAUDE.md`, `.claude/`, `.codex/`,
-   `GEMINI.md`...). Nothing is changed. `c` looks again, `D` opens the demo, `↵`
-   goes on.
+   `GEMINI.md`...). Nothing is changed. `c` looks again, `↵` goes on. On this welcome screen `D` opens the demo;
+   elsewhere it is `space u d`.
 2. **Colors** (`2 of 4`). The list of themes, previewed on the whole screen.
    `↵` keeps one, `b` paints the theme's background, `←` goes back.
 3. **Choices** (`3 of 4`). Two lines, ticked or not with `space`: connect volee
@@ -38,18 +38,62 @@ where you are.
    holding only these choices is written when there is none. `o` reads the
    files in full; `↵` then `y` writes, `esc` writes nothing.
 4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
-   in this version. `↵` opens a session of it in a new tab of your multiplexer
-   with a prompt that gives it what volee found. It reads your home without
+   in this version. `↵` opens a session of it, in a new tab of your multiplexer or,
+   with none, inside volee itself (`ctrl+q` comes back to the setup, which keeps
+   following the session), with a prompt that gives it what volee found. It reads your home without
    asking each time (it cannot write anything), asks when it hesitates, and
    hands over the **whole list at once**, with a reason per project and the
-   test or scratch folders it suggests to ignore. volee follows the session and,
-   when it ends (or on `↵`), shows the list on its own screen: one line per
+   test or scratch folders it suggests to ignore. When it has
+   handed the list over, the session says that it has finished, gives a short
+   report (what it proposed, what it set aside and why, what is left) and ends
+   with the one step to take, which depends on where it runs: `ctrl+q` (your
+   `view.back`) to return to volee when it runs inside volee, `/exit` when you
+   started it with `volee setup` in a terminal, or going back to volee's tab
+   or window in a multiplexer. It waits for nothing. volee follows the session
+   and shows the list on its own screen as soon as it is handed over (with
+   `volee setup` in a terminal, once you quit the session; `↵` accepts it
+   there): one line per
    project, `space` unticks one, `Z` ignores one, and a single `↵` validates
    everything. Nothing is written before that `↵`. `m` skips the AI: you tick
    the projects volee saw yourself.
 
-`esc` closes the setup at any step, `S` opens it again later: once a
-`config.lua` exists, `S` lists your projects (`space` lists one that was only
+The last step is **your sessions** (5 of 5), shown when sessions are already
+running or you have no lead. Each running session gets a role (lead,
+coordinator, worker, or on its own). The roles that another tool's registry
+states (rex-cockpit's) are read, never written, and come ticked and marked
+`◆ stated`; the setup's AI proposes the others with a short reason (`volee
+propose --session <name or id> --role <role> --because <why>`, in the same
+single call as the projects, and never a mission or a coordinator that does not
+exist). A role you linked yourself is shown under **linked by you**, kept as it
+is, and never proposed to undo. Sessions are matched by their identifier; a
+name shared by two sessions links nothing and gives an unticked line. `space`
+takes or leaves a line, `←`/`→` change its role, `tab` its mission, and one
+`↵` records every ticked line: volee keeps them in its own `roles.json`, and
+nothing is typed into any session. Sessions you leave unticked stay without a
+role: link them later. `esc` skips the step and still ends on **you're set**.
+
+With no lead yet, the first line is **Create your lead** (ticked; `e` edits its
+name, `m` its model: the default, opus, sonnet or haiku). The lead is the
+session you talk to: it edits nothing and hands out the work. It starts with a
+first message of its own, so it never opens on an empty prompt: it takes stock
+(sessions without a role, worktrees whose branch is merged, finished or dead
+sessions, orphan branches) and proposes a tidy-up with choices written out. It
+deletes nothing without your yes, whatever AI runs the session. **You're set**
+then says where to write to it: in its own terminal (`↵` on it opens it).
+
+While the AI session works (**your AI is working**), `↵` goes back into it
+(`ctrl+q` comes back to the setup), and `n` shows its result now.
+
+The setup ends on a **you're set** screen, before the main screen: what is set
+(theme, AI, projects, whether volee is connected to your agents), then four
+gestures, each with the key it has in your keymap: `↵` opens an agent, what
+waits for you is shown at the top of the screen, `space a w` starts an agent and `?`
+shows every key. One `↵` goes on to the main screen. The gestures are one list
+in the code (`gestures.rs`), and the keys printed are the ones the interface
+reacts to.
+
+`esc` closes the setup at any step, `space u s` opens it again later: once a
+`config.lua` exists, it lists your projects (`space` lists one that was only
 seen, `x` forgets one, `g` connects the AIs, `s` goes to the AI step).
 Projects go in `repos.json` beside `config.lua`, never in `config.lua`.
 
@@ -76,10 +120,18 @@ volee setup
 ```
 
 The same AI session without the screens: it prints what it found and asks
-before it opens. The session runs in manual permission mode, has no editing
+before it opens. Before it writes anything into Claude Code's account settings
+(`~/.claude/settings.json`) it asks `Connect Claude Code to volee?` (`↵` yes,
+`n` no): without a yes nothing is written there, and `volee agents remove`
+takes the hooks out. The session runs in manual permission mode, has no editing
 tools and uses your Claude account (Sonnet, or `--model`; from the screens,
 `VOLEE_SETUP_MODEL`). Answer `n` for the
 screens, or run `volee setup --detect` to only see what volee finds.
+
+When you started it in a terminal (no multiplexer) and the list is written,
+`volee setup` opens volee by itself: you do not type `volee`. It opens on **your
+sessions** when there are roles to record, then on the **you're set** screen
+above, first start or not.
 
 ## See it work
 
@@ -109,7 +161,7 @@ the diff and `m` merges. See
 
 ## Hand out work
 
-`+` starts a **worker** (one task, one repository, its own branch), a
+`space a w` starts a **worker** (one task, one repository, its own branch), a
 **mission** (one goal over several repositories) or a **lead** (a session you
 talk to, which starts the others). See [Concepts](concepts.md).
 

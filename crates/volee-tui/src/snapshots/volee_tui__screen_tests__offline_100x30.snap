@@ -14,10 +14,10 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 4 min   ┃
 │                        │ ┃      │  ╰─ ◇ run tests: pytest orders                       ✓ 5 min   ┃
 │ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
-│   ○ try-ratatui      ○ │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
+│   ● nightly-deps     ● │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
+│   ○ try-ratatui      ○ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│ ▾ BACKGROUND ───────── │ ┃                                                                       ┃
-│   ● nightly-deps     ● │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  OFFLINE   api-orders           . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit
+  OFFLINE   api-orders          . 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

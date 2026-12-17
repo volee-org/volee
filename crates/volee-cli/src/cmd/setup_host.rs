@@ -9,11 +9,11 @@ use volee_config::starting_config;
 use volee_harness::SystemRunner;
 use volee_proto::paths::Paths;
 use volee_setup::{Detection, Input, Progress, agents};
-use volee_tui::AgentLink;
 use volee_tui::SetupHost;
 use volee_tui::launch::Repo;
 use volee_tui::launch::SETUP_NAME;
 use volee_tui::theme::settings;
+use volee_tui::{AgentLink, Launched};
 
 use super::agent_hooks;
 use super::launch;
@@ -86,8 +86,8 @@ impl SetupHost for Host {
         home()
     }
 
-    fn open_claude(&self) -> Result<Vec<String>, String> {
-        super::setup::open_in_tab().map_err(|e| said(&e))
+    fn open_claude(&self) -> Result<Launched, String> {
+        super::setup::start().map_err(|e| said(&e))
     }
 
     fn command(&self) -> &str {
@@ -194,6 +194,56 @@ impl SetupHost for Host {
 
     fn repositories(&self) -> Vec<Repo> {
         launch::repositories(&self.paths, &home())
+    }
+
+    fn write_roles(&self, roles: &[volee_tui::RoleChoice]) -> Result<String, String> {
+        use volee_proto::roles::{LinkParams, Role as Wire, RoleSource, RolesLink};
+        use volee_setup::roles::{Role, Source};
+        let mut said = Vec::new();
+        for choice in roles {
+            let role = match choice.role {
+                Role::Lead => Wire::Lead,
+                Role::Coordinator => Wire::Coordinator {
+                    mission: choice.under.clone().ok_or_else(|| {
+                        format!("{}: a coordinator needs a mission", choice.session)
+                    })?,
+                    objective: None,
+                    lead: None,
+                },
+                Role::Worker => Wire::Worker {
+                    mission: choice.under.clone(),
+                    lead: None,
+                },
+                Role::Alone => Wire::Alone,
+            };
+            let source = match (choice.source, choice.changed) {
+                (Source::Registry, _) => RoleSource::Registry,
+                // Kept as the person made it: never written again from here.
+                (Source::Linked, _) => continue,
+                (Source::Ai, false) => RoleSource::Proposed,
+                (Source::Ai, true) => RoleSource::Linked,
+            };
+            let done = volee_proto::blocking::call::<RolesLink>(
+                &self.paths.socket,
+                LinkParams {
+                    session: choice.id.clone().unwrap_or_else(|| choice.session.clone()),
+                    role,
+                    source,
+                },
+                std::time::Duration::from_secs(5),
+            )
+            .map_err(|e| format!("{}: {e}", choice.session))?;
+            said.push(format!(
+                "{} is now {}",
+                done.name.as_deref().unwrap_or(&done.session_id),
+                done.said
+            ));
+        }
+        Ok(said.join("\n"))
+    }
+
+    fn start_lead(&self, name: &str, dir: &Path, model: Option<&str>) -> Result<Launched, String> {
+        launch::start_lead(name, dir, model).map_err(|e| said(&e))
     }
 
     fn main_checkout(&self, path: &Path) -> Result<PathBuf, String> {

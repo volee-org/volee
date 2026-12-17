@@ -26,3 +26,10 @@ d84417e8006c432cc629cc5a6671c0944212d4ac
 # The SessionStart hook posted through curl, for the http hooks of the earlier
 # design: hooks are commands now (ADR 0022).
 ffd9c83ca3edb6755c6bc18a0d9fa127d9bea15e
+#
+# Merged after 0.19.0, for 0.19.1: titles that name the earlier numbering or talk
+# to the maintainers (tests, CI, internal decision records), not to a user.
+a81e99a14e157dcaa1d2d373828a4e2ae99f8b53
+d1292972eccbe15ff49fbe76847862977f286a31
+76eb0c204e3adeaa92af6392f9b32b9264ee3c36
+6d9f1c781969cb47e97746d8788ae7a8182df378

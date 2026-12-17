@@ -111,9 +111,13 @@ fn no_cell_has_a_color_of_its_own() {
         KeyCode::Char('5'),
         KeyCode::Char('o'),
         KeyCode::Char('?'),
-        KeyCode::Char('+'),
+        KeyCode::Char(' '),
+        KeyCode::Char('a'),
+        KeyCode::Char('w'),
         KeyCode::Char('/'),
-        KeyCode::Char('T'),
+        KeyCode::Char(' '),
+        KeyCode::Char('u'),
+        KeyCode::Char('t'),
     ];
     for theme in all(&[]).into_iter().skip(1) {
         let palette = theme.dark;
@@ -176,7 +180,9 @@ fn an_unknown_theme_follows_the_terminal() {
 fn the_picker_shows_each_theme_as_it_moves_and_esc_goes_back() {
     let mut app = app();
     cells(&mut app, 100, 30);
-    press(&mut app, KeyCode::Char('T'));
+    for key in [' ', 'u', 't'] {
+        press(&mut app, KeyCode::Char(key));
+    }
     insta::assert_snapshot!("picker_100x30", text(&cells(&mut app, 100, 30)));
     insta::assert_snapshot!("picker_80x24", text(&cells(&mut app, 80, 24)));
     press(&mut app, KeyCode::Down);
@@ -195,7 +201,9 @@ fn the_picker_shows_each_theme_as_it_moves_and_esc_goes_back() {
 #[test]
 fn enter_keeps_the_theme() {
     let mut app = app();
-    press(&mut app, KeyCode::Char('T'));
+    for key in [' ', 'u', 't'] {
+        press(&mut app, KeyCode::Char(key));
+    }
     press(&mut app, KeyCode::Char('G'));
     assert_eq!(
         press(&mut app, KeyCode::Enter),
@@ -222,7 +230,9 @@ fn the_theme_of_config_lua_wins_and_the_picker_says_so() {
         Appearance::Dark,
     );
     assert_eq!(app.look.theme, "nord");
-    press(&mut app, KeyCode::Char('T'));
+    for key in [' ', 'u', 't'] {
+        press(&mut app, KeyCode::Char(key));
+    }
     assert!(matches!(app.overlay, Some(Overlay::Themes(_))));
     insta::assert_snapshot!("picker_config_100x30", text(&cells(&mut app, 100, 30)));
     press(&mut app, KeyCode::Down);
@@ -356,7 +366,9 @@ fn an_unavailable_theme_named_by_config_falls_back_and_cannot_be_picked() {
         app.look.refused().as_deref(),
         Some("theme \"rex\": Rex not found, following the terminal")
     );
-    press(&mut app, KeyCode::Char('T'));
+    for key in [' ', 'u', 't'] {
+        press(&mut app, KeyCode::Char(key));
+    }
     insta::assert_snapshot!("picker_without_rex_100x30", text(&cells(&mut app, 100, 30)));
     // The last one that can be chosen, not the last of the list.
     press(&mut app, KeyCode::Char('G'));

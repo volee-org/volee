@@ -108,7 +108,11 @@ impl App {
                     None
                 }
                 // The demo writes nothing: a theme tried here is not kept.
-                Effect::Relay(_) | Effect::Demo | Effect::KeepLook(_) | Effect::Setup(_) => None,
+                Effect::Relay(_)
+                | Effect::Demo
+                | Effect::KeepLook(_)
+                | Effect::Setup(_)
+                | Effect::Terminal(..) => None,
             };
         }
         self.arm();
@@ -185,6 +189,7 @@ impl App {
     }
 
     /// What the daemon would answer.
+    #[allow(clippy::too_many_lines)] // One arm per call.
     fn answer(&mut self, call: Call) -> Option<Effect> {
         match call {
             Call::Decide(id, decision) => self.decided(&id, decision),
@@ -228,6 +233,27 @@ impl App {
                 }
                 self.done("risk", String::new())
             }
+            Call::Link(session, role) => {
+                let said = role.words();
+                let moved = self.changed(|snapshot, _| {
+                    if let Some(agent) = find(snapshot, &session) {
+                        agent.parent = None;
+                        agent.role_source = Some(volee_proto::roles::RoleSource::Linked);
+                        agent.place = match &role {
+                            volee_proto::roles::Role::Lead => Place::Lead,
+                            volee_proto::roles::Role::Coordinator { .. } => Place::Mission,
+                            volee_proto::roles::Role::Worker { .. } => Place::Worker,
+                            volee_proto::roles::Role::Alone => Place::Own,
+                        };
+                    }
+                });
+                let done = self.done("link", format!("Linked: {said}."));
+                done.or(moved)
+            }
+            Call::TellRole(_) => self.done(
+                "tell its role",
+                "Told on its socket (demo: nothing is sent).".to_owned(),
+            ),
             Call::Journal => {
                 let journal = self.demo.as_ref()?.journal.clone();
                 self.reply(Reply::Journal(journal))

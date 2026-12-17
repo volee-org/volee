@@ -8,6 +8,7 @@
 mod hooks;
 mod records;
 mod registry;
+mod roles;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -19,10 +20,11 @@ use tokio::sync::{mpsc, watch};
 use volee_core::state::AgentState;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, LaunchRecord};
+use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
-    AgentPanes, Changes, DecisionCard, MissionCard, PaneInfo, PaneParams, Snapshot, UI_SNAPSHOT,
-    UiAgent, UiSubscribe,
+    AgentPanes, Changes, DecisionCard, MissionCard, PaneInfo, PaneParams, Place, Snapshot,
+    UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
 use volee_store::{ClosedMission, HookFilter, Store};
 
@@ -61,6 +63,9 @@ pub struct UiFiles {
     /// The external agent registry, for the lead and mission links of what
     /// volee did not launch. None unless the person names one.
     pub external_registry: Option<PathBuf>,
+    /// `roles.json`, where the roles the person linked are kept. None: the
+    /// daemon cannot link.
+    pub roles_file: Option<PathBuf>,
     /// The port the daemon receives hooks on; set by the daemon itself.
     pub hook_port: Option<u16>,
 }
@@ -332,6 +337,178 @@ pub(crate) async fn put_record(
     .await
 }
 
+/// `roles.link`: records the role of a session in `roles.json` and tells the
+/// interfaces. Nothing is typed into the session and it is not moved.
+pub(crate) async fn link_role(
+    shared: &Arc<Shared>,
+    params: LinkParams,
+) -> Result<Linked, DaemonError> {
+    let unavailable = || DaemonError::Unavailable("this daemon cannot keep roles".to_owned());
+    let ui = shared.ui.get().ok_or_else(unavailable)?;
+    let path = ui
+        .sources
+        .files
+        .roles_file
+        .clone()
+        .ok_or_else(unavailable)?;
+    let snapshot = ui.latest.borrow().clone().ok_or_else(unavailable)?;
+    // What is already linked counts, even before the next snapshot shows it.
+    let mut agents = snapshot.agents.clone();
+    let mut missions = snapshot.missions.clone();
+    roles::apply(&roles::read(&path), &mut agents, &mut missions);
+    let agents = &agents;
+    let bad = |why: String| DaemonError::InvalidParams(why);
+    let session = roles::session_of(&params.session, agents).map_err(bad)?;
+    match &params.role {
+        Role::Coordinator {
+            lead: Some(lead), ..
+        }
+        | Role::Worker {
+            lead: Some(lead), ..
+        } => {
+            roles::lead_of(lead, agents).ok_or_else(|| bad(format!("{lead} is not a lead")))?;
+        }
+        _ => {}
+    }
+    if let Role::Worker {
+        mission: Some(mission),
+        ..
+    } = &params.role
+        && !missions.iter().any(|m| &m.name == mission)
+    {
+        return Err(bad(format!("there is no mission named {mission}")));
+    }
+    let name = agents
+        .iter()
+        .find(|a| a.session_id == session)
+        .and_then(|a| a.name.clone());
+    let at = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    let record = RoleRecord {
+        session_id: session.clone(),
+        name: name.clone(),
+        role: params.role.clone(),
+        source: params.source,
+        at,
+    };
+    let write = path.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut file = roles::read(&write);
+        file.set(record);
+        roles::write(&write, &file)
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(|error| DaemonError::Unavailable(format!("cannot write roles.json: {error}")))?;
+    ui.launched.send_modify(|count| *count += 1);
+    let (told, notice) = notify_role(
+        shared,
+        &path,
+        agents,
+        &session,
+        name.as_deref(),
+        &params.role,
+        at,
+    );
+    Ok(Linked {
+        session_id: session,
+        name,
+        said: params.role.words(),
+        told,
+        notice,
+    })
+}
+
+/// The file of the notices, beside `roles.json`.
+fn notices_path(roles_file: &Path) -> PathBuf {
+    roles_file.with_file_name(crate::notices::FILE)
+}
+
+/// Makes the notice of a new role: it waits for the next turn of the
+/// session, unless its project is ignored. Returns what to say of it, and its
+/// words (for an AI that has no hook).
+fn notify_role(
+    shared: &Arc<Shared>,
+    roles_file: &Path,
+    agents: &[UiAgent],
+    session: &str,
+    name: Option<&str>,
+    role: &Role,
+    at: i64,
+) -> (String, Option<String>) {
+    let path = notices_path(roles_file);
+    if matches!(role, Role::Alone) {
+        let _ = crate::notices::cancel(&path, session);
+        return ("nothing to tell it".to_owned(), None);
+    }
+    let cwd = agents
+        .iter()
+        .find(|a| a.session_id == session)
+        .map(|a| a.cwd.clone());
+    let ignored = cwd.as_deref().is_some_and(|cwd| {
+        shared
+            .agents
+            .as_ref()
+            .is_some_and(|agents| agents.ignored().covers(cwd))
+    });
+    if ignored {
+        return (
+            "not told: its project is ignored, volee says nothing there".to_owned(),
+            None,
+        );
+    }
+    let lead = match role {
+        Role::Worker {
+            lead: Some(lead), ..
+        }
+        | Role::Coordinator {
+            lead: Some(lead), ..
+        } => roles::lead_of(lead, agents).and_then(|id| {
+            agents
+                .iter()
+                .find(|a| a.session_id == id)
+                .and_then(|a| a.name.clone())
+        }),
+        _ => None,
+    };
+    let text = crate::notices::text(role, lead.as_deref());
+    let notice = crate::notices::Notice {
+        session_id: session.to_owned(),
+        name: name.map(str::to_owned),
+        text: text.clone(),
+        created_at: at,
+        state: volee_proto::notice::NoticeState::Waiting,
+        hook: None,
+    };
+    if crate::notices::put(&path, notice).is_err() {
+        return (
+            "not told: the notice could not be written".to_owned(),
+            Some(text),
+        );
+    }
+    if let Some(actions) = shared
+        .services
+        .get()
+        .and_then(|services| services.actions.as_ref())
+    {
+        actions.note(&volee_store::NewJournalEntry {
+            at,
+            repo: "",
+            branch: name.unwrap_or(session),
+            tip: "",
+            kind: "role",
+            ok: true,
+            automatic: true,
+            message: "role told: waiting for the session's next turn",
+        });
+    }
+    (
+        "waiting: it goes with the session's next turn, nothing is typed".to_owned(),
+        Some(text),
+    )
+}
+
 /// `records.close`: the session of that launch is on its own again.
 pub(crate) async fn close_record(
     shared: &Arc<Shared>,
@@ -445,6 +622,11 @@ impl Sources {
             registry::link(&value, &mut agents, &|session| {
                 self.pane_variables(session).remove("REX_BLOCK")
             });
+            for agent in &mut agents {
+                if agent.place != Place::Own {
+                    agent.role_source = Some(RoleSource::Registry);
+                }
+            }
         }
         let launches: Vec<LaunchRecord> = self
             .store()
@@ -455,10 +637,30 @@ impl Sources {
             .collect();
         let ended = self.ended(&launches, &agents);
         agents.extend(ended);
-        records::link(&launches, &mut agents);
+        for session in records::link(&launches, &mut agents) {
+            if let Some(agent) = agents.iter_mut().find(|a| a.session_id == session) {
+                agent.role_source = Some(RoleSource::Launched);
+            }
+        }
         records::keep(&launches, &mut agents);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
+        if let Some(path) = self.files.roles_file.as_deref() {
+            roles::apply(&roles::read(path), &mut agents, &mut missions);
+            let notices = crate::notices::read(&notices_path(path));
+            let now = i64::try_from(
+                SystemTime::now()
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_millis()),
+            )
+            .unwrap_or(i64::MAX);
+            for agent in &mut agents {
+                agent.role_notice = notices
+                    .iter()
+                    .find(|n| n.session_id == agent.session_id)
+                    .map(|n| n.view(now));
+            }
+        }
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
             if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {

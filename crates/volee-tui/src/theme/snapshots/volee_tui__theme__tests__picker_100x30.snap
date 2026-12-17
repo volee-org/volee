@@ -3,7 +3,7 @@ source: crates/volee-tui/src/theme/tests.rs
 expression: "text(&cells(&mut app, 100, 30))"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -14,10 +14,10 @@ expression: "text(&cells(&mut app, 100, 30))"
 │   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Expl┃   Classic                                          ┃
 │                        │ ┃      │  ╰─ ◇ run ┃   Catppuccin Latte                                 ┃
 │ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-ap┃   Catppuccin Frappé                                ┃
-│   ○ try-ratatui      ○ │ ┃      ╰─ ● web-che┃   Catppuccin Macchiato                             ┃
-│                        │ ┃                  ┃   Catppuccin Mocha                                 ┃
-│ ▾ BACKGROUND ───────── │ ┃                  ┃   Tokyo Night                                      ┃
-│   ● nightly-deps     ● │ ┃                  ┃   Tokyo Night Light                                ┃
+│   ● nightly-deps     ● │ ┃      ╰─ ● web-che┃   Catppuccin Macchiato                             ┃
+│   ○ try-ratatui      ○ │ ┃                  ┃   Catppuccin Mocha                                 ┃
+│                        │ ┃                  ┃   Tokyo Night                                      ┃
+│                        │ ┃                  ┃   Tokyo Night Light                                ┃
 │                        │ ┃                  ┃   Gruvbox Dark                                     ┃
 │                        │ ┃                  ┃   Gruvbox Light                                    ┃
 │                        │ ┃                  ┃   Nord                                             ┃
@@ -29,6 +29,6 @@ expression: "text(&cells(&mut app, 100, 30))"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                                             ↵ keep   esc back

@@ -22,6 +22,7 @@ import re
 import time
 
 import journey as J
+import nomux as N
 
 SGR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -117,7 +118,7 @@ def run(j):
     j.check("the colours of the interface can be read", len(plain) > 3, plain[:3])
 
     # ---- S opens it again; the colours step previews, Esc keeps the old theme ------------------------
-    ui.keys("S")
+    ui.keys("Space", "u", "s")
     j.require("S opens the setup again", ui.sees("welcome to volee", "4 where an AI left its marks"))
     ui.keys("Enter")
     j.require("Enter shows the colours", ui.sees("the colors of volee", "Follow the terminal"))
@@ -138,7 +139,7 @@ def run(j):
     nothing_written("after leaving the setup")
 
     # ---- the choices ---------------------------------------------------------------------------------
-    ui.keys("S")
+    ui.keys("Space", "u", "s")
     j.require("S opens it once more", ui.sees("welcome to volee"))
     ui.keys("Enter")
     j.require("Enter shows the colours", ui.sees("the colors of volee"))
@@ -220,7 +221,7 @@ def run(j):
     j.check("space ticks it", j.wait(lambda: "[x]" in row("delta"), 10), row("delta"))
     j.check("no repos.json yet", not os.path.exists(repos_json))
     ui.keys("Enter")
-    j.require("one Enter lists them and shows the result", ui.sees("PROJECTS VOLEE KNOWS", "listed", timeout=30))
+    j.require("one Enter lists them and shows the result", N.to_end(j, ui))
     try:
         listed = json.loads(J.read_text(repos_json) or "{}").get("repos", {})
     except json.JSONDecodeError:
@@ -232,7 +233,7 @@ def run(j):
     j.check("the person's own account settings still did not change", digest(J.ACCOUNT_SETTINGS) == real)
 
     ui.keys("Enter")
-    j.check("Enter closes the setup on the tree", ui.lacks("PROJECTS VOLEE KNOWS") and ui.sees("no agent yet"))
+    j.check("Enter closes the setup on the tree", ui.lacks("you're set") and ui.sees("no agent yet"))
     ui.keys("q")
     j.require("q quits", ui.sees("volee-ended 0"))
     again = j.interface(cwd=j.workdir, cols=200, rows=40)
@@ -241,7 +242,7 @@ def run(j):
             "welcome to volee" not in (again.still(quiet=2) or again.screen()))
 
     # ---- the projects screen: space lists a seen one, x forgets, in repos.json -------------------------------
-    again.keys("S")
+    again.keys("Space", "u", "s")
     j.require("S lists the projects", again.sees("setup · projects", "alpha1", "added here"))
     j.check("no way to type a path is offered", "add a path" not in again.screen())
     time.sleep(2)  # keys are ignored while the machine is looked at again
@@ -262,7 +263,7 @@ def run(j):
     j.check("`repos add` refuses and says why", refused.returncode != 0 and "repos.json" in refused.stderr,
             refused.stderr[:200])
     again.keys("Escape")
-    again.keys("S")
+    again.keys("Space", "u", "s")
     j.check("the screen reports the broken file", again.sees("setup · projects", "repos.json"),
             line_of(again, "repos.json"))
     j.check("and repos.json is exactly what it was", J.read_text(repos_json) == junk,

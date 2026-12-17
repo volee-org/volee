@@ -15,8 +15,6 @@ expression: "screen(&mut app, width, height)"
 
 
 
-
-
                                                 ┏━ no agent yet · how volee arranges them ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
                                                 ┃                                                                                            ┃
                                                 ┃                                  you                                                       ┃
@@ -33,10 +31,13 @@ expression: "screen(&mut app, width, height)"
                                                 ┃        │ in api     │     │ in web     │                                                   ┃
                                                 ┃        ╰────────────╯     ╰────────────╯                                                   ┃
                                                 ┃                                                                                            ┃
-                                                ┃  Start small: run claude in a repository, as you always do. It shows up here, and its      ┃
-                                                ┃  questions come to you. A lead and missions can wait.                                      ┃
+                                                ┃  Nothing waits for you. What will show up here: a permission to give, a question to        ┃
+                                                ┃  answer, a piece of finished work to read.                                                 ┃
                                                 ┃                                                                                            ┃
-                                                ┃  + start an agent      S setup and repositories      D demo      ? keys                    ┃
+                                                ┃  To start: run claude in a repository, as you always do, or press ␣ a w to start an        ┃
+                                                ┃  agent volee follows. A lead and missions can wait.                                        ┃
+                                                ┃                                                                                            ┃
+                                                ┃  ␣ a w start an agent      ␣ u s setup      ␣ u d demo      ? keys                         ┃
                                                 ┃                                                                                            ┃
                                                 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
@@ -50,5 +51,4 @@ expression: "screen(&mut app, width, height)"
 
 
 
-
-  TREE   no agent                                                                                                                                          + new   S setup   ? help   q quit
+  TREE   no agent                                                                                                                                  ␣ a w new   ␣ u s setup   ? help   q quit

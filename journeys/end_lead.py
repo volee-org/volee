@@ -81,7 +81,7 @@ def run(j):
     def end_dialog(name):
         """Presses X on `name`; returns the pid the window names, or None."""
         j.require(name + " is selected", select(name))
-        ui.keys("X")
+        ui.keys("Space", "a", "k")
         if not ui.sees("is told to quit", timeout=20):
             return None
         found = re.search(r"pid (\d+)", ui.screen())

@@ -220,7 +220,7 @@ fn permission(app: &mut App, buffer: &mut Buffer, area: Rect, card: &DecisionCar
         format!("wants to use {}", card.tool_name)
     };
     let left = (card.expires_at - app.now).max(0);
-    let title = format!("{name} {what} · held {}", age(left));
+    let title = format!("{name} {what} · terminal asks in {}", age(left));
     let from = usize::from(app.act.scroll);
     let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
     app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
@@ -698,16 +698,49 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
+/// The keys of the finished-work card, the least useful ones dropped first
+/// when the card is narrow; `esc` always says what it does.
+fn work_keys(merged: bool, width: usize) -> String {
+    let mut keys = vec![
+        "d diff", "r review", "f fix", "m merge", "e/E edit", "R risk", "↵ view",
+    ];
+    if merged {
+        keys.retain(|key| !key.starts_with("m ") && !key.starts_with("f "));
+    }
+    let end = "esc close";
+    while !keys.is_empty() && keys.join("  ").chars().count() + 2 + end.len() > width {
+        // Edit and risk go first, then the review.
+        let drop = ["R risk", "e/E edit", "r review"]
+            .into_iter()
+            .find_map(|k| keys.iter().position(|x| *x == k));
+        match drop {
+            Some(at) => {
+                keys.remove(at);
+            }
+            None => {
+                keys.pop();
+            }
+        }
+    }
+    keys.push(end);
+    keys.join("  ")
+}
+
 fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
     let name = app
         .agent(session)
         .map_or_else(|| session.chars().take(8).collect(), App::name);
     let loaded = app.act.work.as_ref().filter(|w| w.session_id == session);
+    // After a merge the work is merged, not finished: no `m`.
+    let merged = app
+        .agent(session)
+        .is_some_and(|a| a.changes.is_some_and(|c| c.merged));
+    let state = if merged { "merged" } else { "finished" };
     let title = loaded.map_or_else(
-        || format!("▸ finished · {name}"),
+        || format!("▸ {state} · {name}"),
         |w| {
             format!(
-                "▸ finished · {name} · {} → {}",
+                "▸ {state} · {name} · {} → {}",
                 w.branch.clone().unwrap_or_default(),
                 shown_base(w.base.as_deref(), w.base_source.as_deref())
             )
@@ -838,10 +871,8 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
             fg(theme::DIM),
         );
     }
-    let keys = busy.map_or(
-        "d diff  r review  f fix  m merge  e/E edit  R risk  ↵ view  esc",
-        |busy| busy,
-    );
+    let keys = busy.map_or_else(|| work_keys(merged, width), str::to_owned);
+    let keys = keys.as_str();
     put(
         buffer,
         inside.x + 2,
@@ -1189,4 +1220,24 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW.into(), "↵ close   esc cancel"),
         Mode::Editors(_) => ("OPEN", theme::LAVENDER.into(), "esc cancel"),
     })
+}
+
+#[cfg(test)]
+mod key_tests {
+    use super::work_keys;
+
+    #[test]
+    fn the_card_of_merged_work_has_no_merge_and_esc_always_has_its_verb() {
+        assert!(work_keys(false, 80).contains("m merge"));
+        let merged = work_keys(true, 80);
+        assert!(
+            !merged.contains("merge") && !merged.contains("fix"),
+            "{merged}"
+        );
+        for width in [30, 40, 60, 90] {
+            let keys = work_keys(false, width);
+            assert!(keys.ends_with("esc close"), "{keys}");
+            assert!(keys.chars().count() <= width.max(9), "{keys}");
+        }
+    }
 }

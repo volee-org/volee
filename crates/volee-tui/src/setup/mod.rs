@@ -9,6 +9,7 @@
 //! before (`theme` holds it).
 
 pub(crate) mod host;
+mod sessions;
 mod theme;
 pub(crate) mod view;
 
@@ -23,7 +24,9 @@ use volee_setup::proposal::Proposal;
 use volee_setup::{Ai, Detection, Progress, Repository};
 
 use crate::theme::settings::Settings;
-pub use host::{AgentLink, SetupHost};
+pub use host::{AgentLink, Launched, SetupHost};
+pub use sessions::RoleChoice;
+pub(crate) use sessions::SessionsStep;
 pub(crate) use theme::ThemeStep;
 
 /// Where the setup is.
@@ -43,6 +46,8 @@ pub(crate) enum Step {
     Following,
     /// The projects, ticked by the person.
     Projects,
+    /// The sessions already running, each with its role.
+    Sessions,
     /// What was written and what volee knows now.
     Done,
     /// The projects volee knows, once there is a `config.lua`.
@@ -79,6 +84,8 @@ pub enum Task {
         /// Its main checkout.
         path: PathBuf,
     },
+    /// The roles of the sessions already running.
+    Roles(Vec<RoleChoice>),
     /// A project volee ignores from now on.
     Ignore {
         /// Its name, to say what happened.
@@ -107,6 +114,15 @@ pub enum Ask {
     Connect,
     /// Open the AI's session.
     Claude,
+    /// Start the lead `name` in `dir`.
+    StartLead {
+        /// The model it runs on; Claude Code's default when absent.
+        model: Option<String>,
+        /// Its name.
+        name: String,
+        /// Where it starts.
+        dir: PathBuf,
+    },
 }
 
 /// What comes back.
@@ -119,9 +135,11 @@ pub enum Reply {
     /// One change of the projects screen.
     Changed(Result<String, String>),
     /// The AI's session: what to tell the person, or why there is none.
-    Claude(Result<Vec<String>, String>),
+    Claude(Result<Launched, String>),
     /// How the session is doing.
     Followed(Box<Progress>),
+    /// The lead started: what to tell the person, or why it did not.
+    Lead(Result<Launched, String>),
 }
 
 /// What a key asked for.
@@ -137,6 +155,8 @@ pub(crate) enum Outcome {
     Demo,
     /// Ask the machine.
     Ask(Ask),
+    /// Open the AI's session again, in volee's own terminal.
+    Reopen(crate::terminal::Attach),
 }
 
 /// A small thing on top of the screen that takes the keys.
@@ -156,6 +176,7 @@ pub(crate) enum Prompt {
 
 /// The state of the setup.
 #[derive(Clone, Debug)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Wizard {
     pub(crate) step: Step,
     pub(crate) found: Option<Box<Detection>>,
@@ -194,9 +215,40 @@ pub struct Wizard {
     pub(crate) note: Option<String>,
     /// Whether something is being read or written.
     pub(crate) busy: bool,
+    /// The list is already written: the last screen comes as soon as the
+    /// machine is read.
+    finished: bool,
+    /// The sessions step, built when the last screen comes.
+    pub(crate) sessions: Option<SessionsStep>,
+    /// The sessions step is due once the machine is read again.
+    sessions_next: bool,
+    /// The sessions step was passed: it is not shown twice.
+    sessions_done: bool,
+    /// The AI's session still works while its list is on screen: a later
+    /// proposal replaces the one shown.
+    watching: bool,
+    /// The AI's session as it was opened, to open it again.
+    pub(crate) reopen: Option<crate::terminal::Attach>,
+    /// How many times the session was looked at without being listed.
+    pub(crate) unlisted_looks: u32,
+    /// The lead that was started, for the last screen.
+    pub(crate) lead_started: Option<String>,
+    /// The lead to start once the roles are recorded.
+    lead_pending: Option<(String, PathBuf, Option<String>)>,
+    /// The person's home directory, where a lead starts when the projects
+    /// share no folder.
+    pub(crate) home: PathBuf,
 }
 
 impl Wizard {
+    /// The setup that was done elsewhere (`volee setup` in a terminal): it
+    /// reads the machine and shows its last screen.
+    pub(crate) fn finished() -> (Self, Ask) {
+        let (mut wizard, ask) = Self::new();
+        wizard.finished = true;
+        (wizard, ask)
+    }
+
     /// The setup, about to look at the machine.
     pub(crate) fn new() -> (Self, Ask) {
         let wizard = Self {
@@ -219,6 +271,16 @@ impl Wizard {
             listed: Vec::new(),
             note: None,
             busy: true,
+            finished: false,
+            sessions: None,
+            sessions_next: false,
+            sessions_done: false,
+            watching: false,
+            reopen: None,
+            unlisted_looks: 0,
+            lead_started: None,
+            lead_pending: None,
+            home: PathBuf::new(),
         };
         (wizard, Ask::Detect)
     }
@@ -232,6 +294,7 @@ impl Wizard {
     }
 
     /// Takes what came back; what it returns is asked next.
+    #[allow(clippy::too_many_lines)] // one arm per reply
     pub(crate) fn take(&mut self, reply: Reply) -> Option<Ask> {
         self.busy = false;
         match reply {
@@ -241,8 +304,32 @@ impl Wizard {
                 self.agents = agents;
                 self.items = self.choices();
                 if self.step == Step::Looking {
-                    self.step = if configured { Step::Known } else { Step::Found };
+                    self.step = if self.finished {
+                        self.sessions_next = true;
+                        Step::Done
+                    } else if configured {
+                        Step::Known
+                    } else {
+                        Step::Found
+                    };
                     self.cursor = 0;
+                }
+                if self.step == Step::Projects && self.watching {
+                    return Some(Ask::Follow);
+                }
+                if self.step == Step::Done && self.sessions_next && !self.sessions_done {
+                    self.sessions_next = false;
+                    self.sessions_done = true;
+                    let built = self
+                        .found
+                        .as_deref()
+                        .map(|found| SessionsStep::build(found, &self.home))
+                        .filter(|step| !step.is_empty());
+                    if let Some(step) = built {
+                        self.sessions = Some(step);
+                        self.step = Step::Sessions;
+                        self.cursor = 0;
+                    }
                 }
                 self.cursor = self.cursor.min(self.lines().saturating_sub(1));
                 None
@@ -252,9 +339,19 @@ impl Wizard {
                 let projects = wrote
                     .iter()
                     .any(|(task, _)| matches!(task, Task::Project { .. } | Task::Ignore { .. }));
+                let roles = wrote.iter().any(|(task, _)| matches!(task, Task::Roles(_)));
                 self.wrote = wrote;
                 self.cursor = 0;
+                if roles {
+                    // The roles are recorded; the lead, if one was asked for,
+                    // starts now.
+                    return Some(match self.lead_pending.take() {
+                        Some((name, dir, model)) => Ask::StartLead { name, dir, model },
+                        None => self.finish(),
+                    });
+                }
                 if projects || failed {
+                    self.sessions_next = !self.sessions_done;
                     // Said on the last screen, with what volee knows now.
                     return Some(self.finish());
                 }
@@ -264,8 +361,8 @@ impl Wizard {
                 None
             }
             // The session works: volee follows it.
-            Reply::Claude(Ok(lines)) => {
-                self.told = lines;
+            Reply::Claude(Ok(launched)) => {
+                self.told = launched.lines;
                 self.step = Step::Following;
                 self.cursor = 0;
                 self.seen_session = false;
@@ -278,12 +375,20 @@ impl Wizard {
                 None
             }
             Reply::Followed(progress) => {
+                if self.step == Step::Projects && self.watching {
+                    return self.watch(*progress);
+                }
                 if self.step != Step::Following {
                     return None;
                 }
                 self.listed = progress.listed;
                 self.session = progress.session;
                 self.seen_session |= progress.session.is_some();
+                self.unlisted_looks = if self.seen_session {
+                    0
+                } else {
+                    self.unlisted_looks + 1
+                };
                 if progress.proposal != self.proposal {
                     self.proposed = progress
                         .proposal
@@ -294,6 +399,9 @@ impl Wizard {
                     self.proposal = progress.proposal;
                     // The list is shown as soon as it is handed over.
                     if !self.proposed.is_empty() {
+                        // The session may hand over another list: keep looking
+                        // while it works.
+                        self.watching = !matches!(progress.session, None | Some("ended"));
                         return Some(self.after_session());
                     }
                 }
@@ -305,6 +413,20 @@ impl Wizard {
                     Ask::Follow
                 })
             }
+            Reply::Lead(done) => {
+                match done {
+                    Ok(launched) => {
+                        self.told = launched.lines;
+                        self.lead_started = self
+                            .sessions
+                            .as_ref()
+                            .and_then(|s| s.lead.as_ref())
+                            .map(|lead| lead.name.clone());
+                    }
+                    Err(why) => self.note = Some(format!("The lead did not start: {why}")),
+                }
+                Some(self.finish())
+            }
             Reply::Changed(said) => {
                 self.note = Some(said.unwrap_or_else(|why| why));
                 self.busy = true;
@@ -313,10 +435,32 @@ impl Wizard {
         }
     }
 
+    /// A look at the session while its list is shown: the last proposal is
+    /// the one that counts.
+    fn watch(&mut self, progress: Progress) -> Option<Ask> {
+        if progress.proposal != self.proposal {
+            self.proposed = progress
+                .proposal
+                .iter()
+                .flat_map(|p| p.projects.iter().chain(&p.ignore))
+                .map(proposed_row)
+                .collect();
+            self.proposal = progress.proposal;
+            self.cursor = self.cursor.min(self.lines().saturating_sub(1));
+        }
+        self.listed = progress.listed;
+        if matches!(progress.session, None | Some("ended")) {
+            self.watching = false;
+            return None;
+        }
+        Some(Ask::Follow)
+    }
+
     /// The session is over: what the AI proposed is shown to be validated;
     /// without a proposal, the last screen.
     fn after_session(&mut self) -> Ask {
         if self.proposed.is_empty() {
+            self.sessions_next = !self.sessions_done;
             return self.finish();
         }
         self.step = Step::Projects;
@@ -488,6 +632,7 @@ impl Wizard {
             Step::Choices => self.items.len(),
             Step::Ai => self.ais().len(),
             Step::Projects => self.candidates().len(),
+            Step::Sessions => self.sessions.as_ref().map_or(0, SessionsStep::lines),
             Step::Known => self.rows().len(),
             _ => 0,
         }
@@ -555,8 +700,21 @@ impl Wizard {
         if self.prompt.is_some() {
             return self.prompt_key(key);
         }
+        // The lead's name is being typed: every key is a letter of it.
+        if self.step == Step::Sessions
+            && let Some(sessions) = &mut self.sessions
+            && sessions.lead.as_ref().is_some_and(|lead| lead.editing)
+        {
+            sessions.type_name(key);
+            return Outcome::Stay;
+        }
         match key {
             KeyCode::Char('q') => return Outcome::Quit,
+            // Not out of the start: its last screen says what comes next.
+            KeyCode::Esc if self.step == Step::Sessions && !self.busy => {
+                self.sessions = None;
+                return Outcome::Ask(self.finish());
+            }
             KeyCode::Esc => return Outcome::Close,
             KeyCode::Char('D') if matches!(self.step, Step::Looking | Step::Found) => {
                 return Outcome::Demo;
@@ -580,6 +738,7 @@ impl Wizard {
         Outcome::Stay
     }
 
+    #[allow(clippy::too_many_lines)] // one arm per key of a step
     fn step_key(&mut self, key: KeyCode, host: &dyn SetupHost) -> Outcome {
         match (self.step, key) {
             (Step::Found, KeyCode::Enter) => self.go_on(),
@@ -628,13 +787,60 @@ impl Wizard {
             }
             // The one Enter that validates the whole list.
             (Step::Projects, KeyCode::Enter) => {
-                if self.project_tasks().is_empty() {
+                if self.project_tasks().is_empty() && self.candidates().is_empty() {
+                    // No project to list: on to what comes next, not a dead end.
+                    self.sessions_next = !self.sessions_done;
+                    return Outcome::Ask(self.finish());
+                } else if self.project_tasks().is_empty() {
                     self.note = Some("Nothing is ticked: nothing to list.".to_owned());
                 } else {
                     return self.write();
                 }
             }
-            (Step::Following, KeyCode::Enter) => {
+            (Step::Sessions, KeyCode::Char(' ')) => {
+                let cursor = self.cursor;
+                if let Some(sessions) = &mut self.sessions {
+                    sessions.toggle(cursor);
+                }
+            }
+            (Step::Sessions, KeyCode::Left | KeyCode::Right) => {
+                let cursor = self.cursor;
+                if let Some(sessions) = &mut self.sessions {
+                    sessions.cycle(cursor, key == KeyCode::Right);
+                }
+            }
+            (Step::Sessions, KeyCode::Tab) => {
+                let cursor = self.cursor;
+                if let Some(sessions) = &mut self.sessions {
+                    sessions.next_under(cursor);
+                }
+            }
+            (Step::Sessions, KeyCode::Char('m')) => {
+                let cursor = self.cursor;
+                if let Some(sessions) = &mut self.sessions
+                    && sessions.on_lead(cursor)
+                {
+                    sessions.next_model();
+                }
+            }
+            (Step::Sessions, KeyCode::Char('e')) => {
+                let cursor = self.cursor;
+                if let Some(sessions) = &mut self.sessions
+                    && sessions.on_lead(cursor)
+                    && let Some(lead) = &mut sessions.lead
+                {
+                    lead.editing = true;
+                }
+            }
+            // The one Enter that validates the whole list.
+            (Step::Sessions, KeyCode::Enter) => return self.write_sessions(),
+            // Back into the session, where it is.
+            (Step::Following, KeyCode::Enter) if self.reopen.is_some() => {
+                if let Some(attach) = self.reopen.clone() {
+                    return Outcome::Reopen(attach);
+                }
+            }
+            (Step::Following, KeyCode::Enter | KeyCode::Char('n')) => {
                 // A last look first: a list handed over a second ago is not
                 // read yet.
                 self.now = true;
@@ -657,6 +863,28 @@ impl Wizard {
             _ => {}
         }
         Outcome::Stay
+    }
+
+    /// `↵` on the sessions: records every ticked role, then starts the lead
+    /// when it is ticked.
+    fn write_sessions(&mut self) -> Outcome {
+        let Some(sessions) = &self.sessions else {
+            return Outcome::Stay;
+        };
+        if sessions.count() == 0 {
+            self.note = Some("Nothing is ticked: no role to record.".to_owned());
+            return Outcome::Stay;
+        }
+        let choices = sessions.choices();
+        let lead = sessions.lead_to_create();
+        match (choices.is_empty(), lead) {
+            (false, lead) => {
+                self.lead_pending = lead;
+                self.ask(Ask::Write(vec![Task::Roles(choices)]))
+            }
+            (true, Some((name, dir, model))) => self.ask(Ask::StartLead { name, dir, model }),
+            (true, None) => Outcome::Stay,
+        }
     }
 
     fn go_on(&mut self) {
@@ -732,7 +960,7 @@ impl Wizard {
                     }
                     lines.extend(files.into_iter().map(|file| format!("  {file}")));
                 }
-                Task::Project { .. } | Task::Ignore { .. } => {}
+                Task::Project { .. } | Task::Ignore { .. } | Task::Roles(_) => {}
             }
             lines.push(String::new());
         }

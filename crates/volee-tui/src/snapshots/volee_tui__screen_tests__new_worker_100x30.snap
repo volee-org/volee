@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ R┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━┓
 │ ▾ ┃    ● worker   one task in one repository, on its own branch. Say it in one sentence.     ┃   ┃
@@ -16,19 +16,19 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ ┃    under        ‹ nobody ›                                                               ┃%  ┃
 │   ┃    model        ‹ sonnet ›                                                               ┃%  ┃
 │   ┃    effort       ‹ medium ›                                                               ┃   ┃
-│ ▾ ┃                                                                                          ┃   ┃
+│   ┃                                                                                          ┃   ┃
 │   ┃  One session, the cheapest: take it when the task fits in one sentence.                  ┃   ┃
 │   ┃  It gets volee's hooks. The repository's files are not changed.                          ┃   ┃
 │   ┃                                                                                          ┃   ┃
 │   ┃  WILL RUN  in a new Rex tab                                                              ┃   ┃
-╰─ ?┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-` n…  ┃ ━━┛
-╭─ ▸┃                                                                                          ┃n ─╮
+╰─ ?┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-`     ┃ ━━┛
+╭─ ▸┃      nor `.`)                                                                            ┃n ─╮
 │ Ba┃                                                                                          ┃   │
 │   ┃                                                                                          ┃   │
 │ y ┃                                                                                          ┃   │
 │   ┃                                                                                          ┃   │
 │   ┃  tab next field   shift+tab back to the kind   ↵ launch   esc cancel                     ┃   │
 │ sh┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   NEW   api-orders                                                                       esc close

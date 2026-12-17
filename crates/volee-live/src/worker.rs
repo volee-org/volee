@@ -24,6 +24,8 @@ const IDLE: Duration = Duration::from_secs(1);
 
 pub(crate) enum Message {
     Input(Input),
+    /// The terminal of volee's own is another size.
+    Resize(crate::Size),
     /// The multiplexer says the screen changed.
     Changed,
     /// The multiplexer's stream ended.
@@ -133,6 +135,7 @@ fn view(
                 backend.send(&input)?;
             }
             Ok(Message::Changed) => changed = true,
+            Ok(Message::Resize(_)) => {}
             Ok(Message::Lost(fault)) => return Err(fault.into()),
             Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
             Err(RecvTimeoutError::Timeout) => backend.idle()?,

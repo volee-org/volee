@@ -197,6 +197,8 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
             let status = app.status(agent);
             (status.glyph(), status.words(), color(status))
         }
+        // A terminal of volee's own is not always an agent of the daemon yet.
+        (_, None) if view.own => ("▸", "terminal".to_owned(), theme::GREEN.into()),
         (_, None) => ("◌", "gone".to_owned(), theme::DIM.into()),
     };
     x = put(
@@ -244,22 +246,32 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
     }
 }
 
+/// Where the way back leads: the setup when it is what opened the view.
+fn back_to(app: &App) -> &'static str {
+    if app.setup.is_some() {
+        "the setup"
+    } else {
+        "the tree"
+    }
+}
+
 fn bottom(app: &App, view: &LiveView, buffer: &mut Buffer) {
     let area = buffer.area;
     let y = area.bottom() - 1;
     let back = app.back_key();
+    let to = back_to(app);
     let (mode, tint, says, keys) = match view.phase {
         Phase::Opening => (
             "OPENING",
             theme::YELLOW,
             format!("keys wait for {}", view.name),
-            format!("{back} back to the tree"),
+            format!("{back} back to {to}"),
         ),
         Phase::Live => (
             "LIVE",
             theme::GREEN,
             format!("keys go to {}", view.name),
-            format!("{back} back to the tree"),
+            format!("{back} back to {to}"),
         ),
         Phase::Left(_) | Phase::Gone(_) => (
             if matches!(view.phase, Phase::Left(_)) {
@@ -269,13 +281,13 @@ fn bottom(app: &App, view: &LiveView, buffer: &mut Buffer) {
             },
             theme::RED,
             "nothing you type is sent".to_owned(),
-            format!("esc or {back} back to the tree"),
+            format!("esc or {back} back to {to}"),
         ),
         Phase::Unreachable(_) => (
             "VIEW",
             theme::RED,
             "nothing you type is sent".to_owned(),
-            format!("{back} back to the tree"),
+            format!("{back} back to {to}"),
         ),
     };
     let x = put(buffer, 1, y, 12, &format!(" {mode} "), badge(tint)) + 2;
@@ -297,17 +309,15 @@ fn bottom(app: &App, view: &LiveView, buffer: &mut Buffer) {
 /// A window over the last screen, saying why nothing moves any more.
 fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
     let back = app.back_key();
+    let to = back_to(app);
     let (title, why, keys) = match &view.phase {
-        Phase::Left(why) => (
-            "the agent left the pane",
-            why,
-            "↵ back to the tree".to_owned(),
-        ),
-        Phase::Gone(why) => ("the pane is gone", why, "↵ back to the tree".to_owned()),
+        Phase::Left(why) => ("the agent left the pane", why, format!("↵ back to {to}")),
+        Phase::Gone(why) if view.own => ("the program ended", why, format!("↵ back to {to}")),
+        Phase::Gone(why) => ("the pane is gone", why, format!("↵ back to {to}")),
         Phase::Unreachable(why) => (
             "cannot read this pane",
             why,
-            format!("r try again     ↵ or {back} back to the tree"),
+            format!("r try again     ↵ or {back} back to {to}"),
         ),
         Phase::Opening | Phase::Live => return,
     };

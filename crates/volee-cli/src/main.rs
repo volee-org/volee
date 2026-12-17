@@ -52,6 +52,14 @@ enum Command {
     /// Start, stop or inspect the background daemon.
     #[command(subcommand)]
     Daemon(DaemonCommand),
+    /// Record the role of a session: lead, coordinator of a mission, worker,
+    /// or on its own. Nothing is typed into the session and it is not moved.
+    Link {
+        /// The session: its id, the start of its id, or its name.
+        session: String,
+        #[command(subcommand)]
+        role: LinkRole,
+    },
     /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
@@ -182,7 +190,7 @@ enum AgentsCommand {
 enum ThemeCommand {
     /// List the themes, the one in use marked with `*`.
     Ls,
-    /// Choose a theme, as `T` does in the interface.
+    /// Choose a theme, as `space u t` does in the interface.
     Set {
         /// A theme of `theme ls`.
         name: String,
@@ -376,6 +384,56 @@ enum DaemonCommand {
     Uninstall,
 }
 
+/// The roles `volee link` records.
+#[derive(Debug, Subcommand)]
+enum LinkRole {
+    /// A lead: you talk to it, it starts the others.
+    Lead,
+    /// No attachment; this is also how a session is unlinked.
+    Alone,
+    /// One task, of a mission (under its coordinator) or straight of a lead.
+    #[command(group(clap::ArgGroup::new("of").required(true).args(["lead", "mission"])))]
+    Worker {
+        /// The lead it works for: its name or session id.
+        #[arg(long)]
+        lead: Option<String>,
+        /// The mission it works for: its name.
+        #[arg(long)]
+        mission: Option<String>,
+    },
+    /// The coordinator of a mission, new or not.
+    #[command(alias = "coordinator")]
+    Mission {
+        /// The mission's name.
+        name: String,
+        /// The lead it reports to: its name or session id.
+        #[arg(long)]
+        lead: Option<String>,
+        /// What the mission is for.
+        #[arg(long)]
+        objective: Option<String>,
+    },
+}
+
+impl From<LinkRole> for volee_proto::roles::Role {
+    fn from(role: LinkRole) -> Self {
+        match role {
+            LinkRole::Lead => Self::Lead,
+            LinkRole::Alone => Self::Alone,
+            LinkRole::Worker { lead, mission } => Self::Worker { mission, lead },
+            LinkRole::Mission {
+                name,
+                lead,
+                objective,
+            } => Self::Coordinator {
+                mission: name,
+                objective,
+                lead,
+            },
+        }
+    }
+}
+
 #[derive(Debug, Subcommand)]
 enum MissionCommand {
     /// List the open missions.
@@ -486,6 +544,7 @@ fn async_main(command: Command) -> ExitCode {
             Command::Daemon(DaemonCommand::Status) => cmd::daemon::status().await,
             Command::Daemon(DaemonCommand::Install { print }) => cmd::login::install(print),
             Command::Daemon(DaemonCommand::Uninstall) => cmd::login::uninstall(),
+            Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {
                 action: None,

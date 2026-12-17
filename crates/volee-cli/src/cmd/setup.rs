@@ -13,7 +13,8 @@ use volee_config::with_tilde;
 use volee_harness::SystemRunner;
 use volee_mux::Vars;
 use volee_setup::{Detection, Input, SettingsFile};
-use volee_tui::launch::{SETUP_MODEL, SETUP_NAME, SetupSession, new_session_id};
+use volee_tui::launch::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, new_session_id};
+use volee_tui::terminal::Way;
 
 use super::repos::home;
 use crate::connect::paths;
@@ -243,8 +244,24 @@ fn typed_of(input: &Input) -> Result<(String, String)> {
     Ok((volee_mux::shell::quote(&word), typed))
 }
 
+/// The key that leaves the live view, as the person set it.
+fn back_key() -> String {
+    paths()
+        .ok()
+        .and_then(|paths| volee_config::Config::load(&paths.config_file(), &home()).ok())
+        .and_then(|config| config.view.back)
+        .and_then(|back| back.parse::<volee_core::chord::Chord>().ok())
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// A multiplexer's name as people write it.
+fn spoken(name: &str) -> &str {
+    if name == "rex" { "Rex" } else { name }
+}
+
 /// The setup session, before anything happens.
-fn session(input: Input, found: &Detection, model: String) -> Result<SetupSession> {
+fn session(input: Input, found: &Detection, model: String, exit: Exit) -> Result<SetupSession> {
     // A new session starts from nothing: what an earlier one proposed is gone.
     if let Some(state_dir) = &input.state_dir {
         volee_setup::proposal::clear(state_dir);
@@ -266,32 +283,48 @@ fn session(input: Input, found: &Detection, model: String) -> Result<SetupSessio
         typed,
         found: volee_tui::launch::inventory(found, &home()),
         env: input.env,
+        exit,
     })
 }
 
-/// The setup session in a new tab, asked for from the interface, which holds
-/// the terminal: there is no running it here.
-pub(crate) fn open_in_tab() -> Result<Vec<String>> {
+/// The setup session, asked for from the interface, which holds the terminal:
+/// in a new tab of the multiplexer, and without one in Claude Code's
+/// background, with the same arguments, for the interface to open in a
+/// terminal of its own (ADR 0036).
+pub(crate) fn start() -> Result<volee_tui::Launched> {
     let (input, found) = look()?;
     supported(&found)?;
     let adapters = volee_mux::detect(&home(), &input.env);
-    let Some(multiplexer) = volee_mux::current(&adapters, &input.env) else {
-        bail!(
-            "No multiplexer here to open a tab in: run `{} setup` in a terminal.",
-            input.command
-        );
-    };
+    let way =
+        Way::for_new(volee_mux::current(&adapters, &input.env).map(volee_mux::Multiplexer::name));
     // `VOLEE_SETUP_MODEL` picks the model of the session opened from the interface
     // (the journeys use a small one).
     let model = std::env::var("VOLEE_SETUP_MODEL")
         .ok()
         .filter(|model| !model.trim().is_empty())
         .unwrap_or_else(|| SETUP_MODEL.to_owned());
-    let done = session(input, &found, model)?.open_tab(multiplexer);
+    let exit = match way {
+        Way::Tab(name) => Exit::Tab(spoken(name).to_owned()),
+        Way::InVolee => Exit::InVolee { back: back_key() },
+    };
+    let session = session(input, &found, model, exit)?;
+    let done = match way {
+        Way::Tab(name) => {
+            let multiplexer = adapters
+                .iter()
+                .find(|a| a.name() == name)
+                .context("the multiplexer is gone")?;
+            session.open_tab(multiplexer.as_ref())
+        }
+        Way::InVolee => session.start_background(),
+    };
     if !done.ok {
         bail!("{}", done.report.lines.join(" "));
     }
-    Ok(done.report.lines)
+    Ok(volee_tui::Launched {
+        lines: done.report.lines,
+        attach: done.open,
+    })
 }
 
 /// `volee setup`: shows what was found, asks, then opens the session.
@@ -335,7 +368,8 @@ pub(crate) fn open(model: String) -> Result<()> {
     if let Err(error) = super::launch::start_daemon() {
         eprintln!("warning: the daemon did not start: {error:#}");
     }
-    let session = session(input, &found, model)?;
+    let exit = multiplexer.map_or(Exit::Here, |name| Exit::Tab(name.to_owned()));
+    let session = session(input, &found, model, exit)?;
     if let Some(multiplexer) = here {
         let done = session.open_tab(multiplexer);
         let text = done.report.lines.join("\n");
@@ -347,13 +381,23 @@ pub(crate) fn open(model: String) -> Result<()> {
             "\nvolee follows it and shows what it proposes when it ends (Ctrl+C leaves it running)."
         );
         wait_for_the_session()?;
+        validate_proposal()?;
+        ask_to_connect()?;
     } else {
         let status = session.run_here().context("cannot start Claude Code")?;
         if !status.success() {
             bail!("Claude Code ended with {status}");
         }
+        // The list is written: volee opens by itself, the person has nothing
+        // more to type.
+        let written = validate_proposal()?;
+        ask_to_connect()?;
+        if written && std::io::stdout().is_terminal() {
+            println!("\nOpening volee…");
+            return super::tui::after_setup();
+        }
     }
-    validate_proposal()
+    Ok(())
 }
 
 /// Waits, a light look every few seconds, until the setup session has ended.
@@ -364,22 +408,28 @@ fn wait_for_the_session() -> Result<()> {
         let (input, _) = look()?;
         let progress = volee_setup::follow(&input, SETUP_NAME, &SystemRunner);
         seen |= progress.session.is_some();
-        if seen && matches!(progress.session, None | Some("ended")) {
+        // The list is shown as soon as it is handed over, as in the setup screens.
+        let proposed = progress
+            .proposal
+            .as_ref()
+            .is_some_and(|p| !p.projects.is_empty() || !p.ignore.is_empty());
+        if proposed || (seen && matches!(progress.session, None | Some("ended"))) {
             return Ok(());
         }
     }
 }
 
 /// What the session proposed, said whole, and written on one yes.
-fn validate_proposal() -> Result<()> {
+/// Whether it wrote anything.
+fn validate_proposal() -> Result<bool> {
     use volee_tui::SetupHost as _;
     let (input, _) = look()?;
     let Some(state_dir) = &input.state_dir else {
-        return Ok(());
+        return Ok(false);
     };
     let Some(proposal) = volee_setup::proposal::read(state_dir) else {
         println!("\nThe session proposed no list: nothing was written.");
-        return Ok(());
+        return Ok(false);
     };
     let home = home();
     println!("\nThe session proposes:");
@@ -397,13 +447,27 @@ fn validate_proposal() -> Result<()> {
             printable(&project.note)
         );
     }
-    print!("\nWrite this? [y] yes   [n] nothing: ");
+    for line in &proposal.roles {
+        println!(
+            "  role    {}  {}  {}",
+            line.session,
+            role_words(line),
+            printable(&line.note)
+        );
+    }
+    if proposal.projects.is_empty() && proposal.ignore.is_empty() {
+        // Roles are recorded on volee's own screen, one Enter there: nothing
+        // is written here.
+        println!("\nThe roles are validated next, on volee's screen: nothing is written yet.");
+        return Ok(true);
+    }
+    print!("\nWrite this? [Enter] yes   [n] nothing: ");
     std::io::stdout().flush()?;
     let mut answer = String::new();
     std::io::stdin().read_line(&mut answer)?;
-    if !matches!(answer.trim(), "y" | "yes") {
+    if !matches!(answer.trim(), "" | "y" | "yes") {
         println!("Nothing was written.");
-        return Ok(());
+        return Ok(false);
     }
     let host = super::setup_host::Host::new(paths()?, super::name());
     for project in &proposal.projects {
@@ -418,7 +482,75 @@ fn validate_proposal() -> Result<()> {
             Err(why) => println!("not ignored: {why}"),
         }
     }
-    volee_setup::proposal::clear(state_dir);
+    // The roles are validated on the interface's own screen, next: they stay
+    // in the file until then.
+    if proposal.roles.is_empty() {
+        volee_setup::proposal::clear(state_dir);
+    } else {
+        println!(
+            "\n{} role(s) proposed for your sessions: volee shows them next, one Enter validates.",
+            proposal.roles.len()
+        );
+        let roles_only = volee_setup::proposal::Proposal {
+            roles: proposal.roles,
+            ..Default::default()
+        };
+        if let Err(why) = volee_setup::proposal::write(state_dir, &roles_only) {
+            println!("cannot keep the roles: {why}");
+        }
+    }
+    Ok(true)
+}
+
+/// Whether an answer to "Enter yes, n no" is a yes: only an empty line,
+/// `y` or `yes`. Anything else, a typo included, writes nothing.
+fn is_yes(answer: &str) -> bool {
+    matches!(answer.trim().to_lowercase().as_str(), "" | "y" | "yes")
+}
+
+/// The question that comes before any write into the account's Claude Code
+/// settings, same rule as the tick of the guided start: no yes, nothing written.
+fn connect_question(file: Option<&Path>, home: &Path) -> String {
+    format!(
+        "\nConnect Claude Code to volee?\n  volee adds its own hooks to {}: sessions you already run take them at\n  their next turn, and `volee agents remove` takes them out.\n",
+        file.map_or_else(|| "its settings".to_owned(), |file| with_tilde(file, home))
+    )
+}
+
+/// Asks to connect Claude Code, and writes only on a yes.
+fn ask_to_connect() -> Result<()> {
+    use volee_tui::SetupHost as _;
+    let host = super::setup_host::Host::new(paths()?, super::name());
+    let links = match host.agents_status() {
+        Ok(links) if !links.is_empty() => links,
+        // Nothing to connect, or no way to tell: nothing is written.
+        _ => return Ok(()),
+    };
+    if links.iter().all(|link| link.connected) {
+        println!("\nClaude Code is connected to volee already.");
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() {
+        println!("\nNothing was written to Claude Code's settings: answer from a terminal.");
+        return Ok(());
+    }
+    let home = home();
+    print!("{}", connect_question(links[0].file.as_deref(), &home));
+    print!("[Enter] yes   [n] no: ");
+    std::io::stdout().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    if !is_yes(&answer) {
+        println!(
+            "Nothing was written to Claude Code's settings. `{} agents setup` does it later.",
+            super::name()
+        );
+        return Ok(());
+    }
+    match host.agents_setup() {
+        Ok(said) => println!("{said}"),
+        Err(why) => println!("not connected: {why}"),
+    }
     Ok(())
 }
 
@@ -630,8 +762,36 @@ fn hooks_summary(files: &[SettingsFile]) -> String {
     }
 }
 
+/// A proposed role in a few words: `worker of shop`.
+fn role_words(line: &volee_setup::roles::RoleLine) -> String {
+    match &line.under {
+        Some(mission) => format!("{} of {mission}", line.role.word()),
+        None => line.role.word().to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_proposed_role_is_said_in_a_few_words() {
+        use volee_setup::roles::{Role, RoleLine, Source};
+        let line = |role, under: Option<&str>| RoleLine {
+            session: "x".to_owned(),
+            id: None,
+            unsure: false,
+            harness: String::new(),
+            role,
+            under: under.map(str::to_owned),
+            source: Source::Ai,
+            note: String::new(),
+        };
+        assert_eq!(
+            role_words(&line(Role::Worker, Some("shop"))),
+            "worker of shop"
+        );
+        assert_eq!(role_words(&line(Role::Alone, None)), "on its own");
+    }
+
     use std::fs;
     use std::os::unix::fs::PermissionsExt as _;
 
@@ -640,6 +800,24 @@ mod tests {
     fn executable(path: &Path) {
         fs::write(path, "#!/bin/sh\n").unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[test]
+    fn only_an_enter_or_a_yes_connects() {
+        for yes in ["", "\n", "y", "Yes", " yes "] {
+            assert!(is_yes(yes), "{yes:?}");
+        }
+        for no in ["n", "no", "q", "yep", "x"] {
+            assert!(!is_yes(no), "{no:?}");
+        }
+    }
+
+    #[test]
+    fn the_question_names_the_file_and_the_way_back() {
+        let text = connect_question(Some(Path::new("/h/.claude/settings.json")), Path::new("/h"));
+        assert!(text.contains("Connect Claude Code to volee?"));
+        assert!(text.contains("~/.claude/settings.json"));
+        assert!(text.contains("agents remove"));
     }
 
     #[test]

@@ -23,6 +23,9 @@ the daemon answers. See [Hooks](#hooks).
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
 ```
 
+The installer ends with `Type volee to start`: that is the whole next step,
+the [guided start](getting-started.md) takes it from there.
+
 The script picks the archive for your machine, checks its SHA-256 checksum and
 installs the `volee` command into `~/.local/bin` (or `$XDG_BIN_HOME` when it is
 set). If that directory is not on your `PATH`, the script adds it to your shell

@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.19.1] - 2026-12-17
+
+volee works in any terminal, with or without a multiplexer, and knows what each session is for. Without Rex, tmux or herdr, an agent opens in a terminal of volee's own and ctrl+q brings you back; sessions have roles, a menu opens on space, and the first run guides you from the installer to a lead of your own.
+
+- Roles: the rail ranks sessions as LEADS, MISSIONS and ON THEIR OWN, reads the rex-cockpit registry by itself, and counts the sessions without a role; `L` links one to a lead or a mission, and `volee link` does the same from a script. Nothing is typed into the session.
+- A linked session is told its role once, at its next turn, through the answer to its next hook; `t` in the link window or `space a t` tells it now, and a session at rest is never woken: it hears it at its next prompt.
+- A menu opens on `space`, with a line of help for each entry: new lead, worker or mission, link, close, end, git actions, themes, setup and all keys.
+- The first run lists your sessions, offers to create your lead (which takes stock of your work in its first turn), and ends on a "you're set" screen; the installer prints the next step.
+- `volee setup` asks before it connects Claude Code, and its session ends by saying what to do next.
+
+Upgrading: nothing to migrate. `+`, `x`, `X`, `S`, `T` and `D` have moved into the space menu (`space a l/w/m`, `space a c`, `space a k`, `space u s/t/d`).
+
+### Added
+
+- **live**: Run a program on a terminal volee holds, for the live view
+- **tui**: Open a terminal inside volee when there is no multiplexer
+- **tui**: Make the setup session finish cleanly and say the next step
+- **tui**: Guide a new person from the installer to the main screen
+- **proto**: Add the role model, roles.json, the registry of rex-cockpit by default and volee link
+- **tui**: Rank the rail by role and link a session with L
+- **tui**: Move the creating and ending keys under the space menu
+- **cli**: Ask before volee setup writes into Claude Code's account settings
+- **tui**: Add the "your sessions" step to the guided start
+- **tui**: Brief the lead to take stock first and record roles through the daemon
+- **daemon**: Tell a linked session its role at its next turn, never by typing
+- **tui**: Start the lead with a first message so it takes stock at once
+- **tui**: Lead model choice, reopen the AI session, wrap the setup texts, end on the last screen
+
+### Fixed
+
+- **tui**: Name the menu sequence and the link key in the first-sessions hint
+- **tui**: Show the last proposal of the setup session and the last screen after volee setup
+- **tui**: Name the space menu keys in the sessions, set and brief texts
+- **setup**: Match sessions to roles by identifier, never by a shared name
+- **harness**: A session at rest that Claude Code lists as blocked waits for nobody
+- **mux**: Find Rex on the PATH when the home is not the one it was installed under
+- **tui**: Read the repositories again each time the new dialog opens
+- **tui**: Wrap the new dialog's sentences and drop whole counters instead of cutting words
+- **tui**: The card of merged work says merged and drops the merge key; esc keeps its verb
+- **tui**: Tab leaves the path field when the path is already a repository
+- **tui**: All keys is one menu word, the help lists the project keys, no cut label in the agents group
+- **setup**: Keep the roles the person linked and show the proposed roles in the terminal
+- **tui**: A coordinator and a lead end their turn and never wait in a loop
+- **tui**: Say what the time on a permission card counts, and test linking a new mission
+
+### Documentation
+
+- Describe the sessions step, the lead and the connect question of volee setup
+- Name the space menu keys where the old letters were still written
+
 ## [0.19.0] - 2026-12-16
 
 volee is a light terminal interface that watches the coding agents on your machine, starting with Claude Code. It puts what waits for you on one screen: permission requests, questions, and finished work with its diff, an AI review and the merge.
@@ -655,6 +705,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.19.1]: https://github.com/volee-org/volee/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/volee-org/volee/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/volee-org/volee/compare/v0.17.2...v0.18.0
 [0.17.2]: https://github.com/volee-org/volee/compare/v0.17.1...v0.17.2

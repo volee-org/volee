@@ -3,24 +3,24 @@ source: crates/volee-tui/src/setup/tests.rs
 expression: shown
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  · …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1
 ────────────────────────────────────────────────────────────────────────────────
   ┏━ choose your AI ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  ✓ config.lua written                                                    ┃
   ┃  ✓ volee is connected                                                    ┃
   ┃                                                                          ┃
   ┃  An AI can look at your disk with you and list your projects in volee.   ┃
-  ┃  It asks when it is not sure, and proposes: nothing is written until y…  ┃
+  ┃  It asks when it is not sure, and proposes: nothing is written until     ┃
+  ┃  you press Enter.                                                        ┃
   ┃                                                                          ┃
   ┃  THE AIS OF THIS MACHINE                                                 ┃
-  ┃  ▸ ✓ Claude Code   volee works with it · its marks in 2 projects · wor…  ┃
+  ┃  ▸ ✓ Claude Code   volee works with it · its marks in 2 projects ·       ┃
+  ┃                        worked in 3 places                                ┃
   ┃    ○ Codex         not supported yet · its marks in 1 project            ┃
   ┃                                                                          ┃
   ┃  ↵ opens a session in a new Rex tab: it reads, it cannot edit files,     ┃
   ┃  and volee follows it here. It uses your account's quota.                ┃
   ┃  m  no AI: tick the projects yourself                                    ┃
-  ┃                                                                          ┃
-  ┃                                                                          ┃
   ┃                                                                          ┃
   ┃                                                                          ┃
   ┃  ↑↓ choose   ↵ open its session   m by hand   c check again   esc skip   ┃

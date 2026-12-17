@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┏━ you're set ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                                              ┃
+  ┃  WHAT IS SET                                                                                 ┃
+  ┃  ✓ Theme           Follow the terminal                                                       ┃
+  ┃  ✓ AI              Claude Code                                                               ┃
+  ┃  ✓ Projects        api and web                                                               ┃
+  ┃  ✓ Lead            lead takes stock: write to it in its terminal                             ┃
+  ┃  ○ Agents          not connected: volee agents setup connects them                           ┃
+  ┃                                                                                              ┃
+  ┃  FOUR GESTURES                                                                               ┃
+  ┃    ↵    opens an agent, to see it or to answer it                                            ┃
+  ┃    y n  answers what waits for you, shown at the top                                         ┃
+  ┃    L    links a session you started yourself to a lead or a mission                          ┃
+  ┃    ␣    opens the menu: new agent, theme, setup, all keys                                    ┃
+  ┃                                                                                              ┃
+  ┃  Undo   volee agents remove, and volee repos rm <name>                                       ┃
+  ┃  Again  ␣ u s, on any screen: this setup, with what has changed                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  ↵ go to volee                                                                               ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   you're set                                                                 ↵ go to volee

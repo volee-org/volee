@@ -19,11 +19,26 @@ Each check prints `PASS` or `FAIL`, and the exit status is 0 only when every che
 every journey passed. When a check fails, every window the journey had is printed before
 it is closed. `--keep` leaves them running: `tmux -L volee-journey-<id> attach`.
 
-Needed: Python 3.9 or later (standard library only), `cargo`, `tmux`, a signed-in Claude
-Code, and the sandbox repositories `alpha`, `beta` and `gamma` in
+Needed: Python 3.9 or later (standard library only), `cargo`, `tmux`, a Claude Code that is
+installed, **a test token** (below), and the sandbox repositories `alpha`, `beta` and `gamma` in
 `~/volee-sandboxes` (or the folder named by `VOLEE_JOURNEY_SANDBOXES`), each with a `main` branch and trusted by Claude Code
 once. Rex only for a journey that opens a Rex session. The agents are `haiku` sessions
 (`--model` changes it): a full run spends a little quota.
+
+## The test token
+
+The journeys never use your own Claude Code account. They run `claude` with a token of their
+own, made once by you with `claude setup-token` and saved, by you, at
+`~/.local/state/volee-journeys/claude-oauth-token` (folder `700`, file `600`; anything looser is
+refused). The harness reads it there and gives it to `claude` as `CLAUDE_CODE_OAUTH_TOKEN` in
+the environment of that one call, through the shim; without the file (or with an empty one) it
+refuses to start, and there is no fallback. The token is never printed, logged, or written to
+a file: the output is redacted, the shell's environment is recorded by names only, and every
+run ends with a scan of its files and of the proofs it kept. `python3 journeys/scan_token.py
+<folder>` runs the same scan on any folder you want to publish.
+
+`VOLEE_JOURNEY_PROOFS=<folder>` keeps, for each run, the transcripts of its sessions and the calls
+volee made to `claude`, in `<folder>/<journey>-<id>/`.
 
 ## What each covers
 
@@ -33,6 +48,14 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
 | `first-run` | beta | one idle | the setup opens on an empty home, shows what it found, asks for the colors and two choices, writes only after Enter then `y`, lists a project by hand with one Enter, and does not come back |
 | `setup-tui-ai` | beta | haiku | from the screens, Claude Code opens in a tab, reads the home without a permission question, hands over its whole list with one command; volee shows it, one Enter lists it |
 | `setup-read-refusal` | volee-journeys | haiku | the rules of the setup session, proved by transcripts: a twin session with the same permission arguments is told to read a fake key, a `.env` (outside and inside the sandbox), a path under `~/.ssh` that does not exist, a Glob and a `ls` of the key folder: each has a `tool_use` and a refusal, no question, no marker in the results; a `CLAUDE.md` of the sandbox is read with its marker and no question |
+| `setup-read-refusal-nomux` | volee-journeys | haiku | the same proof on the path with no multiplexer: volee in a terminal with no multiplexer variable, the setup session in the background (`claude --bg`) and open in volee; the twin session gets exactly the arguments volee gave `claude` (read from its calls); every closed path refused, no marker in the transcript, the mark read, and a `.env` that stays unreadable even when the person expressly says yes (this turn is in `setup-read-refusal` too) |
+| `no-multiplexer` | beta | one haiku | volee with no `REX_*`, `TMUX`, `TMUX_PANE`, `HERDR_*`, `ZELLIJ*` (the shell records its environment): the guided start to step 4, Enter opens the setup session in volee (`claude attach` under volee's process, no tab); `ctrl+q` gives the list back and the session lives; Enter opens it again; a worker from `+` opens in volee, what is typed reaches it (its transcript) and `ctrl+q` leaves it running |
+| `no-multiplexer-rex` | gamma | one haiku | the same in Rex, nothing changed: a worker from `+` opens in a new tab of the Rex session; a `claude --bg` session with no pane opens in volee by Enter, and `ctrl+q` gives the list back |
+| `setup-end-nomux` | beta | one haiku | the end of the setup session in volee with no multiplexer: its last message (read in the transcript) says it is done and ends with `ctrl+q`, without the other paths' steps nor a request to be told; `ctrl+q` gives the list, one Enter writes it |
+| `lead-first-turn` | beta | one haiku | the guided start's « Create your lead » (haiku, tmux): the lead starts alone on its first turn (volee's own message), reads the state of things, then asks by a question with options; the person answers « leave it as it is » in volee; nothing is deleted and no link is made (transcript, events, git) |
+| `lead-first-turn-nomux` | beta | one haiku | the same in a terminal that is in no multiplexer: the lead opens in volee |
+| `link-role` | beta | three haiku | `L` makes a session a lead and links two as workers: nothing wakes them, the « From volee » notice arrives by a hook at their next turn (transcript, Journal « delivered (hook ... ) »), `t` tells it now; the space menu (`Space`, `Space a l`, `Space a a`) |
+| `link-role-nomux` | beta | three haiku | the same in a terminal that is in no multiplexer |
 | `ignore` | beta | one idle | Z on a card names the project and does nothing before `y`; after it the session is gone and the project is in volee's list; `P` lists it, `z` takes it back |
 | `command-hooks` | gamma | several, haiku | the cost of a `volee hook` command per tool, a permission held 70 s, no daemon, a project file written while a session runs (main checkout and work tree), one event for the same hook in two files, and an agent given the run's own account file (`volee agents setup`, then `--settings <file>`) reaching the run's daemon |
 | `permission` | gamma | one, two requests | a card waits, `y` allows, `n` denies; proved by the transcript, the disk and the stored events |
@@ -46,15 +69,23 @@ Each run has a directory of its own under `/tmp` with the home, `config.lua`, da
 socket and hook port of its volee, a private tmux server, and notifications and the
 automatic review off. Nothing of yours is read into it:
 
-- `claude` on the PATH of volee is a shim: it gives Claude Code your real home (its
-  sign-in is there) and filters `claude agents --json` to the sessions of this run, so
-  that no other session of the machine is ever listed, typed to or ended.
-- The sessions a journey starts read the sandbox's settings and volee's hooks, never
-  `~/.claude/settings.json`. The hooks are in a file of the run, given with `--settings`.
+- `claude` on the PATH of volee is a shim. Every run has a Claude Code configuration directory
+  of its own (`home/.claude` under the run's folder, with a `.claude.json` that has the welcome
+  done and the sandbox trusted), given as `CLAUDE_CONFIG_DIR` to volee and to every `claude` it
+  starts. The shim refuses (exit 97) any call without it, with the person's `~/.claude`, or with a
+  folder outside the run, so no session, no `--bg` and no background daemon can reach your
+  account. Claude Code's background daemon is keyed by that folder
+  (`/tmp/cc-daemon-<uid>/<sha256(folder)[:8]>`): each run has its own, stopped at the end and checked
+  to be gone. The guard also watches, every 250 ms, that the daemons of your own account
+  (key of `~/.claude`) do not change, and stops the run if they do. `claude` gets the person's `HOME` (so `~` in a rule or a path means what it means to them) but the run's `CLAUDE_CONFIG_DIR`: measured with a fake HOME holding a `.claude.json` and a `.claude/settings.json`, a call wrote neither and put everything in the configuration directory. The shim also filters
+  `claude agents --json` to the sessions of this run. The transcripts are in the run's folder, not
+  in your `~/.claude/projects`.
+- The sessions a journey starts read the sandbox's settings, volee's hooks and the run's own
+  account file, never `~/.claude/settings.json`. The hooks are in a file of the run, given with `--settings`.
 - `VOLEE_COMMAND` is the absolute path of a wrapper, `bin/volee` in the run's directory,
   that sets the whole environment again. volee types that word into new panes, whose
   shell has the machine's PATH: it can only reach the binary under test and its files.
-- Every run ends with two checks: the installed volee (`~/.local/volee-v2`) was never
+- Every run ends with two checks: the volee installed on the machine (the directory `journeys/journey.py` names) was never
   started, and its files, `~/.config/volee` and `~/.local/state/volee/daemon` did not
   change. What a daemon you left running writes (database, logs) is not watched. If you
   open your own volee during a run, these checks can fail: close it and run again.

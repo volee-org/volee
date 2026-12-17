@@ -21,6 +21,14 @@ are on, and the bar at the bottom shows those that work right now.
 
 The mouse selects with a click and scrolls with the wheel.
 
+### When nothing waits for you
+
+With no agent, the Tree says so: what will show up there (a permission to
+give, a question to answer, a piece of finished work to read) and how to start
+one (`claude` in a repository, or `space a w` here). The keys it names are read from
+the same list as the guided start's last screen, so they cannot disagree with
+what the interface does.
+
 ## Views
 
 | Key | View | Holds |
@@ -31,7 +39,7 @@ The mouse selects with a click and scrolls with the wheel.
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals (not yet ending an agent or closing a mission) |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
-With no agent yet, the Tree shows how volee fits together, and `D` opens the
+With no agent yet, the Tree shows how volee fits together, and `space u d` opens the
 [demo](getting-started.md).
 
 ## Keys
@@ -49,34 +57,109 @@ Everywhere:
 | `↵` | [View the agent](#the-live-view) |
 | `p` | Go to its pane in Rex or tmux |
 | `o` | Open: the whole request, the finished work, or the agent's card |
-| `+` | [New worker, mission or lead](#new-worker-mission-or-lead) |
-| `x` | [Close the mission](#closing-a-mission) of the selected agent |
-| `X` | [End the selected agent](#ending-an-agent) |
-| `S` | [Setup](getting-started.md#the-first-run) and repositories |
+| `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
+| `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
 | `P` | The projects screen: `Z` ignore, `z` take back |
-| `T` | [Themes](#themes) |
 | `?` | Help |
 | `q`, `ctrl+c` | Quit |
 
 The keys that answer a permission or a question, and those that act on finished
 work, are on [decisions and finished work](decisions.md).
 
+## The menu
+
+A letter alone moves, opens, answers or reads, and is undone at once. What
+creates, ranks, closes, ends or changes the interface is a word in the menu
+`space` opens. It shows in the bottom right, with a line of help for each
+entry; a letter goes down a group or does the action, `backspace` goes up,
+`esc` closes.
+
+| Keys | Effect |
+| --- | --- |
+| `space a l`, `a w`, `a m` | New [lead, worker, mission](#new-worker-mission-or-lead) |
+| `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
+| `space a u` | Unlink it: back to *on its own* |
+| `space a t` | Tell it the role that waits, now |
+| `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
+| `space a k` | [End the selected agent](#ending-an-agent) |
+| `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
+| `space o` | Open: everything volee knows of the agent |
+| `space u s`, `u t`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), demo |
+| `space k` | All the keys of the screen (also `?`) |
+| `space n` | Messages |
+| `space q` | Quit |
+
+`a` alone is *allow always* on a permission, and nothing else: a key never has
+two meanings. The table is one list in the code (`crates/volee-tui/src/leader.rs`),
+and the screens that name a sequence read it there.
+See [ADR 0025](../adr/0025-roles-and-the-space-menu.md).
+
+## Roles and linking
+
+Every session has a place: **lead**, **coordinator** of a mission, **worker**
+(of a lead or of a mission), or **on its own**. The rail is LEADS, MISSIONS,
+ON THEIR OWN; where a session runs (a terminal tab, a pane, the background) is a
+label in its panel, not a group.
+
+Where a role comes from is said in the panel: launched by volee, read from the
+rex-cockpit registry (`VOLEE_AGENT_REGISTRY` points elsewhere; volee only reads
+it), or linked by you. A band says how many sessions have none: *N without a
+role, L links them*.
+
+`L` (or `space a a`) opens a window with numbered choices: worker of a lead or
+of a mission, new mission under a lead, make it a lead, or on its own (which
+unlinks). It records a fact in `roles.json` of the state directory, and types
+nothing into the session. It works for any AI volee sees, not only Claude Code.
+From a script: `volee link <session> lead|alone|worker --lead L|mission NAME`.
+
+### Telling the session its role
+
+Linking does not type into the session. It makes a short notice, signed
+*from volee*, that goes **once, with the session's next turn**: the answer to
+its next prompt or tool call carries it (never the end of a turn, and never a
+wake-up). Until then the row shows `✉`, the panel says *role not told yet*,
+and the Journal has `role told: waiting`; then `role told: delivered (hook …)`.
+A notice that waited 24 hours is *not delivered*. A new link replaces it, and
+`on its own` cancels it. A project you ignore is told nothing.
+
+To tell it now, press `t` in the L window or `space a t`: that is your turn,
+and the notice is written on the socket of a session that runs. A session that
+does not run is not woken. For an AI without hooks (Codex, OpenCode), the L
+window and `volee link` show the words: copy them to it yourself.
+
 ## The live view
 
-`↵` opens the agent's screen inside volee, as it is now, and what you type goes
-to it. The agent stays in its pane, which volee neither moves nor resizes.
-`ctrl+q` comes back ([`view.back`](configuration.md#view) changes the key).
+`↵` (also `i`, `a`, or a double click) opens the agent's screen inside volee,
+as it is now, and what you type goes to it. `ctrl+q` comes back
+([`view.back`](configuration.md#view) changes the key). Where the screen comes
+from depends on where the agent runs:
 
-volee reads a screen and relays keys only while this view is open, and only in
-a pane it found for sure. It works for agents in Rex and tmux panes; see
-[Multiplexers](multiplexers.md). Elsewhere `↵` goes to the agent's pane, or
-says where it is. `p` goes to the pane instead, when volee runs in the same
-multiplexer, and says in one line why when it cannot.
+| The agent runs in | The view |
+| --- | --- |
+| A Rex or tmux pane | Its pane, read and typed into. The pane stays where it is: volee neither moves nor resizes it. |
+| Claude Code's background (no pane), **with or without a multiplexer** | A terminal of volee's own running `claude attach <id>`, exactly the size of the view and following it when the window changes. The session lives in Claude Code: `ctrl+q` ends the client and the session keeps running. |
+| A bare terminal tab | Nothing to open: the view says to press `←` on its empty prompt, in its terminal. Claude Code then moves it to the background, and `↵` opens it here. |
+
+What volee starts itself (the setup session, `space a w`, `a m` or `a l`: worker, mission or lead)
+opens the same way when no multiplexer runs volee: it starts in Claude Code's
+background, with the arguments it has in a tab, and opens at once in volee. With
+a multiplexer it is a new tab, as before. Either way, leaving volee, or
+`ctrl+q`, ends only what volee opened: nothing it did not start is stopped.
+
+volee reads a screen and relays keys only while this view is open, and, for a
+pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
+goes to the pane instead, when volee runs in the same multiplexer, and says in
+one line why when it cannot.
+
+An editor, the diff tool or a pager opened from volee takes the whole terminal
+until it ends when there is no multiplexer to float it in, as git's editor
+does, and volee comes back after. A command that `volee propose` types stays
+text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 
 ## New worker, mission or lead
 
-`+` opens a dialog:
+`space a w` (worker), `space a m` (mission) and `space a l` (lead) open a dialog:
 
 | Choice | What it starts |
 | --- | --- |
@@ -102,12 +185,12 @@ The model cycles through `sonnet` (the one it starts on), `opus`, `haiku` and
 choices apply to the workers a mission or a lead starts; for a lead they start
 on `its choice`.
 
-A worker starts in Claude Code's own permission mode: `+` passes none, so under
+A worker starts in Claude Code's own permission mode: `space a w` passes none, so under
 `auto` it decides permissions itself and none reaches volee (see
 [See it work](getting-started.md#see-it-work)).
 
-The session opens in a new tab of the multiplexer volee runs in, else as a
-Claude Code background session. Claude Code asks to trust a directory it never
+The session opens in a new tab of the multiplexer volee runs in, else it starts
+as a Claude Code background session and opens at once inside volee. Claude Code asks to trust a directory it never
 worked in: answer it there. [`volee launch`](cli.md#launching) does the same
 from a shell.
 
@@ -123,7 +206,7 @@ other key drops the offer.
 
 A mission stays on screen until you close it: its coordinator, its workers and
 who asked for it are still listed after their sessions ended, as `ended`.
-Select one of them and press `x`. A window names the agents and offers a line
+Select one of them and press `space a c`. A window names the agents and offers a line
 saying how it ended (the objective's first line unless you change it); `↵`
 closes, `esc` cancels.
 
@@ -136,7 +219,7 @@ worktree. Closed missions fold into a `closed (N)` line under **Missions**:
 
 ## Ending an agent
 
-Select it and press `X`. A window says what happens; `y` ends it, `esc` leaves
+Select it and press `space a k`. A window says what happens; `y` ends it, `esc` leaves
 it. Claude Code is told to quit (`SIGTERM`; `claude stop` for a background
 session): nothing is typed into its pane. A turn in progress stops. Its
 worktree and branch stay, and `claude --resume` takes the conversation up
@@ -163,7 +246,7 @@ the view.
 
 ## Themes
 
-`T` lists the themes and shows the one under the cursor on the whole screen.
+`space u t` lists the themes and shows the one under the cursor on the whole screen.
 `↵` keeps it, `esc` goes back. `b` paints the theme's background instead of
 keeping your terminal's. The default follows the terminal. See
 [Themes](../reference/themes.md).

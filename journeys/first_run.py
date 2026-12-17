@@ -16,6 +16,7 @@ import time
 import re
 
 import journey as J
+import nomux as N
 
 
 def digest(path):
@@ -134,7 +135,7 @@ def run(j):
     j.check("it is ticked", any("[x]" in line and "] " + os.path.basename(box.path)[:10] in line
                                 for line in ui.screen().splitlines()), ui.screen()[-600:])
     ui.keys("Enter")
-    j.require("one Enter lists it", ui.sees("PROJECTS VOLEE KNOWS", timeout=30))
+    j.require("one Enter lists it, and the sessions step then ends the setup", N.to_end(j, ui))
     j.check("repos.json names the sandbox, only the sandbox",
             box.path in (J.read_text(repos_file) or "")
             and not any(path in (J.read_text(repos_file) or "") for path in others))
@@ -142,7 +143,7 @@ def run(j):
 
     ui.keys("Enter")
     j.check("Enter closes the setup on the sessions",
-            ui.lacks("PROJECTS VOLEE KNOWS") and ui.sees(agent.name, "daemon ok"))
+            ui.lacks("you're set") and ui.sees(agent.name, "daemon ok"))
     ui.keys("q")
     j.require("q quits", ui.sees("volee-ended 0"))
 

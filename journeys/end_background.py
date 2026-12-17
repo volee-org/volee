@@ -32,7 +32,7 @@ def run(j):
                   "--name", name, "--permission-mode",
                   "acceptEdits", "--setting-sources", "project,local", "--settings",
                   j.hook_settings(), "-w", name, "--", IDLE],
-                 env=j.person, cwd=j.sandbox.path)
+                 cwd=j.sandbox.path)
     j.require("claude --bg backgrounds the session", made.returncode == 0
               and "backgrounded" in made.stdout, made.stdout + made.stderr)
     j.require("Claude Code lists it as a background session with a process",
@@ -49,7 +49,7 @@ def run(j):
 
     ui = j.interface()
     j.require("volee lists it", ui.sees(name, timeout=40))
-    j.check("under the background sessions", ui.sees("BACKGROUND"))
+    j.check("under the background sessions", ui.sees("ON THEIR OWN"))
     j.check("the process is alive", J.alive(pid))
     ui.keys("2")
     ui.keys("Escape")
@@ -58,7 +58,7 @@ def run(j):
     ui.keys("Enter")
     j.require("it is selected", ui.sees(name))
 
-    ui.keys("X")
+    ui.keys("Space", "a", "k")
     j.require("X opens the window", ui.sees("claude stop", timeout=20))
     j.check("it says the background session is stopped by claude stop <id>",
             ui.sees("background session is stopped: claude stop " + short))
@@ -72,7 +72,7 @@ def run(j):
             J.alive(pid) and (entry() or {}).get("pid") == pid
             and (entry() or {}).get("status") == "idle", entry())
 
-    ui.keys("X")
+    ui.keys("Space", "a", "k")
     j.require("X opens it again", ui.sees("claude stop " + short, timeout=20))
     time.sleep(1.2)
     ui.keys("y")

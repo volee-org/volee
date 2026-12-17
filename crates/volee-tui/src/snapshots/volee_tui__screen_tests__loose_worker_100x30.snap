@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 4  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 4
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -15,10 +15,10 @@ expression: "screen(&mut app, 100, 30)"
 │                        │ ┃      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   ┃
 │ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
 │   ● loose-worker     ● │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
+│   ● nightly-deps     ● │ ┃                                                                       ┃
 │   ○ try-ratatui      ○ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│ ▾ BACKGROUND ───────── │ ┃                                                                       ┃
-│   ● nightly-deps     ● │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hidden · . show ━━┛
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   api-orders              . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit
+  TREE   api-orders             . 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

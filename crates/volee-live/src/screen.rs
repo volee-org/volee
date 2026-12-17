@@ -2,7 +2,7 @@
 //! of a screen into cells. Nothing else of volee knows which emulator it is.
 
 use alacritty_terminal::Term;
-use alacritty_terminal::event::VoidListener;
+use alacritty_terminal::event::{EventListener, VoidListener};
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line};
 use alacritty_terminal::term::Config;
@@ -78,7 +78,7 @@ impl Frame {
     }
 }
 
-struct Size(usize, usize);
+pub(crate) struct Size(pub(crate) usize, pub(crate) usize);
 
 impl Dimensions for Size {
     fn total_lines(&self) -> usize {
@@ -117,7 +117,17 @@ pub(crate) fn render(bytes: &[u8], columns: u16, rows: u16, cursor: Cursor) -> F
     let mut term = Term::new(config, &size, VoidListener);
     let mut parser: Processor<StdSyncHandler> = Processor::new();
     parser.advance(&mut term, bytes);
+    frame_of(&term, cursor)
+}
+
+/// The visible screen of `term`, as cells.
+pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Frame {
     let grid = term.grid();
+    let columns = u16::try_from(grid.columns()).unwrap_or(u16::MAX);
+    let rows = u16::try_from(grid.screen_lines()).unwrap_or(u16::MAX);
+    if columns == 0 || rows == 0 {
+        return Frame::default();
+    }
     let mut cells = Vec::with_capacity(usize::from(columns) * usize::from(rows));
     for row in 0..i32::from(rows) {
         for column in 0..usize::from(columns) {

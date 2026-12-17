@@ -149,13 +149,16 @@ def run(j):
     j.check("Journey.agent refuses the `user` setting source", refused)
     J.check_sources("project,local")
     shim = os.path.join(j.workdir, "bin", "claude")
-    for name, args in (("--setting-sources user,local", ["--setting-sources", "user,local"]),
-                       ("--setting-sources=user", ["--setting-sources=user"])):
-        done = subprocess.run([shim] + args, capture_output=True, text=True)
+    plain = {k: v for k, v in j.env.items() if k != "CLAUDE_CONFIG_DIR"}
+    for name, env in (("no CLAUDE_CONFIG_DIR", plain),
+                      ("the person's own ~/.claude", dict(plain, CLAUDE_CONFIG_DIR=J.CLAUDE_DIR)),
+                      ("a folder outside the run", dict(plain, CLAUDE_CONFIG_DIR="/tmp"))):
+        done = subprocess.run([shim, "--version"], capture_output=True, text=True, env=env)
         j.check("the claude shim refuses " + name,
-                done.returncode == 97 and "never read" in done.stderr, done.stderr.strip()[:120])
-    done = subprocess.run([shim, "--version"], capture_output=True, text=True)
-    j.check("and passes a harmless call", done.returncode == 0 and done.stdout.strip(), done.stdout[:40])
+                done.returncode == 97 and "refused" in done.stderr, done.stderr.strip()[:120])
+    done = subprocess.run([shim, "--version"], capture_output=True, text=True, env=j.env)
+    j.check("and passes a harmless call, with the run's own configuration",
+            done.returncode == 0 and done.stdout.strip(), done.stdout[:40])
 
     expect("stops", ["daemon", "stop"], has=["Stopped"])
     expect("says it is not running", ["daemon", "status"], has=["not running"])

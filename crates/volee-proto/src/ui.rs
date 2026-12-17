@@ -198,6 +198,13 @@ pub struct UiAgent {
     /// its session ended.
     #[serde(default)]
     pub kept: bool,
+    /// Where its role comes from, when it has one. A session on its own has
+    /// none.
+    #[serde(default)]
+    pub role_source: Option<crate::roles::RoleSource>,
+    /// What it was told of its role, and whether that arrived.
+    #[serde(default)]
+    pub role_notice: Option<crate::notice::NoticeView>,
     /// It waits and volee has received no hook from it: why, when the
     /// settings of its project say, with the command that fixes it.
     #[serde(default)]

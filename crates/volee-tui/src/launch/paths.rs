@@ -67,9 +67,10 @@ pub(crate) fn complete(
     at: usize,
     home: &Path,
 ) -> Option<String> {
-    // A repository typed to its end is what was looked for: `tab` goes on,
+    // A repository typed to its end, with or without its last `/`, is what
+    // was looked for: `tab` goes on,
     // the arrows still pick a folder inside it.
-    if text.ends_with('/') && at == 0 && expand(text, home).join(".git").exists() {
+    if at == 0 && expand(text, home).join(".git").exists() {
         return None;
     }
     let chosen = suggestions.get(at).or_else(|| suggestions.first())?;
@@ -148,6 +149,8 @@ mod tests {
             Some("~/code/blueprints/")
         );
         assert_eq!(complete_of("~/code/blog/", 0), None);
+        // A whole repository path needs no `/` to be complete.
+        assert_eq!(complete_of("~/code/blog", 0), None);
         assert_eq!(complete_of("~/code/zz", 0), None);
         // Inside a repository `tab` goes on; the arrows still pick a folder.
         fs::create_dir_all(home.path().join("code/blog/src")).unwrap();

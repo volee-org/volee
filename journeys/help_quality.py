@@ -157,13 +157,13 @@ def run(j):
                 not key_rows_without_description(text), key_rows_without_description(text))
         ui.keys("Escape")
         ui.keys("Escape")
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     ui.sees("new", "WILL RUN")
     seen.append(ui.screen())
     j.check("the new-agent dialog names every field and key",
             ui.sees("repository", "name", "task", "model", "effort", "tab next field", "esc cancel"))
     ui.keys("Escape")
-    ui.keys("T")
+    ui.keys("Space", "u", "t")
     ui.sees("theme")
     seen.append(ui.screen())
     ui.keys("Escape")
@@ -207,7 +207,7 @@ def run(j):
         # The empty tree draws the hierarchy as a drawing or, when it does not fit, as an outline.
         problems = [p for p in frame_whole(screen, rows, cols) if not p.startswith("no header")]
         j.check("empty tree at {}x{}: whole, frames closed, status line there".format(cols, rows),
-                not problems and "VOLEE" in screen and "S setup" in screen, problems)
+                not problems and "VOLEE" in screen and "setup" in screen, problems)
     ui.keys("?")
     text = ui.screen()
     seen.append(text)
@@ -215,7 +215,7 @@ def run(j):
             ui.sees("keys", "EVERYWHERE") and not key_rows_without_description(text),
             key_rows_without_description(text))
     ui.keys("Escape")
-    ui.keys("S")
+    ui.keys("Space", "u", "s")
     ui.sees("setup · repositories")
     seen.append(ui.screen())
     ui.keys("?")
@@ -229,6 +229,12 @@ def run(j):
     # ---- the setup, on a first run -------------------------------------------------------------------------------
     import os
     os.remove(j.config_file)
+    # A new person has not seen the guided start: Esc or Enter on an earlier screen writes the
+    # `setup-seen` marker, and a removed config then no longer opens it (by design).
+    try:
+        os.remove(os.path.join(j.state_dir, "setup-seen"))
+    except OSError:
+        pass
     ui = j.interface(cols=100, rows=30)
     j.require("the setup opens", ui.sees("welcome to volee", timeout=30))
     for _ in range(2):

@@ -74,7 +74,7 @@ def luminance(reply):
 def open_themes(pane):
     """Presses T until the window opens: a key typed while volee starts is lost."""
     for _ in range(5):
-        pane.keys("T")
+        pane.keys("Space", "u", "t")
         if pane.sees("↑↓ look", timeout=4):
             return True
     return False

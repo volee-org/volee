@@ -9,8 +9,8 @@ open what it launches beside your work.
 | Find an agent's pane | yes | yes | yes |
 | Go to the pane (`p`) | yes | yes | yes |
 | [Live view](interface.md#the-live-view) (`↵`) | yes | yes | no |
-| End an agent (`X`) | yes | yes | yes |
-| Launch in a new tab (`+`) | yes | yes | yes |
+| End an agent (`space a k`) | yes | yes | yes |
+| Launch in a new tab (`space a w`) | yes | yes | yes |
 | Proposed command | floating pane | floating pane | split |
 
 Tried with Rex 0.1.0 (build 2181), tmux 3.8 and herdr 0.8.2.
@@ -44,4 +44,6 @@ split, and `↵` goes to the agent's pane.
 ## Without a multiplexer
 
 What you launch from volee becomes a Claude Code background session
-(`claude --bg`): `claude attach <id>` opens it.
+(`claude --bg`) and opens at once inside volee, in a terminal of its own that
+runs `claude attach <id>`. `↵` opens it again, and `ctrl+q` leaves it without
+stopping it. [ADR 0024](../adr/0024-terminal-inside-volee.md) says why.

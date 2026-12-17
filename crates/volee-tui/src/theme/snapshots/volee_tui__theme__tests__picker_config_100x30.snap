@@ -3,7 +3,7 @@ source: crates/volee-tui/src/theme/tests.rs
 expression: "text(&cells(&mut app, 100, 30))"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -14,10 +14,10 @@ expression: "text(&cells(&mut app, 100, 30))"
 │   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Expl┃   Catppuccin Latte                                 ┃
 │                        │ ┃      │  ╰─ ◇ run ┃   Catppuccin Frappé                                ┃
 │ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-ap┃   Catppuccin Macchiato                             ┃
-│   ○ try-ratatui      ○ │ ┃      ╰─ ● web-che┃   Catppuccin Mocha                                 ┃
-│                        │ ┃                  ┃   Tokyo Night                                      ┃
-│ ▾ BACKGROUND ───────── │ ┃                  ┃   Tokyo Night Light                                ┃
-│   ● nightly-deps     ● │ ┃                  ┃   Gruvbox Dark                                     ┃
+│   ● nightly-deps     ● │ ┃      ╰─ ● web-che┃   Catppuccin Mocha                                 ┃
+│   ○ try-ratatui      ○ │ ┃                  ┃   Tokyo Night                                      ┃
+│                        │ ┃                  ┃   Tokyo Night Light                                ┃
+│                        │ ┃                  ┃   Gruvbox Dark                                     ┃
 │                        │ ┃                  ┃   Gruvbox Light                                    ┃
 │                        │ ┃                  ┃ ▸ Nord ✓                                           ┃
 │                        │ ┃                  ┃   Dracula                                          ┃
@@ -29,6 +29,6 @@ expression: "text(&cells(&mut app, 100, 30))"
 │                                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                                             ↵ keep   esc back

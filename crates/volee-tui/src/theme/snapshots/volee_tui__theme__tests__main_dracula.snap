@@ -3,7 +3,7 @@ source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
 {f8f8f2/282a36}  {bd93f9/282a36}VOLEE   {ff79c6/282a36}[1 Tree]  {6272a4/282a36}2 All   3 Messages   4 Journal   5 Worktrees                              tmux  
-{f8f8f2/282a36} {ff5555/282a36}◉ 1 waits for you     {6272a4/282a36}leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+{f8f8f2/282a36} {ff5555/282a36}◉ 1 waits for you   {bd93f9/282a36}◇ 2 without a role  ·  L links them     {6272a4/282a36}leads 1  ·  missions 2  ·  workers 3   
 {44475a/282a36}────────────────────────────────────────────────────────────────────────────────────────────────────
 {44475a/282a36}╭─ {bd93f9/282a36}RAIL {44475a/282a36}─────────────────╮ {ff79c6/282a36}┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 {44475a/282a36}│ {bd93f9/282a36}▾ LEADS {44475a/282a36}────────────── │ {ff79c6/282a36}┃                                                                       ┃
@@ -14,10 +14,10 @@ expression: colored(&buffer)
 {44475a/282a36}│   {bd93f9/282a36}◆ {f8f8f2/282a36}checkout         {ff5555/282a36}◉ {44475a/282a36}│ {ff79c6/282a36}┃      {44475a/282a36}│  ├─ {8be9fd/282a36}◇ {6272a4/282a36}Explore: cart totals                           {8be9fd/282a36}● 2 min   {ff79c6/282a36}┃
 {44475a/282a36}│                        │ {ff79c6/282a36}┃      {44475a/282a36}│  ╰─ {50fa7b/282a36}◇ {6272a4/282a36}run tests: pytest orders                       {50fa7b/282a36}✓ 3 min   {ff79c6/282a36}┃
 {44475a/282a36}│ {bd93f9/282a36}▾ ON THEIR OWN {44475a/282a36}─────── │ {ff79c6/282a36}┃      {44475a/282a36}├─ {50fa7b/282a36}● {f8f8f2/282a36}docs-api                   {6272a4/282a36}worker      {50fa7b/282a36}✓ finished      {6272a4/282a36}38%  {ff79c6/282a36}┃
-{44475a/282a36}│   {6272a4/282a36}○ {f8f8f2/282a36}try-ratatui      {6272a4/282a36}○ {44475a/282a36}│ {ff79c6/282a36}┃      {44475a/282a36}╰─ {8be9fd/282a36}● {f8f8f2/282a36}web-checkout               {6272a4/282a36}worker      {8be9fd/282a36}● working       {6272a4/282a36}22%  {ff79c6/282a36}┃
+{44475a/282a36}│   {8be9fd/282a36}● {f8f8f2/282a36}nightly-deps     {8be9fd/282a36}● {44475a/282a36}│ {ff79c6/282a36}┃      {44475a/282a36}╰─ {8be9fd/282a36}● {f8f8f2/282a36}web-checkout               {6272a4/282a36}worker      {8be9fd/282a36}● working       {6272a4/282a36}22%  {ff79c6/282a36}┃
+{44475a/282a36}│   {6272a4/282a36}○ {f8f8f2/282a36}try-ratatui      {6272a4/282a36}○ {44475a/282a36}│ {ff79c6/282a36}┃                                                                       ┃
 {44475a/282a36}│                        │ {ff79c6/282a36}┃                                                                       ┃
-{44475a/282a36}│ {bd93f9/282a36}▾ BACKGROUND {44475a/282a36}───────── │ {ff79c6/282a36}┃                                                                       ┃
-{44475a/282a36}│   {8be9fd/282a36}● {f8f8f2/282a36}nightly-deps     {8be9fd/282a36}● {44475a/282a36}│ {ff79c6/282a36}┃                                                                       ┃
+{44475a/282a36}│                        │ {ff79c6/282a36}┃                                                                       ┃
 {44475a/282a36}│                        │ {ff79c6/282a36}┃                                                                       ┃
 {44475a/282a36}│                        │ {ff79c6/282a36}┃                                                                       ┃
 {44475a/282a36}│                        │ {ff79c6/282a36}┃                                                                       ┃
@@ -29,6 +29,6 @@ expression: colored(&buffer)
 {ff5555/282a36}│                                                                                                  │
 {ff5555/282a36}│                                                                                                  │
 {ff5555/282a36}│ {6272a4/282a36}shop-api · feat/orders · worker of checkout                                                      {ff5555/282a36}│
-{ff5555/282a36}│ {ff79c6/282a36}↵ View    o Open its card    / Filter                                                            {ff5555/282a36}│
+{ff5555/282a36}│ {ff79c6/282a36}↵ View    L Link    o Open its card    / Filter                                                  {ff5555/282a36}│
 {ff5555/282a36}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-{f8f8f2/282a36} {f8f8f2/ff79c6} {282a36/ff79c6}TREE {282a36/282a36}  {f8f8f2/282a36}api-orders              {6272a4/282a36}. 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit
+{f8f8f2/282a36} {f8f8f2/ff79c6} {282a36/ff79c6}TREE {282a36/282a36}  {f8f8f2/282a36}api-orders             {6272a4/282a36}. 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

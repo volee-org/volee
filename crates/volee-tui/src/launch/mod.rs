@@ -7,6 +7,7 @@
 //! test can read it. [`launch()`] performs it.
 
 mod form;
+mod lead;
 pub(crate) mod paths;
 mod run;
 mod setup;
@@ -19,8 +20,9 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::ui::Place;
 
 pub use form::{Form, FormKey, Parents};
+pub(crate) use run::about_a_session;
 pub use run::{Done, launch, new_session_id, propose};
-pub use setup::{SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
+pub use setup::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
 pub(crate) use view::draw;
 
 /// The models the dialog offers; the first is the default of a worker.
@@ -244,7 +246,8 @@ fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
 pub enum Where {
     /// A new tab of the multiplexer volee runs in.
     Tab(&'static str),
-    /// Claude Code's background: there is no multiplexer.
+    /// Claude Code's background: the session lives there, and volee opens it
+    /// in a terminal of its own (ADR 0036).
     Background,
 }
 
@@ -330,10 +333,13 @@ fn launcher(setup: &Setup) -> String {
 /// them.
 fn follow(volee: &str) -> String {
     format!(
-        "Follow what you launched. volee does not wake you: look when you are asked, or before \
-         you report. Never wait for them with a background `Monitor`, a `sleep` loop or a \
-         scheduled wake-up: while one runs Claude Code keeps you `busy`, so you show as working \
-         and the mission cannot be closed. End your turn instead.\n\
+        "Follow what you launched, once, and then end your turn. volee does not wake you, and \
+         a turn that waits is a turn that spends the person's quota. Never wait in a loop: no \
+         repeated `ls`, no `sleep`, no background Bash command, no `Monitor`, no scheduled \
+         wake-up. While one runs Claude Code keeps you `busy`, so you show as working and the \
+         mission cannot be closed. The finished work of what you launched reaches the person \
+         directly in volee: you need not announce it. Look at the state only when the person \
+         or the lead writes to you, and answer then.\n\
          \x20 {volee} ls                  every agent: role, mission, state, repository, branch\n\
          \x20 {volee} agents              each branch against its base, and the finished work\n\
          \x20 {volee} mission ls --all    the missions, open and closed\n"
@@ -380,10 +386,15 @@ fn lead_choice(request: &Request) -> (String, String, String) {
 
 /// How finished work reaches the main branch and how a mission ends: the
 /// person does both, from the interface. Nothing here is a tool to call.
-fn finishing() -> &'static str {
-    "Finished work appears in the person's interface: they review it and merge it \
-     themselves (`m`, then `y`). You merge nothing and close nothing; the person closes the \
-     mission with `x` once it is done.\n"
+fn finishing() -> String {
+    use crate::leader::{Act, sequence};
+    format!(
+        "Finished work appears in the person's interface: they review it and merge it \
+         themselves ({}, then `y`). You merge nothing and close nothing; the person closes the \
+         mission with {} once it is done.\n",
+        sequence(Act::Work('m')),
+        sequence(Act::CloseMission)
+    )
 }
 
 fn brief(request: &Request, setup: &Setup) -> Option<String> {
@@ -412,8 +423,9 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
              A command to be run by the person (a push, a deploy) is proposed, never run:\n\
              \x20 {volee} propose -- <command>\n\
              {flow}\
-             When every worker has finished, tell the person in one message what was done, the \
-             proof and what is left.\n",
+             After you launched the workers and said so, end your turn. When the person or the \
+             lead writes to you, report then, in one message: what was done, the proof and what \
+             is left.\n",
             flow = finishing(),
             name = request.name,
             objective = request.task,
@@ -422,29 +434,24 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
         )),
         Kind::Lead => {
             let (told, model, effort) = lead_choice(request);
-            Some(format!(
-                "You are the lead \"{name}\": you hand out the work and tell the person what you \
-                 launched.\n\
-                 You do not edit code. Known repositories:\n{known}\n\n\
-                 One task in one repository is a worker:\n\
-                 \x20 {volee} launch worker <repository> <name> \"<task>\" --model {model} --effort {effort}\n\
-                 One objective over several repositories is a mission:\n\
-                 \x20 {volee} launch mission <name> \"<objective>\" --repo <repository> \
-                 --model <model> --effort <effort> --worker-model {model} --worker-effort {effort}\n\
-                 {told}\
-                 {follow}\
-                 {flow}\
-                 A command to be run by the person (a push, a deploy) is proposed, never run:\n\
-                 \x20 {volee} propose -- <command>\n",
-                flow = finishing(),
-                name = request.name,
-                known = setup
-                    .repos
-                    .iter()
-                    .map(|r| format!("- {}: {}", r.name, r.path.display()))
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            ))
+            let known = setup
+                .repos
+                .iter()
+                .map(|r| format!("- {}: {}", r.name, r.path.display()))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let linking = lead::link_commands(&volee);
+            Some(lead::brief(&lead::Lead {
+                name: &request.name,
+                volee: &volee,
+                known: &known,
+                told: &told,
+                model: &model,
+                effort: &effort,
+                follow: &follow,
+                flow: &finishing(),
+                linking: &linking,
+            }))
         }
     }
 }
@@ -460,7 +467,12 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
         .repos
         .first()
         .ok_or_else(|| "choose a repository".to_owned())?;
-    let task = request.task.trim();
+    // A lead that was given nothing to do starts by taking stock: it never
+    // opens on an empty prompt.
+    let task = match (request.kind, request.task.trim()) {
+        (Kind::Lead, "") => lead::FIRST_MESSAGE,
+        (_, task) => task,
+    };
     if request.kind != Kind::Lead && task.is_empty() {
         return Err(if request.kind == Kind::Mission {
             "say the objective".to_owned()

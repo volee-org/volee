@@ -13,10 +13,11 @@ pub mod hooks;
 mod machine;
 pub mod proposal;
 mod repositories;
+pub mod roles;
 #[cfg(test)]
 mod tests;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -70,6 +71,9 @@ pub struct Detection {
     pub sessions: Sessions,
     /// The repositories listed, then those seen.
     pub repositories: Vec<Repository>,
+    /// The roles another tool's registry states for the sessions already
+    /// open (rex-cockpit's `agents.json`, read only).
+    pub roles: Vec<roles::RoleLine>,
     /// What could not be read.
     pub problems: Vec<String>,
 }
@@ -120,6 +124,8 @@ pub struct Sessions {
 /// One open session.
 #[derive(Clone, Debug, Serialize)]
 pub struct Session {
+    /// Its identifier: the only thing that tells two sessions of one name apart.
+    pub id: String,
     /// Its name, when it has one.
     pub name: Option<String>,
     /// Where it runs.
@@ -192,6 +198,8 @@ pub fn detect(input: &Input, runner: &dyn CommandRunner) -> Detection {
 
     let ais = ais::list(&input.env, &claude, &found.repositories, &found.history);
 
+    let roles = roles_of(input, &home, &found.sessions);
+
     Detection {
         claude,
         ais,
@@ -214,6 +222,7 @@ pub fn detect(input: &Input, runner: &dyn CommandRunner) -> Detection {
             list: found.sessions,
         },
         repositories: found.repositories,
+        roles,
         problems,
     }
 }
@@ -263,7 +272,7 @@ pub fn follow(input: &Input, session: &str, runner: &dyn CommandRunner) -> Progr
 fn claude(
     input: &Input,
     config: &Config,
-    program: Option<&std::path::Path>,
+    program: Option<&Path>,
     user: &SettingsFile,
     runner: &dyn CommandRunner,
 ) -> Claude {
@@ -293,6 +302,7 @@ fn claude(
 
 /// An open session before its hooks are looked at.
 pub(crate) struct Listed {
+    pub(crate) id: String,
     pub(crate) name: Option<String>,
     pub(crate) directory: PathBuf,
     pub(crate) status: &'static str,
@@ -304,11 +314,7 @@ struct Listing {
     list: Vec<Listed>,
 }
 
-fn sessions(
-    input: &Input,
-    program: Option<&std::path::Path>,
-    runner: &dyn CommandRunner,
-) -> Listing {
+fn sessions(input: &Input, program: Option<&Path>, runner: &dyn CommandRunner) -> Listing {
     let mut listing = Listing {
         how: "`claude agents --json`".to_owned(),
         problem: None,
@@ -335,6 +341,7 @@ fn sessions(
                 .sessions
                 .into_iter()
                 .map(|session| Listed {
+                    id: session.key.id.clone(),
                     status: machine::status(&session.state),
                     name: session.name,
                     directory: session.cwd,
@@ -344,4 +351,63 @@ fn sessions(
         Err(problem) => listing.problem = Some(problem),
     }
     listing
+}
+
+/// The roles of the sessions open: the registry's first (by identifier), then
+/// the setup AI's, and a doubt for each session whose name others share.
+fn roles_of(input: &Input, home: &Path, sessions: &[Session]) -> Vec<roles::RoleLine> {
+    let listed: Vec<roles::Listed<'_>> = sessions
+        .iter()
+        .map(|s| (s.id.as_str(), s.name.as_deref()))
+        .collect();
+    // What the person linked comes first and is never replaced.
+    let mut lines = input
+        .state_dir
+        .as_deref()
+        .map(|dir| roles::linked_by_the_person(dir, &listed))
+        .unwrap_or_default();
+    let known =
+        |lines: &[roles::RoleLine], id: &str| lines.iter().any(|l| l.id.as_deref() == Some(id));
+    for line in roles::registry_path(&input.env, home)
+        .map(|registry| roles::from_registry(&registry, &listed))
+        .unwrap_or_default()
+    {
+        if !known(&lines, line.id.as_deref().unwrap_or_default()) {
+            lines.push(line);
+        }
+    }
+    if let Some(proposal) = input.state_dir.as_deref().and_then(proposal::read) {
+        for line in proposal.roles {
+            // An identifier (or its start), else a name that is unique.
+            let Some((id, name)) = roles::resolve(&line.session, &listed) else {
+                continue;
+            };
+            if !known(&lines, id) {
+                lines.push(roles::RoleLine {
+                    session: name.map_or_else(|| id.to_owned(), str::to_owned),
+                    id: Some(id.to_owned()),
+                    source: roles::Source::Ai,
+                    unsure: false,
+                    ..line
+                });
+            }
+        }
+    }
+    for (id, name) in &listed {
+        let Some(name) = name else { continue };
+        let same = listed.iter().filter(|s| s.1 == Some(name)).count();
+        if same > 1 && !known(&lines, id) {
+            lines.push(roles::RoleLine {
+                session: (*name).to_owned(),
+                id: Some((*id).to_owned()),
+                unsure: true,
+                harness: "claude".to_owned(),
+                role: roles::Role::Alone,
+                under: None,
+                source: roles::Source::Ai,
+                note: format!("{same} sessions are named {name}"),
+            });
+        }
+    }
+    lines
 }

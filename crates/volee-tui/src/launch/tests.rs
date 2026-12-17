@@ -155,7 +155,9 @@ fn a_lead_may_start_without_a_task() {
         ..Request::default()
     };
     let plan = plan(&request, &setup(), "id-3", Where::Tab("herdr")).unwrap();
-    assert!(!plan.argv.contains(&"--".to_owned()));
+    // It never opens on an empty prompt: its first message starts the stock-taking.
+    let at = plan.argv.iter().position(|w| w == "--").unwrap();
+    assert!(plan.argv[at + 1].starts_with("Start now: do YOUR FIRST TURN"));
     assert!(!plan.argv.contains(&"-w".to_owned()));
     let brief = plan.brief.unwrap().1;
     assert!(brief.contains("- api: /code/api"));
@@ -320,13 +322,60 @@ fn a_brief_describes_the_real_flow_and_no_tool_that_is_gone() {
                 "{kind:?} brief mentions {gone}: {brief}"
             );
         }
-        assert!(brief.contains("(`m`, then `y`)"), "{brief}");
-        assert!(brief.contains("closes the mission with `x`"), "{brief}");
+        assert!(brief.contains("(␣ g m, then `y`)"), "{brief}");
+        assert!(brief.contains("closes the mission with ␣ a c"), "{brief}");
         // A background wait keeps Claude Code `busy` after the turn ended, so the
         // coordinator would show as working and block closing the mission.
-        assert!(
-            brief.contains("Never wait for them with a background `Monitor`"),
-            "{brief}"
-        );
+        assert!(brief.contains("Never wait in a loop"), "{brief}");
     }
+}
+
+#[test]
+fn a_coordinator_and_a_lead_end_their_turn_and_never_wait_in_a_loop() {
+    for kind in [Kind::Mission, Kind::Lead] {
+        let request = Request {
+            kind,
+            name: "refunds".into(),
+            task: "A customer can ask for a refund.".into(),
+            repos: setup().repos,
+            ..Request::default()
+        };
+        let brief = plan(&request, &setup(), "id-9", Where::Tab("rex"))
+            .unwrap()
+            .brief
+            .unwrap()
+            .1;
+        for rule in [
+            "end your turn",
+            "no repeated `ls`",
+            "no `sleep`",
+            "no background Bash command",
+            "no `Monitor`",
+            "reaches the person directly in volee",
+            "when the person or the lead writes to you",
+        ] {
+            assert!(
+                brief.to_lowercase().contains(&rule.to_lowercase()),
+                "{kind:?} brief lacks {rule:?}: {brief}"
+            );
+        }
+        // Nothing pushes to wait for the workers.
+        for push in ["until every worker", "keep checking", "poll"] {
+            assert!(!brief.to_lowercase().contains(push), "{brief}");
+        }
+    }
+    let mission = Request {
+        kind: Kind::Mission,
+        name: "refunds".into(),
+        task: "x".into(),
+        repos: setup().repos,
+        ..Request::default()
+    };
+    let brief = plan(&mission, &setup(), "id-9", Where::Tab("rex"))
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(brief.contains("report then"), "{brief}");
+    assert!(!brief.contains("When every worker has finished"), "{brief}");
 }

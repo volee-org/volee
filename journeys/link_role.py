@@ -1,0 +1,126 @@
+"""L links a real session to a lead; the role notice is told at its next turn, never by typing.
+
+Three haiku sessions rest in the sandbox with volee's hooks. One is made a lead with `L`, a second
+is linked as a worker of that lead: nothing wakes it (its transcript has no new turn), and at its
+next turn the transcript carries the notice signed "From volee" (an hook's additionalContext) and the
+Journal says `delivered (hook ...)`. The third is linked and `t` (tell it now) is pressed: a turn
+starts by itself and the notice is delivered. Last, the space menu by keyboard: `space` opens it
+with its help, `space a l` starts a lead, `space a a` links. Proved by transcripts and the Journal.
+
+    python3 journeys/link_role.py
+"""
+import json
+import re
+import time
+
+import journey as J
+import nomux as N
+
+
+def notified(agent):
+    return any("From volee" in json.dumps(entry) for entry in agent.transcript()
+               if entry.get("type") != "api-request-blob")
+
+
+def run(j, nomux=False):
+    j.require("the journey's daemon starts", j.start_daemon())
+    boss = j.agent("boss")
+    one = j.agent("one")
+    two = j.agent("two")
+    ui = N.interface(j, cwd=j.sandbox.path) if nomux else j.interface(cols=200, rows=45)
+    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("volee lists the three", ui.sees(boss.name, one.name, two.name, timeout=60))
+
+    def pick(agent):
+        ui.keys("Escape")
+        ui.keys("/")
+        ui.keys(*(["BSpace"] * 40))
+        ui.type(agent.name)
+        ui.keys("Enter")
+        time.sleep(1)
+
+    def choose(label_re):
+        """In the L window: the line whose label matches, by its number."""
+        j.require("L opens the link window", ui.sees("link", "esc cancel", timeout=10), ui.screen()[-500:])
+        for line in ui.screen().splitlines():
+            m = re.search(r"\b(\d)\s+(%s)" % label_re, line)
+            if m:
+                ui.keys(m.group(1))
+                return True
+        return False
+
+    # ---- boss becomes a lead -------------------------------------------------------------
+    pick(boss)
+    ui.keys("L")
+    j.require("the window offers to make it a lead", choose("make it a lead"), ui.screen()[-900:])
+    ui.show("the link window")
+    ui.keys("Enter")
+    j.require("it is a lead", j.wait(lambda: any(
+        l.split()[:2] == [boss.name, "lead"] for l in j.volee("ls").stdout.splitlines()), 20),
+        j.volee("ls").stdout[:400])
+
+    # ---- one: linked, not woken; told at its next turn -------------------------------------------
+    before = len(one.prompts())
+    pick(one)
+    ui.keys("L")
+    j.require("it offers to be a worker of the lead", choose("worker of lead " + boss.name), ui.screen()[-900:])
+    ui.keys("Enter")
+    j.require("linked: volee lists it as a worker of the lead", j.wait(lambda: any(
+        l.split()[:2] == [one.name, "worker"] for l in j.volee("ls").stdout.splitlines()), 20),
+        j.volee("ls").stdout[:400])
+    time.sleep(25)
+    j.check("nothing woke it: no new turn in its transcript", len(one.prompts()) == before and not notified(one))
+    j.check("the Journal says the notice waits for its next turn",
+            (ui.keys("4") or True) and ui.sees("role told: waiting", timeout=10))
+    ui.keys("1")
+    one.pane.type("Reply OK only, no tools.")
+    one.pane.keys("Enter")
+    j.require("at its next turn the transcript carries the notice signed From volee",
+              j.wait(lambda: notified(one), 90, 3))
+    ui.keys("4")
+    j.check("the Journal says delivered (hook ...)", ui.sees("role told: delivered (hook", timeout=30))
+    ui.show("the Journal")
+    ui.keys("1")
+
+    # ---- two: tell it now --------------------------------------------------------------------------------
+    before = len(two.prompts())
+    pick(two)
+    ui.keys("L")
+    j.require("it offers the worker line", choose("worker of lead " + boss.name), ui.screen()[-900:])
+    ui.keys("Enter")
+    j.require("linked: volee lists it as a worker", j.wait(lambda: any(
+        l.split()[:2] == [two.name, "worker"] for l in j.volee("ls").stdout.splitlines()), 20),
+        j.volee("ls").stdout[:400])
+    time.sleep(3)
+    # The notice waits for its next turn: L on it again offers to tell it now.
+    pick(two)
+    ui.keys("L")
+    ui.show("the link window of the second session, its notice waiting")
+    j.check("the window offers `t tell it now`", ui.sees("t tell it now", timeout=10))
+    ui.keys("t")
+    j.require("tell it now starts a turn by itself and delivers the notice (its transcript)",
+              j.wait(lambda: notified(two), 120, 3))
+    j.check("a turn ran: it was not typed into by the journey", len(two.prompts()) >= before)
+    ui.keys("4")
+    j.check("the Journal says delivered for it too", ui.sees("role told: delivered (hook", timeout=30))
+    ui.keys("1")
+
+    # ---- the space menu --------------------------------------------------------------------------------------
+    ui.keys("Escape")
+    ui.keys("Space")
+    j.check("space opens the menu with its help", ui.sees("agents", "interface", "quit", timeout=10))
+    ui.show("the space menu")
+    ui.keys("Escape")
+    ui.keys("Space", "a", "l")
+    j.check("space a l starts a lead (its window)", ui.sees("lead", "esc", timeout=10))
+    ui.show("space a l")
+    ui.keys("Escape")
+    pick(one)
+    ui.keys("Space", "a", "a")
+    j.check("space a a links (the link window)", ui.sees("link", "esc cancel", timeout=10))
+    ui.show("space a a")
+    ui.keys("Escape")
+
+
+if __name__ == "__main__":
+    J.main("link-role", run, sandbox="beta", description=__doc__)

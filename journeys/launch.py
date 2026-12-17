@@ -26,7 +26,7 @@ def run(j):
     j.require("the Tree is up", ui.sees("1 Tree"))
 
     # ---- a worker, from + -------------------------------------------------------
-    ui.keys("+")
+    ui.keys("Space", "a", "w")
     j.require("the dialog opens on a worker, on the path", ui.sees("new", "● worker", "▸ path"))
     ui.type(sandbox[:-1])  # Everything but the last letter of `beta`.
     j.check("a suggestion lists the repository, said to be one",

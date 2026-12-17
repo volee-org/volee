@@ -23,7 +23,7 @@ JOURNEYS = ["cli", "first-run", "permission", "question", "finished-work", "upgr
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
             "animations",
-            "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "setup-ai", "setup-tui-ai", "setup-read-refusal", "command-hooks", "legacy-hooks", "ignore"]
+            "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "setup-ai", "setup-tui-ai", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "command-hooks", "legacy-hooks", "ignore"]
 
 
 def main():
@@ -35,6 +35,10 @@ def main():
     parser.add_argument("--model", default="haiku", help="the model of the throwaway agents")
     parser.add_argument("--keep", action="store_true", help="leave each journey running")
     args = parser.parse_args()
+    # The harness checks itself first, with no claude; and no token, no run.
+    if subprocess.run([sys.executable, os.path.join(HERE, "harness_selftest.py")], check=False).returncode:
+        raise SystemExit("the harness self-test failed: nothing was run")
+    J.load_token()
     binary = os.path.abspath(args.volee) if args.volee else J.build()
 
     results = []

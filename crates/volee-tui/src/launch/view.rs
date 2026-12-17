@@ -28,9 +28,10 @@ pub(crate) fn draw(form: &Form, setup: &Setup, place: Where, buffer: &mut Buffer
     let room = usize::from(inside.width.saturating_sub(4));
     // The keys stay on screen, whatever else does not fit.
     let tall = usize::from(inside.height.saturating_sub(1));
-    let mut lines = body(form, setup, place, room, true);
+    // A sentence that does not fit goes on the next line, never cut.
+    let mut lines = wrapped(body(form, setup, place, room, true), room);
     if lines.len() > tall {
-        lines = body(form, setup, place, room, false);
+        lines = wrapped(body(form, setup, place, room, false), room);
     }
     lines.truncate(tall);
     let keys = match form.current() {
@@ -61,6 +62,41 @@ pub(crate) fn draw(form: &Form, setup: &Setup, place: Where, buffer: &mut Buffer
         keys,
         fg(theme::DIM),
     );
+}
+
+/// Each line cut at spaces to `room` columns; what follows the first line is
+/// indented two columns past the line's own indentation.
+fn wrapped(lines: Vec<(String, Style)>, room: usize) -> Vec<(String, Style)> {
+    let mut out = Vec::new();
+    for (line, style) in lines {
+        if line.chars().count() <= room {
+            out.push((line, style));
+            continue;
+        }
+        let indent = line.chars().take_while(|c| *c == ' ').count();
+        let mut first = true;
+        let mut current = " ".repeat(indent);
+        let mut empty = true;
+        for word in line.trim_start().split(' ') {
+            if !empty && current.chars().count() + 1 + word.chars().count() > room {
+                out.push((
+                    std::mem::replace(&mut current, " ".repeat(indent + 2)),
+                    style,
+                ));
+                first = false;
+                empty = true;
+            }
+            if !empty {
+                current.push(' ');
+            }
+            current.push_str(word);
+            empty = false;
+        }
+        if !first || !empty {
+            out.push((current, style));
+        }
+    }
+    out
 }
 
 /// The three things that can be launched, each with its line.
@@ -297,7 +333,7 @@ fn will_run(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(Strin
             let name = if name == "rex" { "Rex" } else { name };
             format!("in a new {name} tab")
         }
-        Where::Background => "no multiplexer here: a Claude background session".to_owned(),
+        Where::Background => "opens here, in volee: a Claude background session".to_owned(),
     };
     lines.push((format!("WILL RUN  {place_line}"), bold(theme::MAUVE)));
     match plan(&form.request(), setup, "…", place) {

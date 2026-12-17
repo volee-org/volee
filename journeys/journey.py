@@ -18,7 +18,9 @@ import re
 import shlex
 import shutil
 import signal
+import io
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -57,7 +59,30 @@ DEFAULT_HOOK_PORT = 47835
 # Variables that say which session, pane or terminal a process belongs to, or where
 # volee keeps its files. A journey started from inside an agent or a multiplexer must
 # pass none of them on.
-DROPPED = ("CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_JOB_DIR", "CLAUDE_ENV_FILE",
+# The test token of the journeys, made by the person with `claude setup-token`. The harness
+# reads it here and hands it to `claude` (CLAUDE_CODE_OAUTH_TOKEN) only through the shim, in
+# the environment of that one call. Never printed, logged, or written to a proof.
+TOKEN_DIR = os.path.join(REAL_HOME, ".local", "state", "volee-journeys")
+TOKEN_FILE = os.path.join(TOKEN_DIR, "claude-oauth-token")
+# Claude Code's background daemon of an account: /tmp/cc-daemon-<uid>/<sha256(config dir)[:8]>.
+DAEMON_ROOT = "/tmp/cc-daemon-" + str(os.getuid())
+
+
+def is_claude_program(command):
+    """Whether a `ps` command line is the Claude Code program itself (its first word is
+    `claude`, or its versioned binary), not a path that merely has `.claude` in it."""
+    first = command.split(" ", 1)[0]
+    return os.path.basename(first) == "claude" or "/claude/versions/" in first
+
+
+def daemon_key(config_dir):
+    """The key of the background daemon of a Claude Code config directory."""
+    return hashlib.sha256(config_dir.encode()).hexdigest()[:8]
+
+
+REAL_DAEMON_KEY = daemon_key(CLAUDE_DIR)
+
+DROPPED = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_JOB_DIR", "CLAUDE_ENV_FILE",
            "CLAUDE_PROJECT_DIR", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_AGENT",
            "CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION",
            "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_EXECPATH",
@@ -76,23 +101,40 @@ REX_KEYS = {"Enter": "enter", "Escape": "escape", "Space": "space", "Tab": "tab"
             "Backspace": "backspace", "Up": "up", "Down": "down", "Left": "left",
             "Right": "right", "ctrl+Space": "ctrl+space"}
 
-# Stands for `claude` on the PATH of everything volee runs. It gives Claude Code back
-# the person's home, where its sign-in is, and shows volee only the sessions of this
-# journey: `claude agents --json` would otherwise list every session of the machine.
+# Stands for `claude` on the PATH of everything volee runs. It refuses any call whose
+# configuration directory is not the run's own (absent, or the person's ~/.claude, or anything
+# outside the run), so that no session, no `--bg` and no daemon ever uses the person's account.
+# It hands the test token to the real claude, in that call's environment only, and shows volee
+# only the sessions of this journey: `claude agents --json` would otherwise list others.
 SHIM = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys
-REAL, HOME, ALLOWED = {real!r}, {home!r}, {allowed!r}
-env = dict(os.environ, HOME=HOME)
-env.pop("CLAUDE_CONFIG_DIR", None)
+REAL, ALLOWED, RUN_ROOT = {real!r}, {allowed!r}, {run_root!r}
+REAL_DIR, TOKEN_FILE, HOME = {real_dir!r}, {token_file!r}, {home!r}
+def refuse(why):
+    sys.stderr.write("journeys shim: refused: " + why + "\n")
+    sys.exit(97)
+config = os.environ.get("CLAUDE_CONFIG_DIR")
+if not config:
+    refuse("no CLAUDE_CONFIG_DIR: that would be the person's own ~/.claude")
+config = os.path.realpath(config)
+if config == os.path.realpath(REAL_DIR):
+    refuse("CLAUDE_CONFIG_DIR is the person's own ~/.claude")
+if not (config == RUN_ROOT or config.startswith(RUN_ROOT + os.sep)):
+    refuse("CLAUDE_CONFIG_DIR is outside the run (" + config + ")")
+try:
+    with open(TOKEN_FILE, encoding="utf-8") as file:
+        token = file.read().strip()
+except OSError:
+    token = ""
+if not token:
+    refuse("no test token (" + TOKEN_FILE + "): the journeys never fall back to the person's account")
+# HOME is the person's, so that `~` in a rule or a path means what it means to them (the
+# folders a setup session looks in). Its account is not: that is CLAUDE_CONFIG_DIR, the run's,
+# which Claude Code uses for .claude.json, settings, transcripts and daemon (measured: with a
+# HOME of its own files and this variable set, none of them is read or written).
+env = dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN=token, HOME=HOME)
 args = sys.argv[1:]
-for index, arg in enumerate(args):
-    value = arg.split("=", 1)[1] if arg.startswith("--setting-sources=") else (
-        args[index + 1] if arg == "--setting-sources" and index + 1 < len(args) else "")
-    if "user" in value.split(","):
-        sys.stderr.write("journeys shim: refused: the person's own settings are never read "
-                         "(--setting-sources " + value + ")\n")
-        sys.exit(97)
-if args[:1] != ["agents"] or "--json" not in args:
+if args[:1] != ["agents"] or "--json" not in args or os.environ.get("VJ_UNFILTERED"):
     os.execve(REAL, [REAL] + args, env)
 done = subprocess.run([REAL] + args, env=env, stdout=subprocess.PIPE)
 if done.returncode != 0:
@@ -106,6 +148,89 @@ def ours(session):
     return inside and (named or session.get("sessionId") in allowed["ids"])
 print(json.dumps([session for session in json.loads(done.stdout or b"[]") if ours(session)]))
 '''
+
+
+def render_shim(path, real, allowed, run_root, token_file=None, real_dir=None, home=None):
+    """Writes the shim to `path`: it runs `real` (a claude program) for a run whose files are
+    under `run_root`."""
+    write_text(path, SHIM.format(real=real, allowed=allowed, run_root=os.path.realpath(run_root),
+                                 real_dir=real_dir or CLAUDE_DIR,
+                                 token_file=token_file or TOKEN_FILE, home=home or REAL_HOME))
+    os.chmod(path, 0o755)
+
+
+def load_token(path=None):
+    """The test token, or the end of the run: absent, empty or readable by others is refused,
+    with no fallback to the person's account. Its value is never said."""
+    path = path or TOKEN_FILE
+    try:
+        status = os.stat(path)
+        folder = os.stat(os.path.dirname(path))
+        with open(path, encoding="utf-8") as file:
+            token = file.read().strip()
+    except OSError:
+        raise SystemExit("journeys: no test token at " + path + ". Make one with `claude "
+                         "setup-token` and save it there (folder 700, file 600). The journeys "
+                         "never use the person's own account.")
+    if not token:
+        raise SystemExit("journeys: the test token file " + path + " is empty")
+    if status.st_mode & 0o077 or folder.st_mode & 0o077:
+        raise SystemExit("journeys: the test token or its folder is readable by others "
+                         "(folder 700, file 600 needed)")
+    return token
+
+
+SECRET = [""]  # The test token, once the run has read it: for the redaction and the scans.
+
+
+class Redactor(io.TextIOBase):
+    """Wraps an output stream and says `<token>` wherever the token would be written."""
+
+    def __init__(self, stream, secret):
+        self.stream = stream
+        self.secret = secret
+
+    def write(self, text):
+        self.stream.write(text.replace(self.secret, "<token>") if self.secret else text)
+        return len(text)
+
+    def flush(self):
+        self.stream.flush()
+
+
+def token_in(paths, secret):
+    """The files, among `paths` (files or folders), that contain `secret`."""
+    found = []
+    for path in paths:
+        files = [path] if os.path.isfile(path) else [
+            os.path.join(folder, name) for folder, _, names in os.walk(path) for name in names]
+        for file in files:
+            try:
+                with open(file, "rb") as handle:
+                    if secret.encode() in handle.read():
+                        found.append(file)
+            except OSError:
+                pass
+    return found
+
+
+def write_claude_json(config_dir, trusted):
+    """The first-run state of Claude Code in `config_dir` (`<dir>/.claude.json`): onboarding
+    done, a theme, and the folders in `trusted` trusted, so that an interactive session never
+    stops on a first-start dialog. Merged into what is there."""
+    path = os.path.join(config_dir, ".claude.json")
+    try:
+        with open(path, encoding="utf-8") as file:
+            data = json.load(file)
+    except (OSError, ValueError):
+        data = {}
+    data.update({"hasCompletedOnboarding": True, "theme": "dark",
+                 "bypassPermissionsModeAccepted": False})
+    projects = data.setdefault("projects", {})
+    for folder in trusted:
+        projects.setdefault(folder, {}).update({"hasTrustDialogAccepted": True,
+                                                "hasCompletedProjectOnboarding": True})
+    write_text(path, json.dumps(data, indent=1))
 
 
 def check_sources(sources):
@@ -181,10 +306,17 @@ class Guard:
 
     def __init__(self):
         self.files = self.read_files()
+        self._keys = {}
+        self.real_daemons = self.daemons_of_real_account()
         self.settings_digest = self.digest_settings()
         self.tripped = False
         self.before = set(self.processes())
         self.started = {}
+        # A volee that is not the run's, seen while it ran (set `own` to the binary under
+        # test): when the person's files change, this says whose writes they may be.
+        self.own = None
+        self.foreign = {}
+        self.ticks = 0
         self.done = threading.Event()
         self.thread = threading.Thread(target=self._watch, daemon=True)
         self.thread.start()
@@ -201,6 +333,36 @@ class Guard:
             if any(word.startswith(INSTALLED_BIN + os.sep) for word in program):
                 found[int(pid)] = command[:200]
         return found
+
+    def daemons_of_real_account(self):
+        """The Claude Code background daemons that serve the person's own ~/.claude, as
+        (pid, start time): the socket they hold is `/tmp/cc-daemon-<uid>/<REAL_DAEMON_KEY>`.
+        Found by `ps` (every `daemon run`) and told apart by the socket each one holds."""
+        listed = subprocess.run(["ps", "-axww", "-o", "pid=,lstart=,command="],
+                                capture_output=True, text=True, check=False).stdout
+        found = set()
+        for line in listed.splitlines():
+            parts = line.split(None, 6)
+            if len(parts) < 7 or " daemon run" not in " " + parts[6]:
+                continue
+            if not is_claude_program(parts[6]):
+                continue
+            identity = (int(parts[0]), " ".join(parts[1:6]))
+            if identity not in self._keys:
+                self._keys[identity] = self.daemon_key_of(identity[0])
+            if self._keys[identity] == REAL_DAEMON_KEY:
+                found.add(identity)
+        return found
+
+    @staticmethod
+    def daemon_key_of(pid):
+        """The key of the socket directory entry a daemon holds, or None."""
+        done = subprocess.run(["lsof", "-a", "-p", str(pid), "-U", "-F", "n"],
+                              capture_output=True, text=True, check=False)
+        for line in done.stdout.splitlines():
+            if line.startswith("n" + DAEMON_ROOT + "/"):
+                return line.rsplit("/", 1)[1]
+        return None
 
     @staticmethod
     def digest_settings():
@@ -247,6 +409,34 @@ class Guard:
             for pid, command in self.processes().items():
                 if pid not in self.before:
                     self.started[pid] = command
+            now = self.daemons_of_real_account()
+            if not self.tripped and now != self.real_daemons:
+                self.tripped = True
+                print("STOP: the background daemons of the person's own Claude Code account "
+                      "changed during the run ({} before, {} now: {}); stopping it now".format(
+                          sorted(self.real_daemons), sorted(now),
+                          sorted(now ^ self.real_daemons)), flush=True)
+                os.kill(os.getpid(), signal.SIGTERM)
+            self.ticks += 1
+            if self.ticks % 4 == 0:
+                self.foreign.update(self.other_volee())
+
+    def other_volee(self):
+        """The processes of a volee that is not the run's: `volee`, `volee2` or the binary of
+        another checkout, started by someone else, with their pid and start time."""
+        listed = subprocess.run(["ps", "-axww", "-o", "pid=,lstart=,command="],
+                                capture_output=True, text=True, check=False).stdout
+        found = {}
+        for line in listed.splitlines():
+            parts = line.split(None, 6)
+            if len(parts) < 7 or not parts[0].isdigit():
+                continue
+            command = parts[6]
+            program = command.split()[0] if command.split() else ""
+            if os.path.basename(program) in ("volee", "volee2", "volee-host") and program != self.own:
+                found[int(parts[0])] = "pid {} since {}: {}".format(
+                    parts[0], " ".join(parts[1:6]), command[:120])
+        return found
 
     def check(self, journey):
         self.done.set()
@@ -256,9 +446,17 @@ class Guard:
         now = self.read_files()
         changed = sorted(path for path in set(self.files) | set(now)
                          if self.files.get(path) != now.get(path))
-        journey.check("the person's volee files did not change", not changed, changed or "")
+        who = ""
+        if changed and self.foreign:
+            who = " · not necessarily this run: a volee that is not the run's was running: " \
+                  + "; ".join(self.foreign.values())
+        journey.check("the person's volee files did not change", not changed,
+                      (str(changed) + who) if changed else "")
         journey.check("the person's ~/.claude/settings.json did not change",
                       self.digest_settings() == self.settings_digest)
+        journey.check("the background daemons of the person's own account did not change",
+                      self.daemons_of_real_account() == self.real_daemons,
+                      sorted(self.daemons_of_real_account() ^ self.real_daemons) or "")
 
 
 class Terminal:
@@ -388,7 +586,8 @@ class Agent:
     def transcript(self):
         """The entries of its transcript, oldest first: what reached the agent and
         what it did, whatever it says about it."""
-        found = glob.glob(os.path.join(CLAUDE_DIR, "projects", "*", self.session_id + ".jsonl"))
+        found = glob.glob(os.path.join(self.journey.claude_config, "projects", "*",
+                                       self.session_id + ".jsonl"))
         entries = []
         for path in found[:1]:
             with open(path, encoding="utf-8", errors="replace") as file:
@@ -557,9 +756,15 @@ class Journey:
         self.state_dir = os.path.join(self.workdir, "state")
         self.socket = os.path.join(self.workdir, "s.sock")
         self.home = os.path.join(self.workdir, "home")
-        self.claude_config = os.path.join(self.workdir, "claude-config")
+        # The configuration directory of Claude Code, of volee and of every claude the run
+        # starts: the run's own. Its `.claude.json`, settings, transcripts and background
+        # daemon (keyed by this path) never meet the person's.
+        self.claude_config = os.path.join(self.home, ".claude")
         self.config_file = os.path.join(self.config_dir, "config.lua")
         self.guard = Guard()
+        self.guard.own = self.binary
+        self.daemon_stopped_by = None
+        self.helpers_before = set(self.claude_helpers())
         # What `VOLEE_COMMAND` names: volee types this word into new panes, whose
         # shell has the machine's PATH and home.
         self.command = os.path.join(self.workdir, "bin", "volee")
@@ -583,21 +788,21 @@ class Journey:
         real = shutil.which("claude", path=self.person.get("PATH"))
         if not real:
             raise SystemExit("claude is not on the PATH")
-        self.claude_program = real
+        self.claude_real = real
         bin_dir = os.path.join(self.workdir, "bin")
-        write_text(os.path.join(bin_dir, "claude"),
-                   SHIM.format(real=real, home=REAL_HOME,
-                               allowed=os.path.join(self.workdir, "allowed.json")))
-        os.chmod(os.path.join(bin_dir, "claude"), 0o755)
+        # Every call of claude by the journey goes through this shim, which refuses a
+        # configuration that is not the run's.
+        self.claude_program = os.path.join(bin_dir, "claude")
+        render_shim(self.claude_program, real, os.path.join(self.workdir, "allowed.json"),
+                    self.workdir)
         self._write_allowed()
 
     def _make_claude_config(self):
-        """The Claude Code directory volee sees: empty but for `projects`, a link to the
-        person's, where the transcripts of the run's sessions are written and read."""
+        """The Claude Code directory of the run: empty but for `.claude.json`, with onboarding
+        done and the run's folders trusted. Nothing of the person's is linked in: the
+        transcripts are written here, and the proofs copy what they need."""
         os.makedirs(self.claude_config)
-        real = os.path.join(CLAUDE_DIR, "projects")
-        if os.path.isdir(real):
-            os.symlink(real, os.path.join(self.claude_config, "projects"))
+        write_claude_json(self.claude_config, [self.workdir])
 
     def check_account_isolated(self):
         """The account's settings file, as volee resolves it, is the run's own and never
@@ -637,9 +842,8 @@ class Journey:
     def _volee_environment(self):
         return dict(self.person,
                     HOME=self.home,
-                    # What volee takes for Claude Code's directory: its transcripts are read
-                    # through `projects`, a link; the account's settings are the run's own,
-                    # so that nothing volee does can reach the person's settings.json.
+                    # Claude Code's directory, for volee and for every claude it starts: the
+                    # run's own, so that nothing can reach the person's account or daemon.
                     CLAUDE_CONFIG_DIR=self.claude_config,
                     PATH=os.path.join(self.workdir, "bin") + os.pathsep + self.person["PATH"],
                     SHELL="/bin/sh",
@@ -654,6 +858,7 @@ class Journey:
     def use(self, name):
         """Takes the sandbox repository `name` (alpha, beta or gamma) for this run."""
         self.sandbox = Sandbox(self, name)
+        write_claude_json(self.claude_config, [self.workdir, self.sandbox.path])
         self.roots.append(self.sandbox.path)
         self._write_allowed()
         return self.sandbox
@@ -810,7 +1015,7 @@ class Journey:
         """The same as `interface()`, in a new Rex session `rc-test-journey-<id>`."""
         label = "rc-test-journey-" + self.id + "-" + str(len(self.rex_sessions))
         # The wrapper sets the rest.
-        pairs = ["{}={}".format(key, self.env[key]) for key in ("PATH", "SHELL", "TERM", "LANG")]
+        pairs = ["{}={}".format(key, self.env[key]) for key in ("PATH", "SHELL", "TERM", "LANG", "HOME", "CLAUDE_CONFIG_DIR")]
         script = '"$0" "$@"; echo "volee-ended $?"; exec sleep 600'
         done = self.run(["rex", "new", label, "--json", "--cwd", cwd or self.workdir, "--",
                          "/usr/bin/env", *pairs, "sh", "-c", script, self.command, *args],
@@ -825,9 +1030,12 @@ class Journey:
 
     # ---- Claude Code --------------------------------------------------------------
 
-    def claude_sessions(self):
-        """The sessions of this journey that Claude Code lists."""
-        done = self.run([os.path.join(self.workdir, "bin", "claude"), "agents", "--json", "--all"])
+    def claude_sessions(self, unfiltered=False):
+        """The sessions of this journey that Claude Code lists. The run's configuration is
+        its own, so `unfiltered` (for the cleanup) lists every session of the run."""
+        env = dict(self.env, VJ_UNFILTERED="1") if unfiltered else None
+        done = self.run([os.path.join(self.workdir, "bin", "claude"), "agents", "--json", "--all"],
+                        env=env)
         try:
             return json.loads(done.stdout or "[]")
         except json.JSONDecodeError:
@@ -892,13 +1100,13 @@ class Journey:
 
     def cleanup(self):
         """Ends and removes everything the journey started, and nothing else."""
-        sessions = self.claude_sessions()
+        sessions = self.claude_sessions(unfiltered=True)
         pids = [session["pid"] for session in sessions if session.get("pid")]
         for session in sessions:
             if session.get("kind") == "background" and session.get("id"):
                 if session.get("pid"):
-                    self.run([self.claude_program, "stop", session["id"]], env=self.person)
-                self.run([self.claude_program, "rm", session["id"]], env=self.person)
+                    self.run([self.claude_program, "stop", session["id"]])
+                self.run([self.claude_program, "rm", session["id"]])
         if self.tmux_started:
             where = self.tmux("display-message", "-p", "#{socket_path}").stdout.strip()
             self.tmux("kill-server")
@@ -918,11 +1126,106 @@ class Journey:
         # A session that ends runs its last hooks: the daemon stops after them.
         time.sleep(1)
         self.check("the journey's daemon stops", self.stop_daemon())
+        self.stop_claude_daemon()
         if self.sandbox:
             self.sandbox.restore()
             self.sandbox.check_restored()
+        self.keep_proofs()
         self.guard.check(self)
         shutil.rmtree(self.workdir, ignore_errors=True)
+
+    # ---- the run's background daemon, and what is kept ------------------------------------
+
+    def daemon_keys(self):
+        """The keys the run's Claude Code background daemon can have: the hash of its
+        configuration directory as written, and of its real path."""
+        return sorted({daemon_key(self.claude_config), daemon_key(os.path.realpath(self.claude_config))})
+
+    def daemon_sockets(self):
+        """The sockets of the run's own background daemon that exist."""
+        return [path for path in (os.path.join(DAEMON_ROOT, key) for key in self.daemon_keys())
+                if os.path.exists(path)]
+
+    def daemon_pids(self):
+        """The pids of the `daemon run` processes that hold a socket of the run's keys."""
+        listed = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True,
+                                text=True, check=False).stdout
+        found = []
+        for line in listed.splitlines():
+            pid, _, command = line.strip().partition(" ")
+            if pid.isdigit() and " daemon run" in " " + command and is_claude_program(command):
+                if Guard.daemon_key_of(int(pid)) in self.daemon_keys():
+                    found.append(int(pid))
+        return found
+
+    @staticmethod
+    def claude_helpers():
+        """pid -> command of every Claude Code background daemon or helper in the process table
+        (`daemon run`, `bg-pty-host`, `bg-spare`), whoever's: by `ps`, not by sockets."""
+        listed = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True,
+                                text=True, check=False).stdout
+        found = {}
+        for line in listed.splitlines():
+            pid, _, command = line.strip().partition(" ")
+            if pid.isdigit() and is_claude_program(command) and (
+                    "bg-pty-host" in command or "bg-spare" in command or " daemon run" in " " + command):
+                found[int(pid)] = command[:140]
+        return found
+
+    def helpers_left(self):
+        """The helpers the run started and that still run: not there before the run."""
+        keys = self.daemon_keys()
+        return {pid: command for pid, command in self.claude_helpers().items()
+                if pid not in self.helpers_before
+                and (any("/" + key + "/" in command for key in keys)
+                     or self.workdir in command or Guard.daemon_key_of(pid) in keys)}
+
+    def stop_claude_daemon(self):
+        """Stops the Claude Code background daemon of this run (keyed by its configuration
+        directory, never the person's), and checks that nothing of its key is left."""
+        had = bool(self.daemon_sockets() or self.daemon_pids() or self.helpers_left())
+        by = "no daemon was running"
+        if had:
+            # `--any`: without it a daemon started by a `claude --bg` ("transient") is refused.
+            # It acts on the account of CLAUDE_CONFIG_DIR, which is the run's own.
+            done = self.run([self.claude_program, "daemon", "stop", "--any"], timeout=60)
+            by = "`claude daemon stop --any` (exit {}: {})".format(
+                done.returncode, " ".join((done.stdout + done.stderr).split())[:80])
+        gone = self.wait(lambda: not self.daemon_sockets() and not self.daemon_pids(), 20)
+        if had and not gone:
+            for pid in self.daemon_pids():  # Its own, by the key it holds: never another.
+                os.kill(pid, signal.SIGTERM)
+            by = "SIGTERM on the pids that hold its key (`claude daemon stop` did not do it)"
+            gone = self.wait(lambda: not self.daemon_pids(), 10)
+        self.daemon_stopped_by = by
+        self.say("daemon of the run (key {}): stopped by {}".format(",".join(self.daemon_keys()), by))
+        self.check("the run's own Claude Code daemon is stopped and nothing of its key is left",
+                   bool(gone), self.daemon_sockets() or "")
+        # By `ps` and not by sockets: no daemon, `bg-pty-host` or `bg-spare` of the run is left.
+        left = self.wait(lambda: not self.helpers_left(), 15)
+        self.check("by ps: no `claude daemon run`, bg-pty-host or bg-spare started by the run is "
+                   "left", bool(left), list(self.helpers_left().values())[:3] or "")
+
+    def keep_proofs(self):
+        """Copies what the proofs need out of the run, to VOLEE_JOURNEY_PROOFS when it is set
+        (the transcripts, the calls of claude), then checks that the test token is in no file of
+        the run nor of that copy."""
+        proofs = os.environ.get("VOLEE_JOURNEY_PROOFS")
+        kept = []
+        if proofs:
+            dest = os.path.join(proofs, self.name + "-" + self.id)
+            for path in glob.glob(os.path.join(self.claude_config, "projects", "*", "*.jsonl")):
+                target = os.path.join(dest, "transcripts", os.path.basename(path))
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                shutil.copyfile(path, target)
+            log = os.path.join(self.workdir, "claude-argv.log")
+            if os.path.exists(log):
+                os.makedirs(dest, exist_ok=True)
+                shutil.copyfile(log, os.path.join(dest, "claude-argv.log"))
+            kept = [dest]
+        if SECRET[0]:
+            self.check("the test token is in no file of the run, nor in what was kept",
+                       not token_in([self.workdir] + kept, SECRET[0]))
 
 
 class Stop(Exception):
@@ -949,6 +1252,10 @@ def main(name, run, sandbox=None, description=None):
     """Runs one journey, `run(journey)`, cleans up and exits: 0 when every check
     passed."""
     args = arguments(description)
+    # No token, no run, and never a fallback to the person's own account.
+    SECRET[0] = load_token()
+    sys.stdout = Redactor(sys.stdout, SECRET[0])
+    sys.stderr = Redactor(sys.stderr, SECRET[0])
     binary = os.path.abspath(args.volee) if args.volee else build()
     signal.signal(signal.SIGTERM, _interrupted)
     journey = Journey(name, binary, model=args.model, keep=args.keep)

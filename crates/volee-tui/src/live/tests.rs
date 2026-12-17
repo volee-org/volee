@@ -348,3 +348,56 @@ fn the_card_takes_the_multiplexer_the_view_found() {
     app.seen("api-orders", Sight::default());
     assert!(screen(&mut app, 190, 50).contains("where    a terminal"));
 }
+
+fn own_terminal(app: &mut App) -> Effect {
+    let attach = crate::terminal::attach_background(
+        "/bin/claude",
+        "1a2b3c4d",
+        std::path::Path::new("/code/api"),
+        "api-orders",
+        Some("api-orders".to_owned()),
+    );
+    app.open_terminal(attach, None)
+}
+
+#[test]
+fn a_terminal_of_volee_s_own_opens_over_everything_and_the_back_key_closes_it() {
+    let mut app = app();
+    let Effect::Terminal(attach, None) = own_terminal(&mut app) else {
+        panic!("it should open a terminal");
+    };
+    assert_eq!(attach.program.argv, ["/bin/claude", "attach", "1a2b3c4d"]);
+    assert!(app.live.as_ref().is_some_and(|view| view.own));
+    app.live_said(Said::Own);
+    app.live_said(Said::Update(Update::Frame(Box::new(frame(100, 28)))));
+    insta::assert_snapshot!("live_own_100x30", screen(&mut app, 100, 30));
+    // Keys go to the program, but the back key, which closes the view.
+    assert_eq!(
+        key_effect(&mut app, 'a'),
+        key(Code::Char('a'), false, false)
+    );
+    assert_eq!(
+        press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL),
+        None
+    );
+    assert!(app.live.is_none());
+}
+
+fn key_effect(app: &mut App, c: char) -> Option<Effect> {
+    press(app, KeyCode::Char(c), KeyModifiers::NONE)
+}
+
+#[test]
+fn a_program_that_ended_in_volee_s_own_terminal_says_so() {
+    let mut app = app();
+    own_terminal(&mut app);
+    app.live_said(Said::Own);
+    app.live_said(Said::Update(Update::Frame(Box::new(frame(100, 28)))));
+    app.live_said(Said::Update(Update::Gone(
+        "the program ended (exit status: 0)".into(),
+    )));
+    insta::assert_snapshot!("live_own_ended_100x30", screen(&mut app, 100, 30));
+    assert_eq!(key_effect(&mut app, 'a'), None);
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(app.live.is_none());
+}

@@ -23,6 +23,8 @@ targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-apple-da
 install-path = ["$XDG_BIN_HOME/", "$XDG_DATA_HOME/../bin", "~/.local/bin"]
 # The notices of the color palettes go with the binaries
 include = ["THIRD-PARTY-NOTICES.md"]
+# The last line the installer prints
+install-success-msg = "Type volee to start: it guides you through your first projects."
 # Whether to install an updater program
 install-updater = false
 # Where to host releases

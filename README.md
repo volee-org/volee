@@ -55,7 +55,7 @@ This is `volee demo`: the interface on invented agents, with no setup.
   ask for a fix.
 - **An agent's screen inside volee.** `↵` opens its Rex or tmux pane, your
   keys go to it, `ctrl+q` comes back.
-- **Work handed out from the same place.** `+` starts a worker, a mission or a
+- **Work handed out from the same place.** `space a w`, `space a m` and `space a l` start a worker, a mission or a
   lead, each on its own branch.
 - **Your rules, in Lua.** What is risky, who reviews it, what may merge by
   itself.
@@ -103,8 +103,8 @@ questions, and `volee demo` shows the interface without touching anything.
 | `p` | go to its pane in Rex or tmux |
 | `o` | open: the whole request, or the finished work |
 | `y` `a` `n` | allow once, always, deny |
-| `+` | new worker, mission or lead |
-| `S` | setup and repositories |
+| `space a w` `a m` `a l` | new worker, mission or lead |
+| `space u s` | setup and repositories |
 | `q` | quit (the daemon keeps running) |
 
 ## Documentation

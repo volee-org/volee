@@ -151,7 +151,7 @@ fn whereabouts_in_words(
         let short: String = session.chars().take(8).collect();
         return vec![
             "It runs in Claude Code's background: it has no pane.".to_owned(),
-            "To attach to it here:".to_owned(),
+            "↵ opens it here, in volee. In another terminal:".to_owned(),
             format!("  claude attach {short}"),
             directory,
         ];
@@ -166,8 +166,8 @@ fn whereabouts_in_words(
     lines.push(directory);
     lines.extend(info.pid.map(|pid| format!("process    {pid}")));
     lines.push(String::new());
-    lines.push("To move it to the background, press ← at its empty prompt: `claude".to_owned());
-    lines.push("agents` then lists it and `claude attach` opens it.".to_owned());
+    lines.push("To open it in volee: press ← at its empty prompt, in its terminal.".to_owned());
+    lines.push("Claude Code moves it to the background, and ↵ here opens it in volee.".to_owned());
     lines
 }
 

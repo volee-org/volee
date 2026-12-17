@@ -12,7 +12,7 @@ choice has a [decision record](../adr/index.html).
   decision goes back as a hook response. The client starts an agent when you,
   or a lead you started, ask
   ([ADR 0015](../adr/0015-launching-and-proposing.md)). The one exception to
-  typing is the [live view](../adr/0017-live-view.md), where you type into an
+  typing is the [live view](../adr/0017-live-view.md) (also [a terminal of volee's own](../adr/0024-terminal-inside-volee.md)), where you type into an
   agent's pane.
 - **Never get in the way.** A session does not depend on volee being up: an
   unreachable daemon is a non-blocking error for Claude Code.

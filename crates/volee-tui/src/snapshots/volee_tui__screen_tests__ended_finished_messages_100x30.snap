@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ MESSAGES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃ ◉ WAITING FOR YOU · 1                                                 ┃
@@ -14,11 +14,11 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ checkout         ◉ │ ┃   pay-worker         26 min  shop-docs      +40 −0 ↑1                 ┃
 │                        │ ┃                                                                       ┃
 │ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃
+│   ● nightly-deps     ● │ ┃                                                                       ┃
 │   ✓ pay-worker       ○ │ ┃                                                                       ┃
 │   ○ try-ratatui      ○ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│ ▾ BACKGROUND ───────── │ ┃                                                                       ┃
-│   ● nightly-deps     ● │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃  o open: decide, or read the work   ↵ view the agent                  ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  MESSAGES   api-orders          . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit
+  MESSAGES   api-orders         . 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
