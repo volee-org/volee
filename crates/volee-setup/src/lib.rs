@@ -360,11 +360,22 @@ fn roles_of(input: &Input, home: &Path, sessions: &[Session]) -> Vec<roles::Role
         .iter()
         .map(|s| (s.id.as_str(), s.name.as_deref()))
         .collect();
-    let mut lines = roles::registry_path(&input.env, home)
-        .map(|registry| roles::from_registry(&registry, &listed))
+    // What the person linked comes first and is never replaced.
+    let mut lines = input
+        .state_dir
+        .as_deref()
+        .map(|dir| roles::linked_by_the_person(dir, &listed))
         .unwrap_or_default();
     let known =
         |lines: &[roles::RoleLine], id: &str| lines.iter().any(|l| l.id.as_deref() == Some(id));
+    for line in roles::registry_path(&input.env, home)
+        .map(|registry| roles::from_registry(&registry, &listed))
+        .unwrap_or_default()
+    {
+        if !known(&lines, line.id.as_deref().unwrap_or_default()) {
+            lines.push(line);
+        }
+    }
     if let Some(proposal) = input.state_dir.as_deref().and_then(proposal::read) {
         for line in proposal.roles {
             // An identifier (or its start), else a name that is unique.
