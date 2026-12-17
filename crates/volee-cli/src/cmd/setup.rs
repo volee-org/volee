@@ -336,10 +336,6 @@ pub(crate) fn open(model: String) -> Result<()> {
     let here = volee_mux::current(&adapters, &env);
     let multiplexer = here.map(|a| if a.name() == "rex" { "Rex" } else { a.name() });
     let typed = typed_of(&input)?.1;
-    let first = {
-        use volee_tui::SetupHost as _;
-        super::setup_host::Host::new(paths()?, super::name()).first_run()
-    };
 
     print!("{}", offer(&found, multiplexer, &model));
     print!("\nOpen it? [y] yes   [n] the same setup without AI   [q] quit: ");
@@ -398,7 +394,7 @@ pub(crate) fn open(model: String) -> Result<()> {
         ask_to_connect()?;
         if written && std::io::stdout().is_terminal() {
             println!("\nOpening volee…");
-            return super::tui::after_setup(first);
+            return super::tui::after_setup();
         }
     }
     Ok(())

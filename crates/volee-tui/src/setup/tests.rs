@@ -1318,3 +1318,54 @@ fn an_unticked_lead_is_not_started_and_a_line_left_is_not_recorded() {
         "{added:?}"
     );
 }
+
+#[test]
+fn a_second_list_from_the_session_replaces_the_first_one_shown() {
+    use volee_setup::proposal::{Proposal, Proposed};
+    let dir = tempfile::tempdir().unwrap();
+    let (wide, one) = (dir.path().join("wide"), dir.path().join("one"));
+    for path in [&wide, &one] {
+        std::fs::create_dir_all(path).unwrap();
+    }
+    let proposed = |path: &PathBuf, note: &str| Proposed {
+        path: path.clone(),
+        note: note.to_owned(),
+    };
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    *host.proposal.lock().unwrap() = Some(Proposal {
+        projects: vec![proposed(&wide, "a wide list")],
+        ..Proposal::default()
+    });
+    *host.progress.lock().unwrap() = vec![(Some("working"), vec![])];
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(app.setup_said(Reply::Claude(host.open_claude())).is_some());
+    let next = app.setup_said(Reply::Followed(Box::new(host.follow())));
+    assert_eq!(step(&app), Some(Step::Projects));
+    assert!(next.is_some());
+    // The session goes on working and hands over one project only.
+    *host.proposal.lock().unwrap() = Some(Proposal {
+        projects: vec![proposed(&one, "the only one")],
+        ..Proposal::default()
+    });
+    let mut effect = next;
+    let mut guard = 0;
+    while let Some(Effect::Setup(ask)) = effect.take() {
+        guard += 1;
+        assert!(guard < 6, "the looking never stops");
+        let reply = match ask {
+            Ask::Detect => Reply::Found(Box::new(host.detect()), host.agents_status()),
+            Ask::Follow => Reply::Followed(Box::new(host.follow())),
+            other => panic!("{other:?}"),
+        };
+        effect = app.setup_said(reply);
+        if guard == 3 {
+            // It ends.
+            *host.progress.lock().unwrap() = vec![(None, vec![])];
+        }
+    }
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("the only one"), "{shown}");
+    assert!(!shown.contains("a wide list"), "{shown}");
+}

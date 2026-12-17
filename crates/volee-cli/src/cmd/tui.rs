@@ -17,9 +17,9 @@ pub(crate) fn setup() -> Result<()> {
 }
 
 /// The interface after `volee setup` wrote the list: on the main screen, with
-/// the setup's last screen over it when it is the first start.
-pub(crate) fn after_setup(first: bool) -> Result<()> {
-    open(false, first)
+/// the setup's last screen over it, first start or not.
+pub(crate) fn after_setup() -> Result<()> {
+    open(false, true)
 }
 
 /// `volee demo`: no daemon is started, nothing is read.

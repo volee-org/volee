@@ -220,6 +220,9 @@ pub struct Wizard {
     sessions_next: bool,
     /// The sessions step was passed: it is not shown twice.
     sessions_done: bool,
+    /// The AI's session still works while its list is on screen: a later
+    /// proposal replaces the one shown.
+    watching: bool,
     /// The lead to start once the roles are recorded.
     lead_pending: Option<(String, PathBuf)>,
     /// The person's home directory, where a lead starts when the projects
@@ -262,6 +265,7 @@ impl Wizard {
             sessions: None,
             sessions_next: false,
             sessions_done: false,
+            watching: false,
             lead_pending: None,
             home: PathBuf::new(),
         };
@@ -296,6 +300,9 @@ impl Wizard {
                         Step::Found
                     };
                     self.cursor = 0;
+                }
+                if self.step == Step::Projects && self.watching {
+                    return Some(Ask::Follow);
                 }
                 if self.step == Step::Done && self.sessions_next && !self.sessions_done {
                     self.sessions_next = false;
@@ -355,6 +362,9 @@ impl Wizard {
                 None
             }
             Reply::Followed(progress) => {
+                if self.step == Step::Projects && self.watching {
+                    return self.watch(*progress);
+                }
                 if self.step != Step::Following {
                     return None;
                 }
@@ -371,6 +381,9 @@ impl Wizard {
                     self.proposal = progress.proposal;
                     // The list is shown as soon as it is handed over.
                     if !self.proposed.is_empty() {
+                        // The session may hand over another list: keep looking
+                        // while it works.
+                        self.watching = !matches!(progress.session, None | Some("ended"));
                         return Some(self.after_session());
                     }
                 }
@@ -395,6 +408,27 @@ impl Wizard {
                 Some(Ask::Detect)
             }
         }
+    }
+
+    /// A look at the session while its list is shown: the last proposal is
+    /// the one that counts.
+    fn watch(&mut self, progress: Progress) -> Option<Ask> {
+        if progress.proposal != self.proposal {
+            self.proposed = progress
+                .proposal
+                .iter()
+                .flat_map(|p| p.projects.iter().chain(&p.ignore))
+                .map(proposed_row)
+                .collect();
+            self.proposal = progress.proposal;
+            self.cursor = self.cursor.min(self.lines().saturating_sub(1));
+        }
+        self.listed = progress.listed;
+        if matches!(progress.session, None | Some("ended")) {
+            self.watching = false;
+            return None;
+        }
+        Some(Ask::Follow)
     }
 
     /// The session is over: what the AI proposed is shown to be validated;
