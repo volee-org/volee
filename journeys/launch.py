@@ -42,7 +42,7 @@ def run(j):
     ui.keys("Tab", "Right")
     j.check("the effort is low", ui.sees("effort       ‹ low ›"))
     j.check("the dialog shows the command it will run",
-            ui.sees("WILL RUN", "claude -w " + worker, "--model haiku"))
+            ui.sees("WILL RUN", "claude -w " + worker, "--model", "haiku"))
     ui.show("the worker's dialog")
     ui.keys("Enter")
 
