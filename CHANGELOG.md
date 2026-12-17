@@ -50,6 +50,7 @@ Upgrading: nothing to migrate. `+`, `x`, `X`, `S`, `T` and `D` have moved into t
 - **tui**: All keys is one menu word, the help lists the project keys, no cut label in the agents group
 - **setup**: Keep the roles the person linked and show the proposed roles in the terminal
 - **tui**: A coordinator and a lead end their turn and never wait in a loop
+- **tui**: Say what the time on a permission card counts, and test linking a new mission
 
 ### Documentation
 
