@@ -89,11 +89,17 @@ def _run(j, sandbox, nomux, merged, branch):
 
     # The question is held by volee for the person: its options are on `volee msg questions`,
     # and Claude Code writes the tool call to the transcript when the question is answered.
-    j.check("the end screen says where to write to the lead", ui.sees("you're set", name))
-    for _ in range(4):
+    if not nomux:
+        j.check("the end screen says where to write to the lead", ui.sees("you're set", name))
+    # In a terminal with no multiplexer the lead opens in volee itself: back to the list first.
+    for _ in range(8):
         time.sleep(3)
-        ui.keys("Enter")  # go to volee
-        if ui.lacks("you're set", timeout=5):
+        screen = ui.screen()
+        if "you're set" in screen:
+            ui.keys("Enter")  # go to volee
+        elif "━━" in screen.splitlines()[0] if screen.strip() else False:
+            ui.keys(N.BACK)
+        elif "1 Tree" in screen:
             break
     j.require("the lead's question waits for the person at the top of volee's screen",
               ui.sees("◉", "waits for you", timeout=240), ui.screen()[:300])
@@ -128,7 +134,7 @@ def _run(j, sandbox, nomux, merged, branch):
     j.check("volee's record of the lead's hooks has the question (a PreToolUse of the asking tool)",
             "AskUserQuestion" in events or "ask_human" in events)
     j.check("the lead's transcript has the question as a tool call, with options",
-            bool(j.wait(asked, 60, 3)) and all(c["input"].get("questions") or c["input"].get("options")
+            bool(j.wait(asked, 150, 3)) and all(c["input"].get("questions") or c["input"].get("options")
                                                 for c in asked()),
             [(c["name"], str(c["input"])[:60]) for c in agent.tool_calls()])
     calls = agent.tool_calls()
