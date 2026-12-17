@@ -1024,6 +1024,8 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Themes(_))) => ("THEME".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::Leader(_))) => ("MENU".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::Link(_))) => ("LINK".to_owned(), theme::YELLOW.into()),
         _ if app.filtering => ("FILTER".to_owned(), theme::YELLOW.into()),
         _ => acting.map_or_else(
             || match asked {
@@ -1059,6 +1061,8 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     let mut keys: Vec<String> = Vec::new();
     if let Some((_, _, hint)) = acting {
         keys.push(hint.to_owned());
+    } else if matches!(app.overlay, Some(crate::app::Overlay::Leader(_))) {
+        keys.push("esc close   ⌫ back".to_owned());
     } else if matches!(app.overlay, Some(crate::app::Overlay::Themes(_))) {
         keys.push("↵ keep   esc back".to_owned());
     } else if app.overlay.is_some() {
@@ -1079,13 +1083,24 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         keys.extend(line.iter().map(|&key| key.to_owned()));
     } else if app.snapshot.agents.is_empty() && app.view == View::Tree {
         keys.extend([
-            format!("{} new", crate::gestures::NEW.label()),
-            "S setup".to_owned(),
+            format!(
+                "{} new",
+                crate::leader::sequence(crate::leader::Act::NewWorker)
+            ),
+            format!(
+                "{} setup",
+                crate::leader::sequence(crate::leader::Act::Setup)
+            ),
             format!("{} help", crate::gestures::HELP.label()),
             "q quit".to_owned(),
         ]);
     } else if newcomer {
-        keys.extend(["↵ view", "+ new", "? help", "q quit"].map(str::to_owned));
+        keys.extend([
+            "↵ view".to_owned(),
+            format!("{} menu", crate::gestures::MENU.label()),
+            "? help".to_owned(),
+            "q quit".to_owned(),
+        ]);
     } else {
         let hidden = app.hidden();
         if hidden > 0 {
@@ -1095,14 +1110,11 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
             keys.push("↵ view".to_owned());
             keys.extend(app.there().map(|there| format!("p view in {there}")));
             keys.push("o open".to_owned());
-            if app.selected_mission().is_some() {
-                keys.push("x close mission".to_owned());
-            }
             if area.width >= if app.there().is_some() { 110 } else { 90 } {
                 keys.push("/ filter".to_owned());
             }
         }
-        keys.push("+ new".to_owned());
+        keys.push(format!("{} menu", crate::gestures::MENU.label()));
         keys.push("? help".to_owned());
         keys.push("q quit".to_owned());
     }

@@ -340,7 +340,10 @@ fn opened(configured: bool) -> (App, Arc<Fake>) {
     });
     let mut app = app(&host);
     screen(&mut app, 100, 30);
-    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    let effect = press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('s')],
+    );
     answer(&mut app, &host, effect);
     (app, host)
 }
@@ -511,7 +514,10 @@ fn a_connected_volee_is_said_and_offers_nothing_to_connect() {
     *host.connected.lock().unwrap() = true;
     let mut app = app(&host);
     screen(&mut app, 100, 30);
-    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    let effect = press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('s')],
+    );
     answer(&mut app, &host, effect);
     to_choices(&mut app);
     assert_eq!(app.setup.as_ref().unwrap().items.len(), 1);
@@ -529,7 +535,10 @@ fn a_connection_that_cannot_be_read_is_said_and_still_offered() {
     *host.unreadable.lock().unwrap() = Some("no such command".to_owned());
     let mut app = app(&host);
     screen(&mut app, 100, 30);
-    let effect = press(&mut app, &[KeyCode::Char('S')]);
+    let effect = press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('s')],
+    );
     answer(&mut app, &host, effect);
     to_choices(&mut app);
     let shown = screen(&mut app, 100, 30);
@@ -830,7 +839,10 @@ fn plus_takes_only_the_repository_of_the_selected_card() {
     screen(&mut app, 100, 30);
     // A card in no listed repository: nothing is chosen.
     app.selected = None;
-    press(&mut app, &[KeyCode::Char('+')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('w')],
+    );
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("‹ choose ›"), "{shown}");
     press(&mut app, &[KeyCode::Tab]);
@@ -853,7 +865,10 @@ fn a_worker_is_launched_in_a_typed_repository_that_is_remembered() {
     // A machine with no agent and no repository listed.
     app.take(volee_proto::ui::Snapshot::default());
     screen(&mut app, 100, 30);
-    press(&mut app, &[KeyCode::Char('+')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('w')],
+    );
     // With no repository listed, the path is what is asked.
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("‹ a path ›"), "{shown}");
@@ -886,7 +901,10 @@ fn a_mission_adds_a_repository_by_its_path_and_ticks_it() {
         .into();
     screen(&mut app, 100, 30);
     app.selected = None;
-    press(&mut app, &[KeyCode::Char('+')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('w')],
+    );
     // From the repository to the kind, then a mission.
     press(&mut app, &[KeyCode::BackTab, KeyCode::Right]);
     press(&mut app, &[KeyCode::Tab; 4]);

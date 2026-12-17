@@ -51,4 +51,4 @@ expression: folded
 │ shop · main · mission                                                                                                                                                                      │
 │ ↵ View    L Link    o Open its card    / Filter    x Close mission                                                                                                                         │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   checkout                                                                                        . 1 hidden   ↵ view   o open   x close mission   / filter   + new   ? help   q quit
+  TREE   checkout                                                                                                         . 1 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

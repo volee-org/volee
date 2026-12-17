@@ -31,4 +31,4 @@ expression: shown
 │ shop-web · feat/checkout · worker of checkout                                                    │
 │ ↵ View    L Link    o Open its card    / Filter    x Close mission                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   web-checkout  . 1 hidden   ↵ view   o open   x close mission   / filter   + new   ? help  …
+  TREE   web-checkout           . 1 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

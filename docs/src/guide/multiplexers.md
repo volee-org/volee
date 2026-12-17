@@ -9,8 +9,8 @@ open what it launches beside your work.
 | Find an agent's pane | yes | yes | yes |
 | Go to the pane (`p`) | yes | yes | yes |
 | [Live view](interface.md#the-live-view) (`↵`) | yes | yes | no |
-| End an agent (`X`) | yes | yes | yes |
-| Launch in a new tab (`+`) | yes | yes | yes |
+| End an agent (`space a k`) | yes | yes | yes |
+| Launch in a new tab (`space a w`) | yes | yes | yes |
 | Proposed command | floating pane | floating pane | split |
 
 Tried with Rex 0.1.0 (build 2181), tmux 3.8 and herdr 0.8.2.

@@ -30,6 +30,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0022](0022-agents-hooks-at-account-level.md) | Agents' hooks at account level |
 | [0023](0023-neutral-detection-of-ais.md) | The detection of AIs is neutral and may read the names of an AI's history folders |
 | [0024](0024-terminal-inside-volee.md) | A terminal inside volee, where there is no pane to show |
+| [0025](0025-roles-and-the-space-menu.md) | Roles you can link, and the menu `space` opens |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

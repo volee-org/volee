@@ -172,7 +172,7 @@ fn a_paste_is_text_never_a_key() {
 #[test]
 fn a_paste_into_the_launch_dialog_is_typed_and_never_launches() {
     let mut app = app();
-    keys(&mut app, "+");
+    keys(&mut app, " aw");
     assert_eq!(app.paste("pasted-name\nmore\n"), None);
     let shown = screen(&mut app);
     assert!(shown.contains("pasted-name-more"), "{shown}");
@@ -769,7 +769,10 @@ fn cancelling_a_removal_leaves_the_cursor_on_its_row() {
 fn ending_an_agent_is_looked_up_then_confirmed() {
     let mut app = app();
     let session = app.selected.clone().unwrap();
-    assert_eq!(keys(&mut app, "X"), Some(Effect::CheckEnd(session.clone())));
+    assert_eq!(
+        keys(&mut app, " ak"),
+        Some(Effect::CheckEnd(session.clone()))
+    );
     let target = EndTarget::Pane {
         multiplexer: "Rex",
         pid: 4242,
@@ -781,7 +784,7 @@ fn ending_an_agent_is_looked_up_then_confirmed() {
     // `esc` keeps it running; `y` ends it.
     assert_eq!(key(&mut app, KeyCode::Esc), None);
     assert_eq!(app.act.mode, Mode::None);
-    keys(&mut app, "X");
+    keys(&mut app, " ak");
     app.can_end(session.clone(), Ok(target.clone()));
     app.now += GUARD_MS;
     assert_eq!(keys(&mut app, "y"), Some(Effect::End(session, target)));
@@ -791,7 +794,7 @@ fn ending_an_agent_is_looked_up_then_confirmed() {
 fn an_agent_that_cannot_be_ended_says_why() {
     let mut app = app();
     let session = app.selected.clone().unwrap();
-    keys(&mut app, "X");
+    keys(&mut app, " ak");
     app.can_end(session, Err("no pane for sure.".to_owned()));
     let shown = screen(&mut app);
     assert!(
@@ -800,7 +803,7 @@ fn an_agent_that_cannot_be_ended_says_why() {
     );
     // An answer for what is no longer selected opens nothing.
     key(&mut app, KeyCode::Esc);
-    keys(&mut app, "X");
+    keys(&mut app, " ak");
     app.can_end("someone-else".to_owned(), Err("late".to_owned()));
     assert!(!screen(&mut app).contains("late"));
 }

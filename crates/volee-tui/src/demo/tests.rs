@@ -114,7 +114,7 @@ fn finished_work_is_read_reviewed_and_merged() {
 #[test]
 fn a_new_worker_appears_and_nothing_is_started() {
     let mut demo = demo();
-    keys(&mut demo, "+");
+    keys(&mut demo, " aw");
     keys(&mut demo, "empty-state");
     press(&mut demo, KeyCode::Tab);
     keys(&mut demo, "show something");
@@ -142,7 +142,7 @@ fn the_views_and_their_actions_stay_inside() {
 #[test]
 fn an_agent_is_ended_once_confirmed() {
     let mut demo = demo();
-    keys(&mut demo, "X");
+    keys(&mut demo, " ak");
     assert!(demo.agent("refunds-api").is_some_and(|a| a.alive));
     keys(&mut demo, "y");
     assert!(told(&demo).contains("worktree and branch stay"));

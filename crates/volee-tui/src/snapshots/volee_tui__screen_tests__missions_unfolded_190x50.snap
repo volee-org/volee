@@ -51,4 +51,4 @@ expression: "screen(&mut app, 190, 50)"
 │                                                                                                                                                                                            │
 │ ↵ fold them in the rail                                                                                                                                                                    │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE                                                                                                                     . 1 hidden   ↵ view   o open   / filter   + new   ? help   q quit
+  TREE                                                                                                                    . 1 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

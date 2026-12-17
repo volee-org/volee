@@ -31,4 +31,4 @@ expression: colored(&buffer)
 {8c4351/e6e7ed}│ {6c6e75/e6e7ed}shop-api · feat/orders · worker of checkout                                                      {8c4351/e6e7ed}│
 {8c4351/e6e7ed}│ {0f4b6e/e6e7ed}↵ View    L Link    o Open its card    / Filter                                                  {8c4351/e6e7ed}│
 {8c4351/e6e7ed}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-{343b58/e6e7ed} {343b58/0f4b6e} {e6e7ed/0f4b6e}TREE {e6e7ed/e6e7ed}  {343b58/e6e7ed}api-orders              {6c6e75/e6e7ed}. 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit
+{343b58/e6e7ed} {343b58/0f4b6e} {e6e7ed/0f4b6e}TREE {e6e7ed/e6e7ed}  {343b58/e6e7ed}api-orders             {6c6e75/e6e7ed}. 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

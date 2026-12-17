@@ -39,7 +39,7 @@ what the interface does.
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals (not yet ending an agent or closing a mission) |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
-With no agent yet, the Tree shows how volee fits together, and `D` opens the
+With no agent yet, the Tree shows how volee fits together, and `space u d` opens the
 [demo](getting-started.md).
 
 ## Keys
@@ -57,18 +57,60 @@ Everywhere:
 | `↵` | [View the agent](#the-live-view) |
 | `p` | Go to its pane in Rex or tmux |
 | `o` | Open: the whole request, the finished work, or the agent's card |
-| `+` | [New worker, mission or lead](#new-worker-mission-or-lead) |
-| `x` | [Close the mission](#closing-a-mission) of the selected agent |
-| `X` | [End the selected agent](#ending-an-agent) |
-| `S` | [Setup](getting-started.md#the-first-run) and repositories |
+| `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
+| `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
 | `P` | The projects screen: `Z` ignore, `z` take back |
-| `T` | [Themes](#themes) |
 | `?` | Help |
 | `q`, `ctrl+c` | Quit |
 
 The keys that answer a permission or a question, and those that act on finished
 work, are on [decisions and finished work](decisions.md).
+
+## The menu
+
+A letter alone moves, opens, answers or reads, and is undone at once. What
+creates, ranks, closes, ends or changes the interface is a word in the menu
+`space` opens. It shows in the bottom right, with a line of help for each
+entry; a letter goes down a group or does the action, `backspace` goes up,
+`esc` closes.
+
+| Keys | Effect |
+| --- | --- |
+| `space a l`, `a w`, `a m` | New [lead, worker, mission](#new-worker-mission-or-lead) |
+| `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
+| `space a u` | Unlink it: back to *on its own* |
+| `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
+| `space a k` | [End the selected agent](#ending-an-agent) |
+| `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
+| `space o` | Open: everything volee knows of the agent |
+| `space u s`, `u t`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), demo |
+| `space s k` | All the keys of the screen |
+| `space n` | Messages |
+| `space q` | Quit |
+
+`a` alone is *allow always* on a permission, and nothing else: a key never has
+two meanings. The table is one list in the code (`crates/volee-tui/src/leader.rs`),
+and the screens that name a sequence read it there.
+See [ADR 0025](../adr/0025-roles-and-the-space-menu.md).
+
+## Roles and linking
+
+Every session has a place: **lead**, **coordinator** of a mission, **worker**
+(of a lead or of a mission), or **on its own**. The rail is LEADS, MISSIONS,
+ON THEIR OWN; where a session runs (a terminal tab, a pane, the background) is a
+label in its panel, not a group.
+
+Where a role comes from is said in the panel: launched by volee, read from the
+rex-cockpit registry (`VOLEE_AGENT_REGISTRY` points elsewhere; volee only reads
+it), or linked by you. A band says how many sessions have none: *N without a
+role, L links them*.
+
+`L` (or `space a a`) opens a window with numbered choices: worker of a lead or
+of a mission, new mission under a lead, make it a lead, or on its own (which
+unlinks). It records a fact in `roles.json` of the state directory, and types
+nothing into the session. It works for any AI volee sees, not only Claude Code.
+From a script: `volee link <session> lead|alone|worker --lead L|mission NAME`.
 
 ## The live view
 

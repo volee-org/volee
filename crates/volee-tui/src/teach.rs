@@ -50,7 +50,7 @@ fn outline() -> Vec<String> {
 }
 
 fn start(width: usize) -> Vec<String> {
-    let new = gestures::NEW.label();
+    let new = crate::leader::sequence(crate::leader::Act::NewWorker);
     let mut lines = windows::wrap(
         "Nothing waits for you. What will show up here: a permission to give, a question \
          to answer, a piece of finished work to read.",
@@ -82,8 +82,10 @@ pub(crate) fn empty_tree(buffer: &mut Buffer, body: Rect) {
     lines.push((String::new(), false));
     lines.push((
         format!(
-            "{} start an agent      S setup and repositories      D demo      {} keys",
-            gestures::NEW.label(),
+            "{} start an agent      {} setup      {} demo      {} keys",
+            crate::leader::sequence(crate::leader::Act::NewWorker),
+            crate::leader::sequence(crate::leader::Act::Setup),
+            crate::leader::sequence(crate::leader::Act::Demo),
             gestures::HELP.label()
         ),
         false,

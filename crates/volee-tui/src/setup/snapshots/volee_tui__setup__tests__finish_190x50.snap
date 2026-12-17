@@ -15,9 +15,9 @@ expression: shown
                                                ┃                                                                                              ┃
                                                ┃  FOUR GESTURES                                                                               ┃
                                                ┃    ↵    opens an agent, to see it or to answer it                                            ┃
-                                               ┃    top  what waits for you is shown at the top of the screen                                 ┃
-                                               ┃    +    starts an agent that volee follows                                                   ┃
-                                               ┃    ?    shows every key                                                                      ┃
+                                               ┃    y n  answers what waits for you, shown at the top                                         ┃
+                                               ┃    L    links a session you started yourself to a lead or a mission                          ┃
+                                               ┃    ␣    opens the menu: new agent, theme, setup, all keys                                    ┃
                                                ┃                                                                                              ┃
                                                ┃  Undo   volee agents remove, and volee repos rm <name>                                       ┃
                                                ┃  Again  S, on any screen: this setup, with what has changed                                  ┃

@@ -12,6 +12,8 @@ use ratatui::crossterm::event::KeyCode;
 pub(crate) enum Key {
     Enter,
     Char(char),
+    /// Two keys that answer: `y` allows, `n` denies. Matches neither here.
+    Answer,
 }
 
 impl Key {
@@ -19,6 +21,8 @@ impl Key {
     pub(crate) fn label(self) -> String {
         match self {
             Self::Enter => "↵".to_owned(),
+            Self::Answer => "y n".to_owned(),
+            Self::Char(' ') => "␣".to_owned(),
             Self::Char(c) => c.to_string(),
         }
     }
@@ -27,6 +31,7 @@ impl Key {
     pub(crate) fn is(self, code: KeyCode) -> bool {
         match self {
             Self::Enter => code == KeyCode::Enter,
+            Self::Answer => matches!(code, KeyCode::Char('y' | 'n')),
             Self::Char(c) => code == KeyCode::Char(c),
         }
     }
@@ -34,8 +39,6 @@ impl Key {
 
 /// Opens the selected agent.
 pub(crate) const OPEN: Key = Key::Enter;
-/// Starts an agent.
-pub(crate) const NEW: Key = Key::Char('+');
 /// Links the selected session: puts it under a lead or a mission.
 pub(crate) const LINK: Key = Key::Char('L');
 /// Shows every key.
@@ -47,6 +50,9 @@ pub(crate) struct Gesture {
     pub(crate) what: &'static str,
 }
 
+/// Opens the menu: every other action is a word in it.
+pub(crate) const MENU: Key = Key::Char(' ');
+
 /// The base gestures, in the order they are taught.
 pub(crate) const GESTURES: [Gesture; 4] = [
     Gesture {
@@ -54,26 +60,25 @@ pub(crate) const GESTURES: [Gesture; 4] = [
         what: "opens an agent, to see it or to answer it",
     },
     Gesture {
-        key: None,
-        what: "what waits for you is shown at the top of the screen",
+        key: Some(Key::Answer),
+        what: "answers what waits for you, shown at the top",
     },
     Gesture {
-        key: Some(NEW),
-        what: "starts an agent that volee follows",
+        key: Some(LINK),
+        what: "links a session you started yourself to a lead or a mission",
     },
     Gesture {
-        key: Some(HELP),
-        what: "shows every key",
+        key: Some(MENU),
+        what: "opens the menu: new agent, theme, setup, all keys",
     },
 ];
 
-/// The gestures as lines: the key in a column of its own, or `top` for the
-/// one that has none.
+/// The gestures as lines: the key in a column of its own.
 pub(crate) fn lines() -> Vec<String> {
     GESTURES
         .iter()
         .map(|gesture| {
-            let key = gesture.key.map_or_else(|| "top".to_owned(), Key::label);
+            let key = gesture.key.map_or_else(String::new, Key::label);
             format!("{key:<5}{}", gesture.what)
         })
         .collect()
@@ -86,14 +91,14 @@ mod tests {
     #[test]
     fn what_is_printed_is_what_the_handler_matches() {
         assert!(OPEN.is(KeyCode::Enter) && !OPEN.is(KeyCode::Char('o')));
-        assert!(NEW.is(KeyCode::Char('+')) && HELP.is(KeyCode::Char('?')));
+        assert!(MENU.is(KeyCode::Char(' ')) && HELP.is(KeyCode::Char('?')));
         assert_eq!(
             lines(),
             [
                 "↵    opens an agent, to see it or to answer it",
-                "top  what waits for you is shown at the top of the screen",
-                "+    starts an agent that volee follows",
-                "?    shows every key",
+                "y n  answers what waits for you, shown at the top",
+                "L    links a session you started yourself to a lead or a mission",
+                "␣    opens the menu: new agent, theme, setup, all keys",
             ]
         );
     }

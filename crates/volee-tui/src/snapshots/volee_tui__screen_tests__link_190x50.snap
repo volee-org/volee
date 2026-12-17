@@ -51,4 +51,4 @@ expression: "screen(&mut app, width, height)"
 │ sandbox · main · on its own                                                                                                                                                                │
 │ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   try-ratatui                                                                                                                                                               esc close
+  LINK   try-ratatui                                                                                                                                                               esc close

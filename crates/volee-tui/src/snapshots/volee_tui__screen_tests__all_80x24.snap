@@ -25,4 +25,4 @@ expression: "screen(&mut app, width, height)"
 │ shop-api · feat/orders · worker of checkout                                  │
 │ ↵ View    L Link    o Open its card    / Filter                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  ALL   api-orders      . 2 hidden   ↵ view   o open   + new   ? help   q quit
+  ALL   api-orders     . 2 hidden   ↵ view   o open   ␣ menu   ? help   q quit

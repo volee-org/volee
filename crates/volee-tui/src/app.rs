@@ -207,6 +207,8 @@ pub enum Overlay {
     Themes(crate::picker::Picker),
     /// Where a session goes: lead, mission, or on its own.
     Link(Box<crate::link::LinkForm>),
+    /// The menu `␣` opens, at the end of the keys pressed so far.
+    Leader(Vec<char>),
 }
 
 /// What `see` found, to tell the person.
@@ -854,6 +856,106 @@ impl App {
         )
     }
 
+    /// Opens the window that links the selected session.
+    fn open_link(&mut self) {
+        let Some(agent) = self.selected_agent().filter(|a| self.shown(a)) else {
+            return;
+        };
+        let there = if agent.background {
+            "background".to_owned()
+        } else {
+            self.panes
+                .get(&agent.session_id)
+                .map_or("a terminal", |m| m)
+                .to_owned()
+        };
+        let form = crate::link::LinkForm::new(agent, &self.snapshot, &there);
+        self.overlay = Some(Overlay::Link(Box::new(form)));
+    }
+
+    /// A key of the menu: a letter goes down a group or does the action,
+    /// backspace goes up, `esc` closes.
+    fn leader_key(&mut self, mut path: Vec<char>, code: KeyCode) -> Option<Effect> {
+        match code {
+            KeyCode::Esc => self.overlay = None,
+            KeyCode::Backspace => {
+                if path.pop().is_some() {
+                    self.overlay = Some(Overlay::Leader(path));
+                } else {
+                    self.overlay = None;
+                }
+            }
+            KeyCode::Char(key) => {
+                let found = crate::leader::at(&path)?.iter().find(|e| e.key == key)?;
+                match found.to {
+                    crate::leader::To::Group(_) => {
+                        path.push(key);
+                        self.overlay = Some(Overlay::Leader(path));
+                    }
+                    crate::leader::To::Do(act) => {
+                        self.overlay = None;
+                        return self.leader_do(act);
+                    }
+                }
+            }
+            _ => {}
+        }
+        None
+    }
+
+    /// What an action of the menu does.
+    fn leader_do(&mut self, act: crate::leader::Act) -> Option<Effect> {
+        use crate::leader::Act;
+        let new = |app: &mut Self, kind: launch::Kind| {
+            if matches!(app.connection, Connection::Online) {
+                let mut form = app.new_form();
+                form.kind = kind;
+                app.overlay = Some(Overlay::New(Box::new(form)));
+            }
+        };
+        match act {
+            Act::NewWorker => new(self, launch::Kind::Worker),
+            Act::NewMission => new(self, launch::Kind::Mission),
+            Act::NewLead => new(self, launch::Kind::Lead),
+            Act::Link => self.open_link(),
+            Act::Unlink => {
+                let session = self.selected_agent()?.session_id.clone();
+                return Some(Effect::Call(Call::Link(
+                    session,
+                    volee_proto::roles::Role::Alone,
+                )));
+            }
+            Act::CloseMission => self.close_key(),
+            Act::EndAgent => return self.end_key(),
+            Act::Work(c) => return self.work_key(c).flatten(),
+            Act::Card => {
+                if self.selected_agent().is_some_and(|a| self.shown(a)) {
+                    self.overlay = Some(Overlay::Card);
+                }
+            }
+            Act::Setup => return self.open_setup(),
+            Act::Theme => self.choose_theme(),
+            Act::Demo => {
+                if self.demo.is_none() && self.snapshot.agents.is_empty() {
+                    return Some(Effect::Demo);
+                }
+                self.note = Some("the demo is offered while no session is open.".to_owned());
+            }
+            Act::Keys => {
+                self.help_scroll = 0;
+                self.overlay = Some(Overlay::Help);
+            }
+            Act::Messages => {
+                self.view = View::Messages;
+                self.opened = true;
+                self.zone = Zone::View;
+                return self.entered();
+            }
+            Act::Quit => return Some(Effect::Quit),
+        }
+        None
+    }
+
     /// Opens the setup, which first looks at the machine.
     pub fn open_setup(&mut self) -> Option<Effect> {
         self.host.as_ref()?;
@@ -1083,6 +1185,9 @@ impl App {
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
         }
+        if let Some(Overlay::Leader(path)) = self.overlay.clone() {
+            return self.leader_key(path, key.code);
+        }
         if let Some(Overlay::Link(form)) = &mut self.overlay {
             return match form.key(key.code) {
                 crate::link::LinkKey::Open => None,
@@ -1142,30 +1247,8 @@ impl App {
                 self.help_scroll = 0;
                 self.overlay = Some(Overlay::Help);
             }
-            KeyCode::Char('T') => self.choose_theme(),
-            KeyCode::Char('D') if self.demo.is_none() && self.snapshot.agents.is_empty() => {
-                return Some(Effect::Demo);
-            }
-            KeyCode::Char('S') => return self.open_setup(),
-            code if crate::gestures::LINK.is(code) => {
-                if let Some(agent) = self.selected_agent().filter(|a| self.shown(a)) {
-                    let there = if agent.background {
-                        "background".to_owned()
-                    } else {
-                        self.panes
-                            .get(&agent.session_id)
-                            .map_or("a terminal", |m| m)
-                            .to_owned()
-                    };
-                    let form = crate::link::LinkForm::new(agent, &self.snapshot, &there);
-                    self.overlay = Some(Overlay::Link(Box::new(form)));
-                }
-            }
-            code if crate::gestures::NEW.is(code) => {
-                if matches!(self.connection, Connection::Online) {
-                    self.overlay = Some(Overlay::New(Box::new(self.new_form())));
-                }
-            }
+            KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
+            code if crate::gestures::LINK.is(code) => self.open_link(),
             KeyCode::Char('o') => {
                 if self.selected_agent().is_some_and(|a| self.shown(a)) {
                     self.overlay = Some(Overlay::Card);

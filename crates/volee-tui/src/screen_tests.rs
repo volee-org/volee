@@ -192,8 +192,20 @@ fn the_demo_is_offered_on_the_empty_tree_only() {
     let mut app = App::new("volee");
     app.now = NOW;
     app.take(nothing());
-    assert_eq!(press(&mut app, &[KeyCode::Char('D')]), Some(Effect::Demo));
-    assert_eq!(press(&mut self::app(), &[KeyCode::Char('D')]), None);
+    assert_eq!(
+        press(
+            &mut app,
+            &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('d')]
+        ),
+        Some(Effect::Demo)
+    );
+    assert_eq!(
+        press(
+            &mut self::app(),
+            &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('d')]
+        ),
+        None
+    );
 }
 
 #[test]
@@ -308,7 +320,10 @@ fn plus_opens_the_dialog_and_enter_asks_for_the_launch() {
             "/work/shop-api",
         )));
     screen(&mut app, 100, 30);
-    press(&mut app, &[KeyCode::Char('+')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('w')],
+    );
     insta::assert_snapshot!("new_worker_100x30", screen(&mut app, 100, 30));
     // Nothing typed: the dialog stays and says why.
     assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
@@ -337,7 +352,16 @@ fn a_mission_on_a_small_screen() {
     app.inside = None;
     screen(&mut app, 80, 24);
     // No repository preselected: the dialog opens on it, one up is the kind.
-    press(&mut app, &[KeyCode::Char('+'), KeyCode::Up, KeyCode::Right]);
+    press(
+        &mut app,
+        &[
+            KeyCode::Char(' '),
+            KeyCode::Char('a'),
+            KeyCode::Char('w'),
+            KeyCode::Up,
+            KeyCode::Right,
+        ],
+    );
     insta::assert_snapshot!("new_mission_80x24", screen(&mut app, 80, 24));
 }
 
@@ -437,11 +461,25 @@ fn x_asks_before_it_closes_a_mission() {
     app.act.cursor = 0;
     // The finished work of `docs-api` was opened.
     app.mark_read("docs-api");
-    assert_eq!(press(&mut app, &[KeyCode::Char('x')]), None);
+    assert_eq!(
+        press(
+            &mut app,
+            &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')]
+        ),
+        None
+    );
     insta::assert_snapshot!("close_100x30", screen(&mut app, 100, 30));
     assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
     assert!(!screen(&mut app, 100, 30).contains("close mission checkout?"));
-    let sent = press(&mut app, &[KeyCode::Char('x'), KeyCode::Enter]);
+    let sent = press(
+        &mut app,
+        &[
+            KeyCode::Char(' '),
+            KeyCode::Char('a'),
+            KeyCode::Char('c'),
+            KeyCode::Enter,
+        ],
+    );
     assert_eq!(
         sent,
         Some(Effect::Call(Call::CloseMission(
@@ -454,11 +492,20 @@ fn x_asks_before_it_closes_a_mission() {
 #[test]
 fn a_mission_with_work_going_on_or_unread_is_not_closed() {
     let mut app = on_mission("docs-api");
-    assert_eq!(press(&mut app, &[KeyCode::Char('x')]), None);
+    assert_eq!(
+        press(
+            &mut app,
+            &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')]
+        ),
+        None
+    );
     assert!(matches!(app.overlay, Some(Overlay::Told(_))));
     assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
     assert!(app.overlay.is_none());
-    press(&mut app, &[KeyCode::Char('x')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')],
+    );
     insta::assert_snapshot!("close_refused_100x30", screen(&mut app, 100, 30));
 
     // One working, one waiting for a permission.
@@ -475,7 +522,10 @@ fn a_mission_with_work_going_on_or_unread_is_not_closed() {
             "docs-api finished work you have not read.",
         ]
     );
-    press(&mut app, &[KeyCode::Char('x')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')],
+    );
     assert!(screen(&mut app, 100, 30).contains("Not closed, nothing changed:"));
 }
 
@@ -483,7 +533,10 @@ fn a_mission_with_work_going_on_or_unread_is_not_closed() {
 fn work_that_starts_while_the_line_is_typed_stops_the_close() {
     let mut app = on_mission("checkout");
     app.mark_read("docs-api");
-    press(&mut app, &[KeyCode::Char('x')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')],
+    );
     let mut again = resting();
     for agent in &mut again.agents {
         if agent.session_id == "api-orders" {
@@ -498,8 +551,11 @@ fn work_that_starts_while_the_line_is_typed_stops_the_close() {
 #[test]
 fn x_outside_a_mission_of_volee_says_why() {
     let mut app = on_mission("try-ratatui");
-    press(&mut app, &[KeyCode::Char('x')]);
-    assert!(screen(&mut app, 100, 30).contains("`x` closes a mission"));
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')],
+    );
+    assert!(screen(&mut app, 100, 30).contains("␣ a c closes a mission"));
     // A mission only the external agent registry knows.
     app.selected = Some("auth-refactor".to_owned());
     let mut snapshot = resting();
@@ -509,7 +565,10 @@ fn x_outside_a_mission_of_volee_says_why() {
         }
     }
     app.take(snapshot);
-    press(&mut app, &[KeyCode::Char('x')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')],
+    );
     assert!(screen(&mut app, 100, 30).contains("volee did not launch this mission"));
 }
 
@@ -786,7 +845,10 @@ fn help_scrolls_in_a_terminal_of_24_rows() {
     assert!(end.contains("e E"), "{end}");
     assert!(end.contains("No key decides"), "{end}");
     // Any other key closes it.
-    press(&mut app, &[KeyCode::Char('x')]);
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')],
+    );
     assert!(app.overlay.is_none());
 }
 
@@ -875,9 +937,7 @@ fn l_asks_where_a_session_goes_and_records_it_without_typing_in_it() {
         );
     }
     press(&mut app, &[KeyCode::Char('1')]);
-    let Some(Effect::Call(Call::Link(session, role))) =
-        press(&mut app, &[KeyCode::Enter])
-    else {
+    let Some(Effect::Call(Call::Link(session, role))) = press(&mut app, &[KeyCode::Enter]) else {
         panic!("↵ records the link");
     };
     assert_eq!(session, alone);
@@ -906,4 +966,60 @@ fn the_band_counts_the_sessions_without_a_role_and_the_panel_says_where_a_role_c
     }
     let shown = screen(&mut app, 100, 30);
     assert!(!shown.contains("without a role"), "{shown}");
+}
+
+fn space(app: &mut App, then: &str) {
+    press(app, &[KeyCode::Char(' ')]);
+    for c in then.chars() {
+        press(app, &[KeyCode::Char(c)]);
+    }
+}
+
+#[test]
+fn space_opens_the_menu_with_its_help_and_a_group_goes_down_and_backspace_up() {
+    for (width, height) in [(100, 30), (190, 50)] {
+        let mut app = app();
+        screen(&mut app, width, height);
+        space(&mut app, "");
+        insta::assert_snapshot!(
+            format!("menu_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+        press(&mut app, &[KeyCode::Char('a')]);
+        insta::assert_snapshot!(
+            format!("menu_agents_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+        press(&mut app, &[KeyCode::Backspace]);
+        assert!(matches!(
+            app.overlay,
+            Some(Overlay::Leader(ref path)) if path.is_empty()
+        ));
+        press(&mut app, &[KeyCode::Esc]);
+        assert!(app.overlay.is_none());
+    }
+}
+
+#[test]
+fn the_keys_that_moved_under_space_do_nothing_alone_and_a_letter_never_has_two_meanings() {
+    let mut app = app();
+    screen(&mut app, 100, 30);
+    for key in ['+', 'x', 'X', 'S', 'T'] {
+        assert_eq!(press(&mut app, &[KeyCode::Char(key)]), None, "{key}");
+        assert!(app.overlay.is_none(), "{key} opened {:?}", app.overlay);
+    }
+    // a is allow-always on a permission, and nothing else.
+    space(&mut app, "aa");
+    assert!(matches!(app.overlay, Some(Overlay::Link(_))));
+}
+
+#[test]
+fn space_a_w_opens_the_dialog_and_space_u_t_the_themes() {
+    let mut app = app();
+    screen(&mut app, 100, 30);
+    space(&mut app, "aw");
+    assert!(matches!(app.overlay, Some(Overlay::New(_))));
+    press(&mut app, &[KeyCode::Esc]);
+    space(&mut app, "ut");
+    assert!(matches!(app.overlay, Some(Overlay::Themes(_))));
 }

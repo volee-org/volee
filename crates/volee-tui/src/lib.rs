@@ -24,6 +24,7 @@ mod demo;
 pub mod draw;
 mod end;
 mod gestures;
+mod leader;
 pub mod link;
 
 pub use end::Target as EndTarget;

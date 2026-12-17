@@ -60,13 +60,13 @@ where you are.
 The setup ends on a **you're set** screen, before the main screen: what is set
 (theme, AI, projects, whether volee is connected to your agents), then four
 gestures, each with the key it has in your keymap: `↵` opens an agent, what
-waits for you is shown at the top of the screen, `+` starts an agent and `?`
+waits for you is shown at the top of the screen, `space a w` starts an agent and `?`
 shows every key. One `↵` goes on to the main screen. The gestures are one list
 in the code (`gestures.rs`), and the keys printed are the ones the interface
 reacts to.
 
-`esc` closes the setup at any step, `S` opens it again later: once a
-`config.lua` exists, `S` lists your projects (`space` lists one that was only
+`esc` closes the setup at any step, `space u s` opens it again later: once a
+`config.lua` exists, it lists your projects (`space` lists one that was only
 seen, `x` forgets one, `g` connects the AIs, `s` goes to the AI step).
 Projects go in `repos.json` beside `config.lua`, never in `config.lua`.
 
