@@ -69,7 +69,7 @@ def mux_variables(names):
 
 # ---- volee in a terminal that is in no multiplexer ------------------------------------------
 
-def interface(j, cwd=None, cols=200, rows=40):
+def interface(j, cwd=None, cols=200, rows=40, args=()):
     """`volee` in a window of the journey's tmux server, with no multiplexer variable. The
     shell writes its environment to `<workdir>/volee-env.txt` before it starts volee, which
     inherits it. Returns the pane."""
@@ -77,7 +77,7 @@ def interface(j, cwd=None, cols=200, rows=40):
     # Only the NAMES are written: no value of the environment ever reaches a file.
     script = 'env | cut -d= -f1 > "$1"; shift; "$0" "$@"; echo "volee-ended $?"; exec sleep 600'
     return j.window(["env", "-u", "TMUX", "-u", "TMUX_PANE", "sh", "-c", script, j.command,
-                     envfile], cwd=cwd, cols=cols, rows=rows, name="volee")
+                     envfile, *args], cwd=cwd, cols=cols, rows=rows, name="volee")
 
 
 def environment_names(j):

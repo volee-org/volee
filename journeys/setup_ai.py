@@ -44,12 +44,16 @@ def run(j):
     settings = os.path.join(J.CLAUDE_DIR, "settings.json")
     before = digest(settings)
     j.require("the journey's daemon starts", j.start_daemon())
-    ui = j.interface("setup", "--model", "haiku")
+    # The "here" path: a terminal that is in no multiplexer, so the session runs in the very
+    # terminal of `volee setup` and quitting it gives volee the terminal back.
+    ui = N.interface(j, args=("setup", "--model", "haiku"))
     j.require("the setup says what it will do and asks",
               ui.sees("volee looked at this machine. Nothing was written.", "Open it?", timeout=30))
     ui.show("the offer")
-    j.check("it says the model, the tab and that it cannot edit",
-            ui.sees("model", "haiku", 'a new tmux tab, "volee setup"', "cannot edit files"))
+    j.check("it says the model, that it runs in this terminal, and that it cannot edit",
+            ui.sees("model", "haiku", "where", "this terminal", "cannot edit files")
+            and 'a new tmux tab' not in ui.screen())
+    N.check_no_multiplexer(j)
     j.check("it says it writes nothing itself", ui.sees("nothing itself: it hands over one list"))
     ui.keys("y", "Enter")
     pid, line = None, None
@@ -63,8 +67,9 @@ def run(j):
     j.check("the allow rules on the command line, nothing in a settings file",
             line.count("--allowedTools=Bash(") == 3 and "--allowedTools=Read(~/**)" not in line and "--disallowedTools=Read(~/.ssh/**)" in line
             and "--settings" not in line, line[:700])
-    window = next((pane for name, pane in j.windows() if name == "volee setup"), None)
-    j.require("it opened in a tmux window of the journey", window)
+    window = ui  # The session runs in this very terminal.
+    j.check("it opened in this terminal: no tab was made",
+            not any(name == "volee setup" for name, _ in j.windows()), [n for n, _ in j.windows()])
 
     # Its id, to read its transcript.
     def listed():
