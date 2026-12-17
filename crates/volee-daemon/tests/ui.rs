@@ -646,6 +646,37 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
             .contains("s-beta")
     );
 
+    // A session becomes the coordinator of a mission that does not exist yet: the
+    // mission comes with it, under the lead.
+    client
+        .call::<RolesLink>(link(
+            "s-gamma",
+            Role::Coordinator {
+                mission: "refunds".to_owned(),
+                objective: None,
+                lead: Some("alpha".to_owned()),
+            },
+        ))
+        .await
+        .unwrap();
+    let mission = until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-gamma" && a.place == Place::Mission)
+    })
+    .await;
+    assert!(mission.missions.iter().any(|m| m.name == "refunds"));
+    client
+        .call::<RolesLink>(link("s-gamma", Role::Alone))
+        .await
+        .unwrap();
+    until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-gamma" && a.place == Place::Own)
+    })
+    .await;
+
     // What cannot be linked is refused, and says why.
     let refused = client
         .call::<RolesLink>(link("nobody", Role::Lead))

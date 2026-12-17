@@ -1071,6 +1071,40 @@ fn a_role_that_waits_is_said_on_the_row_the_panel_and_the_link_window_and_can_be
 }
 
 #[test]
+fn a_new_mission_is_linked_from_the_window_by_choosing_it_and_pressing_enter_on_its_name() {
+    let mut app = app();
+    screen(&mut app, 100, 30);
+    let alone = app
+        .snapshot
+        .agents
+        .iter()
+        .find(|a| a.place == volee_proto::ui::Place::Own)
+        .map(|a| a.session_id.clone())
+        .unwrap();
+    app.selected = Some(alone.clone());
+    press(&mut app, &[KeyCode::Char('L')]);
+    let Some(Overlay::Link(form)) = &app.overlay else {
+        panic!("no link window");
+    };
+    let at = form.choices.iter().position(|c| c.asks_name).unwrap();
+    let key = char::from_digit(u32::try_from(at + 1).unwrap(), 10).unwrap();
+    press(&mut app, &[KeyCode::Char(key)]);
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("mission name"), "{shown}");
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    assert!(
+        matches!(
+            effect,
+            Some(Effect::Call(Call::Link(ref session, volee_proto::roles::Role::Coordinator { ref mission, .. })))
+                if *session == alone && !mission.is_empty()
+        ),
+        "{effect:?}\n{shown}"
+    );
+    assert!(app.overlay.is_none());
+}
+
+#[test]
 fn space_a_t_tells_the_role_that_waits() {
     let mut app = app();
     screen(&mut app, 100, 30);
