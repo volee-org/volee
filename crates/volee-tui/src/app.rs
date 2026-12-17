@@ -1359,11 +1359,14 @@ mod offered_tests {
 
     #[test]
     fn a_repository_added_while_volee_runs_is_offered() {
-        let old = Repo::at(std::path::Path::new("/code/alpha"));
-        let new = Repo::at(std::path::Path::new("/code/beta"));
+        let old = Repo::at(Path::new("/code/alpha"));
+        let new = Repo::at(Path::new("/code/beta"));
         let now = vec![old.clone(), new.clone()];
-        assert_eq!(offered(Some(now.clone()), &[old.clone()]), now);
-        assert_eq!(offered(None, &[old.clone()]), [old.clone()]);
-        assert_eq!(offered(Some(Vec::new()), &[old.clone()]), [old]);
+        assert_eq!(offered(Some(now.clone()), std::slice::from_ref(&old)), now);
+        assert_eq!(
+            offered(None, std::slice::from_ref(&old)),
+            std::slice::from_ref(&old)
+        );
+        assert_eq!(offered(Some(Vec::new()), std::slice::from_ref(&old)), [old]);
     }
 }
