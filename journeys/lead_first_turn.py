@@ -176,7 +176,8 @@ def _run(j, sandbox, nomux, merged, branch):
             and branch in j.sandbox.read_branches())
     prompts = agent.prompts()
     j.check("its first turn is a message of volee's; nobody wrote to it",
-            len(prompts) == 1 and "FIRST TURN" in prompts[0], [p[:100] for p in prompts])
+            len(prompts) == 1 and prompts[0].startswith("Take stock of my projects")
+            and "FIRST TURN" not in prompts[0], [p[:100] for p in prompts])
 
 
 if __name__ == "__main__":
