@@ -77,6 +77,8 @@ mod tests {
                 note: "a trial".into(),
             }],
             roles: vec![crate::roles::RoleLine {
+                id: None,
+                unsure: false,
                 session: "chief".into(),
                 harness: "claude".into(),
                 role: crate::roles::Role::Lead,

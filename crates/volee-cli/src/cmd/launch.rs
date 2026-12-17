@@ -227,6 +227,8 @@ fn proposal_of(words: &[String]) -> Result<volee_setup::proposal::Proposal> {
                 let name = words.next().context("a session name must follow")?.clone();
                 proposal.roles.push(RoleLine {
                     session: name,
+                    id: None,
+                    unsure: false,
                     harness: String::new(),
                     role: Role::Alone,
                     under: None,

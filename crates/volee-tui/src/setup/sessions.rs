@@ -17,6 +17,8 @@ use volee_setup::roles::{Role, RoleLine, Source};
 pub struct RoleChoice {
     /// The session's name.
     pub session: String,
+    /// Its identifier, when known: what the daemon is told, names being shared.
+    pub id: Option<String>,
     /// The AI that runs it, when known.
     pub harness: String,
     /// Its role.
@@ -62,12 +64,17 @@ impl SessionsStep {
     pub(crate) fn build(found: &Detection, home: &Path) -> Self {
         let mut rows: Vec<Row> = Vec::new();
         for line in &found.roles {
-            if rows.iter().any(|row| row.line.session == line.session) {
+            // One line per session: by identifier, names are shared.
+            let same = |row: &Row| match (&row.line.id, &line.id) {
+                (Some(a), Some(b)) => a == b,
+                _ => row.line.session == line.session,
+            };
+            if rows.iter().any(same) {
                 continue;
             }
             rows.push(Row {
                 line: line.clone(),
-                ticked: true,
+                ticked: !line.unsure,
                 ai_said: None,
             });
         }
@@ -75,12 +82,18 @@ impl SessionsStep {
         // stay without one unless the person decides.
         for session in &found.sessions.list {
             let Some(name) = &session.name else { continue };
-            if rows.iter().any(|row| &row.line.session == name) {
+            // By identifier: two sessions can share a name.
+            if rows
+                .iter()
+                .any(|row| row.line.id.as_deref() == Some(&session.id))
+            {
                 continue;
             }
             rows.push(Row {
                 line: RoleLine {
                     session: name.clone(),
+                    id: Some(session.id.clone()),
+                    unsure: false,
                     harness: "claude".to_owned(),
                     role: Role::Alone,
                     under: None,
@@ -193,6 +206,7 @@ impl SessionsStep {
             .filter(|row| row.ticked)
             .map(|row| RoleChoice {
                 session: row.line.session.clone(),
+                id: row.line.id.clone(),
                 harness: row.line.harness.clone(),
                 role: row.line.role,
                 under: row.line.under.clone(),
@@ -258,6 +272,8 @@ mod tests {
     fn line(name: &str, role: Role, under: Option<&str>, source: Source) -> RoleLine {
         RoleLine {
             session: name.to_owned(),
+            id: None,
+            unsure: false,
             harness: "claude".to_owned(),
             role,
             under: under.map(str::to_owned),
@@ -349,5 +365,31 @@ mod tests {
         step.type_name(KeyCode::Char(' '));
         assert_eq!(step.lead.as_ref().unwrap().name, "chief");
         assert!(!step.lead.as_ref().unwrap().editing);
+    }
+
+    #[test]
+    fn two_sessions_of_one_name_stay_two_lines_and_a_doubt_starts_unticked() {
+        let twin = |id: &str| {
+            let mut l = line("volee setup", Role::Alone, None, Source::Ai);
+            l.id = Some(id.to_owned());
+            l.unsure = true;
+            l.note = "2 sessions are named volee setup".to_owned();
+            l
+        };
+        let step = SessionsStep::build(
+            &found_with(vec![twin("id-1"), twin("id-2")]),
+            Path::new("/h"),
+        );
+        assert_eq!(
+            step.rows.len(),
+            2 + found_with(Vec::new()).sessions.list.len()
+        );
+        assert!(step.rows.iter().take(2).all(|row| !row.ticked));
+        assert_eq!(step.choices().len(), 0);
+        let mut step = step;
+        step.toggle(1);
+        step.toggle(2);
+        let ids: Vec<_> = step.choices().into_iter().map(|c| c.id).collect();
+        assert_eq!(ids, [Some("id-1".to_owned()), Some("id-2".to_owned())]);
     }
 }
