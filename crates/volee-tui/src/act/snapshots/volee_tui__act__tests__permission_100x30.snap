@@ -11,7 +11,7 @@ expression: screen(&mut app)
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
-│  ┏━ api-orders wants to run a command · held 9 min ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
+│  ┏━ api-orders wants to run a command · terminal asks in 9 min ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
 │  ┃  shop-api · feat/orders · worker · of checkout                                             ┃  ┃
 │ ▾┃                                                                                            ┃  ┃
 │  ┃  BASH                                                                                      ┃  ┃

@@ -220,7 +220,7 @@ fn permission(app: &mut App, buffer: &mut Buffer, area: Rect, card: &DecisionCar
         format!("wants to use {}", card.tool_name)
     };
     let left = (card.expires_at - app.now).max(0);
-    let title = format!("{name} {what} · held {}", age(left));
+    let title = format!("{name} {what} · terminal asks in {}", age(left));
     let from = usize::from(app.act.scroll);
     let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
     app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
