@@ -197,7 +197,7 @@ def run(j):
 
     def from_empty_tree():
         ui = j.interface(cols=100, rows=30)
-        j.require("the tree is empty", ui.sees("no agent yet", "D demo", timeout=30))
+        j.require("the tree is empty", ui.sees("no agent yet", "demo", timeout=30))
         ui.keys("Space", "u", "d")
         return ui
 

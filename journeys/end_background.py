@@ -49,7 +49,7 @@ def run(j):
 
     ui = j.interface()
     j.require("volee lists it", ui.sees(name, timeout=40))
-    j.check("under the background sessions", ui.sees("BACKGROUND"))
+    j.check("under the background sessions", ui.sees("ON THEIR OWN"))
     j.check("the process is alive", J.alive(pid))
     ui.keys("2")
     ui.keys("Escape")

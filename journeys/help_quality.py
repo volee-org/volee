@@ -207,7 +207,7 @@ def run(j):
         # The empty tree draws the hierarchy as a drawing or, when it does not fit, as an outline.
         problems = [p for p in frame_whole(screen, rows, cols) if not p.startswith("no header")]
         j.check("empty tree at {}x{}: whole, frames closed, status line there".format(cols, rows),
-                not problems and "VOLEE" in screen and "S setup" in screen, problems)
+                not problems and "VOLEE" in screen and "setup" in screen, problems)
     ui.keys("?")
     text = ui.screen()
     seen.append(text)
