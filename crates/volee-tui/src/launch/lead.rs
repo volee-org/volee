@@ -28,6 +28,12 @@ pub(super) struct Lead<'a> {
     pub linking: &'a str,
 }
 
+/// What a lead is told when it was started with nothing to do: it takes stock
+/// at once, as its instructions say.
+pub(super) const FIRST_MESSAGE: &str = "Start now: do YOUR FIRST TURN from your instructions \
+    (take stock of the sessions, worktrees and branches), then propose the tidy-up with choices \
+    through ask_human. Change nothing before the person says yes.";
+
 /// The commands that put a session in its place, for the lead's brief.
 pub(super) fn link_commands(volee: &str) -> String {
     format!(

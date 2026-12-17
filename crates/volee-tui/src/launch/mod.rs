@@ -463,7 +463,12 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
         .repos
         .first()
         .ok_or_else(|| "choose a repository".to_owned())?;
-    let task = request.task.trim();
+    // A lead that was given nothing to do starts by taking stock: it never
+    // opens on an empty prompt.
+    let task = match (request.kind, request.task.trim()) {
+        (Kind::Lead, "") => lead::FIRST_MESSAGE,
+        (_, task) => task,
+    };
     if request.kind != Kind::Lead && task.is_empty() {
         return Err(if request.kind == Kind::Mission {
             "say the objective".to_owned()
