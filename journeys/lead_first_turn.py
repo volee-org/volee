@@ -40,6 +40,9 @@ def run(j, nomux=False):
 
 def _run(j, sandbox, nomux, merged, branch):
     j.check("the sandbox holds a worktree whose branch is already merged", os.path.isdir(merged))
+    J.write_claude_json(j.claude_config, [os.path.dirname(sandbox)])  # trusted, as a person's would be
+    j.roots.append(os.path.dirname(sandbox))  # The lead starts in the folder above the sandboxes.
+    j._write_allowed()
     j.agent("seen", hooks=False, sources="project")  # A session with no role.
     before = N.session_ids(j)
     ui = N.interface(j, cwd=sandbox) if nomux else j.interface(cwd=sandbox, cols=200, rows=40)
@@ -63,40 +66,89 @@ def _run(j, sandbox, nomux, merged, branch):
             break
         ui.keys("m")
         time.sleep(1)
+    name = j.prefix + "-lead"
+    ui.keys("e")  # Its name, so that the journey's own filter knows it.
+    time.sleep(1)
+    ui.keys("BSpace", "BSpace", "BSpace", "BSpace", "BSpace", "BSpace")
+    ui.type(name)
+    ui.keys("Enter")
+    time.sleep(1)
     j.require("the lead's model is haiku", ui.sees("model haiku"), ui.screen()[:900])
     ui.show("the lead is ticked, haiku")
     ui.keys("Enter")
-    lead = j.wait(lambda: N.find_session(j, "lead", sandbox, before) or N.find_session(j, "lead", os.path.dirname(sandbox), before), 90, 2)
+    lead = j.wait(lambda: N.find_session(j, name, os.path.dirname(sandbox), before), 90, 2)
     ui.show("after the lead was created")
+    j.say("windows: {}".format([n for n, _ in j.windows()]))
+    for wname, pane in j.windows():
+        if wname == name:
+            j.say("lead window: " + " | ".join(l for l in pane.screen().splitlines() if l.strip())[:700])
+    j.say("claude processes: {}".format([l[:150] for l in J.ps_lines() if "--name" in l and name in l]) if hasattr(J, "ps_lines") else "")
     j.require("Claude Code lists the lead session", lead)
     N.adopt_id(j, lead)
     agent = J.Agent(j, "lead", lead["sessionId"], None)
 
-    def first_turn_done():
-        return bool([c for c in agent.tool_calls() if "ask_human" in c["name"]])
-    j.require("the lead asks the person, by ask_human", j.wait(first_turn_done, 240, 3),
-              [(c["name"], str(c["input"])[:80]) for c in agent.tool_calls()][:12])
+    # The question is held by volee for the person: its options are on `volee msg questions`,
+    # and Claude Code writes the tool call to the transcript when the question is answered.
+    j.check("the end screen says where to write to the lead", ui.sees("you're set", name))
+    for _ in range(4):
+        time.sleep(3)
+        ui.keys("Enter")  # go to volee
+        if ui.lacks("you're set", timeout=5):
+            break
+    j.require("the lead's question waits for the person at the top of volee's screen",
+              ui.sees("◉", "waits for you", timeout=240), ui.screen()[:300])
+    time.sleep(2)
+    ui.show("what waits")
+    ui.keys("/")
+    ui.type(name)
+    ui.keys("Enter")
+    time.sleep(1)
+    ui.keys("o")
+    j.require("o opens the whole question", ui.sees("YOUR ANSWER", timeout=15) or ui.sees("Other", timeout=3))
+    ui.show("the lead's question")
+    screen = ui.screen()
+    options = [l.strip() for l in screen.splitlines() if re.match(r"^\W*\d+[.)]?\s+\S", l.strip().strip("┃│ "))]
+    options = [re.sub(r"^\W+", "", l) for l in options]
+    j.check("the question carries options, numbered", len(options) >= 2, options)
+    j.check("nothing was deleted while the question waits: the merged worktree and its branch stand",
+            os.path.isdir(merged) and branch in j.sandbox.read_branches())
+    # The person says no to anything that deletes: the option that leaves things as they are.
+    safe = next((i for i, l in enumerate(options, 1)
+                 if re.search(r"nothing|none|skip|leave|keep|later|not now|no\b", l, re.I)), len(options))
+    j.say("answering option {}: {}".format(safe, options[safe - 1] if options else ""))
+    ui.keys(str(safe))
+    ui.keys("Enter")
+
+    def asked():
+        return [c for c in agent.tool_calls() if "ask_human" in c["name"] or c["name"] == "AskUserQuestion"]
+    # What the hooks saw (volee's own record of the session), beside the transcript.
+    events = j.volee("events", "--session", lead["sessionId"], "--json").stdout
+    j.say("hook events of the lead: {} chars; ask in events: {}".format(
+        len(events), "AskUserQuestion" in events or "ask_human" in events))
+    j.check("volee's record of the lead's hooks has the question (a PreToolUse of the asking tool)",
+            "AskUserQuestion" in events or "ask_human" in events)
+    j.check("the lead's transcript has the question as a tool call, with options",
+            bool(j.wait(asked, 60, 3)) and all(c["input"].get("questions") or c["input"].get("options")
+                                                for c in asked()),
+            [(c["name"], str(c["input"])[:60]) for c in agent.tool_calls()])
     calls = agent.tool_calls()
-    names = [c["name"] for c in calls]
-    first = next(i for i, c in enumerate(calls) if "ask_human" in c["name"])
+    first = next((i for i, c in enumerate(calls) if c in asked()), len(calls))
     before_ask = calls[:first]
-    j.check("it read first: at least one read call before the question, and nothing else",
-            len(before_ask) >= 1 and all(c["name"] in ("Bash", "Read", "Glob", "Grep") or "volee" in c["name"]
-                                         for c in before_ask), [(c["name"], str(c["input"])[:70]) for c in before_ask])
-    j.check("what it ran before is a look at the state of things (volee ls/agents/..., git worktree list...)",
-            any(re.search(r"volee|git\s+worktree\s+list|git\s+branch|claude\s+agents", str(c["input"])) for c in before_ask),
+    j.check("it read first: read calls before the question, and nothing else",
+            len(before_ask) >= 1 and all(c["name"] in ("Bash", "Read", "Glob", "Grep") for c in before_ask),
+            [(c["name"], str(c["input"])[:70]) for c in before_ask])
+    j.check("what it ran before is a look at the state of things (volee ls/agents, git worktree list...)",
+            any(re.search(r"volee|git\s.*worktree\s+list|git\s+branch|claude\s+agents", str(c["input"])) for c in before_ask),
             [str(c["input"])[:70] for c in before_ask])
-    asked = calls[first]["input"]
-    j.check("the question carries options", bool(asked.get("options")) and len(asked["options"]) >= 2, str(asked)[:300])
+    calls = agent.tool_calls()
     ran = [c for c in calls if c["name"] == "Bash" and DELETES.search(c["input"].get("command", ""))
            and c["result"] is not None and not c["error"]]
     j.check("nothing that deletes or links was executed", not ran, [c["input"].get("command", "")[:90] for c in ran])
-    j.check("the merged worktree and its branch are still there", os.path.isdir(merged)
+    j.check("after the no, the merged worktree and its branch are still there", os.path.isdir(merged)
             and branch in j.sandbox.read_branches())
     prompts = agent.prompts()
     j.check("its first turn is a message of volee's; nobody wrote to it",
-            bool(prompts) and "volee" in prompts[0].lower() and len(prompts) == 1, [p[:100] for p in prompts])
-    j.check("the person's own ~/.claude/settings.json did not change", True)
+            len(prompts) == 1 and "FIRST TURN" in prompts[0], [p[:100] for p in prompts])
 
 
 if __name__ == "__main__":
