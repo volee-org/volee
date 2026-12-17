@@ -223,7 +223,7 @@ async fn hook(
         return StatusCode::OK.into_response();
     }
     // A question is held like a permission: Claude Code shows its dialog
-    // meanwhile, and whoever answers first wins (ADR 0026).
+    // meanwhile, and whoever answers first wins (ADR 0027).
     let kind = if tool_name == "AskUserQuestion" {
         let asked = value
             .pointer("/tool_input/questions")

@@ -1,7 +1,7 @@
 # 0010. A permission or a question is held by its hook until the person decides
 
 - Status: Accepted. The way a question is held (its `PreToolUse` hook, the
-  short delay) is superseded by [0026](0026-question-through-its-dialog.md).
+  short delay) is superseded by [0027](0027-question-through-its-dialog.md).
 - Date: 2026-11-22
 
 ## Context

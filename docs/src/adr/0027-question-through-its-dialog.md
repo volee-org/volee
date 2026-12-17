@@ -1,4 +1,4 @@
-# 0026. A question is held like a permission, beside its terminal dialog
+# 0027. A question is held like a permission, beside its terminal dialog
 
 - Status: Accepted. Supersedes the parts of
   [0010](0010-held-permissions-and-questions.md) about how a question is held

@@ -28,7 +28,7 @@ Sixteen events are subscribed: `SessionStart`, `SessionEnd`,
 `SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted` and
 `PreCompact`. The `PermissionRequest` entry also holds a question
 (`AskUserQuestion`) while Claude Code shows its dialog
-([ADR 0026](../adr/0026-question-through-its-dialog.md)); a connection written
+([ADR 0027](../adr/0027-question-through-its-dialog.md)); a connection written
 before 0.19.2 had a second `PreToolUse` entry for it, which `volee agents
 setup` takes out.
 

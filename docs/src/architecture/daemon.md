@@ -52,7 +52,7 @@ stays finished and says so.
 A `PermissionRequest`, for a tool or for `AskUserQuestion`, is not answered at
 once. The daemon **holds** it until you decide, while Claude Code shows its own
 dialog ([ADR 0010](../adr/0010-held-permissions-and-questions.md),
-[0026](../adr/0026-question-through-its-dialog.md)). A connection written
+[0027](../adr/0027-question-through-its-dialog.md)). A connection written
 before 0.19.2 also holds the `PreToolUse` of `AskUserQuestion`, for the delay
 `held_question_timeout`.
 

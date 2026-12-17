@@ -78,7 +78,7 @@ fn command(wiring: &Wiring, words: &str) -> String {
 
 /// Every entry volee writes, by event, in the order it writes them. A
 /// question is held by the `PermissionRequest` entry like a permission, while
-/// Claude Code shows its dialog (ADR 0026).
+/// Claude Code shows its dialog (ADR 0027).
 fn expected(wiring: &Wiring) -> Vec<(&'static str, Value)> {
     EVENTS
         .iter()
