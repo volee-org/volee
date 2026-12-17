@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━━━━━━━━━━━┓
 │ ▾ LEADS ─────┃                                                                    ┃              ┃
@@ -14,10 +14,10 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ checkout ┃    o            open: everything volee knows of the agent          ┃    ● 2 min   ┃
 │              ┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃    ✓ 3 min   ┃
 │ ▾ ON THEIR OW┃    tab esc      next zone, rail    ← →  fold its section           ┃hed      38%  ┃
-│   ○ try-ratat┃    . / + T      show what ended, filter, new agent, theme          ┃ng       22%  ┃
-│              ┃    S            setup: what volee found, repositories              ┃              ┃
-│ ▾ BACKGROUND ┃    x            close the mission of the agent selected            ┃              ┃
-│   ● nightly-d┃    X            end the agent selected (asks first)                ┃              ┃
+│   ● nightly-d┃    . / + T      show what ended, filter, new agent, theme          ┃ng       22%  ┃
+│   ○ try-ratat┃    S            setup: what volee found, repositories              ┃              ┃
+│              ┃    x            close the mission of the agent selected            ┃              ┃
+│              ┃    X            end the agent selected (asks first)                ┃              ┃
 │              ┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
 │              ┃  A PERMISSION OR A QUESTION                                        ┃              ┃
 │              ┃    o            read the whole of it, answer it                    ┃              ┃
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │              ┃    e E          editor: the file, the worktree                     ┃              │
 │              ┃  No key decides in the first half second.         esc closes       ┃              │
 │ shop-api · fe┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   api-orders                                                                      esc close

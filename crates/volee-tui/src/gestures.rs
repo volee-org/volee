@@ -36,6 +36,8 @@ impl Key {
 pub(crate) const OPEN: Key = Key::Enter;
 /// Starts an agent.
 pub(crate) const NEW: Key = Key::Char('+');
+/// Links the selected session: puts it under a lead or a mission.
+pub(crate) const LINK: Key = Key::Char('L');
 /// Shows every key.
 pub(crate) const HELP: Key = Key::Char('?');
 

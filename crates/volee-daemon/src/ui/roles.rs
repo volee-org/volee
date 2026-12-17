@@ -102,7 +102,6 @@ pub(super) fn apply(file: &RolesFile, agents: &mut [UiAgent], missions: &mut Vec
                 agent.place = Place::Own;
                 agent.mission = None;
                 agent.objective = None;
-                agent.role_source = None;
             }
         }
     }
@@ -198,7 +197,8 @@ mod tests {
             (agents[1].place, agents[1].parent.clone()),
             (Place::Own, None)
         );
-        assert_eq!(agents[1].role_source, None);
+        // Saying "on its own" is a choice: the session is not "without a role".
+        assert_eq!(agents[1].role_source, Some(RoleSource::Linked));
         assert_eq!(agents[2].place, Place::Mission);
         assert_eq!(agents[2].parent.as_deref(), Some("lead1"));
         assert_eq!(agents[2].role_source, Some(RoleSource::Linked));

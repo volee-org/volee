@@ -232,6 +232,23 @@ impl App {
                 }
                 self.done("risk", String::new())
             }
+            Call::Link(session, role) => {
+                let said = role.words();
+                let moved = self.changed(|snapshot, _| {
+                    if let Some(agent) = find(snapshot, &session) {
+                        agent.parent = None;
+                        agent.role_source = Some(volee_proto::roles::RoleSource::Linked);
+                        agent.place = match &role {
+                            volee_proto::roles::Role::Lead => Place::Lead,
+                            volee_proto::roles::Role::Coordinator { .. } => Place::Mission,
+                            volee_proto::roles::Role::Worker { .. } => Place::Worker,
+                            volee_proto::roles::Role::Alone => Place::Own,
+                        };
+                    }
+                });
+                let done = self.done("link", format!("Linked: {said}."));
+                done.or(moved)
+            }
             Call::Journal => {
                 let journal = self.demo.as_ref()?.journal.clone();
                 self.reply(Reply::Journal(journal))

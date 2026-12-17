@@ -23,11 +23,11 @@ expression: "screen(&mut app, width, height)"
 │ model    Opus 5.5            │ ┃                                                                                                                                                           ┃
 │ ctx      38%                 │ ┃                                                                                                                                                           ┃
 │ state    ◉ permission 12 min │ ┃                                                                                                                                                           ┃
+│ role     on its own · no lea…│ ┃                                                                                                                                                           ┃
 │ changes  +212 −18 ↑3         │ ┃                                                                                                                                                           ┃
 │ where    a terminal          │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
 │ ◇ cart totals                │ ┃                                                                                                                                                           ┃
-│                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
@@ -49,6 +49,6 @@ expression: "screen(&mut app, width, height)"
 │ y allow once  a always  n deny  r reason  t terminal  o whole                                                                                                                              │
 │                                                                                                                                                                                            │
 │ shop-api · feat/orders · on its own                                                                                                                                                        │
-│ ↵ View    o Open its card    / Filter                                                                                                                                                      │
+│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   DECIDE   api-orders                                                                                                                                     y allow   n deny   ↵ view   ? help

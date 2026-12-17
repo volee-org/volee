@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  background 1
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
 │ ▾ LEADS ──────────────────── │ ┃    NAME                           ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE               ┃
@@ -14,10 +14,8 @@ expression: "screen(&mut app, width, height)"
 │   ◆ checkout               ◉ │ ┃  ● auth-refactor                  mission    working      7 min   shop-api        main                Opus 5.5   38%                                      ┃
 │                              │ ┃  ● nightly-deps                   on its own working      1 h     shop            deps                Opus 5.5   38%                  background          ┃
 │ ▾ ON THEIR OWN ───────────── │ ┃  ◉ checkout                       mission    1 waits      12 min  shop            main                Opus 5.5   38%                  checkout            ┃
-│   ○ try-ratatui            ○ │ ┃  ◉ lead-shop                      lead       1 waits      41 min  shop            main                Opus 5.5   38%                                      ┃
-│                              │ ┃  ○ try-ratatui                    on its own idle         52 min  sandbox         main                           ?                                        ┃
-│ ▾ BACKGROUND ─────────────── │ ┃                                                                                                                                                           ┃
-│   ● nightly-deps           ● │ ┃                                                                                                                                                           ┃
+│   ● nightly-deps           ● │ ┃  ◉ lead-shop                      lead       1 waits      41 min  shop            main                Opus 5.5   38%                                      ┃
+│   ○ try-ratatui            ○ │ ┃  ○ try-ratatui                    on its own idle         52 min  sandbox         main                           ?                                        ┃
 │                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
 ╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
@@ -28,10 +26,12 @@ expression: "screen(&mut app, width, height)"
 │ ctx      38%                 │ ┃                                                                                                                                                           ┃
 │ state    ◉ permission 12 min │ ┃                                                                                                                                                           ┃
 │ mission  checkout            │ ┃                                                                                                                                                           ┃
+│ role     worker              │ ┃                                                                                                                                                           ┃
 │ changes  +212 −18 ↑3         │ ┃                                                                                                                                                           ┃
 │ where    a terminal          │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
 │ ◇ cart totals                │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
@@ -49,6 +49,6 @@ expression: "screen(&mut app, width, height)"
 │ y allow once  a always  n deny  r reason  t terminal  o whole                                                                                                                              │
 │                                                                                                                                                                                            │
 │ shop-api · feat/orders · worker of checkout                                                                                                                                                │
-│ ↵ View    o Open its card    / Filter                                                                                                                                                      │
+│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   ALL   api-orders                                                                                                         . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit

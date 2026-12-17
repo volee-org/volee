@@ -3,7 +3,7 @@ source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ ▸ finished · docs-api · docs/orders → main ━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃  SUMMARY                                                              ┃
@@ -16,7 +16,7 @@ expression: screen(&mut app)
 │ ▾┏━ merge docs/orders into main? (docs-api) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
 │  ┃  pull request #12 · tip b07d3e8 · risk low                                                 ┃  ┃
 │  ┃  The review found 1 thing(s). It is an opinion, not a gate.                                ┃  ┃
-│ ▾┃                                                                                            ┃  ┃
+│  ┃                                                                                            ┃  ┃
 │  ┃  No branch is deleted. The journal records the result.                                     ┃  ┃
 │  ┃                                                                                            ┃  ┃
 │  ┃  y merge   esc cancel                                                                      ┃  ┃

@@ -3,7 +3,7 @@ source: crates/volee-tui/src/act/tests.rs
 expression: window
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ┏━ RAIL ━━━━━━━━━━━━━━━━━┓ ╭─ TREE · lead-shop ────────────────────────────────────────────────────╮
 ┃ ▾ LEADS ────────────── ┃ │                                                                       │
@@ -16,7 +16,7 @@ expression: window
 ┃ ▾┏━ ignore the project shop-api? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
 ┃  ┃  /work/shop-api                                                                            ┃  │
 ┃  ┃  2 session(s) of shop-api are hidden and their events are ignored: nothing is held for     ┃  │
-┃ ▾┃  you, Claude Code asks in its own terminal. P lists the ignored projects, z there takes    ┃  │
+┃  ┃  you, Claude Code asks in its own terminal. P lists the ignored projects, z there takes    ┃  │
 ┃  ┃  one back.                                                                                 ┃  │
 ┃  ┃                                                                                            ┃  │
 ┃  ┃  y ignore   esc cancel                                                                     ┃  │
@@ -29,6 +29,6 @@ expression: window
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    o Open its card    / Filter                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   api-orders                                                              y yes   esc no

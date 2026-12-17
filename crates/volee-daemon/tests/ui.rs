@@ -677,6 +677,6 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
     let beta = unlinked.agents.iter().find(|a| a.session_id == "s-beta");
     assert_eq!(
         (beta.unwrap().parent.clone(), beta.unwrap().role_source),
-        (None, None)
+        (None, Some(RoleSource::Linked))
     );
 }

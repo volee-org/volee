@@ -3,7 +3,7 @@ source: crates/volee-tui/src/motion/tests.rs
 expression: text(&first)
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  background 1
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
@@ -14,24 +14,24 @@ expression: text(&first)
 │   ◆ checkout               ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│ docs-api       finished     26 min │
 │                              │ ┃                                                          ┊                                                          ┃│   +40 −0 ↑1                        │
 │ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃                  ┊                                                        ┊                                         ┃│                                    │
-│                              │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                          ┃│                                    │
-│ ▾ BACKGROUND ─────────────── │ ┃  │ ● working · 7 min            │                         │ ◉ 1 worker waits             │                          ┃│                                    │
-│   ● nightly-deps           ● │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
-│                              │ ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ┃│                                    │
-│                              │ ┃  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃                                                                           ┊                                         ┃│                                    │
-╭─ worker · api-orders ────────╮ ┃                                                •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•              ┃│                                    │
-│ repo     shop-api            │ ┃                                                ┊                          ┊                          ┊              ┃│                                    │
-│ branch   feat/orders         │ ┃                                    ┏━ api-orders ━━━━━━━━━━┓  ╭─ docs-api ────────────╮  ╭─ web-checkout ────────╮  ┃│                                    │
-│ model    Opus 5.5            │ ┃                                    ┃ ◉ permission · 12 min ┃  │ ✓ finished · 26 min   │  │ ● working · 3 min     │  ┃│                                    │
-│ ctx      38%                 │ ┃                                    ┃ feat/orders           ┃  │ docs/orders           │  │ feat/checkout         │  ┃│                                    │
-│ state    ◉ permission 12 min │ ┃                                    ┃ Opus 5.5              ┃  │ Haiku 4.5             │  │ Opus 5.5              │  ┃│                                    │
-│ mission  checkout            │ ┃                                    ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
-│ changes  +212 −18 ↑3         │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
-│ where    a terminal          │ ┃                                    ┃ Bash: pytest tests/o… ┃  │                       │  │ Edit: src/cart/CartP… │  ┃│                                    │
-│                              │ ┃                                    ┃                       ┃  │                       │  │                       │  ┃│                                    │
-│ ◇ cart totals                │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
+│   ● nightly-deps           ● │ ┃                  ┊                                                        ┊                                         ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                          ┃│                                    │
+│                              │ ┃  │ ● working · 7 min            │                         │ ◉ 1 worker waits             │                          ┃│                                    │
+│                              │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ┃│                                    │
+╭─ worker · api-orders ────────╮ ┃  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ┃│                                    │
+│ repo     shop-api            │ ┃                                                                           ┊                                         ┃│                                    │
+│ branch   feat/orders         │ ┃                                                •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•              ┃│                                    │
+│ model    Opus 5.5            │ ┃                                                ┊                          ┊                          ┊              ┃│                                    │
+│ ctx      38%                 │ ┃                                    ┏━ api-orders ━━━━━━━━━━┓  ╭─ docs-api ────────────╮  ╭─ web-checkout ────────╮  ┃│                                    │
+│ state    ◉ permission 12 min │ ┃                                    ┃ ◉ permission · 12 min ┃  │ ✓ finished · 26 min   │  │ ● working · 3 min     │  ┃│                                    │
+│ mission  checkout            │ ┃                                    ┃ feat/orders           ┃  │ docs/orders           │  │ feat/checkout         │  ┃│                                    │
+│ role     worker              │ ┃                                    ┃ Opus 5.5              ┃  │ Haiku 4.5             │  │ Opus 5.5              │  ┃│                                    │
+│ changes  +212 −18 ↑3         │ ┃                                    ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
+│ where    a terminal          │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
+│                              │ ┃                                    ┃ Bash: pytest tests/o… ┃  │                       │  │ Edit: src/cart/CartP… │  ┃│                                    │
+│ ◇ cart totals                │ ┃                                    ┃                       ┃  │                       │  │                       │  ┃│                                    │
+│                              │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
 │                              │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
 │                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
@@ -49,6 +49,6 @@ expression: text(&first)
 │ y allow once  a always  n deny  r reason  t terminal  o whole                                                                                                                              │
 │                                                                                                                                                                                            │
 │ shop-api · feat/orders · worker of checkout                                                                                                                                                │
-│ ↵ View    o Open its card    / Filter                                                                                                                                                      │
+│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   api-orders                                                                                                        . 2 hidden   ↵ view   o open   / filter   + new   ? help   q quit
