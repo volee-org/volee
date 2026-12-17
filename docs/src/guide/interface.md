@@ -86,7 +86,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
 | `space o` | Open: everything volee knows of the agent |
 | `space u s`, `u t`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), demo |
-| `space s k` | All the keys of the screen |
+| `space k` | All the keys of the screen (also `?`) |
 | `space n` | Messages |
 | `space q` | Quit |
 

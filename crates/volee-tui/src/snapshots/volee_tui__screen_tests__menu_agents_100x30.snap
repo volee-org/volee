@@ -27,7 +27,7 @@ expression: "screen(&mut app, width, height)"
 │       Run the order tests          │ m new mission    one goal, several repositories            ││
 │ y allow once  a always  n deny  r r│ a link…          put the selected one under a lead         ││
 │                                    │ u unlink         back to: on its own                       ││
-│                                    │ t tell its role n…your turn, on its socket                 ││
+│                                    │ t tell its role  now, on its socket (your turn)            ││
 │ shop-api · feat/orders · worker of │ c close mission  its coordinator is told (asks)            ││
 │ ↵ View    L Link    o Open its card│ k end agent      asks first, never by typing               ││
 ╰────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯

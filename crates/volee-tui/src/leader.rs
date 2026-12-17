@@ -91,8 +91,8 @@ const AGENTS: &[Entry] = &[
     go('u', "unlink", "back to: on its own", Act::Unlink),
     go(
         't',
-        "tell its role now",
-        "your turn, on its socket",
+        "tell its role",
+        "now, on its socket (your turn)",
         Act::TellRole,
     ),
     go(
@@ -127,14 +127,12 @@ const INTERFACE: &[Entry] = &[
     go('d', "demo", "the interface on invented agents", Act::Demo),
 ];
 
-const SEARCH: &[Entry] = &[go('k', "all keys", "every key of this screen", Act::Keys)];
-
 pub(crate) const ROOT: &[Entry] = &[
     group('a', "agents…", "lead, worker, mission, link, end", AGENTS),
     group('g', "git…", "changes, review, fix, merge", GIT),
     go('o', "open", "everything volee knows of it", Act::Card),
     group('u', "interface…", "theme, setup, demo", INTERFACE),
-    group('s', "search…", "all keys", SEARCH),
+    go('k', "keys", "every key of this screen (also ?)", Act::Keys),
     go(
         'n',
         "messages",
