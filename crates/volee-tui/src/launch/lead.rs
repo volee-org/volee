@@ -120,6 +120,10 @@ pub(super) fn brief(lead: &Lead) -> String {
          propose it (`{volee} propose -- git worktree remove <path>`) and the person presses \
          Enter.\n\n\
          HARD RULES\n\
+         - Your perimeter is the repositories listed above and the worktrees volee made for \
+         them. Do not look anywhere else: not the rest of the home, not another repository, \
+         not the folder the volee program sits in. If you need something outside it, ask the \
+         person with `ask_human`.\n\
          - You never delete anything without the person's yes for that precise change: no \
          worktree, no branch, no file. You never push, merge or close a mission yourself; \
          finished work is reviewed and merged by the person from their interface, and a mission \
@@ -188,6 +192,13 @@ mod tests {
     #[test]
     fn the_first_message_is_a_short_human_sentence() {
         assert!(FIRST_MESSAGE.len() < 80 && !FIRST_MESSAGE.contains("FIRST TURN"));
+    }
+
+    #[test]
+    fn the_perimeter_is_named_and_outside_it_the_person_is_asked() {
+        let text = text();
+        assert!(text.contains("Your perimeter is the repositories listed above"));
+        assert!(text.contains("not the folder the volee program sits in"));
     }
 
     #[test]
