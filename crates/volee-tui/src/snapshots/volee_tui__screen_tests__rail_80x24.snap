@@ -17,7 +17,7 @@ expression: "screen(&mut app, 80, 24)"
 ┃   ● nightly-deps             ● ┃            worker      ● working       22%  ┃
 ┃   ○ try-ratatui              ○ ┃                                             ┃
 ┃                                ┃                                             ┃
-┃                                ┃━━━━━━━━━━━━━━━━━━━━━━━━ 2 hidden · . show ━━┛
+┃                                ┃ed session, 1 old subagent hidden · . show ━━┛
 ┃                                ┃ion ──────────────────────────────── 12 min ─╮
 ┃                                ┃                                             │
 ┃                                ┃                                             │

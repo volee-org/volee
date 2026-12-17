@@ -33,7 +33,8 @@ enum Command {
     /// with no daemon, no Claude Code and no quota. Nothing is written.
     Demo,
     /// Set volee up with the help of a Claude Code session: it asks how you
-    /// work and proposes each change, which you run.
+    /// work and proposes your projects and the role of each session; nothing is
+    /// written until you validate it on the screen (`↵`, then `y`).
     Setup {
         /// Only print what was found: Claude Code, the multiplexer, the open
         /// sessions, the repositories and the hooks. Nothing is written.

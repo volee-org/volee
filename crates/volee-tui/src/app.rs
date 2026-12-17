@@ -553,20 +553,45 @@ impl App {
         self.closed_open || self.show_hidden
     }
 
-    /// How many agents and subagents `.` would add.
-    pub(crate) fn hidden(&self) -> usize {
+    /// How many ended sessions and how many old subagents `.` would add.
+    pub(crate) fn hidden_parts(&self) -> (usize, usize) {
         if self.show_hidden {
-            return 0;
+            return (0, 0);
         }
         self.snapshot
             .agents
             .iter()
-            .map(|agent| {
-                usize::from(self.own_status(agent) == Status::Gone && !agent.kept)
-                    + agent.subagents.len()
-                    - crate::tree::subagents(self, agent).len()
+            .fold((0, 0), |(ended, old), agent| {
+                (
+                    ended + usize::from(self.own_status(agent) == Status::Gone && !agent.kept),
+                    old + agent.subagents.len() - crate::tree::subagents(self, agent).len(),
+                )
             })
-            .sum()
+    }
+
+    /// How many agents and subagents `.` would add.
+    pub(crate) fn hidden(&self) -> usize {
+        let (ended, old) = self.hidden_parts();
+        ended + old
+    }
+
+    /// What `.` would add, in words: `1 ended session`, `2 old subagents`.
+    pub(crate) fn hidden_words(&self) -> String {
+        let (ended, old) = self.hidden_parts();
+        let mut parts = Vec::new();
+        if ended > 0 {
+            parts.push(format!(
+                "{ended} ended session{}",
+                if ended == 1 { "" } else { "s" }
+            ));
+        }
+        if old > 0 {
+            parts.push(format!(
+                "{old} old subagent{}",
+                if old == 1 { "" } else { "s" }
+            ));
+        }
+        parts.join(", ")
     }
 
     /// The listed agents, the most urgent first, then the one that has been

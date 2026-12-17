@@ -38,7 +38,11 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     crate::demo::notes(app, buffer, inside);
     let hidden = app.hidden();
     if hidden > 0 {
-        let text = format!(" {hidden} hidden · . show ");
+        let words = app.hidden_words();
+        let mut text = format!(" {words} hidden · . show ");
+        if area.width <= u16::try_from(text.len()).unwrap_or(0) + 4 {
+            text = format!(" {hidden} hidden · . show ");
+        }
         let width = u16::try_from(text.len()).unwrap_or(0);
         if area.width > width + 4 {
             put(

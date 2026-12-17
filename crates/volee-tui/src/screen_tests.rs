@@ -576,6 +576,7 @@ fn x_outside_a_mission_of_volee_says_why() {
 fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
     let mut app = on_mission("checkout");
     assert_eq!(app.hidden(), 1, "only the ended session on its own");
+    assert_eq!(app.hidden_words(), "1 ended session");
     let folded = screen(&mut app, 190, 50);
     assert!(folded.contains("web-checkout") && folded.contains("ended"));
     assert!(folded.contains("closed (2)") && !folded.contains("Passkeys"));

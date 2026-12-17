@@ -21,7 +21,7 @@ expression: colored(&buffer)
 {a9aab1/e6e7ed}│                        │ {0f4b6e/e6e7ed}┃                                                                       ┃
 {a9aab1/e6e7ed}│                        │ {0f4b6e/e6e7ed}┃                                                                       ┃
 {a9aab1/e6e7ed}│                        │ {0f4b6e/e6e7ed}┃                                                                       ┃
-{a9aab1/e6e7ed}╰─ {6c6e75/e6e7ed}? keys {a9aab1/e6e7ed}───────────────╯ {0f4b6e/e6e7ed}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ {6c6e75/e6e7ed}2 hidden · . show {0f4b6e/e6e7ed}━━┛
+{a9aab1/e6e7ed}╰─ {6c6e75/e6e7ed}? keys {a9aab1/e6e7ed}───────────────╯ {0f4b6e/e6e7ed}┗━━━━━━━━━━━━━━━━━━━━ {6c6e75/e6e7ed}1 ended session, 1 old subagent hidden · . show {0f4b6e/e6e7ed}━━┛
 {8c4351/e6e7ed}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {8c4351/e6e7ed}│ {343b58/e6e7ed}Bash  pytest tests/orders -q                                                                     {8c4351/e6e7ed}│
 {8c4351/e6e7ed}│       {6c6e75/e6e7ed}Run the order tests                                                                        {8c4351/e6e7ed}│

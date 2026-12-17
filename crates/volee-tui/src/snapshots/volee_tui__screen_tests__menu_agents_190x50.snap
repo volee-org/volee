@@ -42,7 +42,7 @@ expression: "screen(&mut app, width, height)"
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                             ╭─ ␣ a · agents · applies to api-orders ─────────────────────╮│
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━│ l new lead       a session you talk to                     │╯
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old sub│ l new lead       a session you talk to                     │╯
 ╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ w new worker     one task, one repository                  │╮
 │ Bash  pytest tests/orders -q                                                                                                 │ m new mission    one goal, several repositories            ││
 │       Run the order tests                                                                                                    │ a link…          put the selected one under a lead         ││
