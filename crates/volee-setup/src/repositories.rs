@@ -151,6 +151,7 @@ pub(crate) fn find(
         let tree = tree_of(&git, &session.directory, problems);
         let reached = reached(user, tree.as_ref(), port);
         sessions.push(Session {
+            id: session.id.clone(),
             name: session.name.clone(),
             directory: session.directory.display().to_string(),
             status: session.status,

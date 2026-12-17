@@ -355,50 +355,98 @@ fn the_setup_expects_hooks_on_the_port_the_daemon_remembered() {
     assert_eq!(session.sessions.list[0].hooks, "yes");
 }
 
-#[test]
-fn the_roles_of_the_registry_come_first_then_the_ones_the_ai_proposed() {
-    use crate::roles::{Role, RoleLine, Source};
-    let machine = World::new();
-    let state = tempfile::tempdir().unwrap();
-    let registry = machine.home.join(".local/state/rex-cockpit/agents.json");
-    fs::create_dir_all(registry.parent().unwrap()).unwrap();
-    fs::write(
-        &registry,
-        r#"{"workers": {"b": {"claude_name": "api", "mission": "shop"}}}"#,
-    )
-    .unwrap();
-    let line = |session: &str, role| RoleLine {
+fn role_line(session: &str, role: roles::Role) -> roles::RoleLine {
+    roles::RoleLine {
         session: session.to_owned(),
+        id: None,
+        unsure: false,
         harness: String::new(),
         role,
         under: None,
-        source: Source::Ai,
+        source: roles::Source::Ai,
         note: "because".to_owned(),
-    };
+    }
+}
+
+fn registry_of(world: &World, json: &str) {
+    let registry = world.home.join(".local/state/rex-cockpit/agents.json");
+    fs::create_dir_all(registry.parent().unwrap()).unwrap();
+    fs::write(&registry, json).unwrap();
+}
+
+#[test]
+fn the_registry_is_matched_by_session_id_then_the_ai_proposed_roles() {
+    use crate::roles::{Role, Source};
+    let world = World::new();
+    let state = tempfile::tempdir().unwrap();
+    // The sessions are s0 (`api`) and s1 (`notes`).
+    registry_of(
+        &world,
+        r#"{"workers": {"b": {"claude_name": "renamed", "claude_session": "s0",
+                              "mission": "shop"}}}"#,
+    );
     proposal::write(
         state.path(),
         &proposal::Proposal {
-            roles: vec![line("api", Role::Alone), line("notes", Role::Alone)],
+            roles: vec![
+                role_line("s0", Role::Alone),
+                role_line("notes", Role::Alone),
+            ],
             ..Default::default()
         },
     )
     .unwrap();
-    let found = machine.detect_in(
-        &machine.home,
+    let found = world.detect_in(
+        &world.home,
         "2.1.347",
-        &[("api", &machine.home), ("notes", &machine.home)],
+        &[("api", &world.home), ("notes", &world.home)],
         Some(state.path().to_owned()),
     );
     let got: Vec<_> = found
         .roles
         .iter()
-        .map(|l| (l.session.as_str(), l.role, l.source))
+        .map(|l| (l.id.as_deref().unwrap(), l.role, l.source))
         .collect();
+    // The registry holds s0 by its identifier, even though the name differs,
+    // and has the last word on it; `notes` comes from the AI by its unique name.
     assert_eq!(
         got,
         vec![
-            ("api", Role::Worker, Source::Registry),
-            ("notes", Role::Alone, Source::Ai)
+            ("s0", Role::Worker, Source::Registry),
+            ("s1", Role::Alone, Source::Ai)
         ]
     );
+}
+
+#[test]
+fn two_sessions_of_one_name_are_never_ranged_by_it() {
+    use roles::Role;
+    let world = World::new();
+    let state = tempfile::tempdir().unwrap();
+    registry_of(
+        &world,
+        r#"{"workers": {"b": {"claude_name": "volee setup", "mission": "shop"}}}"#,
+    );
+    proposal::write(
+        state.path(),
+        &proposal::Proposal {
+            roles: vec![role_line("volee setup", Role::Worker)],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let found = world.detect_in(
+        &world.home,
+        "2.1.347",
+        &[("volee setup", &world.home), ("volee setup", &world.home)],
+        Some(state.path().to_owned()),
+    );
+    assert_eq!(found.roles.len(), 2);
+    for line in &found.roles {
+        assert!(line.unsure, "{line:?}");
+        assert_eq!(line.role, Role::Alone);
+        assert_eq!(line.note, "2 sessions are named volee setup");
+    }
+    let ids: Vec<_> = found.roles.iter().map(|l| l.id.clone().unwrap()).collect();
+    assert_eq!(ids, ["s0", "s1"]);
 }

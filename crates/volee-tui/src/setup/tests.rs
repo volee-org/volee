@@ -74,6 +74,7 @@ fn repository(
 
 fn session(name: &str, directory: &str, status: &'static str, hooks: &'static str) -> Session {
     Session {
+        id: format!("id-{name}"),
         name: Some(name.to_owned()),
         directory: format!("{HOME}/{directory}"),
         status,
@@ -1178,6 +1179,8 @@ fn role(
 ) -> volee_setup::roles::RoleLine {
     volee_setup::roles::RoleLine {
         session: session.to_owned(),
+        id: Some(format!("id-{session}")),
+        unsure: false,
         harness: harness.to_owned(),
         role,
         under: under.map(str::to_owned),

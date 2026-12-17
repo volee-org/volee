@@ -224,7 +224,7 @@ impl SetupHost for Host {
             let done = volee_proto::blocking::call::<RolesLink>(
                 &self.paths.socket,
                 LinkParams {
-                    session: choice.session.clone(),
+                    session: choice.id.clone().unwrap_or_else(|| choice.session.clone()),
                     role,
                     source,
                 },
