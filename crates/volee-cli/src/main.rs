@@ -390,7 +390,7 @@ enum DaemonCommand {
 enum LinkRole {
     /// A lead: you talk to it, it starts the others.
     Lead,
-    /// No attachment; this is also how a session is unlinked.
+    /// Linked to nothing; this is also how a session is unlinked.
     Alone,
     /// One task, of a mission (under its coordinator) or straight of a lead.
     #[command(group(clap::ArgGroup::new("of").required(true).args(["lead", "mission"])))]

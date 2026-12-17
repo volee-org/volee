@@ -138,12 +138,12 @@ impl LinkForm {
         });
         choices.push(Choice {
             label: "on its own".to_owned(),
-            detail: "no attachment (this is also how you unlink)".to_owned(),
+            detail: "no link (this is also how you unlink)".to_owned(),
             role: Role::Alone,
             asks_name: false,
         });
         let now = if agent.place == Place::Own && agent.role_source.is_none() {
-            "on its own, without attachment".to_owned()
+            "on its own, not linked".to_owned()
         } else {
             role_words(agent)
         };
@@ -420,7 +420,7 @@ mod tests {
                 "on its own"
             ]
         );
-        assert!(form.header.contains("without attachment"));
+        assert!(form.header.contains("not linked"));
     }
 
     #[test]

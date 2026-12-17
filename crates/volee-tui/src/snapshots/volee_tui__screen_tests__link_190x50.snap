@@ -7,11 +7,11 @@ expression: "screen(&mut app, width, height)"
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · on their own ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃ ┏━ try-ratatui ━━━━━━━━━┓  ╭─ nightly-deps ────────╮                                                                ┃│ ◉ WAITING FOR YOU · 1              │
-│   ◆ lead-shop              ◉ │ ┃ ┃ ○ idle · 52 min       ┃  │ ● working · 1 h       │                                                                ┃│ api-orders     permission   12 min │
+│   ◆ lead-shop              ◉ │ ┃ ┃ ○ idle · 52 min       ┃  │ ● working · 1 h       │                                                                ┃│ api-orders    permission    12 min │
 │                              │ ┃ ┃ main                  ┃  │ deps                  │                                                                ┃│   Bash: pytest tests/orders -q     │
 │ ▾ MISSIONS ───────────────── │ ┃ ┃ model ?               ┃  │ Opus 5.5              │                                                                ┃│                                    │
 │   ◆ auth-refactor          ● │ ┃ ┃ ctx ▱▱▱▱▱▱▱▱ ?        ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │                                                                ┃│ ✓ TO READ · 1                      │
-│   ◆ checkout               ◉ │ ┃ ┃                       ┃  │                       │                                                                ┃│ docs-api       finished     26 min │
+│   ◆ checkout               ◉ │ ┃ ┃                       ┃  │                       │                                                                ┃│ docs-api      finished      26 min │
 │                              │ ┃ ┃                       ┃  │                       │                                                                ┃│   +40 −0 ↑1                        │
 │ ▾ ON THEIR OWN ───────────── │ ┃ ┃                       ┃  │                       │                                                                ┃│                                    │
 │   ● nightly-deps           ● │ ┃ ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                                                ┃│                                    │
@@ -19,14 +19,14 @@ expression: "screen(&mut app, width, height)"
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 ╰─ ? keys ─────────────────────╯ ┃               ┏━ link · try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓          ┃│                                    │
-╭─ on its own · try-ratatui ───╮ ┃               ┃  Claude Code · a terminal · on its own, without attachment                               ┃          ┃│                                    │
+╭─ on its own · try-ratatui ───╮ ┃               ┃  Claude Code · a terminal · on its own, not linked                                       ┃          ┃│                                    │
 │ repo     sandbox             │ ┃               ┃                                                                                          ┃          ┃│                                    │
 │ branch   main                │ ┃               ┃  WHERE DOES IT GO?                                                                       ┃          ┃│                                    │
 │ model    ?                   │ ┃               ┃                                                                                          ┃          ┃│                                    │
 │ ctx      ?                   │ ┃               ┃  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ┃          ┃│                                    │
 │ state    ○ idle 52 min       │ ┃               ┃    2  new mission under lead-shop           this session becomes its coordinator         ┃          ┃│                                    │
 │ role     on its own · no lea…│ ┃               ┃    3  make it a lead                        you talk to it, it starts the others         ┃          ┃│                                    │
-│ where    a terminal          │ ┃               ┃    4  on its own                            no attachment (this is also how you unlink)  ┃          ┃│                                    │
+│ where    a terminal          │ ┃               ┃    4  on its own                            no link (this is also how you unlink)        ┃          ┃│                                    │
 │                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
 │                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
 │                              │ ┃               ┃  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ┃          ┃│                                    │

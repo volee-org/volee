@@ -38,7 +38,7 @@ pub enum Role {
         #[serde(default)]
         lead: Option<String>,
     },
-    /// No attachment; this is also how a session is unlinked.
+    /// Linked to nothing; this is also how a session is unlinked.
     Alone,
 }
 
