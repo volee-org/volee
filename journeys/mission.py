@@ -89,8 +89,21 @@ def run(j):
     def resting():
         by = listed(j)
         return all(state(by.get(n)) == "idle" for n in (lead, mission, worker))
+    finished = time.time()
     j.require("the three agents rest", j.wait(resting, 240, 2),
               {n: state(a) for n, a in listed(j).items()})
+    # The coordinator finishes its turn and rests; it does not stay "working" by polling.
+    j.say("the coordinator rested {:.0f} s after the worker's file was seen".format(time.time() - finished))
+    boss_agent = J.Agent(j, mission, agents[mission]["session_id"], None)
+    calls = boss_agent.tool_calls("Bash")
+    polls = [c for c in calls if " ls" in c["input"].get("command", "")
+             and "volee" in c["input"].get("command", "")]
+    sleeps = [c for c in calls if "sleep" in c["input"].get("command", "")]
+    j.check("the coordinator's transcript has no loop: at most 3 `volee ls`, no sleep",
+            len(polls) <= 3 and not sleeps,
+            [c["input"].get("command", "")[:80] for c in polls + sleeps])
+    j.check("and it is idle, listed as such, a while after the worker finished",
+            state(listed(j).get(mission)) == "idle")
 
     # ---- an agent ends: it stays, as ended, while the mission is open ----------
     ui.keys("Space", "a", "k")
