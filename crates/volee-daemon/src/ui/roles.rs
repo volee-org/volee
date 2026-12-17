@@ -254,11 +254,7 @@ mod tests {
         ];
         assert_eq!(session_of("alpha", &agents).unwrap(), "abc123");
         assert_eq!(session_of("ade", &agents).unwrap(), "ade456");
-        assert!(
-            session_of("ab", &agents)
-                .unwrap_err()
-                .contains("2 sessions")
-        );
+        assert!(session_of("a", &agents).unwrap_err().contains("2 sessions"));
         assert!(session_of("zzz", &agents).is_err());
     }
 
