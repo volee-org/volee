@@ -2,7 +2,9 @@
 //! relay keys to it, **only while the view is open**, and only in a pane
 //! found for sure.
 //!
-//! The pane stays where it is: nothing is stopped, moved or resized. A view
+//! The pane stays where it is: nothing is stopped or moved. A Rex pane is
+//! made as big as the view while the view is open, and gets its size back
+//! when it closes (ADR 0026); a tmux pane is not resized. A view
 //! is one thread ([`run`]) that holds a connection to the multiplexer, reads
 //! the screen when the multiplexer says it changed, and passes keys on while
 //! the agent is the program in front of the pane's terminal.
@@ -131,7 +133,8 @@ impl Handle {
 
 impl Handle {
     /// Tells a terminal of volee's own (see [`run_program`]) that its view is
-    /// now `size`. A view of a pane ignores it: a pane is never resized.
+    /// now `size`. A view of a Rex pane asks Rex for that size and gives the
+    /// pane back as it was when it ends; a view of a tmux pane ignores it.
     pub fn resize(&self, size: Size) {
         let _ = self.0.send(worker::Message::Resize(size));
     }

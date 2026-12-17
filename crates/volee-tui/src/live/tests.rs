@@ -182,9 +182,25 @@ fn a_pane_larger_than_the_view_is_cut_around_its_bottom() {
 }
 
 #[test]
-fn a_smaller_pane_is_framed_and_never_resized() {
+fn a_smaller_pane_is_framed_until_rex_gives_its_size() {
     let mut app = viewing(60, 12);
     insta::assert_snapshot!("live_small_100x30", screen(&mut app, 100, 30));
+}
+
+#[test]
+fn a_rex_pane_takes_the_size_of_the_view_and_a_tmux_pane_does_not() {
+    let rex = viewing(80, 24);
+    assert!(
+        rex.live
+            .as_ref()
+            .is_some_and(super::LiveView::takes_the_size)
+    );
+    let mut tmux = app();
+    press(&mut tmux, KeyCode::Enter, KeyModifiers::NONE);
+    tmux.live_said(Said::Found("tmux"));
+    tmux.live_said(Said::Update(Update::Frame(Box::new(frame(60, 12)))));
+    assert!(tmux.live.as_ref().is_some_and(|v| !v.takes_the_size()));
+    assert!(screen(&mut tmux, 100, 30).contains("volee does not resize a tmux pane"));
 }
 
 #[test]

@@ -30,5 +30,5 @@ expression: "screen(&mut app, 100, 30)"
          │line 22 ────────────────────────────────────────────────────────────────────────│
          │line 23 ────────────────────────────────────────────────────────────────────────│
          ╰────────────────────────────────────────────────────────────────────────────────╯
-          the pane is 80x24: volee never resizes it
+          the pane is 80x24: Rex has not given volee its size
   VIEW   nothing you type is sent                                          ctrl+q back to the tree

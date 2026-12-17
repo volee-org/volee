@@ -1,6 +1,7 @@
 //! The view on screen: a header, the pane, a bottom line that says where the
 //! keys go. A pane larger than the room is cut around its cursor, keeping the
-//! bottom; a smaller one is framed. The pane itself is never resized.
+//! bottom; a smaller one is framed. A Rex pane is made as big as the view
+//! (ADR 0026); a tmux pane is never resized.
 //!
 //! A pane taller than the room folds its runs of blank rows into one line
 //! first (the rule of ADR 0017): Claude Code pins its prompt to the bottom of
@@ -383,7 +384,14 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             boxed(buffer, outer, "", Box::Plain);
             info = format!("{columns}x{rows}");
             if outer.bottom() < body.bottom() {
-                let note = format!("the pane is {columns}x{rows}: volee never resizes it");
+                let note = if view.multiplexer == "Rex" {
+                    format!("the pane is {columns}x{rows}: Rex has not given volee its size")
+                } else {
+                    format!(
+                        "the pane is {columns}x{rows}: volee does not resize a {} pane",
+                        view.multiplexer
+                    )
+                };
                 put(
                     buffer,
                     outer.x + 1,

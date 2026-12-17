@@ -61,6 +61,12 @@ pub(crate) trait Backend {
     fn idle(&mut self) -> Result<(), Fault> {
         Ok(())
     }
+    /// Asks the pane to be `size` for as long as the view is open (ADR 0026).
+    /// The pane's own size is given back when the backend is dropped, on every
+    /// way out of the view. A backend that cannot resize a pane ignores it.
+    fn resize(&mut self, _size: crate::Size) -> Result<(), Fault> {
+        Ok(())
+    }
 }
 
 pub(crate) fn serve(
@@ -135,7 +141,13 @@ fn view(
                 backend.send(&input)?;
             }
             Ok(Message::Changed) => changed = true,
-            Ok(Message::Resize(_)) => {}
+            Ok(Message::Resize(size)) => {
+                // A refusal leaves the pane as it is: the view still works,
+                // at the pane's size.
+                if backend.resize(size).is_ok() {
+                    changed = true;
+                }
+            }
             Ok(Message::Lost(fault)) => return Err(fault.into()),
             Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
             Err(RecvTimeoutError::Timeout) => backend.idle()?,
@@ -155,6 +167,7 @@ mod tests {
     struct Pane {
         reads: u32,
         sent: Vec<Input>,
+        resized: Vec<crate::Size>,
     }
 
     impl Backend for Pane {
@@ -170,6 +183,10 @@ mod tests {
         }
         fn send(&mut self, input: &Input) -> Result<(), Fault> {
             self.sent.push(input.clone());
+            Ok(())
+        }
+        fn resize(&mut self, size: crate::Size) -> Result<(), Fault> {
+            self.resized.push(size);
             Ok(())
         }
     }
@@ -214,6 +231,7 @@ mod tests {
         let mut pane = Pane {
             reads: 0,
             sent: Vec::new(),
+            resized: Vec::new(),
         };
         let mut said = Vec::new();
         serve(
@@ -266,6 +284,7 @@ mod tests {
         let mut pane = Pane {
             reads: 0,
             sent: Vec::new(),
+            resized: Vec::new(),
         };
         let mut said = Vec::new();
         // There when the view opens; gone once a frame is shown, and the key
@@ -281,6 +300,17 @@ mod tests {
         });
         assert_eq!(pane.sent, []);
         assert!(matches!(said[..], [Update::Frame(_), Update::Left(_)]));
+    }
+
+    #[test]
+    fn a_resize_reaches_the_pane() {
+        let size = crate::Size {
+            columns: 100,
+            rows: 28,
+        };
+        let (pane, said) = drive(vec![true], vec![Message::Resize(size)]);
+        assert_eq!(pane.resized, [size]);
+        assert!(said.iter().all(|u| matches!(u, Update::Frame(_))));
     }
 
     #[test]

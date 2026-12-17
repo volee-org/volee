@@ -103,6 +103,12 @@ impl LiveView {
         }
     }
 
+    /// Whether the pane is made as big as the view: a terminal of volee's
+    /// own, or a Rex pane (ADR 0026). tmux is not resized.
+    pub(crate) fn takes_the_size(&self) -> bool {
+        self.own || self.multiplexer == "Rex"
+    }
+
     /// Whether keys go to the pane.
     pub(crate) fn typing(&self) -> bool {
         matches!(self.phase, Phase::Opening | Phase::Live)

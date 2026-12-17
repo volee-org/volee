@@ -22,7 +22,7 @@ use tungstenite::{Message as Ws, WebSocket};
 use crate::presence::Processes;
 use crate::screen::{Cursor, Frame, render};
 use crate::worker::{Backend, Fault, Message};
-use crate::{Code, Input, Key};
+use crate::{Code, Input, Key, Size};
 
 const CONTROL: &str = "rex.control.v1";
 const DATA: &str = "rex.data.terminal.v1";
@@ -153,8 +153,100 @@ fn fault_of(method: &str, error: &Value) -> Fault {
     }
 }
 
+/// What Rex is asked, and answers: the control connection, or a fake in tests.
+trait Api {
+    fn call(&mut self, method: &str, payload: &Value) -> Result<Value, Fault>;
+}
+
+impl Api for Control {
+    fn call(&mut self, method: &str, payload: &Value) -> Result<Value, Fault> {
+        Control::call(self, method, payload)
+    }
+}
+
+/// A pane as it was before the view took its size (ADR 0026).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Original {
+    columns: u32,
+    rows: u32,
+}
+
+/// The size volee gives a pane while its view is open, and the way back.
+/// Rex applies a size at once only to the owner of a block (or when nobody
+/// owns it), so the view takes the block, and gives both back.
+#[derive(Default)]
+struct Sizing {
+    original: Option<Original>,
+    current: Option<Size>,
+}
+
+impl Sizing {
+    fn apply(&mut self, api: &mut dyn Api, at: &Where, size: Size) -> Result<(), Fault> {
+        if self.current == Some(size) {
+            return Ok(());
+        }
+        if self.original.is_none() {
+            let grid = at.terminal(api, "size", &json!({}))?;
+            let number = |name: &str| grid[name].as_u64().and_then(|n| u32::try_from(n).ok());
+            // Recorded before the block is taken: whatever happens next, the
+            // way back is known.
+            self.original = Some(Original {
+                columns: number("columns").unwrap_or(0),
+                rows: number("rows").unwrap_or(0),
+            });
+            api.call(
+                "session.own_block",
+                &json!({"session_id": at.session, "block_ids": [at.block], "mode": "take"}),
+            )?;
+        }
+        at.terminal(
+            api,
+            "resize",
+            &json!({"columns": size.columns, "rows": size.rows}),
+        )?;
+        self.current = Some(size);
+        Ok(())
+    }
+
+    /// Gives the block back at its size. Best effort: Rex also lets go of a
+    /// block whose owner's connection closes.
+    fn restore(&mut self, api: &mut dyn Api, at: &Where) {
+        self.current = None;
+        let Some(original) = self.original.take() else {
+            return;
+        };
+        if original.columns > 0 && original.rows > 0 {
+            let _ = at.terminal(
+                api,
+                "resize",
+                &json!({"columns": original.columns, "rows": original.rows}),
+            );
+        }
+        let _ = api.call(
+            "session.disown_block",
+            &json!({"session_id": at.session, "block_ids": [at.block]}),
+        );
+    }
+}
+
+/// Where a pane is.
+struct Where {
+    session: String,
+    block: String,
+}
+
+impl Where {
+    fn terminal(&self, api: &mut dyn Api, method: &str, args: &Value) -> Result<Value, Fault> {
+        api.call(
+            &format!("com.superlogical.terminal.{method}"),
+            &json!({"session_id": self.session, "block_id": self.block, "args": args}),
+        )
+    }
+}
+
 struct Rex {
     control: Control,
+    sizing: Sizing,
     session: String,
     block: String,
     /// The data connection, closed to stop its reader.
@@ -200,6 +292,7 @@ pub(crate) fn connect(
     thread::spawn(move || watch(&mut data, &path, &stop, &changes));
     Ok(Box::new(Rex {
         control,
+        sizing: Sizing::default(),
         session: pane.session.clone(),
         block: pane.id.clone(),
         stream,
@@ -237,6 +330,13 @@ fn watch(data: &mut Socket, socket: &Path, stopping: &AtomicBool, changes: &Send
 
 impl Drop for Rex {
     fn drop(&mut self) {
+        // The pane goes back to its size and its owner before anything is
+        // closed: the view ends by this drop on every way out.
+        let at = Where {
+            session: self.session.clone(),
+            block: self.block.clone(),
+        };
+        self.sizing.restore(&mut self.control, &at);
         self.stopping.store(true, Ordering::SeqCst);
         let _ = self.stream.shutdown(Shutdown::Both);
         let _ = self.control.ws.close(None);
@@ -364,6 +464,14 @@ impl Backend for Rex {
 
     fn idle(&mut self) -> Result<(), Fault> {
         self.control.drain()
+    }
+
+    fn resize(&mut self, size: Size) -> Result<(), Fault> {
+        let at = Where {
+            session: self.session.clone(),
+            block: self.block.clone(),
+        };
+        self.sizing.apply(&mut self.control, &at, size)
     }
 }
 
@@ -504,6 +612,109 @@ mod tests {
         assert_eq!(
             event(encode(key(Code::Tab, true, false))),
             ("tab".into(), "shift".into(), 9)
+        );
+    }
+
+    /// Answers like Rex, and remembers what it was asked.
+    struct Fake {
+        calls: Vec<(String, Value)>,
+        refuse: Option<&'static str>,
+    }
+
+    impl Api for Fake {
+        fn call(&mut self, method: &str, payload: &Value) -> Result<Value, Fault> {
+            self.calls.push((method.to_owned(), payload.clone()));
+            if self.refuse == Some(method) {
+                return Err(Fault::Unreachable("refused".into()));
+            }
+            Ok(if method == "com.superlogical.terminal.size" {
+                json!({"columns": 80, "rows": 24, "owner": "app"})
+            } else {
+                json!({})
+            })
+        }
+    }
+
+    fn fake() -> (Fake, Where) {
+        (
+            Fake {
+                calls: Vec::new(),
+                refuse: None,
+            },
+            Where {
+                session: "s".into(),
+                block: "b".into(),
+            },
+        )
+    }
+
+    fn names(fake: &Fake) -> Vec<&str> {
+        fake.calls.iter().map(|(m, _)| m.as_str()).collect()
+    }
+
+    const BIG: Size = Size {
+        columns: 190,
+        rows: 48,
+    };
+
+    #[test]
+    fn the_block_is_taken_then_resized_and_given_back_as_it_was() {
+        let (mut api, at) = fake();
+        let mut sizing = Sizing::default();
+        sizing.apply(&mut api, &at, BIG).expect("applied");
+        assert_eq!(
+            names(&api),
+            [
+                "com.superlogical.terminal.size",
+                "session.own_block",
+                "com.superlogical.terminal.resize"
+            ]
+        );
+        assert_eq!(api.calls[1].1["mode"], "take");
+        assert_eq!(api.calls[2].1["args"], json!({"columns": 190, "rows": 48}));
+        api.calls.clear();
+        sizing.restore(&mut api, &at);
+        assert_eq!(
+            names(&api),
+            ["com.superlogical.terminal.resize", "session.disown_block"]
+        );
+        assert_eq!(api.calls[0].1["args"], json!({"columns": 80, "rows": 24}));
+    }
+
+    #[test]
+    fn a_new_size_only_resizes_and_the_same_size_asks_nothing() {
+        let (mut api, at) = fake();
+        let mut sizing = Sizing::default();
+        sizing.apply(&mut api, &at, BIG).expect("applied");
+        api.calls.clear();
+        sizing.apply(&mut api, &at, BIG).expect("same");
+        assert_eq!(api.calls.len(), 0);
+        let smaller = Size {
+            columns: 100,
+            rows: 28,
+        };
+        sizing.apply(&mut api, &at, smaller).expect("smaller");
+        assert_eq!(names(&api), ["com.superlogical.terminal.resize"]);
+    }
+
+    #[test]
+    fn nothing_is_given_back_when_nothing_was_taken() {
+        let (mut api, at) = fake();
+        Sizing::default().restore(&mut api, &at);
+        assert_eq!(api.calls.len(), 0);
+    }
+
+    #[test]
+    fn a_refused_take_is_still_undone() {
+        let (mut api, at) = fake();
+        api.refuse = Some("session.own_block");
+        let mut sizing = Sizing::default();
+        assert!(sizing.apply(&mut api, &at, BIG).is_err());
+        api.calls.clear();
+        sizing.restore(&mut api, &at);
+        assert_eq!(
+            names(&api),
+            ["com.superlogical.terminal.resize", "session.disown_block"]
         );
     }
 

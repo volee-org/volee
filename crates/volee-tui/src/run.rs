@@ -457,9 +457,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 let _ = locator.send(session.clone());
             }
         }
-        // A terminal of volee's own is as big as the view, and follows it.
+        // A terminal of volee's own is as big as the view, and follows it;
+        // so does a Rex pane while the view is open (ADR 0026).
         if let (Some(handle), Some(live)) = (&view, app.live.as_mut())
-            && live.own
+            && live.takes_the_size()
         {
             let wanted = view_size(Some(size));
             if live.sized != Some(wanted) {
