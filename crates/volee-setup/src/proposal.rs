@@ -28,6 +28,10 @@ pub struct Proposal {
     /// The projects to ignore (trials, copies), each with its reason.
     #[serde(default)]
     pub ignore: Vec<Proposed>,
+    /// The roles of the sessions already running (lead, coordinator, worker,
+    /// on its own), each with its reason.
+    #[serde(default)]
+    pub roles: Vec<crate::roles::RoleLine>,
 }
 
 /// The proposal in `state_dir`, when there is a readable one.
@@ -71,6 +75,14 @@ mod tests {
             ignore: vec![Proposed {
                 path: "/w/trial".into(),
                 note: "a trial".into(),
+            }],
+            roles: vec![crate::roles::RoleLine {
+                session: "chief".into(),
+                harness: "claude".into(),
+                role: crate::roles::Role::Lead,
+                under: None,
+                source: crate::roles::Source::Ai,
+                note: "it started three sessions".into(),
             }],
         };
         write(dir.path(), &proposal).unwrap();

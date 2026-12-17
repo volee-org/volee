@@ -196,6 +196,54 @@ impl SetupHost for Host {
         launch::repositories(&self.paths, &home())
     }
 
+    fn write_roles(&self, roles: &[volee_tui::RoleChoice]) -> Result<String, String> {
+        use volee_proto::roles::{LinkParams, Role as Wire, RoleSource, RolesLink};
+        use volee_setup::roles::{Role, Source};
+        let mut said = Vec::new();
+        for choice in roles {
+            let role = match choice.role {
+                Role::Lead => Wire::Lead,
+                Role::Coordinator => Wire::Coordinator {
+                    mission: choice.under.clone().ok_or_else(|| {
+                        format!("{}: a coordinator needs a mission", choice.session)
+                    })?,
+                    objective: None,
+                    lead: None,
+                },
+                Role::Worker => Wire::Worker {
+                    mission: choice.under.clone(),
+                    lead: None,
+                },
+                Role::Alone => Wire::Alone,
+            };
+            let source = match (choice.source, choice.changed) {
+                (Source::Registry, _) => RoleSource::Registry,
+                (Source::Ai, false) => RoleSource::Proposed,
+                (Source::Ai, true) => RoleSource::Linked,
+            };
+            let done = volee_proto::blocking::call::<RolesLink>(
+                &self.paths.socket,
+                LinkParams {
+                    session: choice.session.clone(),
+                    role,
+                    source,
+                },
+                std::time::Duration::from_secs(5),
+            )
+            .map_err(|e| format!("{}: {e}", choice.session))?;
+            said.push(format!(
+                "{} is now {}",
+                done.name.as_deref().unwrap_or(&done.session_id),
+                done.said
+            ));
+        }
+        Ok(said.join("\n"))
+    }
+
+    fn start_lead(&self, name: &str, dir: &Path) -> Result<Launched, String> {
+        launch::start_lead(name, dir).map_err(|e| said(&e))
+    }
+
     fn main_checkout(&self, path: &Path) -> Result<PathBuf, String> {
         main_checkout(&Self::here(), path, &home()).map_err(|e| said(&e))
     }

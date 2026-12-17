@@ -935,7 +935,10 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
 fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
     let (host, sender) = (Arc::clone(host), sender.clone());
     thread::spawn(move || {
-        let changes = !matches!(ask, Ask::Detect | Ask::Claude | Ask::Follow);
+        let changes = !matches!(
+            ask,
+            Ask::Detect | Ask::Claude | Ask::Follow | Ask::StartLead { .. }
+        );
         let first_line = |said: Result<String, String>| {
             said.map(|said| said.lines().next().unwrap_or_default().to_owned())
         };
@@ -963,12 +966,14 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                             Task::Ignore { path, reason, .. } => {
                                 host.ignore_project(path, reason).map(drop)
                             }
+                            Task::Roles(roles) => host.write_roles(roles).map(drop),
                         };
                         (task, outcome)
                     })
                     .collect(),
             ),
             Ask::Claude => SetupReply::Claude(host.open_claude()),
+            Ask::StartLead { name, dir } => SetupReply::Lead(host.start_lead(&name, &dir)),
             Ask::Add(path) => SetupReply::Changed(first_line(host.add_repository(&path))),
             Ask::Forget(name) => SetupReply::Changed(first_line(host.forget_repository(&name))),
             Ask::Connect => SetupReply::Changed(first_line(host.agents_setup())),

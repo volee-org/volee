@@ -57,6 +57,24 @@ where you are.
    everything. Nothing is written before that `↵`. `m` skips the AI: you tick
    the projects volee saw yourself.
 
+The last step is **your sessions** (5 of 5), shown when sessions are already
+running or you have no lead. Each running session gets a role (lead,
+coordinator, worker, or on its own). The roles that rex-cockpit's registry
+states are read, never written, and come ticked and marked `◆ registry`; the
+setup's AI proposes the others with a short reason (`volee propose --session
+<name> --role <role> --because <why>`, in the same single call as the
+projects). `space` takes or leaves a line, `←`/`→` change its role, `tab` its
+mission, and one `↵` records every ticked line: volee keeps them in its own
+`roles.json`, and nothing is typed into any session. Sessions you leave
+unticked stay without a role: `volee link` sets one later.
+
+With no lead yet, the first line is **Create your lead** (ticked, `e` edits its
+name). The lead is the session you talk to: it edits nothing, hands out the
+work, and from its first turn takes stock (sessions without a role, worktrees
+whose branch is merged, finished or dead sessions, orphan branches) and
+proposes a tidy-up with choices written out. It deletes nothing without your
+yes, whatever AI runs the session.
+
 The setup ends on a **you're set** screen, before the main screen: what is set
 (theme, AI, projects, whether volee is connected to your agents), then four
 gestures, each with the key it has in your keymap: `↵` opens an agent, what
@@ -93,14 +111,17 @@ volee setup
 ```
 
 The same AI session without the screens: it prints what it found and asks
-before it opens. The session runs in manual permission mode, has no editing
+before it opens. Before it writes anything into Claude Code's account settings
+(`~/.claude/settings.json`) it asks `Connect Claude Code to volee?` (`↵` yes,
+`n` no): without a yes nothing is written there, and `volee agents remove`
+takes the hooks out. The session runs in manual permission mode, has no editing
 tools and uses your Claude account (Sonnet, or `--model`; from the screens,
 `VOLEE_SETUP_MODEL`). Answer `n` for the
 screens, or run `volee setup --detect` to only see what volee finds.
 
 When you started it in a terminal (no multiplexer) and the list is written,
-`volee setup` opens volee by itself: you do not type `volee`. On a first start
-it opens on the **you're set** screen above.
+`volee setup` opens volee by itself: you do not type `volee`. It opens on the
+**you're set** screen above, first start or not.
 
 ## See it work
 

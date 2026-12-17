@@ -336,10 +336,6 @@ pub(crate) fn open(model: String) -> Result<()> {
     let here = volee_mux::current(&adapters, &env);
     let multiplexer = here.map(|a| if a.name() == "rex" { "Rex" } else { a.name() });
     let typed = typed_of(&input)?.1;
-    let first = {
-        use volee_tui::SetupHost as _;
-        super::setup_host::Host::new(paths()?, super::name()).first_run()
-    };
 
     print!("{}", offer(&found, multiplexer, &model));
     print!("\nOpen it? [y] yes   [n] the same setup without AI   [q] quit: ");
@@ -386,6 +382,7 @@ pub(crate) fn open(model: String) -> Result<()> {
         );
         wait_for_the_session()?;
         validate_proposal()?;
+        ask_to_connect()?;
     } else {
         let status = session.run_here().context("cannot start Claude Code")?;
         if !status.success() {
@@ -393,9 +390,11 @@ pub(crate) fn open(model: String) -> Result<()> {
         }
         // The list is written: volee opens by itself, the person has nothing
         // more to type.
-        if validate_proposal()? && std::io::stdout().is_terminal() {
+        let written = validate_proposal()?;
+        ask_to_connect()?;
+        if written && std::io::stdout().is_terminal() {
             println!("\nOpening volee…");
-            return super::tui::after_setup(first);
+            return super::tui::after_setup();
         }
     }
     Ok(())
@@ -469,8 +468,76 @@ fn validate_proposal() -> Result<bool> {
             Err(why) => println!("not ignored: {why}"),
         }
     }
-    volee_setup::proposal::clear(state_dir);
+    // The roles are validated on the interface's own screen, next: they stay
+    // in the file until then.
+    if proposal.roles.is_empty() {
+        volee_setup::proposal::clear(state_dir);
+    } else {
+        println!(
+            "\n{} role(s) proposed for your sessions: volee shows them next, one Enter validates.",
+            proposal.roles.len()
+        );
+        let roles_only = volee_setup::proposal::Proposal {
+            roles: proposal.roles,
+            ..Default::default()
+        };
+        if let Err(why) = volee_setup::proposal::write(state_dir, &roles_only) {
+            println!("cannot keep the roles: {why}");
+        }
+    }
     Ok(true)
+}
+
+/// Whether an answer to "Enter yes, n no" is a yes: only an empty line,
+/// `y` or `yes`. Anything else, a typo included, writes nothing.
+fn is_yes(answer: &str) -> bool {
+    matches!(answer.trim().to_lowercase().as_str(), "" | "y" | "yes")
+}
+
+/// The question that comes before any write into the account's Claude Code
+/// settings, same rule as the tick of the guided start: no yes, nothing written.
+fn connect_question(file: Option<&Path>, home: &Path) -> String {
+    format!(
+        "\nConnect Claude Code to volee?\n  volee adds its own hooks to {}: sessions you already run take them at\n  their next turn, and `volee agents remove` takes them out.\n",
+        file.map_or_else(|| "its settings".to_owned(), |file| with_tilde(file, home))
+    )
+}
+
+/// Asks to connect Claude Code, and writes only on a yes.
+fn ask_to_connect() -> Result<()> {
+    use volee_tui::SetupHost as _;
+    let host = super::setup_host::Host::new(paths()?, super::name());
+    let links = match host.agents_status() {
+        Ok(links) if !links.is_empty() => links,
+        // Nothing to connect, or no way to tell: nothing is written.
+        _ => return Ok(()),
+    };
+    if links.iter().all(|link| link.connected) {
+        println!("\nClaude Code is connected to volee already.");
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() {
+        println!("\nNothing was written to Claude Code's settings: answer from a terminal.");
+        return Ok(());
+    }
+    let home = home();
+    print!("{}", connect_question(links[0].file.as_deref(), &home));
+    print!("[Enter] yes   [n] no: ");
+    std::io::stdout().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    if !is_yes(&answer) {
+        println!(
+            "Nothing was written to Claude Code's settings. `{} agents setup` does it later.",
+            super::name()
+        );
+        return Ok(());
+    }
+    match host.agents_setup() {
+        Ok(said) => println!("{said}"),
+        Err(why) => println!("not connected: {why}"),
+    }
+    Ok(())
 }
 
 /// A name or a path as a table cell: they come from the machine.
@@ -691,6 +758,24 @@ mod tests {
     fn executable(path: &Path) {
         fs::write(path, "#!/bin/sh\n").unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[test]
+    fn only_an_enter_or_a_yes_connects() {
+        for yes in ["", "\n", "y", "Yes", " yes "] {
+            assert!(is_yes(yes), "{yes:?}");
+        }
+        for no in ["n", "no", "q", "yep", "x"] {
+            assert!(!is_yes(no), "{no:?}");
+        }
+    }
+
+    #[test]
+    fn the_question_names_the_file_and_the_way_back() {
+        let text = connect_question(Some(Path::new("/h/.claude/settings.json")), Path::new("/h"));
+        assert!(text.contains("Connect Claude Code to volee?"));
+        assert!(text.contains("~/.claude/settings.json"));
+        assert!(text.contains("agents remove"));
     }
 
     #[test]

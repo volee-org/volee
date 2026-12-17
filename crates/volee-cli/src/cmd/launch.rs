@@ -118,6 +118,36 @@ fn perform(asked: Asked) -> Result<()> {
     say(&launch::launch(&plan, &setup, &adapters))
 }
 
+/// The lead `name`, started in `dir` for the guided start: in a new tab of
+/// the multiplexer this runs in, else in Claude Code's background, which the
+/// interface opens in a terminal of its own.
+pub(crate) fn start_lead(name: &str, dir: &Path) -> Result<volee_tui::Launched> {
+    let paths = paths()?;
+    start_daemon()?;
+    let mut setup = setup(&paths)?;
+    setup.busy = launch::Busy::of(&running()?);
+    let request = Request {
+        kind: Kind::Lead,
+        name: name.to_owned(),
+        repos: vec![Repo::at(dir)],
+        ..Request::default()
+    };
+    let adapters = adapters(&setup);
+    let place =
+        Way::for_new(volee_mux::current(&adapters, &setup.env).map(volee_mux::Multiplexer::name))
+            .place();
+    let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
+        .map_err(anyhow::Error::msg)?;
+    let done = launch::launch(&plan, &setup, &adapters);
+    if !done.ok {
+        bail!("{}", done.report.lines.join(" "));
+    }
+    Ok(volee_tui::Launched {
+        lines: done.report.lines,
+        attach: done.open,
+    })
+}
+
 fn running() -> Result<volee_proto::ui::Snapshot> {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -131,16 +161,17 @@ pub(crate) fn propose(command: &[String]) -> ExitCode {
         let paths = paths()?;
         if command
             .first()
-            .is_some_and(|word| matches!(word.as_str(), "--project" | "--ignore"))
+            .is_some_and(|word| matches!(word.as_str(), "--project" | "--ignore" | "--session"))
         {
             let proposal = proposal_of(command)?;
             volee_setup::proposal::write(&paths.state_dir, &proposal)
                 .map_err(anyhow::Error::msg)?;
             println!(
-                "Proposed {} project(s) and {} to ignore. Nothing is written: the setup screens \
+                "Proposed {} project(s), {} to ignore and {} role(s). Nothing is written: the setup screens \
                  show them and the person validates with one Enter. Stop here and say so.",
                 proposal.projects.len(),
-                proposal.ignore.len()
+                proposal.ignore.len(),
+                proposal.roles.len()
             );
             return Ok(());
         }
@@ -155,13 +186,24 @@ pub(crate) fn propose(command: &[String]) -> ExitCode {
     })())
 }
 
-/// `--project <path>` (repeated), `--ignore <path> --because <why>` (repeated):
-/// the whole list, once. Only existing absolute directories.
+/// `--project <path>` (repeated), `--ignore <path> --because <why>` (repeated),
+/// `--session <name> --role <role> [--under <mission>] [--harness <ai>]
+/// --because <why>` (repeated): the whole list, once. Only existing absolute
+/// directories for the projects.
 fn proposal_of(words: &[String]) -> Result<volee_setup::proposal::Proposal> {
     use volee_setup::proposal::{Proposal, Proposed};
+    use volee_setup::roles::{Role, RoleLine, Source};
+
+    #[derive(Clone, Copy)]
+    enum Last {
+        None,
+        Project,
+        Ignore,
+        Session,
+    }
     let mut proposal = Proposal::default();
     let mut words = words.iter();
-    let mut last_ignored = false;
+    let mut last = Last::None;
     while let Some(word) = words.next() {
         match word.as_str() {
             "--project" | "--ignore" => {
@@ -175,27 +217,57 @@ fn proposal_of(words: &[String]) -> Result<volee_setup::proposal::Proposal> {
                 };
                 if word == "--project" {
                     proposal.projects.push(entry);
-                    last_ignored = false;
+                    last = Last::Project;
                 } else {
                     proposal.ignore.push(entry);
-                    last_ignored = true;
+                    last = Last::Ignore;
+                }
+            }
+            "--session" => {
+                let name = words.next().context("a session name must follow")?.clone();
+                proposal.roles.push(RoleLine {
+                    session: name,
+                    harness: String::new(),
+                    role: Role::Alone,
+                    under: None,
+                    source: Source::Ai,
+                    note: String::new(),
+                });
+                last = Last::Session;
+            }
+            "--role" | "--under" | "--harness" => {
+                let value = words.next().context("a value must follow")?.clone();
+                let entry = proposal
+                    .roles
+                    .last_mut()
+                    .with_context(|| format!("{word} follows a --session"))?;
+                match word.as_str() {
+                    "--role" => {
+                        entry.role = Role::parse(&value).with_context(|| {
+                            format!("`{value}` is not a role: lead, coordinator, worker or alone")
+                        })?;
+                    }
+                    "--under" => entry.under = Some(value),
+                    _ => entry.harness = value,
                 }
             }
             "--because" => {
                 let why = words.next().context("a reason must follow")?.clone();
-                let entry = if last_ignored {
-                    proposal.ignore.last_mut()
-                } else {
-                    proposal.projects.last_mut()
-                };
-                entry
-                    .context("--because follows a --project or an --ignore")?
-                    .note = why;
+                match last {
+                    Last::Project => proposal.projects.last_mut().map(|e| e.note = why),
+                    Last::Ignore => proposal.ignore.last_mut().map(|e| e.note = why),
+                    Last::Session => proposal.roles.last_mut().map(|e| e.note = why),
+                    Last::None => None,
+                }
+                .context("--because follows a --project, an --ignore or a --session")?;
             }
-            other => bail!("unexpected `{other}`: use --project, --ignore and --because"),
+            other => bail!(
+                "unexpected `{other}`: use --project, --ignore, --session (with --role, --under, \
+                 --harness) and --because"
+            ),
         }
     }
-    if proposal.projects.is_empty() && proposal.ignore.is_empty() {
+    if proposal.projects.is_empty() && proposal.ignore.is_empty() && proposal.roles.is_empty() {
         bail!("nothing proposed");
     }
     Ok(proposal)
@@ -266,6 +338,36 @@ mod tests {
             .map(|repo| repo.name)
             .collect();
         assert_eq!(names, ["added", "mine"]);
+    }
+
+    #[test]
+    fn roles_are_proposed_by_session_with_a_reason() {
+        use volee_setup::roles::Role;
+        let words = |w: &[&str]| w.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        let proposal = proposal_of(&words(&[
+            "--session",
+            "codex-forever",
+            "--role",
+            "alone",
+            "--harness",
+            "codex",
+            "--because",
+            "no mission there",
+            "--session",
+            "shop-api",
+            "--role",
+            "worker",
+            "--under",
+            "shop",
+        ]))
+        .unwrap();
+        assert_eq!(proposal.roles.len(), 2);
+        assert_eq!(proposal.roles[0].role, Role::Alone);
+        assert_eq!(proposal.roles[0].harness, "codex");
+        assert_eq!(proposal.roles[0].note, "no mission there");
+        assert_eq!(proposal.roles[1].under.as_deref(), Some("shop"));
+        assert!(proposal_of(&words(&["--role", "worker"])).is_err());
+        assert!(proposal_of(&words(&["--session", "a", "--role", "boss"])).is_err());
     }
 
     #[test]

@@ -13,6 +13,7 @@ pub mod hooks;
 mod machine;
 pub mod proposal;
 mod repositories;
+pub mod roles;
 #[cfg(test)]
 mod tests;
 
@@ -70,6 +71,9 @@ pub struct Detection {
     pub sessions: Sessions,
     /// The repositories listed, then those seen.
     pub repositories: Vec<Repository>,
+    /// The roles another tool's registry states for the sessions already
+    /// open (rex-cockpit's `agents.json`, read only).
+    pub roles: Vec<roles::RoleLine>,
     /// What could not be read.
     pub problems: Vec<String>,
 }
@@ -192,6 +196,27 @@ pub fn detect(input: &Input, runner: &dyn CommandRunner) -> Detection {
 
     let ais = ais::list(&input.env, &claude, &found.repositories, &found.history);
 
+    let names: Vec<String> = found
+        .sessions
+        .iter()
+        .filter_map(|session| session.name.clone())
+        .collect();
+    let mut roles = roles::registry_path(&input.env, &home)
+        .map(|registry| roles::from_registry(&registry, &names))
+        .unwrap_or_default();
+    // What the setup's AI proposed comes after the registry, which has the
+    // last word on the sessions it knows.
+    if let Some(proposal) = input.state_dir.as_deref().and_then(proposal::read) {
+        for line in proposal.roles {
+            if !roles.iter().any(|known| known.session == line.session) {
+                roles.push(roles::RoleLine {
+                    source: roles::Source::Ai,
+                    ..line
+                });
+            }
+        }
+    }
+
     Detection {
         claude,
         ais,
@@ -214,6 +239,7 @@ pub fn detect(input: &Input, runner: &dyn CommandRunner) -> Detection {
             list: found.sessions,
         },
         repositories: found.repositories,
+        roles,
         problems,
     }
 }

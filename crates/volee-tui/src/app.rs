@@ -958,8 +958,9 @@ impl App {
 
     /// Opens the setup, which first looks at the machine.
     pub fn open_setup(&mut self) -> Option<Effect> {
-        self.host.as_ref()?;
-        let (wizard, ask) = Wizard::new();
+        let home = self.host.as_ref()?.home();
+        let (mut wizard, ask) = Wizard::new();
+        wizard.home = home;
         self.setup = Some(Box::new(wizard));
         self.overlay = None;
         Some(Effect::Setup(ask))
@@ -967,8 +968,9 @@ impl App {
 
     /// The last screen of the setup, for a list that was written elsewhere.
     pub fn open_finish(&mut self) -> Option<Effect> {
-        self.host.as_ref()?;
-        let (wizard, ask) = Wizard::finished();
+        let home = self.host.as_ref()?.home();
+        let (mut wizard, ask) = Wizard::finished();
+        wizard.home = home;
         self.setup = Some(Box::new(wizard));
         self.overlay = None;
         Some(Effect::Setup(ask))
@@ -982,7 +984,9 @@ impl App {
         // volee's own terminal, and the setup goes on following it.
         let mut reply = reply;
         let attach = match &mut reply {
-            SetupReply::Claude(Ok(launched)) => launched.attach.take(),
+            SetupReply::Claude(Ok(launched)) | SetupReply::Lead(Ok(launched)) => {
+                launched.attach.take()
+            }
             _ => None,
         };
         let next = wizard.take(reply);
