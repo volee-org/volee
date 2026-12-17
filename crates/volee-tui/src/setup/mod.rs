@@ -156,6 +156,7 @@ pub(crate) enum Prompt {
 
 /// The state of the setup.
 #[derive(Clone, Debug)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Wizard {
     pub(crate) step: Step,
     pub(crate) found: Option<Box<Detection>>,
@@ -194,9 +195,20 @@ pub struct Wizard {
     pub(crate) note: Option<String>,
     /// Whether something is being read or written.
     pub(crate) busy: bool,
+    /// The list is already written: the last screen comes as soon as the
+    /// machine is read.
+    finished: bool,
 }
 
 impl Wizard {
+    /// The setup that was done elsewhere (`volee setup` in a terminal): it
+    /// reads the machine and shows its last screen.
+    pub(crate) fn finished() -> (Self, Ask) {
+        let (mut wizard, ask) = Self::new();
+        wizard.finished = true;
+        (wizard, ask)
+    }
+
     /// The setup, about to look at the machine.
     pub(crate) fn new() -> (Self, Ask) {
         let wizard = Self {
@@ -219,6 +231,7 @@ impl Wizard {
             listed: Vec::new(),
             note: None,
             busy: true,
+            finished: false,
         };
         (wizard, Ask::Detect)
     }
@@ -241,7 +254,13 @@ impl Wizard {
                 self.agents = agents;
                 self.items = self.choices();
                 if self.step == Step::Looking {
-                    self.step = if configured { Step::Known } else { Step::Found };
+                    self.step = if self.finished {
+                        Step::Done
+                    } else if configured {
+                        Step::Known
+                    } else {
+                        Step::Found
+                    };
                     self.cursor = 0;
                 }
                 self.cursor = self.cursor.min(self.lines().saturating_sub(1));

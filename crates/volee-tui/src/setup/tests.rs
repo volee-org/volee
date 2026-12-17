@@ -429,7 +429,7 @@ fn the_ai_session_is_followed_then_its_result_is_shown() {
     assert_eq!(step(&app), Some(Step::Done));
     answer(&mut app, &host, Some(next));
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("PROJECTS VOLEE KNOWS"), "{shown}");
+    assert!(shown.contains("WHAT IS SET"), "{shown}");
 }
 
 #[test]
@@ -1080,4 +1080,39 @@ fn a_setup_session_started_in_the_background_opens_in_volee_and_is_still_followe
     assert_eq!(back, None);
     assert!(app.live.is_none());
     assert_eq!(step(&app), Some(Step::Following));
+}
+
+/// What `volee setup` in a terminal does after it wrote the list: the machine
+/// is read and the last screen comes at once.
+fn finished() -> (App, Arc<Fake>) {
+    let host = Arc::new(Fake {
+        configured: Mutex::new(true),
+        ..Fake::default()
+    });
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = app.open_finish();
+    answer(&mut app, &host, effect);
+    (app, host)
+}
+
+#[test]
+fn a_list_written_elsewhere_ends_on_the_last_screen() {
+    let (mut app, _) = finished();
+    assert_eq!(step(&app), Some(Step::Done));
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        let shown = screen(&mut app, width, height);
+        for needle in [
+            "you're set",
+            "WHAT IS SET",
+            "FOUR GESTURES",
+            "↵ go to volee",
+        ] {
+            assert!(shown.contains(needle), "{needle}\n{shown}");
+        }
+        insta::assert_snapshot!(format!("finish_{width}x{height}"), shown);
+    }
+    // One ↵ goes to the main screen.
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(step(&app), None);
 }

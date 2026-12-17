@@ -13,7 +13,7 @@ use volee_config::with_tilde;
 use volee_harness::SystemRunner;
 use volee_mux::Vars;
 use volee_setup::{Detection, Input, SettingsFile};
-use volee_tui::launch::{SETUP_MODEL, SETUP_NAME, SetupSession, new_session_id};
+use volee_tui::launch::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, new_session_id};
 use volee_tui::terminal::Way;
 
 use super::repos::home;
@@ -244,8 +244,24 @@ fn typed_of(input: &Input) -> Result<(String, String)> {
     Ok((volee_mux::shell::quote(&word), typed))
 }
 
+/// The key that leaves the live view, as the person set it.
+fn back_key() -> String {
+    paths()
+        .ok()
+        .and_then(|paths| volee_config::Config::load(&paths.config_file(), &home()).ok())
+        .and_then(|config| config.view.back)
+        .and_then(|back| back.parse::<volee_core::chord::Chord>().ok())
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// A multiplexer's name as people write it.
+fn spoken(name: &str) -> &str {
+    if name == "rex" { "Rex" } else { name }
+}
+
 /// The setup session, before anything happens.
-fn session(input: Input, found: &Detection, model: String) -> Result<SetupSession> {
+fn session(input: Input, found: &Detection, model: String, exit: Exit) -> Result<SetupSession> {
     // A new session starts from nothing: what an earlier one proposed is gone.
     if let Some(state_dir) = &input.state_dir {
         volee_setup::proposal::clear(state_dir);
@@ -267,6 +283,7 @@ fn session(input: Input, found: &Detection, model: String) -> Result<SetupSessio
         typed,
         found: volee_tui::launch::inventory(found, &home()),
         env: input.env,
+        exit,
     })
 }
 
@@ -286,7 +303,11 @@ pub(crate) fn start() -> Result<volee_tui::Launched> {
         .ok()
         .filter(|model| !model.trim().is_empty())
         .unwrap_or_else(|| SETUP_MODEL.to_owned());
-    let session = session(input, &found, model)?;
+    let exit = match way {
+        Way::Tab(name) => Exit::Tab(spoken(name).to_owned()),
+        Way::InVolee => Exit::InVolee { back: back_key() },
+    };
+    let session = session(input, &found, model, exit)?;
     let done = match way {
         Way::Tab(name) => {
             let multiplexer = adapters
@@ -315,6 +336,10 @@ pub(crate) fn open(model: String) -> Result<()> {
     let here = volee_mux::current(&adapters, &env);
     let multiplexer = here.map(|a| if a.name() == "rex" { "Rex" } else { a.name() });
     let typed = typed_of(&input)?.1;
+    let first = {
+        use volee_tui::SetupHost as _;
+        super::setup_host::Host::new(paths()?, super::name()).first_run()
+    };
 
     print!("{}", offer(&found, multiplexer, &model));
     print!("\nOpen it? [y] yes   [n] the same setup without AI   [q] quit: ");
@@ -347,7 +372,8 @@ pub(crate) fn open(model: String) -> Result<()> {
     if let Err(error) = super::launch::start_daemon() {
         eprintln!("warning: the daemon did not start: {error:#}");
     }
-    let session = session(input, &found, model)?;
+    let exit = multiplexer.map_or(Exit::Here, |name| Exit::Tab(name.to_owned()));
+    let session = session(input, &found, model, exit)?;
     if let Some(multiplexer) = here {
         let done = session.open_tab(multiplexer);
         let text = done.report.lines.join("\n");
@@ -359,13 +385,20 @@ pub(crate) fn open(model: String) -> Result<()> {
             "\nvolee follows it and shows what it proposes when it ends (Ctrl+C leaves it running)."
         );
         wait_for_the_session()?;
+        validate_proposal()?;
     } else {
         let status = session.run_here().context("cannot start Claude Code")?;
         if !status.success() {
             bail!("Claude Code ended with {status}");
         }
+        // The list is written: volee opens by itself, the person has nothing
+        // more to type.
+        if validate_proposal()? && std::io::stdout().is_terminal() {
+            println!("\nOpening volee…");
+            return super::tui::after_setup(first);
+        }
     }
-    validate_proposal()
+    Ok(())
 }
 
 /// Waits, a light look every few seconds, until the setup session has ended.
@@ -376,22 +409,28 @@ fn wait_for_the_session() -> Result<()> {
         let (input, _) = look()?;
         let progress = volee_setup::follow(&input, SETUP_NAME, &SystemRunner);
         seen |= progress.session.is_some();
-        if seen && matches!(progress.session, None | Some("ended")) {
+        // The list is shown as soon as it is handed over, as in the setup screens.
+        let proposed = progress
+            .proposal
+            .as_ref()
+            .is_some_and(|p| !p.projects.is_empty() || !p.ignore.is_empty());
+        if proposed || (seen && matches!(progress.session, None | Some("ended"))) {
             return Ok(());
         }
     }
 }
 
 /// What the session proposed, said whole, and written on one yes.
-fn validate_proposal() -> Result<()> {
+/// Whether it wrote anything.
+fn validate_proposal() -> Result<bool> {
     use volee_tui::SetupHost as _;
     let (input, _) = look()?;
     let Some(state_dir) = &input.state_dir else {
-        return Ok(());
+        return Ok(false);
     };
     let Some(proposal) = volee_setup::proposal::read(state_dir) else {
         println!("\nThe session proposed no list: nothing was written.");
-        return Ok(());
+        return Ok(false);
     };
     let home = home();
     println!("\nThe session proposes:");
@@ -409,13 +448,13 @@ fn validate_proposal() -> Result<()> {
             printable(&project.note)
         );
     }
-    print!("\nWrite this? [y] yes   [n] nothing: ");
+    print!("\nWrite this? [Enter] yes   [n] nothing: ");
     std::io::stdout().flush()?;
     let mut answer = String::new();
     std::io::stdin().read_line(&mut answer)?;
-    if !matches!(answer.trim(), "y" | "yes") {
+    if !matches!(answer.trim(), "" | "y" | "yes") {
         println!("Nothing was written.");
-        return Ok(());
+        return Ok(false);
     }
     let host = super::setup_host::Host::new(paths()?, super::name());
     for project in &proposal.projects {
@@ -431,7 +470,7 @@ fn validate_proposal() -> Result<()> {
         }
     }
     volee_setup::proposal::clear(state_dir);
-    Ok(())
+    Ok(true)
 }
 
 /// A name or a path as a table cell: they come from the machine.

@@ -43,11 +43,27 @@ where you are.
    following the session), with a prompt that gives it what volee found. It reads your home without
    asking each time (it cannot write anything), asks when it hesitates, and
    hands over the **whole list at once**, with a reason per project and the
-   test or scratch folders it suggests to ignore. volee follows the session and,
-   when it ends (or on `↵`), shows the list on its own screen: one line per
+   test or scratch folders it suggests to ignore. When it has
+   handed the list over, the session says that it has finished, gives a short
+   report (what it proposed, what it set aside and why, what is left) and ends
+   with the one step to take, which depends on where it runs: `ctrl+q` (your
+   `view.back`) to return to volee when it runs inside volee, `/exit` when you
+   started it with `volee setup` in a terminal, or going back to volee's tab
+   or window in a multiplexer. It waits for nothing. volee follows the session
+   and shows the list on its own screen as soon as it is handed over (with
+   `volee setup` in a terminal, once you quit the session; `↵` accepts it
+   there): one line per
    project, `space` unticks one, `Z` ignores one, and a single `↵` validates
    everything. Nothing is written before that `↵`. `m` skips the AI: you tick
    the projects volee saw yourself.
+
+The setup ends on a **you're set** screen, before the main screen: what is set
+(theme, AI, projects, whether volee is connected to your agents), then four
+gestures, each with the key it has in your keymap: `↵` opens an agent, what
+waits for you is shown at the top of the screen, `+` starts an agent and `?`
+shows every key. One `↵` goes on to the main screen. The gestures are one list
+in the code (`gestures.rs`), and the keys printed are the ones the interface
+reacts to.
 
 `esc` closes the setup at any step, `S` opens it again later: once a
 `config.lua` exists, `S` lists your projects (`space` lists one that was only
@@ -81,6 +97,10 @@ before it opens. The session runs in manual permission mode, has no editing
 tools and uses your Claude account (Sonnet, or `--model`; from the screens,
 `VOLEE_SETUP_MODEL`). Answer `n` for the
 screens, or run `volee setup --detect` to only see what volee finds.
+
+When you started it in a terminal (no multiplexer) and the list is written,
+`volee setup` opens volee by itself: you do not type `volee`. On a first start
+it opens on the **you're set** screen above.
 
 ## See it work
 

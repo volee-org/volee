@@ -856,6 +856,15 @@ impl App {
         Some(Effect::Setup(ask))
     }
 
+    /// The last screen of the setup, for a list that was written elsewhere.
+    pub fn open_finish(&mut self) -> Option<Effect> {
+        self.host.as_ref()?;
+        let (wizard, ask) = Wizard::finished();
+        self.setup = Some(Box::new(wizard));
+        self.overlay = None;
+        Some(Effect::Setup(ask))
+    }
+
     /// What the machine answered; ignored once the setup is closed.
     pub(crate) fn setup_said(&mut self, reply: SetupReply) -> Option<Effect> {
         self.setup.as_ref()?;
@@ -1108,7 +1117,7 @@ impl App {
         }
         match key.code {
             KeyCode::Char('q') => return Some(Effect::Quit),
-            KeyCode::Char('?') => {
+            code if crate::gestures::HELP.is(code) => {
                 self.help_scroll = 0;
                 self.overlay = Some(Overlay::Help);
             }
@@ -1117,7 +1126,7 @@ impl App {
                 return Some(Effect::Demo);
             }
             KeyCode::Char('S') => return self.open_setup(),
-            KeyCode::Char('+') => {
+            code if crate::gestures::NEW.is(code) => {
                 if matches!(self.connection, Connection::Online) {
                     self.overlay = Some(Overlay::New(Box::new(self.new_form())));
                 }

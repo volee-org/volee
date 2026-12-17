@@ -65,6 +65,8 @@ pub struct Options {
     pub host: Option<Arc<dyn SetupHost>>,
     /// Open the setup at start, first run or not.
     pub setup: bool,
+    /// Open its last screen at start: the list was just written elsewhere.
+    pub finish: bool,
 }
 
 /// Why the interface stopped on its own.
@@ -137,6 +139,7 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         theme,
         host: None,
         setup: false,
+        finish: false,
     };
     interface(&nothing, true)
 }
@@ -197,8 +200,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         app.host.clone_from(&options.host);
         // Once, at the first run without a `config.lua`.
         if let Some(host) = &options.host
-            && (options.setup || host.first_run())
-            && let Some(Effect::Setup(ask)) = app.open_setup()
+            && (options.setup || options.finish || host.first_run())
+            && let Some(Effect::Setup(ask)) = if options.finish {
+                app.open_finish()
+            } else {
+                app.open_setup()
+            }
         {
             set_up(host, ask, &sender);
         }

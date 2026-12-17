@@ -6,7 +6,6 @@ expression: "screen(&mut app, width, height)"
  ✓ nothing waits for you · no session open
 ────────────────────────────────────────────────────────────────────────────────
 
-
  ┏━ no agent yet · how volee arranges them ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
  ┃                                                                            ┃
  ┃  you                                                                       ┃
@@ -16,13 +15,14 @@ expression: "screen(&mut app, width, height)"
  ┃     │  ╰─ ◆ worker  in api, in web                                         ┃
  ┃     ╰─ ◆ worker    one task, one repository, its own branch                ┃
  ┃                                                                            ┃
- ┃  Start small: run claude in a repository, as you always do. It shows up    ┃
- ┃  here, and its questions come to you. A lead and missions can wait.        ┃
+ ┃  Nothing waits for you. What will show up here: a permission to give, a    ┃
+ ┃  question to answer, a piece of finished work to read.                     ┃
+ ┃                                                                            ┃
+ ┃  To start: run claude in a repository, as you always do, or press + to     ┃
+ ┃  start an agent volee follows. A lead and missions can wait.               ┃
  ┃                                                                            ┃
  ┃  + start an agent      S setup and repositories      D demo      ? keys    ┃
  ┃                                                                            ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-
-
 
   TREE   no agent                            + new   S setup   ? help   q quit
