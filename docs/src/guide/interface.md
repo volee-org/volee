@@ -167,7 +167,9 @@ text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 | **Mission** | One goal over several repositories: a coordinator splits it |
 | **Lead** | A session you talk to: it starts the others |
 
-The dialog opens on the name, with the repository above it. To change the kind,
+The dialog opens on the name; a worker with no repository picked opens on the
+repository (or on its path, when none is listed) instead, since that is what
+is missing. To change the kind,
 press `shift+tab` until the cursor is on the worker, mission and lead lines
 (twice from the name), then `←` `→`.
 

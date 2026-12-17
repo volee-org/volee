@@ -939,7 +939,7 @@ impl App {
         let new = |app: &mut Self, kind: launch::Kind| {
             if matches!(app.connection, Connection::Online) {
                 let mut form = app.new_form();
-                form.kind = kind;
+                form.open_as(kind);
                 app.overlay = Some(Overlay::New(Box::new(form)));
             }
         };

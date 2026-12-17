@@ -129,6 +129,18 @@ impl Form {
         }
     }
 
+    /// Chooses the kind and puts the cursor on what is missing: the repository
+    /// (or its path) of a worker that has none, else the name.
+    pub(crate) fn open_as(&mut self, kind: Kind) {
+        self.kind = kind;
+        let want = match kind {
+            Kind::Worker if self.choice().is_none() => Field::Repository,
+            Kind::Worker if self.by_path() => Field::Path,
+            _ => Field::Name,
+        };
+        self.field = self.fields().iter().position(|f| *f == want).unwrap_or(0);
+    }
+
     /// The repository a worker or a lead is on; a lead starts on a path.
     pub(crate) fn choice(&self) -> Option<usize> {
         self.repo

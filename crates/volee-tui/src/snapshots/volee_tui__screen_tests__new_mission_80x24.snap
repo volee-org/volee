@@ -20,8 +20,8 @@ expression: "screen(&mut app, 80, 24)"
 ┗┃    their effort ‹ medium ›                                                 ┃┛
 ╭┃                                                                            ┃╮
 │┃  WILL RUN  opens here, in volee: a Claude background session               ┃│
-│┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with   ┃│
-│┃      neither `-` nor `.`)                                                  ┃│
+│┃    (choose a repository)                                                   ┃│
+│┃                                                                            ┃│
 │┃                                                                            ┃│
 │┃  tab next field   ←→ change   ↵ launch   esc cancel                        ┃│
 ╰┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╯
