@@ -39,7 +39,7 @@ pub fn agents(snapshot: &Snapshot, command: &str) -> String {
         })
         .collect();
     if rows.is_empty() {
-        return format!("No agents. Open `{command}` and press + to start one.\n");
+        return format!("No agents. Open `{command}` and press space a w to start one.\n");
     }
     table(
         ["NAME", "ROLE", "MISSION", "STATE", "REPOSITORY", "BRANCH"],
@@ -178,7 +178,7 @@ mod tests {
         assert!(!text.contains("old-fix"), "an ended session on its own");
         assert_eq!(
             agents(&Snapshot::default(), "volee-dev"),
-            "No agents. Open `volee-dev` and press + to start one.\n"
+            "No agents. Open `volee-dev` and press space a w to start one.\n"
         );
     }
 

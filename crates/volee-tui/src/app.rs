@@ -812,7 +812,12 @@ impl App {
 
     /// The dialog of `+`, on the selection's repository.
     fn new_form(&self) -> Form {
-        let mut repos: Vec<Repo> = self.launching.repos.clone();
+        // Read again at each opening: a repository added while volee runs
+        // (`volee repos add`) is offered at once.
+        let mut repos = offered(
+            self.host.as_ref().map(|host| host.repositories()),
+            &self.launching.repos,
+        );
         // Without a configured repository, the directories of the agents'
         // own checkouts are offered.
         if repos.is_empty() {
@@ -1001,6 +1006,11 @@ impl App {
             }
             _ => None,
         };
+        if let SetupReply::Claude(Ok(_)) = &reply
+            && let Some(attach) = &attach
+        {
+            wizard.reopen = Some(attach.clone());
+        }
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {
@@ -1049,6 +1059,7 @@ impl App {
             Outcome::Quit => Some(Effect::Quit),
             Outcome::Demo => Some(Effect::Demo),
             Outcome::Ask(ask) => Some(Effect::Setup(ask)),
+            Outcome::Reopen(attach) => Some(self.open_terminal(attach, Some(Ask::Follow))),
         }
     }
 
@@ -1338,5 +1349,30 @@ impl App {
         }
         self.arm();
         None
+    }
+}
+
+/// The repositories the dialog offers: the ones just read, else the ones
+/// known when volee started.
+fn offered(read: Option<Vec<Repo>>, known: &[Repo]) -> Vec<Repo> {
+    read.filter(|repos| !repos.is_empty())
+        .unwrap_or_else(|| known.to_vec())
+}
+
+#[cfg(test)]
+mod offered_tests {
+    use super::*;
+
+    #[test]
+    fn a_repository_added_while_volee_runs_is_offered() {
+        let old = Repo::at(Path::new("/code/alpha"));
+        let new = Repo::at(Path::new("/code/beta"));
+        let now = vec![old.clone(), new.clone()];
+        assert_eq!(offered(Some(now.clone()), std::slice::from_ref(&old)), now);
+        assert_eq!(
+            offered(None, std::slice::from_ref(&old)),
+            std::slice::from_ref(&old)
+        );
+        assert_eq!(offered(Some(Vec::new()), std::slice::from_ref(&old)), [old]);
     }
 }

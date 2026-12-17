@@ -27,7 +27,7 @@ letter was sometimes two things (`a` is *allow always* on a permission).
   runs is a label. A band counts the sessions with no role.
 - **Letters alone are undone at once; the rest is a word in a menu.** `space`
   opens a menu with a help line per entry, in the bottom right, with groups
-  (`a` agents, `g` git, `u` interface, `s` search). `+`, `x`, `X`, `S`, `T`,
+  (`a` agents, `g` git, `u` interface, `k` all keys). `+`, `x`, `X`, `S`, `T`,
   `D` leave the top level. A key has one meaning in one place: `a` stays *allow
   always*, linking is `L` and `space a a`.
 - **The menu is data** (`leader.rs`): the key sequence printed on a screen

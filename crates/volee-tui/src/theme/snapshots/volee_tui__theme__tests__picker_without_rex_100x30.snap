@@ -3,7 +3,7 @@ source: crates/volee-tui/src/theme/tests.rs
 expression: "text(&cells(&mut app, 100, 30))"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                  ┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓

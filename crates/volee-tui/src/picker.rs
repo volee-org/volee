@@ -1,4 +1,4 @@
-//! The theme picker (`T`): the whole screen takes the colors of the line the
+//! The theme picker (`space u t`): the whole screen takes the colors of the line the
 //! cursor is on; `↵` keeps them, `esc` goes back.
 
 use ratatui::buffer::Buffer;

@@ -116,6 +116,8 @@ pub enum Ask {
     Claude,
     /// Start the lead `name` in `dir`.
     StartLead {
+        /// The model it runs on; Claude Code's default when absent.
+        model: Option<String>,
         /// Its name.
         name: String,
         /// Where it starts.
@@ -153,6 +155,8 @@ pub(crate) enum Outcome {
     Demo,
     /// Ask the machine.
     Ask(Ask),
+    /// Open the AI's session again, in volee's own terminal.
+    Reopen(crate::terminal::Attach),
 }
 
 /// A small thing on top of the screen that takes the keys.
@@ -223,8 +227,14 @@ pub struct Wizard {
     /// The AI's session still works while its list is on screen: a later
     /// proposal replaces the one shown.
     watching: bool,
+    /// The AI's session as it was opened, to open it again.
+    pub(crate) reopen: Option<crate::terminal::Attach>,
+    /// How many times the session was looked at without being listed.
+    pub(crate) unlisted_looks: u32,
+    /// The lead that was started, for the last screen.
+    pub(crate) lead_started: Option<String>,
     /// The lead to start once the roles are recorded.
-    lead_pending: Option<(String, PathBuf)>,
+    lead_pending: Option<(String, PathBuf, Option<String>)>,
     /// The person's home directory, where a lead starts when the projects
     /// share no folder.
     pub(crate) home: PathBuf,
@@ -266,6 +276,9 @@ impl Wizard {
             sessions_next: false,
             sessions_done: false,
             watching: false,
+            reopen: None,
+            unlisted_looks: 0,
+            lead_started: None,
             lead_pending: None,
             home: PathBuf::new(),
         };
@@ -333,7 +346,7 @@ impl Wizard {
                     // The roles are recorded; the lead, if one was asked for,
                     // starts now.
                     return Some(match self.lead_pending.take() {
-                        Some((name, dir)) => Ask::StartLead { name, dir },
+                        Some((name, dir, model)) => Ask::StartLead { name, dir, model },
                         None => self.finish(),
                     });
                 }
@@ -371,6 +384,11 @@ impl Wizard {
                 self.listed = progress.listed;
                 self.session = progress.session;
                 self.seen_session |= progress.session.is_some();
+                self.unlisted_looks = if self.seen_session {
+                    0
+                } else {
+                    self.unlisted_looks + 1
+                };
                 if progress.proposal != self.proposal {
                     self.proposed = progress
                         .proposal
@@ -397,7 +415,14 @@ impl Wizard {
             }
             Reply::Lead(done) => {
                 match done {
-                    Ok(launched) => self.told = launched.lines,
+                    Ok(launched) => {
+                        self.told = launched.lines;
+                        self.lead_started = self
+                            .sessions
+                            .as_ref()
+                            .and_then(|s| s.lead.as_ref())
+                            .map(|lead| lead.name.clone());
+                    }
                     Err(why) => self.note = Some(format!("The lead did not start: {why}")),
                 }
                 Some(self.finish())
@@ -685,6 +710,11 @@ impl Wizard {
         }
         match key {
             KeyCode::Char('q') => return Outcome::Quit,
+            // Not out of the start: its last screen says what comes next.
+            KeyCode::Esc if self.step == Step::Sessions && !self.busy => {
+                self.sessions = None;
+                return Outcome::Ask(self.finish());
+            }
             KeyCode::Esc => return Outcome::Close,
             KeyCode::Char('D') if matches!(self.step, Step::Looking | Step::Found) => {
                 return Outcome::Demo;
@@ -708,6 +738,7 @@ impl Wizard {
         Outcome::Stay
     }
 
+    #[allow(clippy::too_many_lines)] // one arm per key of a step
     fn step_key(&mut self, key: KeyCode, host: &dyn SetupHost) -> Outcome {
         match (self.step, key) {
             (Step::Found, KeyCode::Enter) => self.go_on(),
@@ -756,7 +787,11 @@ impl Wizard {
             }
             // The one Enter that validates the whole list.
             (Step::Projects, KeyCode::Enter) => {
-                if self.project_tasks().is_empty() {
+                if self.project_tasks().is_empty() && self.candidates().is_empty() {
+                    // No project to list: on to what comes next, not a dead end.
+                    self.sessions_next = !self.sessions_done;
+                    return Outcome::Ask(self.finish());
+                } else if self.project_tasks().is_empty() {
                     self.note = Some("Nothing is ticked: nothing to list.".to_owned());
                 } else {
                     return self.write();
@@ -780,6 +815,14 @@ impl Wizard {
                     sessions.next_under(cursor);
                 }
             }
+            (Step::Sessions, KeyCode::Char('m')) => {
+                let cursor = self.cursor;
+                if let Some(sessions) = &mut self.sessions
+                    && sessions.on_lead(cursor)
+                {
+                    sessions.next_model();
+                }
+            }
             (Step::Sessions, KeyCode::Char('e')) => {
                 let cursor = self.cursor;
                 if let Some(sessions) = &mut self.sessions
@@ -791,7 +834,13 @@ impl Wizard {
             }
             // The one Enter that validates the whole list.
             (Step::Sessions, KeyCode::Enter) => return self.write_sessions(),
-            (Step::Following, KeyCode::Enter) => {
+            // Back into the session, where it is.
+            (Step::Following, KeyCode::Enter) if self.reopen.is_some() => {
+                if let Some(attach) = self.reopen.clone() {
+                    return Outcome::Reopen(attach);
+                }
+            }
+            (Step::Following, KeyCode::Enter | KeyCode::Char('n')) => {
                 // A last look first: a list handed over a second ago is not
                 // read yet.
                 self.now = true;
@@ -833,7 +882,7 @@ impl Wizard {
                 self.lead_pending = lead;
                 self.ask(Ask::Write(vec![Task::Roles(choices)]))
             }
-            (true, Some((name, dir))) => self.ask(Ask::StartLead { name, dir }),
+            (true, Some((name, dir, model))) => self.ask(Ask::StartLead { name, dir, model }),
             (true, None) => Outcome::Stay,
         }
     }

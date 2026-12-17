@@ -160,6 +160,10 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
         ("  . /          show what ended, filter", text),
         ("  L            link a session to a lead or a mission", text),
         (
+            "  Z  P  z      ignore a project, list projects, take back",
+            text,
+        ),
+        (
             "  space        the menu: agents, git, interface, search",
             text,
         ),

@@ -127,7 +127,7 @@ impl Exit {
                 format!("Press {back} to go back to volee, where the list waits for you.")
             }
             Self::Here => {
-                "Quit this session (type /exit) so that volee shows the list: you validate it there."
+                "Quit this session (type /exit, then Enter twice: the first Enter closes Claude's command menu) so that volee shows the list: you validate it there."
                     .to_owned()
             }
             Self::Tab(multiplexer) => format!(
@@ -322,8 +322,8 @@ replaces the last one. Never propose `config init`, `doctor`, `theme` or `repos 
 Every session has a role: `lead` (the one the person talks to, it starts the others and edits \
 nothing), `coordinator` (leads one mission), `worker` (one task in one repository) or `alone` \
 (tied to nothing: a role, not a gap). The detection lists the sessions open (`sessions.list`) and, \
-under `roles`, the ones another tool's registry already states: leave those alone. For each other \
-session, in the same command, propose a role with a few words of reason taken from what you can \
+under `roles`, the ones another tool's registry states or the person linked themselves: leave \
+those alone, and never propose to undo a link the person made. For each other session, in the same command, propose a role with a few words of reason taken from what you can \
 read (its name, its folder, a worktree of a mission, who started it):
 
 `--session <name> --role <lead|coordinator|worker|alone> [--under <mission>] [--harness <ai>] \
@@ -331,7 +331,9 @@ read (its name, its folder, a worktree of a mission, who started it):
 
 Sessions of other AIs (Codex, OpenCode, Gemini...) count too: `ps` shows them, give them a role the \
 same way and name their AI with `--harness`. When nothing ties a session to anything, propose \
-`alone`; never invent a lead or a mission you did not see evidence for. The person changes any \
+`alone`; never invent a lead, a coordinator or a mission that does not exist: `--under` names a \
+mission you SAW (in the registry, in a worktree or in the sessions list), never one made up from a \
+session's name. The person changes any \
 line on volee's screen and validates all of it with one Enter.
 
 ## Ask the person
@@ -595,7 +597,7 @@ mod tests {
             ),
             (
                 Exit::Here,
-                "Quit this session (type /exit) so that volee shows the list: you validate it there.",
+                "Quit this session (type /exit, then Enter twice: the first Enter closes Claude's command menu) so that volee shows the list: you validate it there.",
             ),
             (
                 Exit::Tab("tmux".to_owned()),

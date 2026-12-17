@@ -144,8 +144,7 @@ pub(crate) fn add_at(
     added.repos.insert(name.clone(), path);
     write_added(&file, &added.repos)?;
     Ok(format!(
-        "Added {name} ({shown}) to {}\nIts hooks are not written: `{command} doctor --project \
-         {shown}` does that.",
+        "Added {name} ({shown}) to {}\nNothing to write in it: Claude Code reports to volee from the account settings (`{command} agents status`).",
         file.display()
     ))
 }
@@ -232,7 +231,7 @@ pub(super) mod tests {
         // From a directory inside it: the main checkout is what is listed.
         let said = add_at(&config_file, &home, &web, Path::new("src"), "volee-dev").unwrap();
         assert!(said.contains("Added web"), "{said}");
-        assert!(said.contains("`volee-dev doctor --project"), "{said}");
+        assert!(said.contains("`volee-dev agents status`"), "{said}");
         assert_eq!(load().repos["web"].path, web);
         assert!(!config_file.exists(), "config.lua is not created");
 

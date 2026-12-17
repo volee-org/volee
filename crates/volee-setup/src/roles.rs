@@ -59,6 +59,9 @@ pub enum Source {
     Registry,
     /// The setup's AI, with a reason.
     Ai,
+    /// The person linked it themselves: never proposed to undo, never
+    /// overwritten.
+    Linked,
 }
 
 /// One session and the role proposed for it.
@@ -113,6 +116,56 @@ fn records_of<'a>(registry: &'a Value, key: &str) -> impl Iterator<Item = &'a Va
         .and_then(Value::as_object)
         .into_iter()
         .flat_map(|map| map.values())
+}
+
+/// The roles the person linked, read from volee's own `roles.json` (written
+/// by the daemon only; read only here): one line per session of `sessions`
+/// whose last record has the source `linked`.
+#[must_use]
+pub fn linked_by_the_person(state_dir: &Path, sessions: &[Listed<'_>]) -> Vec<RoleLine> {
+    let Ok(raw) = std::fs::read_to_string(state_dir.join("roles.json")) else {
+        return Vec::new();
+    };
+    let Ok(json) = serde_json::from_str::<Value>(&raw) else {
+        return Vec::new();
+    };
+    let mut lines = Vec::new();
+    for record in json
+        .get("roles")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if text(record, "source") != Some("linked") {
+            continue;
+        }
+        let Some((id, name)) =
+            text(record, "session_id").and_then(|id| sessions.iter().find(|s| s.0 == id))
+        else {
+            continue;
+        };
+        let kind = record.get("role");
+        let (role, under) = match kind.and_then(|r| text(r, "kind")) {
+            Some("lead") => (Role::Lead, None),
+            Some("coordinator") => (Role::Coordinator, kind.and_then(|r| text(r, "mission"))),
+            Some("worker") => (
+                Role::Worker,
+                kind.and_then(|r| text(r, "mission").or_else(|| text(r, "lead"))),
+            ),
+            _ => (Role::Alone, None),
+        };
+        lines.push(RoleLine {
+            session: name.map_or_else(|| (*id).to_owned(), str::to_owned),
+            id: Some((*id).to_owned()),
+            unsure: false,
+            harness: "claude".to_owned(),
+            role,
+            under: under.map(str::to_owned),
+            source: Source::Linked,
+            note: "linked by you: kept as it is".to_owned(),
+        });
+    }
+    lines
 }
 
 /// A session the machine lists: its identifier and its name.

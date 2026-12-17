@@ -29,7 +29,7 @@ limit.
 ## Finished work
 
 Finished work stays to read (Messages, **To read**) until you merge it or tidy
-its worktree, whether its agent still runs or not: ending the agent (`X`) does
+its worktree, whether its agent still runs or not: ending the agent (`space a k`) does
 not make it disappear. An agent that ended with nothing to read is hidden, and
 `.` lists it as `ended`.
 

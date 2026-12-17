@@ -1,6 +1,5 @@
 ---
 source: crates/volee-tui/src/setup/tests.rs
-assertion_line: 792
 expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
@@ -24,8 +23,8 @@ expression: "screen(&mut app, 100, 30)"
     ┃  It gets volee's hooks. The repository's files are not changed.                          ┃
     ┃                                                                                          ┃
     ┃  WILL RUN  in a new Rex tab                                                              ┃
-    ┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-` n…  ┃
-    ┃                                                                                          ┃
+    ┃    (a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-`     ┃
+    ┃      nor `.`)                                                                            ┃
     ┃                                                                                          ┃
     ┃                                                                                          ┃
     ┃  tab complete, then next field   ↑↓ suggestion   ↵ launch   esc cancel                   ┃

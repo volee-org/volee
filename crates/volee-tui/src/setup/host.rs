@@ -102,8 +102,8 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
 
     /// Starts the lead `name` in `dir`: in a new tab of the multiplexer, and
     /// without one in Claude Code's background, to open in volee.
-    fn start_lead(&self, name: &str, dir: &Path) -> Result<Launched, String> {
-        let _ = (name, dir);
+    fn start_lead(&self, name: &str, dir: &Path, model: Option<&str>) -> Result<Launched, String> {
+        let _ = (name, dir, model);
         Err("this build cannot start a lead".to_owned())
     }
 }

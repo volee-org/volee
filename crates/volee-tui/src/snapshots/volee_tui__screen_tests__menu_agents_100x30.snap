@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -27,7 +27,7 @@ expression: "screen(&mut app, width, height)"
 │       Run the order tests          │ m new mission    one goal, several repositories            ││
 │ y allow once  a always  n deny  r r│ a link…          put the selected one under a lead         ││
 │                                    │ u unlink         back to: on its own                       ││
-│                                    │ t tell its role n…your turn, on its socket                 ││
+│                                    │ t tell its role  now, on its socket (your turn)            ││
 │ shop-api · feat/orders · worker of │ c close mission  its coordinator is told (asks)            ││
 │ ↵ View    L Link    o Open its card│ k end agent      asks first, never by typing               ││
 ╰────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯

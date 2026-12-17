@@ -3,7 +3,7 @@ source: crates/volee-tui/src/setup/tests.rs
 expression: shown
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  …
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
 ────────────────────────────────────────────────────────────────────────────────────────────────────
   ┏━ you're set ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃                                                                                              ┃
@@ -11,6 +11,7 @@ expression: shown
   ┃  ✓ Theme           Follow the terminal                                                       ┃
   ┃  ✓ AI              Claude Code                                                               ┃
   ┃  ✓ Projects        api and web                                                               ┃
+  ┃  ✓ Lead            lead takes stock: write to it in its terminal                             ┃
   ┃  ○ Agents          not connected: volee agents setup connects them                           ┃
   ┃                                                                                              ┃
   ┃  FOUR GESTURES                                                                               ┃
@@ -21,7 +22,6 @@ expression: shown
   ┃                                                                                              ┃
   ┃  Undo   volee agents remove, and volee repos rm <name>                                       ┃
   ┃  Again  ␣ u s, on any screen: this setup, with what has changed                              ┃
-  ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃

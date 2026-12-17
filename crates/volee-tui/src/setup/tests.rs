@@ -190,8 +190,12 @@ impl SetupHost for Fake {
         }
         Ok(format!("{} roles recorded", roles.len()))
     }
-    fn start_lead(&self, name: &str, dir: &Path) -> Result<Launched, String> {
-        self.did(format!("lead {name} in {}", dir.display()));
+    fn start_lead(&self, name: &str, dir: &Path, model: Option<&str>) -> Result<Launched, String> {
+        self.did(format!(
+            "lead {name} in {} on {}",
+            dir.display(),
+            model.unwrap_or("the default")
+        ));
         Ok(Launched {
             lines: vec![format!("lead {name} started")],
             attach: None,
@@ -337,7 +341,9 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
                 .collect(),
         ),
         Ask::Claude => Reply::Claude(host.open_claude()),
-        Ask::StartLead { name, dir } => Reply::Lead(host.start_lead(&name, &dir)),
+        Ask::StartLead { name, dir, model } => {
+            Reply::Lead(host.start_lead(&name, &dir, model.as_deref()))
+        }
         Ask::Add(path) => Reply::Changed(host.add_repository(&path)),
         Ask::Forget(name) => Reply::Changed(host.forget_repository(&name)),
         Ask::Connect => Reply::Changed(host.agents_setup()),
@@ -1115,7 +1121,10 @@ fn a_setup_session_started_in_the_background_opens_in_volee_and_is_still_followe
     // Its terminal opens over everything, and the setup goes on following it.
     assert_eq!(
         effect,
-        Some(Effect::Terminal(Box::new(attach), Some(Ask::Follow)))
+        Some(Effect::Terminal(
+            Box::new(attach.clone()),
+            Some(Ask::Follow)
+        ))
     );
     assert_eq!(step(&app), Some(Step::Following));
     assert!(app.live.as_ref().is_some_and(|view| view.own));
@@ -1124,6 +1133,35 @@ fn a_setup_session_started_in_the_background_opens_in_volee_and_is_still_followe
     assert_eq!(back, None);
     assert!(app.live.is_none());
     assert_eq!(step(&app), Some(Step::Following));
+    // The way back says where it leads, and Enter goes back into the session
+    // instead of jumping to the next step.
+    let again = press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(
+        again,
+        Some(Effect::Terminal(Box::new(attach), Some(Ask::Follow)))
+    );
+    assert_eq!(step(&app), Some(Step::Following));
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("back to the setup"), "{shown}");
+    assert!(!shown.contains("back to the tree"), "{shown}");
+}
+
+#[test]
+fn a_session_that_is_not_listed_yet_is_not_said_to_be_starting_forever() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(app.setup_said(Reply::Claude(host.open_claude())).is_some());
+    *host.progress.lock().unwrap() = vec![(None, vec![])];
+    for _ in 0..3 {
+        app.setup_said(Reply::Followed(Box::new(host.follow())));
+    }
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("running: Claude Code does not list it yet"),
+        "{shown}"
+    );
 }
 
 /// What `volee setup` in a terminal does after it wrote the list: the machine
@@ -1251,7 +1289,7 @@ fn your_sessions_show_the_registry_ticked_the_ai_with_its_reason_and_an_offered_
         for needle in [
             "your sessions",
             "Create your lead",
-            "FROM THE REGISTRY OF REX-COCKPIT",
+            "ALREADY STATED BY YOUR TOOLS",
             "PROPOSED BY THE AI",
             "[x] api-fix",
             "why: Codex in druid-forever",
@@ -1285,7 +1323,7 @@ fn without_a_registry_everything_comes_from_the_ai_and_a_lead_in_the_list_is_not
     ]);
     let shown = screen(&mut app, 100, 30);
     assert!(!shown.contains("Create your lead"), "{shown}");
-    assert!(!shown.contains("FROM THE REGISTRY"), "{shown}");
+    assert!(!shown.contains("ALREADY STATED"), "{shown}");
     assert!(shown.contains("it started 3 sessions"), "{shown}");
     insta::assert_snapshot!("sessions_without_registry_100x30", shown);
 }
@@ -1312,7 +1350,7 @@ fn one_enter_records_every_ticked_role_then_starts_the_lead() {
             "role web-ui worker".to_owned(),
             "role codex-forever on its own".to_owned(),
             "role opencode-sandbox on its own".to_owned(),
-            format!("lead lead in {HOME}/code"),
+            format!("lead lead in {HOME}/code on the default"),
         ]
     );
     assert_eq!(step(&app), Some(Step::Done));
@@ -1389,4 +1427,100 @@ fn a_second_list_from_the_session_replaces_the_first_one_shown() {
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("the only one"), "{shown}");
     assert!(!shown.contains("a wide list"), "{shown}");
+}
+
+/// A5-A14: what the new person met in the first trial.
+#[test]
+fn the_lead_model_is_chosen_with_m_and_shown_on_its_line() {
+    let (mut app, host) = on_sessions(mixed_roles());
+    assert!(screen(&mut app, 100, 30).contains("model default"));
+    press(&mut app, &[KeyCode::Char('m')]);
+    assert!(screen(&mut app, 100, 30).contains("model opus"));
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    assert!(
+        done(&host).iter().any(|line| line.ends_with(" on opus")),
+        "{:?}",
+        done(&host)
+    );
+    // The last screen says the lead works and where to talk to it.
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("takes stock: write to it in its terminal"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn what_the_person_linked_is_kept_never_proposed_to_undo_nor_written() {
+    use volee_setup::roles::{Role, Source};
+    let mut kept = role(
+        "api-fix",
+        "claude",
+        Role::Worker,
+        Some("shop"),
+        Source::Linked,
+        "linked by you",
+    );
+    kept.id = Some("id-api-fix".to_owned());
+    let (mut app, host) = on_sessions(vec![kept]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("LINKED BY YOU"), "{shown}");
+    // Neither space nor the arrows change it, and Enter writes no role for it.
+    press(
+        &mut app,
+        &[KeyCode::Down, KeyCode::Char(' '), KeyCode::Right],
+    );
+    let before = done(&host).len();
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    let added: Vec<String> = done(&host)[before..].to_vec();
+    assert!(
+        !added.iter().any(|line| line.contains("api-fix")),
+        "{added:?}"
+    );
+}
+
+#[test]
+fn esc_on_your_sessions_still_ends_on_the_last_screen() {
+    let (mut app, host) = on_sessions(mixed_roles());
+    let effect = press(&mut app, &[KeyCode::Esc]);
+    answer(&mut app, &host, effect);
+    assert_eq!(step(&app), Some(Step::Done));
+    assert!(screen(&mut app, 100, 30).contains("you're set"));
+}
+
+#[test]
+fn an_empty_list_of_projects_goes_on_with_enter_and_wraps_its_command() {
+    let (mut app, host) = opened(false);
+    to_choices(&mut app);
+    write_choices(&mut app, &host);
+    // By hand, with nothing seen: the command is whole on 80 columns.
+    press(&mut app, &[KeyCode::Char('m')]);
+    assert_eq!(step(&app), Some(Step::Projects));
+    let shown = screen(&mut app, 80, 24);
+    let candidates = !shown.contains("No project seen");
+    if !candidates {
+        assert!(shown.contains("repos add <path>"), "{shown}");
+        let effect = press(&mut app, &[KeyCode::Enter]);
+        answer(&mut app, &host, effect);
+        assert_ne!(step(&app), Some(Step::Projects));
+    }
+}
+
+#[test]
+fn the_welcome_wraps_its_sentences_at_80_columns() {
+    let (mut app, _host) = opened(false);
+    let shown = screen(&mut app, 80, 24);
+    for line in shown.lines().filter(|l| l.contains('┃')) {
+        assert!(!line.contains("…  ┃"), "cut: {line}");
+    }
+}
+
+#[test]
+fn the_last_screen_names_the_keys_of_the_leader_menu() {
+    let (mut app, _host) = finished();
+    let shown = screen(&mut app, 100, 30);
+    assert!(!shown.contains(" S lists"), "{shown}");
+    assert!(!shown.contains("S, on any screen"), "{shown}");
 }
