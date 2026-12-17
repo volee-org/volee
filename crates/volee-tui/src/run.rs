@@ -988,7 +988,9 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                     .collect(),
             ),
             Ask::Claude => SetupReply::Claude(host.open_claude()),
-            Ask::StartLead { name, dir } => SetupReply::Lead(host.start_lead(&name, &dir)),
+            Ask::StartLead { name, dir, model } => {
+                SetupReply::Lead(host.start_lead(&name, &dir, model.as_deref()))
+            }
             Ask::Add(path) => SetupReply::Changed(first_line(host.add_repository(&path))),
             Ask::Forget(name) => SetupReply::Changed(first_line(host.forget_repository(&name))),
             Ask::Connect => SetupReply::Changed(first_line(host.agents_setup())),

@@ -121,7 +121,11 @@ fn perform(asked: Asked) -> Result<()> {
 /// The lead `name`, started in `dir` for the guided start: in a new tab of
 /// the multiplexer this runs in, else in Claude Code's background, which the
 /// interface opens in a terminal of its own.
-pub(crate) fn start_lead(name: &str, dir: &Path) -> Result<volee_tui::Launched> {
+pub(crate) fn start_lead(
+    name: &str,
+    dir: &Path,
+    model: Option<&str>,
+) -> Result<volee_tui::Launched> {
     let paths = paths()?;
     start_daemon()?;
     let mut setup = setup(&paths)?;
@@ -130,6 +134,7 @@ pub(crate) fn start_lead(name: &str, dir: &Path) -> Result<volee_tui::Launched> 
         kind: Kind::Lead,
         name: name.to_owned(),
         repos: vec![Repo::at(dir)],
+        model: model.map(str::to_owned),
         ..Request::default()
     };
     let adapters = adapters(&setup);

@@ -447,6 +447,20 @@ fn validate_proposal() -> Result<bool> {
             printable(&project.note)
         );
     }
+    for line in &proposal.roles {
+        println!(
+            "  role    {}  {}  {}",
+            line.session,
+            role_words(line),
+            printable(&line.note)
+        );
+    }
+    if proposal.projects.is_empty() && proposal.ignore.is_empty() {
+        // Roles are recorded on volee's own screen, one Enter there: nothing
+        // is written here.
+        println!("\nThe roles are validated next, on volee's screen: nothing is written yet.");
+        return Ok(true);
+    }
     print!("\nWrite this? [Enter] yes   [n] nothing: ");
     std::io::stdout().flush()?;
     let mut answer = String::new();
@@ -748,8 +762,36 @@ fn hooks_summary(files: &[SettingsFile]) -> String {
     }
 }
 
+/// A proposed role in a few words: `worker of shop`.
+fn role_words(line: &volee_setup::roles::RoleLine) -> String {
+    match &line.under {
+        Some(mission) => format!("{} of {mission}", line.role.word()),
+        None => line.role.word().to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_proposed_role_is_said_in_a_few_words() {
+        use volee_setup::roles::{Role, RoleLine, Source};
+        let line = |role, under: Option<&str>| RoleLine {
+            session: "x".to_owned(),
+            id: None,
+            unsure: false,
+            harness: String::new(),
+            role,
+            under: under.map(str::to_owned),
+            source: Source::Ai,
+            note: String::new(),
+        };
+        assert_eq!(
+            role_words(&line(Role::Worker, Some("shop"))),
+            "worker of shop"
+        );
+        assert_eq!(role_words(&line(Role::Alone, None)), "on its own");
+    }
+
     use std::fs;
     use std::os::unix::fs::PermissionsExt as _;
 

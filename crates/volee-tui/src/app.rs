@@ -1006,6 +1006,11 @@ impl App {
             }
             _ => None,
         };
+        if let SetupReply::Claude(Ok(_)) = &reply
+            && let Some(attach) = &attach
+        {
+            wizard.reopen = Some(attach.clone());
+        }
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {
@@ -1054,6 +1059,7 @@ impl App {
             Outcome::Quit => Some(Effect::Quit),
             Outcome::Demo => Some(Effect::Demo),
             Outcome::Ask(ask) => Some(Effect::Setup(ask)),
+            Outcome::Reopen(attach) => Some(self.open_terminal(attach, Some(Ask::Follow))),
         }
     }
 

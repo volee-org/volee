@@ -218,6 +218,8 @@ impl SetupHost for Host {
             };
             let source = match (choice.source, choice.changed) {
                 (Source::Registry, _) => RoleSource::Registry,
+                // Kept as the person made it: never written again from here.
+                (Source::Linked, _) => continue,
                 (Source::Ai, false) => RoleSource::Proposed,
                 (Source::Ai, true) => RoleSource::Linked,
             };
@@ -240,8 +242,8 @@ impl SetupHost for Host {
         Ok(said.join("\n"))
     }
 
-    fn start_lead(&self, name: &str, dir: &Path) -> Result<Launched, String> {
-        launch::start_lead(name, dir).map_err(|e| said(&e))
+    fn start_lead(&self, name: &str, dir: &Path, model: Option<&str>) -> Result<Launched, String> {
+        launch::start_lead(name, dir, model).map_err(|e| said(&e))
     }
 
     fn main_checkout(&self, path: &Path) -> Result<PathBuf, String> {
