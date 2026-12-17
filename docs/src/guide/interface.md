@@ -36,7 +36,7 @@ what the interface does.
 | `1` | **Tree** | Leads, missions, workers and subagents, as cards on a wide screen |
 | `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
 | `3` | **Messages** | What waits for you, then the finished work to read |
-| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals (not yet ending an agent or closing a mission). |
+| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals (not yet ending an agent or closing a mission). A column says who did it: `auto` for volee by itself, `you` for what you asked |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
 With no agent yet, the Tree shows how volee fits together, and `space u d` opens the
