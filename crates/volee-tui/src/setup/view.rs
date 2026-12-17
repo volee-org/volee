@@ -328,7 +328,18 @@ fn footer(wizard: &Wizard, keys: Lines) -> Lines {
         Some(Prompt::Write) => {
             let count = wizard.tasks().len();
             let count = format!("Write {count} {}?", plural(count, "change", "changes"));
-            question(vec![(count, bold(theme::YELLOW))])
+            let mut lines = vec![(count, bold(theme::YELLOW))];
+            // The files, by name: what is asked is what gets written.
+            for task in wizard.tasks() {
+                let file = match task {
+                    Task::Config { .. } => "config.lua: your choices",
+                    Task::Agents => "~/.claude/settings.json: volee's own hooks, nothing else",
+                    Task::Theme(_) => "tui.json: the colors",
+                    _ => continue,
+                };
+                lines.push((format!("  {file}"), fg(theme::DIM)));
+            }
+            question(lines)
         }
         Some(Prompt::Add { name, .. }) => question(vec![(
             format!("List {name}? Only its name and path are written."),
@@ -538,11 +549,7 @@ fn found_lines(found: &Detection, wizard: &Wizard, context: &Context<'_>) -> Lin
     blank(&mut lines);
     text(
         &mut lines,
-        "Connected to your agents, it lets you answer their permissions and questions from",
-    );
-    text(
-        &mut lines,
-        "here, and shows you finished work with its diff, a review and the merge.",
+        "Connected to your agents, it lets you answer their permissions and questions from here, and shows you finished work with its diff, a review and the merge.",
     );
     blank(&mut lines);
     dim(
@@ -882,10 +889,14 @@ fn projects(wizard: &Wizard, context: &Context<'_>) -> (Lines, usize) {
         }
     }
     blank(&mut lines);
-    dim(
-        &mut lines,
-        "↵ lists the ticked, and ignores the [✗]: their sessions are hidden.",
-    );
+    if candidates.is_empty() {
+        dim(&mut lines, "↵ goes on: there is nothing to list here.");
+    } else {
+        dim(
+            &mut lines,
+            "↵ lists the ticked, and ignores the [✗]: their sessions are hidden.",
+        );
+    }
     (lines, cursor)
 }
 
