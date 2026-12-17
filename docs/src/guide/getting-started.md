@@ -151,7 +151,7 @@ the diff and `m` merges. See
 
 ## Hand out work
 
-`+` starts a **worker** (one task, one repository, its own branch), a
+`space a w` starts a **worker** (one task, one repository, its own branch), a
 **mission** (one goal over several repositories) or a **lead** (a session you
 talk to, which starts the others). See [Concepts](concepts.md).
 

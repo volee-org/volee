@@ -320,8 +320,8 @@ fn a_brief_describes_the_real_flow_and_no_tool_that_is_gone() {
                 "{kind:?} brief mentions {gone}: {brief}"
             );
         }
-        assert!(brief.contains("(`m`, then `y`)"), "{brief}");
-        assert!(brief.contains("closes the mission with `x`"), "{brief}");
+        assert!(brief.contains("(␣ g m, then `y`)"), "{brief}");
+        assert!(brief.contains("closes the mission with ␣ a c"), "{brief}");
         // A background wait keeps Claude Code `busy` after the turn ended, so the
         // coordinator would show as working and block closing the mission.
         assert!(

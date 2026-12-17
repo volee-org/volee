@@ -63,7 +63,13 @@ fn themes(wizard: &Wizard, context: &Context<'_>, names: usize) -> (Lines, usize
         &mut lines,
         format!("background: {}", context.look.background_words()),
     );
-    dim(&mut lines, "Change it at any time with T.");
+    dim(
+        &mut lines,
+        format!(
+            "Change it at any time with {}.",
+            crate::leader::sequence(crate::leader::Act::Theme)
+        ),
+    );
     (lines, cursor)
 }
 
@@ -997,7 +1003,10 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
     );
     dim(
         &mut lines,
-        "Again  S, on any screen: this setup, with what has changed",
+        format!(
+            "Again  {}, on any screen: this setup, with what has changed",
+            crate::leader::sequence(crate::leader::Act::Setup)
+        ),
     );
     lines
 }

@@ -383,10 +383,15 @@ fn lead_choice(request: &Request) -> (String, String, String) {
 
 /// How finished work reaches the main branch and how a mission ends: the
 /// person does both, from the interface. Nothing here is a tool to call.
-fn finishing() -> &'static str {
-    "Finished work appears in the person's interface: they review it and merge it \
-     themselves (`m`, then `y`). You merge nothing and close nothing; the person closes the \
-     mission with `x` once it is done.\n"
+fn finishing() -> String {
+    use crate::leader::{Act, sequence};
+    format!(
+        "Finished work appears in the person's interface: they review it and merge it \
+         themselves ({}, then `y`). You merge nothing and close nothing; the person closes the \
+         mission with {} once it is done.\n",
+        sequence(Act::Work('m')),
+        sequence(Act::CloseMission)
+    )
 }
 
 fn brief(request: &Request, setup: &Setup) -> Option<String> {
@@ -440,7 +445,7 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
                 model: &model,
                 effort: &effort,
                 follow: &follow,
-                flow: finishing(),
+                flow: &finishing(),
                 linking: &linking,
             }))
         }

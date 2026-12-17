@@ -20,7 +20,7 @@ expression: shown
   ┃    ␣    opens the menu: new agent, theme, setup, all keys                                    ┃
   ┃                                                                                              ┃
   ┃  Undo   volee agents remove, and volee repos rm <name>                                       ┃
-  ┃  Again  S, on any screen: this setup, with what has changed                                  ┃
+  ┃  Again  ␣ u s, on any screen: this setup, with what has changed                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
