@@ -66,7 +66,7 @@ against a public URL:
 
 ```sh
 scripts/install-local.sh ~/somewhere                          # PREFIX/bin/volee
-scripts/install-local.sh --command volee2 ~/.local/volee-v2   # and a wrapper, volee2
+scripts/install-local.sh --command volee-try ~/.local/volee-try   # and a wrapper, volee-try
 ```
 
 The script runs `dist build --artifacts=local` for this

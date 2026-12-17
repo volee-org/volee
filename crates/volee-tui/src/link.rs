@@ -394,11 +394,11 @@ mod tests {
         Snapshot {
             agents: vec![
                 agent("lead", "lead-developer", Place::Lead),
-                agent("coord", "coord-volee-v2", Place::Mission),
+                agent("coord", "coord-shop", Place::Mission),
                 agent("solo", "try-ratatui", Place::Own),
             ],
             missions: vec![MissionCard {
-                name: "volee-v2".to_owned(),
+                name: "refunds".to_owned(),
                 ..MissionCard::default()
             }],
             ..Snapshot::default()
@@ -414,7 +414,7 @@ mod tests {
             labels,
             [
                 "worker of lead lead-developer",
-                "worker of mission volee-v2",
+                "worker of mission refunds",
                 "new mission under lead-developer",
                 "make it a lead",
                 "on its own"
@@ -431,7 +431,7 @@ mod tests {
         assert_eq!(
             form.key(KeyCode::Enter),
             LinkKey::Link(Role::Worker {
-                mission: Some("volee-v2".to_owned()),
+                mission: Some("refunds".to_owned()),
                 lead: None
             })
         );

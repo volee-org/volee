@@ -54,7 +54,7 @@ automatic review off. Nothing of yours is read into it:
 - `VOLEE_COMMAND` is the absolute path of a wrapper, `bin/volee` in the run's directory,
   that sets the whole environment again. volee types that word into new panes, whose
   shell has the machine's PATH: it can only reach the binary under test and its files.
-- Every run ends with two checks: the installed volee (`~/.local/volee-v2`) was never
+- Every run ends with two checks: the volee installed on the machine (the directory `journeys/journey.py` names) was never
   started, and its files, `~/.config/volee` and `~/.local/state/volee/daemon` did not
   change. What a daemon you left running writes (database, logs) is not watched. If you
   open your own volee during a run, these checks can fail: close it and run again.
