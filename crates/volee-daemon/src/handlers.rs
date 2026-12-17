@@ -42,6 +42,9 @@ pub(crate) async fn dispatch(
         RecordsPut::NAME => {
             respond(crate::ui::put_record(shared, parse::<RecordsPut>(params)?).await)
         }
+        volee_proto::roles::RolesLink::NAME => respond(
+            crate::ui::link_role(shared, parse::<volee_proto::roles::RolesLink>(params)?).await,
+        ),
         RecordsCloseMission::NAME => {
             respond(crate::ui::close_mission(shared, parse::<RecordsCloseMission>(params)?).await)
         }

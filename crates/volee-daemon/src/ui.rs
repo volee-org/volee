@@ -8,6 +8,7 @@
 mod hooks;
 mod records;
 mod registry;
+mod roles;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -19,10 +20,11 @@ use tokio::sync::{mpsc, watch};
 use volee_core::state::AgentState;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, LaunchRecord};
+use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
-    AgentPanes, Changes, DecisionCard, MissionCard, PaneInfo, PaneParams, Snapshot, UI_SNAPSHOT,
-    UiAgent, UiSubscribe,
+    AgentPanes, Changes, DecisionCard, MissionCard, PaneInfo, PaneParams, Place, Snapshot,
+    UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
 use volee_store::{ClosedMission, HookFilter, Store};
 
@@ -61,6 +63,9 @@ pub struct UiFiles {
     /// The external agent registry, for the lead and mission links of what
     /// volee did not launch. None unless the person names one.
     pub external_registry: Option<PathBuf>,
+    /// `roles.json`, where the roles the person linked are kept. None: the
+    /// daemon cannot link.
+    pub roles_file: Option<PathBuf>,
     /// The port the daemon receives hooks on; set by the daemon itself.
     pub hook_port: Option<u16>,
 }
@@ -332,6 +337,78 @@ pub(crate) async fn put_record(
     .await
 }
 
+/// `roles.link`: records the role of a session in `roles.json` and tells the
+/// interfaces. Nothing is typed into the session and it is not moved.
+pub(crate) async fn link_role(
+    shared: &Arc<Shared>,
+    params: LinkParams,
+) -> Result<Linked, DaemonError> {
+    let unavailable = || DaemonError::Unavailable("this daemon cannot keep roles".to_owned());
+    let ui = shared.ui.get().ok_or_else(unavailable)?;
+    let path = ui
+        .sources
+        .files
+        .roles_file
+        .clone()
+        .ok_or_else(unavailable)?;
+    let snapshot = ui.latest.borrow().clone().ok_or_else(unavailable)?;
+    // What is already linked counts, even before the next snapshot shows it.
+    let mut agents = snapshot.agents.clone();
+    let mut missions = snapshot.missions.clone();
+    roles::apply(&roles::read(&path), &mut agents, &mut missions);
+    let agents = &agents;
+    let bad = |why: String| DaemonError::InvalidParams(why);
+    let session = roles::session_of(&params.session, agents).map_err(bad)?;
+    match &params.role {
+        Role::Coordinator {
+            lead: Some(lead), ..
+        }
+        | Role::Worker {
+            lead: Some(lead), ..
+        } => {
+            roles::lead_of(lead, agents).ok_or_else(|| bad(format!("{lead} is not a lead")))?;
+        }
+        _ => {}
+    }
+    if let Role::Worker {
+        mission: Some(mission),
+        ..
+    } = &params.role
+        && !missions.iter().any(|m| &m.name == mission)
+    {
+        return Err(bad(format!("there is no mission named {mission}")));
+    }
+    let name = agents
+        .iter()
+        .find(|a| a.session_id == session)
+        .and_then(|a| a.name.clone());
+    let at = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    let record = RoleRecord {
+        session_id: session.clone(),
+        name: name.clone(),
+        role: params.role.clone(),
+        source: params.source,
+        at,
+    };
+    let write = path.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut file = roles::read(&write);
+        file.set(record);
+        roles::write(&write, &file)
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(|error| DaemonError::Unavailable(format!("cannot write roles.json: {error}")))?;
+    ui.launched.send_modify(|count| *count += 1);
+    Ok(Linked {
+        session_id: session,
+        name,
+        said: params.role.words(),
+    })
+}
+
 /// `records.close`: the session of that launch is on its own again.
 pub(crate) async fn close_record(
     shared: &Arc<Shared>,
@@ -445,6 +522,11 @@ impl Sources {
             registry::link(&value, &mut agents, &|session| {
                 self.pane_variables(session).remove("REX_BLOCK")
             });
+            for agent in &mut agents {
+                if agent.place != Place::Own {
+                    agent.role_source = Some(RoleSource::Registry);
+                }
+            }
         }
         let launches: Vec<LaunchRecord> = self
             .store()
@@ -455,10 +537,17 @@ impl Sources {
             .collect();
         let ended = self.ended(&launches, &agents);
         agents.extend(ended);
-        records::link(&launches, &mut agents);
+        for session in records::link(&launches, &mut agents) {
+            if let Some(agent) = agents.iter_mut().find(|a| a.session_id == session) {
+                agent.role_source = Some(RoleSource::Launched);
+            }
+        }
         records::keep(&launches, &mut agents);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
+        if let Some(path) = self.files.roles_file.as_deref() {
+            roles::apply(&roles::read(path), &mut agents, &mut missions);
+        }
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
             if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {

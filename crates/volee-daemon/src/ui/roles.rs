@@ -1,0 +1,277 @@
+//! The roles the person linked, from `roles.json` in volee's state
+//! directory. They are applied last: they win over the registry of
+//! rex-cockpit and over what volee launched.
+
+use std::path::Path;
+
+use volee_proto::roles::{Role, RoleRecord, RolesFile};
+use volee_proto::ui::{MissionCard, Place, UiAgent};
+
+/// The file, or an empty one when it is missing or unreadable.
+pub(super) fn read(path: &Path) -> RolesFile {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// Writes the file whole, through a temporary file beside it.
+pub(super) fn write(path: &Path, file: &RolesFile) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let text = serde_json::to_string_pretty(file).map_err(std::io::Error::other)?;
+    let temporary = path.with_extension("json.tmp");
+    std::fs::write(&temporary, text)?;
+    std::fs::rename(temporary, path)
+}
+
+/// The listed lead `reference` names: its id, the start of its id, or its
+/// name.
+pub(super) fn lead_of(reference: &str, agents: &[UiAgent]) -> Option<String> {
+    let leads = || agents.iter().filter(|a| a.place == Place::Lead);
+    leads()
+        .find(|a| a.session_id == reference || a.name.as_deref() == Some(reference))
+        .or_else(|| leads().find(|a| a.session_id.starts_with(reference)))
+        .map(|a| a.session_id.clone())
+}
+
+/// The one listed session `reference` names: its id, the start of its id or
+/// its name; an error says why when it names none or several.
+pub(super) fn session_of(reference: &str, agents: &[UiAgent]) -> Result<String, String> {
+    let exact: Vec<&UiAgent> = agents
+        .iter()
+        .filter(|a| a.session_id == reference || a.name.as_deref() == Some(reference))
+        .collect();
+    let found = if exact.is_empty() {
+        agents
+            .iter()
+            .filter(|a| !reference.is_empty() && a.session_id.starts_with(reference))
+            .collect()
+    } else {
+        exact
+    };
+    match found.as_slice() {
+        [one] => Ok(one.session_id.clone()),
+        [] => Err(format!(
+            "no listed session is named or numbered {reference}"
+        )),
+        many => Err(format!(
+            "{reference} names {} sessions: use more of its id",
+            many.len()
+        )),
+    }
+}
+
+/// Sets the place, the mission and the parent of the sessions the file names,
+/// and adds the missions their coordinators make.
+pub(super) fn apply(file: &RolesFile, agents: &mut [UiAgent], missions: &mut Vec<MissionCard>) {
+    let known: Vec<&RoleRecord> = file
+        .roles
+        .iter()
+        .filter(|r| agents.iter().any(|a| a.session_id == r.session_id))
+        .collect();
+    for record in &known {
+        let Some(agent) = agents
+            .iter_mut()
+            .find(|a| a.session_id == record.session_id)
+        else {
+            continue;
+        };
+        agent.parent = None;
+        agent.role_source = Some(record.source);
+        match &record.role {
+            Role::Lead => {
+                agent.place = Place::Lead;
+                agent.mission = None;
+                agent.objective = None;
+            }
+            Role::Coordinator {
+                mission, objective, ..
+            } => {
+                agent.place = Place::Mission;
+                agent.mission = Some(mission.clone());
+                agent.objective.clone_from(objective);
+            }
+            Role::Worker { mission, .. } => {
+                agent.place = Place::Worker;
+                agent.mission.clone_from(mission);
+                agent.objective = None;
+            }
+            Role::Alone => {
+                agent.place = Place::Own;
+                agent.mission = None;
+                agent.objective = None;
+                agent.role_source = None;
+            }
+        }
+    }
+    // Parents once every place is known.
+    for record in &known {
+        let parent = match &record.role {
+            Role::Coordinator {
+                lead: Some(lead), ..
+            } => lead_of(lead, agents),
+            Role::Worker { mission, lead } => mission
+                .as_ref()
+                .and_then(|mission| {
+                    agents
+                        .iter()
+                        .find(|a| a.place == Place::Mission && a.mission.as_ref() == Some(mission))
+                })
+                .map(|a| a.session_id.clone())
+                .or_else(|| lead.as_deref().and_then(|lead| lead_of(lead, agents))),
+            _ => None,
+        };
+        if let Some(agent) = agents
+            .iter_mut()
+            .find(|a| a.session_id == record.session_id)
+        {
+            agent.parent = parent;
+        }
+    }
+    for record in known {
+        if let Role::Coordinator {
+            mission, objective, ..
+        } = &record.role
+            && !missions.iter().any(|m| &m.name == mission)
+        {
+            missions.push(MissionCard {
+                name: mission.clone(),
+                objective: objective.clone(),
+                ..MissionCard::default()
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use volee_proto::roles::RoleSource;
+
+    use super::*;
+
+    fn agent(id: &str, name: &str, place: Place) -> UiAgent {
+        UiAgent {
+            session_id: id.to_owned(),
+            name: Some(name.to_owned()),
+            place,
+            ..UiAgent::default()
+        }
+    }
+
+    fn record(session: &str, role: Role) -> RoleRecord {
+        RoleRecord {
+            session_id: session.to_owned(),
+            name: None,
+            role,
+            source: RoleSource::Linked,
+            at: 1,
+        }
+    }
+
+    #[test]
+    fn a_link_wins_over_what_the_registry_said_and_unlinking_clears_it() {
+        let mut agents = vec![
+            agent("lead1", "boss", Place::Lead),
+            agent("w1", "w", Place::Worker),
+            agent("x1", "x", Place::Own),
+        ];
+        agents[1].parent = Some("lead1".to_owned());
+        let file = RolesFile {
+            version: 1,
+            roles: vec![
+                record("w1", Role::Alone),
+                record(
+                    "x1",
+                    Role::Coordinator {
+                        mission: "m".to_owned(),
+                        objective: Some("goal".to_owned()),
+                        lead: Some("boss".to_owned()),
+                    },
+                ),
+            ],
+        };
+        let mut missions = Vec::new();
+        apply(&file, &mut agents, &mut missions);
+        assert_eq!(
+            (agents[1].place, agents[1].parent.clone()),
+            (Place::Own, None)
+        );
+        assert_eq!(agents[1].role_source, None);
+        assert_eq!(agents[2].place, Place::Mission);
+        assert_eq!(agents[2].parent.as_deref(), Some("lead1"));
+        assert_eq!(agents[2].role_source, Some(RoleSource::Linked));
+        assert_eq!(missions.len(), 1);
+        assert_eq!(missions[0].objective.as_deref(), Some("goal"));
+    }
+
+    #[test]
+    fn a_worker_goes_under_the_coordinator_of_its_mission_else_under_its_lead() {
+        let mut agents = vec![
+            agent("lead1", "boss", Place::Lead),
+            agent("c", "coord", Place::Own),
+            agent("w", "w", Place::Own),
+            agent("v", "v", Place::Own),
+        ];
+        let file = RolesFile {
+            version: 1,
+            roles: vec![
+                record(
+                    "c",
+                    Role::Coordinator {
+                        mission: "m".to_owned(),
+                        objective: None,
+                        lead: None,
+                    },
+                ),
+                record(
+                    "w",
+                    Role::Worker {
+                        mission: Some("m".to_owned()),
+                        lead: None,
+                    },
+                ),
+                record(
+                    "v",
+                    Role::Worker {
+                        mission: None,
+                        lead: Some("boss".to_owned()),
+                    },
+                ),
+            ],
+        };
+        apply(&file, &mut agents, &mut Vec::new());
+        assert_eq!(agents[2].parent.as_deref(), Some("c"));
+        assert_eq!(agents[3].parent.as_deref(), Some("lead1"));
+    }
+
+    #[test]
+    fn a_session_is_named_by_id_prefix_or_name_and_the_choice_is_single() {
+        let agents = vec![
+            agent("abc123", "alpha", Place::Own),
+            agent("ade456", "alpha-2", Place::Own),
+        ];
+        assert_eq!(session_of("alpha", &agents).unwrap(), "abc123");
+        assert_eq!(session_of("ade", &agents).unwrap(), "ade456");
+        assert!(
+            session_of("ab", &agents)
+                .unwrap_err()
+                .contains("2 sessions")
+        );
+        assert!(session_of("zzz", &agents).is_err());
+    }
+
+    #[test]
+    fn the_file_is_written_whole_and_read_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state/roles.json");
+        let mut file = RolesFile::default();
+        file.set(record("a", Role::Lead));
+        file.set(record("a", Role::Alone));
+        write(&path, &file).unwrap();
+        assert_eq!(read(&path), file);
+        assert_eq!(file.roles.len(), 1);
+        assert_eq!(read(&dir.path().join("none.json")), RolesFile::default());
+    }
+}

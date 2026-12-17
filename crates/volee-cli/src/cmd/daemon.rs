@@ -35,7 +35,7 @@ pub(crate) async fn run() -> Result<()> {
         // not looked up and `volee daemon status` says why.
         forge: Some(Arc::new(GhCli::new())),
         settings: settings(&paths),
-        ui: ui_files(),
+        ui: ui_files(&paths),
         notifier: settings(&paths)
             .notifications
             .enabled
@@ -63,7 +63,7 @@ pub(crate) async fn run() -> Result<()> {
 }
 
 /// Claude Code's transcripts and the external agent registry, both read only.
-fn ui_files() -> volee_daemon::UiFiles {
+fn ui_files(paths: &Paths) -> volee_daemon::UiFiles {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let projects = std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
@@ -71,17 +71,29 @@ fn ui_files() -> volee_daemon::UiFiles {
         .map(|dir| dir.join("projects"));
     volee_daemon::UiFiles {
         projects,
-        external_registry: external_registry(std::env::var_os("VOLEE_AGENT_REGISTRY")),
+        external_registry: external_registry(&|name| std::env::var_os(name)),
+        roles_file: Some(paths.state_dir.join(volee_proto::roles::FILE)),
         // Set by the daemon, which knows the port it listens on.
         hook_port: None,
     }
 }
 
-/// The external agent registry: a JSON file another tool writes, that links
-/// the leads and missions it launched. There is none unless
-/// `VOLEE_AGENT_REGISTRY` names one.
-fn external_registry(named: Option<OsString>) -> Option<PathBuf> {
-    named.filter(|path| !path.is_empty()).map(PathBuf::from)
+/// The registry of rex-cockpit, read and never written, that links the leads
+/// and missions it launched. `VOLEE_AGENT_REGISTRY` names another file and
+/// wins; else the file rex-cockpit keeps in its state directory
+/// (`REX_COCKPIT_STATE`, or `REX_COCKPIT_STATE_DIR`/agents.json, or
+/// `~/.local/state/rex-cockpit/agents.json`). A file that is not there links
+/// nobody.
+fn external_registry(var: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    let set = |name: &str| {
+        var(name)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    };
+    set("VOLEE_AGENT_REGISTRY")
+        .or_else(|| set("REX_COCKPIT_STATE"))
+        .or_else(|| set("REX_COCKPIT_STATE_DIR").map(|dir| dir.join("agents.json")))
+        .or_else(|| set("HOME").map(|home| home.join(".local/state/rex-cockpit/agents.json")))
 }
 
 /// Where the daemon receives Claude Code's `http` hooks: the configured port
@@ -323,13 +335,40 @@ mod tests {
     }
 
     #[test]
-    fn the_external_registry_is_read_only_when_a_file_is_named() {
-        assert_eq!(external_registry(None), None);
-        assert_eq!(external_registry(Some(OsString::new())), None);
+    fn the_registry_of_rex_cockpit_is_found_by_itself_and_the_variable_overrides_it() {
+        let with = |pairs: &[(&str, &str)]| {
+            let pairs: Vec<(String, String)> = pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect();
+            external_registry(&|name| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| k == name)
+                    .map(|(_, v)| OsString::from(v))
+            })
+        };
+        assert_eq!(with(&[]), None);
         assert_eq!(
-            external_registry(Some("/x/agents.json".into())),
+            with(&[("HOME", "/h")]),
+            Some(PathBuf::from("/h/.local/state/rex-cockpit/agents.json"))
+        );
+        assert_eq!(
+            with(&[("HOME", "/h"), ("REX_COCKPIT_STATE_DIR", "/s")]),
+            Some(PathBuf::from("/s/agents.json"))
+        );
+        assert_eq!(
+            with(&[
+                ("REX_COCKPIT_STATE_DIR", "/s"),
+                ("REX_COCKPIT_STATE", "/f.json")
+            ]),
+            Some(PathBuf::from("/f.json"))
+        );
+        assert_eq!(
+            with(&[("HOME", "/h"), ("VOLEE_AGENT_REGISTRY", "/x/agents.json")]),
             Some(PathBuf::from("/x/agents.json"))
         );
+        assert_eq!(with(&[("VOLEE_AGENT_REGISTRY", "")]), None);
     }
 
     #[test]
