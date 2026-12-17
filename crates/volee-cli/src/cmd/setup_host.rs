@@ -22,6 +22,11 @@ use super::repos::{add_at, home, main_checkout, remove_at};
 /// The mark, in volee's state directory, that the setup was shown.
 const SEEN: &str = "setup-seen";
 
+/// The mark, in volee's state directory, that the person said no to updating
+/// the connection to Claude Code. `volee agents status` still says it is
+/// outdated.
+const UPDATE_DECLINED: &str = "connection-update-declined";
+
 /// This machine and this volee.
 #[derive(Debug)]
 pub(crate) struct Host {
@@ -106,6 +111,28 @@ impl SetupHost for Host {
                 file: report.file.clone(),
             })
             .collect())
+    }
+
+    fn connection_outdated(&self) -> Option<PathBuf> {
+        if self.paths.state_dir.join(UPDATE_DECLINED).exists() {
+            return None;
+        }
+        let (env, wiring) = self.wiring().ok()?;
+        agents::status(&env, &agents::Scope::Account, &wiring, None)
+            .into_iter()
+            .find(|report| {
+                report.agent.supported() && report.found && report.hooks == agents::Hooks::Outdated
+            })
+            .and_then(|report| report.file)
+    }
+
+    fn keep_connection(&self) {
+        // A mark that cannot be written only asks again at the next start.
+        if let Err(error) = std::fs::create_dir_all(&self.paths.state_dir)
+            .and_then(|()| std::fs::write(self.paths.state_dir.join(UPDATE_DECLINED), ""))
+        {
+            tracing::warn!(%error, "cannot remember that the update was declined");
+        }
     }
 
     fn agents_setup(&self) -> Result<String, String> {
@@ -264,6 +291,17 @@ mod tests {
             socket: root.join("volee.sock"),
         };
         Host::new(paths, "volee".to_owned())
+    }
+
+    #[test]
+    fn a_no_to_the_update_is_remembered_and_nothing_is_read_after_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = host(dir.path());
+        assert!(!dir.path().join("state").join(UPDATE_DECLINED).exists());
+        host.keep_connection();
+        assert!(dir.path().join("state").join(UPDATE_DECLINED).exists());
+        // Said no: asked no more, whatever the settings of Claude Code hold.
+        assert_eq!(host.connection_outdated(), None);
     }
 
     #[test]

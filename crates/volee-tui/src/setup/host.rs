@@ -70,6 +70,16 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// Connects volee to the AIs found; returns what to tell the person.
     fn agents_setup(&self) -> Result<String, String>;
 
+    /// The settings file of an AI whose connection volee wrote in an earlier
+    /// version and should write again, unless the person said no. Read only.
+    fn connection_outdated(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// Remembers that the person does not want the connection updated, so
+    /// that it is not asked at each start.
+    fn keep_connection(&self) {}
+
     /// Writes a `config.lua` with the person's choices when there is none;
     /// returns its path.
     fn write_config(&self, auto_review: bool) -> Result<PathBuf, String>;

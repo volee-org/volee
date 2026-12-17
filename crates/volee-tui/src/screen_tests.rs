@@ -1201,3 +1201,51 @@ fn the_column_keeps_a_space_between_what_an_agent_waits_for_and_since_when() {
         "{row}"
     );
 }
+
+#[test]
+fn the_question_to_update_the_connection_at_two_sizes() {
+    for (width, height) in [(100, 30), (80, 24)] {
+        let mut app = app();
+        app.offer_update("/home/me/.claude/settings.json".into());
+        assert!(matches!(app.overlay, Some(Overlay::Update(_))));
+        insta::assert_snapshot!(
+            format!("update_connection_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
+}
+
+#[test]
+fn only_enter_updates_the_connection_and_n_remembers_the_no() {
+    let mut app = app();
+    app.offer_update("/home/me/.claude/settings.json".into());
+    // Other keys do nothing: the question stays.
+    assert_eq!(press(&mut app, &[KeyCode::Char('y')]), None);
+    assert_eq!(press(&mut app, &[KeyCode::Char(' ')]), None);
+    assert!(matches!(app.overlay, Some(Overlay::Update(_))));
+    assert_eq!(
+        press(&mut app, &[KeyCode::Enter]),
+        Some(Effect::UpdateConnection)
+    );
+    assert!(app.overlay.is_none());
+
+    app.offer_update("/home/me/.claude/settings.json".into());
+    assert_eq!(
+        press(&mut app, &[KeyCode::Char('n')]),
+        Some(Effect::KeepConnection)
+    );
+    assert!(app.overlay.is_none());
+
+    // Esc is "later": nothing is remembered.
+    app.offer_update("/home/me/.claude/settings.json".into());
+    assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
+    assert!(app.overlay.is_none());
+}
+
+#[test]
+fn the_question_to_update_never_covers_another_window() {
+    let mut app = app();
+    press(&mut app, &[KeyCode::Char('?')]);
+    app.offer_update("/home/me/.claude/settings.json".into());
+    assert_eq!(app.overlay, Some(Overlay::Help));
+}

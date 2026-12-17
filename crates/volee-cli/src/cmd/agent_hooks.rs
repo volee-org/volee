@@ -177,7 +177,10 @@ fn describe(report: &Report) -> String {
     let hooks = match &report.hooks {
         Hooks::Current => "current".to_owned(),
         Hooks::Missing => "missing".to_owned(),
-        Hooks::Outdated => "outdated (run `setup` to repair it)".to_owned(),
+        Hooks::Outdated => format!(
+            "outdated: written by an earlier volee, `{} agents setup` updates it",
+            super::name()
+        ),
         Hooks::Unsupported => "unsupported by this version".to_owned(),
         Hooks::Unreadable(why) => format!("not read: {why}"),
     };

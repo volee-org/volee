@@ -112,6 +112,8 @@ impl App {
                 | Effect::Demo
                 | Effect::KeepLook(_)
                 | Effect::Setup(_)
+                | Effect::UpdateConnection
+                | Effect::KeepConnection
                 | Effect::Terminal(..) => None,
             };
         }

@@ -38,11 +38,6 @@ impl World {
         }
     }
 
-    /// How many entries volee writes.
-    fn wiring_len(&self) -> usize {
-        claude::EVENTS.len()
-    }
-
     fn account(&self) -> PathBuf {
         self.env.home.join(".claude/settings.json")
     }
@@ -234,7 +229,7 @@ fn the_entry_that_held_a_question_before_0_19_2_is_outdated_and_goes() {
     world.write(&old);
     assert_eq!(
         world.remove().change,
-        Change::Removed(world.wiring_len() + 1)
+        Change::Removed(claude::EVENTS.len() + 1)
     );
 }
 
