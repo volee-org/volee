@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missio…
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ RAIL ━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ ▾ LEADS ────────────────────── ┃                                             ┃

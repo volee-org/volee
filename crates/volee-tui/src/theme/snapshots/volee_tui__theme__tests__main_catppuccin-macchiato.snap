@@ -3,7 +3,7 @@ source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
 {cad3f5/24273a}  {c6a0f6/24273a}VOLEE   {b7bdf8/24273a}[1 Tree]  {a5adcb/24273a}2 All   3 Messages   4 Journal   5 Worktrees                              tmux  
-{cad3f5/24273a} {ed8796/24273a}◉ 1 waits for you   {c6a0f6/24273a}◇ 2 without a role  ·  L links them     {a5adcb/24273a}leads 1  ·  missions 2  ·  workers 3  …
+{cad3f5/24273a} {ed8796/24273a}◉ 1 waits for you   {c6a0f6/24273a}◇ 2 without a role  ·  L links them     {a5adcb/24273a}leads 1  ·  missions 2  ·  workers 3   
 {5b6078/24273a}────────────────────────────────────────────────────────────────────────────────────────────────────
 {5b6078/24273a}╭─ {c6a0f6/24273a}RAIL {5b6078/24273a}─────────────────╮ {b7bdf8/24273a}┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 {5b6078/24273a}│ {c6a0f6/24273a}▾ LEADS {5b6078/24273a}────────────── │ {b7bdf8/24273a}┃                                                                       ┃

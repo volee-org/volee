@@ -419,12 +419,26 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
     .filter(|(_, n)| *n > 0)
     .map(|(name, n)| format!("{name} {n}"))
     .collect();
+    // Whole counters only: one that does not fit is left out, never cut.
+    let room = usize::from(area.right().saturating_sub(x + 5));
+    let mut shown = String::new();
+    for part in &parts {
+        let next = if shown.is_empty() {
+            part.clone()
+        } else {
+            format!("{shown}  ·  {part}")
+        };
+        if next.chars().count() > room {
+            break;
+        }
+        shown = next;
+    }
     put(
         buffer,
         x + 5,
         area.y,
         area.right().saturating_sub(x + 5),
-        &parts.join("  ·  "),
+        &shown,
         fg(theme::DIM),
     );
 }
