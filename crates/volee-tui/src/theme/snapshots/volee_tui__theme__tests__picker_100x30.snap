@@ -7,25 +7,25 @@ expression: "text(&cells(&mut app, 100, 30))"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│                        │ ┃   ├─ ◆ auth-refac┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout  ┃                                                    ┃
-│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-ord┃ ▸ Follow the terminal ✓                            ┃
-│   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Expl┃   Classic                                          ┃
-│                        │ ┃      │  ╰─ ◇ run ┃   Catppuccin Latte                                 ┃
-│ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-ap┃   Catppuccin Frappé                                ┃
-│   ● nightly-deps     ● │ ┃      ╰─ ● web-che┃   Catppuccin Macchiato                             ┃
-│   ○ try-ratatui      ○ │ ┃                  ┃   Catppuccin Mocha                                 ┃
-│                        │ ┃                  ┃   Tokyo Night                                      ┃
-│                        │ ┃                  ┃   Tokyo Night Light                                ┃
-│                        │ ┃                  ┃   Gruvbox Dark                                     ┃
-│                        │ ┃                  ┃   Gruvbox Light                                    ┃
-│                        │ ┃                  ┃   Nord                                             ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━┃   Dracula                                          ┃
-╭─ ▸ worker · api-orders · permission ────────┃                                                    ┃
-│ Bash  pytest tests/orders -q                ┃ b  background: the terminal's                      ┃
-│       Run the order tests                   ┃ ↑↓ look   ↵ keep   esc back                        ┃
-│ y allow once  a always  n deny  r reason  t ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│   ◆ lead-shop        ┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ◉ 1 waits       38%  ┃
+│                      ┃                                                    ┃ ● working       38%  ┃
+│ ▾ MISSIONS ──────────┃ ▸ Follow the terminal ✓                            ┃ ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor    ┃   Classic                                          ┃ ◉ permission    38%  ┃
+│   ◆ checkout         ┃   Catppuccin Latte                                 ┃            ● 2 min   ┃
+│                      ┃   Catppuccin Frappé                                ┃            ✓ 3 min   ┃
+│ ▾ ON THEIR OWN ──────┃   Catppuccin Macchiato                             ┃ ✓ finished      38%  ┃
+│   ● nightly-deps     ┃   Catppuccin Mocha                                 ┃ ● working       22%  ┃
+│   ○ try-ratatui      ┃   Tokyo Night                                      ┃                      ┃
+│                      ┃   Tokyo Night Light                                ┃                      ┃
+│                      ┃   Gruvbox Dark                                     ┃                      ┃
+│                      ┃   Gruvbox Light                                    ┃                      ┃
+│                      ┃   Nord                                             ┃                      ┃
+│                      ┃   Dracula                                          ┃                      ┃
+╰─ ? keys ─────────────┃                                                    ┃━ 2 hidden · . show ━━┛
+╭─ ▸ worker · api-order┃ b  background: the terminal's · b if the text is   ┃───────────── 12 min ─╮
+│ Bash  pytest tests/or┃ hard to read                                       ┃                      │
+│       Run the order t┃ ↑↓ look   ↵ keep   esc back                        ┃                      │
+│ y allow once  a alway┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                      │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │

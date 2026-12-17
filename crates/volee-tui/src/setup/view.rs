@@ -31,7 +31,7 @@ const SAMPLE_WIDTH: u16 = 34;
 /// Where the sample starts in a window of `width` columns; `None` when the
 /// window has no room for it.
 fn sample_from(width: u16) -> Option<u16> {
-    let from = width.saturating_sub(SAMPLE_WIDTH).min(52);
+    let from = width.saturating_sub(SAMPLE_WIDTH + 2).min(52);
     (from >= 38).then_some(from)
 }
 
@@ -205,7 +205,9 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
         && let Some(from) = sample_from(inside.width)
     {
         let x = inside.x + from;
-        let area = Rect::new(x, inside.y + 1, SAMPLE_WIDTH, inside.height - 1);
+        // `write` keeps two columns of margin on each side: the text gets the
+        // whole of SAMPLE_WIDTH.
+        let area = Rect::new(x - 2, inside.y + 1, SAMPLE_WIDTH + 4, inside.height - 1);
         write(buffer, area, area.y, &sample());
     }
     if let Some(Prompt::Whole(whole)) = &wizard.prompt {
@@ -395,7 +397,7 @@ fn content(
         }
         Step::Theme => {
             let width = u16::try_from(wide + 2).unwrap_or(u16::MAX);
-            let names = sample_from(width).map_or(wide, |from| usize::from(from) - 4);
+            let names = sample_from(width).map_or(wide, |from| usize::from(from) - 6);
             let (lines, cursor) = themes(wizard, context, names);
             dim(
                 &mut keys,

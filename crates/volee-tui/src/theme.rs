@@ -398,13 +398,17 @@ impl Look {
     }
 
     /// Whose background is on screen, in words.
-    pub(crate) fn background_words(&self) -> &'static str {
+    pub(crate) fn background_words(&self) -> String {
         if self.background == Background::Theme {
-            "the theme's"
+            "the theme's".to_owned()
         } else if self.painted() {
-            "the theme's (unreadable on the terminal's)"
+            let terminal = match self.terminal {
+                Appearance::Dark => "dark",
+                Appearance::Light => "light",
+            };
+            format!("the theme's · this theme needs it on a {terminal} terminal")
         } else {
-            "the terminal's"
+            "the terminal's · b if the text is hard to read".to_owned()
         }
     }
 

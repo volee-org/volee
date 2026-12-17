@@ -4,25 +4,25 @@ expression: "text(&cells(&mut app, 80, 24))"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees          tmux
  ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · lead-shop ━━━━━━┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃                         ┃                                                    ┃
-┃   ◆ lead-shop           ┃ ▸ Follow the terminal ✓                            ┃
-┃   ├─ ◆ auth-refactor    ┃   Classic                                          ┃
-┃   ╰─ ◆ checkout         ┃   Catppuccin Latte                                 ┃
-┃ ▸    ├─ ● api-orders    ┃   Catppuccin Frappé                                ┃
-┃      │  ├─ ◇ Explore: ca┃   Catppuccin Macchiato                             ┃
-┃      │  ╰─ ◇ run tests: ┃   Catppuccin Mocha                                 ┃
-┃      ├─ ● docs-api      ┃   Tokyo Night                                      ┃
-┃      ╰─ ● web-checkout  ┃   Tokyo Night Light                                ┃
-┃                         ┃   Gruvbox Dark                                     ┃
-┃                         ┃   Gruvbox Light                                    ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━┃   Nord                                             ┃
-╭─ ▸ worker · api-orders ·┃   Dracula                                          ┃
-│ Bash  pytest tests/order┃                                                    ┃
-│       Run the order test┃ b  background: the terminal's                      ┃
-│ y allow once  a always  ┃ ↑↓ look   ↵ keep   esc back                        ┃
-│ shop-api · feat/orders ·┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+─────────────┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓─────────────
+┏━ TREE · lea┃                                                    ┃━━━━━━━━━━━━┓
+┃            ┃ ▸ Follow the terminal ✓                            ┃            ┃
+┃   ◆ lead-sh┃   Classic                                          ┃       38%  ┃
+┃   ├─ ◆ auth┃   Catppuccin Latte                                 ┃       38%  ┃
+┃   ╰─ ◆ chec┃   Catppuccin Frappé                                ┃       38%  ┃
+┃ ▸    ├─ ● a┃   Catppuccin Macchiato                             ┃ion    38%  ┃
+┃      │  ├─ ┃   Catppuccin Mocha                                 ┃  ● 2 min   ┃
+┃      │  ╰─ ┃   Tokyo Night                                      ┃  ✓ 3 min   ┃
+┃      ├─ ● d┃   Tokyo Night Light                                ┃d      38%  ┃
+┃      ╰─ ● w┃   Gruvbox Dark                                     ┃       22%  ┃
+┃            ┃   Gruvbox Light                                    ┃            ┃
+┃            ┃   Nord                                             ┃            ┃
+┗━━━━━━━━━━━━┃   Dracula                                          ┃ · . show ━━┛
+╭─ ▸ worker ·┃                                                    ┃─── 12 min ─╮
+│ Bash  pytes┃ b  background: the terminal's · b if the text is   ┃            │
+│       Run t┃ hard to read                                       ┃            │
+│ y allow onc┃ ↑↓ look   ↵ keep   esc back                        ┃            │
+│ shop-api · ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛            │
 │ ↵ View    L Link    o Open its card    / Filter                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                         ↵ keep   esc back
