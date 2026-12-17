@@ -472,7 +472,23 @@ fn validate_proposal() -> Result<bool> {
             Err(why) => println!("not ignored: {why}"),
         }
     }
-    volee_setup::proposal::clear(state_dir);
+    // The roles are validated on the interface's own screen, next: they stay
+    // in the file until then.
+    if proposal.roles.is_empty() {
+        volee_setup::proposal::clear(state_dir);
+    } else {
+        println!(
+            "\n{} role(s) proposed for your sessions: volee shows them next, one Enter validates.",
+            proposal.roles.len()
+        );
+        let roles_only = volee_setup::proposal::Proposal {
+            roles: proposal.roles,
+            ..Default::default()
+        };
+        if let Err(why) = volee_setup::proposal::write(state_dir, &roles_only) {
+            println!("cannot keep the roles: {why}");
+        }
+    }
     Ok(true)
 }
 

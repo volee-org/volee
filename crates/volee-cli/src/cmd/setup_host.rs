@@ -196,6 +196,10 @@ impl SetupHost for Host {
         launch::repositories(&self.paths, &home())
     }
 
+    fn start_lead(&self, name: &str, dir: &Path) -> Result<Launched, String> {
+        launch::start_lead(name, dir).map_err(|e| said(&e))
+    }
+
     fn main_checkout(&self, path: &Path) -> Result<PathBuf, String> {
         main_checkout(&Self::here(), path, &home()).map_err(|e| said(&e))
     }

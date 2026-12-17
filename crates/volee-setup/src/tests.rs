@@ -354,3 +354,51 @@ fn the_setup_expects_hooks_on_the_port_the_daemon_remembered() {
     );
     assert_eq!(session.sessions.list[0].hooks, "yes");
 }
+
+#[test]
+fn the_roles_of_the_registry_come_first_then_the_ones_the_ai_proposed() {
+    use crate::roles::{Role, RoleLine, Source};
+    let machine = World::new();
+    let state = tempfile::tempdir().unwrap();
+    let registry = machine.home.join(".local/state/rex-cockpit/agents.json");
+    fs::create_dir_all(registry.parent().unwrap()).unwrap();
+    fs::write(
+        &registry,
+        r#"{"workers": {"b": {"claude_name": "api", "mission": "shop"}}}"#,
+    )
+    .unwrap();
+    let line = |session: &str, role| RoleLine {
+        session: session.to_owned(),
+        harness: String::new(),
+        role,
+        under: None,
+        source: Source::Ai,
+        note: "because".to_owned(),
+    };
+    proposal::write(
+        state.path(),
+        &proposal::Proposal {
+            roles: vec![line("api", Role::Alone), line("notes", Role::Alone)],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let found = machine.detect_in(
+        &machine.home,
+        "2.1.347",
+        &[("api", &machine.home), ("notes", &machine.home)],
+        Some(state.path().to_owned()),
+    );
+    let got: Vec<_> = found
+        .roles
+        .iter()
+        .map(|l| (l.session.as_str(), l.role, l.source))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("api", Role::Worker, Source::Registry),
+            ("notes", Role::Alone, Source::Ai)
+        ]
+    );
+}

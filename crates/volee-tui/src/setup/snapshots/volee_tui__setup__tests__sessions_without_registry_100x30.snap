@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/setup/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 1 waits for you     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 1  ·  …
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┏━ your sessions · rex-cockpit's registry is read, the AI proposes the rest ━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                                                              ┃
+  ┃  PROPOSED BY THE AI · change what is wrong                                                   ┃
+  ┃  ▸ [x] api-fix                      ‹ lead ›                         AI                      ┃
+  ┃        why: it started 3 sessions and edits nothing                                          ┃
+  ┃    [x] web-ui                       worker         mission shop      AI                      ┃
+  ┃        why: its branch belongs to the shop mission                                           ┃
+  ┃    [ ] notes                        on its own                       AI                      ┃
+  ┃        why: no proposal: it stays without a role                                             ┃
+  ┃                                                                                              ┃
+  ┃  Unticked stays WITHOUT a role: link it later. "on its own" is a role, not a gap.            ┃
+  ┃  Roles are recorded by volee; rex-cockpit's registry is read, never written.                 ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃                                                                                              ┃
+  ┃  space take/leave   ←/→ role   tab mission   e name   ↵ apply all   esc skip                 ┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  SETUP   your sessions · 2 to record                                       ↵ apply all   esc skip

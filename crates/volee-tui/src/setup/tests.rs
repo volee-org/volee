@@ -34,6 +34,8 @@ pub(crate) struct Fake {
     pub(crate) progress: Mutex<Vec<(Option<&'static str>, Vec<&'static str>)>>,
     /// What the AI proposed, once it did.
     pub(crate) proposal: Mutex<Option<volee_setup::proposal::Proposal>>,
+    /// The roles the registry and the AI give to the sessions.
+    pub(crate) roles: Mutex<Vec<volee_setup::roles::RoleLine>>,
 }
 
 impl Fake {
@@ -164,6 +166,7 @@ pub(crate) fn machine(configured: bool) -> Detection {
             repository("cli", 0, None, &[".codex"], &["codex"]),
             repository("docs", 0, None, &["AGENTS.md"], &[]),
         ],
+        roles: Vec::new(),
         problems: Vec::new(),
     }
 }
@@ -176,7 +179,22 @@ impl SetupHost for Fake {
         self.did("seen".to_owned());
     }
     fn detect(&self) -> Detection {
-        machine(*self.configured.lock().unwrap())
+        let mut found = machine(*self.configured.lock().unwrap());
+        found.roles = self.roles.lock().unwrap().clone();
+        found
+    }
+    fn write_roles(&self, roles: &[super::RoleChoice]) -> Result<String, String> {
+        for role in roles {
+            self.did(format!("role {} {}", role.session, role.role.word()));
+        }
+        Ok(format!("{} roles recorded", roles.len()))
+    }
+    fn start_lead(&self, name: &str, dir: &Path) -> Result<Launched, String> {
+        self.did(format!("lead {name} in {}", dir.display()));
+        Ok(Launched {
+            lines: vec![format!("lead {name} started")],
+            attach: None,
+        })
     }
     fn follow(&self) -> Progress {
         let mut script = self.progress.lock().unwrap();
@@ -311,12 +329,14 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
                         Task::Ignore { path, reason, .. } => {
                             host.ignore_project(path, reason).map(drop)
                         }
+                        Task::Roles(roles) => host.write_roles(roles).map(drop),
                     };
                     (task, done)
                 })
                 .collect(),
         ),
         Ask::Claude => Reply::Claude(host.open_claude()),
+        Ask::StartLead { name, dir } => Reply::Lead(host.start_lead(&name, &dir)),
         Ask::Add(path) => Reply::Changed(host.add_repository(&path)),
         Ask::Forget(name) => Reply::Changed(host.forget_repository(&name)),
         Ask::Connect => Reply::Changed(host.agents_setup()),
@@ -428,6 +448,7 @@ fn the_ai_session_is_followed_then_its_result_is_shown() {
     assert_eq!(next, Effect::Setup(Ask::Detect));
     assert_eq!(step(&app), Some(Step::Done));
     answer(&mut app, &host, Some(next));
+    accept_sessions(&mut app, &host);
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("WHAT IS SET"), "{shown}");
 }
@@ -601,6 +622,7 @@ fn by_hand_the_projects_with_a_mark_of_a_usable_ai_are_ticked() {
             format!("add {HOME}/code/cli")
         ]
     );
+    accept_sessions(&mut app, &host);
     assert_eq!(step(&app), Some(Step::Done));
 }
 
@@ -930,6 +952,7 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
     *host.proposal.lock().unwrap() = Some(Proposal {
         projects: vec![proposed(&api, "an API"), proposed(&web, "a front")],
         ignore: vec![proposed(&trial, "a trial")],
+        roles: Vec::new(),
     });
     *host.progress.lock().unwrap() = vec![(Some("working"), vec![]), (None, vec![])];
     press(&mut app, &[KeyCode::Enter]);
@@ -966,6 +989,7 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
             format!("ignore {} (a trial)", trial.display()),
         ]
     );
+    accept_sessions(&mut app, &host);
     assert_eq!(step(&app), Some(Step::Done));
 }
 
@@ -1007,6 +1031,7 @@ fn an_ignored_folder_says_it_takes_every_project_under_it() {
     *host.proposal.lock().unwrap() = Some(Proposal {
         projects: vec![proposed(&shop, "a shop"), proposed(&alpha, "a trial")],
         ignore: vec![proposed(&sandbox, "test folder")],
+        roles: Vec::new(),
     });
     *host.progress.lock().unwrap() = vec![(Some("working"), vec![]), (None, vec![])];
     press(&mut app, &[KeyCode::Enter]);
@@ -1093,7 +1118,15 @@ fn finished() -> (App, Arc<Fake>) {
     screen(&mut app, 100, 30);
     let effect = app.open_finish();
     answer(&mut app, &host, effect);
+    accept_sessions(&mut app, &host);
     (app, host)
+}
+
+/// The sessions step, as a person who agrees with what is proposed: one Enter.
+fn accept_sessions(app: &mut App, host: &Fake) {
+    assert_eq!(step(app), Some(Step::Sessions), "the sessions come first");
+    let effect = press(app, &[KeyCode::Enter]);
+    answer(app, host, effect);
 }
 
 #[test]
@@ -1115,4 +1148,173 @@ fn a_list_written_elsewhere_ends_on_the_last_screen() {
     // One ↵ goes to the main screen.
     press(&mut app, &[KeyCode::Enter]);
     assert_eq!(step(&app), None);
+}
+
+fn role(
+    session: &str,
+    harness: &str,
+    role: volee_setup::roles::Role,
+    under: Option<&str>,
+    source: volee_setup::roles::Source,
+    note: &str,
+) -> volee_setup::roles::RoleLine {
+    volee_setup::roles::RoleLine {
+        session: session.to_owned(),
+        harness: harness.to_owned(),
+        role,
+        under: under.map(str::to_owned),
+        source,
+        note: note.to_owned(),
+    }
+}
+
+/// The last screen of `volee setup` with these roles known, stopped on the
+/// sessions step.
+fn on_sessions(roles: Vec<volee_setup::roles::RoleLine>) -> (App, Arc<Fake>) {
+    let host = Arc::new(Fake {
+        configured: Mutex::new(true),
+        roles: Mutex::new(roles),
+        ..Fake::default()
+    });
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = app.open_finish();
+    answer(&mut app, &host, effect);
+    assert_eq!(step(&app), Some(Step::Sessions));
+    (app, host)
+}
+
+fn mixed_roles() -> Vec<volee_setup::roles::RoleLine> {
+    use volee_setup::roles::{Role, Source};
+    vec![
+        role(
+            "api-fix",
+            "claude",
+            Role::Coordinator,
+            Some("shop"),
+            Source::Registry,
+            "rex-cockpit coordinator",
+        ),
+        role(
+            "web-ui",
+            "claude",
+            Role::Worker,
+            Some("shop"),
+            Source::Registry,
+            "rex-cockpit worker",
+        ),
+        role(
+            "codex-forever",
+            "codex",
+            Role::Alone,
+            None,
+            Source::Ai,
+            "Codex in druid-forever, no mission there",
+        ),
+        role(
+            "opencode-sandbox",
+            "opencode",
+            Role::Worker,
+            Some("shop"),
+            Source::Ai,
+            "its folder is a worktree of the shop mission",
+        ),
+    ]
+}
+
+#[test]
+fn your_sessions_show_the_registry_ticked_the_ai_with_its_reason_and_an_offered_lead() {
+    let (mut app, _host) = on_sessions(mixed_roles());
+    for (width, height) in [(100, 30), (190, 50)] {
+        let shown = screen(&mut app, width, height);
+        for needle in [
+            "your sessions",
+            "Create your lead",
+            "FROM THE REGISTRY OF REX-COCKPIT",
+            "PROPOSED BY THE AI",
+            "[x] api-fix",
+            "why: Codex in druid-forever",
+        ] {
+            assert!(shown.contains(needle), "{needle}\n{shown}");
+        }
+        insta::assert_snapshot!(format!("sessions_{width}x{height}"), shown);
+    }
+}
+
+#[test]
+fn without_a_registry_everything_comes_from_the_ai_and_a_lead_in_the_list_is_not_offered_twice() {
+    use volee_setup::roles::{Role, Source};
+    let (mut app, _host) = on_sessions(vec![
+        role(
+            "api-fix",
+            "claude",
+            Role::Lead,
+            None,
+            Source::Ai,
+            "it started 3 sessions and edits nothing",
+        ),
+        role(
+            "web-ui",
+            "claude",
+            Role::Worker,
+            Some("shop"),
+            Source::Ai,
+            "its branch belongs to the shop mission",
+        ),
+    ]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(!shown.contains("Create your lead"), "{shown}");
+    assert!(!shown.contains("FROM THE REGISTRY"), "{shown}");
+    assert!(shown.contains("it started 3 sessions"), "{shown}");
+    insta::assert_snapshot!("sessions_without_registry_100x30", shown);
+}
+
+#[test]
+fn one_enter_records_every_ticked_role_then_starts_the_lead() {
+    let (mut app, host) = on_sessions(mixed_roles());
+    // Change one line first: the opencode session stays on its own.
+    press(
+        &mut app,
+        &[KeyCode::Down, KeyCode::Down, KeyCode::Down, KeyCode::Down],
+    );
+    press(&mut app, &[KeyCode::Right]);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("the AI said worker"), "{shown}");
+    let before = done(&host).len();
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    let added: Vec<String> = done(&host)[before..].to_vec();
+    assert_eq!(
+        added,
+        [
+            "role api-fix coordinator".to_owned(),
+            "role web-ui worker".to_owned(),
+            "role codex-forever on its own".to_owned(),
+            "role opencode-sandbox on its own".to_owned(),
+            format!("lead lead in {HOME}/code"),
+        ]
+    );
+    assert_eq!(step(&app), Some(Step::Done));
+}
+
+#[test]
+fn an_unticked_lead_is_not_started_and_a_line_left_is_not_recorded() {
+    let (mut app, host) = on_sessions(mixed_roles());
+    press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Down, KeyCode::Char(' ')],
+    );
+    let before = done(&host).len();
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    let added: Vec<String> = done(&host)[before..].to_vec();
+    assert_eq!(added.len(), 3, "{added:?}");
+    assert!(
+        added.iter().all(|line| line.starts_with("role ")),
+        "{added:?}"
+    );
+    assert!(
+        !added.iter().any(|line| line.contains("api-fix")),
+        "{added:?}"
+    );
 }
