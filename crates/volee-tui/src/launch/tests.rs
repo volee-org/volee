@@ -326,9 +326,56 @@ fn a_brief_describes_the_real_flow_and_no_tool_that_is_gone() {
         assert!(brief.contains("closes the mission with ␣ a c"), "{brief}");
         // A background wait keeps Claude Code `busy` after the turn ended, so the
         // coordinator would show as working and block closing the mission.
-        assert!(
-            brief.contains("Never wait for them with a background `Monitor`"),
-            "{brief}"
-        );
+        assert!(brief.contains("Never wait in a loop"), "{brief}");
     }
+}
+
+#[test]
+fn a_coordinator_and_a_lead_end_their_turn_and_never_wait_in_a_loop() {
+    for kind in [Kind::Mission, Kind::Lead] {
+        let request = Request {
+            kind,
+            name: "refunds".into(),
+            task: "A customer can ask for a refund.".into(),
+            repos: setup().repos,
+            ..Request::default()
+        };
+        let brief = plan(&request, &setup(), "id-9", Where::Tab("rex"))
+            .unwrap()
+            .brief
+            .unwrap()
+            .1;
+        for rule in [
+            "end your turn",
+            "no repeated `ls`",
+            "no `sleep`",
+            "no background Bash command",
+            "no `Monitor`",
+            "reaches the person directly in volee",
+            "when the person or the lead writes to you",
+        ] {
+            assert!(
+                brief.to_lowercase().contains(&rule.to_lowercase()),
+                "{kind:?} brief lacks {rule:?}: {brief}"
+            );
+        }
+        // Nothing pushes to wait for the workers.
+        for push in ["until every worker", "keep checking", "poll"] {
+            assert!(!brief.to_lowercase().contains(push), "{brief}");
+        }
+    }
+    let mission = Request {
+        kind: Kind::Mission,
+        name: "refunds".into(),
+        task: "x".into(),
+        repos: setup().repos,
+        ..Request::default()
+    };
+    let brief = plan(&mission, &setup(), "id-9", Where::Tab("rex"))
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(brief.contains("report then"), "{brief}");
+    assert!(!brief.contains("When every worker has finished"), "{brief}");
 }

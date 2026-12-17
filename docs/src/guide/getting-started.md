@@ -27,8 +27,8 @@ where you are.
    Code, and the others it only names: Codex, Gemini CLI, Cursor, OpenCode,
    Aider), the multiplexer you are in, `git`, `gh`, `delta`, and how many
    projects hold the marks of an AI (`CLAUDE.md`, `.claude/`, `.codex/`,
-   `GEMINI.md`...). Nothing is changed. `c` looks again, `D` opens the demo, `↵`
-   goes on.
+   `GEMINI.md`...). Nothing is changed. `c` looks again, `↵` goes on. On this welcome screen `D` opens the demo;
+   elsewhere it is `space u d`.
 2. **Colors** (`2 of 4`). The list of themes, previewed on the whole screen.
    `↵` keeps one, `b` paints the theme's background, `←` goes back.
 3. **Choices** (`3 of 4`). Two lines, ticked or not with `space`: connect volee

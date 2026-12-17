@@ -333,10 +333,13 @@ fn launcher(setup: &Setup) -> String {
 /// them.
 fn follow(volee: &str) -> String {
     format!(
-        "Follow what you launched. volee does not wake you: look when you are asked, or before \
-         you report. Never wait for them with a background `Monitor`, a `sleep` loop or a \
-         scheduled wake-up: while one runs Claude Code keeps you `busy`, so you show as working \
-         and the mission cannot be closed. End your turn instead.\n\
+        "Follow what you launched, once, and then end your turn. volee does not wake you, and \
+         a turn that waits is a turn that spends the person's quota. Never wait in a loop: no \
+         repeated `ls`, no `sleep`, no background Bash command, no `Monitor`, no scheduled \
+         wake-up. While one runs Claude Code keeps you `busy`, so you show as working and the \
+         mission cannot be closed. The finished work of what you launched reaches the person \
+         directly in volee: you need not announce it. Look at the state only when the person \
+         or the lead writes to you, and answer then.\n\
          \x20 {volee} ls                  every agent: role, mission, state, repository, branch\n\
          \x20 {volee} agents              each branch against its base, and the finished work\n\
          \x20 {volee} mission ls --all    the missions, open and closed\n"
@@ -420,8 +423,9 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
              A command to be run by the person (a push, a deploy) is proposed, never run:\n\
              \x20 {volee} propose -- <command>\n\
              {flow}\
-             When every worker has finished, tell the person in one message what was done, the \
-             proof and what is left.\n",
+             After you launched the workers and said so, end your turn. When the person or the \
+             lead writes to you, report then, in one message: what was done, the proof and what \
+             is left.\n",
             flow = finishing(),
             name = request.name,
             objective = request.task,
