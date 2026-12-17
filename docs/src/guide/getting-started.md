@@ -43,8 +43,16 @@ where you are.
    following the session), with a prompt that gives it what volee found. It reads your home without
    asking each time (it cannot write anything), asks when it hesitates, and
    hands over the **whole list at once**, with a reason per project and the
-   test or scratch folders it suggests to ignore. volee follows the session and,
-   when it ends (or on `↵`), shows the list on its own screen: one line per
+   test or scratch folders it suggests to ignore. When it has
+   handed the list over, the session says that it has finished, gives a short
+   report (what it proposed, what it set aside and why, what is left) and ends
+   with the one step to take, which depends on where it runs: `ctrl+q` (your
+   `view.back`) to return to volee when it runs inside volee, `/exit` when you
+   started it with `volee setup` in a terminal, or going back to volee's tab
+   or window in a multiplexer. It waits for nothing. volee follows the session
+   and shows the list on its own screen as soon as it is handed over (with
+   `volee setup` in a terminal, once you quit the session; `↵` accepts it
+   there): one line per
    project, `space` unticks one, `Z` ignores one, and a single `↵` validates
    everything. Nothing is written before that `↵`. `m` skips the AI: you tick
    the projects volee saw yourself.

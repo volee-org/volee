@@ -102,6 +102,41 @@ pub fn inventory(found: &Detection, home: &Path) -> String {
     out.trim_end().to_owned()
 }
 
+/// Where the setup session runs, which decides the one step the person takes
+/// when it has finished: the brief says it exactly.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Exit {
+    /// In a terminal of volee's own: the key of the live view comes back to
+    /// volee, where the list waits.
+    InVolee {
+        /// `view.back`, as the person set it.
+        back: String,
+    },
+    /// In the terminal of `volee setup`: quitting Claude Code gives volee back
+    /// the terminal, and it shows the list.
+    Here,
+    /// In a tab or a window of a multiplexer, named as people write it.
+    Tab(String),
+}
+
+impl Exit {
+    /// The next step, as a sentence the session ends its report with.
+    pub fn next_step(&self) -> String {
+        match self {
+            Self::InVolee { back } => {
+                format!("Press {back} to go back to volee, where the list waits for you.")
+            }
+            Self::Here => {
+                "Quit this session (type /exit) so that volee shows the list: you validate it there."
+                    .to_owned()
+            }
+            Self::Tab(multiplexer) => format!(
+                "Go back to volee (its {multiplexer} tab or window), where the list waits for you."
+            ),
+        }
+    }
+}
+
 /// One setup session, before anything happens.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetupSession {
@@ -123,6 +158,8 @@ pub struct SetupSession {
     pub found: String,
     /// The client's variables.
     pub env: Vars,
+    /// Where it runs: what the person does when it has finished.
+    pub exit: Exit,
 }
 
 /// The only files the session reads without asking: the marks of a project.
@@ -226,6 +263,7 @@ impl SetupSession {
             found,
             ..
         } = self;
+        let next = self.exit.next_step();
         format!(
             "You are volee's setup assistant. The person is setting volee up on this machine and \
 asked you to find their projects and list them in volee. volee is a control tower for coding \
@@ -289,13 +327,17 @@ which projects matter before you have looked: propose your list first.
 ## Check your work
 
 Before you hand over the list, run `{volee} setup --detect --json` once and check that each path \
-exists and is not already listed. After the command returned, say in one line that the list is on \
-volee's screen and wait to be told it is done: the person validates there, you do not.
+exists and is not already listed. Then your work is finished: the person validates the list on \
+volee's own screen, you do not, so never ask them to tell you when it is done and wait for nothing.
 
 ## Report
 
-Keep it short, eight lines at most: the projects you proposed (name and path), those you proposed \
-to ignore and why, and what is left to do. volee's own screen shows the result when you are done.
+When the check has run, say clearly in one sentence that you have finished, then give a short \
+report, with no command output, in this order:
+- Proposed: one line per project, its name and path.
+- Set aside: one line per folder you proposed to ignore, with its reason.
+- Left: what you could not find or could not decide.
+End with this exact next step for the person, on its own line, and write nothing after it: {next}
 "
         )
     }
@@ -409,6 +451,7 @@ mod tests {
             typed: "env VOLEE_CONFIG_DIR=/tmp/c volee".to_owned(),
             found: "- Claude Code 2.1.347".to_owned(),
             env: Vars::new(),
+            exit: Exit::Here,
         }
     }
 
@@ -522,5 +565,36 @@ mod tests {
             assert!(text.contains(line), "{line}\n{text}");
         }
         assert!(!text.contains("doctor --project"));
+    }
+
+    #[test]
+    fn the_brief_ends_with_the_exact_next_step_of_the_path_it_runs_in() {
+        for (exit, step) in [
+            (
+                Exit::InVolee {
+                    back: "ctrl+g".to_owned(),
+                },
+                "Press ctrl+g to go back to volee, where the list waits for you.",
+            ),
+            (
+                Exit::Here,
+                "Quit this session (type /exit) so that volee shows the list: you validate it there.",
+            ),
+            (
+                Exit::Tab("tmux".to_owned()),
+                "Go back to volee (its tmux tab or window), where the list waits for you.",
+            ),
+        ] {
+            let text = SetupSession { exit, ..session() }.instructions();
+            assert!(text.contains(step), "{step}\n{text}");
+            // The step is the last thing the session says, and it never waits.
+            assert!(text.trim_end().ends_with(step), "{text}");
+            assert!(!text.contains("wait to be told"), "{text}");
+            assert!(!text.contains("tell me when"), "{text}");
+            assert!(text.contains("you have finished"), "{text}");
+            for line in ["- Proposed:", "- Set aside:", "- Left:"] {
+                assert!(text.contains(line), "{line}");
+            }
+        }
     }
 }
