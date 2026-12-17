@@ -127,7 +127,7 @@ def run(j):
             and not os.path.exists(os.path.join(j.home, ".config", "systemd")))
     hooks = os.path.join(repository, ".claude", "settings.local.json")
     expect("writes the hooks and finds the daemon", ["doctor", "--project", repository],
-           has=["write 17 hook entries in " + hooks,
+           has=["write 16 hook entries in " + hooks,
                 "hook server answers on 127.0.0.1:{}".format(j.port)])
     written = J.read_text(hooks) or ""
     j.check("the hooks are commands that find this daemon by its home, with no port and no token",
@@ -135,7 +135,7 @@ def run(j):
             and " hook PermissionRequest" in written and "127.0.0.1" not in written
             and "Bearer" not in written)
     expect("takes them out again", ["doctor", "--remove", "--project", repository],
-           has=["remove 17 hook entries"])
+           has=["remove 16 hook entries"])
     j.check("and the file volee had made is gone", not os.path.exists(hooks))
     expect("writes nothing outside a repository", ["doctor", "--project", j.home], code=1,
            has=["not in a git repository"])

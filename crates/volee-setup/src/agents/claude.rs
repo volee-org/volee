@@ -76,37 +76,34 @@ fn command(wiring: &Wiring, words: &str) -> String {
     )
 }
 
-/// Every entry volee writes, by event, in the order it writes them.
+/// Every entry volee writes, by event, in the order it writes them. A
+/// question is held by the `PermissionRequest` entry like a permission, while
+/// Claude Code shows its dialog (ADR 0026).
 fn expected(wiring: &Wiring) -> Vec<(&'static str, Value)> {
-    let mut entries = Vec::new();
-    for event in EVENTS {
-        let timeout = if *event == "PermissionRequest" {
-            wiring.permission_timeout
-        } else {
-            QUICK
-        };
-        entries.push((
-            *event,
-            json!({ "hooks": [{
-                "type": "command",
-                "command": command(wiring, event),
-                "timeout": timeout,
-            }] }),
-        ));
-        if *event == "PreToolUse" {
-            // The held question: it posts to `/decide/`, stores nothing and
-            // answers after at most the configured delay.
-            entries.push((
-                "PreToolUse",
-                json!({ "matcher": "AskUserQuestion", "hooks": [{
+    EVENTS
+        .iter()
+        .map(|event| {
+            let timeout = if *event == "PermissionRequest" {
+                wiring.permission_timeout
+            } else {
+                QUICK
+            };
+            (
+                *event,
+                json!({ "hooks": [{
                     "type": "command",
-                    "command": command(wiring, "decide AskUserQuestion"),
-                    "timeout": wiring.question_timeout,
+                    "command": command(wiring, event),
+                    "timeout": timeout,
                 }] }),
-            ));
-        }
-    }
-    entries
+            )
+        })
+        .collect()
+}
+
+/// The commands volee wrote before 0.19.2 and no longer writes: the
+/// `PreToolUse` that held a question and showed no dialog meanwhile.
+fn retired(wiring: &Wiring) -> [String; 1] {
+    [command(wiring, "decide AskUserQuestion")]
 }
 
 /// Whom a hook entry belongs to.
@@ -114,7 +111,8 @@ fn expected(wiring: &Wiring) -> Vec<(&'static str, Value)> {
 enum Owner {
     /// Written by this volee: its binary and its home.
     Ours,
-    /// An earlier `http` entry that points at this volee's port.
+    /// An entry of an earlier format: an `http` entry that points at this
+    /// volee's port, or a command of this volee that it no longer writes.
     Earlier,
     /// Written by another volee: another binary or another home.
     OtherVolee,
@@ -138,6 +136,9 @@ fn owner(entry: &Value, wiring: &Wiring, ours: &[String]) -> Owner {
             return Owner::Ours;
         }
         volee |= command.starts_with(MARKER);
+    }
+    if volee && commands(entry).any(|command| retired(wiring).iter().any(|old| old == command)) {
+        return Owner::Earlier;
     }
     if volee {
         return Owner::OtherVolee;

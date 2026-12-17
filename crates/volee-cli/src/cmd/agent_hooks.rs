@@ -18,11 +18,6 @@ use volee_setup::agents::{
 
 use crate::connect::paths;
 
-/// Seconds added to a held question's delay in the hook's timeout, so that
-/// the daemon always hands the question back before Claude Code gives up,
-/// even after the person's typing extended the hold.
-const QUESTION_MARGIN: u64 = 15 + volee_proto::act::QUESTION_EXTENSION_SECS;
-
 /// The list, in the state directory, of the settings files volee created:
 /// path, and whether it created the `.claude` directory too.
 const CREATED_FILE: &str = "doctor-created.json";
@@ -50,8 +45,8 @@ pub(crate) fn env() -> Env {
     }
 }
 
-/// The hook port of this home and the holds of its configuration.
-fn port_and_holds(paths: &Paths) -> Result<(HookPort, u64, u64)> {
+/// The hook port of this home and the hold of a permission or a question.
+fn port_and_hold(paths: &Paths) -> Result<(HookPort, u64)> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
@@ -59,18 +54,12 @@ fn port_and_holds(paths: &Paths) -> Result<(HookPort, u64, u64)> {
         .map(|config| config.hooks)
         .unwrap_or_default();
     let port = volee_config::hook_port::resolve(&hooks, &paths.state_dir, Asker::Client)?;
-    let question = volee_rules::Settings::default()
-        .held_question_timeout()
-        .as_secs();
-    Ok((port, hooks.permission_timeout, question))
+    Ok((port, hooks.permission_timeout))
 }
 
-/// What a hook entry of this home is made of. `question` is the delay a
-/// question is held for, from the rules of the project (or the defaults).
-pub(crate) fn wiring(paths: &Paths, project: Option<&Path>) -> Result<Wiring> {
-    let (port, permission_timeout, _) = port_and_holds(paths)?;
-    let rules = volee_rules::Rules::load(project, Some(&paths.config_dir));
-    let question = rules.settings().held_question_timeout().as_secs();
+/// What a hook entry of this home is made of.
+pub(crate) fn wiring(paths: &Paths) -> Result<Wiring> {
+    let (port, permission_timeout) = port_and_hold(paths)?;
     let program = std::env::current_exe().context("cannot find the volee binary")?;
     // A home that is not the default one is given to the command, which finds
     // its daemon from it: the hook runs in Claude Code's environment, not in
@@ -83,7 +72,6 @@ pub(crate) fn wiring(paths: &Paths, project: Option<&Path>) -> Result<Wiring> {
         state_dir: moved.then(|| paths.state_dir.clone()),
         legacy_port: Some(port.port),
         permission_timeout,
-        question_timeout: question + QUESTION_MARGIN,
     })
 }
 
@@ -159,7 +147,7 @@ pub(crate) fn status(options: &Options) -> Result<()> {
     let paths = paths()?;
     let only = agent_of(options)?;
     let scope = scope(options.project.as_deref(), true)?;
-    let wiring = wiring(&paths, project_of(&scope))?;
+    let wiring = wiring(&paths)?;
     let reports = agents::status(&env(), &scope, &wiring, only);
     if options.json {
         println!("{}", serde_json::to_string_pretty(&reports)?);
@@ -172,7 +160,7 @@ pub(crate) fn status(options: &Options) -> Result<()> {
         for (name, project, count) in earlier_in_projects(&paths, &wiring) {
             let file = agents::claude_file(&env(), &project);
             println!(
-                "earlier hooks: {name} holds {count} http entries of this daemon in {}; \
+                "earlier hooks: {name} holds {count} entries volee no longer writes in {}; \
                  `{} agents setup` migrates them",
                 file.display(),
                 super::name()
@@ -180,13 +168,6 @@ pub(crate) fn status(options: &Options) -> Result<()> {
         }
     }
     Ok(())
-}
-
-fn project_of(scope: &Scope) -> Option<&Path> {
-    match scope {
-        Scope::Project(root) => Some(root),
-        Scope::Account => None,
-    }
 }
 
 /// One line: `claude: found, current (/path)`.
@@ -292,7 +273,7 @@ pub(crate) fn setup(options: &Options) -> Result<()> {
     let paths = paths()?;
     let only = agent_of(options)?;
     let scope = scope(options.project.as_deref(), false)?;
-    let wiring = wiring(&paths, project_of(&scope))?;
+    let wiring = wiring(&paths)?;
     let outcomes = agents::setup(&env(), &scope, &wiring, only, options.dry_run);
     note_created(&paths, &outcomes, options.dry_run)?;
     for outcome in &outcomes {
@@ -329,7 +310,7 @@ pub(crate) fn remove(options: &Options) -> Result<()> {
     let paths = paths()?;
     let only = agent_of(options)?;
     let scope = scope(options.project.as_deref(), true)?;
-    let wiring = wiring(&paths, project_of(&scope))?;
+    let wiring = wiring(&paths)?;
     let outcomes = agents::remove(&env(), &scope, &wiring, only, options.dry_run);
     for outcome in &outcomes {
         println!("{}", say(outcome, options.dry_run, false));
@@ -446,7 +427,7 @@ pub(crate) fn tidy(paths: &Paths, outcome: &Outcome) -> Result<()> {
 /// entries `setup` writes, so Claude Code runs each handler once when the
 /// account's file has them too. It lives in volee's own state directory.
 pub(crate) fn launch_settings(paths: &Paths) -> Result<PathBuf> {
-    let wiring = wiring(paths, None)?;
+    let wiring = wiring(paths)?;
     let target = paths.state_dir.join("launch-settings.json");
     fs::create_dir_all(&paths.state_dir)?;
     let mut text = serde_json::to_string_pretty(&claude_launch_settings(&wiring))?;

@@ -36,7 +36,7 @@ impl Host {
 
     /// The home and the hook entries volee writes in an AI's own settings.
     fn wiring(&self) -> Result<(agents::Env, agents::Wiring), String> {
-        let wiring = agent_hooks::wiring(&self.paths, None).map_err(|e| said(&e))?;
+        let wiring = agent_hooks::wiring(&self.paths).map_err(|e| said(&e))?;
         Ok((agent_hooks::env(), wiring))
     }
 

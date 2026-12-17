@@ -65,7 +65,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
         let Some(scope) = scope else {
             return target.map(drop);
         };
-        let wiring = agent_hooks::wiring(&paths, None)?;
+        let wiring = agent_hooks::wiring(&paths)?;
         for outcome in agents::remove(&env, &scope, &wiring, Some(Agent::Claude), false) {
             println!("{}", agent_hooks::say(&outcome, false, false));
             agent_hooks::tidy(&paths, &outcome)?;
@@ -75,8 +75,8 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     // The checks are worth reading even when there is nowhere to write.
     report_environment(&paths);
     println!("  port     {port}: {}", hook_port.why());
-    // How long a question is held is a rule (`held_question_timeout`): the
-    // project's own, then the personal one. A user-wide file has no project.
+    // The rules are reported: the project's own, then the personal one. A
+    // user-wide file has no project.
     let project = match &scope {
         Some(Scope::Project(root)) => Some(root.as_path()),
         _ => None,
@@ -93,7 +93,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
         report_daemon(port);
         return target.map(drop);
     };
-    let wiring = agent_hooks::wiring(&paths, project)?;
+    let wiring = agent_hooks::wiring(&paths)?;
     let outcomes = agents::setup(&env, &scope, &wiring, Some(Agent::Claude), false);
     agent_hooks::note_created(&paths, &outcomes, false)?;
     for outcome in &outcomes {
@@ -107,11 +107,9 @@ pub(crate) fn run(options: &Options) -> Result<()> {
         wiring.program.display()
     );
     println!(
-        "  held     PermissionRequest for up to {} s and AskUserQuestion for {} s, until you decide in volee; then the terminal asks",
-        wiring.permission_timeout,
-        wiring
-            .question_timeout
-            .saturating_sub(15 + volee_proto::act::QUESTION_EXTENSION_SECS)
+        "  held     a permission request or a question for up to {} s, until you decide in volee; \
+         the terminal shows its own dialog meanwhile",
+        wiring.permission_timeout
     );
     if options.user {
         println!(
