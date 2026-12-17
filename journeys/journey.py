@@ -68,6 +68,13 @@ TOKEN_FILE = os.path.join(TOKEN_DIR, "claude-oauth-token")
 DAEMON_ROOT = "/tmp/cc-daemon-" + str(os.getuid())
 
 
+def is_claude_program(command):
+    """Whether a `ps` command line is the Claude Code program itself (its first word is
+    `claude`, or its versioned binary), not a path that merely has `.claude` in it."""
+    first = command.split(" ", 1)[0]
+    return os.path.basename(first) == "claude" or "/claude/versions/" in first
+
+
 def daemon_key(config_dir):
     """The key of the background daemon of a Claude Code config directory."""
     return hashlib.sha256(config_dir.encode()).hexdigest()[:8]
@@ -338,7 +345,7 @@ class Guard:
             parts = line.split(None, 6)
             if len(parts) < 7 or " daemon run" not in " " + parts[6]:
                 continue
-            if "claude" not in parts[6].split(" daemon run")[0]:
+            if not is_claude_program(parts[6]):
                 continue
             identity = (int(parts[0]), " ".join(parts[1:6]))
             if identity not in self._keys:
@@ -1146,7 +1153,7 @@ class Journey:
         found = []
         for line in listed.splitlines():
             pid, _, command = line.strip().partition(" ")
-            if pid.isdigit() and " daemon run" in " " + command and "claude" in command.split(" daemon run")[0]:
+            if pid.isdigit() and " daemon run" in " " + command and is_claude_program(command):
                 if Guard.daemon_key_of(int(pid)) in self.daemon_keys():
                     found.append(int(pid))
         return found
@@ -1160,8 +1167,8 @@ class Journey:
         found = {}
         for line in listed.splitlines():
             pid, _, command = line.strip().partition(" ")
-            if pid.isdigit() and ("bg-pty-host" in command or "bg-spare" in command or (
-                    " daemon run" in " " + command and "claude" in command.split(" daemon run")[0])):
+            if pid.isdigit() and is_claude_program(command) and (
+                    "bg-pty-host" in command or "bg-spare" in command or " daemon run" in " " + command):
                 found[int(pid)] = command[:140]
         return found
 
