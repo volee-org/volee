@@ -229,6 +229,12 @@ def run(j):
     # ---- the setup, on a first run -------------------------------------------------------------------------------
     import os
     os.remove(j.config_file)
+    # A new person has not seen the guided start: Esc or Enter on an earlier screen writes the
+    # `setup-seen` marker, and a removed config then no longer opens it (by design).
+    try:
+        os.remove(os.path.join(j.state_dir, "setup-seen"))
+    except OSError:
+        pass
     ui = j.interface(cols=100, rows=30)
     j.require("the setup opens", ui.sees("welcome to volee", timeout=30))
     for _ in range(2):
