@@ -5,9 +5,11 @@
 //! JSON object is stored as received and answered with an empty `200`, which
 //! Claude Code reads as "no opinion": the session goes on as if the hook did
 //! not exist. Two requests are the exception when the person can decide in the
-//! interface: a `PermissionRequest` (`/hooks/PermissionRequest`) and the
-//! `PreToolUse` of `AskUserQuestion` (`/decide/AskUserQuestion`) are held
-//! until they do (see `decisions.rs`). A request
+//! interface: a `PermissionRequest` (`/hooks/PermissionRequest`, for a tool
+//! and for `AskUserQuestion`, whose dialog Claude Code shows meanwhile) and,
+//! for a connection written before 0.19.2, the `PreToolUse` of
+//! `AskUserQuestion` (`/decide/AskUserQuestion`) are held until they do (see
+//! `decisions.rs`). A request
 //! without the token is refused with `401`, a body that is not a JSON object
 //! with `400`. Claude Code treats any non-2xx answer, a
 //! refused connection and a timeout alike as a non-blocking error for these
@@ -30,7 +32,7 @@ use axum::routing::{get, post};
 use tokio::net::TcpListener;
 use volee_store::{NewHookEvent, Store};
 
-use crate::decisions::{DecisionKind, Held, HoldSettings, Observed};
+use crate::decisions::{DecisionKind, Held, HoldSettings, Observed, Origin};
 use crate::error::DaemonError;
 
 /// The biggest request body the server reads: a transcript excerpt or a long
@@ -215,14 +217,29 @@ async fn hook(
     let (Some(session_id), Some(tool_name)) = (text("session_id"), text("tool_name")) else {
         return StatusCode::OK.into_response();
     };
-    // These two need an `updatedInput` the card cannot build: the terminal
-    // keeps them.
-    if matches!(tool_name, "AskUserQuestion" | "ExitPlanMode") {
+    // A plan needs an `updatedInput` the card cannot build: the terminal
+    // keeps it.
+    if tool_name == "ExitPlanMode" {
         return StatusCode::OK.into_response();
     }
+    // A question is held like a permission: Claude Code shows its dialog
+    // meanwhile, and whoever answers first wins (ADR 0026).
+    let kind = if tool_name == "AskUserQuestion" {
+        let asked = value
+            .pointer("/tool_input/questions")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|questions| !questions.is_empty());
+        if !asked {
+            return StatusCode::OK.into_response();
+        }
+        DecisionKind::Question
+    } else {
+        DecisionKind::Permission
+    };
     let held = Held {
+        origin: Origin::PermissionRequest,
         delay: None,
-        kind: DecisionKind::Permission,
+        kind,
         session_id: session_id.to_owned(),
         tool_name: tool_name.to_owned(),
         tool_input: value.get("tool_input").cloned().unwrap_or_default(),
@@ -338,6 +355,7 @@ async fn decide(
     answer(
         decisions
             .hold(Held {
+                origin: Origin::PreToolUse,
                 delay,
                 kind: DecisionKind::Question,
                 session_id: session_id.to_owned(),

@@ -184,6 +184,14 @@ fn question_request(session: &str) -> Value {
     })
 }
 
+/// The `PermissionRequest` Claude Code sends for the same question, while its
+/// own dialog is shown.
+fn question_dialog(session: &str) -> Value {
+    let mut request = question_request(session);
+    request["hook_event_name"] = json!("PermissionRequest");
+    request
+}
+
 /// What the person chose; whether there was something to choose.
 async fn decide(socket: &Path, id: &str, decision: Decision) -> bool {
     client(socket)
@@ -332,7 +340,7 @@ async fn a_connection_closed_by_claude_code_clears_the_card() {
 async fn what_the_terminal_keeps_is_not_held() {
     let daemon = start(600_000, 600_000).await;
     let mut request = permission_request("s1", "x");
-    request["tool_name"] = json!("AskUserQuestion");
+    request["tool_name"] = json!("ExitPlanMode");
     let (status, body) = call(
         daemon.addr,
         "POST",
@@ -430,6 +438,99 @@ async fn a_question_is_answered_from_the_interface_and_the_questions_are_echoed(
     assert_eq!(output["permissionDecision"], "allow");
     assert_eq!(output["updatedInput"]["answers"]["Which color?"], "Blue");
     assert_eq!(output["updatedInput"]["questions"][0]["header"], "Color");
+}
+
+#[tokio::test]
+async fn a_question_of_the_dialog_is_held_like_a_permission_and_answered_as_one() {
+    // The hold is the permission's, not the question's short delay.
+    let daemon = start(600_000, 300).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        question_dialog("s1"),
+    );
+    let cards = decisions(&daemon.socket, 1).await;
+    assert_eq!(cards[0].kind, DecisionKind::Question);
+    assert_eq!(cards[0].questions[0]["options"][1]["label"], "Blue");
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(decisions(&daemon.socket, 1).await.len(), 1, "still held");
+    assert!(decide(&daemon.socket, &cards[0].id, answer("Which color?", "Blue")).await);
+    let (status, body) = held.await.unwrap();
+    assert_eq!(status, 200);
+    let body: Value = serde_json::from_str(&body).unwrap();
+    let output = &body["hookSpecificOutput"];
+    assert_eq!(output["hookEventName"], "PermissionRequest");
+    assert_eq!(output["decision"]["behavior"], "allow");
+    let updated = &output["decision"]["updatedInput"];
+    assert_eq!(updated["answers"]["Which color?"], "Blue");
+    assert_eq!(updated["questions"][0]["header"], "Color");
+}
+
+#[tokio::test]
+async fn a_question_of_the_dialog_can_be_declined_with_a_reason() {
+    let daemon = start(600_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        question_dialog("s1"),
+    );
+    let id = first_id(&daemon.socket).await;
+    decide(&daemon.socket, &id, deny("pick one yourself")).await;
+    let (_, body) = held.await.unwrap();
+    let body: Value = serde_json::from_str(&body).unwrap();
+    let decision = &body["hookSpecificOutput"]["decision"];
+    assert_eq!(decision["behavior"], "deny");
+    assert_eq!(decision["message"], "pick one yourself");
+}
+
+#[tokio::test]
+async fn answering_the_question_in_the_terminal_first_clears_the_card() {
+    let daemon = start(600_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        question_dialog("s1"),
+    );
+    first_id(&daemon.socket).await;
+    // What Claude Code sends once the dialog was answered: the input now
+    // carries the answers, measured on Claude Code 2.1.352.
+    let mut done = question_request("s1");
+    done["hook_event_name"] = json!("PostToolUse");
+    done["tool_input"]["answers"] = json!({ "Which color?": "Red" });
+    let (status, _) = call(daemon.addr, "POST", "/hooks/PostToolUse", TOKEN, &done).await;
+    assert_eq!(status, 200);
+    let (status, body) = held.await.unwrap();
+    assert_eq!((status, body.as_str()), (200, ""), "nothing is answered");
+    decisions(&daemon.socket, 0).await;
+}
+
+#[tokio::test]
+async fn a_question_of_the_dialog_survives_its_own_pre_tool_use_only() {
+    let daemon = start(600_000, 600_000).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        question_dialog("s1"),
+    );
+    first_id(&daemon.socket).await;
+    // Its own `PreToolUse` came first and again changes nothing.
+    let (status, _) = call(
+        daemon.addr,
+        "POST",
+        "/hooks/PreToolUse",
+        TOKEN,
+        &question_request("s1"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(decisions(&daemon.socket, 1).await.len(), 1);
+    // Another tool is about to run: the dialog is behind us.
+    let mut other = permission_request("s1", "ls");
+    other["hook_event_name"] = json!("PreToolUse");
+    call(daemon.addr, "POST", "/hooks/PreToolUse", TOKEN, &other).await;
+    let (_, body) = held.await.unwrap();
+    assert_eq!(body, "");
+    decisions(&daemon.socket, 0).await;
 }
 
 #[tokio::test]
