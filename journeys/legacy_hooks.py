@@ -43,6 +43,14 @@ def trial(j, label, settings):
     agent = j.agent(label, TOUCH.format(name), hooks=False, extra=("--settings", settings))
     # volee opens on the most urgent agent: the interface comes after the session.
     ui = j.interface()
+    # The panel and the card show the selected agent only, and volee never steals the
+    # selection: an agent of an earlier trial may still be alive. Select this one by name.
+    if ui.sees(agent.name, timeout=60):
+        ui.keys("/")
+        ui.keys(*(["BSpace"] * 40))
+        ui.type(agent.name)
+        ui.keys("Enter")
+        time.sleep(2)
     shown = ui.card("y allow once", "touch trials/" + name)
     if not shown:
         j.say("DEBUG events: {}".format([e.get("event") for e in j.events(agent.session_id)]))
