@@ -82,7 +82,9 @@ def run(j):
             N.session_alive(j, SETUP))
     j.check("and the `claude attach` that showed it is gone",
             j.wait(lambda: not N.attach_processes(session), 20))
-    j.check("volee still lists it", SETUP in listed(j), list(listed(j)))
+    # volee lists a session it did not start some seconds after it began: wait for the row.
+    j.check("volee lists it (within a minute)", j.wait(lambda: SETUP in listed(j), 90, 2),
+            list(listed(j)))
 
     # ---- Enter opens it again, ctrl+q leaves it ----------------------------------------------------------
     # On the step screen Enter means "show the result now": Esc closes it (the session goes
