@@ -89,6 +89,7 @@ def _run(j, sandbox, real, v):
     ui.sees("Write 2 changes?")
     ui.keys("y")
     j.require("the AI step", ui.sees("choose your AI", "Claude Code", timeout=30))
+    before = N.session_ids(j) if nomux else ()
     ui.keys("Enter")
     if nomux:
         # No multiplexer: the session goes to the background and opens in volee. Its
@@ -98,6 +99,10 @@ def _run(j, sandbox, real, v):
         j.check("in the background (--bg), under the name `volee setup`", "--bg" in call,
                 N.show_arguments(call))
         j.require("the session opens in volee", N.opened(ui, "volee setup", 90))
+        # Its id is the run's: the harness stops it at the end, whatever else happens.
+        mine = j.wait(lambda: N.find_session(j, "volee setup", sandbox, before), 60, 1)
+        j.require("Claude Code lists the setup session of this run", mine)
+        N.adopt_id(j, mine)
         rules = []
         for at, arg in enumerate(call):
             if arg.startswith(("--disallowedTools", "--allowedTools")):

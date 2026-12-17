@@ -152,14 +152,22 @@ def background_sessions(j):
     return data if isinstance(data, list) else []
 
 
-def find_session(j, name, folder):
-    """The session called `name` that works in `folder` or in a worktree of it, or None."""
+def session_ids(j):
+    """The ids of every session Claude Code lists now: take them before a step starts a
+    session, and pass them to `find_session` as `exclude`, so that a session of the same name
+    left by an earlier run is never taken for the new one."""
+    return {s.get("sessionId") for s in background_sessions(j)}
+
+
+def find_session(j, name, folder, exclude=()):
+    """The newest session called `name` that works in `folder` or in a worktree of it and is
+    not among the ids `exclude`, or None."""
     root = os.path.realpath(folder)
-    for session in background_sessions(j):
-        cwd = os.path.realpath(session.get("cwd") or "/")
-        if session.get("name") == name and (cwd == root or cwd.startswith(root + os.sep)):
-            return session
-    return None
+    found = [s for s in background_sessions(j)
+             if s.get("name") == name and s.get("sessionId") not in exclude
+             and (os.path.realpath(s.get("cwd") or "/") == root
+                  or os.path.realpath(s.get("cwd") or "/").startswith(root + os.sep))]
+    return max(found, key=lambda s: s.get("startedAt") or 0) if found else None
 
 
 def adopt_id(j, session):
@@ -228,3 +236,12 @@ def held_by_volee(j, session):
     top = volee_pid(j)
     return bool(top) and any(top in ancestors(table, pid)
                              for pid, _ in attach_processes(session))
+
+
+def attach_report(j, session):
+    """For a failure message: the interface's pid, and every process that mentions `attach`
+    with its parent."""
+    table = process_table()
+    rows = ["{} <- {}: {}".format(pid, parent, command[:110])
+            for pid, (parent, command) in table.items() if " attach" in command]
+    return {"volee": volee_pid(j), "attach": rows[:6], "wanted": (session.get("id") or "")[:8]}

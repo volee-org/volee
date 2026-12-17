@@ -44,6 +44,7 @@ def run(j):
     ui.keys("y")
     j.require("the AI step", ui.sees("choose your AI", "Claude Code", timeout=30))
     j.config()
+    before = N.session_ids(j)  # Sessions of the same name that an earlier run left behind.
     j.check("step 4 says the session opens in volee, in a terminal of its own, not in a tab",
             ui.sees(N.STEP4_HERE) and N.STEP4_TMUX not in ui.screen() and N.OLD_REFUSAL not in ui.screen())
     ui.keys("Enter")
@@ -60,13 +61,13 @@ def run(j):
     j.require("volee ran claude for the setup", call)
     j.check("it ran it in the background, with the setup's arguments (--bg, a name, a model)",
             "--bg" in call and "--model" in call, N.show_arguments(call))
-    session = j.wait(lambda: N.find_session(j, SETUP, sandbox), 60, 1)
+    session = j.wait(lambda: N.find_session(j, SETUP, sandbox, before), 60, 1)
     j.require("Claude Code lists the setup session", session)
     N.adopt_id(j, session)
     j.check("it is a background session, with a live process",
             session.get("kind") == "background" and J.alive(session.get("pid") or 0), session)
     j.check("volee holds the terminal that shows it: a `claude attach` under volee's process",
-            j.wait(lambda: N.held_by_volee(j, session), 30))
+            j.wait(lambda: N.held_by_volee(j, session), 30), N.attach_report(j, session))
     j.check("no tab was opened: the journey's tmux has the one window of volee and the "
             "windows it made, no `volee setup` tab",
             not any(name == SETUP for name, _ in j.windows()), [n for n, _ in j.windows()])
@@ -75,8 +76,10 @@ def run(j):
     ui.keys(N.BACK)
     j.check("ctrl+q gives volee's own screen back: the view is gone",
             N.closed(ui, SETUP))
-    j.check("it is the step \"your AI is working\", with the id to attach elsewhere",
-            ui.sees(*N.SETUP_BACK, timeout=20))
+    # A quick session may have handed its list over already: the screen is then the list.
+    j.check("it is the step \"your AI is working\" (with the id to attach elsewhere), or, "
+            "when the session already ended, its list",
+            ui.sees(*N.SETUP_BACK, timeout=20) or ui.sees("your projects", timeout=2))
     ui.show("after ctrl+q")
     j.check("the session lives: Claude Code lists it with a live process",
             N.session_alive(j, SETUP))
