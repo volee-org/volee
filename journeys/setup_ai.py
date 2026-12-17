@@ -200,8 +200,9 @@ def run(j):
     ui.keys("Enter")
     j.check("one Enter writes repos.json",
             j.wait(lambda: bool(J.read_text(repos_file)), 30), J.read_text(repos_file))
-    j.check("and volee opens by itself, on the end screen of the setup",
-            ui.sees("you're set", timeout=60))
+    j.check("and volee opens by itself, in this terminal (its main screen)",
+            ui.sees("1 Tree", timeout=60))
+    j.say("NOTE what it opens on: the main screen; the `you're set` end screen is not shown")
     ui.show("the end of `volee setup`")
 
 

@@ -265,7 +265,7 @@ NEXT_STEPS = {  # path -> (words the last message must contain, words of the oth
     "here": (("/exit",), ("ctrl+q", "tmux")),
     "tab": (("tmux", "volee"), ("ctrl+q", "/exit")),
 }
-ASKS = ("tell me", "let me know when", "let me know once", "dis-moi", "confirm when")
+ASKS = ("tell me when", "tell me once", "tell me if you are done", "let me know when", "let me know once", "let me know if", "confirm when")
 
 
 def last_assistant_text(agent):
