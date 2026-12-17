@@ -50,7 +50,7 @@ return {
   },
   review = { model = "haiku", reviewers = 1, high_reviewers = 2 },
   auto_merge = false,            -- true: a LOW risk change may merge by itself
-  held_question_timeout = "15m", -- seconds (900) or "30s", "15m", "2h"
+  held_question_timeout = "15m", -- only for a connection written before 0.19.2: seconds (900) or "30s", "15m", "2h"
   editors = {
     { name = "nvim", kind = "terminal", cmd = "nvim +{line} {file}" },
     { name = "code", kind = "external", cmd = "code -g {file}:{line}" },

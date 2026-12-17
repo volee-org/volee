@@ -60,8 +60,11 @@ volee made to `claude`, in `<folder>/<journey>-<id>/`.
 | `command-hooks` | gamma | several, haiku | the cost of a `volee hook` command per tool, a permission held 70 s, no daemon, a project file written while a session runs (main checkout and work tree), one event for the same hook in two files, and an agent given the run's own account file (`volee agents setup`, then `--settings <file>`) reaching the run's daemon |
 | `permission` | gamma | one, two requests | a card waits, `y` allows, `n` denies; proved by the transcript, the disk and the stored events |
 | `live-view-resize` | gamma | one haiku | a Rex pane nobody displays (80x24) is made as big as the view while it is open (100x30, then 190x50), owned by volee, a key reaches the agent; `ctrl+q` gives it back at 80x24 with no owner (ADR 0026) |
+| `question` | alpha | one haiku, four questions | a question shows as a card while Claude Code shows its own dialog; answered in volee (a choice, free text, several choices) the dialog closes by itself; answered in the agent's terminal the card leaves; proved by the transcript's tool results |
+| `question-nomux` | alpha | one haiku | the same, with volee in a terminal that is in no multiplexer |
+| `connection-update` | none | none | a connection written by 0.19.1 on the run's own account: volee asks once to update it, only Enter writes, `esc` asks again, `n` is remembered and `agents status` still says outdated; proved by the screen and the digest of the run's account file |
 
-Not covered yet: questions, finished work (read, review, merge), the live view and `p`,
+Not covered yet: finished work (read, review, merge), the live view and `p`,
 launching from `+`, `X`, `x`, the worktrees view, themes (`T`), `S`, `s`, `D`.
 
 ## What a journey is isolated from

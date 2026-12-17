@@ -18,9 +18,11 @@ On a permission:
 
 On a question (Claude Code's `AskUserQuestion`), the arrows or `1` to `9`
 choose, `space` ticks when several answers are allowed, `↵` sends, and the last
-line, **Other answer**, takes free text (`ctrl+u` clears it). While you type,
-the question stays held. When the hold runs out it goes back to the agent's
-terminal; `t` sends it there at once.
+line, **Other answer**, takes free text (`ctrl+u` clears it). Claude Code shows
+its own question in the agent's terminal at the same time: answer wherever you
+see it first, and the other one closes. `t` leaves it to the terminal. A
+connection written by an earlier volee holds a question for ten minutes with
+nothing in the terminal; volee offers to update it when it starts.
 
 If you answer in the agent's terminal first, the request leaves volee. Questions
 asked with [`ask_human`](../reference/mcp.md) appear among them and wait without

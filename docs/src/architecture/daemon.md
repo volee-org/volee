@@ -49,9 +49,12 @@ stays finished and says so.
 
 ## Held decisions
 
-Two hook requests are not answered at once: a `PermissionRequest`, and the
-`PreToolUse` of `AskUserQuestion`. The daemon **holds** them until you decide
-([ADR 0010](../adr/0010-held-permissions-and-questions.md)).
+A `PermissionRequest`, for a tool or for `AskUserQuestion`, is not answered at
+once. The daemon **holds** it until you decide, while Claude Code shows its own
+dialog ([ADR 0010](../adr/0010-held-permissions-and-questions.md),
+[0026](../adr/0026-question-through-its-dialog.md)). A connection written
+before 0.19.2 also holds the `PreToolUse` of `AskUserQuestion`, for the delay
+`held_question_timeout`.
 
 | What happens | Answer to Claude Code |
 | --- | --- |
@@ -62,9 +65,8 @@ Two hook requests are not answered at once: a `PermissionRequest`, and the
 | The hold runs out | nothing; Claude Code's own dialog stays or appears |
 | Claude Code closes the connection, or the daemon stops | nothing; Claude Code asks in the terminal |
 
-The hold of a permission is `hooks.permission_timeout`; of a question,
-`held_question_timeout` of the rules. `volee agents setup` writes both into the
-hook entries.
+The hold of a permission or a question is `hooks.permission_timeout`.
+`volee agents setup` writes it into the hook entry.
 
 Questions asked with [`ask_human`](../reference/mcp.md) are stored and wait
 without a limit. When no interface is open, the daemon sends a system
