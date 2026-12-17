@@ -5,8 +5,9 @@ use std::sync::Arc;
 use volee_git::{Forge, Git};
 
 /// What the daemon reads git, the forge and the interface's files from. The
-/// default reads nothing.
-#[derive(Default)]
+/// default reads nothing and runs no Claude Code: its settings have the AI
+/// pre-review off and a program that does not exist, so a test that forgets to
+/// name a fake never reaches the real `claude` (and the person's account).
 pub struct EvidenceSources {
     /// git, for repositories, worktrees and delivery evidence.
     pub git: Option<Arc<dyn Git>>,
@@ -24,6 +25,22 @@ pub struct EvidenceSources {
     /// Shows a system notification for a new request when no terminal
     /// interface is open (the default shows none).
     pub notifier: Option<crate::notify::Notifier>,
+}
+
+impl Default for EvidenceSources {
+    fn default() -> Self {
+        let mut settings = volee_config::Config::default();
+        settings.review.enabled = false;
+        "volee-no-claude-configured".clone_into(&mut settings.claude.command);
+        Self {
+            git: None,
+            forge: None,
+            settings,
+            fix: crate::actions::FixSources::default(),
+            ui: crate::ui::UiFiles::default(),
+            notifier: None,
+        }
+    }
 }
 
 impl EvidenceSources {
