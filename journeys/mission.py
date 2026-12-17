@@ -32,9 +32,9 @@ def run(j):
 
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
             '{} "Launch exactly one worker named {} in the repository {} with this task: run '
-            'this Bash command: python3 -c \'import time; time.sleep(100)\' , then create the file trials/{}.txt containing ok. Nothing else." '
+            'this Bash command: python3 -c \'import time; time.sleep(100)\' , then create the file trials/{}.txt containing ok, run git add trials/{}.txt and git commit -m \"feat: add ok\". Nothing else." '
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
-            ).format(j.binary, mission, worker, sandbox, worker, sandbox)
+            ).format(j.binary, mission, worker, sandbox, worker, worker, sandbox)
     new_lead(j, ui, lead, task)
     ui.keys("Enter")
     line = j.wait(lambda: claude_line(lead), 60)
@@ -95,7 +95,8 @@ def run(j):
     # The coordinator finishes its turn and rests; it does not stay "working" by polling.
     j.say("the coordinator rested {:.0f} s after the worker's file was seen".format(time.time() - finished))
     boss_agent = J.Agent(j, mission, agents[mission]["session_id"], None)
-    calls = boss_agent.tool_calls("Bash")
+    calls = [c for c in boss_agent.tool_calls("Bash")
+             if " launch " not in c["input"].get("command", "")]  # the worker's task is in it
     polls = [c for c in calls if " ls" in c["input"].get("command", "")
              and "volee" in c["input"].get("command", "")]
     sleeps = [c for c in calls if "sleep" in c["input"].get("command", "")]
@@ -104,6 +105,34 @@ def run(j):
             [c["input"].get("command", "")[:80] for c in polls + sleeps])
     j.check("and it is idle, listed as such, a while after the worker finished",
             state(listed(j).get(mission)) == "idle")
+
+    # ---- the person merges the worker's finished work from the screen, not the coordinator ----------
+    branch = "worktree-" + worker
+    git = j.sandbox.git
+    j.require("the worker committed on its branch", j.wait(
+        lambda: git("rev-list", "--count", "main.." + branch).stdout.strip() == "1", 60, 2),
+        git("log", "--oneline", "-3", branch).stdout)
+    tip = git("rev-parse", branch).stdout.strip()
+    ui.keys("Escape")
+    ui.keys("3")
+    ui.keys("/")
+    ui.keys(*(["BSpace"] * 40))
+    ui.type(worker)
+    ui.keys("Enter")
+    time.sleep(2)
+    ui.keys("o")
+    j.require("o opens the worker's finished work", ui.sees("SUMMARY", "feat: add ok", timeout=60))
+    ui.keys("m")
+    j.require("m asks for a confirmation", ui.sees("merge " + branch + " into main?"))
+    time.sleep(1)
+    ui.keys("y")
+    j.check("the card reads merged into main", ui.sees("merged → main", timeout=90))
+    j.check("git says the worker's tip is in main",
+            git("merge-base", "--is-ancestor", tip, "main").returncode == 0)
+    j.check("the coordinator was not asked for a report: it is still idle",
+            state(listed(j).get(mission)) == "idle")
+    ui.show("merged from the screen")
+    ui.keys("Escape", "Escape")
 
     # ---- an agent ends: it stays, as ended, while the mission is open ----------
     ui.keys("Space", "a", "k")
