@@ -200,9 +200,17 @@ def run(j):
     ui.keys("Enter")
     j.check("one Enter writes repos.json",
             j.wait(lambda: bool(J.read_text(repos_file)), 30), J.read_text(repos_file))
-    j.check("and volee opens by itself, in this terminal (its main screen)",
+    account = os.path.join(j.home, ".claude", "settings.json")
+    j.require("it then asks to connect Claude Code, and says what it would write",
+              ui.sees("Connect Claude Code to volee?", timeout=60))
+    ui.show("the question to connect")
+    j.check("nothing is connected before the answer", not os.path.exists(account))
+    ui.keys("n")
+    j.check("`n` writes nothing in the run's account file",
+            ui.sees("Nothing was written to Claude Code's settings", timeout=30)
+            and not os.path.exists(account), J.read_text(account))
+    j.check("and volee opens by itself, in this terminal",
             ui.sees("1 Tree", timeout=60))
-    j.say("NOTE what it opens on: the main screen; the `you're set` end screen is not shown")
     ui.show("the end of `volee setup`")
 
 
