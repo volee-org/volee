@@ -130,7 +130,7 @@ pub fn parse_listing(stdout: &[u8]) -> Result<Listing, ParseError> {
 /// | `state` | volee state |
 /// | --- | --- |
 /// | `working` | working |
-/// | `blocked` | needs input, with `input_request` of `waitingFor` (or "blocked" when absent) |
+/// | `blocked` | needs input, with `input_request` of `waitingFor`; with no `waitingFor` it is a session at rest at its prompt: idle |
 /// | `done` | done while the process is alive ("ready for the next prompt"), stopped otherwise |
 /// | `failed` | failed |
 /// | `stopped` | stopped |
@@ -141,7 +141,7 @@ pub fn parse_listing(stdout: &[u8]) -> Result<Listing, ParseError> {
 /// | `status` | volee state |
 /// | --- | --- |
 /// | `busy` | working |
-/// | `waiting` | needs input, with `input_request` of `waitingFor` (or "waiting" when absent) |
+/// | `waiting` | needs input, with `input_request` of `waitingFor`; with no `waitingFor`, idle |
 /// | `idle` | idle |
 /// | none | idle while the process is alive, stopped otherwise |
 pub fn session_state(
@@ -151,26 +151,32 @@ pub fn session_state(
     alive: bool,
 ) -> AgentState {
     let waiting_for = waiting_for.map(str::trim).filter(|what| !what.is_empty());
-    let needs_input = |fallback: &str| AgentState::NeedsInput {
-        request: waiting_for.map_or_else(
-            || InputRequest::Other {
-                detail: fallback.to_owned(),
+    // Claude Code says `blocked` or `waiting` for a session at rest at its
+    // prompt too, then with no reason: nothing is asked of the person.
+    let rest = if alive {
+        AgentState::Idle
+    } else {
+        AgentState::Stopped
+    };
+    let needs_input = || {
+        waiting_for.map_or_else(
+            || rest.clone(),
+            |what| AgentState::NeedsInput {
+                request: input_request(what),
             },
-            input_request,
-        ),
+        )
     };
     match state.map(str::trim) {
         Some("working") => AgentState::Working,
-        Some("blocked") => needs_input("blocked"),
+        Some("blocked") => needs_input(),
         Some("done") if alive => AgentState::Done,
         Some("done" | "stopped") => AgentState::Stopped,
         Some("failed") => AgentState::Failed,
         _ => match status.map(str::trim) {
             Some("busy") => AgentState::Working,
-            Some("waiting") => needs_input("waiting"),
+            Some("waiting") => needs_input(),
             Some("idle") => AgentState::Idle,
-            _ if alive => AgentState::Idle,
-            _ => AgentState::Stopped,
+            _ => rest,
         },
     }
 }
@@ -280,12 +286,7 @@ mod tests {
         assert_eq!(busy.handle, None, "interactive sessions have no id");
         assert_eq!(busy.pid, Some(1));
         assert_eq!(busy.started_at, Some(Timestamp::from_millis(1)));
-        assert_eq!(
-            session("waiting").state,
-            needs(InputRequest::Other {
-                detail: "waiting".into()
-            })
-        );
+        assert_eq!(session("waiting").state, AgentState::Idle);
         assert_eq!(session("idle").state, AgentState::Idle);
     }
 
@@ -328,18 +329,18 @@ mod tests {
     }
 
     #[test]
-    fn blocked_without_a_reason_still_needs_input() {
+    fn blocked_without_a_reason_is_a_session_at_rest() {
         assert_eq!(
             session_state(Some("blocked"), None, None, true),
-            needs(InputRequest::Other {
-                detail: "blocked".into()
-            })
+            AgentState::Idle
         );
         assert_eq!(
             session_state(Some("blocked"), None, Some("  "), true),
-            needs(InputRequest::Other {
-                detail: "blocked".into()
-            })
+            AgentState::Idle
+        );
+        assert_eq!(
+            session_state(Some("blocked"), None, None, false),
+            AgentState::Stopped
         );
     }
 
