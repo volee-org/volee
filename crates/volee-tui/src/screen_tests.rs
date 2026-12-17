@@ -875,9 +875,7 @@ fn l_asks_where_a_session_goes_and_records_it_without_typing_in_it() {
         );
     }
     press(&mut app, &[KeyCode::Char('1')]);
-    let Some(Effect::Call(Call::Link(session, role))) =
-        press(&mut app, &[KeyCode::Enter])
-    else {
+    let Some(Effect::Call(Call::Link(session, role))) = press(&mut app, &[KeyCode::Enter]) else {
         panic!("↵ records the link");
     };
     assert_eq!(session, alone);

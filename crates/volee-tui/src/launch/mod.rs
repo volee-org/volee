@@ -7,6 +7,7 @@
 //! test can read it. [`launch()`] performs it.
 
 mod form;
+mod lead;
 pub(crate) mod paths;
 mod run;
 mod setup;
@@ -424,29 +425,24 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
         )),
         Kind::Lead => {
             let (told, model, effort) = lead_choice(request);
-            Some(format!(
-                "You are the lead \"{name}\": you hand out the work and tell the person what you \
-                 launched.\n\
-                 You do not edit code. Known repositories:\n{known}\n\n\
-                 One task in one repository is a worker:\n\
-                 \x20 {volee} launch worker <repository> <name> \"<task>\" --model {model} --effort {effort}\n\
-                 One objective over several repositories is a mission:\n\
-                 \x20 {volee} launch mission <name> \"<objective>\" --repo <repository> \
-                 --model <model> --effort <effort> --worker-model {model} --worker-effort {effort}\n\
-                 {told}\
-                 {follow}\
-                 {flow}\
-                 A command to be run by the person (a push, a deploy) is proposed, never run:\n\
-                 \x20 {volee} propose -- <command>\n",
-                flow = finishing(),
-                name = request.name,
-                known = setup
-                    .repos
-                    .iter()
-                    .map(|r| format!("- {}: {}", r.name, r.path.display()))
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            ))
+            let known = setup
+                .repos
+                .iter()
+                .map(|r| format!("- {}: {}", r.name, r.path.display()))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let linking = lead::link_commands(&volee);
+            Some(lead::brief(&lead::Lead {
+                name: &request.name,
+                volee: &volee,
+                known: &known,
+                told: &told,
+                model: &model,
+                effort: &effort,
+                follow: &follow,
+                flow: finishing(),
+                linking: &linking,
+            }))
         }
     }
 }

@@ -23,6 +23,10 @@ pub struct RoleChoice {
     pub role: Role,
     /// Its mission, for a worker or a coordinator.
     pub under: Option<String>,
+    /// Who said it: the registry, or the AI.
+    pub source: Source,
+    /// The person changed what was proposed.
+    pub changed: bool,
 }
 
 /// One session of the list.
@@ -192,6 +196,8 @@ impl SessionsStep {
                 harness: row.line.harness.clone(),
                 role: row.line.role,
                 under: row.line.under.clone(),
+                source: row.line.source,
+                changed: row.ai_said.is_some(),
             })
             .collect()
     }
