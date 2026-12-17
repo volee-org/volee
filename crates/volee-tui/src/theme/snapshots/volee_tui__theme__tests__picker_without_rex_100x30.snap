@@ -21,7 +21,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │                      ┃   Dracula                                          ┃                      ┃
 │                      ┃   Rex themes · Rex.app not found                   ┃                      ┃
 │                      ┃                                                    ┃                      ┃
-╰─ ? keys ─────────────┃ b  background: the terminal's · b if the text is   ┃━ 2 hidden · . show ━━┛
+╰─ ? keys ─────────────┃ b  background: the terminal's · b if the text is   ┃ent hidden · . show ━━┛
 ╭─ ▸ worker · api-order┃ hard to read                                       ┃───────────── 12 min ─╮
 │ Bash  pytest tests/or┃ theme "rex": Rex not found, following the terminal ┃                      │
 │       Run the order t┃ config.lua sets theme = "rex": it wins, ↵ will not ┃                      │

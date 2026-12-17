@@ -21,7 +21,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │                      ┃ ▸ Nord ✓                                           ┃                      ┃
 │                      ┃   Dracula                                          ┃                      ┃
 │                      ┃                                                    ┃                      ┃
-╰─ ? keys ─────────────┃ b  background: the terminal's · b if the text is   ┃━ 2 hidden · . show ━━┛
+╰─ ? keys ─────────────┃ b  background: the terminal's · b if the text is   ┃ent hidden · . show ━━┛
 ╭─ ▸ worker · api-order┃ hard to read                                       ┃───────────── 12 min ─╮
 │ Bash  pytest tests/or┃ config.lua sets theme = "nord": it wins, ↵ will    ┃                      │
 │       Run the order t┃ not keep yours.                                    ┃                      │
