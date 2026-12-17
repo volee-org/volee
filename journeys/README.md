@@ -59,6 +59,7 @@ volee made to `claude`, in `<folder>/<journey>-<id>/`.
 | `ignore` | beta | one idle | Z on a card names the project and does nothing before `y`; after it the session is gone and the project is in volee's list; `P` lists it, `z` takes it back |
 | `command-hooks` | gamma | several, haiku | the cost of a `volee hook` command per tool, a permission held 70 s, no daemon, a project file written while a session runs (main checkout and work tree), one event for the same hook in two files, and an agent given the run's own account file (`volee agents setup`, then `--settings <file>`) reaching the run's daemon |
 | `permission` | gamma | one, two requests | a card waits, `y` allows, `n` denies; proved by the transcript, the disk and the stored events |
+| `live-view-resize` | gamma | one haiku | a Rex pane nobody displays (80x24) is made as big as the view while it is open (100x30, then 190x50), owned by volee, a key reaches the agent; `ctrl+q` gives it back at 80x24 with no owner (ADR 0026) |
 
 Not covered yet: questions, finished work (read, review, merge), the live view and `p`,
 launching from `+`, `X`, `x`, the worktrees view, themes (`T`), `S`, `s`, `D`.
