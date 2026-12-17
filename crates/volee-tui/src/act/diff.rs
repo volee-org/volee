@@ -3,6 +3,9 @@
 
 use std::path::Path;
 
+/// What the pager's bottom line says: the diff takes the whole terminal.
+const BACK: &str = "q returns to volee";
+
 /// The arguments that show the changes of `dir` against `base`: `base...branch`
 /// for finished work, and with what is not committed when `branch` is `None`.
 ///
@@ -33,7 +36,10 @@ pub(crate) fn command(
             };
             // git would give less `-F`: a diff that fits on one screen
             // would leave before it is read.
-            let mut argv = words(&["/usr/bin/env", "LESS=R", pager, "git", "-C", &dir, "diff"]);
+            // The pager's own bottom line says how to come back to volee
+            // (`$` ends the prompt text).
+            let less = format!("LESS=R -Ps{BACK}$ -Pm{BACK}$ -PM{BACK}$");
+            let mut argv = words(&["/usr/bin/env", &less, pager, "git", "-C", &dir, "diff"]);
             match &range {
                 Some(range) => argv.push(range.clone()),
                 None => argv.extend(words(&["--merge-base", base])),
@@ -96,7 +102,7 @@ mod tests {
         assert_eq!(
             finished[1..],
             [
-                "LESS=R",
+                "LESS=R -Psq returns to volee$ -Pmq returns to volee$ -PMq returns to volee$",
                 "GIT_PAGER=delta --paging=always",
                 "git",
                 "-C",
