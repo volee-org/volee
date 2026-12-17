@@ -313,12 +313,17 @@ pub fn check_name(name: &str) -> Result<(), String> {
     })
 }
 
-/// The variables a launched agent gets from the client: its `PATH`, and
-/// where volee keeps its things, so that the agent reaches the same daemon.
+/// The variables a launched agent gets from the client: its `HOME` (so that
+/// `~` means the same to the agent as to whoever launched it, and an isolated
+/// run stays isolated), its `PATH`, and where volee keeps its things, so that
+/// the agent reaches the same daemon.
 fn forwarded(env: &Vars) -> Vec<(String, String)> {
     env.iter()
         .filter(|(name, _)| {
-            *name == "PATH" || *name == "CLAUDE_CONFIG_DIR" || name.starts_with("VOLEE_")
+            *name == "HOME"
+                || *name == "PATH"
+                || *name == "CLAUDE_CONFIG_DIR"
+                || name.starts_with("VOLEE_")
         })
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect()

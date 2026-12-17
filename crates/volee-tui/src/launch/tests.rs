@@ -75,19 +75,20 @@ fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
             "Show an empty state; then stop.",
         ])
     );
-    // Only what the agent needs to reach the same daemon: no key, no
-    // multiplexer variable of the client.
+    // Only what the agent needs to reach the same daemon, and the client's
+    // home: no key, no multiplexer variable of the client.
     let tab = plan.tab_argv();
     assert_eq!(
-        tab[..4],
+        tab[..5],
         words(&[
             "/usr/bin/env",
+            "HOME=/home/me",
             "PATH=/usr/bin",
             "VOLEE_COMMAND=volee-dev",
             "VOLEE_STATE_DIR=/state",
         ])
     );
-    assert_eq!(tab[4..], plan.argv[..]);
+    assert_eq!(tab[5..], plan.argv[..]);
     assert_eq!(plan.brief, None);
     assert_eq!(plan.fetch, Some("/code/api".into()));
     assert_eq!(plan.record.kind, Place::Worker);
