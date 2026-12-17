@@ -36,7 +36,7 @@ what the interface does.
 | `1` | **Tree** | Leads, missions, workers and subagents, as cards on a wide screen |
 | `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
 | `3` | **Messages** | What waits for you, then the finished work to read |
-| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals (not yet ending an agent or closing a mission) |
+| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals (not yet ending an agent or closing a mission). |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
 With no agent yet, the Tree shows how volee fits together, and `space u d` opens the
@@ -154,7 +154,8 @@ one line why when it cannot.
 
 An editor, the diff tool or a pager opened from volee takes the whole terminal
 until it ends when there is no multiplexer to float it in, as git's editor
-does, and volee comes back after. A command that `volee propose` types stays
+does, and volee comes back after. The diff's pager says on its last line that
+`q` returns to volee. A command that `volee propose` types stays
 text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 
 ## New worker, mission or lead
