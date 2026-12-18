@@ -8,7 +8,7 @@ expression: "screen(&mut app, 100, 30)"
 ╭─ RAIL ───────┃  EVERYWHERE                                                        ┃━━━━━━━━━━━━━━┓
 │ ▾ LEADS ─────┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃              ┃
 │   ◆ lead-shop┃    ↵  p         view the agent here; p: view in Rex or tmux        ┃ts       38%  ┃
-│              ┃    ctrl+q       in the view: back to the tree                      ┃ng       38%  ┃
+│              ┃    ctrl+q       in the view: back to volee                         ┃ng       38%  ┃
 │ ▾ MISSIONS ──┃    o            open: everything volee knows of the agent          ┃ts       38%  ┃
 │   ◆ auth-refa┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃ssion    38%  ┃
 │   ◆ checkout ┃    tab esc      next zone, rail    ← →  fold its section           ┃    ● 2 min   ┃

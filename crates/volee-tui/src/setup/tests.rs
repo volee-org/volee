@@ -1151,7 +1151,7 @@ fn a_setup_session_started_in_the_background_opens_in_volee_and_is_still_followe
     assert_eq!(step(&app), Some(Step::Following));
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("back to the setup"), "{shown}");
-    assert!(!shown.contains("back to the tree"), "{shown}");
+    assert!(!shown.contains("back to volee"), "{shown}");
 }
 
 #[test]
