@@ -77,7 +77,7 @@ Everywhere:
 | `.` | Show or hide what ended (an ended agent with unmerged finished work is always shown) |
 | `↵` | [View the agent](#the-live-view) |
 | `p` | Go to its pane in Rex or tmux |
-| `o` | Open: the whole request, the finished work, or the agent's card |
+| `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |

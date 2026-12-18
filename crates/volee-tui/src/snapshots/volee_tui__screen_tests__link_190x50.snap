@@ -12,7 +12,7 @@ expression: "screen(&mut app, width, height)"
 │ ▾ MISSIONS ───────────────── │ ┃ ┃ model ?               ┃  │ Opus 5.5              │                                                                ┃│                                    │
 │   ◆ auth-refactor          ● │ ┃ ┃ ctx ▱▱▱▱▱▱▱▱ ?        ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │                                                                ┃│ ✓ TO READ · 1                      │
 │   ◆ checkout               ◉ │ ┃ ┃                       ┃  │                       │                                                                ┃│ docs-api      finished      26 min │
-│                              │ ┃ ┃                       ┃  │                       │                                                                ┃│   +40 −0 ↑1                        │
+│                              │ ┃ ┃ Try ratatui widgets … ┃  │                       │                                                                ┃│   +40 −0 ↑1                        │
 │ ▾ ON THEIR OWN ───────────── │ ┃ ┃                       ┃  │                       │                                                                ┃│                                    │
 │   ● nightly-deps           ● │ ┃ ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                                                ┃│                                    │
 │▸  ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │

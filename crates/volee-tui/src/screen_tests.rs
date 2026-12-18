@@ -87,6 +87,38 @@ fn the_windows() {
     insta::assert_snapshot!("rail_80x24", screen(&mut app, 80, 24));
 }
 
+/// `o` on an agent opens its card, which says what the agent is for and, when
+/// no model wrote the line, where it comes from (ADR 0028).
+#[test]
+fn the_card_says_what_the_agent_is_for() {
+    let open = |app: &mut App, who: &str, width, height| {
+        screen(app, width, height);
+        app.selected = Some(who.to_owned());
+        app.overlay = None;
+        press(app, &[KeyCode::Char('o')]);
+        screen(app, width, height)
+    };
+    for (width, height) in SIZES {
+        let mut app = app();
+        let by_model = open(&mut app, "web-checkout", width, height);
+        assert!(by_model.contains("about      Rebuilds the checkout page"));
+        assert!(!by_model.contains("no model"));
+        insta::assert_snapshot!(format!("about_model_{width}x{height}"), by_model);
+        press(&mut app, &[KeyCode::Esc]);
+        let excerpt = open(&mut app, "try-ratatui", width, height);
+        assert!(excerpt.contains("first sentence of its task, no model"));
+        insta::assert_snapshot!(format!("about_excerpt_{width}x{height}"), excerpt);
+    }
+    // Outside any multiplexer, and for an agent nobody described.
+    let mut alone = app();
+    alone.inside = None;
+    let model = open(&mut alone, "web-checkout", 100, 30);
+    insta::assert_snapshot!("about_model_no_multiplexer_100x30", model);
+    press(&mut alone, &[KeyCode::Esc]);
+    let none = open(&mut alone, "nightly-deps", 100, 30);
+    assert!(!none.contains("about"), "{none}");
+}
+
 /// A machine where nobody launched a lead or a mission.
 fn newcomer_snapshot() -> Snapshot {
     let mut snapshot = snapshot();

@@ -23,7 +23,7 @@ JOURNEYS = ["cli", "first-run", "permission", "question", "question-nomux", "con
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
             "animations",
-            "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "setup-ai", "setup-tui-ai", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "command-hooks", "legacy-hooks", "ignore", "sound"]
+            "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "setup-ai", "setup-tui-ai", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "command-hooks", "legacy-hooks", "ignore", "sound", "description"]
 
 
 def main():

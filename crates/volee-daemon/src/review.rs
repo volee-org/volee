@@ -162,7 +162,9 @@ impl Reviewer for ClaudeReviewer {
     }
 }
 
-fn drain<R: Read + Send + 'static>(stream: Option<R>) -> std::thread::JoinHandle<String> {
+pub(crate) fn drain<R: Read + Send + 'static>(
+    stream: Option<R>,
+) -> std::thread::JoinHandle<String> {
     std::thread::spawn(move || {
         let mut text = String::new();
         if let Some(mut stream) = stream {
@@ -175,7 +177,7 @@ fn drain<R: Read + Send + 'static>(stream: Option<R>) -> std::thread::JoinHandle
 }
 
 /// Reads `claude -p --output-format json`: the text is `result`.
-fn parse_output(stdout: &str) -> Result<ReviewOutput, String> {
+pub(crate) fn parse_output(stdout: &str) -> Result<ReviewOutput, String> {
     let value: serde_json::Value = serde_json::from_str(stdout.trim())
         .map_err(|error| format!("the review did not answer with JSON: {error}"))?;
     let text = value

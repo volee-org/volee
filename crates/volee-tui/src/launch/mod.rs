@@ -581,6 +581,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             mission,
             objective: (request.kind == Kind::Mission).then(|| task.to_owned()),
             parent: request.parent.clone(),
+            task: (!task.is_empty()).then(|| task.to_owned()),
             cwd: first.path.clone(),
         },
     })

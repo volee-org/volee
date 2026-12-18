@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: excerpt
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TR┏━ try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━┓
+┃    ┃                                                                    ┃    ┃
+┃ ▸ ●┃  about      Try ratatui widgets on a scratch project               ┃    ┃
+┃   ●┃             first sentence of its task, no model                   ┃8%  ┃
+┃    ┃  role       on its own                                             ┃    ┃
+┃    ┃  state      ○ idle 52 min                                          ┃    ┃
+┃    ┃  repo       sandbox                                                ┃    ┃
+┃    ┃  branch     main                                                   ┃    ┃
+┃    ┃  base       main                                                   ┃    ┃
+┃    ┃  model      ?                                                      ┃    ┃
+┃    ┃  ctx        ?                                                      ┃    ┃
+┃    ┃  directory  /work/sandbox                                          ┃    ┃
+┗━━━━┃  process    48000                                                  ┃w ━━┛
+╭─ ▸ ┃  session    try-ratatui                                            ┃in ─╮
+│ Wai┃                                                                    ┃    │
+│    ┃  Waits for its next instruction.                                   ┃    │
+│    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
+│ sandbox · main · on its own                                                  │
+│ ↵ View    L Link    o Open its card    / Filter                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   try-ratatui                                                 esc close

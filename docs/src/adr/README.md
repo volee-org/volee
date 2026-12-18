@@ -36,6 +36,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0028](0028-closing-a-mission-tidies.md) | Closing a mission tidies what is proven done, and a lead may close it when asked |
 | [0029](0029-stale-window-warning.md) | A window older than the installed volee says so |
 | [0032](0032-sound-when-an-agent-needs-you.md) | The daemon plays a sound when an agent needs you |
+| [0033](0033-agent-description.md) | Each agent has a one-line description, written once by a small model |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

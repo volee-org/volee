@@ -6,6 +6,7 @@
 
 mod actions;
 mod branches;
+mod descriptions;
 mod error;
 mod hooks;
 mod launches;
@@ -17,6 +18,7 @@ mod store;
 
 pub use actions::{JournalEntry, NewJournalEntry};
 pub use branches::CachedPullRequest;
+pub use descriptions::StoredDescription;
 pub use error::StoreError;
 pub use hooks::{HookEvent, HookFilter, NewHookEvent};
 pub use launches::ClosedMission;

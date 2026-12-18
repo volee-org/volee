@@ -7,6 +7,7 @@ use ratatui::layout::Rect;
 use super::{Frame, boxed, changes, panel, percent, place_of, put, rail, role, since};
 use crate::app::{App, Overlay};
 use crate::theme::{self, bold, fg};
+use volee_proto::ui::DescribedBy;
 
 /// A centred window, cleared, `width` by `height` at most.
 pub(crate) fn window(
@@ -248,6 +249,14 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let text = usize::from(width.saturating_sub(6));
     let status = app.status(agent);
     let fields = [
+        (
+            "about",
+            agent
+                .description
+                .as_ref()
+                .map(|d| d.text.clone())
+                .unwrap_or_default(),
+        ),
         ("role", role(agent).to_owned()),
         (
             "state",
@@ -287,6 +296,18 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
             {
                 let key = if index == 0 { key } else { "" };
                 lines.push((format!("{key:<10} {part}"), fg(theme::TEXT)));
+            }
+            // A line no model wrote says where it comes from.
+            if key == "about"
+                && agent
+                    .description
+                    .as_ref()
+                    .is_some_and(|d| d.by == DescribedBy::Excerpt)
+            {
+                lines.push((
+                    format!("{:<10} first sentence of its task, no model", ""),
+                    fg(theme::DIM),
+                ));
             }
         }
     }

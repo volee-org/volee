@@ -29,6 +29,18 @@ return {
     -- concurrency = 1,
   },
 
+  descriptions = {
+    -- A line on each agent saying what it is for, written by a small model
+    -- from its task (it uses a little of your quota: one call per agent, then
+    -- one more when its task really changes).
+    -- enabled = true,
+    -- model = true,          -- false: the first sentence of the task, no call
+    -- language = "french",   -- unset: Claude Code's `language`, else the
+    --                        -- language of your messages, else the system's
+    -- model_name = "haiku",
+    -- timeout = 90,
+  },
+
   claude = {
     -- The Claude Code program volee runs itself (the review, the resume of a
     -- stopped session). Set it when `claude` is not on the daemon's PATH.

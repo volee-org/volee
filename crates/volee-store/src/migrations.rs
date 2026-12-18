@@ -164,6 +164,16 @@ const MIGRATIONS: &[&str] = &[
         read_at     INTEGER
     );
     ",
+    // 10: what each agent is for, in a line (ADR 0028).
+    "
+    CREATE TABLE agent_descriptions (
+        session_id TEXT    PRIMARY KEY,
+        text       TEXT    NOT NULL,
+        by         TEXT    NOT NULL,
+        basis      TEXT    NOT NULL,
+        written_at INTEGER NOT NULL
+    );
+    ",
 ];
 
 /// The newest schema version this build understands.

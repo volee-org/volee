@@ -30,7 +30,7 @@ expression: text(&buffer)
 │ changes  +212 −18 ↑3         │ ┃                                    ┃                       ┃  │                       │  │                       │  ┃│                                    │
 │ where    a terminal          │ ┃                                    ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
 │                              │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
-│ ◇ cart totals                │ ┃                                    ┃                       ┃  │                       │  │ Edit: src/cart/CartP… │  ┃│                                    │
+│ ◇ cart totals                │ ┃                                    ┃ Builds the orders AP… ┃  │ Documents the orders… │  │ Edit: src/cart/CartP… │  ┃│                                    │
 │                              │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
 │                              │ ┃                                      ╰─◇ cart tota… ⠸ 2 min                                                         ┃│                                    │
 │                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │

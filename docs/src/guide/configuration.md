@@ -112,6 +112,23 @@ The review is Claude Code's `/code-review`, run read-only in the agent's
 worktree, and it uses your Claude account. The model and the number of
 reviewers come from the [rules](../reference/rules.md).
 
+## descriptions
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | Whether each agent gets a one-line description. |
+| `model` | `true` | `false`: the line is the first sentence of the task and no model is called. |
+| `language` | unset | The language to write in, in words (`"french"`). Unset: the `language` setting of Claude Code, else the language of your messages, else the system's. |
+| `model_name` | `"haiku"` | The model Claude Code runs. |
+| `timeout` | `90` | Seconds one description may take. |
+
+The line says what an agent is for. It is written once, from the task the agent
+was given or the first thing you asked, by a small model run with no tool and no
+hook on your Claude account (about twenty calls on a day with twenty agents),
+and again only when the task really changes. It shows in the card (`o`) and
+under an idle card in the tree. See
+[ADR 0033](../adr/0033-agent-description.md).
+
 ## claude
 
 | Key | Default | Meaning |

@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: model
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
+│    ┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓8%  ┃
+│ ▾ M┃                                                                                        ┃8%  ┃
+│   ◆┃  about      Rebuilds the checkout page                                                 ┃8%  ┃
+│   ◆┃  role       worker                                                                     ┃n   ┃
+│    ┃  state      ● working 3 min                                                            ┃n   ┃
+│ ▾ O┃  mission    checkout                                                                   ┃8%  ┃
+│   ●┃  repo       shop-web                                                                   ┃2%  ┃
+│   ○┃  branch     feat/checkout                                                              ┃    ┃
+│    ┃  base       main                                                                       ┃    ┃
+│    ┃  changes    +96 −4 ↑1                                                                  ┃    ┃
+│    ┃  model      Opus 5.5                                                                   ┃    ┃
+│    ┃  ctx        22%                                                                        ┃    ┃
+│    ┃  directory  /work/shop-web                                                             ┃    ┃
+╰─ ? ┃  process    48000                                                                      ┃w ━━┛
+╭─ ▸ ┃  session    web-checkout                                                               ┃in ─╮
+│ Edi┃                                                                                        ┃    │
+│    ┃  Edit: src/cart/CartPage.tsx                                                           ┃    │
+│    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-web · feat/checkout · worker of checkout                                                    │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   web-checkout                                                                    esc close

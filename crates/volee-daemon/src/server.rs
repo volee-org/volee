@@ -186,6 +186,8 @@ impl Daemon {
                     stop.clone(),
                 ))
             });
+        let descriptions = open_descriptions(&shared, config.hook_server.as_ref());
+        let described = descriptions.as_ref().map(|d| d.subscribe());
         let decisions = config
             .hook_server
             .as_ref()
@@ -200,9 +202,22 @@ impl Daemon {
                 .map(|view| view.database.as_path()),
             ui_files,
             notifier,
+            described,
             chime,
             &stop,
         );
+        let describing = ui
+            .as_ref()
+            .zip(descriptions.as_ref())
+            .zip(shared.agents.clone())
+            .map(|(((ui, _), descriptions), agents)| {
+                tokio::spawn(crate::describe::watch(
+                    Arc::clone(descriptions),
+                    agents,
+                    ui.launches(),
+                    stop.clone(),
+                ))
+            });
         let feeding = ui.map(|(ui, task)| {
             let _ = shared.ui.set(ui);
             task
@@ -239,6 +254,7 @@ impl Daemon {
             merging,
             polling,
             reviewing,
+            describing,
             Some(watching_rules),
         ]
         .into_iter()
@@ -247,6 +263,35 @@ impl Daemon {
             task.abort();
         }
         Ok(())
+    }
+}
+
+/// The descriptions of agents, when they are on and there is a database to
+/// read the tasks from (the hook server's).
+fn open_descriptions(
+    shared: &Shared,
+    hook_server: Option<&crate::hook_server::HookServerConfig>,
+) -> Option<Arc<crate::describe::Descriptions>> {
+    let settings = shared.settings.descriptions.clone();
+    if !settings.enabled {
+        return None;
+    }
+    let database = &hook_server?.database;
+    let writer = Arc::new(crate::describe::ClaudeWriter::new(
+        shared.settings.claude.command.clone(),
+        Duration::from_secs(settings.timeout),
+    ));
+    match crate::describe::Descriptions::open(
+        settings,
+        database,
+        writer,
+        crate::reach::account_settings(),
+    ) {
+        Ok(descriptions) => Some(Arc::new(descriptions)),
+        Err(error) => {
+            tracing::warn!(%error, "the descriptions of agents are unavailable");
+            None
+        }
     }
 }
 

@@ -213,6 +213,28 @@ pub struct UiAgent {
     /// settings of its project say, with the command that fixes it.
     #[serde(default)]
     pub hooks_lead: Option<String>,
+    /// One short sentence on what the agent is for, when volee has one.
+    #[serde(default)]
+    pub description: Option<Description>,
+}
+
+/// What an agent is for, in a line, and where that line comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Description {
+    /// The sentence, in the person's language.
+    pub text: String,
+    /// Who wrote it.
+    pub by: DescribedBy,
+}
+
+/// Who wrote a [`Description`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DescribedBy {
+    /// A small model, from the agent's task.
+    Model,
+    /// No model was used: the first sentence of the task, cut cleanly.
+    Excerpt,
 }
 
 /// A message an agent sent with `SendMessage`: to whom and when, not what.

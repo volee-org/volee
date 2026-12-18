@@ -21,7 +21,7 @@ expression: "screen(&mut demo, width, height)"
 ╭─ worker · refunds-api ───────╮ ┃                             │ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%         │            │ Haiku 4.5             │                   ┃│                                    │
 │ repo     api                 │ ┃                             ╰──────────────────────────────╯            │ ctx ▰▱▱▱▱▱▱▱ 9%       │                   ┃│                                    │
 │ branch   refunds-api         │ ┃                                             ┊                           │ +15 −12 ↑1            │                   ┃│                                    │
-│ model    Sonnet 5.5          │ ┃                               •┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈•              │                       │                   ┃│                                    │
+│ model    Sonnet 5.5          │ ┃                               •┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈•              │ Fixes broken links i… │                   ┃│                                    │
 │ ctx      48%                 │ ┃                               ┊                          ┊              │                       │                   ┃│                                    │
 │ state    ◉ permission 2 min  │ ┃                   ┏━ refunds-api ━━━━━━━━━┓  ╭─ refunds-web ─────────╮  ╰───────────────────────╯                   ┃│                                    │
 │ mission  refunds             │ ┃                   ┃ ◉ permission · 2 min  ┃  │ ● working · 6 min     │                                              ┃│                                    │

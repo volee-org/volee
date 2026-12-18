@@ -374,6 +374,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
                 mission: mission.map(str::to_owned),
                 objective: (kind == Place::Mission).then(|| "Give money back\nsafely".to_owned()),
                 parent: parent.map(str::to_owned),
+                task: None,
                 cwd: work.clone(),
             })
             .await
@@ -602,6 +603,7 @@ async fn finished_work_stays_listed_after_its_agent_ended() {
             mission: None,
             objective: None,
             parent: None,
+            task: None,
             cwd: work.clone(),
         })
         .await
@@ -812,5 +814,123 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
     assert_eq!(
         (beta.unwrap().parent.clone(), beta.unwrap().role_source),
         (None, Some(RoleSource::Linked))
+    );
+}
+
+/// An agent is told what it is for: the task of its launch goes to a model
+/// (a fake `claude` here), and the line comes back in the snapshot, in the
+/// language asked for. Without a model it is the first sentence.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn an_agent_is_described_from_its_launch_task() {
+    use std::os::unix::fs::PermissionsExt;
+    use volee_proto::ui::DescribedBy;
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let work = root.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    // A model that writes down what it was asked, and answers.
+    let asked = root.join("asked.txt");
+    let claude = root.join("claude");
+    std::fs::write(
+        &claude,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$2\" >> '{}'\necho '{{\"result\":\"\\\"Corrige le bug du paiement.\\\"\",\"is_error\":false}}'\n",
+            asked.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut evidence = EvidenceSources::default();
+    evidence.settings.claude.command = claude.to_string_lossy().into_owned();
+    evidence.settings.descriptions.language = Some("french".to_owned());
+
+    let listed = |id: &str, name: &str| ListedSession {
+        alive: true,
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), &work, AgentState::Working)
+    };
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![listed("s-pay", "pay"), listed("s-other", "scratch")]);
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence,
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    client
+        .call::<RecordsPut>(LaunchRecord {
+            id: "s-pay".to_owned(),
+            kind: Place::Worker,
+            name: "pay".to_owned(),
+            session_id: Some("s-pay".to_owned()),
+            task: Some("Fix the payment bug that charges a cart twice".to_owned()),
+            cwd: work.clone(),
+            ..LaunchRecord::default()
+        })
+        .await
+        .unwrap();
+    let described = until(&mut updates, |s| {
+        let has = |id: &str| {
+            s.agents
+                .iter()
+                .any(|a| a.session_id == id && a.description.is_some())
+        };
+        has("s-pay") && has("s-other")
+    })
+    .await;
+    let line = described
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-pay")
+        .and_then(|a| a.description.clone())
+        .unwrap();
+    assert_eq!(line.text, "Corrige le bug du paiement");
+    assert_eq!(line.by, DescribedBy::Model);
+    // The model read the task and was told the language.
+    let prompt = std::fs::read_to_string(&asked).unwrap();
+    assert!(prompt.contains("Fix the payment bug"), "{prompt}");
+    assert!(prompt.contains("Write it in french."), "{prompt}");
+
+    // An agent with only a name is not worth a call: its name is the line.
+    let other = described.agents.iter().find(|a| a.session_id == "s-other");
+    assert_eq!(other.unwrap().description.as_ref().unwrap().text, "scratch");
+    assert_eq!(
+        prompt.matches("<task>").count(),
+        1,
+        "one call, for the one agent with a task"
     );
 }

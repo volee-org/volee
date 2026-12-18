@@ -704,6 +704,8 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             .map(|d| d.summary.clone())
             .or_else(|| agent.doing.clone())
             .or_else(|| agent.waiting_for.clone())
+            // Nothing in progress: what the agent is for.
+            .or_else(|| agent.description.as_ref().map(|d| d.text.clone()))
             .unwrap_or_default();
         line(&mut own, &doing, fg(theme::DIM));
     }

@@ -27,6 +27,9 @@ pub struct LaunchRecord {
     pub objective: Option<String>,
     /// The session that asked for it.
     pub parent: Option<String>,
+    /// The task it was given when it was launched, when it was given one.
+    #[serde(default)]
+    pub task: Option<String>,
     /// The directory it was launched in.
     pub cwd: PathBuf,
 }

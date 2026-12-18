@@ -8,8 +8,8 @@ use volee_proto::act::{
     WorktreeRow,
 };
 use volee_proto::ui::{
-    Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, Subagent, Suggestion,
-    UiAgent,
+    Changes, DecisionCard, DecisionKind, DescribedBy, Description, MissionCard, Place, Snapshot,
+    Subagent, Suggestion, UiAgent,
 };
 
 use std::collections::BTreeMap;
@@ -64,6 +64,26 @@ pub(super) fn task_of(session: &str) -> &'static str {
     }
 }
 
+/// What each session is for, as the daemon would have written it.
+fn about(session: &str) -> Option<Description> {
+    let (text, by) = match session {
+        "lead" => ("Ships the refunds and tidies the docs", DescribedBy::Model),
+        "refunds" => ("Lets customers get their money back", DescribedBy::Model),
+        "refunds-api" => ("Adds the refunds table and endpoint", DescribedBy::Model),
+        "refunds-web" => ("Adds a refund button to the order page", DescribedBy::Model),
+        "docs-fix" => (
+            "Fixes broken links in the getting started page",
+            DescribedBy::Model,
+        ),
+        "search-spike" => ("Try a search index on the orders", DescribedBy::Excerpt),
+        _ => return None,
+    };
+    Some(Description {
+        text: text.to_owned(),
+        by,
+    })
+}
+
 struct Sketch {
     id: &'static str,
     place: Place,
@@ -94,6 +114,7 @@ fn agent(sketch: Sketch, now: i64) -> UiAgent {
         base_source: Some("remote-default".to_owned()),
         model: Some(sketch.model.to_owned()),
         context_percent: Some(sketch.context),
+        description: about(sketch.id),
         ..UiAgent::default()
     }
 }

@@ -2,7 +2,10 @@
 //! workers, subagents, sessions on their own and one that ended.
 
 use volee_core::state::{AgentState, InputRequest};
-use volee_proto::ui::{Changes, DecisionCard, DecisionKind, Place, Snapshot, Subagent, UiAgent};
+use volee_proto::ui::{
+    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Place, Snapshot, Subagent,
+    UiAgent,
+};
 
 pub(crate) const NOW: i64 = 1_800_000_000_000;
 
@@ -50,6 +53,13 @@ fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
     }
 }
 
+fn described(agent: &mut UiAgent, text: &str, by: DescribedBy) {
+    agent.description = Some(Description {
+        text: text.to_owned(),
+        by,
+    });
+}
+
 fn subagent(id: &str, kind: &str, task: &str, started: i64, ended: Option<i64>) -> Subagent {
     Subagent {
         id: id.to_owned(),
@@ -90,6 +100,11 @@ pub(crate) fn snapshot() -> Snapshot {
         12,
     );
     api.mission = Some("checkout".to_owned());
+    described(
+        &mut api,
+        "Builds the orders API behind the cart",
+        DescribedBy::Model,
+    );
     api.changes = Some(changes(7, 212, 18, 3));
     api.subagents = vec![
         subagent("a1", "Explore", "cart totals", 2, None),
@@ -106,6 +121,7 @@ pub(crate) fn snapshot() -> Snapshot {
         3,
     );
     web.mission = Some("checkout".to_owned());
+    described(&mut web, "Rebuilds the checkout page", DescribedBy::Model);
     web.changes = Some(changes(3, 96, 4, 1));
     web.doing = Some("Edit: src/cart/CartPage.tsx".to_owned());
     web.context_percent = Some(22);
@@ -119,6 +135,11 @@ pub(crate) fn snapshot() -> Snapshot {
         26,
     );
     docs.mission = Some("checkout".to_owned());
+    described(
+        &mut docs,
+        "Documents the orders endpoints",
+        DescribedBy::Model,
+    );
     docs.finished = true;
     docs.changes = Some(changes(2, 40, 0, 1));
     docs.model = Some("Haiku 4.5".to_owned());
@@ -132,6 +153,11 @@ pub(crate) fn snapshot() -> Snapshot {
         7,
     );
     let mut solo = agent("try-ratatui", Place::Own, None, "sandbox", "main", Idle, 52);
+    described(
+        &mut solo,
+        "Try ratatui widgets on a scratch project",
+        DescribedBy::Excerpt,
+    );
     solo.changes = None;
     solo.context_percent = None;
     solo.model = None;

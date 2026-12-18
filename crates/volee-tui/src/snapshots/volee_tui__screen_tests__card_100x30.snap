@@ -10,22 +10,22 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
 │    ┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓8%  ┃
 │ ▾ M┃                                                                                        ┃8%  ┃
-│   ◆┃  role       worker                                                                     ┃8%  ┃
-│   ◆┃  state      ● working 3 min                                                            ┃n   ┃
-│    ┃  mission    checkout                                                                   ┃n   ┃
-│ ▾ O┃  repo       shop-web                                                                   ┃8%  ┃
-│   ●┃  branch     feat/checkout                                                              ┃2%  ┃
-│   ○┃  base       main                                                                       ┃    ┃
+│   ◆┃  about      Rebuilds the checkout page                                                 ┃8%  ┃
+│   ◆┃  role       worker                                                                     ┃n   ┃
+│    ┃  state      ● working 3 min                                                            ┃n   ┃
+│ ▾ O┃  mission    checkout                                                                   ┃8%  ┃
+│   ●┃  repo       shop-web                                                                   ┃2%  ┃
+│   ○┃  branch     feat/checkout                                                              ┃    ┃
+│    ┃  base       main                                                                       ┃    ┃
 │    ┃  changes    +96 −4 ↑1                                                                  ┃    ┃
 │    ┃  model      Opus 5.5                                                                   ┃    ┃
 │    ┃  ctx        22%                                                                        ┃    ┃
 │    ┃  directory  /work/shop-web                                                             ┃    ┃
-│    ┃  process    48000                                                                      ┃    ┃
-╰─ ? ┃  session    web-checkout                                                               ┃w ━━┛
-╭─ ▸ ┃                                                                                        ┃in ─╮
-│ Edi┃  Edit: src/cart/CartPage.tsx                                                           ┃    │
+╰─ ? ┃  process    48000                                                                      ┃w ━━┛
+╭─ ▸ ┃  session    web-checkout                                                               ┃in ─╮
+│ Edi┃                                                                                        ┃    │
+│    ┃  Edit: src/cart/CartPage.tsx                                                           ┃    │
 │    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
-│                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-web · feat/checkout · worker of checkout                                                    │

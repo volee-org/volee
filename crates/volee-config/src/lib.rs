@@ -111,6 +111,8 @@ pub struct Config {
     pub hooks: Hooks,
     /// The AI pre-review of finished work.
     pub review: Review,
+    /// The one-line description of each agent.
+    pub descriptions: Descriptions,
     /// The Claude Code program volee runs itself (`review`, fix requests).
     pub claude: Claude,
     /// System notifications when no terminal interface is open.
@@ -196,6 +198,40 @@ impl Default for Review {
             auto: true,
             timeout: 300,
             concurrency: 1,
+        }
+    }
+}
+
+/// The one-line description of each agent (ADR 0028): what the agent is for,
+/// written by a small model from its task, in the person's language. Without
+/// a model, or with `enabled = false`, the line is the first sentence of the
+/// task.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Descriptions {
+    /// Whether volee writes descriptions at all.
+    pub enabled: bool,
+    /// Whether a model writes them; `false` keeps the first sentence of the
+    /// task and never calls one.
+    pub model: bool,
+    /// The language to write in, in words (`"french"`). Unset: the `language`
+    /// of Claude Code, else the language of the person's messages, else the
+    /// language of the system.
+    pub language: Option<String>,
+    /// The model name given to Claude Code.
+    pub model_name: String,
+    /// How long, in seconds, one description may take.
+    pub timeout: u64,
+}
+
+impl Default for Descriptions {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            model: true,
+            language: None,
+            model_name: "haiku".to_owned(),
+            timeout: 90,
         }
     }
 }
@@ -606,6 +642,11 @@ impl Config {
         if let Some(player) = &self.sound.player {
             split_command(player).map_err(|error| invalid(format!("sound.player: {error}")))?;
         }
+        if self.descriptions.timeout == 0 {
+            return Err(invalid(
+                "descriptions.timeout must be at least 1".to_owned(),
+            ));
+        }
         if self.review.timeout == 0 || self.review.concurrency == 0 {
             return Err(invalid(
                 "review.timeout and review.concurrency must be at least 1".to_owned(),
@@ -882,6 +923,20 @@ mod tests {
     #[test]
     fn an_empty_file_is_the_defaults() {
         assert_eq!(parse("return {}").unwrap(), Config::default());
+    }
+
+    #[test]
+    fn descriptions_are_on_by_default_and_can_be_tuned_or_switched_off() {
+        let defaults = Config::default().descriptions;
+        assert!(defaults.enabled && defaults.model && defaults.language.is_none());
+        let tuned = parse(
+            "return { descriptions = { model = false, language = \"french\", timeout = 5 } }",
+        )
+        .unwrap();
+        assert!(tuned.descriptions.enabled && !tuned.descriptions.model);
+        assert_eq!(tuned.descriptions.language.as_deref(), Some("french"));
+        assert!(parse("return { descriptions = { timeout = 0 } }").is_err());
+        assert!(parse("return { descriptions = { colour = 1 } }").is_err());
     }
 
     #[test]

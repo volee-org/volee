@@ -410,7 +410,10 @@ fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<Agent
     listing
         .sessions
         .iter()
-        .filter(|session| !crate::review::is_review_session(session.name.as_deref()))
+        .filter(|session| {
+            !crate::review::is_review_session(session.name.as_deref())
+                && !crate::describe::is_description_session(session.name.as_deref())
+        })
         .map(|session| card(session, sources, memory))
         .collect()
 }

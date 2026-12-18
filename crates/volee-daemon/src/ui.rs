@@ -23,8 +23,8 @@ use volee_proto::records::{CloseMissionParams, CloseParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
-    AgentPanes, Changes, DecisionCard, MissionCard, PaneInfo, PaneParams, Place, Snapshot,
-    UI_SNAPSHOT, UiAgent, UiSubscribe,
+    AgentPanes, Changes, DecisionCard, DescribedBy, Description, MissionCard, PaneInfo, PaneParams,
+    Place, Snapshot, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
 use volee_store::{ClosedMission, HookFilter, Store};
 
@@ -79,6 +79,14 @@ pub(crate) struct Ui {
     launched: watch::Sender<u64>,
 }
 
+impl Ui {
+    /// A receiver that wakes when a launch record changes: the task an agent
+    /// was given is among them.
+    pub(crate) fn launches(&self) -> watch::Receiver<u64> {
+        self.launched.subscribe()
+    }
+}
+
 /// Where a snapshot comes from, besides the view and the held requests.
 struct Sources {
     files: UiFiles,
@@ -106,6 +114,7 @@ pub(crate) fn start(
     database: Option<&Path>,
     files: UiFiles,
     notifier: Option<Notifier>,
+    described: Option<watch::Receiver<u64>>,
     chime: Option<Chime>,
     stop: &watch::Receiver<bool>,
 ) -> Option<(Arc<Ui>, tokio::task::JoinHandle<()>)> {
@@ -132,6 +141,7 @@ pub(crate) fn start(
         Arc::clone(&sources),
         sender,
         seen_launches,
+        described,
         notifier,
         chime,
         stop.clone(),
@@ -182,6 +192,7 @@ async fn feed(
     sources: Arc<Sources>,
     sender: watch::Sender<Option<Arc<Snapshot>>>,
     records: watch::Receiver<u64>,
+    described: Option<watch::Receiver<u64>>,
     notifier: Option<Notifier>,
     chime: Option<Chime>,
     mut stop: watch::Receiver<bool>,
@@ -191,6 +202,7 @@ async fn feed(
     let mut held = decisions.as_ref().map(|decisions| decisions.subscribe());
     let mut launched = Some(records);
     let mut asked = Some(shared.questions.subscribe());
+    let mut described = described;
     let mut revision = 0;
     let mut published = Snapshot::default();
     let mut told = Told::default();
@@ -203,6 +215,7 @@ async fn feed(
             &mut held,
             &mut launched,
             &mut asked,
+            &mut described,
         ]
         .into_iter()
         .flatten()
@@ -250,6 +263,7 @@ async fn feed(
             () = changed(&mut held) => {}
             () = changed(&mut launched) => {}
             () = changed(&mut asked) => {}
+            () = changed(&mut described) => {}
             _ = stop.changed() => return,
         }
         tokio::time::sleep(SETTLE).await;
@@ -774,6 +788,7 @@ impl Sources {
             }
         }
         records::keep(&launches, &mut agents);
+        self.describe(&mut agents);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
         if let Some(path) = self.files.roles_file.as_deref() {
@@ -805,6 +820,28 @@ impl Sources {
             agents,
             decisions,
             missions,
+        }
+    }
+
+    /// What each agent is for, as written (ADR 0028).
+    fn describe(&self, agents: &mut [UiAgent]) {
+        let Some(store) = self.store() else {
+            return;
+        };
+        let stored = store.descriptions().unwrap_or_else(|error| {
+            tracing::warn!(%error, "cannot read the descriptions");
+            HashMap::new()
+        });
+        drop(store);
+        for agent in agents {
+            agent.description = stored.get(&agent.session_id).map(|stored| Description {
+                text: stored.text.clone(),
+                by: if stored.by == "model" {
+                    DescribedBy::Model
+                } else {
+                    DescribedBy::Excerpt
+                },
+            });
         }
     }
 
