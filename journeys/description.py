@@ -17,10 +17,11 @@ import journey as J
 import nomux as N
 from common import processes, to_field
 
-TASK = "Dis le mot ok, en francais. N'utilise aucun outil."
+TASK = ("Corrige le bug de connexion du formulaire de login et ajoute un test. "
+        "(Essai : dis seulement ok, sans utiliser d'outil.)")
 ENGLISH = {"the", "and", "with", "without", "tool", "use", "say", "word", "answer", "reply"}
 FRENCH = {"le", "la", "les", "de", "du", "des", "un", "une", "et", "en", "sans", "avec", "mot",
-          "dire", "dis", "repondre", "outil", "aucun", "pour", "d", "l", "qu"}
+          "dire", "dis", "corrige", "corriger", "bug", "connexion", "formulaire", "ajoute", "ajouter", "repondre", "outil", "aucun", "pour", "d", "l", "qu"}
 
 
 def about_line(screen):
@@ -80,6 +81,8 @@ def run(j):
     j.check("the line is short, one sentence", 0 < len(said) <= 100 and "\n" not in said, said)
     j.check("it is not the first sentence of the task (a model wrote it, no excerpt note)",
             "no model" not in ui.screen(), said)
+    j.check("it says what the agent is for, it does not copy the task",
+            TASK[:30].lower() not in said.lower(), said)
     seen = words(said)
     j.check("it is in the language of the task, not in English",
             len(seen & FRENCH) >= 1 and not (seen & ENGLISH), said)
