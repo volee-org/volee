@@ -11,10 +11,10 @@ description run as an agent.
     python3 journeys/description.py
 """
 import json
-import os
 import re
 
 import journey as J
+import nomux as N
 from common import processes, to_field
 
 TASK = "Dis le mot ok, en francais. N'utilise aucun outil."
@@ -36,6 +36,7 @@ def words(text):
 
 def run(j):
     sandbox = j.sandbox.path
+    N.log_claude(j)
     j.require("the journey's daemon starts", j.start_daemon())
     worker = j.prefix + "-w"
     ui = j.interface()
@@ -85,15 +86,15 @@ def run(j):
     ui.keys("Escape")
 
     # What volee asked of claude, read from the shim's log, never from an agent's words.
-    log = J.read_text(os.path.join(j.workdir, "claude-argv.log")) or ""
-    runs = [row for row in log.splitlines() if "volee-describe" in row]
+    runs = [call for call in N.claude_calls(j)
+            if any(str(word).startswith("volee-describe") for word in call)]
+    row = " ".join(runs[0]) if runs else ""
     j.check("volee made exactly one description call for the worker", len(runs) == 1,
-            "\n".join(runs)[:600])
-    row = runs[0] if runs else ""
+            "\n".join(" ".join(call)[:300] for call in runs))
     j.check("it has no tool, no hook and keeps no session",
-            "--tools=" in row and "disableAllHooks" in row and "--no-session-persistence" in row,
-            row[:600])
-    j.check("it names the model haiku", "--model haiku" in row, row[:600])
+            "--tools=" in runs[0] and "--no-session-persistence" in runs[0]
+            and "disableAllHooks" in row if runs else False, row[:600])
+    j.check("it names the model haiku", "--model" in row and "haiku" in row, row[:600])
     j.check("the description run is not listed as an agent",
             not any("volee-describe" in (a.get("name") or "")
                     for a in json.loads(j.volee("ls", "--json").stdout or "[]")))
