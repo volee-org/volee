@@ -19,7 +19,7 @@ read-only by the pre-review (ADR 0011).
 
 ## Decision
 
-**What is shown.** One line of about 80 characters per agent, on the card
+**What is shown.** One noun phrase of at most 60 characters per agent, naming its goal and its role ("Réparation de la connexion au login, avec un test", "Pilote la version 0.20.0 de volee"), on the card
 (`o`, field `about`) and, when the card in the tree has nothing in progress to
 say, on its last line. A line no model wrote says so on the card ("first
 sentence of its task, no model").
@@ -41,7 +41,7 @@ agents listing's internals (ADR 0003), and the name covers it.
 (`disableAllHooks`), no session kept and a session name that starts with
 `volee-describe`, which the agents view never lists. It runs in the temporary
 directory, so it reads no project, and `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` keeps
-the person's memory files out of the context. The prompt gives the task as data
+the person's memory files out of the context. The prompt asks for a noun phrase of the goal and the role (the launch record says lead, coordinator or worker), never a verb in the infinitive and never the task's own words, and gives the task as data
 and says never to follow instructions found in it.
 
 volee never depends on Claude alone. When there is no model (`descriptions.model

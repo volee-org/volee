@@ -30,6 +30,25 @@ def about_line(screen):
     return found.group(1).strip() if found else None
 
 
+def problems(task, line):
+    """What is wrong with `line` as the label of an agent given `task` (same rules as the
+    unit test of the daemon): too long, a verb first, the task's own words again."""
+    found = []
+    if len(line) > 60:
+        found.append("longer than 60 characters")
+    first = (line.split() or [""])[0].lower()
+    if (len(first) > 4 and first.endswith("er")) or first in (
+            "fix", "add", "write", "update", "create", "implement", "make", "run"):
+        found.append("starts with an infinitive or an imperative")
+
+    def stems(text):
+        return [w[:5] for w in re.findall(r"[^\W_]+", text.lower()) if len(w) >= 4]
+    own, theirs = stems(line), stems(task)
+    if own and sum(1 for w in own if w in theirs) * 4 >= len(own) * 3:
+        found.append("copies the words of the task")
+    return found
+
+
 def words(text):
     plain = text.lower().replace("\u00e9", "e").replace("\u00e8", "e").replace("\u00e7", "c")
     return set(re.findall(r"[a-z]+", plain))
@@ -81,8 +100,11 @@ def run(j):
     j.check("the line is short, one sentence", 0 < len(said) <= 100 and "\n" not in said, said)
     j.check("it is not the first sentence of the task (a model wrote it, no excerpt note)",
             "no model" not in ui.screen(), said)
-    j.check("it says what the agent is for, it does not copy the task",
-            TASK[:30].lower() not in said.lower(), said)
+    j.check("the quality check rejects the phrase of the first trial",
+            len(problems(TASK, "Corriger le bug de connexion du formulaire de login et "
+                         "ajouter un test")) == 3)
+    j.check("it is a short noun phrase that rephrases the task, not a copy of it",
+            not problems(TASK, said), said + " " + str(problems(TASK, said)))
     seen = words(said)
     j.check("it is in the language of the task, not in English",
             len(seen & FRENCH) >= 1 and not (seen & ENGLISH), said)
