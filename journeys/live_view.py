@@ -50,7 +50,7 @@ def run(j, rex=False):
     # ---- opening ----------------------------------------------------------------------
     j.require("Enter opens its live view", K.open_view(j, ui, agent))
     j.check("the view says LIVE and where the agent runs",
-            ui.sees("LIVE") and ui.sees(where, "back to the tree"))
+            ui.sees("LIVE") and ui.sees(where, "back to volee"))
     j.check("it shows the agent's own screen", ui.sees("Claude Code", "❯"))
 
     # ---- text, Enter -----------------------------------------------------------------
@@ -174,7 +174,7 @@ def run(j, rex=False):
 
     # ---- the way back --------------------------------------------------------------------------
     ui.keys("ctrl+q")
-    j.check("Ctrl+Q comes back to the tree",
+    j.check("Ctrl+Q comes back to volee",
             ui.lacks("keys go to " + agent.name) and ui.sees("1 Tree", agent.name[:12]))
     j.check("and the agent was not ended by it", agent.listed() is not None)
     ui.keys("Enter")
@@ -244,11 +244,11 @@ def leaves(j, rex, ui, shell):
         j.check("and nothing ran in that shell",
                 not os.path.exists(os.path.join(j.sandbox.trials, marker))
                 and marker not in agent.pane.screen())
-        j.check("Enter went back to the tree", ui.lacks(word))
+        j.check("Enter went back to volee", ui.lacks(word))
     else:
         j.check("the pane is gone", not agent.pane.runs())
         ui.keys("Enter")
-        j.check("Enter goes back to the tree", ui.lacks(word))
+        j.check("Enter goes back to volee", ui.lacks(word))
 
 
 def main():
