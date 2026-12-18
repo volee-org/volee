@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.20.0] - 2026-12-18
+
+### Added
+
+- **live**: Make a Rex pane as big as the view while it is open
+- **daemon**: Hold a question through its PermissionRequest
+- **setup**: Stop writing the PreToolUse entry that held a question
+- **tui**: Offer to update an outdated Claude Code connection once
+- **tui**: Name the perimeter of a lead in its brief
+- **cli**: Warn when a daemon mixes its own state with the real account
+
+### Fixed
+
+- **tui**: Make the first-run screens regular and explicit
+- **tui**: Say what the hidden count holds
+- **tui**: Show the whole color sample, centre the theme picker and say when b is needed
+- **tui**: Open the new dialog on the name, break its command between words and name a blank name only when it is invalid
+- **tui**: Keep a space between what an agent waits for and since when in the For you column
+- **tui**: Say "not linked" and "no link" in the link window, not "attachment"
+- **tui**: Say on the last line of the diff pager that q returns to volee
+- **tui**: Give the journal a column that says who did each entry
+- **tui**: Show a short sentence as the lead's first message
+- **tui**: Hand a launched agent the home of the client that launched it
+- **tui**: End the lead's first turn on its question, never on a sentence
+- **live**: Say GONE, not LEFT, when the pane closes just after its agent ends
+
+### Documentation
+
+- Say that the diff's pager names q as the way back to volee
+- A question is held beside its terminal dialog (ADR 0027)
+
 ## [0.19.1] - 2026-12-17
 
 volee works in any terminal, with or without a multiplexer, and knows what each session is for. Without Rex, tmux or herdr, an agent opens in a terminal of volee's own and ctrl+q brings you back; sessions have roles, a menu opens on space, and the first run guides you from the installer to a lead of your own.
@@ -705,6 +736,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.20.0]: https://github.com/volee-org/volee/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/volee-org/volee/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/volee-org/volee/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/volee-org/volee/compare/v0.17.2...v0.18.0
