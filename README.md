@@ -20,48 +20,15 @@ You run several Claude Code agents at once, across repositories. The scarce
 resource is no longer typing, it is attention: every agent produces work to
 read, questions to answer and permissions to grant, at moments you do not
 choose. volee watches them all, shows who works for whom, and puts what needs
-you one key away.
+you one key away. It works in a plain terminal: Rex, tmux and herdr are
+optional adapters.
 
-```text
-  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                             demo
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃   ◆ lead                                             lead      ⠴ working     31%  ┃
-│   ◆ lead             ◉ │ ┃   ├─ ◆ refunds                                       mission   ⠴ working     22%  ┃
-│                        │ ┃ ▸ │  ├─ ● refunds-api                                worker    ◉ permission  48%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   │  │  ╰─ ◆ Explore: how orders are paid                              ⠴ 3 min   ┃
-│   ◆ refunds          ◉ │ ┃   │  ╰─ ⠴ refunds-web                                worker    ⠴ working     27%  ┃
-│                        │ ┃   ╰─ ● docs-fix                                      worker    ✓ finished     9%  ┃
-│ ▾ ON THEIR OWN ─────── │ ┃                                                                                   ┃
-│   ○ notes            ○ │ ┃  A worker under a mission is launched by its coordinator.                         ┃
-│   ◉ search-spike     ◉ │ ┃  docs-fix is finished: select it and press o to read it.                          ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ worker · refunds-api · permission ───────────────────────────────────────────────────────────────────────────╮
-│ Bash  make migrate                                                                                              │
-│       Apply the refunds table to the local database                                                             │
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                                   │
-╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-```
+<p align="center">
+  <img src="docs/src/images/tour/hero.gif" alt="volee demo: the tree of agents, the All view, a filter, Messages" width="860">
+</p>
 
-This is `volee demo`: the interface on invented agents, with no setup.
-
-## What you get
-
-- **Every agent on one screen.** Leads, missions, workers and subagents as a
-  tree, or one line each with the most urgent first: state, branch, changes,
-  model, context used.
-- **Decisions without leaving the screen.** Allow or deny a permission, answer
-  a question, read finished work with its risk and an AI review, then merge or
-  ask for a fix.
-- **An agent's screen inside volee.** `↵` opens its Rex or tmux pane, your
-  keys go to it, `ctrl+q` comes back.
-- **Work handed out from the same place.** `space a w`, `space a m` and `space a l` start a worker, a mission or a
-  lead, each on its own branch.
-- **Your rules, in Lua.** What is risky, who reviews it, what may merge by
-  itself.
-
-volee **observes** Claude Code through its hooks, `claude agents --json`, git
-and `gh`. The daemon never starts an agent and never holds a terminal.
+That is `volee demo`: the real interface on invented agents, with no setup,
+no daemon and nothing of yours behind it. Try it right after installing.
 
 ## Install
 
@@ -78,19 +45,63 @@ Or from source, with Rust 1.90 or later:
 cargo install --locked --git https://github.com/volee-org/volee volee-cli
 ```
 
-## First run
+Then type `volee`. The first time, it looks at your machine, shows what it
+found and proposes what to write: a configuration file, and its hooks in
+Claude Code's settings. Nothing is written before you agree, and
+`volee agents remove` takes the hooks out.
 
-```sh
-volee
-```
+## The tour
 
-The first time, volee looks at your machine, shows what it found and proposes
-what to write: a configuration file, and its hooks in the repositories you
-pick. Nothing is written before you agree. Sessions that were open take the
-hooks at their next turn: there is nothing to restart.
+Every GIF below is recorded on `volee demo`; the
+[full tour](https://volee-org.github.io/volee/guide/tour.html) has all nine
+steps.
 
-`volee setup` does the same with a Claude Code session that asks you a few
-questions, and `volee demo` shows the interface without touching anything.
+### 1. See every agent, who works for whom
+
+<img src="docs/src/images/tour/screen.gif" alt="the five views and a larger tree" width="860">
+
+Leads, missions, workers and subagents as a tree (`1`), or one line each with
+the most urgent first (`2`). `3` is what waits for you, `4` the journal of
+what was decided, `5` the worktrees.
+
+### 2. Open an agent, and come back
+
+<img src="docs/src/images/tour/open.gif" alt="the card of an agent, then its screen" width="860">
+
+`o` opens everything volee knows of an agent. `↵` opens its screen inside
+volee, what you type goes to it, and `ctrl+q` goes back to volee.
+
+### 3. Decide without leaving the screen
+
+<img src="docs/src/images/tour/question.gif" alt="a permission allowed, a question answered" width="860">
+
+`y` allows a permission, `n` denies it, a number picks the answer to a
+question. Claude Code shows its own dialog too: the first answer wins.
+
+### 4. Hand out work
+
+<img src="docs/src/images/tour/launch.gif" alt="the new worker, mission and lead dialogs" width="860">
+
+`space a w` starts a worker, `a m` a mission over several repositories, `a l`
+a lead you talk to. Each dialog shows the exact command first.
+
+### 5. Read finished work, then merge it
+
+<img src="docs/src/images/tour/merge.gif" alt="finished work, its AI review, the merge" width="860">
+
+`o` opens the summary, the risk, the files and what was left open. `r` asks
+for a read-only AI review, `m` then `y` merges the commit you read.
+
+### 6. Nothing to learn by heart
+
+<img src="docs/src/images/tour/menu.gif" alt="the space menu" width="860">
+
+`space` opens a menu with a line of help per entry; `?` lists the keys of the
+screen you are on.
+
+volee **observes** Claude Code through its hooks, `claude agents --json`, git
+and `gh`. The daemon never starts an agent and never holds a terminal. Rules
+(what is risky, what may merge by itself) are Lua.
 
 ## Keys
 
@@ -99,8 +110,8 @@ questions, and `volee demo` shows the interface without touching anything.
 | `?` | every key of the screen you are on |
 | `1` to `5` | Tree, All, Messages, Journal, Worktrees |
 | `↑↓←→` or `hjkl` | move |
-| `↵` | view the agent inside volee (`ctrl+q` back) |
-| `p` | go to its pane in Rex or tmux |
+| `↵` | open the agent's screen inside volee (`ctrl+q` goes back to volee) |
+| `p` | go to its pane in Rex, tmux or herdr, when you use one |
 | `o` | open: the whole request, or the finished work |
 | `y` `a` `n` | allow once, always, deny |
 | `space a w` `a m` `a l` | new worker, mission or lead |
@@ -110,6 +121,7 @@ questions, and `volee demo` shows the interface without touching anything.
 ## Documentation
 
 [volee-org.github.io/volee](https://volee-org.github.io/volee/):
+[the tour](https://volee-org.github.io/volee/guide/tour.html),
 [getting started](https://volee-org.github.io/volee/guide/getting-started.html),
 [the interface](https://volee-org.github.io/volee/guide/interface.html),
 [configuration](https://volee-org.github.io/volee/guide/configuration.html),
