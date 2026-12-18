@@ -805,6 +805,32 @@ mod tests {
     }
 
     #[test]
+    fn the_sound_says_only_what_is_set() {
+        assert_eq!(Config::default().sound, Sound::default());
+        let config = parse(
+            "return { sound = { volume = 30, name = \"Hero\", permission = { enabled = true } } }",
+        )
+        .unwrap();
+        assert_eq!(config.sound.volume, Some(30));
+        assert_eq!(config.sound.name.as_deref(), Some("Hero"));
+        assert_eq!(config.sound.permission.enabled, Some(true));
+        assert!(config.sound.question.is_empty());
+        assert_eq!(config.sound.enabled, None);
+    }
+
+    #[test]
+    fn a_volume_above_100_a_broken_player_or_an_unknown_key_is_refused() {
+        for text in [
+            "return { sound = { volume = 101 } }",
+            "return { sound = { player = \"a 'b\" } }",
+            "return { sound = { loud = true } }",
+            "return { sound = { question = { colour = 1 } } }",
+        ] {
+            assert!(parse(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
     fn notifications_are_on_until_turned_off() {
         assert!(Config::default().notifications.enabled);
         let off = parse("return { notifications = { enabled = false } }").unwrap();
