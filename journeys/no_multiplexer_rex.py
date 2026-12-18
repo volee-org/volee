@@ -70,7 +70,8 @@ def run(j):
     j.check("Enter opens it in volee: Claude Code's screen is in its frame",
             N.opened(ui, name, 60))
     j.check("a `claude attach` runs under volee's process: volee holds the terminal",
-            j.wait(lambda: N.held_by_volee(j, session_bg), 30))
+            j.wait(lambda: N.held_by_volee(j, session_bg), 30),
+            N.attach_report(j, session_bg))
     ui.show("the background session in volee, in Rex")
     ui.keys(N.BACK)
     j.check("ctrl+q gives the list back", N.closed(ui, name))
