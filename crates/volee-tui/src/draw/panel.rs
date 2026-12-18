@@ -22,6 +22,24 @@ fn held_keys(view: View, kind: DecisionKind) -> &'static str {
     }
 }
 
+/// What `↵` does for an agent blocked on a question volee no longer holds
+/// (the hold ended, or the hook never reached volee): the answer is given in
+/// its own terminal, and `↵` opens it there.
+pub(crate) fn expired_question(app: &App, agent: &UiAgent) -> Option<String> {
+    (app.status(agent) == Status::Question && app.decision(&agent.session_id).is_none()).then(
+        || {
+            if agent.background {
+                "volee no longer holds this question: answer it in the agent's terminal. \
+             ↵ opens the agent here (claude attach)."
+            } else {
+                "volee no longer holds this question: answer it in the agent's terminal. \
+             ↵ opens the agent here."
+            }
+            .to_owned()
+        },
+    )
+}
+
 /// What the selection waits for or does, one entry per line, and how each
 /// line is painted.
 #[allow(clippy::too_many_lines)] // One arm per state.
@@ -80,6 +98,9 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
             ));
             if let Some(doing) = &agent.doing {
                 lines.push((doing.clone(), theme::TEXT.into()));
+            }
+            if let Some(line) = expired_question(app, agent) {
+                lines.push((line, theme::YELLOW.into()));
             }
             // Why volee cannot hold this one, when it knows.
             if let Some(lead) = &agent.hooks_lead {

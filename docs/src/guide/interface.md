@@ -67,6 +67,12 @@ Everywhere:
 The keys that answer a permission or a question, and those that act on finished
 work, are on [decisions and finished work](decisions.md).
 
+volee holds a question for an hour. When that ends, or when the session's hooks
+never reached volee, the agent still waits in Claude Code: it stays in For you,
+and its card and `o` sheet say that the question can only be answered in the
+agent's terminal now. `↵` opens the agent there (`claude attach` for a session
+of the background, the live view for a pane).
+
 ## The menu
 
 A letter alone moves, opens, answers or reads, and is undone at once. What
