@@ -45,7 +45,7 @@ and answers on command:
   entries volee writes are one per event. `held_question_timeout` and the
   extension of the hold while typing no longer apply to a question held this
   way. The route of the old hold stays for a connection written before
-  0.19.2, which keeps working until it is updated.
+  0.20.0, which keeps working until it is updated.
 - **An outdated connection is updated only when the person says so.** At start,
   volee reads the account settings of Claude Code (it writes nothing) and, when
   they hold the entry of an earlier version, asks once "Update the Claude Code
@@ -65,7 +65,7 @@ and answers on command:
   (measured on 2.1.352). On a version that does not, volee shows no card for a
   question and the terminal dialog is the only way, never a stuck session. Other
   permission modes (`bypassPermissions`, `plan`, `acceptEdits`) were not measured.
-- A connection written before 0.19.2 keeps its short hold, with the terminal
+- A connection written before 0.20.0 keeps its short hold, with the terminal
   silent, until the person agrees to the update.
 
 ## Alternatives considered

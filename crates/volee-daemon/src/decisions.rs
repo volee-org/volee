@@ -55,7 +55,7 @@ pub(crate) enum Origin {
     /// A `PermissionRequest`: Claude Code shows its own dialog at the same
     /// time, so the hold is concurrent and as long as a permission's.
     PermissionRequest,
-    /// The `PreToolUse` of a question (a connection written before 0.19.2):
+    /// The `PreToolUse` of a question (a connection written before 0.20.0):
     /// the terminal shows nothing while it is held, so the hold is short.
     PreToolUse,
 }
@@ -594,7 +594,7 @@ mod tests {
         }
     }
 
-    /// A question held by the `PreToolUse` of a connection written before 0.19.2.
+    /// A question held by the `PreToolUse` of a connection written before 0.20.0.
     fn question(session: &str) -> Held {
         Held {
             origin: Origin::PreToolUse,

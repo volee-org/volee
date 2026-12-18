@@ -191,7 +191,7 @@ fn earlier_http_entries_of_this_home_are_replaced_and_removed() {
     assert_eq!(world.remove().change, Change::Removed(1));
 }
 
-/// The entry volee wrote before 0.19.2 for a question, as that version wrote it.
+/// The entry volee wrote before 0.20.0 for a question, as that version wrote it.
 fn held_question_entry(world: &World) -> Value {
     json!({ "matcher": "AskUserQuestion", "hooks": [{
         "type": "command",

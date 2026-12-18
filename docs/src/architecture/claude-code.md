@@ -29,7 +29,7 @@ Sixteen events are subscribed: `SessionStart`, `SessionEnd`,
 `PreCompact`. The `PermissionRequest` entry also holds a question
 (`AskUserQuestion`) while Claude Code shows its dialog
 ([ADR 0027](../adr/0027-question-through-its-dialog.md)); a connection written
-before 0.19.2 had a second `PreToolUse` entry for it, which `volee agents
+before 0.20.0 had a second `PreToolUse` entry for it, which `volee agents
 setup` takes out.
 
 Each is a command, `VOLEE_HOOK=1 <path of volee> hook <Event>`. It reads the

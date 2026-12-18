@@ -7,7 +7,7 @@
 //! not exist. Two requests are the exception when the person can decide in the
 //! interface: a `PermissionRequest` (`/hooks/PermissionRequest`, for a tool
 //! and for `AskUserQuestion`, whose dialog Claude Code shows meanwhile) and,
-//! for a connection written before 0.19.2, the `PreToolUse` of
+//! for a connection written before 0.20.0, the `PreToolUse` of
 //! `AskUserQuestion` (`/decide/AskUserQuestion`) are held until they do (see
 //! `decisions.rs`). A request
 //! without the token is refused with `401`, a body that is not a JSON object

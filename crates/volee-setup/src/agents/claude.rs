@@ -100,7 +100,7 @@ fn expected(wiring: &Wiring) -> Vec<(&'static str, Value)> {
         .collect()
 }
 
-/// The commands volee wrote before 0.19.2 and no longer writes: the
+/// The commands volee wrote before 0.20.0 and no longer writes: the
 /// `PreToolUse` that held a question and showed no dialog meanwhile.
 fn retired(wiring: &Wiring) -> [String; 1] {
     [command(wiring, "decide AskUserQuestion")]
