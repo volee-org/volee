@@ -172,6 +172,7 @@ impl Daemon {
         let mut ui_files = config.evidence.ui.clone();
         ui_files.hook_port = config.hook_server.as_ref().map(|hooks| hooks.addr.port());
         let notifier = config.evidence.notifier.clone();
+        let chime = config.evidence.chime.clone();
         let polling = crate::agents_view::spawn_poll(config.agents_view.as_ref(), agents, &stop);
         let reviews = open_reviews(&shared, config.hook_server.as_ref(), &rules);
         let watching_rules = tokio::spawn(Arc::clone(&rules).watch(stop.clone()));
@@ -199,6 +200,7 @@ impl Daemon {
                 .map(|view| view.database.as_path()),
             ui_files,
             notifier,
+            chime,
             &stop,
         );
         let feeding = ui.map(|(ui, task)| {

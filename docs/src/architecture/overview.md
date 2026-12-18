@@ -79,6 +79,7 @@ flowchart LR
 | `crates/volee-rules` | The sandboxed Lua engine and the typed `Change` and `FinishedFacts`; depends on no other volee crate |
 | `crates/volee-config` | `config.lua` and `repos.json` |
 | `crates/volee-setup` | Read-only detection of the machine for the guided start |
+| `crates/volee-sound` | The sound played when an agent needs the person (ADR 0032) |
 | `crates/volee-store` | SQLite |
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |

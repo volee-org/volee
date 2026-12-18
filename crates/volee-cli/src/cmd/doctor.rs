@@ -174,6 +174,10 @@ fn report_environment(paths: &Paths) {
             "  optional gh: not found. Without it volee does not show pull requests and checks."
         ),
     }
+    let sound = volee_sound::Settings::load(&paths.config_file(), &home);
+    for line in volee_sound::report(&sound, &home) {
+        println!("{line}");
+    }
     if let Some(path) = paths.earlier_database()
         && volee_store::refuse_earlier(&path).is_err()
     {

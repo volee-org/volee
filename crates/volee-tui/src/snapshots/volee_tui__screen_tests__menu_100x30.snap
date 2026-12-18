@@ -26,7 +26,7 @@ expression: "screen(&mut app, width, height)"
 │ Bash  pytest tests/orders -q       │ a agents…        lead, worker, mission, link, end          ││
 │       Run the order tests          │ g git…           changes, review, fix, merge               ││
 │ y allow once  a always  n deny  r r│ o open           everything volee knows of it              ││
-│                                    │ u interface…     theme, setup, demo                        ││
+│                                    │ u interface…     theme, sound, setup, demo                 ││
 │                                    │ k keys           every key of this screen (also ?)         ││
 │ shop-api · feat/orders · worker of │ n messages       your messages, questions first            ││
 │ ↵ View    L Link    o Open its card│ q quit           the daemon keeps running                  ││

@@ -29,6 +29,7 @@ use volee_proto::ui::{
 use volee_store::{ClosedMission, HookFilter, Store};
 
 use crate::agents_view::Agents;
+use crate::chime::{Chime, Heard};
 use crate::decisions::Decisions;
 use crate::error::DaemonError;
 use crate::notify::{Notifier, Told};
@@ -97,6 +98,7 @@ struct CachedMeta {
 }
 
 /// Starts the task that keeps the snapshot, when there is an agents view.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn start(
     shared: &Arc<Shared>,
     agents: Option<Arc<Agents>>,
@@ -104,6 +106,7 @@ pub(crate) fn start(
     database: Option<&Path>,
     files: UiFiles,
     notifier: Option<Notifier>,
+    chime: Option<Chime>,
     stop: &watch::Receiver<bool>,
 ) -> Option<(Arc<Ui>, tokio::task::JoinHandle<()>)> {
     let agents = agents?;
@@ -130,6 +133,7 @@ pub(crate) fn start(
         sender,
         seen_launches,
         notifier,
+        chime,
         stop.clone(),
     ));
     Some((
@@ -179,6 +183,7 @@ async fn feed(
     sender: watch::Sender<Option<Arc<Snapshot>>>,
     records: watch::Receiver<u64>,
     notifier: Option<Notifier>,
+    chime: Option<Chime>,
     mut stop: watch::Receiver<bool>,
 ) {
     let mut readings = Some(agents.subscribe());
@@ -189,6 +194,7 @@ async fn feed(
     let mut revision = 0;
     let mut published = Snapshot::default();
     let mut told = Told::default();
+    let mut heard = Heard::default();
     loop {
         // Seen now: what changes while building wakes the loop again.
         for receiver in [
@@ -230,6 +236,9 @@ async fn feed(
                         // One receiver is the daemon's own; the others are
                         // interfaces.
                         told.tell(notifier, &published, sender.receiver_count() > 1);
+                    }
+                    if let Some(chime) = &chime {
+                        heard.hear(chime, &published, std::time::Instant::now());
                     }
                 }
             }

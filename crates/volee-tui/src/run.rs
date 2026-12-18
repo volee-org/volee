@@ -64,6 +64,10 @@ pub struct Options {
     pub settings: PathBuf,
     /// The `theme` of `config.lua`.
     pub theme: Option<String>,
+    /// `sound.json`, where the sound chosen is kept.
+    pub sound_file: PathBuf,
+    /// The `sound` of `config.lua`, which wins.
+    pub sound: volee_config::Sound,
     /// What the setup reads and writes; `None` in the demo, which has none.
     pub host: Option<Arc<dyn SetupHost>>,
     /// Open the setup at start, first run or not.
@@ -146,6 +150,8 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         launching: Setup::default(),
         settings,
         theme,
+        sound_file: PathBuf::new(),
+        sound: volee_config::Sound::default(),
         host: None,
         setup: false,
         finish: false,
@@ -177,6 +183,11 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         terminal_is,
     );
     app.note = app.look.refused();
+    app.sound = crate::SoundSetup {
+        config: options.sound.clone(),
+        chosen: volee_sound::load_chosen(&options.sound_file),
+        names: volee_sound::available(&home),
+    };
     // Shown over the interface while it is there.
     let mut demo = alone.then(|| over(&app));
 
@@ -422,6 +433,31 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         ));
                     }
                 }
+                Some(Effect::KeepSound(chosen)) => {
+                    if let Err(error) = volee_sound::save_chosen(&options.sound_file, &chosen) {
+                        app.note = Some(format!(
+                            "sound not kept: {}: {error}",
+                            options.sound_file.display()
+                        ));
+                    } else {
+                        app.sound.chosen = chosen;
+                        app.note =
+                            Some("sound kept: the daemon uses it at the next one".to_owned());
+                    }
+                }
+                Some(Effect::PlaySound {
+                    name,
+                    volume,
+                    player,
+                }) => match volee_sound::play(player.as_deref(), &name, volume, &home) {
+                    Ok(()) => {}
+                    Err(volee_sound::PlayError::NoPlayer) => {
+                        // This is a terminal program: it may ring its terminal.
+                        let _ = Write::write_all(&mut io::stdout(), volee_sound::BELL.as_bytes());
+                        app.note = Some("no sound player: rang the terminal bell".to_owned());
+                    }
+                    Err(error) => app.note = Some(error.to_string()),
+                },
                 Some(Effect::Open(open)) => {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }

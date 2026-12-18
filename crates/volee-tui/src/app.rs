@@ -205,6 +205,8 @@ pub enum Overlay {
     New(Box<Form>),
     /// The theme picker.
     Themes(crate::picker::Picker),
+    /// The sound window.
+    Sound(crate::chime::Window),
     /// Where a session goes: lead, mission, or on its own.
     Link(Box<crate::link::LinkForm>),
     /// The menu `␣` opens, at the end of the keys pressed so far.
@@ -255,6 +257,17 @@ pub enum Effect {
     Call(Call),
     /// Write the theme chosen.
     KeepLook(crate::theme::settings::Settings),
+    /// Write the sound chosen.
+    KeepSound(volee_config::Sound),
+    /// Play a sound once, to hear it.
+    PlaySound {
+        /// A system sound or a file.
+        name: String,
+        /// 1 to 100.
+        volume: u8,
+        /// The player `config.lua` names, if one.
+        player: Option<String>,
+    },
     /// Open an editor or the diff tool.
     Open(Open),
     /// Read or write for the setup.
@@ -337,6 +350,8 @@ pub struct App {
     pub(crate) motion: Motion,
     /// The colors.
     pub look: crate::theme::Look,
+    /// The sound settings the sound window works on.
+    pub sound: crate::chime::Setup,
 }
 
 /// Who runs where, on which branch, and what git says of it.
@@ -990,6 +1005,7 @@ impl App {
             }
             Act::Setup => return self.open_setup(),
             Act::Theme => self.choose_theme(),
+            Act::Sound => self.choose_sound(),
             Act::Demo => {
                 if self.demo.is_none() && self.snapshot.agents.is_empty() {
                     return Some(Effect::Demo);
@@ -1274,6 +1290,9 @@ impl App {
         }
         if let Some(Overlay::Themes(picker)) = self.overlay.clone() {
             return self.picker_key(picker, key.code);
+        }
+        if let Some(Overlay::Sound(window)) = self.overlay.clone() {
+            return self.sound_key(window, key.code);
         }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);

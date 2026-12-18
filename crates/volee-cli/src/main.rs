@@ -135,6 +135,9 @@ enum Command {
     /// List the themes of the terminal interface, or choose one.
     #[command(subcommand)]
     Theme(ThemeCommand),
+    /// The sound played when an agent needs you: see it, choose it, try it.
+    #[command(subcommand)]
+    Sound(SoundCommand),
     /// Open a command in a pane beside this one, typed at a shell's prompt
     /// and not run: the person presses Enter. With `--project <path>` (and
     /// `--ignore <path> --because <why>`), the whole list of projects for the
@@ -195,6 +198,28 @@ enum ThemeCommand {
     Set {
         /// A theme of `theme ls`.
         name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum SoundCommand {
+    /// What plays, for what, and which player.
+    Status,
+    /// List the system sounds you can name.
+    Ls,
+    /// Play the sound of a kind once, whatever it is switched on or off.
+    Test {
+        /// `question` (default), `permission` or `finished`.
+        kind: Option<String>,
+    },
+    /// Choose a setting (`config.lua` wins over it): `enabled on|off`,
+    /// `volume 0..100`, `name <sound or file>`, and
+    /// `<question|permission|finished>.<enabled|name> <value>`.
+    Set {
+        /// The setting.
+        key: String,
+        /// Its value.
+        value: String,
     },
 }
 
@@ -536,6 +561,13 @@ fn main() -> ExitCode {
         Command::Propose { command } => cmd::launch::propose(&command),
         Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
         Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
+        Command::Sound(SoundCommand::Status) => report(cmd::sound::status()),
+        Command::Sound(SoundCommand::Ls) => {
+            cmd::sound::list();
+            ExitCode::SUCCESS
+        }
+        Command::Sound(SoundCommand::Test { kind }) => report(cmd::sound::test(kind.as_deref())),
+        Command::Sound(SoundCommand::Set { key, value }) => report(cmd::sound::set(&key, &value)),
         command => async_main(command),
     }
 }
@@ -618,6 +650,7 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Launch(_)
             | Command::Propose { .. }
             | Command::Theme(_)
+            | Command::Sound(_)
             | Command::Events { .. } => {
                 unreachable!("these commands run without the async runtime")
             }

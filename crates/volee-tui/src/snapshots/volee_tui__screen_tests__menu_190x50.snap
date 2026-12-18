@@ -46,7 +46,7 @@ expression: "screen(&mut app, width, height)"
 ╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ a agents…        lead, worker, mission, link, end          │╮
 │ Bash  pytest tests/orders -q                                                                                                 │ g git…           changes, review, fix, merge               ││
 │       Run the order tests                                                                                                    │ o open           everything volee knows of it              ││
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                │ u interface…     theme, setup, demo                        ││
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                │ u interface…     theme, sound, setup, demo                 ││
 │                                                                                                                              │ k keys           every key of this screen (also ?)         ││
 │ shop-api · feat/orders · worker of checkout                                                                                  │ n messages       your messages, questions first            ││
 │ ↵ View    L Link    o Open its card    / Filter                                                                              │ q quit           the daemon keeps running                  ││

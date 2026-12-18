@@ -161,6 +161,8 @@ impl App {
                 Effect::Relay(_)
                 | Effect::Demo
                 | Effect::KeepLook(_)
+                | Effect::KeepSound(_)
+                | Effect::PlaySound { .. }
                 | Effect::Setup(_)
                 | Effect::UpdateConnection
                 | Effect::KeepConnection

@@ -107,6 +107,7 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         }
         Some(Overlay::Update(file)) => update(buffer, area, &file),
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
+        Some(Overlay::Sound(window)) => crate::chime::draw(app, &window, buffer, area),
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
         Some(Overlay::Leader(path)) => {
             let subject = app.selected_agent().map_or_else(String::new, App::name);

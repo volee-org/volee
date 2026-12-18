@@ -25,6 +25,8 @@ pub struct EvidenceSources {
     /// Shows a system notification for a new request when no terminal
     /// interface is open (the default shows none).
     pub notifier: Option<crate::notify::Notifier>,
+    /// Plays a sound when an agent needs the person (the default plays none).
+    pub chime: Option<crate::chime::Chime>,
 }
 
 impl Default for EvidenceSources {
@@ -39,6 +41,7 @@ impl Default for EvidenceSources {
             fix: crate::actions::FixSources::default(),
             ui: crate::ui::UiFiles::default(),
             notifier: None,
+            chime: None,
         }
     }
 }

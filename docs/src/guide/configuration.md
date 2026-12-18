@@ -124,6 +124,50 @@ reviewers come from the [rules](../reference/rules.md).
 | --- | --- | --- |
 | `enabled` | `true` | A system notification (`osascript` on macOS, `notify-send` elsewhere) when an agent starts waiting for you and no volee interface is open. |
 
+## sound
+
+A sound when an agent needs you. The daemon plays it, so you hear a question
+with no interface open; see [Sound](interface.md#sound) for how to choose it
+without editing this file.
+
+```lua
+return {
+  sound = {
+    enabled = true,
+    volume = 70,
+    name = "Glass",
+    question   = { enabled = true },
+    permission = { enabled = false, name = "Ping" },
+    finished   = { enabled = false, name = "Hero" },
+  },
+}
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | `false`: never a sound. |
+| `volume` | `70` | 0 to 100. `0` is silence. |
+| `name` | per kind | The sound of every kind that names none: a system sound (`volee sound ls`) or the path of a file (`~/` works). |
+| `question` | on | A question for you (`AskUserQuestion`, or `ask_human` from any AI). `{ enabled, name }`. |
+| `permission` | off | A permission request. `{ enabled, name }`. |
+| `finished` | off | An agent finished work that is not merged. `{ enabled, name }`. |
+| `player` | the system's | A command line that plays instead of the system's player. It gets the sound file and the volume (0 to 100) as its last two arguments. `"none"` plays nothing. |
+
+The system's player is `afplay` on macOS, then `paplay`, `pw-play` or
+`canberra-gtk-play` on Linux, found on the daemon's `PATH`. The system sounds
+are those of `/System/Library/Sounds` and `~/Library/Sounds` (macOS) and of the
+freedesktop sound theme (Linux). `canberra-gtk-play` has no volume: the
+system's is used. `volee doctor` says which player and which sounds were found.
+
+One sound at most per change on the screen, and one every three seconds: several
+questions that arrive together are one sound. A question you answered in the
+terminal before volee noticed it plays nothing. Finished work that was
+already finished when the daemon started plays nothing either.
+
+`volee sound set` and the sound window write `sound.json` beside `config.lua`;
+a key that `config.lua` sets wins, key by key. The daemon reads both at each
+sound, so a change applies without a restart.
+
 ## diff and editors
 
 ```lua

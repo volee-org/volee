@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
 use serde::de::IgnoredAny;
+use serde::{Deserialize, Serialize};
 
 pub mod hook_port;
 mod repos;
@@ -115,6 +115,8 @@ pub struct Config {
     pub claude: Claude,
     /// System notifications when no terminal interface is open.
     pub notifications: Notifications,
+    /// The sound played when an agent needs the person.
+    pub sound: Sound,
     /// The person's editors, the first one first. When empty, the editors of
     /// the personal `rules.lua` are used, then `nvim`.
     pub editors: Vec<EditorEntry>,
@@ -228,6 +230,58 @@ pub struct Notifications {
 impl Default for Notifications {
     fn default() -> Self {
         Self { enabled: true }
+    }
+}
+
+/// The sound the daemon plays when an agent needs the person, as
+/// `config.lua` (or `sound.json`, which volee writes) says it. A key left out
+/// is `None`: `volee-sound` gives the default and lets `config.lua` win over
+/// what was chosen in `sound.json`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sound {
+    /// Whether any sound is played at all.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// The volume, 0 to 100.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub volume: Option<u8>,
+    /// The sound of every kind that names none: a system sound by name, or a
+    /// path to a file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// A program to play with instead of the system's, as a command line. It
+    /// gets the sound file and the volume (0 to 100) as its last two
+    /// arguments. `"none"` plays nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub player: Option<String>,
+    /// A question for the person.
+    #[serde(skip_serializing_if = "SoundKind::is_empty")]
+    pub question: SoundKind,
+    /// A permission request.
+    #[serde(skip_serializing_if = "SoundKind::is_empty")]
+    pub permission: SoundKind,
+    /// Work that finished.
+    #[serde(skip_serializing_if = "SoundKind::is_empty")]
+    pub finished: SoundKind,
+}
+
+/// What one kind of request does.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SoundKind {
+    /// Whether this kind plays.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// Its sound, instead of the general one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+impl SoundKind {
+    /// Whether it says nothing.
+    pub fn is_empty(&self) -> bool {
+        self.enabled.is_none() && self.name.is_none()
     }
 }
 
@@ -545,6 +599,12 @@ impl Config {
         if let Some(back) = &self.view.back {
             back.parse::<volee_core::chord::Chord>()
                 .map_err(|error| invalid(format!("view.back: {error}")))?;
+        }
+        if self.sound.volume.is_some_and(|volume| volume > 100) {
+            return Err(invalid("sound.volume must be between 0 and 100".to_owned()));
+        }
+        if let Some(player) = &self.sound.player {
+            split_command(player).map_err(|error| invalid(format!("sound.player: {error}")))?;
         }
         if self.review.timeout == 0 || self.review.concurrency == 0 {
             return Err(invalid(

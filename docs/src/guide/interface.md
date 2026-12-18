@@ -112,7 +112,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a k` | [End the selected agent](#ending-an-agent) |
 | `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
 | `space o` | Open: everything volee knows of the agent |
-| `space u s`, `u t`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), demo |
+| `space u s`, `u t`, `u n`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), demo |
 | `space k` | All the keys of the screen (also `?`) |
 | `space n` | Messages |
 | `space q` | Quit |
@@ -315,6 +315,21 @@ keeping your terminal's. The default follows the terminal. See
 
 The [guided start](getting-started.md#the-first-run) offers the same list,
 with a sample of what the colors say.
+
+## Sound
+
+`space u n` opens the sound window: whether a sound plays, the volume, and for a
+question, a permission request and finished work, whether it plays and which
+sound. `↑↓` moves between lines, `←→` changes the line (the volume by 5, or the
+next system sound), `space` switches a line on or off, `p` plays the sound of the
+line at the volume shown, `↵` keeps what you chose and `esc` goes back.
+
+The daemon plays the sounds, so the window only chooses: you hear a question
+whether or not an interface is open. A line `config.lua` sets is marked
+`(config.lua)` and does not change here. Only a question rings by default; see
+[`sound`](configuration.md#sound) for the keys and for what counts as one sound.
+
+`volee sound` does the same from the command line.
 
 ## Notifications
 

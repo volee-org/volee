@@ -41,6 +41,22 @@ return {
     -- enabled = true,
   },
 
+  sound = {
+    -- A sound when an agent has a question for you, played by the daemon even
+    -- when no interface is open. `space u n` in the interface or `volee sound`
+    -- choose and try it; what is set here wins over what they choose.
+    -- enabled = true,        -- false = never a sound
+    -- volume = 70,           -- 0 to 100
+    -- name = "Glass",        -- a system sound (`volee sound ls`) or a file;
+    --                        -- the default of each kind when left out
+    -- question   = { enabled = true },
+    -- permission = { enabled = false, name = "Ping" },
+    -- finished   = { enabled = false, name = "Hero" },
+    -- player = "afplay",     -- instead of the system's; it gets the file and
+    --                        -- the volume (0 to 100) as its last arguments.
+    --                        -- "none" plays nothing.
+  },
+
   -- The live view of an agent (Enter in the terminal interface).
   -- view = {
   --   back = "ctrl+q",       -- the key that leaves it: ctrl+<key>, alt+<key>

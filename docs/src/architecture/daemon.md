@@ -70,7 +70,9 @@ The hold of a permission or a question is `hooks.permission_timeout`.
 
 Questions asked with [`ask_human`](../reference/mcp.md) are stored and wait
 without a limit. When no interface is open, the daemon sends a system
-notification for each new held request.
+notification for each new held request. Whether or not one is open, it plays a
+sound for a new question ([ADR 0032](../adr/0032-sound-when-an-agent-needs-you.md),
+[`sound`](../guide/configuration.md#sound)).
 
 ## Rules
 

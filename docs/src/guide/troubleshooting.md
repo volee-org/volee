@@ -46,6 +46,15 @@ its empty prompt. A session that
 started before the hooks were installed is found by its process or guessed from
 its directory until its next turn brings the hooks.
 
+## There is no sound for a question
+
+Run `volee doctor`: it names the sound player it found and the sound of each
+kind. No player means no sound: install `afplay` (macOS has it), `paplay`,
+`pw-play` or `canberra-gtk-play`, or name yours with `sound.player` in
+`config.lua`. Then `volee sound test` plays the question's sound once. Check
+that `sound.enabled` is not `false` and the volume is not `0`, and that a
+question you answered in the terminal at once rings nothing by design.
+
 ## The daemon does not start
 
 The log says why. Without a `hooks.port`, volee takes `47835` or, when it is

@@ -11,6 +11,7 @@ mod actions;
 mod acts;
 mod agents_view;
 mod assess;
+mod chime;
 mod clock;
 mod decisions;
 mod error;
@@ -34,6 +35,7 @@ mod work;
 
 pub use actions::FixSources;
 pub use agents_view::AgentsViewConfig;
+pub use chime::Chime;
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use decisions::HoldSettings;
 pub use error::DaemonError;

@@ -132,6 +132,20 @@ types the command at the prompt of a shell in a pane beside yours and **does
 not run it**: go to the pane and press Enter. The pane does not take the
 keyboard.
 
+## Sound
+
+```sh
+volee sound status               # what plays, with which player (also in `volee doctor`)
+volee sound ls                   # the system sounds you can name
+volee sound test [kind]          # play one once: question (default), permission, finished
+volee sound set volume 40        # kept in sound.json; config.lua wins
+volee sound set name Hero
+volee sound set permission.enabled on
+```
+
+The keys are `enabled`, `volume`, `name` and `<kind>.<enabled|name>`; see
+[`sound`](configuration.md#sound).
+
 ## Themes and completions
 
 ```sh
