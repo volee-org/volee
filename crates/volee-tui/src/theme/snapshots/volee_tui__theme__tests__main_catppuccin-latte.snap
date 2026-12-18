@@ -21,7 +21,7 @@ expression: colored(&buffer)
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
 {acb0be/eff1f5}│                        │ {7287fd/eff1f5}┃                                                                       ┃
-{acb0be/eff1f5}╰─ {6c6f85/eff1f5}? keys {acb0be/eff1f5}───────────────╯ {7287fd/eff1f5}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ {6c6f85/eff1f5}2 hidden · . show {7287fd/eff1f5}━━┛
+{acb0be/eff1f5}╰─ {6c6f85/eff1f5}? keys {acb0be/eff1f5}───────────────╯ {7287fd/eff1f5}┗━━━━━━━━━━━━━━━━━━━━ {6c6f85/eff1f5}1 ended session, 1 old subagent hidden · . show {7287fd/eff1f5}━━┛
 {d20f39/eff1f5}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {d20f39/eff1f5}│ {4c4f69/eff1f5}Bash  pytest tests/orders -q                                                                     {d20f39/eff1f5}│
 {d20f39/eff1f5}│       {6c6f85/eff1f5}Run the order tests                                                                        {d20f39/eff1f5}│

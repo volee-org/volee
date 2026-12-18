@@ -1,6 +1,6 @@
 # 0017. A live view shows one agent's pane inside volee
 
-- Status: Accepted
+- Status: Accepted. Its rule "the pane is never resized or moved" is superseded by [0026](0026-live-view-resizes-the-pane.md) for resizing (a pane is still never moved).
 - Date: 2026-12-14
 
 ## Context

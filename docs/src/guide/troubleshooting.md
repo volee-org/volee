@@ -18,6 +18,15 @@ says which, with the command: `volee agents setup`. Run it: the session takes
 the hooks at its next turn, no restart. `volee agents status` says what is in
 place. Sessions that volee launched carry the hooks by themselves.
 
+## A question shows only "running PreToolUse hooks" in the terminal
+
+The connection to Claude Code was written by volee 0.19.1 or earlier, whose
+hook holds a question and draws nothing in the terminal for up to ten minutes.
+volee offers to update it when it starts (`Enter`); if you said `n`, run
+`volee agents setup`. `volee agents status` says `outdated` until you do. After
+the update the question shows in the terminal and in volee at the same time,
+and the first answer wins.
+
 ## `↵` does not open the agent's screen
 
 The [live view](interface.md#the-live-view) works for agents in Rex and tmux

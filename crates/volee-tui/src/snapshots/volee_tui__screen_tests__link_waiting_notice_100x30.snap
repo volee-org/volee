@@ -7,14 +7,14 @@ expression: "screen(&mut app, 100, 30)"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · on their own ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ ┏━ link · try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
-│   ┃  Claude Code · a terminal · on its own, without attachment                               ┃   ┃
+│   ┃  Claude Code · a terminal · on its own, not linked                                       ┃   ┃
 │   ┃                                                                                          ┃%  ┃
 │ ▾ ┃  WHERE DOES IT GO?                                                                       ┃   ┃
 │   ┃                                                                                          ┃   ┃
 │   ┃  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ┃   ┃
 │   ┃    2  new mission under lead-shop           this session becomes its coordinator         ┃   ┃
 │ ▾ ┃    3  make it a lead                        you talk to it, it starts the others         ┃   ┃
-│   ┃    4  on its own                            no attachment (this is also how you unlink)  ┃   ┃
+│   ┃    4  on its own                            no link (this is also how you unlink)        ┃   ┃
 │▸  ┃                                                                                          ┃   ┃
 │   ┃                                                                                          ┃   ┃
 │   ┃  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ┃   ┃

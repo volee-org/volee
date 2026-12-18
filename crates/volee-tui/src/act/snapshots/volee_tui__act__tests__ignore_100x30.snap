@@ -21,7 +21,7 @@ expression: window
 ┃  ┃                                                                                            ┃  │
 ┃  ┃  y ignore   esc cancel                                                                     ┃  │
 ┃  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰────────────────────────────────────────────────── 2 hidden · . show ──╯
+┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰──────────────────── 1 ended session, 1 old subagent hidden · . show ──╯
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │

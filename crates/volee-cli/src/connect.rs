@@ -114,7 +114,25 @@ pub(crate) fn spawn_daemon(paths: &Paths) -> Result<()> {
         }
     }
     command.spawn().context("cannot start the volee daemon")?;
+    if mixes_state_and_account(|name| std::env::var(name).ok()) {
+        eprintln!("{MIXED_ACCOUNT}");
+    }
     Ok(())
+}
+
+/// What is said, once per daemon start, when a daemon keeps a state of its own
+/// but reads the person's real Claude Code account.
+const MIXED_ACCOUNT: &str = "warning: this daemon keeps its own state (VOLEE_STATE_DIR or \
+    VOLEE_SOCKET is set) but CLAUDE_CONFIG_DIR is not, so it lists the sessions of the real \
+    Claude Code account and, with no hooks.port, may take port 47835. Set CLAUDE_CONFIG_DIR \
+    (and hooks.port) for an isolated run.";
+
+/// Whether a daemon would use another state directory or socket than the
+/// default and still the real Claude Code account: the `VOLEE_*` variables move
+/// volee's own files, not the account `claude agents` answers for.
+fn mixes_state_and_account(var: impl Fn(&str) -> Option<String>) -> bool {
+    let set = |name: &str| var(name).is_some_and(|value| !value.is_empty());
+    (set("VOLEE_STATE_DIR") || set("VOLEE_SOCKET")) && !set("CLAUDE_CONFIG_DIR")
 }
 
 /// Variables that identify the agent session or terminal pane a process runs
@@ -178,7 +196,36 @@ pub(crate) async fn wait_for_daemon(paths: &Paths) -> Result<Client> {
 
 #[cfg(test)]
 mod tests {
-    use super::names_a_session;
+    use super::{mixes_state_and_account, names_a_session};
+    use std::collections::HashMap;
+
+    fn mixed(vars: &[(&str, &str)]) -> bool {
+        let map: HashMap<String, String> = vars
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        mixes_state_and_account(|name| map.get(name).cloned())
+    }
+
+    #[test]
+    fn a_custom_state_with_the_real_account_is_said() {
+        assert!(mixed(&[("VOLEE_STATE_DIR", "/tmp/s")]));
+        assert!(mixed(&[("VOLEE_SOCKET", "/tmp/s.sock")]));
+        assert!(mixed(&[
+            ("VOLEE_STATE_DIR", "/tmp/s"),
+            ("CLAUDE_CONFIG_DIR", "")
+        ]));
+    }
+
+    #[test]
+    fn the_default_state_or_an_account_of_its_own_is_quiet() {
+        assert!(!mixed(&[]));
+        assert!(!mixed(&[("HOME", "/h"), ("VOLEE_STATE_DIR", "")]));
+        assert!(!mixed(&[
+            ("VOLEE_STATE_DIR", "/tmp/s"),
+            ("CLAUDE_CONFIG_DIR", "/tmp/c")
+        ]));
+    }
 
     #[test]
     fn session_identity_is_dropped_and_settings_are_kept() {

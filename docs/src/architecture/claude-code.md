@@ -26,8 +26,11 @@ Sixteen events are subscribed: `SessionStart`, `SessionEnd`,
 `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`,
 `PermissionRequest`, `PermissionDenied`, `Notification`, `Stop`, `StopFailure`,
 `SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted` and
-`PreCompact`. A second `PreToolUse` entry, for `AskUserQuestion`, is the one
-that can answer a question.
+`PreCompact`. The `PermissionRequest` entry also holds a question
+(`AskUserQuestion`) while Claude Code shows its dialog
+([ADR 0027](../adr/0027-question-through-its-dialog.md)); a connection written
+before 0.20.0 had a second `PreToolUse` entry for it, which `volee agents
+setup` takes out.
 
 Each is a command, `VOLEE_HOOK=1 <path of volee> hook <Event>`. It reads the
 event's JSON on its standard input, finds the daemon of its own home (the port
@@ -35,7 +38,7 @@ the daemon says it listens on and the per-install token, both in volee's state
 directory: neither is in Claude Code's files) and posts the event to
 `http://127.0.0.1:<port>/hooks/<event>`. Facts that shape the entries:
 
-- only the answer to a permission request (or to the held question) is printed:
+- only the answer to a permission request (a permission or a question) is printed:
   the output of a `SessionStart` command goes to the model;
 - the command also sends the multiplexer variables of the session on
   `SessionStart`;

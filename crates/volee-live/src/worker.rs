@@ -19,6 +19,15 @@ const FRESH_FOR_A_KEY: Duration = Duration::from_millis(100);
 /// And this recent for a frame. An older one is renewed, and a frame shown on
 /// a trusted check is confirmed once this time has passed.
 const FRESH_FOR_A_FRAME: Duration = Duration::from_millis(300);
+/// How long a pane may take to close after its agent's process ended. A pane
+/// that was the agent's own command closes a moment after it ends: until then
+/// the view cannot tell a pane that closes (GONE) from one that stays (LEFT).
+#[cfg(not(test))]
+const CLOSING: Duration = Duration::from_millis(1500);
+#[cfg(test)]
+const CLOSING: Duration = Duration::from_millis(300);
+/// How often the pane is asked meanwhile.
+const CLOSING_GAP: Duration = Duration::from_millis(50);
 /// How often a silent view answers what its server asks (pings).
 const IDLE: Duration = Duration::from_secs(1);
 
@@ -61,6 +70,12 @@ pub(crate) trait Backend {
     fn idle(&mut self) -> Result<(), Fault> {
         Ok(())
     }
+    /// Asks the pane to be `size` for as long as the view is open (ADR 0026).
+    /// The pane's own size is given back when the backend is dropped, on every
+    /// way out of the view. A backend that cannot resize a pane ignores it.
+    fn resize(&mut self, _size: crate::Size) -> Result<(), Fault> {
+        Ok(())
+    }
 }
 
 pub(crate) fn serve(
@@ -70,8 +85,25 @@ pub(crate) fn serve(
     emit: &mut dyn FnMut(Update),
 ) {
     if let Err(end) = view(backend, processes, receiver, emit) {
-        emit(end);
+        emit(settled(end, backend, processes));
     }
+}
+
+/// What ends a view that saw the agent's process end. The pane may be about to
+/// close, which says GONE and not LEFT: the pane is asked for a moment, and if
+/// it is not there any more, that is what the view says.
+fn settled(end: Update, backend: &mut dyn Backend, processes: &dyn Processes) -> Update {
+    if !matches!(&end, Update::Left(why) if why == presence::ENDED) {
+        return end;
+    }
+    let until = Instant::now() + CLOSING;
+    while Instant::now() < until {
+        if let Err(fault) = backend.tty(processes) {
+            return fault.into();
+        }
+        std::thread::sleep(CLOSING_GAP);
+    }
+    end
 }
 
 fn view(
@@ -135,7 +167,13 @@ fn view(
                 backend.send(&input)?;
             }
             Ok(Message::Changed) => changed = true,
-            Ok(Message::Resize(_)) => {}
+            Ok(Message::Resize(size)) => {
+                // A refusal leaves the pane as it is: the view still works,
+                // at the pane's size.
+                if backend.resize(size).is_ok() {
+                    changed = true;
+                }
+            }
             Ok(Message::Lost(fault)) => return Err(fault.into()),
             Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
             Err(RecvTimeoutError::Timeout) => backend.idle()?,
@@ -155,6 +193,7 @@ mod tests {
     struct Pane {
         reads: u32,
         sent: Vec<Input>,
+        resized: Vec<crate::Size>,
     }
 
     impl Backend for Pane {
@@ -170,6 +209,10 @@ mod tests {
         }
         fn send(&mut self, input: &Input) -> Result<(), Fault> {
             self.sent.push(input.clone());
+            Ok(())
+        }
+        fn resize(&mut self, size: crate::Size) -> Result<(), Fault> {
+            self.resized.push(size);
             Ok(())
         }
     }
@@ -214,6 +257,7 @@ mod tests {
         let mut pane = Pane {
             reads: 0,
             sent: Vec::new(),
+            resized: Vec::new(),
         };
         let mut said = Vec::new();
         serve(
@@ -266,6 +310,7 @@ mod tests {
         let mut pane = Pane {
             reads: 0,
             sent: Vec::new(),
+            resized: Vec::new(),
         };
         let mut said = Vec::new();
         // There when the view opens; gone once a frame is shown, and the key
@@ -281,6 +326,57 @@ mod tests {
         });
         assert_eq!(pane.sent, []);
         assert!(matches!(said[..], [Update::Frame(_), Update::Left(_)]));
+    }
+
+    /// A pane that closes once the agent's process ended: it answers the first
+    /// question (the view's opening) and then says it is gone.
+    struct Closing(u32);
+
+    impl Backend for Closing {
+        fn tty(&mut self, _: &dyn Processes) -> Result<Option<String>, Fault> {
+            self.0 += 1;
+            if self.0 > 1 {
+                return Err(Fault::Gone("tmux has no pane %1.".into()));
+            }
+            Ok(Some("ttys001".into()))
+        }
+        fn read(&mut self) -> Result<Frame, Fault> {
+            Ok(Frame::default())
+        }
+        fn send(&mut self, _: &Input) -> Result<(), Fault> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_pane_that_closes_after_its_agent_ended_is_gone_not_left() {
+        let (_sender, receiver) = mpsc::channel();
+        let mut said = Vec::new();
+        serve(
+            &mut Closing(0),
+            &Agent(RefCell::new(vec![false])),
+            &receiver,
+            &mut |u| said.push(u),
+        );
+        assert!(matches!(&said[..], [Update::Gone(why)] if why.contains("no pane")));
+    }
+
+    #[test]
+    fn a_pane_that_stays_after_its_agent_ended_is_left() {
+        // The ordinary fake pane answers for ever: a shell stayed behind.
+        let (_, said) = drive(vec![false], vec![]);
+        assert!(matches!(&said[..], [Update::Left(why)] if why == presence::ENDED));
+    }
+
+    #[test]
+    fn a_resize_reaches_the_pane() {
+        let size = crate::Size {
+            columns: 100,
+            rows: 28,
+        };
+        let (pane, said) = drive(vec![true], vec![Message::Resize(size)]);
+        assert_eq!(pane.resized, [size]);
+        assert!(said.iter().all(|u| matches!(u, Update::Frame(_))));
     }
 
     #[test]

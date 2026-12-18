@@ -22,7 +22,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0014](0014-terminal-interface.md) | The interface is a terminal interface, a client of the daemon |
 | [0015](0015-launching-and-proposing.md) | The client launches agents and proposes commands |
 | [0016](0016-deciding-in-the-terminal.md) | Deciding in the terminal is guarded against accidents |
-| [0017](0017-live-view.md) | A live view shows one agent's pane inside volee |
+| [0017](0017-live-view.md) | A live view shows one agent's pane inside volee (resizing superseded by 0026) |
 | [0018](0018-base-of-a-branch.md) | The base of a branch follows one rule |
 | [0019](0019-closing-a-mission.md) | A mission is closed by the person |
 | [0020](0020-ending-an-agent.md) | The person ends an agent from the interface |
@@ -31,6 +31,8 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0023](0023-neutral-detection-of-ais.md) | The detection of AIs is neutral and may read the names of an AI's history folders |
 | [0024](0024-terminal-inside-volee.md) | A terminal inside volee, where there is no pane to show |
 | [0025](0025-roles-and-the-space-menu.md) | Roles you can link, and the menu `space` opens |
+| [0026](0026-live-view-resizes-the-pane.md) | The live view makes a Rex pane as big as the view |
+| [0027](0027-question-through-its-dialog.md) | A question is held like a permission, beside its terminal dialog |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

@@ -97,9 +97,7 @@ merged by itself on it, and a refused merge asks you to set `base`.
 | `permission_timeout` | `3600` | Seconds a permission request waits for your decision; afterwards only Claude Code's own dialog remains. |
 
 Both are written into the hook entries by `volee agents setup`: run it again
-after a change. How long a **question** is held is a rule
-(`held_question_timeout`, see [rules](../reference/rules.md)), for the same
-reason.
+after a change. A question is held for as long as a permission.
 
 ## review
 

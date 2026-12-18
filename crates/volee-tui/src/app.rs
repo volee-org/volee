@@ -209,6 +209,9 @@ pub enum Overlay {
     Link(Box<crate::link::LinkForm>),
     /// The menu `␣` opens, at the end of the keys pressed so far.
     Leader(Vec<char>),
+    /// The question that asks to update the connection to Claude Code, whose
+    /// settings file is named.
+    Update(PathBuf),
 }
 
 /// What `see` found, to tell the person.
@@ -252,6 +255,10 @@ pub enum Effect {
     Open(Open),
     /// Read or write for the setup.
     Setup(Ask),
+    /// Write the connection to Claude Code again: the person pressed Enter.
+    UpdateConnection,
+    /// Remember that the person does not want the update.
+    KeepConnection,
 }
 
 /// Where a click selects an agent, filled by the last drawing.
@@ -553,20 +560,45 @@ impl App {
         self.closed_open || self.show_hidden
     }
 
-    /// How many agents and subagents `.` would add.
-    pub(crate) fn hidden(&self) -> usize {
+    /// How many ended sessions and how many old subagents `.` would add.
+    pub(crate) fn hidden_parts(&self) -> (usize, usize) {
         if self.show_hidden {
-            return 0;
+            return (0, 0);
         }
         self.snapshot
             .agents
             .iter()
-            .map(|agent| {
-                usize::from(self.own_status(agent) == Status::Gone && !agent.kept)
-                    + agent.subagents.len()
-                    - crate::tree::subagents(self, agent).len()
+            .fold((0, 0), |(ended, old), agent| {
+                (
+                    ended + usize::from(self.own_status(agent) == Status::Gone && !agent.kept),
+                    old + agent.subagents.len() - crate::tree::subagents(self, agent).len(),
+                )
             })
-            .sum()
+    }
+
+    /// How many agents and subagents `.` would add.
+    pub(crate) fn hidden(&self) -> usize {
+        let (ended, old) = self.hidden_parts();
+        ended + old
+    }
+
+    /// What `.` would add, in words: `1 ended session`, `2 old subagents`.
+    pub(crate) fn hidden_words(&self) -> String {
+        let (ended, old) = self.hidden_parts();
+        let mut parts = Vec::new();
+        if ended > 0 {
+            parts.push(format!(
+                "{ended} ended session{}",
+                if ended == 1 { "" } else { "s" }
+            ));
+        }
+        if old > 0 {
+            parts.push(format!(
+                "{old} old subagent{}",
+                if old == 1 { "" } else { "s" }
+            ));
+        }
+        parts.join(", ")
     }
 
     /// The listed agents, the most urgent first, then the one that has been
@@ -914,7 +946,7 @@ impl App {
         let new = |app: &mut Self, kind: launch::Kind| {
             if matches!(app.connection, Connection::Online) {
                 let mut form = app.new_form();
-                form.kind = kind;
+                form.open_as(kind);
                 app.overlay = Some(Overlay::New(Box::new(form)));
             }
         };
@@ -991,6 +1023,15 @@ impl App {
         self.setup = Some(Box::new(wizard));
         self.overlay = None;
         Some(Effect::Setup(ask))
+    }
+
+    /// The connection to Claude Code is outdated: asks, once at start, whether
+    /// to update it. Nothing is asked over another window or the setup; the
+    /// question comes back at the next start.
+    pub(crate) fn offer_update(&mut self, file: PathBuf) {
+        if self.overlay.is_none() && self.setup.is_none() && self.live.is_none() {
+            self.overlay = Some(Overlay::Update(file));
+        }
     }
 
     /// What the machine answered; ignored once the setup is closed.
@@ -1205,6 +1246,25 @@ impl App {
                 }
             }
             return None;
+        }
+        if matches!(self.overlay, Some(Overlay::Update(_))) {
+            return match key.code {
+                // Only the person's Enter writes the settings of Claude Code.
+                KeyCode::Enter => {
+                    self.overlay = None;
+                    Some(Effect::UpdateConnection)
+                }
+                KeyCode::Char('n') => {
+                    self.overlay = None;
+                    Some(Effect::KeepConnection)
+                }
+                // Later: asked again at the next start.
+                KeyCode::Esc => {
+                    self.overlay = None;
+                    None
+                }
+                _ => None,
+            };
         }
         if let Some(Overlay::Themes(picker)) = self.overlay.clone() {
             return self.picker_key(picker, key.code);

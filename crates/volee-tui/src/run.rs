@@ -99,6 +99,8 @@ enum Message {
     Setup(Box<SetupReply>),
     /// The repositories after a change of the list.
     Repositories(Vec<Repo>),
+    /// The connection to this settings file is outdated.
+    Outdated(PathBuf),
 }
 
 /// A program that takes this terminal: the interface steps aside for it.
@@ -208,6 +210,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             }
         {
             set_up(host, ask, &sender);
+        } else if let Some(host) = &options.host {
+            offer_update(host, &sender);
         }
         fetch_settings(&options.socket, &sender);
     }
@@ -280,6 +284,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     None
                 }
                 Message::Setup(reply) => app.setup_said(*reply),
+                Message::Outdated(file) => {
+                    app.offer_update(file);
+                    None
+                }
                 Message::Repositories(repos) => {
                     app.launching.repos = repos;
                     None
@@ -367,6 +375,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Setup(ask)) => {
                     if let Some(host) = &options.host {
                         set_up(host, ask, &sender);
+                    }
+                }
+                Some(Effect::UpdateConnection) => {
+                    if let Some(host) = &options.host {
+                        update_connection(host, &sender);
+                    }
+                }
+                Some(Effect::KeepConnection) => {
+                    if let Some(host) = &options.host {
+                        host.keep_connection();
                     }
                 }
                 Some(Effect::CheckEnd(session)) => {
@@ -457,9 +475,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 let _ = locator.send(session.clone());
             }
         }
-        // A terminal of volee's own is as big as the view, and follows it.
+        // A terminal of volee's own is as big as the view, and follows it;
+        // so does a Rex pane while the view is open (ADR 0026).
         if let (Some(handle), Some(live)) = (&view, app.live.as_mut())
-            && live.own
+            && live.takes_the_size()
         {
             let wanted = view_size(Some(size));
             if live.sized != Some(wanted) {
@@ -943,6 +962,33 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
             Some(attach) => sender.send(Message::Opened(Box::new(attach))),
             None => sender.send(Message::Saw(report)),
         };
+    });
+}
+
+/// Looks, off the loop, whether the connection to Claude Code was written by
+/// an earlier version, and says so. Read only.
+fn offer_update(host: &Arc<dyn SetupHost>, sender: &Sender<Message>) {
+    let (host, sender) = (Arc::clone(host), sender.clone());
+    thread::spawn(move || {
+        if let Some(file) = host.connection_outdated() {
+            let _ = sender.send(Message::Outdated(file));
+        }
+    });
+}
+
+/// Writes the connection to Claude Code again, as the person agreed, and
+/// tells them what it did.
+fn update_connection(host: &Arc<dyn SetupHost>, sender: &Sender<Message>) {
+    let (host, sender) = (Arc::clone(host), sender.clone());
+    thread::spawn(move || {
+        let lines = match host.agents_setup() {
+            Ok(said) => said.lines().map(str::to_owned).collect(),
+            Err(why) => vec![why],
+        };
+        let _ = sender.send(Message::Saw(Report {
+            title: "Claude Code connection".to_owned(),
+            lines,
+        }));
     });
 }
 

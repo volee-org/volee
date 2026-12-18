@@ -75,19 +75,20 @@ fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
             "Show an empty state; then stop.",
         ])
     );
-    // Only what the agent needs to reach the same daemon: no key, no
-    // multiplexer variable of the client.
+    // Only what the agent needs to reach the same daemon, and the client's
+    // home: no key, no multiplexer variable of the client.
     let tab = plan.tab_argv();
     assert_eq!(
-        tab[..4],
+        tab[..5],
         words(&[
             "/usr/bin/env",
+            "HOME=/home/me",
             "PATH=/usr/bin",
             "VOLEE_COMMAND=volee-dev",
             "VOLEE_STATE_DIR=/state",
         ])
     );
-    assert_eq!(tab[4..], plan.argv[..]);
+    assert_eq!(tab[5..], plan.argv[..]);
     assert_eq!(plan.brief, None);
     assert_eq!(plan.fetch, Some("/code/api".into()));
     assert_eq!(plan.record.kind, Place::Worker);
@@ -157,9 +158,13 @@ fn a_lead_may_start_without_a_task() {
     let plan = plan(&request, &setup(), "id-3", Where::Tab("herdr")).unwrap();
     // It never opens on an empty prompt: its first message starts the stock-taking.
     let at = plan.argv.iter().position(|w| w == "--").unwrap();
-    assert!(plan.argv[at + 1].starts_with("Start now: do YOUR FIRST TURN"));
+    assert_eq!(
+        plan.argv[at + 1],
+        "Take stock of my projects and propose a tidy-up."
+    );
     assert!(!plan.argv.contains(&"-w".to_owned()));
     let brief = plan.brief.unwrap().1;
+    assert!(brief.contains("YOUR FIRST TURN"));
     assert!(brief.contains("- api: /code/api"));
     // It can follow what it launches, and picks a model for it.
     for command in ["ls ", "agents ", "mission ls --all"] {

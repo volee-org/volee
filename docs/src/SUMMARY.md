@@ -52,6 +52,8 @@
   - [0023. The detection of AIs is neutral and may read the names of an AI's history folders](adr/0023-neutral-detection-of-ais.md)
   - [0024. A terminal inside volee, where there is no pane to show](adr/0024-terminal-inside-volee.md)
   - [0025. Roles you can link, and the menu space opens](adr/0025-roles-and-the-space-menu.md)
+  - [0026. The live view makes a Rex pane as big as the view](adr/0026-live-view-resizes-the-pane.md)
+  - [0027. A question is held like a permission, beside its terminal dialog](adr/0027-question-through-its-dialog.md)
   - [Template](adr/template.md)
 
 # Project

@@ -336,22 +336,72 @@ fn will_run(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(Strin
         Where::Background => "opens here, in volee: a Claude background session".to_owned(),
     };
     lines.push((format!("WILL RUN  {place_line}"), bold(theme::MAUVE)));
-    match plan(&form.request(), setup, "…", place) {
+    // Nothing is refused while a field is only empty: the command is shown
+    // with a stand-in, and a refusal is said only for a name that was typed.
+    let mut request = form.request();
+    if request.name.is_empty() {
+        "name".clone_into(&mut request.name);
+    }
+    if request.task.trim().is_empty() {
+        "…".clone_into(&mut request.task);
+    }
+    match plan(&request, setup, "…", place) {
         Ok(plan) => {
             let mut command = plan.shown();
             if plan.place == Where::Background {
                 command = command.replacen(" -", " --bg -", 1);
             }
-            let chars: Vec<char> = command.chars().collect();
             let width = room.saturating_sub(2).max(1);
-            lines.extend(chars.chunks(width).take(2).map(|c| {
-                (
-                    format!("  {}", c.iter().collect::<String>()),
-                    fg(theme::DIM),
-                )
-            }));
+            lines.extend(
+                wrap_command(&command, width, 3)
+                    .into_iter()
+                    .map(|line| (format!("  {line}"), fg(theme::DIM))),
+            );
         }
         Err(why) => lines.push((format!("  ({why})"), fg(theme::DIM))),
     }
     lines
+}
+
+/// `command` cut between its words into at most `lines` lines of `width`
+/// columns; a word wider than a line is cut, and what does not fit ends in `…`.
+fn wrap_command(command: &str, width: usize, lines: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut current = String::new();
+    for word in command.split(' ') {
+        let mut word = word.to_owned();
+        loop {
+            let used = current.chars().count();
+            let len = word.chars().count();
+            let gap = usize::from(used > 0);
+            if used + gap + len <= width {
+                if gap == 1 {
+                    current.push(' ');
+                }
+                current.push_str(&word);
+                break;
+            }
+            if used > 0 {
+                out.push(std::mem::take(&mut current));
+            } else {
+                // A word wider than a line.
+                out.push(word.chars().take(width).collect());
+                word = word.chars().skip(width).collect();
+                if word.is_empty() {
+                    break;
+                }
+            }
+        }
+    }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    if out.len() > lines {
+        out.truncate(lines);
+        if let Some(last) = out.last_mut() {
+            let keep = width.saturating_sub(1);
+            *last = last.chars().take(keep).collect::<String>() + "…";
+        }
+    }
+    out
 }

@@ -47,7 +47,7 @@ def run(j):
             ui.sees("its workers  ‹ haiku ›", "their effort ‹ low ›"))
     j.check("it is under the lead", ui.sees("under        ‹ " + lead + " ›"))
     j.check("the dialog shows the command it will run",
-            ui.sees("WILL RUN", "claude --name " + mission, "--model haik"))
+            ui.sees("WILL RUN", "claude --name " + mission, "--model", "haiku"))
     ui.keys("Enter")
 
     j.check("volee says it started in a new tab", ui.sees("started in a new"))

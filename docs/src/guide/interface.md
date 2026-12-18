@@ -36,7 +36,7 @@ what the interface does.
 | `1` | **Tree** | Leads, missions, workers and subagents, as cards on a wide screen |
 | `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
 | `3` | **Messages** | What waits for you, then the finished work to read |
-| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals (not yet ending an agent or closing a mission) |
+| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals (not yet ending an agent or closing a mission). A column says who did it: `auto` for volee by itself, `you` for what you asked |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
 With no agent yet, the Tree shows how volee fits together, and `space u d` opens the
@@ -137,7 +137,8 @@ from depends on where the agent runs:
 
 | The agent runs in | The view |
 | --- | --- |
-| A Rex or tmux pane | Its pane, read and typed into. The pane stays where it is: volee neither moves nor resizes it. |
+| A Rex pane | Its pane, read and typed into. While the view is open volee makes the pane as big as the view (even if a Rex tab shows it, which is deformed meanwhile) and gives it back its size on `ctrl+q` ([ADR 0026](../adr/0026-live-view-resizes-the-pane.md)). |
+| A tmux pane | Its pane, read and typed into. The pane stays as it is: volee neither moves nor resizes it, and frames a smaller one. |
 | Claude Code's background (no pane), **with or without a multiplexer** | A terminal of volee's own running `claude attach <id>`, exactly the size of the view and following it when the window changes. The session lives in Claude Code: `ctrl+q` ends the client and the session keeps running. |
 | A bare terminal tab | Nothing to open: the view says to press `←` on its empty prompt, in its terminal. Claude Code then moves it to the background, and `↵` opens it here. |
 
@@ -154,7 +155,8 @@ one line why when it cannot.
 
 An editor, the diff tool or a pager opened from volee takes the whole terminal
 until it ends when there is no multiplexer to float it in, as git's editor
-does, and volee comes back after. A command that `volee propose` types stays
+does, and volee comes back after. The diff's pager says on its last line that
+`q` returns to volee. A command that `volee propose` types stays
 text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 
 ## New worker, mission or lead
@@ -167,7 +169,9 @@ text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 | **Mission** | One goal over several repositories: a coordinator splits it |
 | **Lead** | A session you talk to: it starts the others |
 
-The dialog opens on the name, with the repository above it. To change the kind,
+The dialog opens on the name; a worker with no repository picked opens on the
+repository (or on its path, when none is listed) instead, since that is what
+is missing. To change the kind,
 press `shift+tab` until the cursor is on the worker, mission and lead lines
 (twice from the name), then `←` `→`.
 

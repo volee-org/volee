@@ -226,9 +226,19 @@ def attach_processes(session):
 def volee_pid(j):
     """The pid of the interface under test: the process that runs the journey's binary
     with no argument."""
-    mine = [pid for pid, (_, command) in process_table().items()
+    # Other runs of a gate go on at the same time with the same binary: the interface of
+    # this run is the one whose environment holds this run's socket.
+    runs = [pid for pid, (_, command) in process_table().items()
             if command.split() == [j.binary]]
+    mine = [pid for pid in runs if "VOLEE_SOCKET=" + j.socket in environment(pid)]
     return mine[0] if mine else None
+
+
+def environment(pid):
+    """The environment `ps` shows after a process's command line, as one string."""
+    done = subprocess.run(["ps", "-wwE", "-o", "command=", "-p", str(pid)],
+                          capture_output=True, text=True, check=False)
+    return done.stdout
 
 
 def held_by_volee(j, session):

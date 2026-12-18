@@ -105,6 +105,7 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let inside = window(buffer, area, width, height, &report.title);
             write(buffer, inside, &lines);
         }
+        Some(Overlay::Update(file)) => update(buffer, area, &file),
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
         Some(Overlay::Leader(path)) => {
@@ -113,6 +114,33 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         }
         None => {}
     }
+}
+
+/// The question that asks to update the connection to Claude Code.
+fn update(buffer: &mut Buffer, area: Rect, file: &std::path::Path) {
+    let width: u16 = 78;
+    let text = usize::from(width.min(area.width.saturating_sub(2)).saturating_sub(6));
+    let body = format!(
+        "volee changed how it hears a question: Claude Code now shows its dialog while volee \
+         holds the card, and whichever you answer first wins. That needs a new set of hooks in \
+         {}. Only volee's own entries change.",
+        file.display()
+    );
+    let mut lines = vec![(String::new(), fg(theme::TEXT))];
+    lines.push((
+        "Update the Claude Code connection?".to_owned(),
+        bold(theme::YELLOW),
+    ));
+    lines.push((String::new(), fg(theme::TEXT)));
+    lines.extend(wrap(&body, text).into_iter().map(|l| (l, fg(theme::TEXT))));
+    lines.push((String::new(), fg(theme::TEXT)));
+    lines.push((
+        "[Enter] yes   [n] no, do not ask again   [esc] later".to_owned(),
+        bold(theme::TEXT),
+    ));
+    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
+    let inside = window(buffer, area, width, height, "Claude Code connection");
+    write(buffer, inside, &lines);
 }
 
 fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {

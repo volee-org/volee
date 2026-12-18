@@ -49,9 +49,21 @@ impl Default for HoldSettings {
 pub(crate) use volee_proto::act::Decision;
 pub(crate) use volee_proto::ui::{DecisionCard, DecisionKind, Suggestion};
 
+/// The hook a held request comes from, which says how it is answered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Origin {
+    /// A `PermissionRequest`: Claude Code shows its own dialog at the same
+    /// time, so the hold is concurrent and as long as a permission's.
+    PermissionRequest,
+    /// The `PreToolUse` of a question (a connection written before 0.20.0):
+    /// the terminal shows nothing while it is held, so the hold is short.
+    PreToolUse,
+}
+
 /// What a hook handler asks to hold.
 #[derive(Clone, Debug)]
 pub(crate) struct Held {
+    pub(crate) origin: Origin,
     pub(crate) kind: DecisionKind,
     pub(crate) session_id: String,
     pub(crate) tool_name: String,
@@ -83,6 +95,7 @@ enum Outcome {
 
 struct Pending {
     card: DecisionCard,
+    origin: Origin,
     /// When the hold ends, and the latest it can be extended to.
     until: Instant,
     latest: Instant,
@@ -148,9 +161,11 @@ impl Decisions {
     /// caller is dropped. `Some(body)` is what to answer; `None` is "nothing
     /// to say", an empty `200`.
     pub(crate) async fn hold(self: &Arc<Self>, held: Held) -> Option<Value> {
-        let limit = match held.kind {
-            DecisionKind::Permission => self.settings.permission_timeout,
-            DecisionKind::Question => held
+        let limit = match (held.origin, held.kind) {
+            (Origin::PermissionRequest, _) | (_, DecisionKind::Permission) => {
+                self.settings.permission_timeout
+            }
+            (Origin::PreToolUse, DecisionKind::Question) => held
                 .delay
                 .unwrap_or_else(|| volee_rules::Settings::default().held_question_timeout()),
         };
@@ -186,12 +201,15 @@ impl Decisions {
             asked_by: None,
         };
         let until = Instant::now() + limit;
-        let latest = match held.kind {
-            DecisionKind::Permission => until,
-            DecisionKind::Question => until + Duration::from_secs(QUESTION_EXTENSION_SECS),
+        let latest = match (held.origin, held.kind) {
+            (Origin::PermissionRequest, _) | (_, DecisionKind::Permission) => until,
+            (Origin::PreToolUse, DecisionKind::Question) => {
+                until + Duration::from_secs(QUESTION_EXTENSION_SECS)
+            }
         };
         self.lock().push(Pending {
             card,
+            origin: held.origin,
             until,
             latest,
             raw_suggestions: held.suggestions,
@@ -320,16 +338,27 @@ impl Decisions {
 /// Whether `seen` makes the held request moot.
 fn settles(pending: &Pending, seen: &Observed<'_>) -> bool {
     let card = &pending.card;
-    let same_call = seen.tool_name == Some(card.tool_name.as_str())
-        && seen.tool_input == Some(&card.tool_input);
+    // The `PostToolUse` of a question carries the answers in its input, so a
+    // question is the same call when its questions are the same.
+    let same_input = match card.kind {
+        DecisionKind::Permission => seen.tool_input == Some(&card.tool_input),
+        DecisionKind::Question => {
+            seen.tool_input.and_then(|input| input.get("questions")) == Some(&card.questions)
+        }
+    };
+    let same_call = seen.tool_name == Some(card.tool_name.as_str()) && same_input;
     match seen.event {
         // The tool ran, failed or was refused: someone answered the dialog.
         "PostToolUse" | "PostToolUseFailure" | "PermissionDenied" => same_call,
         // The turn ended or the person typed in the terminal.
         "Stop" | "StopFailure" | "SessionEnd" | "UserPromptSubmit" => true,
         // Another tool is about to run: the dialog is behind us. A question
-        // is held by a `PreToolUse` itself, so only permissions end here.
-        "PreToolUse" => card.kind == DecisionKind::Permission && !same_call,
+        // held by its own `PreToolUse` cannot see one; only a request that
+        // Claude Code shows a dialog for ends here.
+        "PreToolUse" => {
+            (card.kind == DecisionKind::Permission || pending.origin == Origin::PermissionRequest)
+                && !same_call
+        }
         _ => false,
     }
 }
@@ -366,17 +395,28 @@ fn outcome_of(pending: &Pending, decision: Decision) -> Result<Outcome, DecideEr
                 },
             }
         }))),
-        (DecisionKind::Question, Decision::Deny { message }) => Ok(Outcome::Answer(json!({
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": message
-                    .filter(|text| !text.trim().is_empty())
-                    .unwrap_or_else(|| {
-                        "The user declined to answer this question in volee.".to_owned()
-                    }),
-            }
-        }))),
+        (DecisionKind::Question, Decision::Deny { message }) => {
+            let reason = message
+                .filter(|text| !text.trim().is_empty())
+                .unwrap_or_else(|| {
+                    "The user declined to answer this question in volee.".to_owned()
+                });
+            Ok(Outcome::Answer(match pending.origin {
+                Origin::PermissionRequest => json!({
+                    "hookSpecificOutput": {
+                        "hookEventName": "PermissionRequest",
+                        "decision": { "behavior": "deny", "message": reason },
+                    }
+                }),
+                Origin::PreToolUse => json!({
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "deny",
+                        "permissionDecisionReason": reason,
+                    }
+                }),
+            }))
+        }
         (DecisionKind::Question, Decision::Answer { answers }) => {
             let asked = question_texts(&card.questions);
             for text in &asked {
@@ -387,16 +427,22 @@ fn outcome_of(pending: &Pending, decision: Decision) -> Result<Outcome, DecideEr
             if answers.keys().any(|key| !asked.contains(key)) {
                 return invalid("an answer names a question that was not asked");
             }
-            Ok(Outcome::Answer(json!({
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "allow",
-                    "updatedInput": {
-                        "questions": card.questions,
-                        "answers": answers,
-                    },
-                }
-            })))
+            let updated = json!({ "questions": card.questions, "answers": answers });
+            Ok(Outcome::Answer(match pending.origin {
+                Origin::PermissionRequest => json!({
+                    "hookSpecificOutput": {
+                        "hookEventName": "PermissionRequest",
+                        "decision": { "behavior": "allow", "updatedInput": updated },
+                    }
+                }),
+                Origin::PreToolUse => json!({
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "allow",
+                        "updatedInput": updated,
+                    }
+                }),
+            }))
         }
         (DecisionKind::Question, Decision::Allow { .. }) => {
             invalid("a question is answered, not allowed")
@@ -533,6 +579,7 @@ mod tests {
 
     fn permission(session: &str, command: &str) -> Held {
         Held {
+            origin: Origin::PermissionRequest,
             delay: None,
             kind: DecisionKind::Permission,
             session_id: session.to_owned(),
@@ -547,8 +594,10 @@ mod tests {
         }
     }
 
+    /// A question held by the `PreToolUse` of a connection written before 0.20.0.
     fn question(session: &str) -> Held {
         Held {
+            origin: Origin::PreToolUse,
             delay: None,
             kind: DecisionKind::Question,
             session_id: session.to_owned(),

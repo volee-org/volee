@@ -738,6 +738,7 @@ class Journey:
         self.prefix = "vj-" + self.id
         self.workdir = os.path.realpath(tempfile.mkdtemp(prefix="vj-", dir="/tmp"))
         self.results = []
+        self.first_failure_shown = False
         self.agents = []
         self.panes = []  # The Rex ones; tmux is asked for its windows.
         self.rex_sessions = []
@@ -826,9 +827,11 @@ class Journey:
         """`bin/volee`: the volee under test on the journey's own files, whatever the
         environment it is typed in. Both names a person could type reach it."""
         kept = ["HOME", "CLAUDE_CONFIG_DIR", "VOLEE_CONFIG_DIR", "VOLEE_STATE_DIR",
-                "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_AGENT_REGISTRY", "VOLEE_SETUP_MODEL"]
+                "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_AGENT_REGISTRY", "VOLEE_SETUP_MODEL",
+                "VOLEE_LOG"]
         lines = ["#!/bin/sh"]
-        lines += ["export {}={}".format(key, shlex.quote(self.env[key])) for key in kept]
+        lines += ["export {}={}".format(key, shlex.quote(self.env[key])) for key in kept
+                  if key in self.env]
         bin_dir = os.path.dirname(self.command)
         lines.append('export PATH={}:"$PATH"'.format(shlex.quote(bin_dir)))
         lines.append('exec {} "$@"'.format(shlex.quote(self.binary)))
@@ -853,7 +856,11 @@ class Journey:
                     VOLEE_COMMAND=self.command,
                     # The repository lists of this machine are not the journey's.
                     VOLEE_AGENT_REGISTRY="",
-                    VOLEE_SETUP_MODEL="haiku")
+                    VOLEE_SETUP_MODEL="haiku",
+                    # VOLEE_JOURNEY_LOG=volee_live=debug asks the interface for its log, which
+                    # a failed run prints with its screens.
+                    **({"VOLEE_LOG": os.environ["VOLEE_JOURNEY_LOG"]}
+                       if os.environ.get("VOLEE_JOURNEY_LOG") else {}))
 
     def use(self, name):
         """Takes the sandbox repository `name` (alpha, beta or gamma) for this run."""
@@ -891,7 +898,25 @@ class Journey:
         """Records one check and says how it went. Returns whether it passed."""
         self.results.append((what, bool(passed)))
         self.say(("PASS " if passed else "FAIL ") + what + (": " + str(seen) if seen else ""))
+        if not passed and not self.first_failure_shown:
+            self.first_failure_shown = True
+            self.show_screens("at the first failure")
         return bool(passed)
+
+    def show_screens(self, when):
+        """Prints every screen of the run as it is now. The screens printed at the end of
+        a failed run are those of the end of the run, not of the moment that failed."""
+        for title, pane in self.windows():
+            try:
+                if pane.runs():
+                    pane.show("{}: {}".format(when, title))
+            except Exception as error:  # a screen that cannot be read must not hide the failure
+                self.say("{}: {}: unreadable ({})".format(when, title, error))
+        log = os.path.join(self.state_dir, "logs", "interface.log")
+        if os.path.exists(log):
+            with open(log, errors="replace") as handle:
+                self.say("----- {}: the end of the interface log\n{}".format(
+                    when, "".join(handle.readlines()[-60:])))
 
     def require(self, what, passed, seen=""):
         """A check the rest of the journey rests on: the journey ends if it fails."""

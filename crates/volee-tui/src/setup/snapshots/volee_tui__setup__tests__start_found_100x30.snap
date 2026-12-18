@@ -1,6 +1,5 @@
 ---
 source: crates/volee-tui/src/setup/tests.rs
-assertion_line: 353
 expression: found
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
@@ -9,8 +8,8 @@ expression: found
   ┏━ welcome to volee · what it found ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  volee watches your coding agents and puts what needs you on one screen.                     ┃
   ┃                                                                                              ┃
-  ┃  Connected to your agents, it lets you answer their permissions and questions from           ┃
-  ┃  here, and shows you finished work with its diff, a review and the merge.                    ┃
+  ┃  Connected to your agents, it lets you answer their permissions and questions from here,     ┃
+  ┃  and shows you finished work with its diff, a review and the merge.                          ┃
   ┃                                                                                              ┃
   ┃  It looked at this machine, read only. No AI was used.                                       ┃
   ┃                                                                                              ┃

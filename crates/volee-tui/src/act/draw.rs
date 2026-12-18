@@ -1059,9 +1059,10 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
         let y = inside.y + u16::try_from(row).unwrap_or(0);
         let selected = skip + row == cursor;
         let repo = entry.repo.rsplit('/').next().unwrap_or_default();
-        let auto = if entry.automatic { " auto" } else { "" };
+        // Who did it: volee by itself, or the person.
+        let by = if entry.automatic { "auto" } else { "you" };
         let line = format!(
-            "{} {:<7} {:<8.8}{auto} {repo:<12.12} {:<18.18} {}",
+            "{} {:<7} {:<8.8} {by:<4} {repo:<12.12} {:<18.18} {}",
             if entry.ok { "✓" } else { "✗" },
             age(app.now - entry.at),
             entry.kind,

@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
+│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
+│   ◆ check┏━ Claude Code connection ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓● 2 min   ┃
+│          ┃                                                                            ┃✓ 3 min   ┃
+│ ▾ ON THEI┃  Update the Claude Code connection?                                        ┃     38%  ┃
+│   ● night┃                                                                            ┃     22%  ┃
+│   ○ try-r┃  volee changed how it hears a question: Claude Code now shows its dialog   ┃          ┃
+│          ┃  while volee holds the card, and whichever you answer first wins. That     ┃          ┃
+│          ┃  needs a new set of hooks in /home/me/.claude/settings.json. Only volee's  ┃          ┃
+│          ┃  own entries change.                                                       ┃          ┃
+│          ┃                                                                            ┃          ┃
+│          ┃  [Enter] yes   [n] no, do not ask again   [esc] later                      ┃          ┃
+╰─ ? keys ─┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ . show ━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout                                                      │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  UPDATE   api-orders                                                                    esc close

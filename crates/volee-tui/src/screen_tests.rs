@@ -576,6 +576,7 @@ fn x_outside_a_mission_of_volee_says_why() {
 fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
     let mut app = on_mission("checkout");
     assert_eq!(app.hidden(), 1, "only the ended session on its own");
+    assert_eq!(app.hidden_words(), "1 ended session");
     let folded = screen(&mut app, 190, 50);
     assert!(folded.contains("web-checkout") && folded.contains("ended"));
     assert!(folded.contains("closed (2)") && !folded.contains("Passkeys"));
@@ -1117,4 +1118,134 @@ fn space_a_t_tells_the_role_that_waits() {
     space(&mut app, "a");
     let effect = press(&mut app, &[KeyCode::Char('t')]);
     assert_eq!(effect, Some(Effect::Call(Call::TellRole(id))));
+}
+
+#[test]
+fn a_dialog_opens_on_the_name_unless_the_repository_is_what_is_missing() {
+    for (keys, field) in [("am", "name"), ("al", "name")] {
+        let mut app = app();
+        app.launching = launching();
+        screen(&mut app, 100, 30);
+        space(&mut app, keys);
+        let shown = screen(&mut app, 100, 30);
+        assert!(
+            shown.lines().any(|l| l.contains(&format!("▸ {field}"))),
+            "{keys}: {shown}"
+        );
+    }
+    // A worker with no repository picked opens on the repository.
+    let mut app = app();
+    app.launching = launching();
+    screen(&mut app, 100, 30);
+    space(&mut app, "aw");
+    assert!(screen(&mut app, 100, 30).contains("▸ repository"));
+}
+
+#[test]
+fn the_command_of_the_dialog_breaks_between_words_and_a_blank_name_is_not_an_error() {
+    let mut first = app();
+    first.launching = launching();
+    screen(&mut first, 80, 24);
+    space(&mut first, "aw");
+    // Nothing typed: no sentence about the name.
+    let shown = screen(&mut first, 80, 24);
+    assert!(!shown.contains("a name is up to 40"), "{shown}");
+    // A name that cannot be used is said.
+    press(&mut first, &[KeyCode::Right, KeyCode::Tab]);
+    for c in "-bad".chars() {
+        press(&mut first, &[KeyCode::Char(c)]);
+    }
+    assert!(screen(&mut first, 80, 24).contains("a name is up to 40"));
+    // A long name: the command breaks at spaces, never inside `--model`.
+    let mut long = app();
+    long.launching = launching();
+    screen(&mut long, 80, 24);
+    space(&mut long, "aw");
+    press(&mut long, &[KeyCode::Right, KeyCode::Tab]);
+    for c in "a-rather-long-worker-name-x".chars() {
+        press(&mut long, &[KeyCode::Char(c)]);
+    }
+    let shown = screen(&mut long, 80, 24);
+    assert!(
+        shown.contains("--model sonnet") || shown.contains("--model\u{20}"),
+        "{shown}"
+    );
+    assert!(
+        !shown.lines().any(|l| l
+            .trim_end()
+            .trim_end_matches('┃')
+            .trim_end()
+            .ends_with("--m")),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_column_keeps_a_space_between_what_an_agent_waits_for_and_since_when() {
+    let mut app = app();
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == "docs-api" {
+            agent.alive = true;
+            agent.state = Some(AgentState::NeedsInput {
+                request: volee_core::state::InputRequest::Dialog,
+            });
+        }
+    }
+    let shown = screen(&mut app, 190, 50);
+    let row = shown
+        .lines()
+        .find(|line| line.contains("waits for you "))
+        .expect("a row says it waits for you");
+    assert!(
+        !row.contains("waits for you1") && !row.contains("waits for you2"),
+        "{row}"
+    );
+}
+
+#[test]
+fn the_question_to_update_the_connection_at_two_sizes() {
+    for (width, height) in [(100, 30), (80, 24)] {
+        let mut app = app();
+        app.offer_update("/home/me/.claude/settings.json".into());
+        assert!(matches!(app.overlay, Some(Overlay::Update(_))));
+        insta::assert_snapshot!(
+            format!("update_connection_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
+}
+
+#[test]
+fn only_enter_updates_the_connection_and_n_remembers_the_no() {
+    let mut app = app();
+    app.offer_update("/home/me/.claude/settings.json".into());
+    // Other keys do nothing: the question stays.
+    assert_eq!(press(&mut app, &[KeyCode::Char('y')]), None);
+    assert_eq!(press(&mut app, &[KeyCode::Char(' ')]), None);
+    assert!(matches!(app.overlay, Some(Overlay::Update(_))));
+    assert_eq!(
+        press(&mut app, &[KeyCode::Enter]),
+        Some(Effect::UpdateConnection)
+    );
+    assert!(app.overlay.is_none());
+
+    app.offer_update("/home/me/.claude/settings.json".into());
+    assert_eq!(
+        press(&mut app, &[KeyCode::Char('n')]),
+        Some(Effect::KeepConnection)
+    );
+    assert!(app.overlay.is_none());
+
+    // Esc is "later": nothing is remembered.
+    app.offer_update("/home/me/.claude/settings.json".into());
+    assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
+    assert!(app.overlay.is_none());
+}
+
+#[test]
+fn the_question_to_update_never_covers_another_window() {
+    let mut app = app();
+    press(&mut app, &[KeyCode::Char('?')]);
+    app.offer_update("/home/me/.claude/settings.json".into());
+    assert_eq!(app.overlay, Some(Overlay::Help));
 }

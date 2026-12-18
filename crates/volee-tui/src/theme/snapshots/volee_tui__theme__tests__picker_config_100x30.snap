@@ -6,27 +6,27 @@ expression: "text(&cells(&mut app, 100, 30))"
  ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop    ┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│                        │ ┃   ├─ ◆ auth-refac┃                                                    ┃
-│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout  ┃   Follow the terminal                              ┃
-│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-ord┃   Classic                                          ┃
-│   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Expl┃   Catppuccin Latte                                 ┃
-│                        │ ┃      │  ╰─ ◇ run ┃   Catppuccin Frappé                                ┃
-│ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-ap┃   Catppuccin Macchiato                             ┃
-│   ● nightly-deps     ● │ ┃      ╰─ ● web-che┃   Catppuccin Mocha                                 ┃
-│   ○ try-ratatui      ○ │ ┃                  ┃   Tokyo Night                                      ┃
-│                        │ ┃                  ┃   Tokyo Night Light                                ┃
-│                        │ ┃                  ┃   Gruvbox Dark                                     ┃
-│                        │ ┃                  ┃   Gruvbox Light                                    ┃
-│                        │ ┃                  ┃ ▸ Nord ✓                                           ┃
-│                        │ ┃                  ┃   Dracula                                          ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━┃                                                    ┃
-╭─ ▸ worker · api-orders · permission ────────┃ b  background: the terminal's                      ┃
-│ Bash  pytest tests/orders -q                ┃ config.lua sets theme = "nord": it wins, ↵ will    ┃
-│       Run the order tests                   ┃ not keep yours.                                    ┃
-│ y allow once  a always  n deny  r reason  t ┃ ↑↓ look   ↵ keep   esc back                        ┃
-│                                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│ ▾ LEADS ─────────────┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                      ┃
+│   ◆ lead-shop        ┃                                                    ┃ ◉ 1 waits       38%  ┃
+│                      ┃   Follow the terminal                              ┃ ● working       38%  ┃
+│ ▾ MISSIONS ──────────┃   Classic                                          ┃ ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor    ┃   Catppuccin Latte                                 ┃ ◉ permission    38%  ┃
+│   ◆ checkout         ┃   Catppuccin Frappé                                ┃            ● 2 min   ┃
+│                      ┃   Catppuccin Macchiato                             ┃            ✓ 3 min   ┃
+│ ▾ ON THEIR OWN ──────┃   Catppuccin Mocha                                 ┃ ✓ finished      38%  ┃
+│   ● nightly-deps     ┃   Tokyo Night                                      ┃ ● working       22%  ┃
+│   ○ try-ratatui      ┃   Tokyo Night Light                                ┃                      ┃
+│                      ┃   Gruvbox Dark                                     ┃                      ┃
+│                      ┃   Gruvbox Light                                    ┃                      ┃
+│                      ┃ ▸ Nord ✓                                           ┃                      ┃
+│                      ┃   Dracula                                          ┃                      ┃
+│                      ┃                                                    ┃                      ┃
+╰─ ? keys ─────────────┃ b  background: the terminal's · b if the text is   ┃ent hidden · . show ━━┛
+╭─ ▸ worker · api-order┃ hard to read                                       ┃───────────── 12 min ─╮
+│ Bash  pytest tests/or┃ config.lua sets theme = "nord": it wins, ↵ will    ┃                      │
+│       Run the order t┃ not keep yours.                                    ┃                      │
+│ y allow once  a alway┃ ↑↓ look   ↵ keep   esc back                        ┃                      │
+│                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                      │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
 │ ↵ View    L Link    o Open its card    / Filter                                                  │

@@ -727,10 +727,10 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 fg(theme::TEXT)
             };
             let status = app.status(agent);
-            put(buffer, inside.x + 1, y, 14, &App::name(agent), style);
+            put(buffer, inside.x + 1, y, 13, &App::name(agent), style);
             put(
                 buffer,
-                inside.x + 16,
+                inside.x + 15,
                 y,
                 13,
                 &status.words(),
@@ -1047,6 +1047,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         (_, Some(crate::app::Overlay::Themes(_))) => ("THEME".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Leader(_))) => ("MENU".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Link(_))) => ("LINK".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::Update(_))) => ("UPDATE".to_owned(), theme::YELLOW.into()),
         _ if app.filtering => ("FILTER".to_owned(), theme::YELLOW.into()),
         _ => acting.map_or_else(
             || match asked {

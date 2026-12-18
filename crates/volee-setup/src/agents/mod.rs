@@ -104,10 +104,9 @@ pub struct Wiring {
     /// entries are replaced by `setup` and taken out by `remove`; those of
     /// another port are another volee's and are left alone.
     pub legacy_port: Option<u16>,
-    /// Seconds Claude Code waits for a permission request to be decided.
+    /// Seconds Claude Code waits for a permission request, or a question, to
+    /// be decided.
     pub permission_timeout: u64,
-    /// Seconds it waits for a question to be handed back.
-    pub question_timeout: u64,
 }
 
 /// What the hooks of one agent are.

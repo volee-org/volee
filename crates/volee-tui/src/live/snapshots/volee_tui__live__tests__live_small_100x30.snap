@@ -24,7 +24,7 @@ expression: "screen(&mut app, 100, 30)"
                    │line 10 ────────────────────────────────────────────────────│
                    │line 11 ────────────────────────────────────────────────────│
                    ╰────────────────────────────────────────────────────────────╯
-                    the pane is 60x12: volee never resizes it
+                    the pane is 60x12: Rex has not given volee its size
 
 
 

@@ -28,11 +28,10 @@ pub(super) struct Lead<'a> {
     pub linking: &'a str,
 }
 
-/// What a lead is told when it was started with nothing to do: it takes stock
-/// at once, as its instructions say.
-pub(super) const FIRST_MESSAGE: &str = "Start now: do YOUR FIRST TURN from your instructions \
-    (take stock of the sessions, worktrees and branches), then propose the tidy-up with choices \
-    through ask_human. Change nothing before the person says yes.";
+/// What a lead is told when it was started with nothing to do: one short
+/// human sentence, the only text the person sees in its terminal. What to do
+/// with it (the first turn) is in the brief, in the system prompt.
+pub(super) const FIRST_MESSAGE: &str = "Take stock of my projects and propose a tidy-up.";
 
 /// The commands that put a session in its place, for the lead's brief.
 pub(super) fn link_commands(volee: &str) -> String {
@@ -100,8 +99,12 @@ pub(super) fn brief(lead: &Lead) -> String {
          PUT THINGS IN ORDER\n\
          {linking}\n\
          YOUR FIRST TURN: TAKE STOCK, THEN PROPOSE\n\
-         Do not wait to be asked. As soon as you start, read-only and without launching \
-         anything, find out what is lying around:\n\
+         Do not wait to be asked. Your first message from the person is a short request to take \
+         stock and tidy up (\"Take stock of my projects and propose a tidy-up.\"), or nothing at \
+         all: either way, this is your first turn, and you start it at once. That short message is \
+         only the signal to start: the whole job is described here. Read-only and \
+         without launching anything, find out what is lying around, and change nothing before \
+         the person says yes:\n\
          1. Sessions with no role: `{volee} ls` lists every agent; the ones on their own, and \
          the sessions that look like they belong to a lead or a mission (same repository and \
          branch, a worktree of a mission), are the ones to place.\n\
@@ -113,11 +116,17 @@ pub(super) fn brief(lead: &Lead) -> String {
          Then give the person one short list (what you found, grouped as above, with names) and \
          ask what to do with `ask_human`, with the choices written out, the one you recommend \
          first: for example \"Tidy the safe ones now\", \"Show me each\", \"Leave it as it is\". \
-         For every session you could place, say the role you would give it and why, in a few \
+         Your first turn ENDS with that question, asked with `ask_human` (or the AskUserQuestion \
+         tool), never with a sentence: the list goes in the question, and a proposal or a \
+         question written in prose as your last message is a mistake. For every session you could place, say the role you would give it and why, in a few \
          words, then link it once the person has said yes. A removal is never done by you: \
          propose it (`{volee} propose -- git worktree remove <path>`) and the person presses \
          Enter.\n\n\
          HARD RULES\n\
+         - Your perimeter is the repositories listed above and the worktrees volee made for \
+         them. Do not look anywhere else: not the rest of the home, not another repository, \
+         not the folder the volee program sits in. If you need something outside it, ask the \
+         person with `ask_human`.\n\
          - You never delete anything without the person's yes for that precise change: no \
          worktree, no branch, no file. You never push, merge or close a mission yourself; \
          finished work is reviewed and merged by the person from their interface, and a mission \
@@ -170,6 +179,8 @@ mod tests {
     fn the_first_turn_takes_stock_and_proposes() {
         let text = text();
         assert!(text.contains("YOUR FIRST TURN"));
+        assert!(text.contains(FIRST_MESSAGE));
+        assert!(text.contains("change nothing before the person says yes"));
         for what in [
             "Sessions with no role",
             "already merged",
@@ -179,6 +190,26 @@ mod tests {
             assert!(text.contains(what), "{what}");
         }
         assert!(text.contains("`volee propose -- git worktree remove <path>`"));
+    }
+
+    #[test]
+    fn the_first_turn_ends_with_the_question_and_the_short_message_is_only_the_signal() {
+        let text = text();
+        assert!(text.contains("Your first turn ENDS with that question"));
+        assert!(text.contains("never with a sentence"));
+        assert!(text.contains("only the signal to start"));
+    }
+
+    #[test]
+    fn the_first_message_is_a_short_human_sentence() {
+        assert!(FIRST_MESSAGE.len() < 80 && !FIRST_MESSAGE.contains("FIRST TURN"));
+    }
+
+    #[test]
+    fn the_perimeter_is_named_and_outside_it_the_person_is_asked() {
+        let text = text();
+        assert!(text.contains("Your perimeter is the repositories listed above"));
+        assert!(text.contains("not the folder the volee program sits in"));
     }
 
     #[test]

@@ -140,7 +140,7 @@ def run(j):
 
     # ---- the choices ---------------------------------------------------------------------------------
     ui.keys("Space", "u", "s")
-    j.require("S opens it once more", ui.sees("welcome to volee"))
+    j.require("S opens it once more", ui.sees("welcome to volee", "4 where an AI left its marks"))
     ui.keys("Enter")
     j.require("Enter shows the colours", ui.sees("the colors of volee"))
     ui.keys("Down", "Down", "Enter")

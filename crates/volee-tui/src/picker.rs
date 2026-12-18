@@ -72,7 +72,7 @@ impl App {
     }
 }
 
-/// The window, at the right so that the screen behind it can be judged.
+/// The window, in the middle: the screen around it still shows the colors.
 pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) {
     let themes = app.look.themes();
     let width = WIDTH.min(area.width);
@@ -102,7 +102,7 @@ pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) 
         .min(area.height.saturating_sub(extra));
     let height = (rows + extra).min(area.height);
     let at = Rect::new(
-        area.right() - width,
+        area.x + (area.width - width) / 2,
         area.y + (area.height - height) / 2,
         width,
         height,

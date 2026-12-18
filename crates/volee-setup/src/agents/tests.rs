@@ -34,7 +34,6 @@ impl World {
                 state_dir: None,
                 legacy_port: Some(47835),
                 permission_timeout: 600,
-                question_timeout: 180,
             },
         }
     }
@@ -119,7 +118,7 @@ fn setup_adds_its_entries_and_touches_nothing_else() {
     let before = shaped();
     world.write(&before);
     let outcome = world.setup();
-    assert!(matches!(outcome.change, Change::Wrote(17)), "{outcome:?}");
+    assert!(matches!(outcome.change, Change::Wrote(16)), "{outcome:?}");
     let after = world.read();
     for key in ["model", "env", "permissions", "statusLine"] {
         assert_eq!(after[key], before[key], "{key}");
@@ -140,7 +139,7 @@ fn setup_adds_its_entries_and_touches_nothing_else() {
             "{event}"
         );
     }
-    assert_eq!(after["hooks"]["PreToolUse"].as_array().unwrap().len(), 3);
+    assert_eq!(after["hooks"]["PreToolUse"].as_array().unwrap().len(), 2);
     assert_eq!(world.status().hooks, Hooks::Current);
     assert_eq!(world.status().others, 17);
 }
@@ -163,7 +162,7 @@ fn remove_takes_out_its_own_entries_only() {
     world.write(&before);
     world.setup();
     let outcome = world.remove();
-    assert_eq!(outcome.change, Change::Removed(17));
+    assert_eq!(outcome.change, Change::Removed(16));
     assert!(!outcome.now_empty);
     assert_eq!(world.read(), before);
     assert_eq!(world.remove().change, Change::Nothing);
@@ -190,6 +189,57 @@ fn earlier_http_entries_of_this_home_are_replaced_and_removed() {
     // And `remove` takes an earlier entry out too.
     world.write(&settings);
     assert_eq!(world.remove().change, Change::Removed(1));
+}
+
+/// The entry volee wrote before 0.20.0 for a question, as that version wrote it.
+fn held_question_entry(world: &World) -> Value {
+    json!({ "matcher": "AskUserQuestion", "hooks": [{
+        "type": "command",
+        "command": format!(
+            "VOLEE_HOOK=1 {} hook decide AskUserQuestion",
+            world.wiring.program.display()
+        ),
+        "timeout": 1215,
+    }] })
+}
+
+#[test]
+fn the_entry_that_held_a_question_before_0_19_2_is_outdated_and_goes() {
+    let world = World::new();
+    world.setup();
+    assert_eq!(world.status().hooks, Hooks::Current);
+    // A connection as 0.19.1 wrote it: one more `PreToolUse` entry.
+    let mut old = world.read();
+    old["hooks"]["PreToolUse"]
+        .as_array_mut()
+        .unwrap()
+        .push(held_question_entry(&world));
+    world.write(&old);
+    let report = world.status();
+    assert_eq!(report.hooks, Hooks::Outdated);
+    assert_eq!(report.earlier, 1);
+    assert_eq!(report.other_volee, 0);
+    // Setup takes it out and leaves what is not volee's.
+    let done = world.setup();
+    assert_eq!(done.change, Change::Wrote(1));
+    let text = serde_json::to_string(&world.read()).unwrap();
+    assert!(!text.contains("decide AskUserQuestion"), "{text}");
+    assert_eq!(world.status().hooks, Hooks::Current);
+    // And `remove` takes it out of a connection that was never updated.
+    world.write(&old);
+    assert_eq!(
+        world.remove().change,
+        Change::Removed(claude::EVENTS.len() + 1)
+    );
+}
+
+#[test]
+fn a_question_has_no_entry_of_its_own_any_more() {
+    let world = World::new();
+    world.setup();
+    let text = serde_json::to_string(&world.read()).unwrap();
+    assert!(!text.contains("AskUserQuestion"), "{text}");
+    assert!(text.contains("hook PermissionRequest"), "{text}");
 }
 
 #[test]
@@ -291,7 +341,7 @@ fn the_state_directory_and_odd_paths_are_quoted_into_the_command() {
     // Another binary is another volee's.
     world.wiring.program = PathBuf::from("/new/volee");
     assert_eq!(world.status().hooks, Hooks::Missing);
-    assert_eq!(world.status().other_volee, 17);
+    assert_eq!(world.status().other_volee, 16);
 }
 
 #[test]

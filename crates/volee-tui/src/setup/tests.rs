@@ -36,6 +36,8 @@ pub(crate) struct Fake {
     pub(crate) proposal: Mutex<Option<volee_setup::proposal::Proposal>>,
     /// The roles the registry and the AI give to the sessions.
     pub(crate) roles: Mutex<Vec<volee_setup::roles::RoleLine>>,
+    /// A machine where no project was seen.
+    pub(crate) bare: bool,
 }
 
 impl Fake {
@@ -182,6 +184,9 @@ impl SetupHost for Fake {
     fn detect(&self) -> Detection {
         let mut found = machine(*self.configured.lock().unwrap());
         found.roles = self.roles.lock().unwrap().clone();
+        if self.bare {
+            found.repositories.clear();
+        }
         found
     }
     fn write_roles(&self, roles: &[super::RoleChoice]) -> Result<String, String> {
@@ -410,6 +415,9 @@ fn the_first_run_from_what_was_found_to_the_ai() {
     assert_eq!(effect, None);
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("Write 2 changes?"), "{shown}");
+    // The question names the files it writes.
+    assert!(shown.contains("config.lua"), "{shown}");
+    assert!(shown.contains("~/.claude/settings.json"), "{shown}");
     let effect = press(&mut app, &[KeyCode::Char('y')]);
     answer(&mut app, &host, effect);
     // config.lua with the review off, and the connection; no project.
@@ -1492,20 +1500,29 @@ fn esc_on_your_sessions_still_ends_on_the_last_screen() {
 
 #[test]
 fn an_empty_list_of_projects_goes_on_with_enter_and_wraps_its_command() {
-    let (mut app, host) = opened(false);
+    let host = Arc::new(Fake {
+        bare: true,
+        ..Fake::default()
+    });
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('s')],
+    );
+    answer(&mut app, &host, effect);
     to_choices(&mut app);
     write_choices(&mut app, &host);
     // By hand, with nothing seen: the command is whole on 80 columns.
     press(&mut app, &[KeyCode::Char('m')]);
     assert_eq!(step(&app), Some(Step::Projects));
     let shown = screen(&mut app, 80, 24);
-    let candidates = !shown.contains("No project seen");
-    if !candidates {
-        assert!(shown.contains("repos add <path>"), "{shown}");
-        let effect = press(&mut app, &[KeyCode::Enter]);
-        answer(&mut app, &host, effect);
-        assert_ne!(step(&app), Some(Step::Projects));
-    }
+    assert!(shown.contains("No project seen"), "{shown}");
+    assert!(shown.contains("repos add <path>"), "{shown}");
+    assert!(!shown.contains('…'), "{shown}");
+    let effect = press(&mut app, &[KeyCode::Enter]);
+    answer(&mut app, &host, effect);
+    assert_ne!(step(&app), Some(Step::Projects));
 }
 
 #[test]

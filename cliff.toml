@@ -75,6 +75,8 @@ filter_unconventional = true
 split_commits = false
 # Turn the "(#123)" that GitHub appends to squash-merge titles into a link.
 commit_preprocessors = [
+  # The question's decision record was numbered 0027 after this title was written.
+  { pattern = '^docs: a question is held beside its terminal dialog \(ADR 0026\)', replace = 'docs: a question is held beside its terminal dialog (ADR 0027)' },
   # A fix whose title starts with "drop" would be filed under Removed.
   { pattern = '^fix\(cli\): drop bidirectional formatting characters from agent text', replace = 'fix(cli): keep bidirectional formatting characters out of agent text' },
   { pattern = '\(#([0-9]+)\)', replace = "([#${1}](https://github.com/volee-org/volee/pull/${1}))" },
@@ -82,6 +84,9 @@ commit_preprocessors = [
 # Map Conventional Commits types to Keep a Changelog sections. The first
 # matching rule wins; commits that match no rule are dropped.
 commit_parsers = [
+  # Renumbering of a decision record and of a version before release: not changes of their own.
+  { sha = "33da49ce43ac9f46b90f66a71750ffa78f5b4a04", skip = true },
+  { sha = "870d17750a11797292de694f27c5dcea72f7d94a", skip = true },
   # Release pull requests and dependency updates are not changes of their own.
   { message = '^chore(\(release\))?: release', skip = true },
   { message = '^(build|chore|ci)\(deps\)', skip = true },

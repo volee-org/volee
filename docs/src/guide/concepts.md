@@ -59,9 +59,9 @@ into by itself. See [the base branch](configuration.md#the-base-branch).
 ## Decision
 
 A **permission** or a **question** that volee holds open: Claude Code's hook
-waits for your answer. For a permission, Claude Code shows its own dialog at
-the same time and whoever answers first wins. A question is held for a while
-(ten minutes by default), then handed back to the terminal. If the daemon
+waits for your answer. Claude Code shows its own dialog at the same time, for a
+permission and for a question, and whoever answers first wins: the other one
+closes. If the daemon
 stops, Claude Code asks in the terminal: nothing is decided and nothing is
 lost.
 
