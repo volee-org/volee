@@ -32,7 +32,7 @@ def run(j):
 
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
             '{} "Launch exactly one worker named {} in the repository {} with this task: run '
-            'this Bash command: python3 -c \'import time; time.sleep(100)\' , then create the file trials/{}.txt containing ok, run git add trials/{}.txt and git commit -m \"feat: add ok\". Nothing else." '
+            'this Bash command: python3 -c \'import time; time.sleep(100)\' , then create the file trials/{}.txt containing ok, run git add trials/{}.txt and git commit -m \'feat: add ok\'. Nothing else." '
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
             ).format(j.binary, mission, worker, sandbox, worker, worker, sandbox)
     new_lead(j, ui, lead, task)
