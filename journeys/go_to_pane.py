@@ -80,8 +80,8 @@ def run(j):
     # refuses because Remote Control is off; when no app lists it yet, volee says no app
     # shows it. Either way it names the session to open.
     said = "".join(ch for ch in rex_ui.screen() if ch.isalnum() or ch == "-")
-    asked_rex = "RemoteControl" in said
-    no_app = "NoRexappshowsthissession" in said
+    asked_rex = "remotecontrol" in said.lower()
+    no_app = "norexappshowsthissession" in said.lower()
     if shown_before and shown_after:
         right = asked_rex
     elif not shown_before and not shown_after:
