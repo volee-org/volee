@@ -1,8 +1,9 @@
 # Multiplexers
 
 volee needs none: in a plain terminal you see every agent, decide, and merge.
-With Rex, tmux or herdr it can also take you to an agent, show its screen, and
-open what it launches beside your work.
+Rex, tmux and herdr are adapters, optional and of the same rank: each can also
+take you to an agent, show its screen (herdr not yet), and open what it
+launches beside your work.
 
 | | Rex | tmux | herdr |
 | --- | --- | --- | --- |
@@ -23,6 +24,10 @@ session started before the hooks were installed), volee can only guess from
 the directory, and says so. A guessed pane is never read nor typed into.
 
 ## Rex
+
+While the [live view](interface.md#the-live-view) of a Rex pane is open, volee
+makes the pane as big as the view, and gives it back its size when `ctrl+q`
+goes back to volee ([ADR 0026](../adr/0026-live-view-resizes-the-pane.md)).
 
 Focusing a pane of another Rex session needs Remote Control to be on in Rex;
 otherwise volee says which session to open. `REX_BIN` points volee at another

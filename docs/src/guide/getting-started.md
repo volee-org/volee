@@ -2,6 +2,12 @@
 
 This takes a few minutes. You need volee installed
 ([Installation](installation.md)) and a repository where you run Claude Code.
+Prefer to look first? [Take the tour](tour.md), one GIF per step.
+
+> [!TIP]
+> No multiplexer is needed. Where a step says "in a new tab of your
+> multiplexer", a plain terminal opens the same thing inside volee, and
+> `ctrl+q` goes back to volee.
 
 To look before touching anything:
 
@@ -136,8 +142,12 @@ above, first start or not.
 ## See it work
 
 Start `claude` in one of your projects, in a permission mode
-that asks. **In Claude Code's `auto` mode, which is the default for many
-people, Claude Code decides permissions itself and none ever reaches volee.**
+that asks.
+
+> [!WARNING]
+> In Claude Code's `auto` mode, which is the default for many people, Claude
+> Code decides permissions itself and none ever reaches volee.
+
 To see a request in volee, start the session with
 
 ```sh
