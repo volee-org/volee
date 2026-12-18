@@ -23,10 +23,13 @@ pub(crate) trait Processes {
     fn tty_of(&self, pid: u32) -> Option<String>;
 }
 
+/// What is said when the agent's process is not there any more.
+pub(crate) const ENDED: &str = "The agent's process ended.";
+
 /// Why the keys would not reach the agent of a pane on `pane_tty`.
 pub(crate) fn absence(agent: Option<&Process>, pane_tty: &str) -> Option<&'static str> {
     let Some(agent) = agent else {
-        return Some("The agent's process ended.");
+        return Some(ENDED);
     };
     let device = |tty: &str| tty.trim_start_matches("/dev/").to_owned();
     if device(&agent.tty) != device(pane_tty) {

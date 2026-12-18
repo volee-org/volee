@@ -19,6 +19,15 @@ const FRESH_FOR_A_KEY: Duration = Duration::from_millis(100);
 /// And this recent for a frame. An older one is renewed, and a frame shown on
 /// a trusted check is confirmed once this time has passed.
 const FRESH_FOR_A_FRAME: Duration = Duration::from_millis(300);
+/// How long a pane may take to close after its agent's process ended. A pane
+/// that was the agent's own command closes a moment after it ends: until then
+/// the view cannot tell a pane that closes (GONE) from one that stays (LEFT).
+#[cfg(not(test))]
+const CLOSING: Duration = Duration::from_millis(1500);
+#[cfg(test)]
+const CLOSING: Duration = Duration::from_millis(300);
+/// How often the pane is asked meanwhile.
+const CLOSING_GAP: Duration = Duration::from_millis(50);
 /// How often a silent view answers what its server asks (pings).
 const IDLE: Duration = Duration::from_secs(1);
 
@@ -76,8 +85,25 @@ pub(crate) fn serve(
     emit: &mut dyn FnMut(Update),
 ) {
     if let Err(end) = view(backend, processes, receiver, emit) {
-        emit(end);
+        emit(settled(end, backend, processes));
     }
+}
+
+/// What ends a view that saw the agent's process end. The pane may be about to
+/// close, which says GONE and not LEFT: the pane is asked for a moment, and if
+/// it is not there any more, that is what the view says.
+fn settled(end: Update, backend: &mut dyn Backend, processes: &dyn Processes) -> Update {
+    if !matches!(&end, Update::Left(why) if why == presence::ENDED) {
+        return end;
+    }
+    let until = Instant::now() + CLOSING;
+    while Instant::now() < until {
+        if let Err(fault) = backend.tty(processes) {
+            return fault.into();
+        }
+        std::thread::sleep(CLOSING_GAP);
+    }
+    end
 }
 
 fn view(
@@ -300,6 +326,46 @@ mod tests {
         });
         assert_eq!(pane.sent, []);
         assert!(matches!(said[..], [Update::Frame(_), Update::Left(_)]));
+    }
+
+    /// A pane that closes once the agent's process ended: it answers the first
+    /// question (the view's opening) and then says it is gone.
+    struct Closing(u32);
+
+    impl Backend for Closing {
+        fn tty(&mut self, _: &dyn Processes) -> Result<Option<String>, Fault> {
+            self.0 += 1;
+            if self.0 > 1 {
+                return Err(Fault::Gone("tmux has no pane %1.".into()));
+            }
+            Ok(Some("ttys001".into()))
+        }
+        fn read(&mut self) -> Result<Frame, Fault> {
+            Ok(Frame::default())
+        }
+        fn send(&mut self, _: &Input) -> Result<(), Fault> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_pane_that_closes_after_its_agent_ended_is_gone_not_left() {
+        let (_sender, receiver) = mpsc::channel();
+        let mut said = Vec::new();
+        serve(
+            &mut Closing(0),
+            &Agent(RefCell::new(vec![false])),
+            &receiver,
+            &mut |u| said.push(u),
+        );
+        assert!(matches!(&said[..], [Update::Gone(why)] if why.contains("no pane")));
+    }
+
+    #[test]
+    fn a_pane_that_stays_after_its_agent_ended_is_left() {
+        // The ordinary fake pane answers for ever: a shell stayed behind.
+        let (_, said) = drive(vec![false], vec![]);
+        assert!(matches!(&said[..], [Update::Left(why)] if why == presence::ENDED));
     }
 
     #[test]
