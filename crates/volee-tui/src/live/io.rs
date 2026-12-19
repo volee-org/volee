@@ -91,24 +91,25 @@ fn target(
     // Without a pane, or in one volee cannot read, today's answer: go there
     // (herdr), or say where the agent is.
     let go = || see::see(name, session, info, adapters, env, &see::terminal_of);
+    // A session of Claude Code's background has no pane: it is opened here, as
+    // a client of the session (ADR 0024), with or without a multiplexer. No
+    // adapter is asked: a pane found by directory is a guess, and the session
+    // is not in it.
+    if info.background {
+        let short: String = session.chars().take(8).collect();
+        return Err(Not::Attach(
+            crate::terminal::attach_background(
+                &opening.claude,
+                &short,
+                &info.cwd,
+                name,
+                Some(session.to_owned()),
+            )
+            .program,
+        ));
+    }
     let (found, failures) = volee_mux::locate(adapters, &whereabouts(info));
     let Some((adapter, found)) = found else {
-        // A session of Claude Code's background has no pane: it is opened
-        // here, as a client of the session (ADR 0036), with or without a
-        // multiplexer.
-        if info.background {
-            let short: String = session.chars().take(8).collect();
-            return Err(Not::Attach(
-                crate::terminal::attach_background(
-                    &opening.claude,
-                    &short,
-                    &info.cwd,
-                    name,
-                    Some(session.to_owned()),
-                )
-                .program,
-            ));
-        }
         let silent = failures
             .iter()
             .find(|why| matches!(why, MuxError::Program(_)));
@@ -210,6 +211,13 @@ pub(crate) fn look(socket: &Path, home: &Path, session: &str) -> Result<Sight, S
     let env = volee_mux::process_env();
     let adapters = volee_mux::detect(home, &env);
     let info = ask(socket, session)?;
+    if info.background {
+        // No pane to look for: it opens in volee, by `claude attach`.
+        return Ok(Sight {
+            background: true,
+            ..Sight::default()
+        });
+    }
     let (found, failures) = volee_mux::locate(&adapters, &whereabouts(&info));
     let mut sight = Sight {
         silent: failures
@@ -244,4 +252,80 @@ pub(crate) fn locator(
         }
     });
     asks
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use volee_mux::{Found, Pane};
+
+    use super::*;
+
+    /// A multiplexer that finds a pane by directory, as Rex does for the only
+    /// pane of a folder.
+    #[derive(Debug)]
+    struct Guess;
+
+    impl Multiplexer for Guess {
+        fn name(&self) -> &'static str {
+            "rex"
+        }
+        fn available(&self) -> bool {
+            true
+        }
+        fn current(&self, _: &Vars) -> bool {
+            false
+        }
+        fn locate(&self, _: &Whereabouts) -> Result<Option<Found>, MuxError> {
+            Ok(Some(Found {
+                pane: Pane {
+                    server: "s".into(),
+                    session: "main".into(),
+                    session_label: "main".into(),
+                    window: "w".into(),
+                    id: "p1".into(),
+                },
+                how: How::Directory,
+            }))
+        }
+        fn show(&self, _: &Pane) -> Result<volee_mux::Shown, MuxError> {
+            Err(MuxError::Unsupported("rex"))
+        }
+    }
+
+    fn opening() -> Opening {
+        Opening {
+            session: "7c31e0b2-aaaa".into(),
+            name: "volee-docs".into(),
+            claude: "/bin/claude".into(),
+            size: volee_live::Size {
+                columns: 80,
+                rows: 24,
+            },
+        }
+    }
+
+    fn info(background: bool) -> PaneInfo {
+        PaneInfo {
+            pid: Some(42),
+            parent_pid: None,
+            cwd: PathBuf::from("/code/volee"),
+            env: BTreeMap::new(),
+            background,
+        }
+    }
+
+    #[test]
+    fn a_background_session_opens_by_attach_even_when_a_pane_is_found_by_directory() {
+        let adapters: Vec<Box<dyn Multiplexer>> = vec![Box::new(Guess)];
+        let result = target(&opening(), &info(true), &adapters, &Vars::new());
+        let Err(Not::Attach(program)) = result else {
+            panic!("a background session must open by claude attach");
+        };
+        assert_eq!(program.argv, ["/bin/claude", "attach", "7c31e0b2"]);
+        // A session that is not in the background keeps the guess refused.
+        let result = target(&opening(), &info(false), &adapters, &Vars::new());
+        assert!(matches!(result, Err(Not::Instead(_))));
+    }
 }

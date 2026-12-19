@@ -1249,3 +1249,38 @@ fn the_question_to_update_never_covers_another_window() {
     app.offer_update("/home/me/.claude/settings.json".into());
     assert_eq!(app.overlay, Some(Overlay::Help));
 }
+
+/// A question volee held for an hour and let go: the session still waits in
+/// Claude Code, but no decision is held any more.
+fn with_expired_question(app: &mut App, session: &str) {
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == session {
+            agent.alive = true;
+            agent.state = Some(AgentState::NeedsInput {
+                request: volee_core::state::InputRequest::Question,
+            });
+        }
+    }
+    app.snapshot.decisions.retain(|d| d.session_id != session);
+}
+
+#[test]
+fn an_expired_question_stays_in_for_you_and_says_where_to_answer() {
+    for (width, height) in [(190, 50), (100, 30), (80, 24)] {
+        let mut app = app();
+        with_expired_question(&mut app, "docs-api");
+        app.selected = Some("docs-api".to_owned());
+        let (waiting, _) = app.column();
+        assert!(waiting.iter().any(|a| a.session_id == "docs-api"));
+        if width == 190 {
+            let shown = screen(&mut app, width, height);
+            assert!(shown.contains("answer in its terminal"), "{shown}");
+        }
+        press(&mut app, &[KeyCode::Char('o')]);
+        let sheet = screen(&mut app, width, height);
+        assert!(
+            sheet.contains("no longer holds this question"),
+            "{width}x{height}\n{sheet}"
+        );
+    }
+}

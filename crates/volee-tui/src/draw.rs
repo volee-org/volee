@@ -741,6 +741,10 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let detail = if status.waits_for_you() {
                 app.decision(&agent.session_id)
                     .map(|d| d.summary.clone())
+                    .or_else(|| {
+                        panel::expired_question(app, agent)
+                            .map(|_| "answer in its terminal (↵)".to_owned())
+                    })
                     .or_else(|| agent.doing.clone())
                     .or_else(|| agent.waiting_for.clone())
                     .unwrap_or_default()
