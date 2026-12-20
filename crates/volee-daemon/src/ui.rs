@@ -535,7 +535,7 @@ pub(crate) async fn close_mission(
         .get()
         .and_then(|ui| ui.latest.borrow().clone())
         .unwrap_or_default();
-    if let Some(lines) = volee_proto::mission::refusal(&snapshot, &params.name) {
+    if let Some(lines) = volee_proto::mission::refusal(&snapshot, &params.name, params.frozen) {
         return Err(DaemonError::InvalidParams(lines.join("\n")));
     }
     // Whoever asks, for the journal and for what stays.
@@ -984,6 +984,7 @@ impl Sources {
                 .or_else(|| seen.model.as_deref().map(transcript::model_label)),
             context_percent: meta.map(|meta| meta.context_percent),
             subagents,
+            stopped_last: card.hooks.activity.stopped_last(),
             doing: seen.doing.filter(|_| busy),
             sent: seen.sent,
             hooks_lead,

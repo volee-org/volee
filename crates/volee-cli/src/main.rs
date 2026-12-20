@@ -468,6 +468,11 @@ enum MissionCommand {
         /// the mission is not consent to lose them.
         #[arg(long = "remove", value_name = "WORKTREE")]
         remove: Vec<String>,
+        /// Close past a coordinator that Claude Code lists as working although
+        /// it ended its turn and every worker has finished. The refusal says
+        /// when this applies; an agent really at work always blocks.
+        #[arg(long)]
+        frozen: bool,
     },
 }
 
@@ -596,7 +601,8 @@ fn async_main(command: Command) -> ExitCode {
                 dry_run,
                 json,
                 remove,
-            }) => cmd::mission::close(name, summary, dry_run, json, remove).await,
+                frozen,
+            }) => cmd::mission::close(name, summary, dry_run, json, remove, frozen).await,
             Command::Mcp { join, harness } => cmd::mcp::join(&join, &harness).await,
             Command::Completions { shell } => match completions(shell, &mut std::io::stdout()) {
                 // The reader stopped early (`| head`): nothing to report.

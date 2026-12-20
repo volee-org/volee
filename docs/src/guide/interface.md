@@ -235,6 +235,10 @@ Closing tidies, and only by proof (ADR 0028):
 - **A worker's worktree** is removed only by the rule of **Worktrees**: its work
   proven in the base, a clean tree, nobody inside. Otherwise it stays and the
   reason is said. A worker that stays moves under the lead.
+- **A coordinator that seems frozen**: listed as working, yet its latest
+  hook is a stop and everything else of the mission rests. The window says so
+  in yellow ("Needs your confirmation") and Enter is that confirmation. An
+  agent really at work, or waiting for you, still refuses the close.
 - **What git does not show** also keeps a worktree: files it ignores that
   nothing else holds (a lab, a database, notes: not `target`, `node_modules` or
   other build outputs). The window says what, how many and where

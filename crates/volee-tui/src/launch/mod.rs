@@ -430,7 +430,9 @@ fn finishing(kind: Kind, volee: &str) -> String {
          worker's worktree goes only when its work landed in the base, its tree is clean and no \
          one is inside; otherwise it stays and the command says why. Files git ignores that nothing else \
          keeps (a lab, a database) also keep a worktree: the report says what, how many and \
-         where. Never add `--remove <worktree>` on your own: ask the person, per worktree, with \
+         where. If it refuses because a coordinator seems frozen, tell the person what it says and add \
+         `--frozen` only on their yes (a coordinator really at work always blocks). \
+         Never add `--remove <worktree>` on your own: ask the person, per worktree, with \
          `ask_human`; a yes to closing the mission is not that consent. Branches stay. A worker \
          that stays moves under you. Then check with `{volee} ls` and `{volee} mission ls --all` \
          and tell the person in one line what was stopped, tidied and kept.\n"

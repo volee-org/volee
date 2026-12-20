@@ -189,6 +189,10 @@ pub struct UiAgent {
     pub context_percent: Option<u8>,
     /// The subagents it started, oldest first.
     pub subagents: Vec<Subagent>,
+    /// The newest hook volee received from it is a stop: it ended its turn
+    /// and nothing it did came after.
+    #[serde(default)]
+    pub stopped_last: bool,
     /// The last tool call it started, in one line.
     pub doing: Option<String>,
     /// The last messages it sent to other agents, oldest first.

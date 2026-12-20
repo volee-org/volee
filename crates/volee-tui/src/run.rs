@@ -923,6 +923,8 @@ fn close_mission(
         let closing = crate::close::Closing {
             summary: text,
             by: None,
+            // The window said it, and Enter confirmed.
+            frozen: true,
         };
         let acted = match crate::close::run(&plan, &closing, &reach) {
             Ok(report) => Acted {

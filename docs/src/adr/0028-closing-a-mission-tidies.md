@@ -81,3 +81,47 @@ stricter delivery check) without a second copy.
 - **Let a lead close without being asked.** The person decides when a mission
   is over; a model deciding it from its own reading is how a mission closes
   with work still to review.
+
+## A coordinator that seems frozen
+
+A coordinator that ends its turn without waiting for its workers can stay
+listed as working: `volee` maps Claude Code's `state: working` before its
+`status: idle` (`volee-harness` `session_state`), so the card says working,
+the close is refused, and the person has no way out. The essai of 2026-12-18
+(B1) saw it with Claude Code 2.1.352: `status: idle, state: working` for a
+coordinator whose workers were `done`.
+
+### What was measured
+
+Two real runs on the journeys' test account (isolated daemon and
+`CLAUDE_CONFIG_DIR`), Claude Code 2.1.353, a lead starting one mission with
+one worker, the coordinator told to end its turn after launching it:
+
+| Run | Coordinator | Worker |
+| --- | --- | --- |
+| 1: haiku coordinator, worker done in under 5 s | `claude agents --json`: `kind: interactive, status: idle`, no `state` key. Hooks: `UserPromptSubmit, PreToolUse, PostToolUse, Stop`, then `SubagentStop`, later `Notification`. volee: working for the first 4 s (until its poll saw the stop), idle after. | `busy`, then `idle`; file made; no open tool call at the end |
+| 2: sonnet (low) coordinator, worker sleeps 75 s | same, for the 100 s measured: `status: idle`, no `state`, volee idle 5 s after the `Stop`, never working again | `status: busy`, volee working, last hook `PreToolUse` with an open `Bash` call in its transcript the whole time, then `Stop` |
+
+So B1 was **not reproduced** on 2.1.353: the `state` key was never there.
+What distinguishes a coordinator really at work, in what could be measured:
+its newest hook is not a stop (a `PreToolUse`, `UserPromptSubmit`...), or it
+has a running subagent. What the frozen one has: a `Stop` as its newest hook
+and no subagent at work, while Claude Code still says `state: working`. The
+rule rests on that, which volee already stores (`Activity::stopped_last`),
+and not on the `state` field, so it holds whatever Claude Code reports.
+
+### Decision
+
+- A coordinator (place `mission`) listed as working whose newest hook is a
+  stop, with no running subagent, **seems frozen**. Only coordinators: a
+  worker listed as working always blocks.
+- If nothing else of the mission blocks (no permission, question, waiting
+  agent, failure, working worker, running subagent), closing is possible with
+  a confirmation that says what happens: Enter in the `space a c` window
+  (shown in yellow), `--frozen` on `volee mission close`. Without it the
+  refusal names the option. The daemon applies the same rule
+  (`CloseMissionParams.frozen`).
+- A coordinator at work (a hook after the stop, a running subagent) blocks
+  even with the option, and so does everything that blocked before.
+- The L3 protection (sensitive items) applies as for any close.
+- Not part of this version: waking the coordinator when a worker finishes.

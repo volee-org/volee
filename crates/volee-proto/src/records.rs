@@ -93,4 +93,8 @@ pub struct CloseMissionParams {
     /// One line on what was stopped, tidied and kept, for the journal.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub report: String,
+    /// The person confirmed that a coordinator which says it works but ended
+    /// its turn is frozen (`volee_proto::mission`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub frozen: bool,
 }

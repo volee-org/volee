@@ -266,6 +266,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
             why: "uncommitted changes".to_owned(),
             ..Note::default()
         }],
+        frozen: Vec::new(),
     };
     assert_eq!(
         report.lines(),
@@ -467,4 +468,66 @@ fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
     .unwrap();
     assert_eq!(agreed.tidy.len(), 1);
     assert!(agreed.tidy[0].consented);
+}
+
+fn frozen_snapshot() -> Snapshot {
+    // The coordinator is listed as working but its last hook is a stop; the
+    // worker finished.
+    let mut coordinator = agent("c1", "coord", Place::Mission, "/r");
+    coordinator.state = Some(AgentState::Working);
+    coordinator.stopped_last = true;
+    let mut worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    worker.state = Some(AgentState::Done);
+    snapshot(vec![coordinator, worker])
+}
+
+#[test]
+fn a_coordinator_that_ended_its_turn_needs_the_confirmation() {
+    let snap = frozen_snapshot();
+    let found = plan(
+        &snap,
+        "m",
+        None,
+        &[main_row(), row("/r/.wt/api", "api")],
+        &|a| pane(&a.session_id),
+    )
+    .unwrap();
+    assert_eq!(found.frozen, ["coord"]);
+    // The dry run says so, and names how to go on.
+    let lines = found.expected().lines();
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("Needs your confirmation: coord is listed as working"))
+    );
+    assert!(lines.iter().any(|l| l.contains("--frozen")));
+    // Without the confirmation `run` refuses before touching anything, and
+    // names the option.
+    let reach = Reach {
+        socket: PathBuf::from("/nonexistent.sock"),
+        home: PathBuf::from("/nonexistent"),
+        claude: "/nonexistent/claude".to_owned(),
+        env: std::collections::BTreeMap::default(),
+    };
+    let refused = run(&found, &Closing::default(), &reach).unwrap_err();
+    assert!(refused.starts_with("Not closed, nothing changed:"));
+    assert!(refused.contains("mission close m --frozen"));
+}
+
+#[test]
+fn work_proved_by_a_hook_blocks_even_with_the_confirmation() {
+    for (hook_after_stop, subagent) in [(false, true), (true, false)] {
+        let mut snap = frozen_snapshot();
+        let coordinator = &mut snap.agents[0];
+        coordinator.stopped_last = !hook_after_stop;
+        if subagent {
+            coordinator.subagents.push(volee_proto::ui::Subagent {
+                started_at: 1,
+                ended_at: None,
+                ..Default::default()
+            });
+        }
+        let refused = plan(&snap, "m", None, &[], &|a| pane(&a.session_id)).unwrap_err();
+        assert!(refused[1].contains("coord"), "{refused:?}");
+    }
 }

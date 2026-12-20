@@ -749,7 +749,7 @@ impl App {
 
     /// Says why, when the mission cannot be closed.
     fn refused_to_close(&mut self, mission: &str) -> bool {
-        let Some(lines) = volee_proto::mission::refusal(&self.snapshot, mission) else {
+        let Some(lines) = volee_proto::mission::refusal(&self.snapshot, mission, true) else {
             return false;
         };
         self.overlay = Some(Overlay::Told(Report {

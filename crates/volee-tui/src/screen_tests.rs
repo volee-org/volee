@@ -499,6 +499,42 @@ fn x_asks_before_it_closes_a_mission() {
 }
 
 #[test]
+fn a_coordinator_that_seems_frozen_is_closed_past_only_on_the_windows_confirmation() {
+    let mut app = on_mission("checkout");
+    let mut frozen = resting();
+    for agent in &mut frozen.agents {
+        if agent.session_id == "checkout" {
+            agent.state = Some(AgentState::Working);
+            agent.stopped_last = true;
+        }
+    }
+    app.take(frozen);
+    let keys = [KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')];
+    assert_eq!(
+        press(&mut app, &keys),
+        Some(Effect::PlanClose("checkout".to_owned()))
+    );
+    let plan = {
+        let find = |_: &volee_proto::ui::UiAgent| Err("not here".to_owned());
+        let inspect =
+            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &[],
+            find: &find,
+            inspect: &inspect,
+        };
+        crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
+    };
+    assert_eq!(plan.frozen.len(), 1);
+    app.can_close("checkout", Ok(plan.clone()));
+    insta::assert_snapshot!("close_frozen_100x30", screen(&mut app, 100, 30));
+    assert!(matches!(
+        press(&mut app, &[KeyCode::Enter]),
+        Some(Effect::Close(..))
+    ));
+}
+
+#[test]
 fn a_mission_with_work_going_on_is_not_closed() {
     let mut app = on_mission("docs-api");
     let mut working = resting();

@@ -13,7 +13,7 @@
 
 use volee_core::state::{AgentState, InputRequest};
 
-use crate::ui::{DecisionKind, Snapshot, UiAgent};
+use crate::ui::{DecisionKind, Place, Snapshot, UiAgent};
 
 /// The first line of every refusal, whoever is refused.
 pub const NOT_CLOSED: &str = "Not closed, nothing changed:";
@@ -26,6 +26,8 @@ enum Standing {
     Waiting,
     Failed,
     Working,
+    /// A coordinator that says it works although it ended its turn.
+    Frozen,
     Other,
 }
 
@@ -49,10 +51,21 @@ fn standing(snapshot: &Snapshot, agent: &UiAgent) -> Standing {
             InputRequest::Question => Standing::Question,
             InputRequest::Dialog | InputRequest::Other { .. } => Standing::Waiting,
         },
+        Some(AgentState::Working) if frozen_looking(agent) => Standing::Frozen,
         Some(AgentState::Working | AgentState::Launching) => Standing::Working,
         Some(AgentState::Failed) => Standing::Failed,
         _ => Standing::Other,
     }
+}
+
+/// A coordinator whose latest hook is a stop and that has no subagent at
+/// work: Claude Code still lists it as working (`state: working` beside
+/// `status: idle`), but nothing proves it. Any hook after the stop, a running
+/// subagent, or an agent that is not a coordinator is not this.
+fn frozen_looking(agent: &UiAgent) -> bool {
+    agent.place == Place::Mission
+        && agent.stopped_last
+        && agent.subagents.iter().all(|s| s.ended_at.is_some())
 }
 
 /// The name of an agent as people read it.
@@ -81,6 +94,7 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                 Standing::Waiting => "waits for you in its terminal",
                 Standing::Failed => "stopped on an error",
                 Standing::Working => "is working",
+                Standing::Frozen => return None,
                 _ if running => "has a subagent working",
                 Standing::Other => return None,
             };
@@ -89,11 +103,47 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
         .collect()
 }
 
-/// The refusal as it is shown: its title line, then why. `None` when the
-/// mission may be closed.
+/// The coordinators of `mission` that seem frozen: listed as working, but
+/// they ended their turn and nothing shows them at work. Only meaningful
+/// when [`holds_open`] is empty: any agent really at work, or waiting for
+/// the person, always blocks.
 #[must_use]
-pub fn refusal(snapshot: &Snapshot, mission: &str) -> Option<Vec<String>> {
+pub fn frozen(snapshot: &Snapshot, mission: &str) -> Vec<String> {
+    snapshot
+        .agents
+        .iter()
+        .filter(|a| a.mission.as_deref() == Some(mission))
+        .filter(|a| standing(snapshot, a) == Standing::Frozen)
+        .map(display_name)
+        .collect()
+}
+
+/// What the person confirms when they close past a frozen coordinator.
+#[must_use]
+pub fn frozen_line(name: &str) -> String {
+    format!(
+        "{name} is listed as working, but it ended its turn and every worker has finished: \
+         it seems frozen."
+    )
+}
+
+/// The refusal as it is shown: its title line, then why. `None` when the
+/// mission may be closed. A frozen coordinator is refused too unless the
+/// person confirmed (`frozen`), and the refusal then names the option.
+#[must_use]
+pub fn refusal(snapshot: &Snapshot, mission: &str, confirmed: bool) -> Option<Vec<String>> {
     let mut lines = holds_open(snapshot, mission);
+    if lines.is_empty() && !confirmed {
+        lines = frozen(snapshot, mission)
+            .iter()
+            .map(|name| frozen_line(name))
+            .collect();
+        if !lines.is_empty() {
+            lines.push(format!(
+                "To close anyway: volee mission close {mission} --frozen."
+            ));
+        }
+    }
     if lines.is_empty() {
         return None;
     }
@@ -126,7 +176,7 @@ mod tests {
     #[test]
     fn an_idle_mission_closes() {
         let snap = snapshot(vec![agent("s1", "a")]);
-        assert!(refusal(&snap, "m").is_none());
+        assert!(refusal(&snap, "m", false).is_none());
     }
 
     #[test]
@@ -141,7 +191,7 @@ mod tests {
     fn a_working_agent_holds_the_mission_open() {
         let mut busy = agent("s1", "coordinator");
         busy.state = Some(AgentState::Working);
-        let lines = refusal(&snapshot(vec![busy]), "m").unwrap();
+        let lines = refusal(&snapshot(vec![busy]), "m", false).unwrap();
         assert_eq!(lines, [NOT_CLOSED, "coordinator is working."]);
     }
 
@@ -196,5 +246,52 @@ mod tests {
             holds_open(&snapshot(vec![busy]), "m"),
             ["01234567 is working."]
         );
+    }
+
+    fn coordinator(stopped_last: bool) -> UiAgent {
+        let mut c = agent("c", "coord");
+        c.place = Place::Mission;
+        c.state = Some(AgentState::Working);
+        c.stopped_last = stopped_last;
+        c
+    }
+
+    #[test]
+    fn a_coordinator_whose_last_hook_is_a_stop_seems_frozen_and_needs_the_option() {
+        let snap = snapshot(vec![coordinator(true), agent("w", "worker")]);
+        assert_eq!(holds_open(&snap, "m"), Vec::<String>::new());
+        assert_eq!(frozen(&snap, "m"), ["coord"]);
+        let lines = refusal(&snap, "m", false).unwrap();
+        assert_eq!(lines[0], NOT_CLOSED);
+        assert!(lines[1].contains("coord is listed as working"));
+        assert_eq!(lines[2], "To close anyway: volee mission close m --frozen.");
+        assert!(refusal(&snap, "m", true).is_none());
+    }
+
+    #[test]
+    fn a_hook_after_the_stop_or_a_running_subagent_proves_the_work() {
+        for snap in [snapshot(vec![coordinator(false)]), {
+            let mut c = coordinator(true);
+            c.subagents.push(Subagent {
+                started_at: 1,
+                ended_at: None,
+                ..Subagent::default()
+            });
+            snapshot(vec![c])
+        }] {
+            assert_eq!(frozen(&snap, "m"), Vec::<String>::new());
+            assert_eq!(refusal(&snap, "m", true).unwrap().len(), 2);
+        }
+    }
+
+    #[test]
+    fn a_worker_listed_as_working_always_blocks_and_a_frozen_one_alone_does_not() {
+        let mut worker = agent("w", "worker");
+        worker.state = Some(AgentState::Working);
+        worker.stopped_last = true;
+        // Frozen looks only at coordinators.
+        let snap = snapshot(vec![coordinator(true), worker]);
+        assert_eq!(holds_open(&snap, "m"), ["worker is working."]);
+        assert_eq!(refusal(&snap, "m", true).unwrap()[1], "worker is working.");
     }
 }

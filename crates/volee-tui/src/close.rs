@@ -26,7 +26,7 @@ use volee_mux::Vars;
 use volee_proto::act::{TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy};
 use volee_proto::blocking;
 use volee_proto::methods::Empty;
-use volee_proto::mission::{display_name, refusal};
+use volee_proto::mission::{display_name, frozen, frozen_line, refusal};
 use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
 use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent};
 
@@ -104,6 +104,9 @@ pub struct Plan {
     pub kept: Vec<Note>,
     /// The workers that stay, which move under the lead.
     pub under_lead: Vec<String>,
+    /// Coordinators listed as working that seem frozen: closing past them
+    /// needs the person's confirmation.
+    pub frozen: Vec<String>,
 }
 
 /// What was done, or what would be.
@@ -121,6 +124,8 @@ pub struct Report {
     pub tidied: Vec<Tidy>,
     /// Worktrees kept, with why.
     pub kept: Vec<Note>,
+    /// Coordinators that seemed frozen, closed past on confirmation.
+    pub frozen: Vec<String>,
 }
 
 /// The text Claude Code's listing gives for a session that ended.
@@ -188,11 +193,14 @@ pub fn plan(
     allow: &[String],
 ) -> Result<Plan, Vec<String>> {
     let (rows, find) = (machine.rows, machine.find);
-    if let Some(lines) = refusal(snapshot, mission) {
+    // Only what really holds it open: a frozen coordinator is a confirmation
+    // the person gives, said by the plan.
+    if let Some(lines) = refusal(snapshot, mission, true) {
         return Err(lines);
     }
     let mut plan = Plan {
         mission: mission.to_owned(),
+        frozen: frozen(snapshot, mission),
         ..Plan::default()
     };
     // A lead is never part of what closing tidies.
@@ -381,6 +389,7 @@ impl Plan {
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),
             kept: self.kept.clone(),
+            frozen: self.frozen.clone(),
         }
     }
 }
@@ -395,6 +404,17 @@ impl Report {
             ("Closed", "Stopped", "Removed the worktree of")
         };
         let mut lines = vec![format!("{closed} the mission {}.", self.mission)];
+        for name in &self.frozen {
+            lines.push(if self.dry_run {
+                format!(
+                    "Needs your confirmation: {} It is closed past only with `--frozen`, \
+                     or Enter in the window.",
+                    frozen_line(name)
+                )
+            } else {
+                format!("{name} seemed frozen: closed past it on your confirmation.")
+            });
+        }
         if !self.stopped.is_empty() {
             lines.push(format!("{stopped}: {}.", self.stopped.join(", ")));
         }
@@ -457,6 +477,7 @@ impl Report {
             "mission": self.mission,
             "dry_run": self.dry_run,
             "stopped": self.stopped,
+            "frozen": self.frozen,
             "tidied": self.tidied.iter().map(|t| json!({
                 "name": t.name, "branch": t.branch, "path": t.path,
             })).collect::<Vec<_>>(),
@@ -518,6 +539,9 @@ pub struct Closing {
     pub summary: String,
     /// The session of the agent that asks.
     pub by: Option<String>,
+    /// The person confirmed that a coordinator which seems frozen may be
+    /// closed past (`--frozen`, or Enter in the window).
+    pub frozen: bool,
 }
 
 /// How long a stopped agent has to leave the daemon's view before its
@@ -532,8 +556,19 @@ const SETTLE: (u32, Duration) = (8, Duration::from_millis(1000));
 ///
 /// The daemon's refusal or failure to close the mission, in words.
 pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, String> {
+    if !plan.frozen.is_empty() && !closing.frozen {
+        let mut lines = vec![volee_proto::mission::NOT_CLOSED.to_owned()];
+        lines.extend(plan.frozen.iter().map(|name| frozen_line(name)));
+        lines.push(format!(
+            "To close anyway: {} mission close {} --frozen.",
+            volee_proto::command_name(),
+            plan.mission
+        ));
+        return Err(lines.join("\n"));
+    }
     let mut report = Report {
         mission: plan.mission.clone(),
+        frozen: plan.frozen.clone(),
         untouched: plan.untouched.clone(),
         kept: plan.kept.clone(),
         ..Report::default()
@@ -615,6 +650,7 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
         by: closing.by.clone(),
         keep: under_lead,
         report: report.line(),
+        frozen: closing.frozen,
     };
     blocking::call::<RecordsCloseMission>(&reach.socket, params, SLOW)
         .map_err(|error| error.to_string())?;

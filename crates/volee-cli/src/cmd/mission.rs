@@ -34,6 +34,7 @@ pub(crate) async fn close(
     dry_run: bool,
     json: bool,
     remove: Vec<String>,
+    frozen: bool,
 ) -> Result<()> {
     use anyhow::{Context, bail};
     let snapshot = snapshot().await?;
@@ -77,6 +78,7 @@ pub(crate) async fn close(
         let closing = volee_tui::close::Closing {
             summary: summary.unwrap_or_default(),
             by,
+            frozen,
         };
         tokio::task::spawn_blocking(move || volee_tui::close::run(&plan, &closing, &reach))
             .await

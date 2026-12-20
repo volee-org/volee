@@ -639,7 +639,10 @@ fn close_mission(
         return;
     };
     for line in plan.expected().lines().into_iter().skip(1) {
-        let style = if line.starts_with("Not touched") || line.starts_with("Kept") {
+        let style = if line.starts_with("Not touched")
+            || line.starts_with("Kept")
+            || line.starts_with("Needs your confirmation")
+        {
             fg(theme::YELLOW)
         } else {
             fg(theme::TEXT)
