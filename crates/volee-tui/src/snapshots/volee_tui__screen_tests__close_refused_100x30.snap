@@ -10,13 +10,13 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                        lead        ○ idle          38%  ┃
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ○ idle          38%  ┃
-│   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ○ idle          38%  ┃
+│   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ● working       38%  ┃
 │   ◆ checkout         ○ │ ┃ ▸    ├─ ● docs-api                   worker      ✓ finished      38%  ┃
 │   ▸ closed (2)         │ ┃      ╰─ ● web-checkout               worker      ◌ ended         22%  ┃
 │    ┏━ close mission checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓    ┃
 │ ▾ O┃                                                                                        ┃    ┃
 │   ●┃  Not closed, nothing changed:                                                          ┃    ┃
-│   ○┃  docs-api finished work you have not read.                                             ┃    ┃
+│   ○┃  api-orders is working.                                                                ┃    ┃
 │    ┃                                                                                        ┃    ┃
 │    ┃  esc close                                                                             ┃    ┃
 │    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    ┃

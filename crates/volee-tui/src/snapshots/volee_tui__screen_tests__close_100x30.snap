@@ -13,15 +13,15 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ○ idle          38%  ┃
 │▸  ◆ checkout         ○ │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
 │  ┏━ close mission checkout? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│  ┃  Agents: checkout, api-orders, web-checkout (ended), docs-api                              ┃  ┃
+│  ┃  Would stop: checkout, api-orders, docs-api.                                               ┃  ┃
 │ ▾┃                                                                                            ┃  ┃
-│  ┃  It is marked closed, with today's date and this line:                                     ┃  ┃
+│  ┃  The mission is marked closed, with today's date and this line:                            ┃  ┃
 │  ┃  │ Sell more than one thing per cart▏                                                      ┃  ┃
-│  ┃  Nothing is deleted: branches and worktrees stay (tidy them in 5 Worktrees), and a         ┃  ┃
-│  ┃  session still running goes on, on its own.                                                ┃  ┃
+│  ┃  Branches stay. A worker that stays moves under the lead.                                  ┃  ┃
 │  ┃                                                                                            ┃  ┃
 │  ┃  ↵ close   ^u clear   esc cancel                                                           ┃  ┃
-╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
+│  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━━┛
 ╭─ ▸ mission · checkout · idle ─────────────────────────────────────────────────────────── 12 min ─╮
 │ Waits for its next instruction.                                                                  │
 │ Mission: Sell more than one thing per cart                                                       │

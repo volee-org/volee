@@ -446,6 +446,34 @@ enum MissionCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Close a mission, as `space a c` does: refused while a worker of it is
+    /// working or waits for you; its finished agents are stopped, a worker's
+    /// worktree is removed only when its work landed, branches stay.
+    Close {
+        /// The mission's name.
+        name: String,
+        /// The line to keep with it; the first line of its objective when
+        /// absent.
+        #[arg(long)]
+        summary: Option<String>,
+        /// Say what it would stop, tidy and keep; change nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Print JSON.
+        #[arg(long)]
+        json: bool,
+        /// Remove this worktree even though it holds files git ignores that
+        /// nothing else keeps (the report names them, with the word to give
+        /// here: its folder, branch or a worker's name). Repeatable. Closing
+        /// the mission is not consent to lose them.
+        #[arg(long = "remove", value_name = "WORKTREE")]
+        remove: Vec<String>,
+        /// Close past a coordinator that Claude Code lists as working although
+        /// it ended its turn and every worker has finished. The refusal says
+        /// when this applies; an agent really at work always blocks.
+        #[arg(long)]
+        frozen: bool,
+    },
 }
 
 /// The command line, called as the person calls it: in the usage lines,
@@ -567,6 +595,14 @@ fn async_main(command: Command) -> ExitCode {
             Command::Mission(MissionCommand::Ls { all, json }) => {
                 cmd::mission::list(all, json).await
             }
+            Command::Mission(MissionCommand::Close {
+                name,
+                summary,
+                dry_run,
+                json,
+                remove,
+                frozen,
+            }) => cmd::mission::close(name, summary, dry_run, json, remove, frozen).await,
             Command::Mcp { join, harness } => cmd::mcp::join(&join, &harness).await,
             Command::Completions { shell } => match completions(shell, &mut std::io::stdout()) {
                 // The reader stopped early (`| head`): nothing to report.

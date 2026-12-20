@@ -114,8 +114,9 @@ that waits for them.
 ## Leads and missions
 
 What volee launches is recorded: who is a lead, a coordinator or a worker, for
-whom, and which missions are closed. A mission is closed by you
-([ADR 0019](../adr/0019-closing-a-mission.md)).
+whom, and which missions are closed. A mission is closed by you, or by an
+agent you asked ([ADR 0019](../adr/0019-closing-a-mission.md),
+[ADR 0028](../adr/0028-closing-a-mission-tidies.md)).
 
 ## Store
 

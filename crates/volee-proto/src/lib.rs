@@ -20,6 +20,7 @@ pub mod act;
 pub mod blocking;
 pub mod client;
 pub mod methods;
+pub mod mission;
 pub mod notice;
 pub mod paths;
 pub mod questions;

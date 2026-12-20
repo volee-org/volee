@@ -27,7 +27,6 @@ use volee_proto::act::{
 };
 use volee_proto::blocking;
 use volee_proto::methods::{Empty, Method};
-use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
@@ -95,6 +94,8 @@ enum Message {
     There(String, live::Sight),
     /// Whether this session can be ended, and how.
     CanEnd(String, Result<end::Target, String>),
+    /// What closing a mission would do, or why it cannot be closed.
+    CanClose(String, Result<crate::close::Plan, Vec<String>>),
     /// What the setup asked for.
     Setup(Box<SetupReply>),
     /// The repositories after a change of the list.
@@ -301,6 +302,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     app.can_end(session, found);
                     None
                 }
+                Message::CanClose(mission, found) => {
+                    app.can_close(&mission, found);
+                    None
+                }
                 Message::Saw(report) => {
                     app.overlay = Some(Overlay::Told(report));
                     None
@@ -391,6 +396,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     check_end(&app, session, &options.socket, &home, &sender);
                 }
                 Some(Effect::End(session, target)) => finish(&app, &session, target, &sender),
+                Some(Effect::PlanClose(mission)) => {
+                    plan_close(&app, mission, &options.socket, &home, &sender);
+                }
+                Some(Effect::Close(plan, text)) => {
+                    close_mission(&app, *plan, text, &options.socket, &home, &sender);
+                }
                 Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
                 Some(Effect::KeepLook(chosen)) => {
                     if let Err(error) = theme::settings::save(&options.settings, &chosen) {
@@ -647,16 +658,6 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::Worktrees => {
                 blocking::call::<WorktreesList>(&socket, Empty {}, slow).map(Reply::Worktrees)
             }
-            Call::CloseMission(name, summary) => {
-                let message = format!("Mission {name} is closed.");
-                let params = CloseMissionParams { name, summary };
-                blocking::call::<RecordsCloseMission>(&socket, params, quick).map(|_| {
-                    Reply::Acted {
-                        title: "close",
-                        acted: Acted { ok: true, message },
-                    }
-                })
-            }
             Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
                 &socket,
                 volee_proto::roles::LinkParams {
@@ -882,6 +883,64 @@ fn look_to_end(
     let env = volee_mux::process_env();
     let adapters = volee_mux::detect(home, &env);
     end::find(session, &end::listing(claude)?, &info, &adapters)
+}
+
+/// What the client needs to reach the machine for a mission's close.
+fn reach(app: &App, socket: &Path, home: &Path) -> crate::close::Reach {
+    crate::close::Reach {
+        socket: socket.to_owned(),
+        home: home.to_owned(),
+        claude: app.launching.claude.clone(),
+        env: volee_mux::process_env(),
+    }
+}
+
+/// Looks at what closing a mission does, off the loop.
+fn plan_close(app: &App, mission: String, socket: &Path, home: &Path, sender: &Sender<Message>) {
+    let (snapshot, reach, sender) = (
+        app.snapshot.clone(),
+        reach(app, socket, home),
+        sender.clone(),
+    );
+    thread::spawn(move || {
+        let found = crate::close::plan_for(&snapshot, &mission, None, &[], &reach);
+        let _ = sender.send(Message::CanClose(mission, found));
+    });
+}
+
+/// Closes a mission as confirmed, off the loop: stops what is done, tidies
+/// what landed, then records the close.
+fn close_mission(
+    app: &App,
+    plan: crate::close::Plan,
+    text: String,
+    socket: &Path,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
+    let (reach, sender) = (reach(app, socket, home), sender.clone());
+    thread::spawn(move || {
+        let closing = crate::close::Closing {
+            summary: text,
+            by: None,
+            // The window said it, and Enter confirmed.
+            frozen: true,
+        };
+        let acted = match crate::close::run(&plan, &closing, &reach) {
+            Ok(report) => Acted {
+                ok: true,
+                message: report.lines().join("\n"),
+            },
+            Err(why) => Acted {
+                ok: false,
+                message: why,
+            },
+        };
+        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+            title: "close",
+            acted,
+        })));
+    });
 }
 
 /// Ends what was confirmed, off the loop.
