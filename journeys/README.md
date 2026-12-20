@@ -63,6 +63,7 @@ volee made to `claude`, in `<folder>/<journey>-<id>/`.
 | `question` | alpha | one haiku, four questions | a question shows as a card while Claude Code shows its own dialog; answered in volee (a choice, free text, several choices) the dialog closes by itself; answered in the agent's terminal the card leaves; proved by the transcript's tool results |
 | `question-nomux` | alpha | one haiku | the same, with volee in a terminal that is in no multiplexer |
 | `connection-update` | none | none | a connection written by 0.19.1 on the run's own account: volee asks once to update it, only Enter writes, `esc` asks again, `n` is remembered and `agents status` still says outdated; proved by the screen and the digest of the run's account file |
+| `stale-window` | none | none | a window left open while volee is updated: the installed program is replaced, then the daemon restarted; within 30 s a `STALE` line names the window's version and the new one and says to quit (`q`) and run `volee` again, at 80x24, 100x30 and 190x50; the window stays open until `q`, and a new one does not warn. Builds a second, older volee once (`VOLEE_JOURNEY_OLDER=<binary>` skips it) |
 
 Not covered yet: finished work (read, review, merge), the live view and `p`,
 launching from `+`, `X`, `x`, the worktrees view, themes (`T`), `S`, `s`, `D`.
