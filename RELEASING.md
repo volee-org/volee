@@ -113,6 +113,8 @@ one caused by volee is fixed first. They use their own directories, port and
 daemon, and never run in CI. `stale_window` builds a second, older volee (a copy of the
 tree with a lower version) to prove that an open window warns when the installed
 program and the daemon move on; give it one with `VOLEE_JOURNEY_OLDER=<binary>` to skip that build.
+`close_by_lead` covers a lead closing a mission only when the person asks (and never on another
+agent's words), and what the close tidies. It uses real agents on the test account.
 
 ### 1. Choose the version
 

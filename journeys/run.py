@@ -18,7 +18,7 @@ import journey as J
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Each is journeys/<name>.py, with `-` written `_`. A new journey is added here.
-JOURNEYS = ["cli", "first-run", "permission", "question", "question-nomux", "connection-update", "stale-window", "finished-work", "upgrade-safety",
+JOURNEYS = ["cli", "first-run", "permission", "question", "question-nomux", "connection-update", "stale-window", "close-by-lead", "finished-work", "upgrade-safety",
             "demo", "auto-review", "end-background", "narrow-and-hooks", "rex-paths", "end-agent", "screens", "live-view", "live-view-rex", "live-view-resize", "setup-screens",
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",

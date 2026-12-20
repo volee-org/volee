@@ -152,3 +152,18 @@ def new_worker(j, ui, sandbox, name, task, model_steps=2):
     ui.type(task)
     ui.keys("Tab", "Tab", *["Right"] * model_steps)
     ui.keys("Tab", "Right")
+
+
+def window_of(j, word):
+    """The pane of the tab volee opened for the agent named `word` (its window name or its
+    screen carries the name), or None."""
+    found = [pane for name, pane in j.windows() if word in name]
+    if found:
+        return found[0]
+    return next((pane for name, pane in j.windows() if name != "volee" and word in pane.screen()), None)
+
+
+def closes(agent):
+    """The Bash calls of an agent that run `volee mission close`, with what came back."""
+    return [c for c in agent.tool_calls("Bash")
+            if "mission close" in c["input"].get("command", "")]
