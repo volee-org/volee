@@ -312,6 +312,27 @@ fn banner(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
         Connection::Connecting => return true,
         Connection::Online => {}
     }
+    // An old window is told, whatever else the line would say (ADR 0029).
+    if let Some(stale) = &app.stale {
+        let text = stale.line(area.width.saturating_sub(10));
+        let x = put(
+            buffer,
+            area.x + 1,
+            area.y,
+            7,
+            " STALE ",
+            badge(theme::YELLOW),
+        ) + 1;
+        put(
+            buffer,
+            x,
+            area.y,
+            area.right().saturating_sub(x),
+            &text,
+            bold(theme::YELLOW),
+        );
+        return true;
+    }
     if app.setup.as_ref().is_some_and(|s| s.nothing_written()) {
         put(
             buffer,

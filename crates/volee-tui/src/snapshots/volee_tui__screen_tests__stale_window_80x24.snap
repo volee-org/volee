@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+  STALE  old window 0.20.1 · now 0.21.0. Press q, then run volee again.
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                                                                              ┃
+┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
+┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
+┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
+┃ ▸    ├─ ● api-orders                        worker      ◉ permission    38%  ┃
+┃      │  ├─ ◇ Explore: cart totals                                  ● 2 min   ┃
+┃      │  ╰─ ◇ run tests: pytest orders                              ✓ 3 min   ┃
+┃      ├─ ● docs-api                          worker      ✓ finished      38%  ┃
+┃      ╰─ ● web-checkout                      worker      ● working       22%  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old subagent hidden · . show ━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                 │
+│       Run the order tests                                                    │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                │
+│ shop-api · feat/orders · worker of checkout                                  │
+│ ↵ View    L Link    o Open its card    / Filter                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   api-orders    . 2 hidden   ↵ view   o open   ␣ menu   ? help   q quit

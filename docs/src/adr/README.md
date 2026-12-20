@@ -34,6 +34,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0026](0026-live-view-resizes-the-pane.md) | The live view makes a Rex pane as big as the view |
 | [0027](0027-question-through-its-dialog.md) | A question is held like a permission, beside its terminal dialog |
 | [0028](0028-closing-a-mission-tidies.md) | Closing a mission tidies what is proven done, and a lead may close it when asked |
+| [0029](0029-stale-window-warning.md) | A window older than the installed volee says so |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

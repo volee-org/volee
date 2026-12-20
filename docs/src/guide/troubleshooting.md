@@ -27,6 +27,15 @@ volee offers to update it when it starts (`Enter`); if you said `n`, run
 the update the question shows in the terminal and in volee at the same time,
 and the first answer wins.
 
+## The second line says `STALE`
+
+This window is older than the daemon or the installed program: volee was
+updated while it stayed open, and it still runs the old code (a fixed bug is
+still in it). Press `q` and run `volee` again. If it comes back right after,
+the command you type is not the one that was updated: `command -v volee` says
+which file runs, and `volee --version` its version. The window never restarts
+itself.
+
 ## `↵` does not open the agent's screen
 
 The [live view](interface.md#the-live-view) works for agents in Rex and tmux

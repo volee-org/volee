@@ -54,6 +54,8 @@
   - [0025. Roles you can link, and the menu space opens](adr/0025-roles-and-the-space-menu.md)
   - [0026. The live view makes a Rex pane as big as the view](adr/0026-live-view-resizes-the-pane.md)
   - [0027. A question is held like a permission, beside its terminal dialog](adr/0027-question-through-its-dialog.md)
+  - [0028. Closing a mission tidies what is proven done, and a lead may close it when asked](adr/0028-closing-a-mission-tidies.md)
+  - [0029. A window older than the installed volee says so](adr/0029-stale-window-warning.md)
   - [Template](adr/template.md)
 
 # Project
