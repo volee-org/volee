@@ -217,8 +217,8 @@ other key drops the offer.
 A mission stays on screen until you close it: its coordinator, its workers and
 who asked for it are still listed after their sessions ended, as `ended`.
 Select one of them and press `space a c`. volee looks at the machine, then a
-window says what closing will do, before you confirm: which agents it stops and
-which it will not touch.
+window says what closing will do, before you confirm: which agents it stops,
+which worktrees it removes, which it keeps and why, and what it will not touch.
 It also offers a line saying how the mission ended (the objective's first line
 unless you change it); `↵` closes, `esc` cancels. `volee mission close <name>
 --dry-run` prints the same account.
@@ -227,13 +227,15 @@ It is refused, with the reason, while an agent of the mission, or a subagent of
 one, is working or waits for you. Finished work does not hold it open: closing
 does not ask you to have read it, because nothing that landed nowhere is lost.
 
-Closing stops what finished (ADR 0028):
+Closing tidies, and only by proof (ADR 0028):
 
 - **Agents that finished** are stopped, coordinator included, the way
   `space a k` stops one. An agent volee cannot find for sure is not touched,
   and the window says so.
-- **Worktrees and branches** stay: tidy them from **Worktrees**. A worker whose
-  worktree stays moves under the lead. Nothing is merged or pushed.
+- **A worker's worktree** is removed only by the rule of **Worktrees**: its work
+  proven in the base, a clean tree, nobody inside. Otherwise it stays and the
+  reason is said. A worker that stays moves under the lead.
+- **Branches** always stay, and nothing is merged or pushed.
 
 Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, or
 `.`, lists them with their day and line. The same close can be asked of a lead,

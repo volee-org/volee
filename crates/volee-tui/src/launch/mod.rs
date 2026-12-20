@@ -426,10 +426,11 @@ fn finishing(kind: Kind, volee: &str) -> String {
          \x20 {volee} mission close <mission> --summary \"<one line>\"\n\
          `--dry-run` says beforehand what it would do. It is refused, with the reason, while a \
          worker of the mission works or waits for the person: tell them, do not insist. Once \
-         accepted it stops the agents that finished. Worktrees and branches stay: the person tidies \
-         them from the Worktrees view, and a worker whose worktree stays moves under you. Then \
-         check with `{volee} ls` and `{volee} mission ls --all` and tell the person in one line \
-         what was stopped and kept.\n"
+         accepted it stops the agents that finished and tidies what it can prove safe: a \
+         worker's worktree goes only when its work landed in the base, its tree is clean and no \
+         one is inside; otherwise it stays and the command says why. Branches stay. A worker \
+         that stays moves under you. Then check with `{volee} ls` and `{volee} mission ls --all` \
+         and tell the person in one line what was stopped, tidied and kept.\n"
     )
 }
 

@@ -1,4 +1,4 @@
-# 0028. Closing a mission stops what finished, and a lead may close it when asked
+# 0028. Closing a mission tidies what is proven done, and a lead may close it when asked
 
 - Status: Accepted. Supersedes the parts of [0019](0019-closing-a-mission.md)
   that say closing touches no session or worktree, that finished work not
@@ -35,9 +35,11 @@ daemon does not have, so no other client could apply it.
      included, through the same path as `space a k`: only a session found for
      sure is touched; the others are left alone and named. The session that
      runs the command is never stopped, and a lead never is;
-  2. worktrees stay, and the report says so: they are tidied from the
-     Worktrees view by its own rule (0006). Removing them at close time is a
-     later layer of this decision;
+  2. a worker's worktree is removed only by the Worktrees rule (0006): work
+     proven in the base, clean tree, no agent inside. Otherwise it stays and
+     the reason is said. The daemon judges again right before removing. The
+     evidence now also accepts a squash or a cherry-pick with no forge: the
+     branch changes something and merging it would change nothing;
   3. branches always stay, nothing is merged or pushed;
   4. the daemon records the mission as closed, with its day and line, and
      writes the journal entry (`close`), which says who did it: the person, or

@@ -243,11 +243,17 @@ fn names_in(agents: &[&UiAgent], row: &WorktreeRow) -> String {
     names.join(", ")
 }
 
-/// Why the worktree stays. Layer 1 removes none: they are tidied from the
-/// Worktrees view, whose rule judges them.
-#[allow(clippy::unnecessary_wraps)] // The shape of the next layer.
-fn still_kept(_row: &WorktreeRow, _stopping: &[&str]) -> Option<String> {
-    Some("tidy it from 5 Worktrees".to_owned())
+/// Why the worktree would stay once `stopping` agents are gone: the rule of
+/// the Worktrees view (`WorktreeRow::why_kept`, the daemon's too), with those
+/// agents counted out. The daemon judges again right before removing.
+fn still_kept(row: &WorktreeRow, stopping: &[&str]) -> Option<String> {
+    // The daemon's reason, when it is a lock, is the lock's own words.
+    let locked = row
+        .kept_because
+        .as_deref()
+        .and_then(|why| why.strip_prefix("locked"))
+        .map(str::trim);
+    row.why_kept(locked, stopping)
 }
 
 impl Plan {

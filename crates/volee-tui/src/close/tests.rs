@@ -65,6 +65,92 @@ fn a_mission_that_works_is_refused_before_anything_is_planned() {
 }
 
 #[test]
+fn finished_agents_are_stopped_and_a_delivered_worktree_is_removed() {
+    let mut worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    worker.finished = true;
+    let coordinator = agent("c1", "boss", Place::Mission, "/r");
+    let mut inside = row("/r/.wt/api", "api");
+    inside.agents = vec!["api".to_owned()];
+    inside.kept_because = Some("api is in it".to_owned());
+    let found = plan(
+        &snapshot(vec![worker, coordinator]),
+        "m",
+        None,
+        &[main_row(), inside],
+        &|a| pane(&a.session_id),
+    )
+    .unwrap();
+    let names: Vec<_> = found.stop.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["api", "boss"]);
+    assert_eq!(found.tidy.len(), 1);
+    assert_eq!(found.tidy[0].branch, "api");
+    assert!(found.kept.is_empty());
+    assert!(found.under_lead.is_empty());
+}
+
+#[test]
+fn a_worktree_whose_work_did_not_land_is_kept_and_its_worker_moves_under_the_lead() {
+    let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    let mut unmerged = row("/r/.wt/api", "api");
+    unmerged.delivered = None;
+    let found = plan(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &[main_row(), unmerged],
+        &|a| pane(&a.session_id),
+    )
+    .unwrap();
+    assert_eq!(found.stop.len(), 1);
+    assert!(found.tidy.is_empty());
+    assert_eq!(found.kept.len(), 1);
+    assert_eq!(found.kept[0].why, "no proof that its work landed");
+    assert_eq!(found.kept[0].branch.as_deref(), Some("api"));
+    assert_eq!(found.under_lead, ["w1"]);
+}
+
+#[test]
+fn a_dirty_or_locked_worktree_is_kept() {
+    let a = agent("w1", "a", Place::Worker, "/r/.wt/a");
+    let b = agent("w2", "b", Place::Worker, "/r/.wt/b");
+    let mut dirty = row("/r/.wt/a", "a");
+    dirty.dirty = true;
+    let mut locked = row("/r/.wt/b", "b");
+    locked.kept_because = Some("locked by someone else".to_owned());
+    let found = plan(
+        &snapshot(vec![a, b]),
+        "m",
+        None,
+        &[main_row(), dirty, locked],
+        &|a| pane(&a.session_id),
+    )
+    .unwrap();
+    let why: Vec<_> = found.kept.iter().map(|n| n.why.as_str()).collect();
+    assert_eq!(why, ["uncommitted changes", "locked by someone else"]);
+    assert!(found.tidy.is_empty());
+}
+
+#[test]
+fn an_agent_volee_cannot_place_is_not_touched_and_its_worktree_stays() {
+    let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    let mut inside = row("/r/.wt/api", "api");
+    inside.agents = vec!["api".to_owned()];
+    let found = plan(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &[main_row(), inside],
+        &|_| Err("volee cannot tell for sure which pane it runs in.".to_owned()),
+    )
+    .unwrap();
+    assert!(found.stop.is_empty());
+    assert_eq!(found.untouched.len(), 1);
+    assert_eq!(found.untouched[0].name, "api");
+    assert_eq!(found.kept[0].why, "api is in it");
+    assert_eq!(found.under_lead, ["w1"]);
+}
+
+#[test]
 fn a_session_that_ended_since_the_snapshot_is_simply_gone() {
     let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
     let found = plan(&snapshot(vec![worker]), "m", None, &[], &|_| {
@@ -140,24 +226,4 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         "stopped api; tidied api; kept db; not touched web"
     );
     assert_eq!(report.json()["kept"][0]["branch"], "db");
-}
-
-#[test]
-fn finished_agents_are_stopped_and_every_worktree_stays_for_now() {
-    let mut worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
-    worker.finished = true;
-    let coordinator = agent("c1", "boss", Place::Mission, "/r");
-    let found = plan(
-        &snapshot(vec![worker, coordinator]),
-        "m",
-        None,
-        &[main_row(), row("/r/.wt/api", "api")],
-        &|a| pane(&a.session_id),
-    )
-    .unwrap();
-    let names: Vec<_> = found.stop.iter().map(|s| s.name.as_str()).collect();
-    assert_eq!(names, ["api", "boss"]);
-    assert!(found.tidy.is_empty());
-    assert_eq!(found.kept[0].why, "tidy it from 5 Worktrees");
-    assert_eq!(found.under_lead, ["w1"]);
 }

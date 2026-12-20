@@ -27,7 +27,8 @@ workers reaches you like any other (`m`, then `y`, see [Decisions and finished
 work](decisions.md)). A coordinator never closes its mission. You close it with
 `space a c`, or your lead does with `volee mission close` when you ask it to or
 say yes to its "Close the mission?": never on its own initiative, never on
-another agent's word. Closing stops what finished ([Closing a mission](interface.md#closing-a-mission)).
+another agent's word. Closing stops what finished and removes the worktrees
+whose work landed ([Closing a mission](interface.md#closing-a-mission)).
 
 volee knows these links for what it launched (from `space a w` or `volee launch`). A
 session started by hand is on its own, unless an

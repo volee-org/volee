@@ -793,6 +793,41 @@ fn part_of_base(repo: &Path, base: &str, tip: &str) -> bool {
         .is_ok_and(|out| out.status.success())
 }
 
+/// Whether merging `tip` into `base` would change nothing although the branch
+/// does change something: the merged tree is the tree of `base`. That is what a
+/// squash merge or a cherry-pick leaves. A branch with no change of its own
+/// (empty commits), a merge that conflicts, or a git older than 2.38 (no
+/// `merge-tree --write-tree`), proves nothing.
+fn adds_nothing_to(repo: &Path, base: &str, tip: &str) -> bool {
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(args)
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    };
+    let own = format!("{base}^{{tree}}");
+    let changes = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["diff", "--quiet", &format!("{base}...{tip}")])
+        .output()
+        .is_ok_and(|out| out.status.code() == Some(1));
+    if !changes {
+        return false;
+    }
+    match (
+        git(&["merge-tree", "--write-tree", base, tip]),
+        git(&["rev-parse", &own]),
+    ) {
+        (Some(merged), Some(tree)) => merged.lines().next() == Some(tree.as_str()),
+        _ => false,
+    }
+}
+
 /// Whether a merge commit of `base` took `tip` in.
 fn merged_by_commit(repo: &Path, base: &str, tip: &str) -> bool {
     std::process::Command::new("git")
@@ -916,7 +951,7 @@ fn worktree_rows(
                 let base = (!guessed).then_some(base.as_str());
                 row.delivered = delivery_proof(root, base, tip, facts, pull_request.as_ref());
             }
-            row.kept_because = kept_because(&row, worktree.locked.as_deref());
+            row.kept_because = row.why_kept(worktree.locked.as_deref(), &[]);
             list.rows.push(row);
         }
     }
@@ -938,25 +973,12 @@ fn delivery_proof(
     } else {
         base.filter(|base| part_of_base(root, base, tip) || merged_by_commit(root, base, tip))
             .map(|base| format!("merged into {base}"))
-    }
-}
-
-/// Why a worktree stays: nothing is removed without evidence (ADR 0006).
-fn kept_because(row: &WorktreeRow, locked: Option<&str>) -> Option<String> {
-    if row.main {
-        Some("the main checkout".to_owned())
-    } else if !row.agents.is_empty() {
-        Some(format!("{} is in it", row.agents.join(", ")))
-    } else if row.dirty {
-        Some("uncommitted changes".to_owned())
-    } else if let Some(reason) = locked {
-        Some(format!("locked {reason}").trim().to_owned())
-    } else if row.branch.is_none() {
-        Some("no branch: nothing would keep its commits".to_owned())
-    } else if row.delivered.is_none() {
-        Some("no proof that its work landed".to_owned())
-    } else {
-        None
+            // A squash or a cherry-pick leaves no link to the branch: the base
+            // already has what merging it would add.
+            .or_else(|| {
+                base.filter(|base| adds_nothing_to(root, base, tip))
+                    .map(|base| format!("its changes are already in {base}"))
+            })
     }
 }
 
@@ -1078,6 +1100,34 @@ mod delivery_tests {
         git(dir.path(), &["merge", "-q", "--ff-only", "work"]);
         let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
         assert!(proof.is_some());
+    }
+
+    #[test]
+    fn a_squash_merged_branch_counts_and_a_branch_with_more_does_not() {
+        let dir = repo();
+        git(dir.path(), &["switch", "-q", "-c", "work"]);
+        std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+        git(dir.path(), &["add", "a.txt"]);
+        git(dir.path(), &["commit", "-q", "-m", "one"]);
+        std::fs::write(dir.path().join("a.txt"), "one\ntwo\n").unwrap();
+        git(dir.path(), &["commit", "-q", "-am", "two"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        git(dir.path(), &["switch", "-q", "main"]);
+        // Not merged yet.
+        assert!(delivery_proof(dir.path(), Some("main"), &tip, &facts(), None).is_none());
+        git(dir.path(), &["merge", "--squash", "work"]);
+        git(dir.path(), &["commit", "-q", "-m", "work, squashed"]);
+        // The squash has no link to the branch, only the same changes.
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        assert_eq!(proof.as_deref(), Some("its changes are already in main"));
+        // The branch then gets one more commit: that one is not in main.
+        git(dir.path(), &["switch", "-q", "work"]);
+        std::fs::write(dir.path().join("b.txt"), "more\n").unwrap();
+        git(dir.path(), &["add", "b.txt"]);
+        git(dir.path(), &["commit", "-q", "-m", "more"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        git(dir.path(), &["switch", "-q", "main"]);
+        assert!(delivery_proof(dir.path(), Some("main"), &tip, &facts(), None).is_none());
     }
 
     #[test]
