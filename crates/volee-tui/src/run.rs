@@ -45,6 +45,10 @@ use crate::{act, draw, end, live, see};
 const TICK: Duration = Duration::from_secs(30);
 /// How long between two tries to reach a daemon that went away.
 const RECONNECT: Duration = Duration::from_millis(500);
+/// How long between two looks at the versions: a window can stay open for days.
+const VERSIONS: Duration = Duration::from_secs(30);
+/// How long `--version` of the installed program may take.
+const PROGRAM: Duration = Duration::from_secs(5);
 /// How long the setup waits between two looks at the AI's session.
 const FOLLOW: Duration = Duration::from_secs(3);
 
@@ -101,6 +105,8 @@ enum Message {
     Repositories(Vec<Repo>),
     /// The connection to this settings file is outdated.
     Outdated(PathBuf),
+    /// What a look at the versions found: `None` when they all agree.
+    Versions(Option<crate::stale::Stale>),
 }
 
 /// A program that takes this terminal: the interface steps aside for it.
@@ -214,6 +220,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             offer_update(host, &sender);
         }
         fetch_settings(&options.socket, &sender);
+        watch_versions(&options.socket, &options.command, &env, &sender);
     }
 
     // The view that is open, numbered so that a closed one is not heard.
@@ -286,6 +293,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Message::Setup(reply) => app.setup_said(*reply),
                 Message::Outdated(file) => {
                     app.offer_update(file);
+                    None
+                }
+                Message::Versions(stale) => {
+                    app.stale = stale;
                     None
                 }
                 Message::Repositories(repos) => {
@@ -1106,4 +1117,79 @@ fn read(stream: UnixStream, sender: &Sender<Message>) -> Result<(), ()> {
                 .map_err(drop)?,
         }
     }
+}
+
+/// What a look at the versions asks: the daemon over the socket, the installed
+/// program with `--version`. It starts and changes nothing.
+struct Real {
+    socket: PathBuf,
+    program: Option<PathBuf>,
+}
+
+impl crate::stale::Versions for Real {
+    fn daemon(&self) -> Option<String> {
+        blocking::call::<volee_proto::methods::Status>(
+            &self.socket,
+            volee_proto::methods::StatusParams { protocol: 0 },
+            Duration::from_secs(5),
+        )
+        .ok()
+        .map(|info| info.version)
+    }
+
+    fn installed(&self) -> Option<String> {
+        let mut child = Command::new(self.program.as_ref()?)
+            .arg("--version")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
+        // A program that hangs is not waited for.
+        let started = std::time::Instant::now();
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) if status.success() => break,
+                Ok(Some(_)) | Err(_) => return None,
+                Ok(None) if started.elapsed() > PROGRAM => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+                Ok(None) => thread::sleep(Duration::from_millis(20)),
+            }
+        }
+        let mut text = String::new();
+        io::Read::read_to_string(&mut child.stdout.take()?, &mut text).ok()?;
+        crate::stale::parse_version(&text)
+    }
+}
+
+/// Looks at the versions now and every [`VERSIONS`] after, for as long as the
+/// interface runs, and says what it finds. The window never closes itself.
+fn watch_versions(
+    socket: &Path,
+    command: &str,
+    env: &std::collections::BTreeMap<String, String>,
+    sender: &Sender<Message>,
+) {
+    let program = crate::stale::installed_program(
+        command,
+        env.get("PATH").map_or("", String::as_str),
+        std::env::current_exe().ok(),
+    );
+    let real = Real {
+        socket: socket.to_owned(),
+        program,
+    };
+    let feed = sender.clone();
+    thread::spawn(move || {
+        loop {
+            let stale = crate::stale::look(volee_core::LONG_VERSION, &real);
+            if feed.send(Message::Versions(stale)).is_err() {
+                return;
+            }
+            thread::sleep(VERSIONS);
+        }
+    });
 }

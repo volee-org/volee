@@ -7,7 +7,9 @@ are on, and the bar at the bottom shows those that work right now.
 ## The screen
 
 - **The top line**: the five views, and whether the daemon answers.
-- **The second line**: what waits for you, and how many agents there are.
+- **The second line**: what waits for you, and how many agents there are. When
+  this window is older than what is installed, it says so instead
+  ([an old window](#an-old-window)).
 - **The rail**, on the left: **Leads**, **Missions**, **On their own** and
   **Background**, one line per agent with its state (a worker with nobody
   above it is on its own; one under a mission is reached through the mission's
@@ -28,6 +30,25 @@ give, a question to answer, a piece of finished work to read) and how to start
 one (`claude` in a repository, or `space a w` here). The keys it names are read from
 the same list as the guided start's last screen, so they cannot disagree with
 what the interface does.
+
+### An old window
+
+A window can stay open for days while volee is updated under it, and it keeps
+the code of the day it started: a bug fixed since is still in it. About every
+30 seconds the window compares its own version with the running daemon's and
+with the installed program's (what `volee --version` prints, found as your
+shell would find the command). When either differs, the second line becomes a
+yellow `STALE` line naming both, such as
+
+```text
+ STALE  old window 0.20.1, installed 0.21.0, daemon 0.21.0. Quit (q) and run volee again.
+```
+
+Nothing else changes: the window keeps working, and it never closes or
+restarts itself. Press `q`, then run `volee` again. A version that cannot be
+read (no daemon, a program that does not answer) is never taken for a
+difference. A lost daemon is said first (`daemon unreachable since ...`).
+See [the decision](../adr/0028-stale-window-warning.md).
 
 ## Views
 

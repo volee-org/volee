@@ -36,6 +36,7 @@ mod picker;
 mod run;
 pub mod see;
 pub mod setup;
+pub mod stale;
 mod teach;
 pub mod terminal;
 pub mod theme;

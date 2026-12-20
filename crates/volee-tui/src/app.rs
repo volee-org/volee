@@ -273,6 +273,8 @@ pub struct App {
     pub snapshot: Snapshot,
     /// Whether the daemon answers.
     pub connection: Connection,
+    /// This window is older than the daemon or the installed program.
+    pub stale: Option<crate::stale::Stale>,
     /// The view on screen.
     pub view: View,
     /// Where the arrows move.

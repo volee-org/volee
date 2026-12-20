@@ -1284,3 +1284,58 @@ fn an_expired_question_stays_in_for_you_and_says_where_to_answer() {
         );
     }
 }
+
+fn stale_app() -> App {
+    let mut app = app();
+    app.stale = crate::stale::compare(
+        "0.20.1 (3527ec2)",
+        Some("0.21.0 (abcdef0)"),
+        Some("0.21.0 (abcdef0)"),
+    );
+    assert!(app.stale.is_some());
+    app
+}
+
+#[test]
+fn an_old_window_says_so_at_the_three_sizes() {
+    for (width, height) in SIZES {
+        let mut app = stale_app();
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("STALE"), "{width}x{height}");
+        assert!(
+            shown.contains("0.20.1") && shown.contains("0.21.0"),
+            "{width}x{height}"
+        );
+        insta::assert_snapshot!(format!("stale_window_{width}x{height}"), shown);
+    }
+}
+
+#[test]
+fn an_old_window_never_closes_or_restarts_itself() {
+    let mut app = stale_app();
+    // Time passes and screens are drawn: the window is still there.
+    for _ in 0..3 {
+        app.now += 3_600_000;
+        screen(&mut app, 100, 30);
+    }
+    assert!(app.stale.is_some());
+    // Only `q` quits, and it is the person's key; other keys do not.
+    assert_eq!(press(&mut app, &[KeyCode::Char('2')]), None);
+    assert_eq!(press(&mut app, &[KeyCode::Char('q')]), Some(Effect::Quit));
+}
+
+#[test]
+fn the_warning_leaves_when_the_versions_agree_again() {
+    let mut app = stale_app();
+    app.stale = None;
+    assert!(!screen(&mut app, 100, 30).contains("STALE"));
+}
+
+#[test]
+fn a_lost_daemon_is_said_before_an_old_window() {
+    let mut app = stale_app();
+    app.lost();
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("daemon unreachable since"), "{shown}");
+    assert!(!shown.contains("STALE"));
+}
