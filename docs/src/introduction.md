@@ -6,14 +6,22 @@ no longer typing, it is attention: every agent produces work to read, questions
 to answer and permissions to grant, at moments you do not choose.
 
 volee watches them all, shows who works for whom, and puts what needs you one
-key away:
+key away.
+
+<figure class="tour">
+  <img src="images/tour/hero.gif" alt="volee demo: moving along the tree of agents, the All view, a filter, Messages">
+  <figcaption><code>volee demo</code>: the real interface on invented agents. Try it now, it touches nothing.</figcaption>
+</figure>
+
+What you get:
 
 - **Every agent on one screen.** Leads, missions, workers and subagents as a
   tree, or one line each with the most urgent first.
 - **Decisions in place.** A permission (allow, deny, with a reason), a question
   (the proposed answers, or your own words), finished work (what was done, its
   risk, an AI review, then merge or ask for a fix).
-- **The agent's own screen** when you need it, inside volee or in its pane.
+- **The agent's own screen** when you need it, inside volee (`ctrl+q` goes
+  back to volee) or in its pane.
 - **Work handed out** from the same interface: a worker, a mission, a lead.
 - **Your rules**, in Lua: what is risky, how it is reviewed, what may merge by
   itself.
@@ -31,8 +39,15 @@ the ones you type in the [live view](guide/interface.md#the-live-view), while
 it is open. Nothing leaves your machine but what Claude Code, git and `gh`
 send themselves.
 
+volee works in a plain terminal. Rex, tmux and herdr are optional adapters, at
+the same rank, that add a way to reach an agent's pane. It is built around
+Claude Code today, but not for it alone: an agent of any other harness can
+already [ask you a question](reference/mcp.md), and `volee link` places any
+AI's session in the rail.
+
 ## Where to go next
 
+- [Take the tour](guide/tour.md): nine steps, one GIF each.
 - [Installation](guide/installation.md), then
   [Getting started](guide/getting-started.md).
 - [Concepts](guide/concepts.md): the words used on screen.
