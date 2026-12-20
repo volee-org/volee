@@ -32,6 +32,8 @@ use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent};
 
 use crate::end::{self, Target};
 
+use sensitive::Sensitive;
+
 /// What the client needs to reach the machine.
 #[derive(Clone, Debug)]
 pub struct Reach {
@@ -59,7 +61,7 @@ pub struct Stop {
 }
 
 /// Something left alone, and why.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Note {
     /// The agent, or the worker whose worktree it is.
     pub name: String,
@@ -67,6 +69,9 @@ pub struct Note {
     pub branch: Option<String>,
     /// Why.
     pub why: String,
+    /// What names this item in `--remove`, when it is kept for something the
+    /// person alone may give up: ignored files nothing else holds.
+    pub consent: Option<String>,
 }
 
 /// A worktree to remove once its agents are gone.
@@ -80,6 +85,8 @@ pub struct Tidy {
     pub path: PathBuf,
     /// Its branch, which stays.
     pub branch: String,
+    /// The person agreed, by name, to lose the ignored files it holds.
+    pub consented: bool,
 }
 
 /// What closing a mission will do, decided before it does anything.
@@ -119,9 +126,56 @@ pub struct Report {
 /// The text Claude Code's listing gives for a session that ended.
 const ENDED: &str = "Claude Code no longer lists it";
 
+/// What the plan reads of the machine, so that it can be decided without
+/// touching it.
+#[allow(missing_debug_implementations)] // It holds closures.
+pub struct Machine<'a> {
+    /// The worktrees.
+    pub rows: &'a [WorktreeRow],
+    /// How an agent is ended, or why it cannot be.
+    pub find: &'a dyn Fn(&UiAgent) -> Result<Target, String>,
+    /// What a worktree holds that would be lost with it.
+    pub inspect: &'a dyn Fn(&WorktreeRow) -> Sensitive,
+}
+
+/// Whether the person named this worktree to give up what it holds: by the
+/// name of one of its workers, its branch or the name of its folder.
+fn allowed(allow: &[String], names: &str, row: &WorktreeRow) -> bool {
+    let folder = row
+        .path
+        .file_name()
+        .map(|f| f.to_string_lossy().into_owned());
+    allow.iter().any(|wanted| {
+        names.split(", ").any(|name| name == wanted)
+            || row.branch.as_ref() == Some(wanted)
+            || folder.as_ref() == Some(wanted)
+    })
+}
+
+/// What is said, for a worktree kept for what the plain rule says, of what it
+/// holds: how many, and where.
+fn detailed(why: String, sensitive: &Sensitive) -> String {
+    if why.starts_with("uncommitted changes") && !sensitive.changes_words().is_empty() {
+        format!("{why}: {}", sensitive.changes_words())
+    } else if why.starts_with("no proof") && sensitive.ahead > 0 {
+        let commits = if sensitive.ahead == 1 {
+            "commit"
+        } else {
+            "commits"
+        };
+        format!(
+            "{why}: {} {commits} the base does not have",
+            sensitive.ahead
+        )
+    } else {
+        why
+    }
+}
+
 /// Decides what closing `mission` does. `Err` carries the refusal, one line
-/// each. `find` says how an agent is ended, or why it cannot be; `rows` are
-/// the worktrees; `caller` is the session that asks, which is never stopped.
+/// each. `machine` says how an agent is ended, what the worktrees are and what
+/// they hold; `caller` is the session that asks, which is never stopped;
+/// `allow` names the worktrees whose ignored files the person agreed to lose.
 ///
 /// # Errors
 ///
@@ -130,9 +184,10 @@ pub fn plan(
     snapshot: &Snapshot,
     mission: &str,
     caller: Option<&str>,
-    rows: &[WorktreeRow],
-    find: &dyn Fn(&UiAgent) -> Result<Target, String>,
+    machine: &Machine,
+    allow: &[String],
 ) -> Result<Plan, Vec<String>> {
+    let (rows, find) = (machine.rows, machine.find);
     if let Some(lines) = refusal(snapshot, mission) {
         return Err(lines);
     }
@@ -154,6 +209,7 @@ pub fn plan(
                 name,
                 branch: None,
                 why: "it is the one that asks".to_owned(),
+                ..Note::default()
             });
             unplaced.push(&agent.session_id);
             continue;
@@ -172,13 +228,15 @@ pub fn plan(
                     name,
                     branch: None,
                     why,
+                    ..Note::default()
                 });
                 unplaced.push(&agent.session_id);
             }
         }
     }
     let stopping: Vec<&str> = plan.stop.iter().map(|s| s.name.as_str()).collect();
-    let mut seen: Vec<&Path> = Vec::new();
+    // The worktrees already judged, and whether each stays.
+    let mut seen: Vec<(&Path, bool)> = Vec::new();
     for agent in &agents {
         let main = rows
             .iter()
@@ -195,31 +253,28 @@ pub fn plan(
                     name,
                     branch: agent.branch.clone(),
                     why: "it works in the main checkout, which is never removed".to_owned(),
+                    ..Note::default()
                 });
                 stays = true;
             }
-        } else if let Some(why) = still_kept(row, &stopping) {
-            plan.kept.push(Note {
-                name: names_in(&agents, row),
-                branch: row.branch.clone(),
-                why,
-            });
-            stays = true;
-        } else if !seen.contains(&row.path.as_path()) {
-            seen.push(&row.path);
-            plan.tidy.push(Tidy {
-                name: names_in(&agents, row),
-                repo: row.repo.clone(),
-                path: row.path.clone(),
-                branch: row.branch.clone().unwrap_or_default(),
-            });
+        } else if let Some((_, kept)) = seen.iter().find(|(path, _)| *path == row.path.as_path()) {
+            // The same worktree, another of its workers: it stays with it.
+            stays = *kept;
+        } else {
+            let names = names_in(&agents, row);
+            match judge(row, names, &stopping, machine, allow) {
+                Judged::Kept(note) => {
+                    plan.kept.push(note);
+                    stays = true;
+                }
+                Judged::Tidy(tidy) => plan.tidy.push(tidy),
+            }
+            seen.push((&row.path, stays));
         }
         if stays && agent.place == Place::Worker {
             plan.under_lead.push(agent.session_id.clone());
         }
     }
-    // The same worktree is told once.
-    plan.kept.dedup();
     for agent in agents
         .iter()
         .filter(|a| a.place == Place::Worker && a.alive)
@@ -231,6 +286,65 @@ pub fn plan(
         }
     }
     Ok(plan)
+}
+
+/// What closing does with one worktree.
+enum Judged {
+    Kept(Note),
+    Tidy(Tidy),
+}
+
+/// Judges one worktree of the mission: the Worktrees rule, then what it holds
+/// that git ignores, which only the person may give up.
+fn judge(
+    row: &WorktreeRow,
+    names: String,
+    stopping: &[&str],
+    machine: &Machine,
+    allow: &[String],
+) -> Judged {
+    let sensitive = (machine.inspect)(row);
+    if let Some(why) = still_kept(row, stopping) {
+        return Judged::Kept(Note {
+            name: names,
+            branch: row.branch.clone(),
+            why: detailed(why, &sensitive),
+            ..Note::default()
+        });
+    }
+    let lost = !sensitive.ignored.is_empty();
+    if lost && !allowed(allow, &names, row) {
+        // Clean to git, but not empty: only the person may give it up.
+        return Judged::Kept(Note {
+            name: names,
+            branch: row.branch.clone(),
+            why: lost_words(&sensitive),
+            consent: Some(consent_word(row)),
+        });
+    }
+    Judged::Tidy(Tidy {
+        name: names,
+        repo: row.repo.clone(),
+        path: row.path.clone(),
+        branch: row.branch.clone().unwrap_or_default(),
+        consented: lost,
+    })
+}
+
+/// What the person would lose, said so that they can decide.
+fn lost_words(sensitive: &Sensitive) -> String {
+    format!(
+        "it holds files git ignores and nothing else keeps, which removing it would lose: {}",
+        sensitive.ignored_words()
+    )
+}
+
+/// What names a worktree in `--remove`: its folder.
+fn consent_word(row: &WorktreeRow) -> String {
+    row.path.file_name().map_or_else(
+        || row.path.display().to_string(),
+        |f| f.to_string_lossy().into_owned(),
+    )
 }
 
 /// The names of the mission's agents that work in `row`.
@@ -299,6 +413,13 @@ impl Report {
                 "Kept the worktree of {}{branch}: {}.",
                 note.name, note.why
             ));
+            if let Some(word) = &note.consent {
+                lines.push(format!(
+                    "  To remove it anyway, and lose that: {} mission close {} --remove {word}",
+                    volee_proto::command_name(),
+                    self.mission
+                ));
+            }
         }
         for note in &self.untouched {
             lines.push(format!("Not touched: {}: {}", note.name, note.why));
@@ -331,7 +452,7 @@ impl Report {
     /// The report as JSON.
     #[must_use]
     pub fn json(&self) -> Value {
-        let note = |n: &Note| json!({"name": n.name, "branch": n.branch, "why": n.why});
+        let note = |n: &Note| json!({"name": n.name, "branch": n.branch, "why": n.why, "consent": n.consent});
         json!({
             "mission": self.mission,
             "dry_run": self.dry_run,
@@ -364,7 +485,8 @@ fn finder(reach: &Reach) -> impl Fn(&UiAgent) -> Result<Target, String> + '_ {
     }
 }
 
-/// Reads the machine and decides, touching nothing.
+/// Reads the machine and decides, touching nothing. `allow` names the
+/// worktrees whose ignored files the person agreed to lose.
 ///
 /// # Errors
 ///
@@ -373,12 +495,20 @@ pub fn plan_for(
     snapshot: &Snapshot,
     mission: &str,
     caller: Option<&str>,
+    allow: &[String],
     reach: &Reach,
 ) -> Result<Plan, Vec<String>> {
     let rows = blocking::call::<WorktreesList>(&reach.socket, Empty {}, Duration::from_secs(180))
         .map_err(|error| vec![format!("Not closed, nothing changed: {error}")])?
         .rows;
-    plan(snapshot, mission, caller, &rows, &finder(reach))
+    let find = finder(reach);
+    let inspect = |row: &WorktreeRow| sensitive::inspect(&row.path, row.base.as_deref());
+    let machine = Machine {
+        rows: &rows,
+        find: &find,
+        inspect: &inspect,
+    };
+    plan(snapshot, mission, caller, &machine, allow)
 }
 
 /// What the person or the agent says when closing.
@@ -423,8 +553,8 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
             Err(why) => {
                 report.untouched.push(Note {
                     name: stop.name.clone(),
-                    branch: None,
                     why,
+                    ..Note::default()
                 });
                 if !under_lead.contains(&stop.session) {
                     under_lead.push(stop.session.clone());
@@ -437,6 +567,13 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
             repo: tidy.repo.clone(),
             path: tidy.path.clone(),
         };
+        // Read again right before: what is in a worktree may have changed
+        // since the plan, and only the person's word lets ignored files go.
+        let now = sensitive::inspect(&tidy.path, None);
+        if let Some(note) = guard(tidy, &now) {
+            report.kept.push(note);
+            continue;
+        }
         let mut said = None;
         for attempt in 0..SETTLE.0 {
             let acted = blocking::call::<WorktreesTidy>(&reach.socket, params.clone(), SLOW)
@@ -459,6 +596,7 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
                 name: tidy.name.clone(),
                 branch: Some(tidy.branch.clone()),
                 why: message.trim_start_matches("Kept: ").to_owned(),
+                ..Note::default()
             });
         }
     }
@@ -484,6 +622,24 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
 }
 
 const SLOW: Duration = Duration::from_secs(60);
+
+/// Keeps a worktree that now holds ignored files nobody agreed to lose.
+fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
+    if tidy.consented || now.ignored.is_empty() {
+        return None;
+    }
+    Some(Note {
+        name: tidy.name.clone(),
+        branch: Some(tidy.branch.clone()),
+        why: lost_words(now),
+        consent: tidy
+            .path
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned()),
+    })
+}
+
+pub mod sensitive;
 
 #[cfg(test)]
 mod tests;

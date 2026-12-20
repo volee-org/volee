@@ -235,6 +235,13 @@ Closing tidies, and only by proof (ADR 0028):
 - **A worker's worktree** is removed only by the rule of **Worktrees**: its work
   proven in the base, a clean tree, nobody inside. Otherwise it stays and the
   reason is said. A worker that stays moves under the lead.
+- **What git does not show** also keeps a worktree: files it ignores that
+  nothing else holds (a lab, a database, notes: not `target`, `node_modules` or
+  other build outputs). The window says what, how many and where
+  (`lab/ (1204 files, 19.0 GB)`). Only you can give them up, one worktree at a
+  time, with `volee mission close <name> --remove <worktree>`: your yes to
+  closing the mission is not that. Uncommitted changes and commits the base
+  does not have keep it too, and the window counts them.
 - **Branches** always stay, and nothing is merged or pushed.
 
 Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, or

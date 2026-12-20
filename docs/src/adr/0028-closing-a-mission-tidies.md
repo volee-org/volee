@@ -40,8 +40,15 @@ daemon does not have, so no other client could apply it.
      the reason is said. The daemon judges again right before removing. The
      evidence now also accepts a squash or a cherry-pick with no forge: the
      branch changes something and merging it would change nothing;
-  3. branches always stay, nothing is merged or pushed;
-  4. the daemon records the mission as closed, with its day and line, and
+  3. a worktree that looks clean may hold files git ignores that nothing else
+     keeps (a lab, a database). They are read right before the removal, build
+     outputs aside (`target`, `node_modules`...), and such a worktree stays
+     with what, how many and where said. Only `--remove <worktree>`, naming it,
+     lets them go: a yes to closing the mission is not that consent, and a
+     lead never adds it without asking the person per worktree. Uncommitted
+     changes and unlanded commits keep a worktree too, counted in the report;
+  4. branches always stay, nothing is merged or pushed;
+  5. the daemon records the mission as closed, with its day and line, and
      writes the journal entry (`close`), which says who did it: the person, or
      the agent that ran the command because the person asked.
 - A worker that stays (worktree kept, or not stopped) is not taken back with

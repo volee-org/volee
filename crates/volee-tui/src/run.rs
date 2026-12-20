@@ -903,7 +903,7 @@ fn plan_close(app: &App, mission: String, socket: &Path, home: &Path, sender: &S
         sender.clone(),
     );
     thread::spawn(move || {
-        let found = crate::close::plan_for(&snapshot, &mission, None, &reach);
+        let found = crate::close::plan_for(&snapshot, &mission, None, &[], &reach);
         let _ = sender.send(Message::CanClose(mission, found));
     });
 }

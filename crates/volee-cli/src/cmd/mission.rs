@@ -33,6 +33,7 @@ pub(crate) async fn close(
     summary: Option<String>,
     dry_run: bool,
     json: bool,
+    remove: Vec<String>,
 ) -> Result<()> {
     use anyhow::{Context, bail};
     let snapshot = snapshot().await?;
@@ -60,7 +61,7 @@ pub(crate) async fn close(
         let (snapshot, name, by, reach) =
             (snapshot.clone(), name.clone(), by.clone(), reach.clone());
         tokio::task::spawn_blocking(move || {
-            volee_tui::close::plan_for(&snapshot, &name, by.as_deref(), &reach)
+            volee_tui::close::plan_for(&snapshot, &name, by.as_deref(), &remove, &reach)
         })
         .await
         .context("the look at the mission did not finish")?

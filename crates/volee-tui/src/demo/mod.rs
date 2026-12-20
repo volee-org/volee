@@ -130,12 +130,19 @@ impl App {
                 Effect::PlanClose(mission) => {
                     let rows = self.demo.as_ref().map(|d| d.worktrees.clone())?;
                     // Every invented session has a pane found for sure.
-                    let found = crate::close::plan(&self.snapshot, &mission, None, &rows, &|_| {
+                    let find = |_: &UiAgent| {
                         Ok(Target::Pane {
                             multiplexer: "tmux",
                             pid: 0,
                         })
-                    });
+                    };
+                    let inspect = |_: &WorktreeRow| crate::close::sensitive::Sensitive::default();
+                    let machine = crate::close::Machine {
+                        rows: &rows,
+                        find: &find,
+                        inspect: &inspect,
+                    };
+                    let found = crate::close::plan(&self.snapshot, &mission, None, &machine, &[]);
                     self.can_close(&mission, found);
                     None
                 }

@@ -3,7 +3,60 @@
 
 use volee_core::state::AgentState;
 
+use super::sensitive::{self, Ignored};
 use super::*;
+use std::fs;
+use std::path::Path;
+
+type Find<'a> = &'a dyn Fn(&UiAgent) -> Result<Target, String>;
+
+/// A plan where the worktrees hold nothing that git does not know.
+fn plan(
+    snapshot: &Snapshot,
+    mission: &str,
+    caller: Option<&str>,
+    rows: &[WorktreeRow],
+    find: Find,
+) -> Result<Plan, Vec<String>> {
+    plan_with(
+        snapshot,
+        mission,
+        caller,
+        rows,
+        find,
+        &|_| Sensitive::default(),
+        &[],
+    )
+}
+
+fn plan_with(
+    snapshot: &Snapshot,
+    mission: &str,
+    caller: Option<&str>,
+    rows: &[WorktreeRow],
+    find: Find,
+    inspect: &dyn Fn(&WorktreeRow) -> Sensitive,
+    allow: &[String],
+) -> Result<Plan, Vec<String>> {
+    let machine = Machine {
+        rows,
+        find,
+        inspect,
+    };
+    super::plan(snapshot, mission, caller, &machine, allow)
+}
+
+fn lab() -> Sensitive {
+    Sensitive {
+        ignored: vec![Ignored {
+            path: "lab/".to_owned(),
+            files: 1204,
+            bytes: 19_000_000_000,
+            capped: false,
+        }],
+        ..Sensitive::default()
+    }
+}
 
 fn agent(session: &str, name: &str, place: Place, dir: &str) -> UiAgent {
     UiAgent {
@@ -198,17 +251,20 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
             name: "web".to_owned(),
             branch: None,
             why: "volee cannot tell".to_owned(),
+            ..Note::default()
         }],
         tidied: vec![Tidy {
             name: "api".to_owned(),
             repo: PathBuf::from("/r"),
             path: PathBuf::from("/r/.wt/api"),
             branch: "api".to_owned(),
+            consented: false,
         }],
         kept: vec![Note {
             name: "db".to_owned(),
             branch: Some("db".to_owned()),
             why: "uncommitted changes".to_owned(),
+            ..Note::default()
         }],
     };
     assert_eq!(
@@ -226,4 +282,189 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         "stopped api; tidied api; kept db; not touched web"
     );
     assert_eq!(report.json()["kept"][0]["branch"], "db");
+}
+
+#[test]
+fn a_clean_looking_worktree_with_a_precious_ignored_lab_is_kept_and_announced() {
+    let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    let found = plan_with(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &[main_row(), row("/r/.wt/api", "api")],
+        &|a| pane(&a.session_id),
+        &|_| lab(),
+        &[],
+    )
+    .unwrap();
+    assert!(found.tidy.is_empty(), "yes to the close is not consent");
+    assert_eq!(found.kept.len(), 1);
+    assert_eq!(
+        found.kept[0].why,
+        "it holds files git ignores and nothing else keeps, which removing it would lose: \
+         lab/ (1204 files, 19.0 GB)"
+    );
+    assert_eq!(found.kept[0].consent.as_deref(), Some("api"));
+    assert_eq!(found.under_lead, ["w1"]);
+    let lines = found.expected().lines();
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("lab/ (1204 files, 19.0 GB)"))
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.ends_with("mission close m --remove api"))
+    );
+}
+
+#[test]
+fn only_naming_the_worktree_lets_its_ignored_files_go() {
+    let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    for word in ["api", "w1-not-a-name"] {
+        let found = plan_with(
+            &snapshot(vec![worker.clone()]),
+            "m",
+            None,
+            &[main_row(), row("/r/.wt/api", "api")],
+            &|a| pane(&a.session_id),
+            &|_| lab(),
+            &[word.to_owned()],
+        )
+        .unwrap();
+        let named = word == "api";
+        assert_eq!(found.tidy.len(), usize::from(named), "{word}");
+        assert!(found.tidy.first().is_none_or(|t| t.consented));
+        assert_eq!(found.kept.len(), usize::from(!named), "{word}");
+    }
+}
+
+#[test]
+fn what_blocks_a_worktree_is_said_with_how_many_and_where() {
+    let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    let mut dirty = row("/r/.wt/api", "api");
+    dirty.dirty = true;
+    let found = plan_with(
+        &snapshot(vec![worker.clone()]),
+        "m",
+        None,
+        &[main_row(), dirty],
+        &|a| pane(&a.session_id),
+        &|_| Sensitive {
+            modified: 2,
+            untracked: vec!["notes.md".to_owned()],
+            untracked_total: 1,
+            ..Sensitive::default()
+        },
+        &[],
+    )
+    .unwrap();
+    assert_eq!(
+        found.kept[0].why,
+        "uncommitted changes: 2 modified, 1 untracked (notes.md)"
+    );
+    let mut unmerged = row("/r/.wt/api", "api");
+    unmerged.delivered = None;
+    let found = plan_with(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &[main_row(), unmerged],
+        &|a| pane(&a.session_id),
+        &|_| Sensitive {
+            ahead: 3,
+            ..Sensitive::default()
+        },
+        &[],
+    )
+    .unwrap();
+    assert_eq!(
+        found.kept[0].why,
+        "no proof that its work landed: 3 commits the base does not have"
+    );
+}
+
+#[test]
+fn a_lab_that_appears_after_the_plan_stops_the_removal() {
+    let tidy = Tidy {
+        name: "api".to_owned(),
+        repo: PathBuf::from("/r"),
+        path: PathBuf::from("/r/.wt/api"),
+        branch: "api".to_owned(),
+        consented: false,
+    };
+    assert_eq!(guard(&tidy, &Sensitive::default()), None);
+    let held = guard(&tidy, &lab()).unwrap();
+    assert!(held.why.contains("lab/ (1204 files"));
+    assert_eq!(held.consent.as_deref(), Some("api"));
+    // Named by the person, it goes.
+    let agreed = Tidy {
+        consented: true,
+        ..tidy
+    };
+    assert_eq!(guard(&agreed, &lab()), None);
+}
+
+#[test]
+fn a_real_worktree_with_an_ignored_lab_is_read_and_kept_by_the_plan() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let main = root.join("repo");
+    fs::create_dir(&main).unwrap();
+    let git = |dir: &Path, args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+    };
+    git(&main, &["init", "-q", "-b", "main"]);
+    fs::write(main.join(".gitignore"), "target/\nlab/\n").unwrap();
+    git(&main, &["add", "."]);
+    git(&main, &["commit", "-q", "-m", "root"]);
+    let wt = root.join("wt-api");
+    git(
+        &main,
+        &["worktree", "add", "-q", "-b", "api", wt.to_str().unwrap()],
+    );
+    // Clean to git; a build output and a lab, both ignored.
+    fs::create_dir_all(wt.join("target")).unwrap();
+    fs::write(wt.join("target/x"), "build").unwrap();
+    fs::create_dir_all(wt.join("lab")).unwrap();
+    fs::write(wt.join("lab/results.db"), vec![1u8; 2048]).unwrap();
+    let mut api = row(wt.to_str().unwrap(), "api");
+    api.repo = main.clone();
+    api.base = Some("main".to_owned());
+    // Proven delivered (an empty branch is part of its base): only the lab keeps it.
+    let worker = agent("w1", "api", Place::Worker, wt.to_str().unwrap());
+    let inspect = |row: &WorktreeRow| sensitive::inspect(&row.path, row.base.as_deref());
+    let rows = [main_row(), api];
+    let machine = Machine {
+        rows: &rows,
+        find: &|a| pane(&a.session_id),
+        inspect: &inspect,
+    };
+    let kept = super::plan(&snapshot(vec![worker.clone()]), "m", None, &machine, &[]).unwrap();
+    assert!(kept.tidy.is_empty());
+    assert_eq!(
+        kept.kept[0].why,
+        "it holds files git ignores and nothing else keeps, which removing it would lose: \
+         lab/ (1 file, 2.0 KB)"
+    );
+    // Named, it is let go.
+    let agreed = super::plan(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &machine,
+        &["wt-api".to_owned()],
+    )
+    .unwrap();
+    assert_eq!(agreed.tidy.len(), 1);
+    assert!(agreed.tidy[0].consented);
 }

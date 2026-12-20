@@ -462,6 +462,12 @@ enum MissionCommand {
         /// Print JSON.
         #[arg(long)]
         json: bool,
+        /// Remove this worktree even though it holds files git ignores that
+        /// nothing else keeps (the report names them, with the word to give
+        /// here: its folder, branch or a worker's name). Repeatable. Closing
+        /// the mission is not consent to lose them.
+        #[arg(long = "remove", value_name = "WORKTREE")]
+        remove: Vec<String>,
     },
 }
 
@@ -589,7 +595,8 @@ fn async_main(command: Command) -> ExitCode {
                 summary,
                 dry_run,
                 json,
-            }) => cmd::mission::close(name, summary, dry_run, json).await,
+                remove,
+            }) => cmd::mission::close(name, summary, dry_run, json, remove).await,
             Command::Mcp { join, harness } => cmd::mcp::join(&join, &harness).await,
             Command::Completions { shell } => match completions(shell, &mut std::io::stdout()) {
                 // The reader stopped early (`| head`): nothing to report.

@@ -86,6 +86,10 @@ same refusal and the same tidying ([Closing a
 mission](interface.md#closing-a-mission)). It is refused, on stderr and with a
 non-zero exit code, while a worker of the mission works or waits for you.
 `--dry-run` prints what it would stop, tidy and keep, and changes nothing.
+A worktree that holds files git ignores and nothing else keeps (not build
+outputs) stays, and the report says what, how many and where; `--remove
+<worktree>` (its folder, branch or a worker's name; repeatable) is the
+person's consent to lose them, worktree by worktree.
 Run by an agent (a lead you asked to close it), the journal names that agent;
 it never stops the session that runs it.
 

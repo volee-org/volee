@@ -467,13 +467,22 @@ fn x_asks_before_it_closes_a_mission() {
     );
     assert!(screen(&mut app, 100, 30).contains("Looking at what closing it would do"));
     assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
-    let plan = crate::close::plan(&app.snapshot, "checkout", None, &[], &|_| {
-        Ok(crate::end::Target::Pane {
-            multiplexer: "tmux",
-            pid: 7,
-        })
-    })
-    .unwrap();
+    let plan = {
+        let find = |_: &volee_proto::ui::UiAgent| {
+            Ok(crate::end::Target::Pane {
+                multiplexer: "tmux",
+                pid: 7,
+            })
+        };
+        let inspect =
+            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &[],
+            find: &find,
+            inspect: &inspect,
+        };
+        crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
+    };
     app.can_close("checkout", Ok(plan.clone()));
     insta::assert_snapshot!("close_100x30", screen(&mut app, 100, 30));
     assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
@@ -542,10 +551,17 @@ fn work_that_starts_while_the_line_is_typed_stops_the_close() {
         &mut app,
         &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')],
     );
-    let plan = crate::close::plan(&app.snapshot, "checkout", None, &[], &|_| {
-        Err("not here".to_owned())
-    })
-    .unwrap();
+    let plan = {
+        let find = |_: &volee_proto::ui::UiAgent| Err("not here".to_owned());
+        let inspect =
+            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &[],
+            find: &find,
+            inspect: &inspect,
+        };
+        crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
+    };
     app.can_close("checkout", Ok(plan));
     let mut again = resting();
     for agent in &mut again.agents {
