@@ -59,7 +59,11 @@ pub struct CloseParams {
 }
 
 /// Closes a mission, at the person's request: it is kept with its date and a
-/// line, and its sessions are on their own. Nothing else is touched.
+/// line, and what it launched is taken back, except the workers it must keep
+/// (ADR 0028). The daemon refuses with the reason while an agent of the
+/// mission is working or waits for the person (`volee_proto::mission`). It
+/// touches no session, worktree or branch itself: the client stopped and
+/// tidied what it could before.
 #[derive(Debug, Clone, Copy)]
 pub struct RecordsCloseMission;
 
@@ -76,4 +80,17 @@ pub struct CloseMissionParams {
     pub name: String,
     /// The line to keep; empty keeps the first line of its objective.
     pub summary: String,
+    /// The session of the agent that asks, when an agent does, for the
+    /// journal. Empty when the person closes it, from the interface or a
+    /// shell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// Workers whose work stays after the close (their worktree was kept, or
+    /// they could not be stopped): their sessions, which move under the
+    /// mission's lead instead of being taken back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keep: Vec<String>,
+    /// One line on what was stopped, tidied and kept, for the journal.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub report: String,
 }

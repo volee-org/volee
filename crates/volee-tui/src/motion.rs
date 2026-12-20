@@ -190,11 +190,6 @@ impl App {
         }
     }
 
-    /// Whether the person opened the finished work of `session`.
-    pub(crate) fn was_read(&self, session: &str) -> bool {
-        self.motion.read.contains(session)
-    }
-
     /// The person opened the finished work of `session`.
     pub(crate) fn mark_read(&mut self, session: &str) {
         self.motion.read.insert(session.to_owned());

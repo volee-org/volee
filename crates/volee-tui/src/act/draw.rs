@@ -538,7 +538,9 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "Z ignore   z take back   esc close",
             );
         }
-        Mode::CloseMission { name, text } => close_mission(app, buffer, area, &name, &text),
+        Mode::CloseMission { name, text, plan } => {
+            close_mission(app, buffer, area, &name, &text, plan.as_deref());
+        }
         Mode::End {
             session, target, ..
         } => end(app, buffer, area, &session, &target),
@@ -610,37 +612,59 @@ fn end(app: &App, buffer: &mut Buffer, area: Rect, session: &str, target: &Targe
     );
 }
 
-fn close_mission(app: &App, buffer: &mut Buffer, area: Rect, name: &str, typed: &str) {
+fn close_mission(
+    _app: &App,
+    buffer: &mut Buffer,
+    area: Rect,
+    name: &str,
+    typed: &str,
+    plan: Option<&crate::close::Plan>,
+) {
     let width = text_width(area);
-    let agents: Vec<String> = app
-        .snapshot
-        .agents
-        .iter()
-        .filter(|a| a.mission.as_deref() == Some(name))
-        .map(|a| {
-            let ended = if a.alive { "" } else { " (ended)" };
-            format!("{}{ended}", App::name(a))
-        })
-        .collect();
     let mut lines = Vec::new();
-    wrapped(
-        &mut lines,
-        &format!("Agents: {}", agents.join(", ")),
-        width,
-        fg(theme::TEXT),
-    );
+    let Some(plan) = plan else {
+        wrapped(
+            &mut lines,
+            "Looking at what closing it would do…",
+            width,
+            fg(theme::DIM),
+        );
+        small(
+            buffer,
+            area,
+            &format!("close mission {name}?"),
+            &lines,
+            "esc cancel",
+        );
+        return;
+    };
+    for line in plan.expected().lines().into_iter().skip(1) {
+        let style = if line.starts_with("Not touched") || line.starts_with("Kept") {
+            fg(theme::YELLOW)
+        } else {
+            fg(theme::TEXT)
+        };
+        wrapped(&mut lines, &line, width, style);
+    }
+    if lines.is_empty() {
+        wrapped(
+            &mut lines,
+            "Nothing is running or left to tidy.",
+            width,
+            fg(theme::TEXT),
+        );
+    }
     blank(&mut lines);
     wrapped(
         &mut lines,
-        "It is marked closed, with today's date and this line:",
+        "The mission is marked closed, with today's date and this line:",
         width,
         fg(theme::TEXT),
     );
     typed_box(&mut lines, typed, width);
     wrapped(
         &mut lines,
-        "Nothing is deleted: branches and worktrees stay (tidy them in 5 Worktrees), \
-         and a session still running goes on, on its own.",
+        "Branches stay. A worker that stays moves under the lead.",
         width,
         fg(theme::DIM),
     );
@@ -1060,9 +1084,14 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
         let selected = skip + row == cursor;
         let repo = entry.repo.rsplit('/').next().unwrap_or_default();
         // Who did it: volee by itself, or the person.
-        let by = if entry.automatic { "auto" } else { "you" };
+        let by = match (entry.automatic, entry.kind.as_str()) {
+            // A mission an agent closed because the person asked it to.
+            (true, "close") => "agent",
+            (true, _) => "auto",
+            (false, _) => "you",
+        };
         let line = format!(
-            "{} {:<7} {:<8.8} {by:<4} {repo:<12.12} {:<18.18} {}",
+            "{} {:<7} {:<8.8} {by:<5} {repo:<12.12} {:<18.18} {}",
             if entry.ok { "✓" } else { "✗" },
             age(app.now - entry.at),
             entry.kind,

@@ -75,10 +75,19 @@ terminal.
 volee ls [--json]                  # the agents, those that need you first
 volee agents [--all] [--json]      # Claude Code's sessions: repository, branch, distance from the base
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
+volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
 
 `volee events` reads the database, so it works with the daemon stopped.
+
+`volee mission close` closes a mission exactly as `space a c` does, with the
+same refusal ([Closing a
+mission](interface.md#closing-a-mission)). It is refused, on stderr and with a
+non-zero exit code, while a worker of the mission works or waits for you.
+`--dry-run` prints what it would stop and keep, and changes nothing.
+Run by an agent (a lead you asked to close it), the journal names that agent;
+it never stops the session that runs it.
 
 ## Launching
 

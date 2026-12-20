@@ -386,6 +386,37 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
     assert_eq!(open.missions.len(), 1);
     assert_eq!(open.missions[0].closed_on, None);
 
+    // A worker at work refuses the close, with the reason, and nothing changes.
+    harness.set(vec![
+        listed("s-lead", "boss"),
+        listed("s-mission", "refunds"),
+        ListedSession {
+            state: AgentState::Working,
+            ..listed("s-worker", "cart")
+        },
+    ]);
+    until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-worker" && a.state == Some(AgentState::Working))
+    })
+    .await;
+    let refused = client
+        .call::<RecordsCloseMission>(CloseMissionParams {
+            name: "refunds".into(),
+            summary: String::new(),
+            by: Some("s-lead".into()),
+            keep: vec![],
+            report: String::new(),
+        })
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        refused.contains("Not closed, nothing changed:") && refused.contains("cart is working."),
+        "{refused}"
+    );
+
     // Every session ends and leaves the listing.
     harness.set(vec![]);
     let ended = until(&mut updates, |s| {
@@ -404,6 +435,9 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
     let close = CloseMissionParams {
         name: "refunds".into(),
         summary: "  ".into(),
+        by: None,
+        keep: vec![],
+        report: String::new(),
     };
     client
         .call::<RecordsCloseMission>(close.clone())

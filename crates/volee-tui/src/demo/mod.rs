@@ -71,6 +71,36 @@ pub(crate) fn notes(app: &App, buffer: &mut Buffer, inside: Rect) {
 }
 
 impl App {
+    /// The demo closes a mission as the plan says, and writes nothing.
+    fn closed(&mut self, plan: &crate::close::Plan, summary: &str) -> Option<Effect> {
+        let (closed, summary) = (plan.mission.clone(), summary.to_owned());
+        let stopped: Vec<String> = plan.stop.iter().map(|s| s.session.clone()).collect();
+        let gone: Vec<std::path::PathBuf> = plan.tidy.iter().map(|t| t.path.clone()).collect();
+        self.changed(|snapshot, _| {
+            for mission in snapshot.missions.iter_mut().filter(|m| m.name == closed) {
+                mission.closed_on = Some("today".to_owned());
+                mission.summary = Some(summary.clone());
+            }
+            for agent in &mut snapshot.agents {
+                if agent.mission.as_deref() == Some(closed.as_str()) {
+                    agent.alive = agent.alive && !stopped.contains(&agent.session_id);
+                    agent.kept = false;
+                }
+            }
+        });
+        if let Some(demo) = &mut self.demo {
+            demo.worktrees.retain(|row| !gone.contains(&row.path));
+        }
+        let report = plan.expected();
+        let message = crate::close::Report {
+            dry_run: false,
+            ..report
+        }
+        .lines()
+        .join("\n");
+        self.done("close", message)
+    }
+
     /// In the demo, carries out what a key asked for and leaves only `q` to
     /// the loop. Elsewhere, hands the effect on.
     pub(crate) fn played(&mut self, effect: Option<Effect>) -> Option<Effect> {
@@ -97,6 +127,19 @@ impl App {
                     None
                 }
                 Effect::End(session, _) => self.ended(&session),
+                Effect::PlanClose(mission) => {
+                    let rows = self.demo.as_ref().map(|d| d.worktrees.clone())?;
+                    // Every invented session has a pane found for sure.
+                    let found = crate::close::plan(&self.snapshot, &mission, None, &rows, &|_| {
+                        Ok(Target::Pane {
+                            multiplexer: "tmux",
+                            pid: 0,
+                        })
+                    });
+                    self.can_close(&mission, found);
+                    None
+                }
+                Effect::Close(plan, summary) => self.closed(&plan, &summary),
                 Effect::Open(open) => {
                     self.says(
                         "open",
@@ -266,22 +309,6 @@ impl App {
                     rows,
                     errors: Vec::new(),
                 }))
-            }
-            Call::CloseMission(name, summary) => {
-                let closed = name.clone();
-                self.changed(|snapshot, _| {
-                    for mission in snapshot.missions.iter_mut().filter(|m| m.name == closed) {
-                        mission.closed_on = Some("today".to_owned());
-                        mission.summary = Some(summary.clone());
-                    }
-                    for agent in &mut snapshot.agents {
-                        if agent.mission.as_deref() == Some(closed.as_str()) {
-                            agent.alive = false;
-                            agent.kept = false;
-                        }
-                    }
-                });
-                self.done("close", format!("Mission {name} is closed."))
             }
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())

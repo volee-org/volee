@@ -459,39 +459,46 @@ fn on_mission(session: &str) -> App {
 fn x_asks_before_it_closes_a_mission() {
     let mut app = on_mission("checkout");
     app.act.cursor = 0;
-    // The finished work of `docs-api` was opened.
-    app.mark_read("docs-api");
+    let keys = [KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')];
+    // The machine is looked at first: until it answers, nothing is sent.
     assert_eq!(
-        press(
-            &mut app,
-            &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')]
-        ),
-        None
+        press(&mut app, &keys),
+        Some(Effect::PlanClose("checkout".to_owned()))
     );
+    assert!(screen(&mut app, 100, 30).contains("Looking at what closing it would do"));
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    let plan = crate::close::plan(&app.snapshot, "checkout", None, &[], &|_| {
+        Ok(crate::end::Target::Pane {
+            multiplexer: "tmux",
+            pid: 7,
+        })
+    })
+    .unwrap();
+    app.can_close("checkout", Ok(plan.clone()));
     insta::assert_snapshot!("close_100x30", screen(&mut app, 100, 30));
     assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
     assert!(!screen(&mut app, 100, 30).contains("close mission checkout?"));
-    let sent = press(
-        &mut app,
-        &[
-            KeyCode::Char(' '),
-            KeyCode::Char('a'),
-            KeyCode::Char('c'),
-            KeyCode::Enter,
-        ],
-    );
+    press(&mut app, &keys);
+    app.can_close("checkout", Ok(plan.clone()));
     assert_eq!(
-        sent,
-        Some(Effect::Call(Call::CloseMission(
-            "checkout".to_owned(),
+        press(&mut app, &[KeyCode::Enter]),
+        Some(Effect::Close(
+            Box::new(plan),
             "Sell more than one thing per cart".to_owned()
-        )))
+        ))
     );
 }
 
 #[test]
-fn a_mission_with_work_going_on_or_unread_is_not_closed() {
+fn a_mission_with_work_going_on_is_not_closed() {
     let mut app = on_mission("docs-api");
+    let mut working = resting();
+    for agent in &mut working.agents {
+        if agent.session_id == "api-orders" {
+            agent.state = Some(AgentState::Working);
+        }
+    }
+    app.take(working);
     assert_eq!(
         press(
             &mut app,
@@ -515,11 +522,10 @@ fn a_mission_with_work_going_on_or_unread_is_not_closed() {
     app.take(busy);
     app.selected = Some("web-checkout".to_owned());
     assert_eq!(
-        app.holds_open("checkout"),
+        volee_proto::mission::holds_open(&app.snapshot, "checkout"),
         [
             "api-orders waits for your permission.",
             "web-checkout is working.",
-            "docs-api finished work you have not read.",
         ]
     );
     press(
@@ -532,11 +538,15 @@ fn a_mission_with_work_going_on_or_unread_is_not_closed() {
 #[test]
 fn work_that_starts_while_the_line_is_typed_stops_the_close() {
     let mut app = on_mission("checkout");
-    app.mark_read("docs-api");
     press(
         &mut app,
         &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')],
     );
+    let plan = crate::close::plan(&app.snapshot, "checkout", None, &[], &|_| {
+        Err("not here".to_owned())
+    })
+    .unwrap();
+    app.can_close("checkout", Ok(plan));
     let mut again = resting();
     for agent in &mut again.agents {
         if agent.session_id == "api-orders" {

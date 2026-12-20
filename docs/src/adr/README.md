@@ -24,7 +24,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0016](0016-deciding-in-the-terminal.md) | Deciding in the terminal is guarded against accidents |
 | [0017](0017-live-view.md) | A live view shows one agent's pane inside volee (resizing superseded by 0026) |
 | [0018](0018-base-of-a-branch.md) | The base of a branch follows one rule |
-| [0019](0019-closing-a-mission.md) | A mission is closed by the person |
+| [0019](0019-closing-a-mission.md) | A mission is closed by the person (partly superseded by 0028) |
 | [0020](0020-ending-an-agent.md) | The person ends an agent from the interface |
 | [0021](0021-guided-start.md) | The guided start writes nothing the person did not agree to |
 | [0022](0022-agents-hooks-at-account-level.md) | Agents' hooks at account level |
@@ -33,6 +33,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0025](0025-roles-and-the-space-menu.md) | Roles you can link, and the menu `space` opens |
 | [0026](0026-live-view-resizes-the-pane.md) | The live view makes a Rex pane as big as the view |
 | [0027](0027-question-through-its-dialog.md) | A question is held like a permission, beside its terminal dialog |
+| [0028](0028-closing-a-mission-tidies.md) | Closing a mission stops what finished, and a lead may close it when asked |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

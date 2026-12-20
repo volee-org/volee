@@ -446,6 +446,23 @@ enum MissionCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Close a mission, as `space a c` does: refused while a worker of it is
+    /// working or waits for you; its finished agents are stopped, a worker's
+    /// worktree is removed only when its work landed, branches stay.
+    Close {
+        /// The mission's name.
+        name: String,
+        /// The line to keep with it; the first line of its objective when
+        /// absent.
+        #[arg(long)]
+        summary: Option<String>,
+        /// Say what it would stop, tidy and keep; change nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Print JSON.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 /// The command line, called as the person calls it: in the usage lines,
@@ -567,6 +584,12 @@ fn async_main(command: Command) -> ExitCode {
             Command::Mission(MissionCommand::Ls { all, json }) => {
                 cmd::mission::list(all, json).await
             }
+            Command::Mission(MissionCommand::Close {
+                name,
+                summary,
+                dry_run,
+                json,
+            }) => cmd::mission::close(name, summary, dry_run, json).await,
             Command::Mcp { join, harness } => cmd::mcp::join(&join, &harness).await,
             Command::Completions { shell } => match completions(shell, &mut std::io::stdout()) {
                 // The reader stopped early (`| head`): nothing to report.

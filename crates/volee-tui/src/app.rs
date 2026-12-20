@@ -247,6 +247,10 @@ pub enum Effect {
     CheckEnd(String),
     /// End this session, as confirmed.
     End(String, crate::end::Target),
+    /// Look at what closing this mission would do.
+    PlanClose(String),
+    /// Close the mission as planned and confirmed, keeping this line.
+    Close(Box<crate::close::Plan>, String),
     /// Ask the daemon.
     Call(Call),
     /// Write the theme chosen.
@@ -974,7 +978,7 @@ impl App {
                 }
                 self.note = Some("no role waits to be told to this session.".to_owned());
             }
-            Act::CloseMission => self.close_key(),
+            Act::CloseMission => return self.close_key(),
             Act::EndAgent => return self.end_key(),
             Act::Work(c) => return self.work_key(c).flatten(),
             Act::Card => {
