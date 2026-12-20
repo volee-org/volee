@@ -239,6 +239,12 @@ Closing tidies, and only by proof (ADR 0028):
   hook is a stop and everything else of the mission rests. The window says so
   in yellow ("Needs your confirmation") and Enter is that confirmation. An
   agent really at work, or waiting for you, still refuses the close.
+- **Programs that seem left**: the window lists what still runs and
+  seems left by the mission, with name, pid, since when and where: what
+  descends from its agents, and what runs in a worktree about to be removed.
+  It says "seems", never "belongs", and stops none of them; only the agents are
+  stopped. A worktree where one still runs once the agents are gone is kept,
+  and the reason names it.
 - **What git does not show** also keeps a worktree: files it ignores that
   nothing else holds (a lab, a database, notes: not `target`, `node_modules` or
   other build outputs). The window says what, how many and where

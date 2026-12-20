@@ -32,6 +32,7 @@ use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent};
 
 use crate::end::{self, Target};
 
+use programs::Program;
 use sensitive::Sensitive;
 
 /// What the client needs to reach the machine.
@@ -107,6 +108,12 @@ pub struct Plan {
     /// Coordinators listed as working that seem frozen: closing past them
     /// needs the person's confirmation.
     pub frozen: Vec<String>,
+    /// The processes of the agents to stop: what runs under them is read
+    /// before they are stopped.
+    pub roots: Vec<u32>,
+    /// Programs that seem left by the mission, as far as the plan could see
+    /// (set where the machine is read, `plan_for`). Nothing is signalled.
+    pub programs: Vec<Program>,
 }
 
 /// What was done, or what would be.
@@ -126,6 +133,9 @@ pub struct Report {
     pub kept: Vec<Note>,
     /// Coordinators that seemed frozen, closed past on confirmation.
     pub frozen: Vec<String>,
+    /// Programs that seem left running by the mission, not stopped: what ran
+    /// under its agents or in its worktrees and is still alive.
+    pub left: Vec<Program>,
 }
 
 /// The text Claude Code's listing gives for a session that ended.
@@ -185,6 +195,7 @@ fn detailed(why: String, sensitive: &Sensitive) -> String {
 /// # Errors
 ///
 /// The lines of the refusal, when an agent of the mission works or waits.
+#[allow(clippy::too_many_lines)] // One decision, in the order it is made.
 pub fn plan(
     snapshot: &Snapshot,
     mission: &str,
@@ -242,6 +253,11 @@ pub fn plan(
             }
         }
     }
+    plan.roots = agents
+        .iter()
+        .filter(|a| plan.stop.iter().any(|s| s.session == a.session_id))
+        .filter_map(|a| a.pid)
+        .collect();
     let stopping: Vec<&str> = plan.stop.iter().map(|s| s.name.as_str()).collect();
     // The worktrees already judged, and whether each stays.
     let mut seen: Vec<(&Path, bool)> = Vec::new();
@@ -379,6 +395,12 @@ fn still_kept(row: &WorktreeRow, stopping: &[&str]) -> Option<String> {
 }
 
 impl Plan {
+    /// The worktrees to remove, where a program may run.
+    #[must_use]
+    pub fn trees(&self) -> Vec<PathBuf> {
+        self.tidy.iter().map(|t| t.path.clone()).collect()
+    }
+
     /// What would happen, as a report.
     #[must_use]
     pub fn expected(&self) -> Report {
@@ -390,6 +412,7 @@ impl Plan {
             tidied: self.tidy.clone(),
             kept: self.kept.clone(),
             frozen: self.frozen.clone(),
+            left: self.programs.clone(),
         }
     }
 }
@@ -423,6 +446,19 @@ impl Report {
                 "{tidied}: {} (branch {} stays).",
                 tidy.name, tidy.branch
             ));
+        }
+        for program in &self.left {
+            lines.push(if self.dry_run {
+                format!(
+                    "Runs now and seems left by the mission, volee stops none of them: {}.",
+                    program.line()
+                )
+            } else {
+                format!(
+                    "Still running, seems left by the mission, not stopped: {}.",
+                    program.line()
+                )
+            });
         }
         for note in &self.kept {
             let branch = note
@@ -478,6 +514,9 @@ impl Report {
             "dry_run": self.dry_run,
             "stopped": self.stopped,
             "frozen": self.frozen,
+            "left": self.left.iter().map(|p| json!({
+                "pid": p.pid, "name": p.name, "since": p.since, "cwd": p.cwd,
+            })).collect::<Vec<_>>(),
             "tidied": self.tidied.iter().map(|t| json!({
                 "name": t.name, "branch": t.branch, "path": t.path,
             })).collect::<Vec<_>>(),
@@ -529,7 +568,9 @@ pub fn plan_for(
         find: &find,
         inspect: &inspect,
     };
-    plan(snapshot, mission, caller, &machine, allow)
+    let mut found = plan(snapshot, mission, caller, &machine, allow)?;
+    found.programs = programs::collect(&found.roots, &found.trees());
+    Ok(found)
 }
 
 /// What the person or the agent says when closing.
@@ -555,6 +596,7 @@ const SETTLE: (u32, Duration) = (8, Duration::from_millis(1000));
 /// # Errors
 ///
 /// The daemon's refusal or failure to close the mission, in words.
+#[allow(clippy::too_many_lines)] // One story, told in order.
 pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, String> {
     if !plan.frozen.is_empty() && !closing.frozen {
         let mut lines = vec![volee_proto::mission::NOT_CLOSED.to_owned()];
@@ -574,6 +616,9 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
         ..Report::default()
     };
     let mut under_lead = plan.under_lead.clone();
+    // What runs under the agents, read before they are stopped: afterwards
+    // the link is lost.
+    let before = programs::collect(&plan.roots, &plan.trees());
     for stop in &plan.stop {
         let still = end::listing(&reach.claude)
             .is_ok_and(|listed| end::still(&stop.session, &listed, &stop.target));
@@ -597,7 +642,21 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
             }
         }
     }
+    // What survives the agents: not stopped, only said.
+    let mut left = Vec::new();
+    for _ in 0..6 {
+        left = programs::survivors(&before, &programs::read_machine());
+        if left.is_empty() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+    report.left.clone_from(&left);
     for tidy in &plan.tidy {
+        if let Some(note) = occupied(tidy, &left) {
+            report.kept.push(note);
+            continue;
+        }
         let params = TidyWorktree {
             repo: tidy.repo.clone(),
             path: tidy.path.clone(),
@@ -659,6 +718,25 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
 
 const SLOW: Duration = Duration::from_secs(60);
 
+/// Keeps a worktree where a program that seems left by the mission still
+/// runs: removing it would pull the floor from under that program.
+fn occupied(tidy: &Tidy, left: &[Program]) -> Option<Note> {
+    let program = left.iter().find(|p| {
+        p.cwd
+            .as_deref()
+            .is_some_and(|cwd| cwd.starts_with(&tidy.path))
+    })?;
+    Some(Note {
+        name: tidy.name.clone(),
+        branch: Some(tidy.branch.clone()),
+        why: format!(
+            "a program still runs in it, which seems left by the mission: {}",
+            program.line()
+        ),
+        ..Note::default()
+    })
+}
+
 /// Keeps a worktree that now holds ignored files nobody agreed to lose.
 fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
     if tidy.consented || now.ignored.is_empty() {
@@ -675,6 +753,7 @@ fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
     })
 }
 
+pub mod programs;
 pub mod sensitive;
 
 #[cfg(test)]

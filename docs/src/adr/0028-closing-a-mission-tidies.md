@@ -125,3 +125,17 @@ and not on the `state` field, so it holds whatever Claude Code reports.
   even with the option, and so does everything that blocked before.
 - The L3 protection (sensitive items) applies as for any close.
 - Not part of this version: waking the coordinator when a worker finishes.
+
+## Programs that seem left (0.21.0: said, never stopped)
+
+Closing stops the mission's agents and sends no signal to anything else. It
+says what it saw. A program **seems** left by the mission when it descends
+from one of the agents about to be stopped, or when its working directory is
+inside a worktree about to be removed (`close/programs.rs`: `ps`, `lsof`).
+They are collected before the agents are stopped, read again afterwards, and
+only a program still alive with the same pid and start time is reported (a
+reused pid is not). `--dry-run` and the `space a c` window show the ones
+running now; the final account shows the survivors, with name, pid, since and
+directory. A worktree where one still runs is kept, and the reason names it.
+The caller's own line (this process and its ancestors) is never listed.
+Stopping programs is a later decision.

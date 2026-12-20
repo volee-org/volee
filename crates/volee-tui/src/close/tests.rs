@@ -3,6 +3,7 @@
 
 use volee_core::state::AgentState;
 
+use super::programs::Program;
 use super::sensitive::{self, Ignored};
 use super::*;
 use std::fs;
@@ -267,6 +268,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
             ..Note::default()
         }],
         frozen: Vec::new(),
+        left: Vec::new(),
     };
     assert_eq!(
         report.lines(),
@@ -530,4 +532,57 @@ fn work_proved_by_a_hook_blocks_even_with_the_confirmation() {
         let refused = plan(&snap, "m", None, &[], &|a| pane(&a.session_id)).unwrap_err();
         assert!(refused[1].contains("coord"), "{refused:?}");
     }
+}
+
+fn left_sleep() -> Program {
+    Program {
+        pid: 4242,
+        ppid: 1,
+        name: "sleep".to_owned(),
+        since: "Sat Dec 20 10:11:12 2026".to_owned(),
+        cwd: Some(PathBuf::from("/r/.wt/api/lab")),
+    }
+}
+
+#[test]
+fn a_worktree_where_a_program_still_runs_is_kept_and_the_program_is_named() {
+    let tidy = Tidy {
+        name: "api".to_owned(),
+        repo: PathBuf::from("/r"),
+        path: PathBuf::from("/r/.wt/api"),
+        branch: "api".to_owned(),
+        consented: false,
+    };
+    let note = occupied(&tidy, &[left_sleep()]).unwrap();
+    assert_eq!(
+        note.why,
+        "a program still runs in it, which seems left by the mission: sleep (pid 4242, \
+         since Sat Dec 20 10:11:12 2026, in /r/.wt/api/lab)"
+    );
+    assert_eq!(note.consent, None);
+    // Another worktree's program does not hold it.
+    let other = Tidy {
+        path: PathBuf::from("/r/.wt/db"),
+        ..tidy
+    };
+    assert_eq!(occupied(&other, &[left_sleep()]), None);
+}
+
+#[test]
+fn the_dry_run_lists_what_seems_left_without_stopping_it() {
+    let plan = Plan {
+        mission: "m".to_owned(),
+        programs: vec![left_sleep()],
+        ..Plan::default()
+    };
+    let lines = plan.expected().lines();
+    assert!(
+        lines.contains(
+            &"Runs now and seems left by the mission, volee stops none of them: sleep (pid 4242, \
+          since Sat Dec 20 10:11:12 2026, in /r/.wt/api/lab)."
+                .to_owned()
+        ),
+        "{lines:?}"
+    );
+    assert_eq!(plan.expected().json()["left"][0]["pid"], 4242);
 }

@@ -91,6 +91,10 @@ A coordinator that Claude Code lists as working although it ended its turn
 at work) makes the command refuse and name `--frozen`, which confirms that
 it may be closed past; `--dry-run` says so without the option. An agent
 really at work, or waiting for you, always blocks, with or without it.
+`--dry-run` and the final account list the programs that seem left by the
+mission and are still running (name, pid, since, directory): descendants of
+its agents, and programs whose directory is in one of its worktrees. None is
+stopped, and a worktree where one runs is kept.
 A worktree that holds files git ignores and nothing else keeps (not build
 outputs) stays, and the report says what, how many and where; `--remove
 <worktree>` (its folder, branch or a worker's name; repeatable) is the
