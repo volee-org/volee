@@ -4,6 +4,7 @@
 
 # User guide
 
+- [Take the tour](guide/tour.md)
 - [Installation](guide/installation.md)
 - [Getting started](guide/getting-started.md)
 - [Concepts](guide/concepts.md)

@@ -9,7 +9,8 @@ decision before it is built.
   installer; there is no Homebrew formula and no crates.io package.
 - **Windows.** Not supported: the daemon and its clients use Unix sockets.
 - **Other harnesses.** Agents of other tools can
-  [ask you a question](../reference/mcp.md); volee does not observe them.
+  [ask you a question](../reference/mcp.md), and `volee link` places their
+  sessions; volee does not observe them otherwise.
 
 ## Not planned
 

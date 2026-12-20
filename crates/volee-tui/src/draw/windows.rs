@@ -144,7 +144,7 @@ fn update(buffer: &mut Buffer, area: Rect, file: &std::path::Path) {
 }
 
 fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
-    let back = format!("  {back:<12} in the view: back to the tree");
+    let back = format!("  {back:<12} in the view: back to volee");
     let line = |act, what: &str| format!("  {:<12} {what}", crate::leader::sequence(act));
     let new = line(
         crate::leader::Act::NewWorker,

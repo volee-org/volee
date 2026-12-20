@@ -18,7 +18,7 @@ expression: "screen(&mut app, 100, 30)"
          │li┃                                                                          ┃──│
          │li┃  api-orders is not typed into any more.                                  ┃──│
          │li┃                                                                          ┃──│
-         │li┃  ↵ back to the tree                                                      ┃──│
+         │li┃  ↵ back to volee                                                         ┃──│
          │li┃                                                                          ┃──│
          │li┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛──│
          │line 16 ────────────────────────────────────────────────────────────────────────│
@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
          │line 23 ────────────────────────────────────────────────────────────────────────│
          ╰────────────────────────────────────────────────────────────────────────────────╯
           the pane is 80x24: Rex has not given volee its size
-  GONE   nothing you type is sent                                   esc or ctrl+q back to the tree
+  GONE   nothing you type is sent                                      esc or ctrl+q back to volee

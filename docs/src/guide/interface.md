@@ -158,7 +158,7 @@ window and `volee link` show the words: copy them to it yourself.
 ## The live view
 
 `↵` (also `i`, `a`, or a double click) opens the agent's screen inside volee,
-as it is now, and what you type goes to it. `ctrl+q` comes back
+as it is now, and what you type goes to it. `ctrl+q` goes back to volee
 ([`view.back`](configuration.md#view) changes the key). Where the screen comes
 from depends on where the agent runs:
 

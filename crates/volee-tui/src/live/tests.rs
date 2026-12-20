@@ -139,7 +139,7 @@ fn the_back_key_is_a_setting() {
         press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL),
         key(Code::Char('q'), false, true)
     );
-    assert!(screen(&mut app, 100, 30).contains("f12 back to the tree"));
+    assert!(screen(&mut app, 100, 30).contains("f12 back to volee"));
     press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
     assert!(app.live.is_none());
     // Where the system leaves it, `ctrl+space` can still be chosen: some
