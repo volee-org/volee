@@ -290,15 +290,28 @@ impl Actions {
         agent: &AgentCard,
         nonce: String,
     ) -> impl FnMut() -> bool + 'a {
-        let transcript = self.projects.as_deref().and_then(|projects| {
-            crate::transcript::locate(projects, &agent.cwd, &agent.session_id)
-        });
+        let was_working = matches!(agent.state, AgentState::Working);
+        self.confirmation_of(handle, &agent.cwd, &agent.session_id, was_working, nonce)
+    }
+
+    /// [`Self::confirmation`] for the session `id` in `cwd`.
+    fn confirmation_of<'a>(
+        &self,
+        handle: &'a tokio::runtime::Handle,
+        cwd: &Path,
+        id: &str,
+        was_working: bool,
+        nonce: String,
+    ) -> impl FnMut() -> bool + 'a {
+        let transcript = self
+            .projects
+            .as_deref()
+            .and_then(|projects| crate::transcript::locate(projects, cwd, id));
         let before = transcript
             .as_ref()
             .and_then(|path| std::fs::metadata(path).ok())
             .map_or(0, |meta| meta.len());
-        let was_working = matches!(agent.state, AgentState::Working);
-        let (agents, id, marker) = (Arc::clone(&self.agents), agent.session_id.clone(), nonce);
+        let (agents, id, marker) = (Arc::clone(&self.agents), id.to_owned(), nonce);
         let mut last_state_check = std::time::Instant::now();
         move || {
             if let Some(path) = &transcript
@@ -360,7 +373,8 @@ impl Actions {
     pub(crate) fn deliver_report(
         &self,
         handle: &tokio::runtime::Handle,
-        parent: &AgentCard,
+        subject: &fix::Subject,
+        working: bool,
         text: impl FnOnce(&str) -> String,
     ) -> Result<String, String> {
         let nonce = format!(
@@ -369,15 +383,10 @@ impl Actions {
             self.counter.fetch_add(1, Ordering::Relaxed)
         );
         let words = text(&nonce);
-        let subject = fix::Subject {
-            session_id: parent.session_id.clone(),
-            cwd: parent.cwd.clone(),
-            pid: parent.pid,
-            alive: parent.alive,
-        };
-        let mut confirmed = self.confirmation(handle, parent, nonce);
+        let mut confirmed =
+            self.confirmation_of(handle, &subject.cwd, &subject.session_id, working, nonce);
         match fix::deliver_text(
-            &subject,
+            subject,
             &words,
             &self.timing,
             self.resumer.as_ref(),

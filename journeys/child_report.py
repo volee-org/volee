@@ -1,0 +1,187 @@
+"""The agent above a worker hears when it ends or asks, even when it rests or stopped.
+
+With no multiplexer (every launch is a Claude Code background session), the person starts
+a mission (haiku). Its coordinator launches one worker and ends its turn. The worker commits
+and ends its turn: volee wakes the resting coordinator with a report (its transcript gets a
+"From volee, a report" turn naming the worker, `volee ls --json` says delivered through its
+socket), and the coordinator acts on it (a Bash call it was told to make on a report, after
+the report in its transcript). Then the coordinator's session is stopped (`claude stop`), the
+person launches a second worker under the mission, and when it ends volee resumes the stopped
+coordinator with the report. Then a session started by hand, linked as a worker of the
+mission, asks a question with the question tool: the report reaches the coordinator with the
+question and its choices, and the coordinator answers it with `volee answer` (the worker's
+transcript has the answer). Last, nothing loops: a minute later no new report was made.
+Proved by transcripts, `volee ls --json` and git, never by what an agent says.
+
+    python3 journeys/child_report.py
+"""
+import json
+import os
+
+import journey as J
+from common import listed, state
+
+REPORT = "From volee, a report"
+
+
+def turns_with(agent, needle):
+    """The positions of the user turns of `agent` whose text has `needle`."""
+    found = []
+    for index, entry in enumerate(agent.transcript()):
+        if entry.get("type") != "user":
+            continue
+        content = (entry.get("message") or {}).get("content")
+        texts = [content] if isinstance(content, str) else [
+            block.get("text", "") for block in content or [] if isinstance(block, dict)]
+        if any(needle in (text or "") for text in texts):
+            found.append(index)
+    return found
+
+
+def bash_after(agent, after, needle):
+    """Whether `agent` made a Bash call with `needle` after the entry at `after`."""
+    for entry in agent.transcript()[after + 1:]:
+        if entry.get("type") != "assistant":
+            continue
+        for block in (entry.get("message") or {}).get("content") or []:
+            if (isinstance(block, dict) and block.get("type") == "tool_use"
+                    and block.get("name") == "Bash"
+                    and needle in json.dumps(block.get("input") or {})):
+                return True
+    return False
+
+
+def report_of(j, name):
+    """The report field of an agent of `volee ls --json`."""
+    return (listed(j).get(name) or {}).get("report") or {}
+
+
+def run(j):
+    sandbox = j.sandbox.path
+    git = j.sandbox.git
+    mission = j.prefix + "-cr"
+    first, second = j.prefix + "-w1", j.prefix + "-w2"
+    marks = os.path.join(j.workdir, "marks")
+    os.makedirs(marks)
+    j.config("agents = { poll_interval = 2 },\n  reports = { wake = true },\n")
+    j.require("the journey's daemon starts", j.start_daemon())
+    ui = j.interface()
+    j.require("the Tree is up", ui.sees("1 Tree"))
+
+    objective = (
+        "Launch exactly one worker named {first} in the repository {repo} with this task: create "
+        "the file trials/{first}.txt containing ok, run git add trials/{first}.txt and git commit "
+        "-m 'feat: add {first}', then end your turn. Then end your turn. Each time volee gives you "
+        "a report, run exactly this one Bash command before anything else: touch {marks}/report-$(date +%s) "
+        "and if the report is about a question, answer it with: {volee} answer <the worker's name> "
+        "blue . Never launch another worker."
+    ).format(first=first, repo=sandbox, marks=marks, volee=j.binary)
+    launched = j.volee("launch", "mission", mission, objective, "--repo", sandbox,
+                       "--model", "haiku", "--effort", "low",
+                       "--worker-model", "haiku", "--worker-effort", "low")
+    j.require("the person launches the mission with no multiplexer: it starts in the background",
+              launched.returncode == 0 and "background" in launched.stdout.lower(),
+              (launched.returncode, launched.stdout[:300], launched.stderr[:300]))
+
+    def both():
+        found = listed(j)
+        return found if mission in found and first in found else None
+    found = j.wait(both, 240, 2)
+    j.require("volee lists the coordinator and its worker", found, sorted(listed(j)))
+    coordinator = J.Agent(j, mission, found[mission]["session_id"], None)
+    j.ids.extend([coordinator.session_id, found[first]["session_id"]])
+    j._write_allowed()
+    j.check("the worker's parent is the coordinator",
+            found[first].get("parent") == coordinator.session_id, found[first].get("parent"))
+
+    # ---- 1. a resting coordinator is woken, and acts ------------------------------------
+    j.require("the worker commits on its branch", j.wait(
+        lambda: git("rev-list", "--count", "main..worktree-" + first).stdout.strip() == "1",
+        300, 2), git("log", "--oneline", "-3", "worktree-" + first).stdout)
+    reached = j.wait(lambda: turns_with(coordinator, REPORT) and turns_with(coordinator, first),
+                     240, 2)
+    j.require("the coordinator's transcript has volee's report on the worker", reached,
+              [e.get("type") for e in coordinator.transcript()[-6:]])
+    at = turns_with(coordinator, REPORT)[0]
+    j.check("the report says the worker ended its turn",
+            bool(turns_with(coordinator, "ended its turn")))
+    delivered = j.wait(lambda: report_of(j, mission).get("state") == "delivered", 60, 2)
+    via = str(report_of(j, mission).get("via") or "")
+    j.check("volee ls says the report was delivered: on its socket, or with its next hook",
+            bool(delivered) and (via == "socket" or via.startswith("hook")),
+            report_of(j, mission))
+    j.check("the woken coordinator acts on it: the Bash call it was told to make, after the report",
+            j.wait(lambda: bash_after(coordinator, at, "report-"), 180, 2))
+
+    # ---- 2. a stopped coordinator is resumed ----------------------------------------------
+    j.require("the coordinator rests", j.wait(
+        lambda: state(listed(j).get(mission)) in ("idle", "done"), 240, 2),
+        state(listed(j).get(mission)))
+    short = next((s.get("id") for s in j.claude_sessions()
+                  if s.get("sessionId") == coordinator.session_id), None)
+    j.require("Claude Code lists the coordinator as a background session", short)
+    stopped = j.run([os.path.join(j.workdir, "bin", "claude"), "stop", short])
+    j.require("`claude stop` stops it", stopped.returncode == 0, stopped.stderr[:300])
+    j.require("volee shows it ended", j.wait(
+        lambda: state(listed(j).get(mission)) in ("stopped", "ended", "lost"), 120, 2),
+        state(listed(j).get(mission)))
+    before = len(turns_with(coordinator, REPORT))
+    task = ("Create the file trials/{0}.txt containing ok, run git add trials/{0}.txt and "
+            "git commit -m 'feat: add {0}', then end your turn.").format(second)
+    again = j.volee("launch", "worker", sandbox, second, task, "--mission", mission,
+                    "--model", "haiku", "--effort", "low")
+    j.require("the person launches a second worker under the mission", again.returncode == 0,
+              (again.stdout[:300], again.stderr[:300]))
+    found = j.wait(lambda: listed(j).get(second), 120, 2)
+    j.require("volee lists it", found)
+    j.ids.append(found["session_id"])
+    j._write_allowed()
+    j.require("the second worker commits", j.wait(
+        lambda: git("rev-list", "--count", "main..worktree-" + second).stdout.strip() == "1",
+        300, 2))
+    j.check("the stopped coordinator is resumed with the report on the second worker", j.wait(
+        lambda: len(turns_with(coordinator, REPORT)) > before and turns_with(coordinator, second),
+        240, 2), len(turns_with(coordinator, REPORT)))
+    j.check("Claude Code runs the coordinator again", j.wait(
+        lambda: any(s.get("sessionId") == coordinator.session_id and s.get("pid")
+                    for s in j.claude_sessions()), 60, 2))
+
+    # ---- 3. a worker's question reaches the coordinator, which answers it -------------------
+    j.require("the coordinator rests again", j.wait(
+        lambda: state(listed(j).get(mission)) in ("idle", "done"), 240, 2))
+    asker = j.agent("asker", "Use the AskUserQuestion tool to ask exactly one question, "
+                             "'Which color?', with the two options red and blue. When it is "
+                             "answered, reply with the answer in one word and stop.")
+    linked = j.volee("link", asker.session_id, "worker", "--mission", mission)
+    j.require("the person links the session as a worker of the mission", linked.returncode == 0,
+              linked.stderr[:300])
+    j.check("the question reaches the coordinator with its choices", j.wait(
+        lambda: turns_with(coordinator, "Which color?") and turns_with(coordinator, "2. blue"),
+        240, 2))
+
+    def answered():
+        for entry in asker.transcript():
+            for block in ((entry.get("message") or {}).get("content") or []):
+                if (isinstance(block, dict) and block.get("type") == "tool_result"
+                        and "blue" in json.dumps(block.get("content"))):
+                    return True
+        return False
+    j.check("the coordinator answers it with `volee answer`: the worker's question got blue",
+            j.wait(answered, 240, 2))
+
+    # ---- 4. no loop ---------------------------------------------------------------------------
+    j.wait(lambda: state(listed(j).get(mission)) in ("idle", "done"), 240, 2)
+    settled = len(turns_with(coordinator, REPORT))
+    j.wait(lambda: False, 90)
+    j.check("nothing loops: no new report in the next 90 s",
+            len(turns_with(coordinator, REPORT)) == settled,
+            (settled, len(turns_with(coordinator, REPORT))))
+    ui.keys("4")
+    j.check("the Journal has the report lines", ui.sees("report to " + mission, timeout=30))
+    ui.show("the Journal")
+    ui.keys("q")
+    j.check("q quits", ui.sees("volee-ended 0"))
+
+
+if __name__ == "__main__":
+    J.main("child-report", run, sandbox="alpha", description=__doc__)

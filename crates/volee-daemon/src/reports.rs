@@ -757,8 +757,13 @@ pub(crate) fn read(path: &Path) -> File {
     read_file(path)
 }
 
-/// The volee command a parent can run.
+/// The volee command a parent can run: the one the person named
+/// (`VOLEE_COMMAND`), else this program when it is called volee, else
+/// `volee`.
 pub(crate) fn program() -> String {
+    if std::env::var_os(volee_proto::paths::COMMAND_ENV).is_some_and(|v| !v.is_empty()) {
+        return volee_proto::command_name();
+    }
     std::env::current_exe()
         .ok()
         .filter(|path| path.file_name().is_some_and(|name| name == "volee"))
@@ -887,27 +892,55 @@ fn round(
     for report in &added {
         note(actions, report, now, true, "waits for a turn of its parent");
     }
-    let parents: HashMap<String, Parent> = {
-        let file = read(path);
-        let view = agents.peek();
-        file.reports
-            .iter()
-            .filter(|r| r.state == NoticeState::Waiting)
-            .map(|r| {
-                let card = view
-                    .as_ref()
-                    .and_then(|v| v.agents.iter().find(|c| c.session_id == r.parent));
-                let state = match card {
-                    None => Parent::Gone,
-                    Some(card) if busy(Some(&card.state)) => Parent::Busy,
-                    Some(card) if card.state == AgentState::Lost => Parent::Gone,
-                    Some(card) if card.alive && card.pid.is_some() => Parent::Rests,
-                    Some(_) => Parent::Stopped,
-                };
-                (r.parent.clone(), state)
-            })
-            .collect()
+    // Who each parent with waiting reports is now: Claude Code's listing
+    // first, else the snapshot, which keeps a session volee launched after
+    // Claude Code stopped listing it.
+    let view = agents.peek();
+    let subject_of = |parent: &str| -> Option<(crate::actions::fix::Subject, Parent, bool)> {
+        if let Some(card) = view
+            .as_ref()
+            .and_then(|v| v.agents.iter().find(|c| c.session_id == parent))
+        {
+            let state = if busy(Some(&card.state)) {
+                Parent::Busy
+            } else if card.state == AgentState::Lost {
+                Parent::Gone
+            } else if card.alive && card.pid.is_some() {
+                Parent::Rests
+            } else {
+                Parent::Stopped
+            };
+            let subject = crate::actions::fix::Subject {
+                session_id: card.session_id.clone(),
+                cwd: card.cwd.clone(),
+                pid: card.pid,
+                alive: card.alive,
+            };
+            return Some((subject, state, card.state == AgentState::Working));
+        }
+        let kept = snapshot.agents.iter().find(|a| a.session_id == parent)?;
+        let subject = crate::actions::fix::Subject {
+            session_id: kept.session_id.clone(),
+            cwd: kept.cwd.clone(),
+            pid: None,
+            alive: false,
+        };
+        let state = if kept.cwd.as_os_str().is_empty() {
+            Parent::Gone
+        } else {
+            Parent::Stopped
+        };
+        Some((subject, state, false))
     };
+    let parents: HashMap<String, Parent> = read(path)
+        .reports
+        .iter()
+        .filter(|r| r.state == NoticeState::Waiting)
+        .map(|r| {
+            let state = subject_of(&r.parent).map_or(Parent::Gone, |(_, state, _)| state);
+            (r.parent.clone(), state)
+        })
+        .collect();
     let todo = read(path).plan(&parents, wake, program, now);
     for step in todo {
         match step {
@@ -933,10 +966,7 @@ fn round(
                 }
             }
             Step::Wake { parent, ids, .. } => {
-                let Some(card) = agents
-                    .peek()
-                    .and_then(|v| v.agents.into_iter().find(|c| c.session_id == parent))
-                else {
+                let Some((subject, _, working)) = subject_of(&parent) else {
                     continue;
                 };
                 update(path, |file| {
@@ -948,7 +978,7 @@ fn round(
                     .into_iter()
                     .filter(|r| ids.contains(&r.id))
                     .collect();
-                let done = actions.deliver_report(handle, &card, |nonce| {
+                let done = actions.deliver_report(handle, &subject, working, |nonce| {
                     letter(&reports.iter().collect::<Vec<_>>(), Some(nonce), program)
                 });
                 let after = now_ms();
