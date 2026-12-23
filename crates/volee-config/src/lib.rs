@@ -119,6 +119,9 @@ pub struct Config {
     pub notifications: Notifications,
     /// The sound played when an agent needs the person.
     pub sound: Sound,
+    /// What the agent above another hears when it finishes, fails or asks
+    /// (ADR 0030).
+    pub reports: Reports,
     /// The person's editors, the first one first. When empty, the editors of
     /// the personal `rules.lua` are used, then `nvim`.
     pub editors: Vec<EditorEntry>,
@@ -250,6 +253,27 @@ impl Default for Claude {
     fn default() -> Self {
         Self {
             command: "claude".to_owned(),
+        }
+    }
+}
+
+/// Reports to the parent of an agent (ADR 0030): when a worker or a
+/// coordinator finishes, fails or asks, the agent above it is told.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Reports {
+    /// Whether reports are made at all.
+    pub enabled: bool,
+    /// Whether a parent at rest is woken, or resumed when its session
+    /// stopped, to read them now. When false they wait for its next turn.
+    pub wake: bool,
+}
+
+impl Default for Reports {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            wake: true,
         }
     }
 }
@@ -869,6 +893,15 @@ mod tests {
         ] {
             assert!(parse(text).is_err(), "{text}");
         }
+    }
+
+    #[test]
+    fn reports_and_the_wake_are_on_until_turned_off() {
+        let reports = Config::default().reports;
+        assert!(reports.enabled && reports.wake);
+        let quiet = parse("return { reports = { wake = false } }").unwrap();
+        assert!(quiet.reports.enabled && !quiet.reports.wake);
+        assert!(parse("return { reports = { wakes = false } }").is_err());
     }
 
     #[test]

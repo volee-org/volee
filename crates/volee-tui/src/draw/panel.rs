@@ -408,6 +408,19 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
             },
         ),
         (
+            "report",
+            agent
+                .report
+                .as_ref()
+                .map(volee_proto::report::ReportView::words)
+                .unwrap_or_default(),
+            match agent.report.as_ref().map(|r| r.state) {
+                Some(volee_proto::notice::NoticeState::Waiting) => theme::YELLOW.into(),
+                Some(volee_proto::notice::NoticeState::NotDelivered) => theme::RED.into(),
+                _ => theme::DIM.into(),
+            },
+        ),
+        (
             "changes",
             super::changes_within(agent, inside.width.saturating_sub(10)),
             theme::TEXT.into(),

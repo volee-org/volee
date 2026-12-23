@@ -69,6 +69,15 @@ return {
     --                        -- "none" plays nothing.
   },
 
+  reports = {
+    -- When a worker or a coordinator finishes, fails or asks, the agent
+    -- above it (its coordinator, or its lead) gets a short report: at its
+    -- next turn, or at once when it rests (woken on its socket, or resumed
+    -- when its session stopped; at most once a minute).
+    -- enabled = true,
+    -- wake = true,         -- false: the report waits for its next turn
+  },
+
   -- The live view of an agent (Enter in the terminal interface).
   -- view = {
   --   back = "ctrl+q",       -- the key that leaves it: ctrl+<key>, alt+<key>

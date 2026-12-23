@@ -25,6 +25,7 @@ mod notify;
 mod project_acts;
 mod questions;
 mod reach;
+mod reports;
 mod review;
 mod rules;
 mod server;

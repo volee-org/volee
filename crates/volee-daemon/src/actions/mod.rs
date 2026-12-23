@@ -352,6 +352,56 @@ impl Actions {
         }
     }
 
+    /// Gives `parent` a report on the agents under it, waking it: on its
+    /// socket when its session runs, by resuming it when it stopped
+    /// (ADR 0030). `text` makes the words from the nonce the transcript is
+    /// searched for. Blocking. `Ok` says how it arrived, proven by the
+    /// transcript or by the agent turning to working.
+    pub(crate) fn deliver_report(
+        &self,
+        handle: &tokio::runtime::Handle,
+        parent: &AgentCard,
+        text: impl FnOnce(&str) -> String,
+    ) -> Result<String, String> {
+        let nonce = format!(
+            "{:x}{:x}",
+            now() & 0xffff_ffff,
+            self.counter.fetch_add(1, Ordering::Relaxed)
+        );
+        let words = text(&nonce);
+        let subject = fix::Subject {
+            session_id: parent.session_id.clone(),
+            cwd: parent.cwd.clone(),
+            pid: parent.pid,
+            alive: parent.alive,
+        };
+        let mut confirmed = self.confirmation(handle, parent, nonce);
+        match fix::deliver_text(
+            &subject,
+            &words,
+            &self.timing,
+            self.resumer.as_ref(),
+            &mut confirmed,
+        ) {
+            fix::Outcome::Delivered(fix::Via::Socket, _) => Ok("socket".to_owned()),
+            fix::Outcome::Delivered(fix::Via::Resume, said) => {
+                // A resume that exits well started the session with the
+                // text: its transcript shows it within seconds.
+                let start = std::time::Instant::now();
+                while start.elapsed() < self.timing.confirm_within * 3 {
+                    if confirmed() {
+                        return Ok("its stopped session resumed".to_owned());
+                    }
+                    std::thread::sleep(self.timing.poll);
+                }
+                // Not resumed again: that would say it twice.
+                tracing::warn!(%said, "a resumed parent's transcript does not show the report");
+                Ok("its stopped session resumed, NOT yet seen in its transcript".to_owned())
+            }
+            fix::Outcome::NotDelivered(why) => Err(why),
+        }
+    }
+
     /// Sends `request` to the agent and confirms it arrived. Blocking.
     pub(crate) fn ask_fix(
         &self,

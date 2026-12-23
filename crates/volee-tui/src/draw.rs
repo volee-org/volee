@@ -684,12 +684,17 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     ("○", color(status))
                 };
                 put(buffer, inside.right() - 2, y, 1, badge, fg(badge_color));
-                if agent
-                    .role_notice
-                    .as_ref()
-                    .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
+                let waits = |state: Option<volee_proto::notice::NoticeState>| {
+                    state == Some(volee_proto::notice::NoticeState::Waiting)
+                };
+                if waits(agent.role_notice.as_ref().map(|n| n.state))
+                    || waits(agent.report.as_ref().map(|r| r.state))
                 {
                     put(buffer, inside.right() - 4, y, 1, "✉", fg(theme::YELLOW));
+                } else if agent.report.as_ref().map(|r| r.state)
+                    == Some(volee_proto::notice::NoticeState::NotDelivered)
+                {
+                    put(buffer, inside.right() - 4, y, 1, "✉", fg(theme::RED));
                 }
                 hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
             }

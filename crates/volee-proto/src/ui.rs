@@ -217,6 +217,10 @@ pub struct UiAgent {
     /// What it was told of its role, and whether that arrived.
     #[serde(default)]
     pub role_notice: Option<crate::notice::NoticeView>,
+    /// The newest report volee made for it about the agents under it, and
+    /// whether it arrived (ADR 0030).
+    #[serde(default)]
+    pub report: Option<crate::report::ReportView>,
     /// It waits and volee has received no hook from it: why, when the
     /// settings of its project say, with the command that fixes it.
     #[serde(default)]

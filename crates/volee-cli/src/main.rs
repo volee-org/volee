@@ -61,6 +61,16 @@ enum Command {
         #[command(subcommand)]
         role: LinkRole,
     },
+    /// Answer the question an agent asked, held in volee, as the person would
+    /// in the interface: for the agent above it, told of it in a report. Never
+    /// a permission, which stays the person's.
+    Answer {
+        /// The agent that asks: its name, or the start of its session id.
+        agent: String,
+        /// One answer per question, in order.
+        #[arg(required = true)]
+        answers: Vec<String>,
+    },
     /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
@@ -608,6 +618,7 @@ fn async_main(command: Command) -> ExitCode {
             Command::Daemon(DaemonCommand::Install { print }) => cmd::login::install(print),
             Command::Daemon(DaemonCommand::Uninstall) => cmd::login::uninstall(),
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
+            Command::Answer { agent, answers } => cmd::answer::run(agent, answers).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {
                 action: None,

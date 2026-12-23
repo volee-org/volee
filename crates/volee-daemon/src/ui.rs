@@ -105,6 +105,13 @@ struct CachedMeta {
     meta: Option<Meta>,
 }
 
+impl Ui {
+    /// The snapshots, as they are published.
+    pub(crate) fn snapshots(&self) -> watch::Receiver<Option<Arc<Snapshot>>> {
+        self.latest.clone()
+    }
+}
+
 /// Starts the task that keeps the snapshot, when there is an agents view.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn start(
@@ -893,6 +900,10 @@ impl Sources {
                     .map_or(0, |d| d.as_millis()),
             )
             .unwrap_or(i64::MAX);
+            let reports = crate::reports::read(&path.with_file_name(crate::reports::FILE));
+            for agent in &mut agents {
+                agent.report = reports.view(&agent.session_id, now);
+            }
             for agent in &mut agents {
                 agent.role_notice = notices
                     .iter()

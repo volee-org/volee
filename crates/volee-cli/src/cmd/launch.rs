@@ -100,8 +100,18 @@ fn perform(asked: Asked) -> Result<()> {
     start_daemon()?;
     let mut setup = setup(&paths)?;
     // What runs now, so that a name is never used twice.
-    setup.busy = launch::Busy::of(&running()?);
+    let snapshot = running()?;
+    setup.busy = launch::Busy::of(&snapshot);
     let here = std::env::current_dir().context("cannot read the current directory")?;
+    // Typed by an agent in its session, that session is who asks.
+    let parent = setup.env.get("CLAUDE_CODE_SESSION_ID").cloned();
+    let parent_name = parent.as_ref().and_then(|id| {
+        snapshot
+            .agents
+            .iter()
+            .find(|a| &a.session_id == id)
+            .and_then(|a| a.name.clone())
+    });
     let repos = if asked.repos.is_empty() {
         vec![Repo::at(&here)]
     } else {
@@ -119,8 +129,8 @@ fn perform(asked: Asked) -> Result<()> {
         repos,
         remember: Vec::new(),
         mission: asked.mission,
-        // Typed by an agent in its session, that session is who asks.
-        parent: setup.env.get("CLAUDE_CODE_SESSION_ID").cloned(),
+        parent,
+        parent_name,
         model: asked.model,
         effort: asked.effort,
         worker_model: asked.worker_model,

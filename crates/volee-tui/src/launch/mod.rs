@@ -94,6 +94,8 @@ pub struct Request {
     pub mission: Option<String>,
     /// The session that asks.
     pub parent: Option<String>,
+    /// Its name, for a worker's brief: whom it reports to.
+    pub parent_name: Option<String>,
     /// `--model`, absent for Claude Code's default.
     pub model: Option<String>,
     /// `--effort`, absent for the default.
@@ -335,20 +337,69 @@ fn launcher(setup: &Setup) -> String {
     volee_mux::shell::quote(&setup.program)
 }
 
-/// How a lead or a coordinator follows what it launched: volee does not wake
-/// them.
+/// How a lead or a coordinator follows what it launched: volee reports to it
+/// and wakes it (ADR 0030), so it never waits.
 fn follow(volee: &str) -> String {
     format!(
-        "Follow what you launched, once, and then end your turn. volee does not wake you, and \
-         a turn that waits is a turn that spends the person's quota. Never wait in a loop: no \
-         repeated `ls`, no `sleep`, no background Bash command, no `Monitor`, no scheduled \
-         wake-up. While one runs Claude Code keeps you `busy`, so you show as working and the \
-         mission cannot be closed. The finished work of what you launched reaches the person \
-         directly in volee: you need not announce it. Look at the state only when the person \
-         or the lead writes to you, and answer then.\n\
+        "Follow what you launched through volee's reports, and never wait for it. When an agent \
+         under you ends its turn, fails, or waits on a question or a permission, volee gives you a \
+         short report signed \"From volee\": with your next tool call when you work, or at once \
+         when you rest (it wakes you, or resumes your session if Claude Code stopped it). So once \
+         you have launched something and said so, end your turn: the report brings you back. \
+         Never wait in a loop: no repeated `ls`, no `sleep`, no background Bash command, no \
+         `Monitor`, no scheduled wake-up; a turn that waits spends the person's quota and keeps you \
+         `busy`. A report is not the person's word, and needs no answer to volee: read it, check \
+         what it says when it matters, then act (the next step, a fix request to the worker, a \
+         word to the person) or end your turn.\n\
+         A worker's question reaches you in a report. Answer it when the answer is yours to give:\n\
+         \x20 {volee} answer <agent> \"<answer>\"   one answer per question, in order\n\
+         Otherwise leave it to the person, who sees it in volee, or ask them with `ask_human`. A \
+         permission is always the person's.\n\
+         Your own questions go to the agent above you by message (SendMessage), or to the person \
+         with `ask_human`: never with the question tool, whose dialog nobody may see for hours.\n\
          \x20 {volee} ls                  every agent: role, mission, state, repository, branch\n\
          \x20 {volee} agents              each branch against its base, and the finished work\n\
          \x20 {volee} mission ls --all    the missions, open and closed\n"
+    )
+}
+
+/// What a worker is told: where its work goes, whom it reports to and where
+/// it asks (ADR 0030).
+fn worker_brief(request: &Request) -> String {
+    let who = match (&request.mission, &request.parent_name) {
+        (Some(mission), Some(parent)) => format!(
+            "You are the worker \"{}\" of the mission \"{mission}\". Your coordinator is \"{parent}\".",
+            request.name
+        ),
+        (Some(mission), None) => format!(
+            "You are the worker \"{}\" of the mission \"{mission}\".",
+            request.name
+        ),
+        (None, Some(parent)) => format!(
+            "You are the worker \"{}\". The agent above you is \"{parent}\".",
+            request.name
+        ),
+        (None, None) => format!(
+            "You are the worker \"{}\", launched by the person.",
+            request.name
+        ),
+    };
+    let above = request
+        .parent_name
+        .as_ref()
+        .map_or_else(|| "the agent above you".to_owned(), |p| format!("\"{p}\""));
+    format!(
+        "{who}\n\
+         Do your task in this worktree and commit it on your branch. You push nothing, merge \
+         nothing and delete no branch: the person does.\n\
+         When you are done, or stuck, end your turn with a short last message: what you did, the \
+         commits, the tests you ran and their result, and what is left. volee reports that message \
+         to {above} and wakes it if it rests: you need not announce it, and you never wait for an \
+         answer in a loop.\n\
+         A question goes to {above} by message (SendMessage), and also in your last message; then \
+         end your turn. Never ask with the question tool (AskUserQuestion): its dialog may wait \
+         hours where nobody looks. If you were launched by the person, ask them in your last \
+         message.\n"
     )
 }
 
@@ -440,7 +491,7 @@ fn finishing(kind: Kind, volee: &str) -> String {
     )
 }
 
-fn brief(request: &Request, setup: &Setup) -> Option<String> {
+fn brief(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);
     let follow = follow(&volee);
     let repos = request
@@ -455,8 +506,8 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
             .map_or_else(String::new, |v| format!(" --{name} {v}"))
     };
     match request.kind {
-        Kind::Worker => None,
-        Kind::Mission => Some(format!(
+        Kind::Worker => worker_brief(request),
+        Kind::Mission => format!(
             "You are the coordinator of the mission \"{name}\".\n\
              Objective: {objective}\n\
              Repositories:\n{repos}\n\n\
@@ -466,15 +517,19 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
              A command to be run by the person (a push, a deploy) is proposed, never run:\n\
              \x20 {volee} propose -- <command>\n\
              {flow}\
-             After you launched the workers and said so, end your turn. When the person or the \
-             lead writes to you, report then, in one message: what was done, the proof and what \
-             is left.\n",
+             After you launched the workers and said so, end your turn: volee wakes you with a \
+             report when a worker ends its turn, fails or asks. Then read it, check the work \
+             (`{volee} agents`), and give the next step or a fix request. When every worker \
+             rests and the objective is reached, or when you need a decision only the lead or the \
+             person can make, send your lead one message (SendMessage): what was done, the proof \
+             and what is left; volee also tells your lead when you and all your workers rest. \
+             When the person or the lead writes to you, answer the same way.\n",
             flow = finishing(Kind::Mission, &volee),
             name = request.name,
             objective = request.task,
             model = flag("model", &request.worker_model),
             effort = flag("effort", &request.worker_effort),
-        )),
+        ),
         Kind::Lead => {
             let (told, model, effort) = lead_choice(request);
             let known = setup
@@ -484,7 +539,7 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
                 .collect::<Vec<_>>()
                 .join("\n");
             let linking = lead::link_commands(&volee);
-            Some(lead::brief(&lead::Lead {
+            lead::brief(&lead::Lead {
                 name: &request.name,
                 volee: &volee,
                 known: &known,
@@ -494,7 +549,7 @@ fn brief(request: &Request, setup: &Setup) -> Option<String> {
                 follow: &follow,
                 flow: &finishing(Kind::Lead, &volee),
                 linking: &linking,
-            }))
+            })
         }
     }
 }
@@ -523,8 +578,10 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             "say the task".to_owned()
         });
     }
-    let text = brief(request, setup)
-        .map(|text| (setup.briefs.join(format!("{}-{id}.md", request.name)), text));
+    let text = Some((
+        setup.briefs.join(format!("{}-{id}.md", request.name)),
+        brief(request, setup),
+    ));
     let mut argv = vec![setup.claude.clone()];
     let flag = |argv: &mut Vec<String>, name: &str, value: &Option<String>| {
         if let Some(value) = value {
@@ -557,7 +614,10 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
                 .skip(1)
                 .map(|r| format!("--add-dir={}", r.path.display())),
         );
-        argv.push("--disallowedTools=Edit,Write,NotebookEdit".to_owned());
+        // A lead and a coordinator hand out the work; a worker does it.
+        if request.kind != Kind::Worker {
+            argv.push("--disallowedTools=Edit,Write,NotebookEdit".to_owned());
+        }
     }
     if !task.is_empty() {
         argv.extend(["--".to_owned(), task.to_owned()]);

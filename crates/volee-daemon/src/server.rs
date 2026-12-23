@@ -362,6 +362,10 @@ async fn start_hook_server(
             .database
             .parent()
             .map(|dir| dir.join(crate::notices::FILE));
+        services.reports_file = hook_config
+            .database
+            .parent()
+            .map(|dir| dir.join(crate::reports::FILE));
         services
     });
     // The actions on finished changes: merge and fix requests.
@@ -414,6 +418,7 @@ async fn start_hook_server(
                     agents,
                     stop.clone(),
                 )));
+                spawn_reports(shared, found, &actions, &hook_config.database, stop);
                 found.actions = Some(actions);
             }
             Err(error) => tracing::warn!(%error, "the actions on finished changes are unavailable"),
@@ -432,6 +437,31 @@ async fn start_hook_server(
         })),
         merging,
     ))
+}
+
+/// Starts the reports to parents (ADR 0030), when the interface keeps a
+/// snapshot to read who is above whom.
+fn spawn_reports(
+    shared: &Arc<Shared>,
+    found: &crate::services::Services,
+    actions: &Arc<crate::actions::Actions>,
+    database: &Path,
+    stop: &watch::Receiver<bool>,
+) {
+    let (Some(ui), Some(path)) = (shared.ui.get(), found.reports_file.clone()) else {
+        return;
+    };
+    tokio::spawn(crate::reports::watch(
+        crate::reports::Watcher {
+            path,
+            database: database.to_path_buf(),
+            settings: shared.settings.reports,
+            actions: Arc::clone(actions),
+            agents: Arc::clone(&found.agents),
+            snapshots: ui.snapshots(),
+        },
+        stop.clone(),
+    ));
 }
 
 /// Asks the forge client whether it can be used, for `daemon status`. It may

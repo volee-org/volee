@@ -346,7 +346,25 @@ pub(crate) fn deliver(
     resumer: &dyn Resumer,
     confirmed: &mut dyn FnMut() -> bool,
 ) -> Outcome {
-    let text = message_text(request, nonce);
+    deliver_text(
+        subject,
+        &message_text(request, nonce),
+        timing,
+        resumer,
+        confirmed,
+    )
+}
+
+/// Delivers `text` as it is: on the socket of a live session, by a resume
+/// of a stopped one. Blocking. See [`deliver`].
+pub(crate) fn deliver_text(
+    subject: &Subject,
+    text: &str,
+    timing: &Timing,
+    resumer: &dyn Resumer,
+    confirmed: &mut dyn FnMut() -> bool,
+) -> Outcome {
+    let text = text.to_owned();
     let (alive, pid) = resumer.liveness(subject);
     if !alive {
         return by_resume(subject, &text, timing, resumer);

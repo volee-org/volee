@@ -54,6 +54,35 @@ fn words(words: &[&str]) -> Vec<String> {
 }
 
 #[test]
+fn a_worker_is_told_whom_it_reports_to_and_where_it_asks() {
+    let mut request = worker();
+    request.parent_name = Some("refunds".into());
+    let brief = plan(&request, &setup(), "id-2", Where::Background)
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(brief.contains("Your coordinator is \"refunds\""), "{brief}");
+    assert!(
+        brief.contains("volee reports that message to \"refunds\""),
+        "{brief}"
+    );
+    assert!(brief.contains("commit"), "{brief}");
+    assert!(!brief.contains('\u{2014}'));
+    let alone = Request {
+        mission: None,
+        parent: None,
+        ..worker()
+    };
+    let brief = plan(&alone, &setup(), "id-3", Where::Background)
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(brief.contains("launched by the person"), "{brief}");
+}
+
+#[test]
 fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
     let plan = plan(&worker(), &setup(), "id-1", Where::Tab("tmux")).unwrap();
     assert_eq!(plan.cwd, PathBuf::from("/code/api"));
@@ -73,6 +102,8 @@ fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
             "low",
             "--settings",
             "/state/launch-settings.json",
+            "--append-system-prompt-file",
+            "/state/briefs/cart-id-1.md",
             "--",
             "Show an empty state; then stop.",
         ])
@@ -93,7 +124,18 @@ fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
         ])
     );
     assert_eq!(tab[6..], plan.argv[..]);
-    assert_eq!(plan.brief, None);
+    // A worker edits: it keeps every tool, and its brief says where it
+    // reports and asks.
+    assert!(!plan.argv.iter().any(|w| w.starts_with("--disallowedTools")));
+    let brief = plan.brief.clone().expect("a worker's brief").1;
+    assert!(
+        brief.contains("worker \"cart\" of the mission \"refunds\""),
+        "{brief}"
+    );
+    assert!(
+        brief.contains("SendMessage") && brief.contains("Never ask with the question tool"),
+        "{brief}"
+    );
     assert_eq!(plan.fetch, Some("/code/api".into()));
     assert_eq!(plan.record.kind, Place::Worker);
     assert_eq!(plan.record.session_id.as_deref(), Some("id-1"));
@@ -370,8 +412,10 @@ fn a_coordinator_and_a_lead_end_their_turn_and_never_wait_in_a_loop() {
             "no `sleep`",
             "no background Bash command",
             "no `Monitor`",
-            "reaches the person directly in volee",
-            "when the person or the lead writes to you",
+            "volee gives you a short report",
+            "it wakes you",
+            "the report brings you back",
+            "never with the question tool",
         ] {
             assert!(
                 brief.to_lowercase().contains(&rule.to_lowercase()),
@@ -395,7 +439,7 @@ fn a_coordinator_and_a_lead_end_their_turn_and_never_wait_in_a_loop() {
         .brief
         .unwrap()
         .1;
-    assert!(brief.contains("report then"), "{brief}");
+    assert!(brief.contains("volee wakes you with a report"), "{brief}");
     assert!(!brief.contains("When every worker has finished"), "{brief}");
 }
 

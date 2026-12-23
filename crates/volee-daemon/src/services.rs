@@ -24,6 +24,8 @@ pub(crate) struct Services {
     pub(crate) actions: Option<Arc<crate::actions::Actions>>,
     /// Where the notices of roles wait for a turn of their session.
     pub(crate) notices_file: Option<PathBuf>,
+    /// Where the reports to parents wait for a turn of their parent.
+    pub(crate) reports_file: Option<PathBuf>,
 }
 
 impl Services {
@@ -42,6 +44,7 @@ impl Services {
             projects,
             actions: None,
             notices_file: None,
+            reports_file: None,
         }
     }
 
