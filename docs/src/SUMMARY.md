@@ -57,6 +57,7 @@
   - [0027. A question is held like a permission, beside its terminal dialog](adr/0027-question-through-its-dialog.md)
   - [0028. Closing a mission tidies what is proven done, and a lead may close it when asked](adr/0028-closing-a-mission-tidies.md)
   - [0029. A window older than the installed volee says so](adr/0029-stale-window-warning.md)
+  - [0030. The agent above another hears when it ends, fails or asks, and is woken](adr/0030-reports-to-the-parent.md)
   - [0032. The daemon plays a sound when an agent needs you](adr/0032-sound-when-an-agent-needs-you.md)
   - [0033. Each agent has a one-line description, written once by a small model](adr/0033-agent-description.md)
   - [0035. Closing a mission deletes the branches and stops the programs it left, by proof](adr/0035-closing-deletes-proven-branches.md)

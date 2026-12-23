@@ -155,6 +155,26 @@ and the notice is written on the socket of a session that runs. A session that
 does not run is not woken. For an AI without hooks (Codex, OpenCode), the L
 window and `volee link` show the words: copy them to it yourself.
 
+### Reports to the agent above
+
+When a worker ends its turn, fails, or waits on a question or a permission,
+volee writes a short report for the agent above it, its coordinator or its
+lead: who, what happened, the branch with `+N −M` and its commits, its last
+words, and for a question the question and its choices. When a coordinator
+rests after all its workers did, its lead gets one too
+([ADR 0030](../adr/0030-reports-to-the-parent.md)).
+
+The report goes with the parent's next tool call while it works. When the
+parent rests, volee wakes it on its own socket, or resumes its session if
+Claude Code stopped it (it stops a background session that rested 8 hours):
+at most once a minute per parent, with every report that waits. A permission is
+told but never wakes anyone: it is yours. The parent's panel has a `report`
+line (*report waits*, *report delivered (socket)*, *report NOT delivered
+(why)*), its row shows `✉` while one waits (red when one could not be
+delivered), and the Journal has a `report` line for each step. A closed mission
+reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
+the parent's next turn.
+
 ## The live view
 
 `↵` (also `i`, `a`, or a double click) opens the agent's screen inside volee,

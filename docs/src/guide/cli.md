@@ -132,6 +132,15 @@ inside volee). A lead and a coordinator are told to launch with these
 commands, so that what they start lands beside them.
 
 ```sh
+volee answer <agent> "<answer>" ["<answer>" ...]
+```
+
+answers the question an agent asked, held in volee, as you would in the
+interface: one answer per question, in order. It is for the agent above it,
+which hears of the question in a report; it never answers a permission, and a
+question that waits in its own terminal is answered there.
+
+```sh
 volee propose -- git push -u origin my-branch
 ```
 

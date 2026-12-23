@@ -22,6 +22,12 @@ its work. It is shown under its agent.
 | **Lead** | A session you talk to: it starts workers and missions, and edits no file |
 | **On their own** | Sessions you started yourself, and workers launched with nobody above them (`space a w` with no parent). **Background** holds those in Claude Code's background |
 
+When a worker ends its turn, fails or asks, the agent above it gets a short
+report from volee, and is woken if it rests: a coordinator never waits on
+nothing ([Reports to the agent above](interface.md#reports-to-the-agent-above)).
+A worker launched by volee commits on its branch, ends its turn with a short
+report, and asks the agent above it by message, never with the question tool.
+
 A coordinator or a lead merges nothing. The finished work of each of its
 workers reaches you like any other (`m`, then `y`, see [Decisions and finished
 work](decisions.md)). A coordinator never closes its mission. You close it with

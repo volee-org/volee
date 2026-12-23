@@ -135,6 +135,13 @@ under an idle card in the tree. See
 | --- | --- | --- |
 | `command` | `"claude"` | The Claude Code program volee runs itself: the review and the resume of a stopped session. Set it when `claude` is not on the daemon's `PATH`. |
 
+## reports
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | When a worker ends its turn, fails or asks, the agent above it (its coordinator or its lead) gets a short report, and a lead hears when a coordinator and all its workers rest ([ADR 0030](../adr/0030-reports-to-the-parent.md)). |
+| `wake` | `true` | A parent at rest is woken on its socket, or resumed when its session stopped, at most once a minute. `false`: the report waits for its next turn. |
+
 ## notifications
 
 | Key | Default | Meaning |

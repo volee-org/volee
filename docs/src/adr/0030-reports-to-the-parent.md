@@ -1,0 +1,104 @@
+# 0030. The agent above another hears when it ends, fails or asks, and is woken
+
+- Status: Accepted
+- Date: 2026-12-23
+
+## Context
+
+Between 2026-12-20 and 2026-12-23, three things went wrong in a real release,
+all on the same seam: an agent and the agent above it lost track of each other.
+
+1. A worker finished at 21:31; nothing told its coordinator, which waited six
+   hours. volee showed the coordinator `working` the whole time: Claude Code
+   listed it `status: idle, state: working`, and volee took the task state for
+   what the process did.
+2. A coordinator launched a worker and ended its turn. Its background session
+   then stopped: Claude Code's supervisor retires a background session that
+   rested 8 hours (`bg retire 3201b2cf: idle-prompt, idle 8h` in
+   `~/.claude/daemon.log`). A message to a stopped background session is only
+   queued: nothing woke it.
+3. The worker asked its question with the question tool. volee held it for an
+   hour, then only its terminal could answer it. Nobody looked; the release
+   waited two days.
+
+The worker had no brief at all, so nothing told it to report or where to ask,
+and the lead could only follow by being asked: the briefs said "volee does not
+wake you" ([0015](0015-launching-and-proposing.md), and
+[0025](0025-roles-and-the-space-menu.md) for the notice of a role). The person
+asked that no communication problem remain between worker, coordinator and lead,
+and chose to have volee wake the parent.
+
+## Decision
+
+- **A report goes to the parent.** When a worker ends its turn and rests,
+  fails, or waits on a question or a permission, volee makes a short report
+  for the agent above it: its coordinator, or its lead when it has no mission.
+  When a coordinator rests after all its workers rested, its lead gets one.
+  The report says who, what happened, the branch with its added and removed
+  lines, commits and uncommitted changes, the child's last words (the
+  `last_assistant_message` of its `Stop`), and for a question the question,
+  its choices and how to answer it. It is signed `From volee`, says nobody
+  typed it, and asks for no answer to volee.
+- **It rides on the parent's next hook while it works**, as
+  `additionalContext` of `UserPromptSubmit`, `PreToolUse`, `PostToolUse` or
+  `SessionStart`, exactly like the notice of a role. Every report that waits
+  goes with that one hook.
+- **A parent at rest is woken; a stopped one is resumed.** This replaces "volee
+  never wakes a session" of [0025](0025-roles-and-the-space-menu.md), and the
+  "volee does not wake you" said to a lead and a coordinator under
+  [0015](0015-launching-and-proposing.md), for reports only. The wake uses the
+  two paths of [0013](0013-merge-and-fix-requests.md): one line on the
+  session's own socket when it runs, `claude --bg --resume <id> "<text>"` from
+  its directory when it stopped. Nothing is typed into a terminal. A socket
+  delivery is proven by the transcript (the report's nonce) or by the parent
+  turning to working; a resume that exits well and shows in the transcript is
+  proven, one that does not show is said so. Anything else is said *not
+  delivered*, with the reason, in the Journal and on the parent's row.
+- **Guards.** At most one wake a minute per parent; a report waits 5 seconds
+  so that the ones that follow it go in the same wake. Each report is about
+  one event of one child and is said once (its key: the end of a turn by its
+  time, a question by its card). A parent's own turn is never reported to it.
+  The end of a coordinator's turn reaches its lead only when one of its workers
+  did something since the last time and the coordinator rested after it, so a
+  turn a report caused cannot make another report. A permission is told but
+  never wakes by itself: only the person gives it. A closed mission reports
+  nothing. A report that waited 24 hours, or whose parent Claude Code no
+  longer lists, or that three wakes could not deliver, is *not delivered*.
+- **A question never dies in a dialog nobody sees.** Its card stays in the
+  person's For you while volee holds it; its report reaches the parent, which
+  answers with `volee answer <agent> "<answer>"` when the answer is its own to
+  give, or asks the person. When the hold runs out the terminal asks; volee
+  keeps it under For you with "answer in its terminal", and the parent is told
+  where to answer.
+- **Briefs.** A worker launched by volee gets one: commit on its branch, end
+  the turn with a short report (what, commits, tests, what is left), ask the
+  parent by message and in its last message, never with the question tool.
+  A lead and a coordinator are told that volee reports to them and wakes them,
+  so they end their turn instead of waiting, and that their own questions go
+  up by message or to the person with `ask_human`.
+- **State is true.** A session whose process is at rest shows `idle`, whatever
+  its task state says; one with no process shows `ended`.
+- **The person decides.** `reports = { enabled = false }` turns reports off,
+  `reports = { wake = false }` keeps them for the parent's next turn.
+
+## Consequences
+
+- A coordinator or a lead no longer waits on nothing: the end of a worker
+  brings it back within a minute, even after Claude Code stopped its session.
+- A wake spends a turn of the parent, and so the person's quota. The minute
+  between wakes and the grouping bound it; `wake = false` removes it.
+- A parent woken by volee can start more work. That is what the person asked
+  for: the coordinator takes the next step without them.
+- An AI without hooks gets no report in its context and cannot be woken by
+  volee; its parent row still shows what waits.
+
+## Alternatives considered
+
+- **Reports at the next turn only** (option A of the framing): costs nothing
+  and changes no decision, but a parent at rest learns nothing until someone
+  writes to it, which is exactly what failed.
+- **Only the person is told** (option C): the state of 0.21; the release
+  waited two days on it.
+- **Let the worker message its parent itself**: kept in the briefs, but a
+  message to a stopped background session is only queued, and a worker that
+  crashes or forgets says nothing.

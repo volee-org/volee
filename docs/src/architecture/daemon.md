@@ -113,6 +113,20 @@ worktree removals are recorded in the journal, as are decisions on permissions
 and questions; editor commands and line comments are not. git and the forge run on background threads, never on a request path
 that waits for them.
 
+## Reports to the parent
+
+`reports.rs` ([ADR 0030](../adr/0030-reports-to-the-parent.md)) reads each
+snapshot: a worker that ended its turn (its `Stop` settled, no background task
+left), failed, or waits on a question or a permission makes a report for the
+session above it, and a coordinator that rests after all its workers makes one
+for its lead. Reports wait in `child-reports.json` of the state directory, with
+the key of each event already said. The hook server hands every waiting report
+to the parent's next `UserPromptSubmit`, `PreToolUse`, `PostToolUse` or
+`SessionStart`; a parent at rest is woken through the fix request's two paths
+(its socket, or `claude --bg --resume`), at most once a minute, and the
+delivery is confirmed by its transcript. Each step is a `report` line of the
+journal.
+
 ## Leads and missions
 
 What volee launches is recorded: who is a lead, a coordinator or a worker, for

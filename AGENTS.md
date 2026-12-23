@@ -85,7 +85,9 @@ CI, so do not use language or library features newer than it.
   person confirms it, by a signal or `claude stop`, never by typing (ADR 0020). A
   proposed command is typed in a pane of its own, not run, without the
   keyboard. A decision goes back to Claude Code through a hook response; the only
-  message volee sends is a fix request the person asked for (ADR 0013). The
+  messages volee sends are a fix request the person asked for (ADR 0013) and a
+  report to the agent above a worker or a coordinator, which may wake it or
+  resume it (ADR 0030). The
   terminal interface's live view is the exception (ADR 0017): while it is open,
   and only in a pane found for sure, it reads that screen and relays the
   person's keys, or, with no pane, runs a client of the
