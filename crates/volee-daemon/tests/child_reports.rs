@@ -1,0 +1,383 @@
+//! Reports to the parent (ADR 0030), over the real socket and real hook
+//! requests: a worker ends its turn, its coordinator hears of it with its
+//! next hook while it works, or is woken on its own socket while it rests.
+
+// In tests, a failed unwrap is a failed test with a clear location.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::net::SocketAddr;
+use std::os::unix::fs::PermissionsExt;
+use std::sync::Arc;
+use std::time::Duration;
+
+use common::{FakeHarness, TRIES};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{TcpStream, UnixListener};
+use tokio::sync::mpsc::UnboundedReceiver;
+use volee_core::harness::SessionKey;
+use volee_core::reconcile::ListedSession;
+use volee_core::state::AgentState;
+use volee_daemon::{
+    AgentsViewConfig, Config, Daemon, EvidenceSources, FixSources, HoldSettings, HookServerConfig,
+    ManualClock, UiFiles,
+};
+use volee_harness::Harness;
+use volee_proto::client::Client;
+use volee_proto::methods::Empty;
+use volee_proto::notice::NoticeState;
+use volee_proto::paths::Paths;
+use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
+use volee_proto::rpc::Notification;
+use volee_proto::ui::{Snapshot, UiSubscribe};
+
+const TOKEN: &str = "reports-test-token";
+
+async fn post(addr: SocketAddr, event: &str, body: &Value) -> String {
+    let body = body.to_string();
+    let request = format!(
+        "POST /hooks/{event} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {TOKEN}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    answer
+        .split("\r\n\r\n")
+        .nth(1)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+async fn until(
+    updates: &mut UnboundedReceiver<Notification>,
+    wanted: impl Fn(&Snapshot) -> bool,
+) -> Snapshot {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        loop {
+            let notification = updates.recv().await.unwrap();
+            let snapshot: Snapshot = serde_json::from_value(notification.params).unwrap();
+            if wanted(&snapshot) {
+                return snapshot;
+            }
+        }
+    })
+    .await
+    .expect("no such snapshot")
+}
+
+struct Running {
+    client: Client,
+    updates: UnboundedReceiver<Notification>,
+    addr: SocketAddr,
+    work: std::path::PathBuf,
+    harness: Arc<FakeHarness>,
+    sockets: std::path::PathBuf,
+    _dir: tempfile::TempDir,
+}
+
+fn listed(work: &std::path::Path, id: &str, name: &str, state: AgentState) -> ListedSession {
+    ListedSession {
+        alive: true,
+        name: Some(name.to_owned()),
+        // A process that exists: volee checks it before it writes.
+        pid: (id == "s-coord").then(std::process::id),
+        ..ListedSession::new(SessionKey::claude(id), work, state)
+    }
+}
+
+/// A daemon with a lead, a coordinator in `coordinator` state and its worker.
+#[allow(clippy::too_many_lines)] // The whole daemon, set up in one place.
+async fn start(coordinator: AgentState, wake: bool) -> Running {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let sockets = root.join("socks");
+    std::fs::create_dir_all(&sockets).unwrap();
+    let database = paths.database();
+    let work = root.join("shop");
+    common::repository(&work);
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![
+        listed(&work, "s-lead", "boss", AgentState::Idle),
+        listed(&work, "s-coord", "refunds", coordinator),
+        listed(&work, "s-api", "api", AgentState::Working),
+    ]);
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let mut evidence = EvidenceSources {
+        git: Some(Arc::new(
+            volee_git::GitCli::new()
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_NOSYSTEM", "1"),
+        )),
+        ui: UiFiles {
+            roles_file: Some(paths.state_dir.join("roles.json")),
+            ..UiFiles::default()
+        },
+        fix: FixSources {
+            socket_dir: Some(sockets.clone()),
+            projects: Some(root.join("projects")),
+            confirm_within: Some(Duration::from_secs(20)),
+        },
+        ..EvidenceSources::default()
+    };
+    evidence.settings.reports.wake = wake;
+    let config = Config {
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence,
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+        paths,
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    until(&mut updates, |s| s.agents.len() == 3).await;
+    let mut running = Running {
+        client,
+        updates,
+        addr,
+        work,
+        harness,
+        sockets,
+        _dir: dir,
+    };
+    for (session, role) in [
+        ("s-lead", Role::Lead),
+        (
+            "s-coord",
+            Role::Coordinator {
+                mission: "refunds".to_owned(),
+                objective: None,
+                lead: Some("s-lead".to_owned()),
+            },
+        ),
+        (
+            "s-api",
+            Role::Worker {
+                mission: Some("refunds".to_owned()),
+                lead: None,
+            },
+        ),
+    ] {
+        running
+            .client
+            .call::<RolesLink>(LinkParams {
+                session: session.to_owned(),
+                role,
+                source: RoleSource::Linked,
+            })
+            .await
+            .unwrap();
+    }
+    until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-api" && a.parent.as_deref() == Some("s-coord"))
+    })
+    .await;
+    running
+}
+
+fn hook(running: &Running, session: &str, event: &str) -> Value {
+    json!({
+        "hook_event_name": event,
+        "session_id": session,
+        "cwd": running.work,
+        "tool_name": "Bash",
+        "tool_input": {"command": "ls"},
+        "last_assistant_message": "Done: two commits, cargo test passes.",
+        "background_tasks": [],
+    })
+}
+
+/// The worker works, then ends its turn and rests.
+async fn the_worker_ends(running: &mut Running, coordinator: AgentState) {
+    post(
+        running.addr,
+        "UserPromptSubmit",
+        &hook(running, "s-api", "UserPromptSubmit"),
+    )
+    .await;
+    post(running.addr, "Stop", &hook(running, "s-api", "Stop")).await;
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Idle),
+        listed(&running.work, "s-coord", "refunds", coordinator),
+        listed(&running.work, "s-api", "api", AgentState::Idle),
+    ]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_working_coordinator_hears_of_its_worker_with_its_next_hook_once() {
+    let mut running = start(AgentState::Working, true).await;
+    the_worker_ends(&mut running, AgentState::Working).await;
+    let waits = until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| {
+            a.session_id == "s-coord"
+                && a.report
+                    .as_ref()
+                    .is_some_and(|r| r.state == NoticeState::Waiting)
+        })
+    })
+    .await;
+    let coordinator = waits
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-coord")
+        .unwrap();
+    assert!(
+        coordinator
+            .report
+            .as_ref()
+            .unwrap()
+            .summary
+            .contains("api ended its turn")
+    );
+    // It works: nothing wakes it; its next tool call carries the report.
+    let answer = post(
+        running.addr,
+        "PreToolUse",
+        &hook(&running, "s-coord", "PreToolUse"),
+    )
+    .await;
+    let context: Value = serde_json::from_str(&answer).unwrap();
+    let words = context["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(words.contains("From volee, a report"), "{answer}");
+    assert!(
+        words.contains("worker \"api\" of the mission \"refunds\" ended its turn"),
+        "{words}"
+    );
+    assert!(
+        words.contains("Done: two commits, cargo test passes."),
+        "{words}"
+    );
+    let delivered = until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| {
+            a.session_id == "s-coord"
+                && a.report
+                    .as_ref()
+                    .is_some_and(|r| r.state == NoticeState::Delivered)
+        })
+    })
+    .await;
+    let report = delivered
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-coord")
+        .and_then(|a| a.report.clone())
+        .unwrap();
+    assert_eq!(report.via.as_deref(), Some("hook PreToolUse"));
+    // Said once: the next hook carries no report.
+    let again = post(
+        running.addr,
+        "PostToolUse",
+        &hook(&running, "s-coord", "PostToolUse"),
+    )
+    .await;
+    assert!(!again.contains("From volee, a report"), "{again}");
+    // The lead heard nothing: its coordinator has not rested after the worker.
+    let lead = delivered
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-lead")
+        .unwrap();
+    assert_eq!(lead.report, None);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_resting_coordinator_is_woken_on_its_socket_once() {
+    let mut running = start(AgentState::Idle, true).await;
+    let path = running.sockets.join(format!("{}.sock", std::process::id()));
+    let listener = UnixListener::bind(&path).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    the_worker_ends(&mut running, AgentState::Idle).await;
+    // The daemon writes one line on the coordinator's socket.
+    let (stream, _) = tokio::time::timeout(Duration::from_secs(60), listener.accept())
+        .await
+        .expect("no wake")
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).await.unwrap();
+    let sent: Value = serde_json::from_str(&line).unwrap();
+    let words = sent["message"]["content"].as_str().unwrap();
+    assert!(words.starts_with("From volee, a report"), "{words}");
+    assert!(words.contains("ended its turn"), "{words}");
+    assert!(words.contains("(volee report "), "{words}");
+    // The coordinator takes it: it turns to working.
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Idle),
+        listed(&running.work, "s-coord", "refunds", AgentState::Working),
+        listed(&running.work, "s-api", "api", AgentState::Idle),
+    ]);
+    let delivered = until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| {
+            a.session_id == "s-coord"
+                && a.report
+                    .as_ref()
+                    .is_some_and(|r| r.state == NoticeState::Delivered)
+        })
+    })
+    .await;
+    let report = delivered
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-coord")
+        .and_then(|a| a.report.clone())
+        .unwrap();
+    assert_eq!(report.via.as_deref(), Some("socket"));
+    // No second wake for the same end of turn.
+    let second = tokio::time::timeout(Duration::from_secs(15), listener.accept()).await;
+    assert!(second.is_err(), "woken twice");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn with_the_wake_off_a_resting_coordinator_is_left_alone() {
+    let mut running = start(AgentState::Idle, false).await;
+    let path = running.sockets.join(format!("{}.sock", std::process::id()));
+    let listener = UnixListener::bind(&path).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    the_worker_ends(&mut running, AgentState::Idle).await;
+    until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| {
+            a.session_id == "s-coord"
+                && a.report
+                    .as_ref()
+                    .is_some_and(|r| r.state == NoticeState::Waiting)
+        })
+    })
+    .await;
+    let woken = tokio::time::timeout(Duration::from_secs(16), listener.accept()).await;
+    assert!(woken.is_err(), "woken although the wake is off");
+}

@@ -6,8 +6,9 @@ use volee_git::{Forge, Git};
 
 /// What the daemon reads git, the forge and the interface's files from. The
 /// default reads nothing and runs no Claude Code: its settings have the AI
-/// pre-review off and a program that does not exist, so a test that forgets to
-/// name a fake never reaches the real `claude` (and the person's account).
+/// pre-review off, no wake of a parent, and a program that does not exist, so
+/// a test that forgets to name a fake never reaches the real `claude` (and the
+/// person's account).
 pub struct EvidenceSources {
     /// git, for repositories, worktrees and delivery evidence.
     pub git: Option<Arc<dyn Git>>,
@@ -33,6 +34,8 @@ impl Default for EvidenceSources {
     fn default() -> Self {
         let mut settings = volee_config::Config::default();
         settings.review.enabled = false;
+        // A wake writes to a session's socket: never one of the person's.
+        settings.reports.wake = false;
         "volee-no-claude-configured".clone_into(&mut settings.claude.command);
         Self {
             git: None,
