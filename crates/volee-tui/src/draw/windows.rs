@@ -6,6 +6,7 @@ use ratatui::layout::Rect;
 
 use super::{Frame, age, boxed, changes, panel, percent, place_of, put, rail, role, since};
 use crate::app::{App, Overlay};
+use crate::select::map;
 use crate::theme::{self, bold, fg};
 use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource};
 
@@ -33,18 +34,23 @@ pub(crate) fn window(
     boxed(buffer, at, title, Frame::Focused)
 }
 
-/// `text` cut into lines of `width` columns, at spaces where possible.
+/// `text` cut into lines of `width` columns, at spaces where possible. A line
+/// that goes on ends with a mark of no width, for the selection.
 pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = Vec::new();
     for paragraph in text.lines() {
+        // One of an agent's own would join what is not one line.
+        let paragraph = paragraph.trim_end_matches([map::SPACE, map::CUT]);
         let mut line = String::new();
         for word in paragraph.split(' ') {
             let mut word = word.to_owned();
             if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+                line.push(map::SPACE);
                 lines.push(std::mem::take(&mut line));
             }
             while word.chars().count() > width && width > 0 {
-                let head: String = word.chars().take(width).collect();
+                let mut head: String = word.chars().take(width).collect();
+                head.push(map::CUT);
                 word = word.chars().skip(width).collect();
                 lines.push(head);
             }
@@ -170,7 +176,6 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let head = bold(theme::MAUVE);
     let text = fg(theme::TEXT);
     let lines: Vec<(String, ratatui::style::Style)> = [
-        ("", text),
         ("EVERYWHERE", head),
         (
             "  ↑↓←→ hjkl   move (along the links)   g G  first, last",
@@ -196,6 +201,10 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         (
             "  + - 0  . /   Tree: closer, whole, auto; show ended, filter",
+            text,
+        ),
+        (
+            "  mouse        drag: copy a text   ctrl+click: open an address",
             text,
         ),
         ("  L            link a session to a lead or a mission", text),

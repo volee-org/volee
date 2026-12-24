@@ -431,7 +431,10 @@ impl Backend for Rex {
             Cursor::Hidden
         };
         let content = self.format()?;
-        Ok(render(content.as_bytes(), columns, rows, cursor))
+        Ok(Frame {
+            mouse: self.mouse,
+            ..render(content.as_bytes(), columns, rows, cursor)
+        })
     }
 
     fn send(&mut self, input: &Input) -> Result<(), Fault> {

@@ -19,6 +19,7 @@ use volee_proto::ui::{DecisionKind, Place, UiAgent};
 use crate::act;
 use crate::app::{App, CLOSED, Connection, Section, Status, View, Zone};
 use crate::can::Do;
+use crate::select::map;
 use crate::theme::{self, badge, bold, fg};
 
 /// Under this many columns the rail opens over the view.
@@ -39,6 +40,14 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     app.talk_hits.clear();
     app.still();
     app.act.whole = None;
+    map::clear();
+    // Under every panel: the lines of the header, the body, the last line.
+    if area.height > 4 {
+        for y in [0, 1, area.height - 1] {
+            map::bare(Rect::new(area.x, area.y + y, area.width, 1));
+        }
+        map::bare(Rect::new(area.x, area.y + 3, area.width, area.height - 4));
+    }
     let palette = app.look.palette();
     theme::activate(palette);
     screen(app, buffer);
@@ -178,9 +187,12 @@ pub(crate) fn put(
         return x;
     }
     let width = width.min(area.right() - x);
+    let (text, joint) = map::unmarked(text);
     let fitted = fit(text, usize::from(width));
     buffer.set_stringn(x, y, &fitted, usize::from(width), style);
-    x + u16::try_from(fitted.width()).unwrap_or(width).min(width)
+    let end = x + u16::try_from(fitted.width()).unwrap_or(width).min(width);
+    map::wrote(end, y, text, width, joint);
+    end
 }
 
 /// `text` on one line of at most `width` columns, without control characters:
@@ -215,8 +227,16 @@ pub(crate) enum Frame {
     Waiting,
 }
 
-/// A box with a title in its top edge; returns the inside.
+/// A box with a title in its top edge, noted as a panel; returns the inside.
 pub(crate) fn boxed(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) -> Rect {
+    let inside = aside(buffer, area, title, frame);
+    map::framed(area, inside);
+    inside
+}
+
+/// The same box on a buffer that is not the screen: whoever copies it there
+/// notes where it went.
+pub(crate) fn aside(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) -> Rect {
     if area.width < 2 || area.height < 2 {
         return Rect::new(area.x, area.y, 0, 0);
     }
@@ -676,6 +696,8 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 for x in x + 1..inside.right().saturating_sub(1) {
                     buffer[(x, y)].set_symbol("─").set_style(fg(theme::FAINT));
                 }
+                let rule = inside.right().saturating_sub(x + 2);
+                map::mark(Rect::new(x + 1, y, rule, 1));
             }
             Line::Agent(id) => {
                 let Some(agent) = app.agent(id) else {

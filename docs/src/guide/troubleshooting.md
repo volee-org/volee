@@ -46,6 +46,14 @@ its empty prompt. A session that
 started before the hooks were installed is found by its process or guessed from
 its directory until its next turn brings the hooks.
 
+## `copied`, but there is nothing to paste
+
+- `copied (by the terminal)` or `copied (by tmux)`: volee asked your terminal to
+  copy, and a terminal never answers. Some refuse by default:
+  [the table](interface.md#with-your-terminals-own-selection) says which.
+- `not copied: ...` names the program that failed. [`mouse.copy`](configuration.md#mouse)
+  sets another one.
+
 ## There is no sound for a question
 
 Run `volee doctor`: it names the sound player it found and the sound of each

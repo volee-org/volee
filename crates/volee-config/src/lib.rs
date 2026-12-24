@@ -138,6 +138,8 @@ pub struct Config {
     pub diff: Option<String>,
     /// The live view of an agent in the terminal interface.
     pub view: LiveViewSettings,
+    /// Where a selection made with the mouse goes (ADR 0048).
+    pub mouse: MouseSettings,
     /// Whether the terminal interface animates what moves; it does when
     /// unset.
     pub animations: Option<bool>,
@@ -156,6 +158,20 @@ pub struct LiveViewSettings {
     /// The key that opens, over the view, what waits for the person. `f2`
     /// when unset (`f3` when `back` is `f2`). It is taken only while something waits.
     pub requests: Option<String>,
+}
+
+/// What the mouse does outside volee (`mouse = { copy = "wl-copy" }`). No
+/// shell reads either command.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MouseSettings {
+    /// The command that gets a selected text on its standard input, or
+    /// `"terminal"` to ask the terminal to copy (OSC 52). When unset, the
+    /// clipboard program of the system, or the terminal over SSH.
+    pub copy: Option<String>,
+    /// The command that opens a web address, given as its last argument. The
+    /// system's own when unset.
+    pub open: Option<String>,
 }
 
 /// Where an editor runs.
@@ -730,6 +746,15 @@ impl Config {
         if self.sound.volume.is_some_and(|volume| volume > 100) {
             return Err(invalid("sound.volume must be between 0 and 100".to_owned()));
         }
+        for (setting, command) in [("copy", &self.mouse.copy), ("open", &self.mouse.open)] {
+            let words = command.as_deref().map(split_command).transpose();
+            match words.map_err(|error| invalid(format!("mouse.{setting}: {error}")))? {
+                Some(words) if words.is_empty() => {
+                    return Err(invalid(format!("mouse.{setting} must name a command")));
+                }
+                _ => {}
+            }
+        }
         if let Some(player) = &self.sound.player {
             split_command(player).map_err(|error| invalid(format!("sound.player: {error}")))?;
         }
@@ -964,6 +989,22 @@ mod tests {
             2
         );
         assert!(parse("return { agents = { poll_interval = 0 } }").is_err());
+    }
+
+    #[test]
+    fn the_mouse_names_commands() {
+        let config =
+            parse("return { mouse = { copy = \"wl-copy --trim-newline\", open = \"firefox\" } }")
+                .unwrap();
+        assert_eq!(config.mouse.copy.as_deref(), Some("wl-copy --trim-newline"));
+        assert_eq!(config.mouse.open.as_deref(), Some("firefox"));
+        for wrong in [
+            "return { mouse = { copy = \"\" } }",
+            "return { mouse = { open = \"a 'b\" } }",
+            "return { mouse = { paste = \"x\" } }",
+        ] {
+            assert!(parse(wrong).is_err(), "{wrong}");
+        }
     }
 
     #[test]

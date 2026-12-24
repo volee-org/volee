@@ -167,6 +167,8 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    use unicode_width::UnicodeWidthStr;
+
     use super::*;
 
     #[test]
@@ -181,11 +183,7 @@ mod tests {
     #[test]
     fn the_three_lines_fit_a_narrow_box() {
         for width in [40, 74, 90] {
-            assert!(
-                first_sessions(width)
-                    .iter()
-                    .all(|l| l.chars().count() <= width)
-            );
+            assert!(first_sessions(width).iter().all(|l| l.width() <= width));
         }
     }
 }

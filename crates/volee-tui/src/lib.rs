@@ -44,6 +44,7 @@ mod popup;
 mod rows;
 mod run;
 pub mod see;
+mod select;
 pub mod setup;
 pub mod stale;
 mod talk;

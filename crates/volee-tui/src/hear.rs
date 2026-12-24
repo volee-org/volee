@@ -13,7 +13,7 @@ const HEARD_MS: i64 = 5_000;
 impl App {
     /// Says `words` in the bottom line, long enough to be read by someone who
     /// goes on typing.
-    fn mention(&mut self, words: String) {
+    pub(crate) fn mention(&mut self, words: String) {
         self.note = Some(words);
         self.note_until = self.now + HEARD_MS;
     }

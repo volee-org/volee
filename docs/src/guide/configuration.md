@@ -269,6 +269,20 @@ used, then `nvim`. A repository's rules file cannot define editors.
 return { view = { back = "f12" } }
 ```
 
+## mouse
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `mouse.copy` | unset | The command that gets a [text selected with the mouse](interface.md#the-mouse) on its standard input. `"terminal"`: your terminal copies (OSC 52). Unset: `pbcopy`, `wl-copy`, `xclip` or `xsel`; over SSH, or with none of them, your terminal. |
+| `mouse.open` | unset | The command that gets a web address as its last argument. Unset: `open` on macOS, `xdg-open` elsewhere; over SSH the address is copied instead. |
+
+```lua
+return { mouse = { copy = "wl-copy --primary", open = "firefox --new-tab" } }
+```
+
+Both are split into words and run with no shell. A command that has not ended after
+three seconds is stopped, and volee says so.
+
 ## animations and theme
 
 | Key | Default | Meaning |

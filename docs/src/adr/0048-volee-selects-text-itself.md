@@ -1,0 +1,71 @@
+# 0048. volee selects text itself, panel by panel
+
+- Status: Accepted
+- Date: 2026-12-24
+
+## Context
+
+volee captures the mouse, for the click and the wheel. A terminal then stops
+selecting text, and volee offered nothing in exchange: an error message, a path
+or an address on the screen could not be copied without knowing the key that
+gives the terminal its selection back. That key differs between terminals, one
+has none, and what it selects runs across the panels and takes their frames.
+
+What is on the screen is partly written by agents, so it is not trusted.
+
+## Decision
+
+**A drag selects, a release copies.** A layer between the terminal and the
+interface holds each press until its release. With no move in between, the click
+goes on as it always did. With one, it is a selection, and the interface never
+hears of it. Two clicks take the word, three the line.
+
+**The drawing says what it drew.** While a screen is drawn, each panel notes its
+place and its frame, each folded line that it goes on under itself, and volee's
+marks over an agent's screen are noted as such. A selection belongs to the panel
+of its press, reads the cells of the last picture, and leaves out frames, marks
+and the blanks at the end of a row.
+
+**The panel is held still while the button is down.** The rest of the screen goes
+on. A key meanwhile ends the selection and does nothing else, as in
+[ADR 0041](0041-keys-follow-what-is-seen.md). There is no scrolling
+during a drag.
+
+**Over an agent, a drag is volee's.** volee relays the wheel to an agent and
+never a click, so nothing is taken away. The bottom line says `drag selects` when the
+agent reads the mouse.
+
+**The system's clipboard first, the terminal's when far.** A local program gets
+the text on its standard input. Over SSH, or with no program, volee writes OSC 52,
+or gives the text to tmux, whose default ignores OSC 52 from a pane.
+`mouse.copy` replaces this, and keeps the trials away from the person's clipboard.
+
+**An address opens with `ctrl` or `alt` and a click, and only if it is plain.**
+`http` or `https`, an ASCII host, no user part, whole on the screen, at most 4096
+characters; anything unusual in the path is percent-encoded. It is one argument
+of a program, with no shell. The visible text is what opens: the target
+of an OSC 8 link is not followed, because it can differ from what is read.
+
+## Consequences
+
+- Text can be copied everywhere, with the gestures of any other program.
+- A click acts at the release of the button, no longer at the press.
+- A selection cannot reach what is out of sight.
+- A line broken by the agent's program itself is copied broken.
+- volee cannot know whether a terminal obeyed OSC 52. It says `copied (by the
+  terminal)`, and the guide says which terminals refuse.
+- A new panel must note itself (`map::framed` or `map::bare`), or it counts as a
+  part of the panel under it. `boxed` does it for all that use it.
+
+## Alternatives considered
+
+- **Give up the mouse.** The terminal selects again, but the click and the wheel
+  are lost, and a selection still runs across the panels.
+- **Only document the terminal's key.** It is in the guide, but it is not found by
+  the person who drags, and it takes the frames.
+- **A copy mode, opened by a key.** One more mode to learn for a gesture
+  everybody knows.
+- **Relay clicks and drags to an agent that asks for the mouse.** The same
+  drag would then do two things depending on the agent. Relaying clicks alone
+  stays possible later.
+- **OSC 52 everywhere.** Several terminals refuse it by default, without a word.

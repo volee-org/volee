@@ -7,6 +7,7 @@ use ratatui::style::Style;
 use super::form::Field;
 use super::{EFFORTS, Form, Kind, MODELS, Setup, Where, plan};
 use crate::draw::{Frame, boxed, put};
+use crate::select::map;
 use crate::theme::{self, bold, fg};
 
 /// Draws the dialog over the screen.
@@ -83,6 +84,8 @@ fn wrapped(lines: Vec<(String, Style)>, room: usize) -> Vec<(String, Style)> {
         let mut empty = true;
         for word in line.trim_start().split(' ') {
             if !empty && current.chars().count() + 1 + word.chars().count() > room {
+                // It goes on: a command is copied in one piece.
+                current.push(map::SPACE);
                 out.push((
                     std::mem::replace(&mut current, " ".repeat(indent + 2)),
                     style,
@@ -376,14 +379,13 @@ fn wrap_command(command: &str, width: usize, lines: usize) -> Vec<String> {
                 break;
             }
             if used > 0 {
+                current.push(map::SPACE);
                 out.push(std::mem::take(&mut current));
             } else {
                 // A word wider than a line.
-                out.push(word.chars().take(width).collect());
+                let head: String = word.chars().take(width).collect();
+                out.push(head + &map::CUT.to_string());
                 word = word.chars().skip(width).collect();
-                if word.is_empty() {
-                    break;
-                }
             }
         }
     }
@@ -394,7 +396,8 @@ fn wrap_command(command: &str, width: usize, lines: usize) -> Vec<String> {
         out.truncate(lines);
         if let Some(last) = out.last_mut() {
             let keep = width.saturating_sub(1);
-            *last = last.chars().take(keep).collect::<String>() + "…";
+            let last_words = map::unmarked(last).0;
+            *last = last_words.chars().take(keep).collect::<String>() + "…";
         }
     }
     out

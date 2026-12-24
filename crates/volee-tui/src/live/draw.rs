@@ -16,6 +16,7 @@ use volee_live::{Cell, Frame};
 use super::{LiveView, Phase, Placed};
 use crate::app::App;
 use crate::draw::{Frame as Box, boxed, color, place_of, put, role};
+use crate::select::map::{self, Joint};
 use crate::theme::{self, badge, bold, fg};
 
 /// The pane's first cell shown, on one axis: the end, unless the cursor is
@@ -132,6 +133,7 @@ fn lines(frame: &Frame, height: u16) -> Vec<Line> {
 
 /// Writes `lines` of the pane, from its column `from`, into `area`.
 fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u16) {
+    map::bare(area);
     for (line, y) in lines.iter().zip(0..area.height) {
         let cells = match *line {
             Line::Row(row) => frame.row(row),
@@ -145,6 +147,7 @@ fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u1
                     &text,
                     fg(theme::DIM),
                 );
+                map::mark(Rect::new(area.x, area.y + y, area.width, 1));
                 continue;
             }
         };
@@ -170,9 +173,18 @@ fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u1
             .get(beyond..)
             .is_some_and(|rest| rest.iter().any(|c| !matches!(c.text.as_str(), "" | " ")))
         {
-            buffer[(area.right() - 1, area.y + y)]
-                .set_symbol("›")
-                .set_style(fg(theme::DIM));
+            let at = (area.right() - 1, area.y + y);
+            buffer[at].set_symbol("›").set_style(fg(theme::DIM));
+            map::mark(Rect::new(at.0, at.1, 1, 1));
+        }
+        // The two rows are one line, when all of it is in sight.
+        if let Line::Row(row) = *line
+            && from == 0
+            && shown == frame.columns
+            && y + 1 < area.height
+            && frame.wrapped.contains(&row)
+        {
+            map::joint(area.x + shown - 1, area.y + y, Joint::Exact);
         }
     }
 }
@@ -260,6 +272,21 @@ fn wide(text: &str) -> u16 {
     u16::try_from(text.width()).unwrap_or(u16::MAX)
 }
 
+/// What the bottom line says, and the longer way to say it when there is room.
+fn said(app: &App, view: &LiveView, says: String) -> (String, String) {
+    // What was said by itself is read here: no window covers the agent.
+    if let Some(note) = app.note.as_ref().filter(|_| app.now < app.note_until) {
+        return (note.clone(), note.clone());
+    }
+    // The agent reads the mouse too: a drag is still a selection.
+    let reads = view.frame.as_ref().is_some_and(|frame| frame.mouse);
+    if reads && view.phase == Phase::Live && app.asks.is_none() {
+        let selects = format!("{says} · drag selects");
+        return (says, selects);
+    }
+    (says.clone(), says)
+}
+
 /// The bottom line: where the keys go, the badge of what waits elsewhere, the
 /// way back. On a narrow screen the badge stays and the words go.
 fn bottom(app: &mut App, buffer: &mut Buffer) {
@@ -295,11 +322,7 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         Phase::Gone(_) => ("GONE", theme::RED, sent, format!("esc or {way}")),
         Phase::Unreachable(_) => ("VIEW", theme::RED, sent, way),
     };
-    // What was said by itself is read here: no window covers the agent.
-    let says = match &app.note {
-        Some(note) if app.now < app.note_until => note.clone(),
-        _ => says,
-    };
+    let (says, selects) = said(app, view, says);
     let x = put(buffer, 1, y, 12, &format!(" {mode} "), badge(tint)) + 2;
     let room = area.right().saturating_sub(x + 2);
     let waiting = if app.asks.is_some() {
@@ -311,6 +334,11 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         app.watch.at = None;
         let at = area.right().saturating_sub(wide(&keys) + 2);
         let left = at.saturating_sub(x + 1);
+        let says = if wide(&selects) <= left {
+            selects
+        } else {
+            says
+        };
         put(buffer, x, y, left, &says, fg(theme::TEXT));
         if at > x {
             put(buffer, at, y, wide(&keys), &keys, fg(theme::DIM));
@@ -326,7 +354,8 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
     // What is given up, in order, until the line holds: the end of who just
     // asked, where the keys go, the words of the way back, who just asked.
     let cut: String = news.chars().take(26).collect();
-    let tries: [(&str, &str, &str); 6] = [
+    let tries: [(&str, &str, &str); 7] = [
+        (&selects, &news, &keys),
         (&says, &news, &keys),
         ("", &news, &keys),
         ("", &news, &short),
@@ -572,6 +601,7 @@ mod tests {
                 .map(cell)
                 .to_vec(),
             cursor: Some((0, 7)),
+            ..Frame::default()
         };
         let blank = |first, rows| Line::Blank { first, rows };
         assert_eq!(

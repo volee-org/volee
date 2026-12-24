@@ -35,6 +35,7 @@ use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Report};
 use crate::close::programs;
 use crate::launch::{self, Repo, Setup};
+use crate::select::{self, Act, Select};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
 use crate::terminal::Attach;
 use crate::theme::{self, Look};
@@ -72,6 +73,8 @@ pub struct Options {
     pub view_file: PathBuf,
     /// The `sound` of `config.lua`, which wins.
     pub sound: volee_config::Sound,
+    /// The `mouse` of `config.lua`.
+    pub mouse: volee_config::MouseSettings,
     /// What the setup reads and writes; `None` in the demo, which has none.
     pub host: Option<Arc<dyn SetupHost>>,
     /// Open the setup at start, first run or not.
@@ -118,6 +121,8 @@ enum Message {
     Repositories(Vec<Repo>),
     /// The connection to this settings file is outdated.
     Outdated(PathBuf),
+    /// What became of a selection, or of a web address.
+    Handed(select::desk::Done),
     /// What a look at the versions found: `None` when they all agree.
     Versions(Option<crate::stale::Stale>),
 }
@@ -151,7 +156,12 @@ pub fn run(options: &Options) -> Result<(), RunError> {
 /// Runs the demo: the interface on an invented machine, with no daemon.
 /// The theme is the person's own, read from `settings` and `theme` as in
 /// [`Options`]; nothing is written.
-pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(), RunError> {
+pub fn demo(
+    command: &str,
+    settings: PathBuf,
+    theme: Option<String>,
+    mouse: volee_config::MouseSettings,
+) -> Result<(), RunError> {
     let nothing = Options {
         socket: PathBuf::new(),
         command: command.to_owned(),
@@ -161,6 +171,7 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         sound_file: PathBuf::new(),
         view_file: PathBuf::new(),
         sound: volee_config::Sound::default(),
+        mouse,
         host: None,
         setup: false,
         finish: false,
@@ -274,6 +285,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     });
     let mut looked_at: Option<String> = None;
     let mut on_screen: Option<Buffer> = None;
+    let mut selection = Select::default();
     let mut cursor: Option<(u16, u16)> = None;
     let mut pending = first;
     let mut here_queue: Option<Here> = None;
@@ -290,6 +302,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             }
             if matches!(message, Message::Input(Event::Resize(..))) {
                 on_screen = None;
+                selection.resized();
+            }
+            let hand = |act| hand(act, &options.mouse, &env, &sender);
+            let Some(message) = selected(&mut selection, message, app_now, hand) else {
+                let _ = go_on.send(());
+                continue;
+            };
+            if let Message::Handed(done) = message {
+                handed(front(&mut demo, &mut app), done);
+                continue;
             }
             let snapshot = matches!(message, Message::Snapshot(_));
             let effect = received(&mut app, &mut demo, message, (views, tools));
@@ -586,6 +608,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         let mut next = Buffer::empty(Rect::new(0, 0, size.width, size.height));
         let shown = front(&mut demo, &mut app);
         draw::draw(shown, &mut next);
+        selection.show(&mut next, select::map::taken());
         let at = match &shown.popup {
             Some(popup) => popup.cursor,
             None => shown.live.as_ref().and_then(|view| view.cursor),
@@ -634,6 +657,64 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     result
 }
 
+/// What is left of a message once the selection took its part: a drag is not
+/// a click, and no key acts on a panel held still.
+fn selected(
+    selection: &mut Select,
+    message: Message,
+    now: i64,
+    hand: impl FnOnce(Act),
+) -> Option<Message> {
+    match message {
+        Message::Input(Event::Mouse(mouse)) => match selection.mouse(mouse, now) {
+            Act::Pass(mouse) => Some(Message::Input(Event::Mouse(mouse))),
+            Act::Kept => None,
+            act => {
+                hand(act);
+                None
+            }
+        },
+        Message::Input(Event::Key(_) | Event::Paste(_)) if selection.typed() => None,
+        message => Some(message),
+    }
+}
+
+/// Gives a selection to the clipboard or an address to the browser, off the
+/// loop.
+fn hand(
+    act: Act,
+    settings: &volee_config::MouseSettings,
+    env: &std::collections::BTreeMap<String, String>,
+    sender: &Sender<Message>,
+) {
+    let (settings, env, sender) = (settings.clone(), env.clone(), sender.clone());
+    thread::spawn(move || {
+        let done = match act {
+            Act::Copy(text) => select::desk::copy(&settings, &env, &text),
+            Act::Open(address) => select::desk::open(&settings, &env, &address),
+            Act::Say(why) => select::desk::Done::Said(why.to_owned()),
+            Act::Kept | Act::Pass(_) => return,
+        };
+        let _ = sender.send(Message::Handed(done));
+    });
+}
+
+/// Says what became of it. The sequence for the terminal is written here, by
+/// the only thread that writes to it.
+fn handed(app: &mut App, done: select::desk::Done) {
+    let said = match done {
+        select::desk::Done::Said(said) => said,
+        select::desk::Done::Write(bytes, said) => {
+            let mut out = io::stdout();
+            match out.write_all(bytes.as_bytes()).and_then(|()| out.flush()) {
+                Ok(()) => said,
+                Err(error) => format!("not copied: {error}"),
+            }
+        }
+    };
+    app.mention(said);
+}
+
 /// The size of a terminal of volee's own: what the view leaves of the screen,
 /// under its header and above its bottom line.
 fn view_size(screen: Option<ratatui::layout::Size>) -> volee_live::Size {
@@ -666,7 +747,8 @@ fn received(
         Message::Input(Event::Key(key)) => front(demo, app).key(key),
         Message::Input(Event::Paste(text)) => front(demo, app).paste(&text),
         Message::Input(Event::Mouse(mouse)) => front(demo, app).mouse(mouse),
-        Message::Input(_) => None,
+        // The loop takes what the mouse gave away.
+        Message::Input(_) | Message::Handed(_) => None,
         Message::Snapshot(snapshot) => app.take(*snapshot),
         Message::Reply(reply) => app.reply(*reply),
         Message::Lost => {
@@ -981,7 +1063,7 @@ fn between(socket: &Path, limit: u32, quick: Duration) -> Result<crate::talk::Pa
     Ok(crate::talk::Page { said, shifts })
 }
 
-fn on_path(program: &str) -> bool {
+pub(crate) fn on_path(program: &str) -> bool {
     std::env::var_os("PATH")
         .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
 }

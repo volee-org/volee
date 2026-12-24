@@ -21,7 +21,7 @@ are on, and the bar at the bottom shows those that work right now.
 - **The panel**, at the bottom: what the selected agent asks or is doing, its
   repository and branch, and the keys that act on it.
 
-The mouse selects with a click and scrolls with the wheel.
+A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse).
 
 The first line says how many agents wait for you and how many finished ones are
 to read; it says that nothing waits only when both are at zero. An agent at rest
@@ -251,9 +251,77 @@ The texts are read from the daemon only when the tab opens, then again when
 something moves while it is open: the last 200 messages, for as long as
 [`history.days`](configuration.md) keeps them.
 
+## The mouse
+
+| Gesture | What it does |
+| --- | --- |
+| Click | Selects what is under it, as before. |
+| Drag | Selects a text; releasing copies it, and the bottom line says `copied`. |
+| Double click | Copies the word. A path, a branch and a web address are one word. A drag from there goes word by word. |
+| Triple click | Copies the whole line, all its rows when volee folded it. |
+| `ctrl`+click or `alt`+click | Opens the web address under the pointer in your browser. |
+| Wheel | Scrolls. |
+
+It is the same in every view, in the windows over them and in the
+[live view](#the-live-view) of an agent. When the agent shown uses the mouse
+itself, the bottom line adds `drag selects`: a drag is still yours, and never
+reaches the agent.
+
+- **A selection stays in its panel**, and takes no frame, no link between two
+  cards and none of volee's marks over an agent's screen. A drag from a title
+  selects the title.
+- **What is copied is what you see.** A text shortened with `…` is copied
+  shortened, and what is scrolled out of sight is not taken: a drag does not
+  scroll. The panel is held still while the button is down, and the wheel waits.
+- **Blanks at the end of a row are left out**, and a wide character is taken
+  whole.
+- **A line folded to fit comes back as one line** when volee or the agent's
+  terminal folded it. A program that breaks its own lines, as Claude Code does
+  with its answers, keeps its breaks: nothing on the screen tells them from real
+  ones.
+- **A key pressed while the button is down** only lets go of the selection.
+
+An address opens only when it is `http` or `https`, whole on the screen, and with
+a plain host name: no user name before an `@`, no letter that looks like
+another. It is handed to the browser as it is written, with no shell, and volee
+says which one it opened. The hidden target of a link is never followed.
+
+The copy goes to the system's clipboard (`pbcopy`, `wl-copy`, `xclip`, `xsel`). When
+volee runs on another machine over SSH, or finds none of them, it asks your
+terminal to copy (OSC 52), through tmux when it is in tmux; an address is copied
+instead of opened. [`mouse`](configuration.md#mouse) sets another program.
+
+### With your terminal's own selection
+
+A program that uses the mouse, as volee does, hides the selection of the
+terminal. Most terminals give it back while a key is held. It then selects
+across the whole window, frames included.
+
+| Terminal | Hold | Copies when volee asks (OSC 52) |
+| --- | --- | --- |
+| [Ghostty](https://ghostty.org/docs/config/reference) | `shift` | yes |
+| [iTerm2](https://iterm2.com/documentation-general-usage.html) | `option` | no, until you allow applications to access the clipboard in its [settings](https://iterm2.com/documentation-preferences-general.html) |
+| [Terminal.app](https://support.apple.com/guide/terminal/trmlshtcts/mac) | none documented; `cmd+R` turns mouse reporting off and on | not documented |
+| [kitty](https://sw.kovidgoyal.net/kitty/conf/) | `shift` | yes |
+| [WezTerm](https://wezterm.org/config/mouse.html) | `shift` | yes |
+| [Alacritty](https://alacritty.org/config-alacritty.html) | `shift` | yes |
+| [VS Code](https://code.visualstudio.com/docs/terminal/basics) | `shift` on Linux; on macOS `option`, once `terminal.integrated.macOptionClickForcesSelection` is on | yes |
+| [GNOME Terminal](https://github.com/GNOME/vte) and others on VTE | `shift` | no |
+| [Konsole](https://invent.kde.org/utilities/konsole) | `shift` | yes |
+| [Windows Terminal](https://learn.microsoft.com/en-us/windows/terminal/selection) | `shift` | yes |
+| [foot](https://codeberg.org/dnkl/foot) | `shift` | yes |
+| [xterm](https://invisible-island.net/xterm/manpage/xterm.html) | `shift` | no, until `allowWindowOps` is on |
+| [Warp](https://docs.warp.dev/terminal/more-features/full-screen-apps/) | `shift` | no, until you allow it in its settings |
+
+This comes from each terminal's documentation or source, in December 2026, for its
+default settings; volee was not tried in each. Some keep `ctrl`+click for
+themselves (iTerm2 and xterm open a menu): use `alt`+click there, except in iTerm2,
+where `option` is the key above and a setting of its pointer gives `ctrl`+click
+to the program.
+
 ## The live view
 
-`↵` (also `i`, `a`, or a double click) opens the agent's screen inside volee,
+`↵` (also `i` or `a`) opens the agent's screen inside volee,
 as it is now, and what you type goes to it. `ctrl+q` goes back to volee
 ([`view.back`](configuration.md#view) changes the key). Where the screen comes
 from depends on where the agent runs:
@@ -275,6 +343,9 @@ volee reads a screen and relays keys only while this view is open, and, for a
 pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
 or `shift+enter` shows the agent in the multiplexer volee runs in instead: its
 pane, else a new tab.
+
+The mouse stays volee's there: a drag selects and copies the agent's text, the
+wheel goes to the agent, a click does not.
 
 ### What waits for you while you are in an agent
 

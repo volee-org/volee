@@ -97,6 +97,14 @@ return {
   --                          -- badge shows
   -- },
 
+  -- The mouse: a drag selects and copies, ctrl+click opens a web address.
+  -- mouse = {
+  --   copy = "wl-copy",      -- gets the text on its standard input; unset,
+  --                          -- the system's clipboard program, or over SSH
+  --                          -- "terminal": your terminal copies (OSC 52)
+  --   open = "firefox",      -- gets the address as its last argument
+  -- },
+
   -- Animations of the terminal interface (cards that unfold, messages that
   -- travel, a border that pulses for you, a working agent that spins). They
   -- run only while something moves. false = a still screen, no frame clock.

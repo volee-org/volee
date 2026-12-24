@@ -5,7 +5,9 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 
-use super::{Frame, age, boxed, changes_within, color, glyph, percent, place_of, put, role, since};
+use super::{
+    Frame, age, aside, boxed, changes_within, color, glyph, percent, place_of, put, role, since,
+};
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
 use crate::motion::{EDGE_MS, FAST_FPS, PACKET_MS, Packet, REVEAL_MS, STEADY_FPS};
@@ -399,6 +401,21 @@ impl Window {
         }
     }
 
+    /// A cell of a link between two cards: a drawing, never copied.
+    fn link(
+        &self,
+        buffer: &mut Buffer,
+        x: i32,
+        y: i32,
+        symbol: &str,
+        style: ratatui::style::Style,
+    ) {
+        self.put(buffer, x, y, symbol, style);
+        if let Some(cell) = self.on_screen(x, y, 1, 1) {
+            crate::select::map::mark(cell);
+        }
+    }
+
     fn on_screen(&self, x: i32, y: i32, width: i32, height: i32) -> Option<Rect> {
         let left = (x - self.left + i32::from(self.area.x)).max(i32::from(self.area.x));
         let top = (y - self.top + i32::from(self.area.y)).max(i32::from(self.area.y));
@@ -455,17 +472,17 @@ fn links(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let bar = node.children[0].y - 2;
     if !grown.is_empty() {
         for y in node.y + node.height + node.below..bar {
-            window.put(buffer, from, y, "┊", style);
+            window.link(buffer, from, y, "┊", style);
         }
         let first = grown.iter().map(|n| centre(n)).min();
         let last = grown.iter().map(|n| centre(n)).max();
         for x in first.unwrap_or(from).min(from)..=last.unwrap_or(from).max(from) {
-            window.put(buffer, x, bar, "┈", style);
+            window.link(buffer, x, bar, "┈", style);
         }
-        window.put(buffer, from, bar, "•", style);
+        window.link(buffer, from, bar, "•", style);
         for child in &grown {
-            window.put(buffer, centre(child), bar, "•", style);
-            window.put(buffer, centre(child), bar + 1, "┊", style);
+            window.link(buffer, centre(child), bar, "•", style);
+            window.link(buffer, centre(child), bar + 1, "┊", style);
         }
     }
     for child in &node.children {
@@ -492,7 +509,7 @@ fn grow(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], age: 
         } else {
             ("•", theme::BLUE)
         };
-        window.put(buffer, x, y, symbol, fg(color));
+        window.link(buffer, x, y, symbol, fg(color));
     }
 }
 
@@ -558,7 +575,7 @@ fn packet(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], pac
         if let Some(&(x, y)) = head.checked_sub(tail).and_then(|at| points.get(at)) {
             let color = theme::mix(packet.said.color(), theme::BASE, fade);
             let style = if tail == 0 { bold(color) } else { fg(color) };
-            window.put(buffer, x, y, symbol, style);
+            window.link(buffer, x, y, symbol, style);
         }
     }
 }
@@ -691,7 +708,7 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         _ => App::name(agent),
     };
     let whole = own.area;
-    let inside = boxed(&mut own, whole, &title, frame);
+    let inside = aside(&mut own, whole, &title, frame);
     if let Some(call) = app.call_of(agent, status) {
         border(&mut own, call);
     }
@@ -786,6 +803,10 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         );
     }
     window.blit(buffer, &own, node.x, node.y);
+    if let Some(outer) = window.on_screen(node.x, node.y, node.width, node.height) {
+        let inner = window.on_screen(node.x + 1, node.y + 1, node.width - 2, node.height - 2);
+        crate::select::map::framed(outer, inner.unwrap_or_default());
+    }
     subagents_below(app, window, buffer, node);
 }
 
