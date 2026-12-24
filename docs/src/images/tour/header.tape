@@ -11,7 +11,7 @@ Set TypingSpeed 80ms
 Set Framerate 10
 
 Hide
-Type@4ms "export PS1='$ ' HOME=/private/tmp/volee-docs-demo/home PATH=/private/tmp/volee-docs-demo/bin:$PATH; cd ~; clear"
+Type@4ms "export PS1='$ ' HOME=$VOLEE_DOCS_RUN/home PATH=$VOLEE_DOCS_RUN/bin:$PATH; cd ~; clear"
 Enter
 Sleep 400ms
 Show
