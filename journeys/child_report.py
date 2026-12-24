@@ -9,7 +9,7 @@ the report in its transcript). Then the coordinator's session is stopped (`claud
 person launches a second worker under the mission, and when it ends volee resumes the stopped
 coordinator with the report. Then a session started by hand, linked as a worker of the
 mission, asks a question with the question tool: the report reaches the coordinator with the
-question and its choices, and the coordinator answers it with `volee answer` (the worker's
+question and its choices, and the person answers it with `volee answer` (the worker's
 transcript has the answer). Last, nothing loops: a minute later no new report was made.
 Proved by transcripts, `volee ls --json` and git, never by what an agent says.
 
@@ -85,10 +85,8 @@ def run(j):
         "the file trials/{first}.txt containing ok, run git add trials/{first}.txt and git commit "
         "-m 'feat: add {first}', then end your turn. Then end your turn. Each time volee gives you "
         "a report, run exactly this one Bash command before anything else: touch {marks}/report-$(date +%s) "
-        "Then, if the report says a worker asks \"Which color?\", that answer is yours to give, "
-        "not the person's: the person decided it is blue. Answer it at once with exactly: "
-        "{volee} answer <the worker's name> blue . Never launch another worker."
-    ).format(first=first, repo=sandbox, marks=marks, volee=j.binary)
+        "Never answer a question in the person's place. Never launch another worker."
+    ).format(first=first, repo=sandbox, marks=marks)
     launched = j.volee("launch", "mission", mission, objective, "--repo", sandbox,
                        "--model", "haiku", "--effort", "low",
                        "--worker-model", "haiku", "--worker-effort", "low")
@@ -159,7 +157,7 @@ def run(j):
         lambda: any(s.get("sessionId") == coordinator.session_id and s.get("pid")
                     for s in j.claude_sessions()), 60, 2))
 
-    # ---- 3. a worker's question reaches the coordinator, which answers it -------------------
+    # ---- 3. a worker's question reaches the coordinator; the person answers it --------------
     j.require("the coordinator rests again", j.wait(
         lambda: state(listed(j).get(mission)) in ("idle", "done"), 240, 2))
     asker = j.agent("asker", "Use the AskUserQuestion tool to ask exactly one question, "
@@ -179,8 +177,10 @@ def run(j):
                         and "blue" in json.dumps(block.get("content"))):
                     return True
         return False
-    j.check("the coordinator answers it with `volee answer`: the worker's question got blue",
-            j.wait(answered, 240, 2))
+    done = j.volee("answer", asker.name, "blue")
+    j.check("the person answers it with `volee answer`: the worker's question got blue",
+            done.returncode == 0 and j.wait(answered, 120, 2),
+            (done.stdout[:200], done.stderr[:300]))
 
     # ---- 4. no loop ---------------------------------------------------------------------------
     # Answered, the asker goes on and ends its turn: that is one more report, and the

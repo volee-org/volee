@@ -57,7 +57,8 @@ def run(j):
     sandbox = j.sandbox.path
     git = j.sandbox.git
     lead = j.prefix + "-boss"
-    j.config("agents = { poll_interval = 2 },\n  reports = { wake = true },\n")
+    j.config("agents = { poll_interval = 2 },\n  reports = { wake = true },\n"
+             "  lead = { answers = true },\n")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
