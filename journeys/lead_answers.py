@@ -30,7 +30,7 @@ ASK = ("Use the AskUserQuestion tool now to ask exactly one question, 'Which col
 
 def came_back(agent, word):
     """Whether the question tool of `agent` came back with `word`."""
-    return any(word in (c["result"] or "") for c in agent.tool_calls("AskUserQuestion"))
+    return any(word in (c["result"] or "").lower() for c in agent.tool_calls("AskUserQuestion"))
 
 
 def answers_run(agent):
