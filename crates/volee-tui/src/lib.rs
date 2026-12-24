@@ -21,6 +21,7 @@
 pub mod act;
 pub mod app;
 mod asks;
+pub mod aviary;
 pub mod birds;
 mod can;
 mod chime;

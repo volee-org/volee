@@ -32,6 +32,7 @@ pub(crate) enum Act {
     Theme,
     Sound,
     Demo,
+    Birds,
     Keys,
     Messages,
     Quit,
@@ -61,7 +62,9 @@ impl Act {
             Self::Card => Do::Open,
             Self::Setup => Do::Setup,
             Self::Demo => Do::Demo,
-            Self::Theme | Self::Sound | Self::Keys | Self::Messages | Self::Quit => return None,
+            Self::Theme | Self::Sound | Self::Birds | Self::Keys | Self::Messages | Self::Quit => {
+                return None;
+            }
         })
     }
 }
@@ -175,6 +178,12 @@ const INTERFACE: &[Entry] = &[
     go('s', "setup", "what volee found, repositories", Act::Setup),
     go('t', "theme", "pick a theme, see it as you move", Act::Theme),
     go('n', "sound", "which sound, how loud, hear it", Act::Sound),
+    go(
+        'b',
+        "birds",
+        "every agent a bird in a tree (also b)",
+        Act::Birds,
+    ),
     go('d', "demo", "the interface on invented agents", Act::Demo),
 ];
 

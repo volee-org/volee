@@ -211,6 +211,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         chosen: volee_sound::load_chosen(&options.sound_file),
         names: volee_sound::available(&home),
     };
+    app.aviary.taste = theme::settings::load_birds(&options.settings);
+    app.aviary.terminal = crate::aviary::Terminal::of(&env);
     app.kept = crate::kept::load(&options.view_file);
     let mut kept = app.kept.clone();
     // Shown over the interface while it is there.
@@ -473,6 +475,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         ));
                     }
                 }
+                Some(Effect::KeepBirds(taste)) => {
+                    if let Err(error) = theme::settings::save_birds(&options.settings, taste) {
+                        app.note = Some(format!(
+                            "birds not kept: {}: {error}",
+                            options.settings.display()
+                        ));
+                    }
+                }
                 Some(Effect::KeepSound(chosen)) => {
                     if let Err(error) = volee_sound::save_chosen(&options.sound_file, &chosen) {
                         app.note = Some(format!(
@@ -730,6 +740,8 @@ fn view_size(screen: Option<ratatui::layout::Size>) -> volee_live::Size {
 fn over(app: &App) -> Box<App> {
     let mut demo = crate::demo::app(&app.command, now());
     demo.look = app.look.clone();
+    demo.aviary.taste = app.aviary.taste;
+    demo.aviary.terminal = app.aviary.terminal;
     Box::new(demo)
 }
 

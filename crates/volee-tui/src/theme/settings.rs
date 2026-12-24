@@ -75,6 +75,30 @@ pub fn save_diff(path: &Path, shown: &str) -> io::Result<()> {
     write(path, &map)
 }
 
+/// How the birds were drawn last.
+pub fn load_birds(path: &Path) -> crate::aviary::Taste {
+    use crate::aviary::{Pixels, Taste};
+    let map = read(path).unwrap_or_default();
+    let text = |key: &str| map.get("birds")?.get(key)?.as_str();
+    Taste {
+        plumage: text("feathers")
+            .and_then(crate::birds::Plumage::called)
+            .unwrap_or_default(),
+        pixels: text("pixels").and_then(Pixels::called).unwrap_or_default(),
+    }
+}
+
+/// Remembers how the birds are drawn, keeping the other keys of the file.
+pub fn save_birds(path: &Path, taste: crate::aviary::Taste) -> io::Result<()> {
+    let mut map = read(path)?;
+    let birds = serde_json::json!({
+        "feathers": taste.plumage.name(),
+        "pixels": taste.pixels.name(),
+    });
+    map.insert("birds".to_owned(), birds);
+    write(path, &map)
+}
+
 /// Writes `settings`, keeping the other keys of the file. A file that cannot
 /// be read is left as it is.
 pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {

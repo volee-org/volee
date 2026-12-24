@@ -275,6 +275,8 @@ pub enum Effect {
     Call(Call),
     /// Write the theme chosen.
     KeepLook(crate::theme::settings::Settings),
+    /// Remember how the birds are drawn.
+    KeepBirds(crate::aviary::Taste),
     /// Write the sound chosen.
     KeepSound(volee_config::Sound),
     /// Play a sound once, to hear it.
@@ -394,6 +396,8 @@ pub struct App {
     pub(crate) motion: Motion,
     /// The colors.
     pub look: crate::theme::Look,
+    /// The birds' screen.
+    pub(crate) aviary: crate::aviary::Aviary,
     /// The sound settings the sound window works on.
     pub sound: crate::chime::Setup,
 }
@@ -596,6 +600,19 @@ impl App {
             }
         }
         own
+    }
+
+    /// How many agents wait for the person, and how many finished works are
+    /// unread: the numbers every view shows.
+    pub(crate) fn counts(&self) -> (usize, usize) {
+        let agents = &self.snapshot.agents;
+        let waiting = agents
+            .iter()
+            .filter(|a| a.alive && self.status(a).waits_for_you());
+        let to_read = agents
+            .iter()
+            .filter(|a| self.own_status(a) == Status::Finished);
+        (waiting.count(), to_read.count())
     }
 
     /// Whether the agent or one under it needs the person, for the rail.
@@ -1121,6 +1138,7 @@ impl App {
             Act::Setup => return self.open_setup(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
+            Act::Birds => return self.open_birds(),
             Act::Demo => {
                 return Some(Effect::Demo);
             }
@@ -1524,6 +1542,9 @@ impl App {
             }
             return None;
         }
+        if self.aviary.on {
+            return self.aviary_key(key);
+        }
         if let Some(effect) = self.act_key(key) {
             return effect;
         }
@@ -1536,6 +1557,7 @@ impl App {
                 self.help_scroll = 0;
                 self.overlay = Some(Overlay::Help);
             }
+            KeyCode::Char('b') => return self.open_birds(),
             KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
             code if crate::gestures::LINK.is(code) => match self.can_press(Do::Link) {
                 Ok(()) => self.open_link(),
@@ -1634,6 +1656,10 @@ impl App {
         }
         if self.live.is_some() {
             return self.live_mouse(mouse);
+        }
+        if self.birds_shown() {
+            self.aviary_mouse(mouse);
+            return None;
         }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {

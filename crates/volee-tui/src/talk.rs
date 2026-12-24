@@ -163,7 +163,7 @@ impl App {
     /// The read to ask for now, if one is due: only while the tab is open,
     /// one at a time, and never two within two seconds.
     pub fn next_read(&mut self) -> Option<Effect> {
-        let due = self.talking()
+        let due = (self.talking() || self.birds_shown())
             && self.talk.stale
             && !self.talk.asked
             && self.now - self.talk.read_at >= PACE_MS;
@@ -178,7 +178,10 @@ impl App {
     /// Whether a read waits for its turn, so that the screen wakes for it.
     pub(crate) fn read_waits(&self) -> bool {
         // The demo answers at once: nothing waits there.
-        self.demo.is_none() && self.talking() && self.talk.stale && !self.talk.asked
+        self.demo.is_none()
+            && (self.talking() || self.birds_shown())
+            && self.talk.stale
+            && !self.talk.asked
     }
 
     /// The daemon answered.

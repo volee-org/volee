@@ -189,11 +189,11 @@ const TIERS: [Tier; 6] = [
         worker: 60,
         chick: 60,
         nest: 0.,
-        first: 9.,
-        gap: 11.,
+        first: 8.,
+        gap: 12.,
         step: 12.,
         chick_step: 6.,
-        tip: 6.,
+        tip: 5.,
         crown: 16.,
         under: 10.,
         row: 16.,
@@ -441,7 +441,7 @@ mod tests {
                             for s in places.iter().flatten() {
                                 let (x, y) = p.on(*branch, *s);
                                 assert!(x > 2. && x < f64::from(cols) - 2., "{cols} {x}");
-                                assert!(y > 4. && y < f64::from(rows) * 2. - 4., "{rows} {y}");
+                                assert!(y > 4. && y <= f64::from(rows) * 2. - 4., "{rows} {y}");
                             }
                             let name = p.name_line(&p.branches[*branch]) / 2;
                             assert!(name < i32::from(rows) - 1, "a name on the bottom line");

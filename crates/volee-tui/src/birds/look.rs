@@ -29,6 +29,11 @@ impl Plumage {
         }
     }
 
+    /// The one called `name`.
+    pub fn called(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.name() == name)
+    }
+
     /// Its name, as the settings and the screen write it.
     pub const fn name(self) -> &'static str {
         match self {

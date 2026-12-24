@@ -38,6 +38,7 @@ mod swallow;
 pub use canvas::Cell;
 pub use flock::{Flock, Member, Mission, State, Worker};
 pub use look::Plumage;
+pub(crate) use paint::hue;
 pub use paint::{Fineness, Ink};
 pub use painter::{Line, Painter};
-pub use scene::{Scene, TICKS};
+pub use scene::{Scene, TICKS, Way};

@@ -81,6 +81,10 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
         crate::live::draw::draw(app, buffer);
         return;
     }
+    if app.birds_shown() {
+        crate::aviary::draw(app, buffer);
+        return;
+    }
     top(app, buffer, area);
     let status_y = area.bottom() - 1;
     let body = Rect::new(area.x, area.y + 3, area.width, area.height - 4);
@@ -401,18 +405,7 @@ fn banner(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
 /// What waits for the person and what is finished and unread, first in the
 /// header; returns where it ends.
 fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
-    let waiting = app
-        .snapshot
-        .agents
-        .iter()
-        .filter(|a| a.alive && app.status(a).waits_for_you())
-        .count();
-    let to_read = app
-        .snapshot
-        .agents
-        .iter()
-        .filter(|a| app.own_status(a) == Status::Finished)
-        .count();
+    let (waiting, to_read) = app.counts();
     let mut x = area.x + 1;
     x = if waiting == 0 && to_read > 0 {
         put(

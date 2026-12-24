@@ -303,4 +303,6 @@ three seconds is stopped, and volee says so.
 ```
 
 `background` is `"terminal"` (keep your terminal's) or `"theme"` (paint the
-theme's own). volee writes this file and keeps what else it holds.
+theme's own). `birds` keeps the feathers and the pixels of [the birds](birds.md):
+`{ "feathers": "swallow", "pixels": "auto" }`. volee writes this file and keeps
+what else it holds.

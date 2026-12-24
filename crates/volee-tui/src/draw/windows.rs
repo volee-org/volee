@@ -81,8 +81,9 @@ fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, ratatui::style::St
     }
 }
 
-pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
+pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     match app.overlay.clone() {
+        Some(Overlay::Help) if app.birds_shown() => birds_help(app, buffer, area),
         Some(Overlay::Help) => help(app, buffer, area),
         Some(Overlay::Card) => card(app, buffer, area),
         Some(Overlay::Rail) => {
@@ -148,6 +149,53 @@ fn update(buffer: &mut Buffer, area: Rect, file: &std::path::Path) {
     write(buffer, inside, &lines);
 }
 
+/// The keys of the birds' screen.
+fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
+    let (head, text) = (bold(theme::MAUVE), fg(theme::TEXT));
+    let asks = format!(
+        "  {:<12} what waits for you, while its badge shows",
+        app.requests_key().to_string()
+    );
+    let lines: Vec<(String, ratatui::style::Style)> = [
+        ("KEYS", head),
+        ("  ↑↓←→ hjkl   choose a bird", text),
+        ("  ↵            open the agent here", text),
+        ("  p  ⇧↵        go to it in your multiplexer", text),
+        (asks.as_str(), text),
+        (
+            "  f            feathers: swallow, pompon, nightingale",
+            text,
+        ),
+        (
+            "  x            pixels: auto, octants, half blocks, words",
+            text,
+        ),
+        ("  b  q  esc    back to the views", text),
+        ("WHAT A BIRD SAYS", head),
+        (
+            "  it weaves its nest       at work; a twig for each commit",
+            text,
+        ),
+        ("  it sleeps, z             at rest", text),
+        ("  red, it flaps            waits for you", text),
+        ("  its feathers on end      failed", text),
+        ("  an egg in the nest       finished, to read", text),
+        ("  a chick, half a shell    its work is in the base", text),
+        ("  a chick on the branch    something it launched", text),
+        (
+            "  an envelope              a message to another agent",
+            text,
+        ),
+        ("  a V in the sky           its mission was closed", text),
+    ]
+    .into_iter()
+    .map(|(line, style)| (line.to_owned(), style))
+    .collect();
+    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
+    let inside = window(buffer, area, 70, height, "birds");
+    write(buffer, inside, &lines);
+}
+
 #[allow(clippy::too_many_lines)] // One list of lines.
 fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let scroll = app.help_scroll;
@@ -188,7 +236,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         (back.as_str(), text),
         (asks.as_str(), text),
         (
-            "  o            open: everything volee knows of the agent",
+            "  o  b         open: all volee knows of the agent; b: the birds",
             text,
         ),
         (

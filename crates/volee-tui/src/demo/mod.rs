@@ -163,6 +163,7 @@ impl App {
                 | Effect::ToTool(_)
                 | Effect::Demo
                 | Effect::KeepLook(_)
+                | Effect::KeepBirds(_)
                 | Effect::KeepSound(_)
                 | Effect::PlaySound { .. }
                 | Effect::Setup(_)

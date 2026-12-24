@@ -17,7 +17,7 @@ pub struct Cell {
 }
 
 /// What a frame is painted on. Only the characters something was painted over are computed again.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Canvas {
     pub(crate) cols: i32,
     pub(crate) rows: i32,

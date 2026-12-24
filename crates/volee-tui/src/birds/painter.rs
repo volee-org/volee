@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use ratatui::layout::Rect;
+
 use super::canvas::{Canvas, Cell};
 use super::flock::State;
 use super::look::{self, Look, Plumage, Rank, Size};
@@ -22,11 +24,19 @@ pub struct Line {
     pub said: String,
     /// On the right, the most urgent first.
     pub counts: Vec<(String, Ink)>,
+    /// What waits for the person, on a red ground, before the counts.
+    pub badge: Option<String>,
 }
 
 /// Draws a scene, and keeps every drawing it made: a bird is painted once for each of its looks.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Painter {
+    /// Where each bird was last drawn, in characters.
+    places: Vec<(Rect, String)>,
+    /// Where words were written, in characters.
+    texts: Vec<Rect>,
+    /// Where the badge was: its first column and its width.
+    badge: Option<(u16, u16)>,
     plumage: Plumage,
     fine: Fineness,
     canvas: Option<Canvas>,
@@ -53,6 +63,9 @@ impl Painter {
     /// A painter for one plumage, on a terminal of this fineness.
     pub fn new(plumage: Plumage, fine: Fineness) -> Self {
         Self {
+            places: Vec::new(),
+            texts: Vec::new(),
+            badge: None,
             plumage,
             fine,
             canvas: None,
@@ -69,6 +82,21 @@ impl Painter {
     pub fn set_plumage(&mut self, plumage: Plumage) {
         self.plumage = plumage;
         self.birds.clear();
+    }
+
+    /// Where each bird that can be chosen was last drawn, with its name under it.
+    pub(crate) fn places(&self) -> &[(Rect, String)] {
+        &self.places
+    }
+
+    /// Where words were last written: the names, the bubbles and the bottom line.
+    pub(crate) fn texts(&self) -> &[Rect] {
+        &self.texts
+    }
+
+    /// Where the badge was last drawn: its first column and its width.
+    pub(crate) fn badge(&self) -> Option<(u16, u16)> {
+        self.badge
     }
 
     /// The characters of the scene as it is now, row by row.
@@ -121,20 +149,38 @@ impl Painter {
         // A bubble hides nobody: with no free place, its words go to the bottom line.
         let mut untold: Vec<&Shown> = Vec::new();
         let mut bubbles = Vec::new();
-        for s in &shown {
+        let mut kept = kept(scene, &shown, &labels);
+        // The selected one first: its words are those the person wants.
+        let mut speakers: Vec<&Shown> = shown.iter().collect();
+        speakers.sort_by_key(|s| scene.selected.as_deref() != Some(&scene.birds[s.index].id));
+        for s in speakers {
             if let Some(words) = &scene.birds[s.index].bubble {
-                match balloon(scene, words, s, &shown, &labels) {
-                    Some(b) => bubbles.push((s, words, b)),
+                match balloon(scene, words, s, &kept) {
+                    Some(b) => {
+                        kept.push((b.left - 1, b.top - 2, b.left + b.w + 1, b.top + b.h + 2));
+                        bubbles.push((s, words, b));
+                    }
                     None => untold.push(s),
                 }
             }
         }
         // Names come after the wings: a name never disappears.
         names(&mut canvas, scene, &labels);
+        let area = |x: i32, y: i32, w: i32, h: i32| {
+            let at = |v: i32| v.max(0) as u16;
+            Rect::new(at(x), at(y), at(w), at(h))
+        };
+        self.texts.clear();
+        let name = |l: &Label<'_>| area(l.x, l.row, l.text.width() as i32, 1);
+        self.texts.extend(labels.iter().map(name));
+        self.texts.push(area(0, canvas.rows - 1, canvas.cols, 1));
         for (s, words, b) in bubbles {
+            let lines = b.lines.len() as i32;
+            self.texts.push(area(b.left + 2, b.top / 2, b.w - 4, lines));
             bubble(&mut canvas, scene, words, s, &b);
         }
-        bottom(&mut canvas, scene, line, &untold);
+        self.badge = bottom(&mut canvas, scene, line, &untold);
+        self.places = places(scene, &shown, &labels);
         let cells = canvas.cells().collect();
         self.canvas = Some(canvas);
         cells
@@ -403,7 +449,17 @@ fn labels(scene: &Scene) -> Vec<Label<'_>> {
                 continue;
             }
         }
-        let text = shorten(&b.name, most);
+        // Two names of one branch that start alike are told apart by their ends.
+        let alike = |o: &&Bird| {
+            let start = |b: &Bird| b.name.chars().take(most - 1).collect::<String>();
+            o.mission == b.mission && o.name != b.name && start(o) == start(b)
+        };
+        let cut = b.name.width() > most;
+        let text = if cut && scene.birds.iter().any(|o| alike(&o)) {
+            ends(&b.name, most)
+        } else {
+            shorten(&b.name, most)
+        };
         let n = text.width() as i32;
         let x = (round(x - f64::from(n) / 2.) as i32).clamp(0, (scene.plan.w - n).max(0));
         out.push(Label {
@@ -414,6 +470,19 @@ fn labels(scene: &Scene) -> Vec<Label<'_>> {
         });
     }
     out
+}
+
+/// The start and the end of `name` in `most` characters.
+fn ends(name: &str, most: usize) -> String {
+    let mut end = String::new();
+    for c in name.chars().rev() {
+        if end.width() + c.width().unwrap_or(0) > (most - 1).div_ceil(2) {
+            break;
+        }
+        end.insert(0, c);
+    }
+    let start = shorten(name, most - end.width());
+    start + &end
 }
 
 /// Write the names, each in the colour of what its bird needs. Who waits for the person is on a red
@@ -493,25 +562,9 @@ fn still(b: &Bird, s: &Shown) -> (f64, f64) {
     }
 }
 
-/// A free place for a bubble, near its bird: it hides neither a bird nor a name. `None` when there
-/// is no such place.
-fn balloon(
-    scene: &Scene,
-    words: &Bubble,
-    s: &Shown,
-    shown: &[Shown],
-    labels: &[Label<'_>],
-) -> Option<Balloon> {
-    let (wide, high) = (scene.plan.w, scene.plan.h - 2);
-    let widths: &[usize] = if wide < 100 {
-        &[34, 22, 16]
-    } else {
-        &[28, 20, 16]
-    };
-    let (x, y) = still(&scene.birds[s.index], s);
-    let u = s.posture.look.size.u();
-    // What must stay in sight: left, top, right, bottom.
-    let mut kept: Vec<(i32, i32, i32, i32)> = shown
+/// What must stay in sight, birds then names: left, top, right, bottom.
+fn kept(scene: &Scene, shown: &[Shown], labels: &[Label<'_>]) -> Vec<(i32, i32, i32, i32)> {
+    let mut kept: Vec<_> = shown
         .iter()
         .map(|o| {
             let (x, y) = still(&scene.birds[o.index], o);
@@ -526,6 +579,42 @@ fn balloon(
             .iter()
             .map(|l| (l.x, l.row * 2, l.x + l.text.width() as i32, l.row * 2 + 2)),
     );
+    kept
+}
+
+/// The same, in characters, for a click.
+fn places(scene: &Scene, shown: &[Shown], labels: &[Label<'_>]) -> Vec<(Rect, String)> {
+    let window = Rect::new(0, 0, scene.plan.w as u16, (scene.plan.h / 2) as u16 - 1);
+    let birds = shown.iter().map(|s| &scene.birds[s.index]);
+    birds
+        .chain(labels.iter().map(|l| l.bird))
+        .zip(kept(scene, shown, labels))
+        .filter(|(b, _)| b.rank != Rank::Chick)
+        .map(|(b, (left, top, right, bottom))| {
+            let at = |v: i32| v.max(0) as u16;
+            let (x, y) = (at(left), at(top) / 2);
+            let area = Rect::new(x, y, at(right) - x, at(bottom).div_ceil(2) - y);
+            (area.intersection(window), b.id.clone())
+        })
+        .collect()
+}
+
+/// A free place for a bubble, near its bird: it hides neither a bird nor a name. `None` when there
+/// is no such place.
+fn balloon(
+    scene: &Scene,
+    words: &Bubble,
+    s: &Shown,
+    kept: &[(i32, i32, i32, i32)],
+) -> Option<Balloon> {
+    let (wide, high) = (scene.plan.w, scene.plan.h - 2);
+    let widths: &[usize] = if wide < 100 {
+        &[34, 22, 16]
+    } else {
+        &[28, 20, 16]
+    };
+    let (x, y) = still(&scene.birds[s.index], s);
+    let u = s.posture.look.size.u();
     let free = |left: i32, top: i32, right: i32, bottom: i32| {
         kept.iter()
             .all(|k| left >= k.2 || right <= k.0 || top >= k.3 || bottom <= k.1)
@@ -652,7 +741,12 @@ fn bubble(canvas: &mut Canvas, scene: &Scene, words: &Bubble, s: &Shown, balloon
 
 /// The bottom line: a question that had no room over its bird, or what the line says, and what
 /// needs the person.
-fn bottom(canvas: &mut Canvas, scene: &Scene, line: &Line, untold: &[&Shown]) {
+fn bottom(
+    canvas: &mut Canvas,
+    scene: &Scene,
+    line: &Line,
+    untold: &[&Shown],
+) -> Option<(u16, u16)> {
     let (row, wide) = (canvas.rows - 1, canvas.cols);
     for x in 0..wide {
         canvas.text(x, row, " ", hue::SOFT, Some(BAR));
@@ -663,6 +757,12 @@ fn bottom(canvas: &mut Canvas, scene: &Scene, line: &Line, untold: &[&Shown]) {
         right -= words.width() as i32 + 2;
         canvas.text(right, row, words, *ink, Some(BAR));
     }
+    let badge = line.badge.as_ref().map(|words| {
+        let wide = words.width() as i32;
+        right -= wide + 2;
+        canvas.text(right, row, words, BAR, Some(hue::RED));
+        (right.max(0) as u16, wide as u16)
+    });
     let bird = |s: &&&Shown| &scene.birds[s.index];
     let picked = scene.selected.as_deref();
     let told = match picked {
@@ -681,6 +781,7 @@ fn bottom(canvas: &mut Canvas, scene: &Scene, line: &Line, untold: &[&Shown]) {
     let (said, ink) = told.unwrap_or_else(|| (line.said.clone(), hue::SOFT));
     let room = usize::try_from(right - 10).unwrap_or(0);
     canvas.text(8, row, &shorten(&said, room), ink, Some(BAR));
+    badge
 }
 
 #[cfg(test)]
@@ -825,5 +926,12 @@ mod tests {
         assert_eq!(wrap("one two three", 7, 2), ["one two", "three"]);
         assert_eq!(wrap("one two three four", 7, 2), ["one two", "three…"]);
         assert_eq!(wrap("incomprehensible", 6, 1), ["incom…"]);
+    }
+
+    #[test]
+    fn a_long_name_can_keep_its_end() {
+        assert_eq!(ends("refunds-api", 6), "re…api");
+        assert_eq!(ends("refunds-web", 6), "re…web");
+        assert!(ends("検索サービス", 6).width() <= 6);
     }
 }

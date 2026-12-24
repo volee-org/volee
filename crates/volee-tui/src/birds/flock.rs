@@ -69,6 +69,8 @@ pub struct Worker {
     pub member: Member,
     /// Its subagents and background commands: chicks.
     pub launched: Vec<Member>,
+    /// Its place among the others of the branch, which gives its coat.
+    pub slot: usize,
 }
 
 /// A mission: one branch.
@@ -78,8 +80,12 @@ pub struct Mission {
     pub name: String,
     /// Who leads it. Without one, the branch only holds its workers.
     pub coordinator: Option<Member>,
+    /// What the coordinator launched: chicks beside it.
+    pub launched: Vec<Member>,
     /// Who works in it.
     pub workers: Vec<Worker>,
+    /// Its place among the others, which gives its colours.
+    pub slot: usize,
 }
 
 /// Everybody.

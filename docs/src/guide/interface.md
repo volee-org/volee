@@ -82,6 +82,7 @@ Everywhere:
 | `↵` | [View the agent](#the-live-view) |
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
 | `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
+| `b` | [The birds](birds.md): the same agents in a tree |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
@@ -172,7 +173,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a k` | [End the selected agent](#ending-an-agent) |
 | `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
 | `space o` | Open: everything volee knows of the agent |
-| `space u s`, `u t`, `u n`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), demo |
+| `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [the birds](birds.md), demo |
 | `space k` | All the keys of the screen (also `?`) |
 | `space n` | Messages |
 | `space q` | Quit |

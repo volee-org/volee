@@ -15,6 +15,10 @@ type P = (f64, f64);
 
 /// Ticks in a second.
 pub const TICKS: u32 = 10;
+/// The characters that tell most names apart.
+const NAMES: usize = 11;
+/// The most chicks beside one bird: more would only say "many".
+const CHICKS: usize = 4;
 /// How many letters fly at once: more would be a crowd nobody can follow.
 const LETTERS: usize = 3;
 /// How long a letter waits for its writer or its reader to be on a branch.
@@ -122,9 +126,24 @@ struct Letter {
     until: i32,
 }
 
+/// A way to go from a bird to another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    /// To the branch above, or the lead.
+    Up,
+    /// To the branch below.
+    Down,
+    /// Along the branches.
+    Left,
+    /// Along the branches.
+    Right,
+}
+
 /// The tree and everybody in it.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Scene {
+    /// How many chicks a bird keeps beside it at most.
+    chicks: usize,
     pub(crate) plan: Plan,
     pub(crate) birds: Vec<Bird>,
     pub(crate) now: i32,
@@ -139,9 +158,10 @@ pub struct Scene {
 impl Scene {
     /// The scene for a window. `None` when it is too small to draw a tree.
     pub fn new(cols: u16, rows: u16, flock: Flock) -> Option<Self> {
-        let plan = plan(cols, rows, &seats(&flock))?;
+        let (plan, chicks) = roomy(cols, rows, &flock)?;
         let mut scene = Self {
             plan,
+            chicks,
             birds: Vec::new(),
             now: 0,
             papers: Vec::new(),
@@ -156,10 +176,10 @@ impl Scene {
 
     /// The window changed: everybody finds a place again. False when it is now too small.
     pub fn resize(&mut self, cols: u16, rows: u16) -> bool {
-        let Some(plan) = plan(cols, rows, &seats(&self.flock)) else {
+        let Some((plan, chicks)) = roomy(cols, rows, &self.flock) else {
             return false;
         };
-        self.plan = plan;
+        (self.plan, self.chicks) = (plan, chicks);
         self.settle();
         true
     }
@@ -169,14 +189,20 @@ impl Scene {
         if flock == self.flock {
             return;
         }
-        if seats(&flock) != seats(&self.flock) {
+        if seats(&flock, usize::MAX) != seats(&self.flock, usize::MAX) {
             let (cols, rows) = (self.plan.w as u16, (self.plan.h / 2) as u16);
-            if let Some(plan) = plan(cols, rows, &seats(&flock)) {
-                self.plan = plan;
+            if let Some((plan, chicks)) = roomy(cols, rows, &flock) {
+                (self.plan, self.chicks) = (plan, chicks);
             }
         }
         self.flock = flock;
         self.settle();
+    }
+
+    /// How many agents have no place: the tree is full.
+    pub fn unseated(&self) -> usize {
+        let agents = self.birds.iter().filter(|b| b.rank != Rank::Chick);
+        agents.filter(|b| b.home.is_none() && !b.gone).count()
     }
 
     /// Put the keys on a bird, or on none.
@@ -215,7 +241,9 @@ impl Scene {
         let mut before = std::mem::take(&mut self.birds);
         let mut out = Vec::new();
         let flock = std::mem::take(&mut self.flock);
-        let (crown, spread) = (self.plan.crown, 16. * self.plan.sizes.lead.u());
+        let crown = self.plan.crown;
+        let room = f64::from(self.plan.w - 16) / flock.leads.len().max(1) as f64;
+        let spread = (16. * self.plan.sizes.lead.u()).min(room);
         let middle = (flock.leads.len() as f64 - 1.) / 2.;
         for (i, m) in flock.leads.iter().enumerate() {
             let x = crown.0 + (i as f64 - middle) * spread;
@@ -236,17 +264,22 @@ impl Scene {
                 b.mission = Some(n);
                 b
             };
-            let (coat_of_chief, scarf) = chief(n);
+            let (coat_of_chief, scarf) = chief(mission.slot);
             if let Some(c) = &mission.coordinator {
                 let mut b = seat(c, Rank::Coordinator, coat_of_chief, &self.plan);
                 b.name = clean(&mission.name);
                 b.scarf = Some(scarf);
                 out.push(b);
+                for (q, c) in mission.launched.iter().take(self.chicks).enumerate() {
+                    let mut b = seat(c, Rank::Chick, coat_of_chief, &self.plan);
+                    b.faces = if q % 2 == 0 { side } else { -side };
+                    out.push(b);
+                }
             }
-            for (j, w) in mission.workers.iter().enumerate() {
-                let ink = coat(n, j);
+            for w in &mission.workers {
+                let ink = coat(mission.slot, w.slot);
                 out.push(seat(&w.member, Rank::Worker, ink, &self.plan));
-                for (q, c) in w.launched.iter().enumerate() {
+                for (q, c) in w.launched.iter().take(self.chicks).enumerate() {
                     let mut b = seat(c, Rank::Chick, ink, &self.plan);
                     b.faces = if q % 2 == 0 { side } else { -side };
                     out.push(b);
@@ -347,6 +380,50 @@ impl Scene {
                 until,
             });
         }
+    }
+
+    /// The question or the permission a bird waits with; it stays until it is answered.
+    pub fn call(&mut self, id: &str, text: &str) {
+        let Some(i) = self.find(id) else {
+            return;
+        };
+        let text = clean(text);
+        let b = &mut self.birds[i];
+        let same = b.bubble.as_ref().is_some_and(|w| w.call && w.text == text);
+        if b.state == State::Waiting && !same {
+            b.bubble = Some(Bubble {
+                text,
+                call: true,
+                until: i32::MAX,
+            });
+        }
+    }
+
+    /// The bird the keys go to from another one. Chicks are not chosen: they have no terminal.
+    pub fn toward(&self, from: &str, way: Way) -> Option<String> {
+        let there = |b: &&Bird| b.rank != Rank::Chick && b.home.is_some() && !b.gone;
+        let start = self.birds.iter().filter(there).find(|b| b.id == from);
+        let Some((x, y)) = start.and_then(|b| b.home) else {
+            return self.birds.iter().find(there).map(|b| b.id.clone());
+        };
+        let far = |b: &&Bird| {
+            let (bx, by) = b.home?;
+            let (dx, dy) = (bx - x, by - y);
+            // Two branches are at least 8 steps apart, the wood of one bends by less.
+            let (ahead, aside) = match way {
+                Way::Up => (-dy - 7., dx.abs() * 0.4),
+                Way::Down => (dy - 7., dx.abs() * 0.4),
+                Way::Left => (-dx, dy.abs() * 4.),
+                Way::Right => (dx, dy.abs() * 4.),
+            };
+            (ahead > 0.).then_some(ahead + aside)
+        };
+        self.birds
+            .iter()
+            .filter(there)
+            .filter_map(|b| Some((far(&b)?, b)))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, b)| b.id.clone())
     }
 
     /// A mission is over: its birds fly off in a V. Those the next updates no longer list never
@@ -834,6 +911,8 @@ impl Bird {
         self.turned = old.turned;
         self.cheers = old.cheers;
         if self.state == State::Published {
+            // Its commits are in the base now: it still made this nest.
+            self.twigs = self.twigs.max(old.twigs);
             self.hatching = if old.state == State::Published {
                 old.hatching
             } else {
@@ -849,16 +928,41 @@ impl Bird {
     }
 }
 
+/// The tree for a flock, and how many chicks each bird keeps beside it: an agent comes before what
+/// it launched. As many as leave a place to every agent, and to its name if it can be.
+fn roomy(cols: u16, rows: u16, flock: &Flock) -> Option<(Plan, usize)> {
+    let mut whole = None;
+    for chicks in (0..=CHICKS).rev() {
+        let seats = seats(flock, chicks);
+        let plan = plan(cols, rows, &seats)?;
+        let all = plan
+            .missions
+            .iter()
+            .flat_map(|(_, s)| s)
+            .all(Option::is_some);
+        if all && plan.name_width >= NAMES {
+            return Some((plan, chicks));
+        }
+        if whole.is_none() && (all || chicks == 0) {
+            whole = Some((plan, chicks));
+        }
+    }
+    whole
+}
+
 /// The seats of each branch, in the order the birds are made.
-fn seats(flock: &Flock) -> Vec<Vec<Seat>> {
+fn seats(flock: &Flock, chicks: usize) -> Vec<Vec<Seat>> {
     flock
         .missions
         .iter()
         .map(|m| {
             let mut out: Vec<Seat> = m.coordinator.iter().map(|_| Seat::Coordinator).collect();
+            if m.coordinator.is_some() {
+                out.extend(m.launched.iter().take(chicks).map(|_| Seat::Chick));
+            }
             for w in &m.workers {
                 out.push(Seat::Worker);
-                out.extend(w.launched.iter().map(|_| Seat::Chick));
+                out.extend(w.launched.iter().take(chicks).map(|_| Seat::Chick));
             }
             out
         })

@@ -24,13 +24,29 @@ fn mission(name: &str, workers: &[(&str, State, u32)]) -> Mission {
             .map(|&(n, s, c)| Worker {
                 member: member(&format!("{name}/{n}"), n, s, c),
                 launched: Vec::new(),
+                slot: 0,
             })
+            .enumerate()
+            .map(|(slot, w)| Worker { slot, ..w })
             .collect(),
+        launched: Vec::new(),
+        slot: 0,
     }
 }
 
 /// Four missions, thirteen birds: the flock of the first drawings.
 pub fn small_flock() -> Flock {
+    numbered(small())
+}
+
+fn numbered(mut flock: Flock) -> Flock {
+    for (slot, mission) in flock.missions.iter_mut().enumerate() {
+        mission.slot = slot;
+    }
+    flock
+}
+
+fn small() -> Flock {
     use State::{Blocked, Finished, Resting, Working};
     let mut docs = mission("docs", &[("guide", Working, 11)]);
     docs.workers[0].launched = vec![
@@ -56,6 +72,10 @@ pub fn small_flock() -> Flock {
 
 /// Six missions, thirty birds.
 pub fn crowd() -> Flock {
+    numbered(many())
+}
+
+fn many() -> Flock {
     use State::{Blocked, Finished, Resting, Working};
     let states = [
         Working, Working, Finished, Resting, Working, Working, Blocked, Working, Finished,
@@ -126,6 +146,7 @@ pub fn line(scene: &Scene) -> Line {
         .into_iter()
         .flatten()
         .collect(),
+        badge: None,
     }
 }
 
