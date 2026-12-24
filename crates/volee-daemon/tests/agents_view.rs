@@ -53,6 +53,9 @@ impl Git for CountingGit {
     fn branch_tip(&self, repo: &Path, branch: &str) -> Result<Option<String>, GitError> {
         self.inner.branch_tip(repo, branch)
     }
+    fn worktree_created_at(&self, path: &Path) -> Result<Option<i64>, GitError> {
+        self.inner.worktree_created_at(path)
+    }
     fn branch_created_at(&self, repo: &Path, branch: &str) -> Result<Option<i64>, GitError> {
         self.inner.branch_created_at(repo, branch)
     }

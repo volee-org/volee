@@ -871,6 +871,31 @@ impl Git for GitCli {
         Ok(created.next().filter(|_| created.next().is_none()))
     }
 
+    fn worktree_created_at(&self, path: &Path) -> Result<Option<i64>, GitError> {
+        let log = self
+            .git(path)
+            .args(["rev-parse", "--git-path", "logs/HEAD"])
+            .run()?
+            .success()?
+            .text()?;
+        let Ok(text) = fs::read_to_string(path.join(log.trim())) else {
+            return Ok(None);
+        };
+        // `<old> <new> <name> <email> <seconds> <zone>\t<message>`: the first
+        // line of a new worktree comes from no commit.
+        let first = text.lines().next().unwrap_or_default();
+        let who = first.split('\t').next().unwrap_or_default();
+        let from_nothing = who
+            .split(' ')
+            .next()
+            .is_some_and(|old| old.len() >= 40 && old.bytes().all(|b| b == b'0'));
+        Ok(who
+            .rsplit(' ')
+            .nth(1)
+            .filter(|_| from_nothing)
+            .and_then(|seconds| seconds.parse().ok()))
+    }
+
     fn delete_branch(&self, repo: &Path, branch: &str, tip: &str) -> Result<(), GitError> {
         self.check_branch_name(repo, branch)?;
         let kept = |reason: String| GitError::BranchKept {

@@ -1010,7 +1010,7 @@ async fn closing_deletes_only_the_branches_volee_made_whose_work_landed() {
             "true worktree-squashed: its changes are already in main",
             "false worktree-byhand: volee has no record that it created it",
             "false worktree-replaced: it is not the branch volee created",
-            "false feat/own: volee has no record that it created it",
+            "false feat/own: volee did not create it",
             "true worktree-moved: its changes are already in main",
         ]
     );

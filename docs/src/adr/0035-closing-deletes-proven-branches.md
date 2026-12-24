@@ -45,6 +45,22 @@ holds. Any doubt keeps it, and the account says why.
 An agent often moves to a branch of its own. That branch stays, volee did not
 create it; the one its launch made is judged on its own and can go.
 
+The worktree is judged apart from the branch. The proof by a merged pull
+request that held the work also lets the worktree go when the branch in it is
+the agent's own: the worktree is removed, the branch is kept, and the account
+says that volee did not create it. Two more conditions, on top of those above,
+for any worktree that goes by this proof:
+
+- the launch volee recorded made the worktree: it is the worker's
+  (`.claude/worktrees/<worker>`), and the first line of its own `HEAD` log,
+  which git writes when it creates it, falls in the window of point 2. One the
+  person made by hand, even at the same place, stays, and so does one without
+  that line. In the 30 worktrees of one repository that line had the very
+  second of the creation. A worktree an agent made elsewhere has no record,
+  and stays;
+- its `HEAD` is exactly the tip of its branch: a detached `HEAD` can hold
+  commits nothing else keeps.
+
 `--dry-run` and the window of `space a c` name each branch, and whether it goes
 or stays and why, before the person confirms. The journal records the name and
 the commit, with the proof (the pull request's number when that is the proof),
@@ -57,10 +73,8 @@ come to do more than it did.
 ## Consequences
 
 A closed mission whose work landed leaves nothing behind when its workers
-stayed on their own branch. A worktree whose agent made its own branch from
-`HEAD`, and whose work reached the base only through somebody else's pull
-request, still stays: volee did not create that branch. Branches of agents launched before 0.22.0 have no
-record and stay.
+stayed on their own branch, and only the branches the agents made when they did
+not. Branches of agents launched before 0.22.0 have no record and stay.
 
 The commits of a squashed branch are no longer named by anything once it is
 gone. git keeps them for a while (two weeks by default, `gc.pruneExpire`), and

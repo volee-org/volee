@@ -140,6 +140,11 @@ pub trait Git: Send + Sync {
     /// off or expired), or when the reflog holds several creations.
     fn branch_created_at(&self, repo: &Path, branch: &str) -> Result<Option<i64>, GitError>;
 
+    /// When the worktree at `path` was created, in seconds since the Unix
+    /// epoch, as the first line of its own `HEAD` log says. `None` without
+    /// that line (a log that is off or expired).
+    fn worktree_created_at(&self, path: &Path) -> Result<Option<i64>, GitError>;
+
     /// Deletes the local branch `branch` if it still points at `tip`, in one
     /// atomic step: a commit that lands in between keeps the branch.
     ///

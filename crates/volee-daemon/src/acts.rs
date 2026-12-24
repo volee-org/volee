@@ -902,8 +902,8 @@ fn worktree_rows(
         if wanted.is_empty() {
             continue;
         }
-        // Asked once, and only for a branch volee created that nothing else
-        // proves.
+        // Asked once, and only for a worktree volee created whose work nothing
+        // else proves.
         let merged = OnceLock::new();
         let by_merged = |base: Option<&str>, tip: &str| {
             let merged = merged.get_or_init(|| merged_pull_requests(forge, root));
@@ -1001,10 +1001,13 @@ fn worktree_row(
         // A guessed base proves nothing about delivery.
         let base = (!guessed).then_some(base.as_str());
         row.delivered = delivery_proof(root, base, tip, facts, pull_request.as_ref());
-        if row.delivered.is_none() && checked_out_is_ours(git, &row, facts) {
-            match (at.merged)(base, tip) {
+        if row.delivered.is_none() {
+            let judged = worktree_is_ours(git, &row, worktree.head.as_deref(), facts)
+                .map_err(|why| why.map(str::to_owned))
+                .and_then(|()| (at.merged)(base, tip).map_err(Some));
+            match judged {
                 Ok(proof) => row.delivered = Some(proof),
-                Err(why) => row.unproven = Some(why),
+                Err(why) => row.unproven = why,
             }
         }
     }
@@ -1039,11 +1042,33 @@ fn pull_request_of(
     forge?.pull_request(repo, &head).ok().flatten()
 }
 
-/// Whether the branch checked out in this worktree is the one its launch made.
-fn checked_out_is_ours(git: &dyn volee_git::Git, row: &WorktreeRow, facts: &Facts) -> bool {
-    made_for(facts, row).is_some_and(|made| {
-        row.branch.as_ref() == Some(&made.branch) && still_ours(git, &row.repo, made).is_ok()
-    })
+/// Whether the launch of its worker made this worktree, with its branch
+/// checked out at `head`: only then does a merged pull request that holds
+/// the work count (ADR 0035). `Err` says the doubt; it is empty when volee
+/// launched nobody there.
+fn worktree_is_ours(
+    git: &dyn volee_git::Git,
+    row: &WorktreeRow,
+    head: Option<&str>,
+    facts: &Facts,
+) -> Result<(), Option<&'static str>> {
+    let made = made_for(facts, row).ok_or(None)?;
+    match git.worktree_created_at(&row.path).ok().flatten() {
+        None => return Err(Some("nothing says when its worktree was created")),
+        Some(at) if !made.within.contains(&at) => {
+            return Err(Some("it is not the worktree volee created"));
+        }
+        Some(_) => {}
+    }
+    let tip = row
+        .branch
+        .as_ref()
+        .and_then(|branch| git.branch_tip(&row.repo, branch).ok().flatten());
+    if tip.is_some() && tip.as_deref() == head {
+        Ok(())
+    } else {
+        Err(Some("its worktree is not at the tip of its branch"))
+    }
 }
 
 /// The branch the launch of the worker of this worktree made.
@@ -1078,8 +1103,8 @@ fn merged_pull_requests(forge: Option<&dyn volee_git::Forge>, repo: &Path) -> Me
 }
 
 /// The proof that a merged pull request took `tip` in, among the commits it
-/// had when the forge merged it, or why there is none. Only for a branch volee
-/// created (ADR 0035).
+/// had when the forge merged it, or why there is none. Only for a branch or a
+/// worktree volee created (ADR 0035).
 fn held_by_merged(
     repo: &Path,
     base: Option<&str>,
@@ -1143,6 +1168,7 @@ fn branch_fates(
     let mut fates = Vec::new();
     if let Some(name) = &row.branch {
         let judged = match made.filter(|made| &made.branch == name) {
+            None if made.is_some() => Err("volee did not create it".to_owned()),
             None => Err("volee has no record that it created it".to_owned()),
             Some(made) => still_ours(git, &row.repo, made)
                 .map_err(str::to_owned)
@@ -1593,7 +1619,65 @@ mod delivery_tests {
         );
         let failed = row(Some(&Merges(None)), &facts);
         assert!(failed.kept_because.unwrap().contains("could not be read"));
-        // A branch volee has no record of is not judged by this rule.
+        // The agent moved to a branch of its own: the worktree goes, that
+        // branch stays, and the one its launch made is judged alone.
+        let window = |within| Facts {
+            repos: facts.repos.clone(),
+            made: vec![Made {
+                cwd: root.clone(),
+                worker: "api".to_owned(),
+                branch: "worktree-api".to_owned(),
+                within,
+            }],
+            ..self::facts()
+        };
+        git(&tree, &["switch", "-q", "-c", "feat-api"]);
+        let moved = with(&pull);
+        assert_eq!(moved.kept_because, None);
+        let said: Vec<_> = moved
+            .branches
+            .iter()
+            .map(|b| (b.name.as_str(), b.goes, b.why.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("feat-api", false, "volee did not create it"),
+                (
+                    "worktree-api",
+                    true,
+                    "held by pull request #12, merged into main"
+                ),
+            ]
+        );
+        // Somebody made the worktree again by hand, after the launch.
+        let forge = Merges(Some(vec![pull.clone()]));
+        kept(
+            row(Some(&forge), &window(0..=1)),
+            "it is not the worktree volee created",
+        );
+        // Its log is gone: nothing says who made it.
+        let log = root.join(".git/worktrees/api/logs/HEAD");
+        let text = std::fs::read_to_string(&log).unwrap();
+        std::fs::remove_file(&log).unwrap();
+        kept(with(&pull), "nothing says when its worktree was created");
+        std::fs::write(&log, text).unwrap();
+        // HEAD is on no branch: its commits may be nowhere else.
+        git(&tree, &["switch", "-q", "--detach"]);
+        assert_eq!(
+            with(&pull).kept_because.as_deref(),
+            Some("no branch: nothing would keep its commits")
+        );
+        // HEAD as listed is not the tip of the branch any more.
+        git(&tree, &["switch", "-q", "feat-api"]);
+        let listed = with(&pull);
+        assert!(worktree_is_ours(&cli, &listed, Some(&tip), &facts).is_ok());
+        assert_eq!(
+            worktree_is_ours(&cli, &listed, Some(&pull.head), &facts),
+            Err(Some("its worktree is not at the tip of its branch"))
+        );
+        git(&tree, &["switch", "-q", "worktree-api"]);
+        // A worktree volee has no record of is not judged by this rule.
         let mut unknown = self::facts();
         unknown.repos.clone_from(&facts.repos);
         let row_of = row(Some(&Merges(Some(vec![pull.clone()]))), &unknown);
