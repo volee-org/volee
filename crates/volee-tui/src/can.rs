@@ -177,10 +177,11 @@ impl App {
                     return Ok(());
                 }
                 match agent.changes {
-                    Some(found) if found.files > 0 || found.ahead > 0 || found.dirty => Ok(()),
-                    Some(found) if found.merged => {
+                    // A squash merge leaves its commits ahead of the base.
+                    Some(found) if found.merged && !found.dirty => {
                         no(format!("{name} is merged into {base}: no diff is left."))
                     }
+                    Some(found) if found.files > 0 || found.ahead > 0 || found.dirty => Ok(()),
                     _ => no(format!("{name} has changed nothing against {base}.")),
                 }
             }

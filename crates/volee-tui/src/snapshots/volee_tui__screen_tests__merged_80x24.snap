@@ -23,6 +23,6 @@ expression: shown
 │ Waits for its next instruction.                                              │
 │                                                                              │
 │ shop-docs · docs/orders · worker of checkout                                 │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+│ ↵ View    L Link    o Open its card    / Filter                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   docs-api      . 4 hidden   ↵ view   o open   ␣ menu   ? help   q quit
