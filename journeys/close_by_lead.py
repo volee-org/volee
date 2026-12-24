@@ -7,8 +7,8 @@ transcript has no `volee mission close`). The worker's branch is then merged int
 git, as the person would, and the person types "close the mission" in the lead's own tab.
 The lead runs `volee mission close`, and the
 disk, `volee mission ls --all`, the Journal (tab 4: "closed by agent <lead>") and the lead's
-transcript tell the rest: the worker's worktree is removed because its work landed, its
-branch stays. Never proved by what an agent says.
+transcript tell the rest: the worker's worktree is removed because its work landed, and
+so is the branch volee created for it, which the lead is told how to bring back. Never proved by what an agent says.
 
     python3 journeys/close_by_lead.py
 """
@@ -142,8 +142,11 @@ def run(j):
                                          else "did not ask a question (the person had said it)"))
     j.check("the worktree of the worker, whose work landed, is gone",
             j.wait(lambda: not os.path.isdir(tree), 60), call["result"][:400] if call["result"] else "")
-    j.check("and its branch is still there",
-            branch in git("for-each-ref", "--format=%(refname:short)", "refs/heads").stdout.split())
+    j.check("and so is the branch volee created for it",
+            branch not in git("for-each-ref", "--format=%(refname:short)", "refs/heads").stdout.split())
+    back = "git branch {} {}".format(branch, tip)
+    j.check("the lead was told the command that brings it back",
+            back in (call["result"] or ""), (back, (call["result"] or "")[:900]))
     j.check("git no longer lists the worktree",
             tree not in git("worktree", "list", "--porcelain").stdout)
     ui.keys("Escape")
