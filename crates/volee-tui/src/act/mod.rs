@@ -811,7 +811,7 @@ impl App {
 
     /// Text pasted: it goes where text is typed, and is never a key.
     pub fn paste(&mut self, pasted: &str) -> Option<Effect> {
-        if self.guarded() || self.late_for_the_asks() {
+        if self.drops_paste() || self.late_for_the_asks() {
             self.dropped("paste");
             return None;
         }

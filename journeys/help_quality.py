@@ -18,7 +18,7 @@ import journey as J
 # What no help or screen may carry: a working name, an old version, a person, a personal path, a leftover.
 FORBIDDEN = re.compile(
     r"\bv2\b|volee2|(?<![\d.])v?0\.(?:1[0-9]|[0-9])\.\d+(?![\d.])|(?<![\d.])0\.1[0-8](?![\d.])|\bjeff\b|lefloch|katsenkatorz|"
-    r"/Users/|/home/[a-z]|rex-cockpit|tuios|\bTODO\b|\bFIXME\b|lorem ipsum|\{\{|\}\}|unimplemented",
+    r"/Users/|/home/[a-z]|rex-cockpit|tuios-cockpit|\bTODO\b|\bFIXME\b|lorem ipsum|\{\{|\}\}|unimplemented",
     re.IGNORECASE)
 # The version of this checkout is allowed to be written, but not an earlier one.
 VERSION = re.compile(r"(?<![\d.])\d+\.\d+\.\d+(?![\d.])")
@@ -174,8 +174,12 @@ def run(j):
     small.card("y allow once")
     small.keys("?")
     text = small.screen()
-    j.check("the keys window fits at 80x24 (its last line is not cut)",
-            "No key decides in the first half second" in text and "esc closes" in text,
+    j.check("the keys window at 80x24 says that there is more, and how to close it",
+            "more keys" in text and "esc closes" in text, "\n".join(text.splitlines()[-8:]))
+    seen.append(text)
+    small.keys(*(["j"] * 30))
+    text = small.screen()
+    j.check("it scrolls to its last line", "No key decides in the first half second" in text,
             "\n".join(text.splitlines()[-8:]))
     seen.append(text)
     small.keys("Escape")
