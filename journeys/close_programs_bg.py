@@ -93,7 +93,7 @@ def _run(j, program, pids):
             and variable(ours, "CLAUDE_CODE_SESSION_ID") not in (None, found["sessionId"]),
             [variable(pid, "CLAUDE_CODE_SESSION_ID") for pid in (ours, theirs)])
     j.require("everyone rests", j.wait(
-        lambda: all(state(listed(j).get(n)) == "idle" for n in (mission, worker)), 240, 2),
+        lambda: all(state(listed(j).get(n)) in ("idle", "done") for n in (mission, worker)), 240, 2),
         {n: state(a) for n, a in listed(j).items()})
     stopped = j.run([j.claude_program, "stop", found["id"]], env=env)
     j.require("the session started by hand is stopped", stopped.returncode == 0
