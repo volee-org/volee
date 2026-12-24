@@ -62,12 +62,18 @@ pub(crate) async fn list(shared: &Arc<Shared>) -> Result<AnomalyList, DaemonErro
         .as_ref()
         .map(|agents| Arc::clone(agents.digests()));
     let now = shared.now();
+    let asked = Arc::clone(shared);
     let anomalies = blocking(move || {
         let mut seen = HashMap::new();
-        if let (Some(digests), Some(Ok(store))) = (
-            digests,
-            database.map(|path| volee_store::Store::open(&path)),
-        ) {
+        let mut told = reports.map(|path| crate::reports::read(&path));
+        if let (Some(digests), Some(path)) = (digests, database) {
+            let store = volee_store::Store::open(&path)?;
+            if let Some(file) = &mut told {
+                let launches = crate::between::launches(&store.all_launches()?);
+                let hidden = crate::between::hidden(&asked, &store, &launches);
+                file.reports
+                    .retain(|r| !hidden(&r.child) && !hidden(&r.parent));
+            }
             for agent in &snapshot.agents {
                 let digest = digests.of(&store, &agent.session_id);
                 let said = Seen {
@@ -77,10 +83,10 @@ pub(crate) async fn list(shared: &Arc<Shared>) -> Result<AnomalyList, DaemonErro
                 seen.insert(agent.session_id.clone(), said);
             }
         }
-        let reports = reports.map(|path| crate::reports::read(&path));
-        find(&snapshot, reports.as_ref(), &messages, &seen, now)
+        Ok::<_, volee_store::StoreError>(find(&snapshot, told.as_ref(), &messages, &seen, now))
     })
-    .await?;
+    .await?
+    .map_err(|error| DaemonError::Unavailable(format!("cannot look for anomalies: {error}")))?;
     Ok(AnomalyList { anomalies })
 }
 
@@ -184,10 +190,7 @@ fn unreported(
         || now - last < NO_REPORT_MS
         || file.started_at.is_none_or(|start| last < start)
         || file.ended.contains_key(&agent.session_id)
-        || file
-            .reports
-            .iter()
-            .any(|r| r.child == agent.session_id && r.created_at >= asked)
+        || file.may_have_told(&agent.session_id, asked)
     {
         return None;
     }
@@ -419,6 +422,25 @@ mod tests {
         // A report of an earlier turn says nothing of this one.
         let earlier = file(vec![report("api", "delivered", NOW - 50 * MINUTE)]);
         assert_eq!(look(team(AgentState::Stopped), Some(&earlier)).len(), 1);
+        // It was told, and that report is let go since: nobody can say.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(crate::reports::FILE);
+        crate::reports::update(&path, |kept| {
+            *kept = file(vec![
+                report("api", "delivered", NOW - 30 * MINUTE),
+                report("coord", "delivered", NOW - 20 * MINUTE),
+            ]);
+            ((), true)
+        })
+        .unwrap();
+        crate::reports::forget_old(&path, NOW).unwrap();
+        let left = crate::reports::read(&path);
+        assert_eq!(left.reports.len(), 1);
+        assert_eq!(look(team(AgentState::Stopped), Some(&left)), []);
+        // The same when the file is full, one that volee 0.22 cut included.
+        let many = (0..400).map(|i| report("x", "delivered", NOW - 35 * MINUTE + i));
+        let full = file(many.collect());
+        assert_eq!(look(team(AgentState::Stopped), Some(&full)), []);
         // Ended by the person, older than the reports, or reports turned off.
         let mut ended = none.clone();
         ended.ended.insert("api".to_owned(), 1);
