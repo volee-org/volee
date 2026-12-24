@@ -103,8 +103,8 @@ automatic review off. Nothing of yours is read into it:
   shell has the machine's PATH: it can only reach the binary under test and its files.
 - On macOS a journey runs inside a fence (`journeys/fence.py`): `sandbox-exec` refuses, to it
   and to all it starts, even what detaches (the tmux server, Claude Code's background service),
-  to write in `~/.claude`, `~/.claude.json`, `~/.config/volee`, `~/.local/state/volee` and
-  `~/.local/bin/volee`, to call the daemons of your account or your volee's, to run the
+  to write in `~/.claude`, `~/.claude.json`, `~/.config/volee`, `~/.local/state/volee`,
+  `~/.local/bin` and `~/.local/share/claude`, to call the daemons of your account or your volee's, to run the
   installed volee, and to send a signal to a process that is not the run's. The system logs each
   refusal with the tag of the run: the journey is stopped at the first one, which names the
   program and the file. **You can use your own volee and Claude Code during a run**: what you
@@ -112,12 +112,21 @@ automatic review off. Nothing of yours is read into it:
   when it is not refused, or not logged, the run fails. The refusal always holds, but the system
   sometimes loses the line that tells it (measured: about one refused call in two), so a run that
   passes proves that nothing was touched, not that nothing was tried.
+- **Claude Code neither updates nor installs itself in a run**: the shim sets `DISABLE_UPDATES=1`,
+  "Set to `1` to block all updates including manual `claude update` and `claude install`"
+  ([environment variables](https://code.claude.com/docs/en/env-vars)). It also takes every `XDG_*`
+  variable away: given an `XDG_DATA_HOME` of its own, Claude Code 2.1.358 installed itself there and
+  moved the person's `~/.local/bin/claude` to it, a dead link once the run was deleted. A journey that
+  gives such folders to another program (the private servers of `muxkit.py`) gives them to that
+  program only. At its end every run also compares that link and the installed versions with what
+  they were: updating your own Claude Code during a run makes that check fail.
 - At each start, Claude Code's background service lists `/tmp/cc-daemon-<uid>` and calls the service
   of every account it finds there. The fence refuses that list, without a word: the service of a run
   cannot see yours, and does not try to call it.
 - The fence does not reach what a server started before the run starts, so the journeys that
   open panes in Rex (`rex=True` in their `J.main`) run without it, and so does every journey on
-  another system than macOS. They compare before and after, as all did: the installed volee was
+  another system than macOS. Nothing refuses what they would touch, so they run only when
+  `VOLEE_JOURNEY_UNFENCED=1` asks for it. They compare before and after, as all did: the installed volee was
   never started, its files, your `settings.json` and the daemons of your account did not change.
   Not watched: what a daemon you left running writes (database, logs). If you use your own volee
   during one of these, it can fail: close it and run again.

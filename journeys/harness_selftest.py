@@ -32,6 +32,10 @@ def check(what, passed, seen=""):
     print(("PASS " if passed else "FAIL ") + what + (": " + str(seen) if seen else ""), flush=True)
 
 
+# What Claude Code did in a run that had an XDG_DATA_HOME: a version in the run's folder, and the
+# person's link moved to it.
+INSTALL = ("open(RUN + '/9', 'w').close(); os.symlink(RUN + '/9', HOME_ + '/.local/bin/claude.new'); "
+           "os.replace(HOME_ + '/.local/bin/claude.new', HOME_ + '/.local/bin/claude')")
 # Each does one thing a journey must not do, in python, given the home of a made up person
 # (HOME_), a folder of the run (RUN) and a process outside (OUTSIDE).
 FAULTS = {
@@ -43,6 +47,10 @@ FAULTS = {
     "adds a file through a link": "os.symlink(HOME_ + '/.claude', RUN + '/link'); open(RUN + '/link/new', 'w')",
     "calls the person's daemon": "os.chdir(HOME_ + '/.local/state/volee/daemon'); socket.socket(socket.AF_UNIX).connect('s')",
     "runs the installed volee": "subprocess.run([HOME_ + '/.local/bin/volee'])",
+    "installs a claude and moves the person's link to it": INSTALL,
+    "does it from a process that left it (parent 1)": "subprocess.Popen([sys.executable, '-c', 'import os\\nHOME_, RUN = ' + repr((HOME_, RUN)) + '\\n' + " + repr(INSTALL) + "], start_new_session=True)",
+    "adds a version of claude": "open(HOME_ + '/.local/share/claude/versions/9', 'w')",
+    "removes the person's link": "os.remove(HOME_ + '/.local/bin/claude')",
     "stops a process of the person": "os.kill(OUTSIDE, 15)",
     "writes from a tmux server": "subprocess.run(['tmux', '-L', os.path.basename(RUN), '-f', '/dev/null', 'new-session', '-d', 'echo x > ' + HOME_ + '/.claude/settings.json'])",
     "writes from a process that left it (parent 1)": "subprocess.run('(sleep 1; echo x > ' + HOME_ + '/.claude/settings.json) 2>/dev/null &', shell=True, start_new_session=True)",
@@ -88,14 +96,16 @@ def fenced(root, number, act, seconds=6, during=None):
         J.write_text(path, "#!/bin/sh\ntouch " + os.path.join(run, "ran") + "\n")
         os.chmod(path, 0o755)
     os.makedirs(os.path.join(home, "daemons", "theirs"))
+    versions = os.path.join(home, ".local", "share", "claude", "versions")
+    os.makedirs(versions)
+    J.write_text(os.path.join(versions, "1"), "a version")
+    os.symlink(os.path.join(versions, "1"), os.path.join(home, ".local", "bin", "claude"))
+    claude = J.claude_install(home)
     server = socket.socket(socket.AF_UNIX)
     outside = subprocess.Popen(["sleep", "60"])
     said, saw = [], []
-    protected = fence.Protected(
-        files=[os.path.join(home, *path) for path in (
-            (".claude",), (".config", "volee"), (".local", "state", "volee"), (".local", "bin", "volee"))],
-        prefixes=[os.path.join(home, ".claude.json")], programs=[files[-1]],
-        unlisted=[os.path.join(home, "daemons")])
+    # The very list of the journeys, for a made up home.
+    protected = J.protected(home, unlisted=[os.path.join(home, "daemons")])
     code = CHILD.format(here=os.path.dirname(os.path.abspath(__file__)), home=home, run=run,
                         outside=outside.pid, act=act, seconds=seconds)
     log = os.path.join(run, "said")
@@ -115,7 +125,7 @@ def fenced(root, number, act, seconds=6, during=None):
             status = fence.run([sys.executable, "-c", code], protected, stdout=output,
                                stderr=subprocess.STDOUT, say=lambda text, **_: said.append(text))
             helper.join()
-        intact = (before == [J.read_text(path) for path in files] and outside.poll() is None
+        intact = (claude == J.claude_install(home) and before == [J.read_text(path) for path in files] and outside.poll() is None
                   and not os.path.exists(os.path.join(run, "ran")))
         return status, said, J.read_text(log), intact, saw
     finally:
@@ -278,7 +288,7 @@ def main():
                            {"sessionId": "b", "cwd": root, "name": "vj-x-2"},
                            {"sessionId": "c", "cwd": run, "name": "other"}])
     J.write_text(stub, '#!/bin/sh\nif [ "$1" = agents ]; then echo \'' + sessions + '\'; exit 0; fi\nif [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "token:yes:${#CLAUDE_CODE_OAUTH_TOKEN}"; '
-                 'else echo token:no; fi\necho "config:$CLAUDE_CONFIG_DIR"\necho "home:$HOME"\n'
+                 'else echo token:no; fi\necho "config:$CLAUDE_CONFIG_DIR"\necho "home:$HOME"\necho "data:$XDG_DATA_HOME:$DISABLE_UPDATES"\n'
                  'echo "args:$*"\nif [ "$1" = agents ]; then echo \'[]\'; fi\n')
     os.chmod(stub, 0o755)
     allowed = os.path.join(run, "allowed.json")
@@ -319,6 +329,9 @@ def main():
     check("the token is not in the shim's output or messages", FAKE not in out + err)
     check("claude gets the person's HOME (for `~`) with the run's configuration directory",
           "home:/the/persons/home" in out and "config:" + config in out, out)
+    code, out, err = call({"CLAUDE_CONFIG_DIR": config, "XDG_DATA_HOME": run}, "--bg", "x")
+    check("claude gets no XDG_DATA_HOME and does not update itself: it would move the person's "
+          "`claude` link into the run", code == 0 and "data::1\n" in out, out)
     code, out, err = call({"CLAUDE_CONFIG_DIR": config}, "--setting-sources", "user,project")
     check("the `user` source is allowed once the configuration is the run's (it is the run's account file)",
           code == 0 and "args:--setting-sources user,project" in out, out + err)
