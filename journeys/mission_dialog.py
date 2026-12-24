@@ -12,7 +12,7 @@ import os
 import re
 
 import journey as J
-from common import claude_line, listed, new_lead, new_mission, session_id, state
+from common import REST, arguments, launch, listed, new_lead, new_mission, state
 
 
 def run(j):
@@ -25,13 +25,7 @@ def run(j):
 
     # ---- a lead to put the mission under -----------------------------------------
     new_lead(j, ui, lead, "")
-    ui.keys("Enter")
-    line = j.wait(lambda: claude_line(lead), 60)
-    j.require("the lead's claude process runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
-    j.check("volee says it started in a new tab", ui.sees("started in a new"))
-    ui.keys("Escape")
+    launch(j, ui, lead)
     j.require("volee follows it as a lead",
               j.wait(lambda: listed(j).get(lead, {}).get("place") == "lead", 60))
 
@@ -47,15 +41,9 @@ def run(j):
             ui.sees("its workers  ‹ haiku ›", "their effort ‹ low ›"))
     j.check("it is under the lead", ui.sees("under        ‹ " + lead + " ›"))
     j.check("the dialog shows the command it will run",
-            ui.sees("WILL RUN", "claude --name " + mission, "--model", "haiku"))
-    ui.keys("Enter")
-
-    j.check("volee says it started in a new tab", ui.sees("started in a new"))
-    ui.keys("Escape")
-    line = j.wait(lambda: claude_line(mission), 60)
-    j.require("a claude process runs under the coordinator's name", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
+            ui.sees("WILL RUN", "claude --bg --name " + mission, "haiku"))
+    launch(j, ui, mission)
+    line = arguments(j, mission)
     j.check("the coordinator is a plain session: no -w", " -w " not in line)
     j.check("with the model haiku and the effort low",
             "--model haiku" in line and "--effort low" in line, line[:300])
@@ -93,8 +81,8 @@ def run(j):
     ui.show("lead > mission > worker")
 
     # ---- what the worker was started with ---------------------------------------------
-    wline = j.wait(lambda: claude_line(worker), 120)
-    j.require("a claude process runs under the worker's name", wline)
+    wline = arguments(j, worker)
+    j.require("claude was called under the worker's name", wline)
     j.check("the worker got the model and the effort the dialog chose for workers",
             "--model haiku" in wline and "--effort low" in wline, wline[:300])
     j.check("it works in a worktree of its own named after it",
@@ -105,7 +93,7 @@ def run(j):
     j.check("which says ok", (J.read_text(done) or "").strip() == "ok")
     j.check("the daemon stored the worker's hook events",
             j.wait(lambda: len(j.events(working["session_id"])) > 0, 30))
-    j.wait(lambda: all(state(listed(j).get(n)) == "idle" for n in (lead, mission, worker)),
+    j.wait(lambda: all(state(listed(j).get(n)) in REST for n in (lead, mission, worker)),
            240, 2)
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))

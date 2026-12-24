@@ -1,6 +1,7 @@
 # 0024. A terminal inside volee, where there is no pane to show
 
-- Status: Accepted
+- Status: Accepted. Amended by [0037](0037-an-agent-opens-inside-volee.md): what
+  volee starts opens inside volee in a multiplexer too.
 - Date: 2026-12-17
 
 ## Context

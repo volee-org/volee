@@ -272,7 +272,7 @@ mod tests {
         keys(&mut app, " aw");
         let sight = crate::live::Sight {
             found: Some(("Rex", true)),
-            there: true,
+            there: Some("Rex"),
             ..crate::live::Sight::default()
         };
         let selected = app.selected.clone().expect("a selection");

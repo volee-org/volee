@@ -16,7 +16,7 @@ expression: "screen(&mut app, 100, 30)"
   ┃  ▸ ✓ Claude Code   volee works with it · its marks in 2 projects · worked in 3 places        ┃
   ┃    ○ Codex         not supported yet · its marks in 1 project                                ┃
   ┃                                                                                              ┃
-  ┃  ↵ opens a session in a new Rex tab: it reads, it cannot edit files,                         ┃
+  ┃  ↵ opens a session here, in volee: it reads, it cannot edit files,                           ┃
   ┃  and volee follows it here. It uses your account's quota.                                    ┃
   ┃  m  no AI: tick the projects yourself                                                        ┃
   ┃                                                                                              ┃

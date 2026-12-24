@@ -13,8 +13,10 @@ import subprocess
 import time
 import uuid
 
+import common
 import journey as J
 import livekit as K
+import nomux as N
 
 # What a terminal that speaks the kitty keyboard protocol sends for shift+enter, once asked.
 SHIFT_ENTER = "\x1b[13;2u"
@@ -32,7 +34,7 @@ class Mux:
         self.env = dict(j.env, SHELL="/bin/sh")
         for name in ("CONFIG", "DATA", "STATE", "CACHE"):
             self.env["XDG_{}_HOME".format(name)] = os.path.join(self.root, name.lower())
-        self.env["XDG_RUNTIME_DIR"] = os.path.join(self.root, "run")
+        os.makedirs(self.root)
         os.makedirs(self.env["XDG_RUNTIME_DIR"], mode=0o700)
 
     def ask(self, *args):
@@ -245,6 +247,10 @@ def run(j, kind):
         raise
     finally:
         mux.stop()
+        # The XDG_* folders are the multiplexer's: the shim takes them away from claude, which
+        # would install itself there.
+        j.check("claude wrote nothing in the multiplexer's own folders",
+                not [f for f, _, _ in os.walk(mux.root) if os.path.basename(f) == "claude"])
 
 
 def steps(j, mux):
@@ -274,6 +280,41 @@ def steps(j, mux):
     j.check("the panel offers p", ui.sees("p view in " + mux.name))
     ui.keys("p")
     j.check("p shows the agent's pane", j.wait(lambda: mux.focused() == there, 10), mux.focused())
+    mux.focus(volee)
+    ui.keys("Escape")
+
+    # ---- a worker launched from volee: in volee, not in a tab ----------------------------
+    before = set(mux.panes())
+    worker = j.prefix + "-w"
+    common.new_worker(j, ui, j.sandbox.path, worker, "Reply with the single word ok. Use no tool.")
+    j.check("the dialog says it opens in volee", ui.sees("opens here, in volee"))
+    ui.keys("Enter")
+    found = j.wait(lambda: N.find_session(j, worker, j.sandbox.path), 90, 1)
+    j.require("Claude Code lists the worker", found)
+    N.adopt_id(j, found)
+    j.check("it opens at once inside volee", N.opened(ui, worker))
+    j.check("no tab was opened", set(mux.panes()) == before, mux.panes())
+    ui.keys("ctrl+q")
+    j.check("ctrl+q gives the list back", N.closed(ui, worker))
+    j.check("the worker lives", N.session_alive(j, worker))
+
+    # ---- shift+enter, then p: one tab of the multiplexer --------------------------------
+    K.clear_filter(ui)
+    ui.keys("/")
+    ui.type(worker)
+    ui.keys("Enter")
+    j.require("it is offered in the multiplexer", ui.sees("p view in " + mux.name, timeout=40))
+    mux.shift_enter(ui)
+    made = j.wait(lambda: set(mux.panes()) - before, 20)
+    j.require("shift+enter opens a tab of the multiplexer", made and len(made) == 1, made)
+    tab = made.pop()
+    j.check("the tab is in front", j.wait(lambda: mux.focused() == tab, 10), mux.focused())
+    j.check("it shows the worker's own screen", j.wait(lambda: "❯" in mux.text(tab), 20), mux.text(tab)[-300:])
+    mux.focus(volee)
+    ui.keys("Escape")
+    ui.keys("p")
+    j.check("p goes back to the same tab", j.wait(lambda: mux.focused() == tab, 10), mux.focused())
+    j.check("and opens no other", set(mux.panes()) - before == {tab}, mux.panes())
     mux.focus(volee)
     ui.keys("Escape")
     ui.keys("q")

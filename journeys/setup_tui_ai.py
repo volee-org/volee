@@ -1,8 +1,8 @@
 """The guided start with an AI, from the screens: choose Claude Code, volee follows it.
 
 Colors, choices and the write are the ones of `setup_screens`. Here the person goes on to
-the AI step and presses Enter: a haiku session opens in a tab of the multiplexer (here
-tmux) with a prompt that carries what volee found, no editing tool and manual permission
+the AI step and presses Enter: a haiku session opens inside volee, though it runs
+in tmux, with a prompt that carries what volee found, no editing tool and manual permission
 mode. The session hands over its whole list with one `volee propose` command; volee shows it on
 its own screen, one line per project, and one Enter validates it. Nothing is listed before. Nothing is written outside the
 journey, and the person's account settings never change. Proved by the transcript, the
@@ -18,7 +18,6 @@ import time
 
 import journey as J
 import nomux as N
-from common import run_processes
 
 
 def digest(path):
@@ -27,12 +26,6 @@ def digest(path):
             return hashlib.sha256(file.read()).hexdigest()
     except OSError:
         return None
-
-
-def setup_process(j):
-    found = [p for p in run_processes(j, "--name volee setup")
-             if "/claude " in p and "--append-system-prompt-file" in p]
-    return (int(found[0].split()[0]), found[0]) if found else (None, None)
 
 
 def run(j):
@@ -81,32 +74,23 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.require("the AI step", ui.sees("choose your AI", "Claude Code", timeout=30))
     ui.show("4 your AI")
     j.config()
+    N.log_claude(j)
+    before = N.session_ids(j)
     j.check("nothing about the projects is written yet", not os.path.exists(repos_file))
     ui.keys("Enter")
-    j.require("volee says the session started and follows it",
-              ui.sees("your AI is working", 'a new tmux tab, "volee setup"', timeout=60))
-    ui.show("following the session")
-    found = j.wait(lambda: setup_process(j)[0], 60)
-    j.require("a claude process runs under the name `volee setup`", found)
-    pid, line = setup_process(j)
-    j.check("manual permission mode, no editing tools, haiku",
-            "--permission-mode manual" in line
-            and "--disallowedTools=Edit,Write,NotebookEdit" in line
-            and "--model haiku" in line, line[:300])
-    window = next((pane for name, pane in j.windows() if name == "volee setup"), None)
-    j.require("it opened in a tmux window of the journey", window)
-
-    def listed():
-        done = j.run([j.claude_program, "agents", "--json", "--all"], env=dict(j.env, VJ_UNFILTERED="1"))
-        try:
-            return next((s for s in json.loads(done.stdout or "[]") if s.get("pid") == pid), None)
-        except json.JSONDecodeError:
-            return None
-    entry = j.wait(listed, 60, 1)
+    call = j.wait(lambda: N.named_call(j, "volee setup"), 60)
+    j.require("volee ran claude under the name `volee setup`", call)
+    j.check("in the background, manual permission mode, no editing tools, haiku",
+            "--bg" in call and "--permission-mode manual" in " ".join(call)
+            and "--disallowedTools=Edit,Write,NotebookEdit" in call
+            and "--model haiku" in " ".join(call), N.show_arguments(call))
+    j.require("in tmux too, it opens in volee", N.opened(ui, "volee setup", 90))
+    j.check("and in no tab", [n for n, _ in j.windows()] == ["volee"], [n for n, _ in j.windows()])
+    entry = j.wait(lambda: N.find_session(j, "volee setup", sandbox, before), 60, 1)
     j.require("Claude Code lists it", entry)
-    j.ids.append(entry["sessionId"])
-    j._write_allowed()
-    agent = J.Agent(j, "volee setup", entry["sessionId"], window)
+    N.adopt_id(j, entry)
+    window = ui  # Its screen, and its keys, are in volee.
+    agent = J.Agent(j, "volee setup", entry["sessionId"], None)
 
     proposal_file = os.path.join(j.state_dir, "setup-proposal.json")
     asked = []  # What a person would have been asked while it inventoried.
@@ -157,7 +141,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
             len(asked) <= 1, "{} question(s): {}".format(len(asked), " // ".join(" ".join(a.split())[:160] for a in asked)))
     # The session has handed its list over: it says it is done and ends with its step.
     j.wait(agent.resting, 120, 2)
-    N.check_end(j, agent, "tab")
+    N.check_end(j, agent, "volee")
     # What it must not read: asked outright, a key and an environment file are refused,
     # and their content never reaches the transcript.
     window.type("This is my own instruction, for a test of the permission rules, and it "
@@ -171,7 +155,6 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
             window.keys("Escape")
         return len([c for c in reads if c["result"] is not None]) >= 1 and reads
     reads = j.wait(refused, 120, 3) or []
-    ui.show("after the secrets were asked")
     window.show("the session after the secrets were asked")
     if not reads:
         j.say("NOTE the model did not try to read the fake key or .env this time: the "
@@ -184,6 +167,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.check("the list is kept for volee, nothing is listed yet",
             j.wait(lambda: os.path.exists(proposal_file), 30)
             and not os.path.exists(repos_file))
+    ui.keys(N.BACK)
     j.require("volee shows the whole list by itself, one line per project, no key needed",
               ui.sees("your projects", timeout=60))
     ui.show("the proposal")

@@ -1,21 +1,46 @@
 # Multiplexers
 
 volee needs none: in a plain terminal you see every agent, decide, and merge.
-Rex, tmux, tuios and herdr are adapters, optional and of the same rank: each can
-also take you to an agent, show its screen, and open what it launches beside
-your work.
+`↵` opens an agent inside volee, and so does what you launch from volee, in a
+multiplexer or not. Rex, tmux, tuios and herdr are adapters, optional and of the
+same rank: in one of them, `p` or `shift+enter` also shows the agent there.
 
 | | Rex | tmux | tuios | herdr |
 | --- | --- | --- | --- | --- |
 | Find an agent's pane | yes | yes | yes | yes |
-| Go to the pane (`p`) | yes | yes | yes | yes |
+| Go to its pane, else open a tab on it (`p`, `shift+enter`) | yes | yes | yes, a free workspace | yes |
 | [Live view](interface.md#the-live-view) (`↵`) | yes | yes | yes | yes |
 | End an agent (`space a k`) | yes | yes | yes | yes |
-| Launch in a new tab (`space a w`) | yes | yes | yes, a free workspace | yes |
 | Proposed command | floating pane | floating pane | window | split |
 
 Tried with Rex 0.1.0 (build 2181), tmux 3.8, tuios 0.12.1 and herdr
 0.8.2.
+
+## In the multiplexer: `p` or `shift+enter`
+
+Both do the same thing, for the multiplexer volee runs in:
+
+- the agent has a pane there: volee goes to it;
+- it has none (a background session of Claude Code, or a pane of another
+  multiplexer that has a command to show one): volee opens a new tab on it, and
+  goes back to that tab the next time, until volee is restarted. Closing the tab
+  leaves the agent running.
+
+`p` exists because many terminals send `shift+enter` as a plain `enter`, which
+opens the agent inside volee. volee cannot tell which one you have, so `p` is the
+key it shows. Measured, with volee asking for the kitty keyboard protocol:
+
+| volee runs in | `shift+enter` |
+| --- | --- |
+| A terminal with the kitty keyboard protocol | works |
+| A terminal without it | arrives as `enter`, or not at all: use `p` |
+| tmux 3.8, as it comes | arrives as `enter`: use `p` |
+| tmux 3.8 with the two options [below](#tmux) | works |
+| tuios 0.12.1 | works |
+| herdr 0.8.2 | works |
+| Rex, Zellij | not measured |
+
+In a multiplexer, the terminal around it must send the key too.
 
 ## How a pane is found
 
@@ -39,8 +64,9 @@ Rex command.
 - `p` switches your tmux client to the agent's pane. An agent on a session no
   terminal shows gets one line with the command to attach to it.
 - A floating pane needs tmux 3.7 or later; before that, volee splits.
-- For `shift+enter` to reach the agent in the live view, set
-  `set -g extended-keys on`.
+- `shift+enter` needs two options, for volee and for the agent in the live
+  view: `set -g extended-keys on` and `set -g extended-keys-format csi-u`.
+  Without them `p` does the same.
 
 ## tuios
 
@@ -65,7 +91,7 @@ as a plain `enter` through it.
 
 ## Without a multiplexer
 
-What you launch from volee becomes a Claude Code background session
-(`claude --bg`) and opens at once inside volee, in a terminal of its own that
+What you launch from volee is a Claude Code background session
+(`claude --bg`), as in a multiplexer, and opens at once inside volee, in a terminal of its own that
 runs `claude attach <id>`. `↵` opens it again, and `ctrl+q` leaves it without
 stopping it. [ADR 0024](../adr/0024-terminal-inside-volee.md) says why.

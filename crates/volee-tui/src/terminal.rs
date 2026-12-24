@@ -1,44 +1,14 @@
-//! How a terminal is opened (ADR 0024), in one place.
+//! The terminal volee gives a session that has none (ADR 0024): one of its
+//! own, held only while the view is open.
 //!
-//! A session volee starts, or one that lives in Claude Code's background,
-//! needs a terminal to be seen and typed in. There are two ways to give it
-//! one: a tab of the multiplexer volee runs in, or a terminal inside volee
-//! itself, held only while the view is open. [`Way`] is where the choice is
-//! made, so that a setting can be plugged in later.
+//! What is started from the interface opens there, also when volee runs in a
+//! multiplexer (ADR 0037): `p` then takes it to a tab.
 
 use std::path::Path;
 
 use volee_live::Program;
 
-use crate::launch::{Where, about_a_session};
-
-/// How to open a terminal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Way {
-    /// A new tab of the multiplexer volee runs in.
-    Tab(&'static str),
-    /// Inside volee: a terminal of its own, while the view is open.
-    InVolee,
-}
-
-impl Way {
-    /// How a session volee starts gets its terminal: a tab where a
-    /// multiplexer runs volee, volee's own terminal everywhere else.
-    ///
-    /// A future setting ("open terminals in volee" or "in a tab") answers here.
-    pub fn for_new(inside: Option<&'static str>) -> Self {
-        inside.map_or(Self::InVolee, Self::Tab)
-    }
-
-    /// Where the launch puts the session: a tab, or Claude Code's background
-    /// (which volee then opens in its own terminal).
-    pub fn place(self) -> Where {
-        match self {
-            Self::Tab(name) => Where::Tab(name),
-            Self::InVolee => Where::Background,
-        }
-    }
-}
+use crate::launch::about_a_session;
 
 /// A session to open in volee's own terminal, and what to call it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,14 +60,6 @@ pub(crate) fn client_session_variables() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_multiplexer_gives_a_tab_and_nothing_gives_volee_s_own_terminal() {
-        assert_eq!(Way::for_new(Some("tmux")), Way::Tab("tmux"));
-        assert_eq!(Way::for_new(None), Way::InVolee);
-        assert_eq!(Way::for_new(Some("rex")).place(), Where::Tab("rex"));
-        assert_eq!(Way::InVolee.place(), Where::Background);
-    }
 
     #[test]
     fn a_background_session_is_attached_to_not_started() {

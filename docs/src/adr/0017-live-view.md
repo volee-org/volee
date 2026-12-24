@@ -37,5 +37,6 @@ its limits have to be exact.
 
 - What the person types in the view is the one thing that reaches a running
   session by keys. A paste stays one bracketed paste; volee composes nothing.
-- tmux delivers `Shift+Enter` only with `extended-keys on`.
+- tmux delivers `Shift+Enter` only with `extended-keys on` and
+  `extended-keys-format csi-u`.
 - A multiplexer that hangs is noticed at the next key or change.

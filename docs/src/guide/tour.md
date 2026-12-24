@@ -165,8 +165,8 @@ rank:
 | --- | --- | --- | --- | --- | --- |
 | See every agent, decide, merge | yes | yes | yes | yes | yes |
 | Open an agent's screen (<kbd>↵</kbd>) | yes, for a Claude Code background session, in a terminal of volee's own | yes | yes | yes | yes |
-| Go to its pane (<kbd>p</kbd>) | no | yes | yes | yes | yes |
-| Launch what you start | opens at once inside volee | in a new tab | in a new tab | in a new tab | in a new tab |
+| Show it in the multiplexer, its pane or a new tab (<kbd>p</kbd>) | no | yes | yes | yes | yes |
+| Launch what you start | opens at once inside volee | the same | the same | the same | the same |
 
 Details and limits: [Multiplexers](multiplexers.md).
 

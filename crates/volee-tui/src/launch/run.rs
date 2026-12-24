@@ -24,7 +24,7 @@ const FETCH: Duration = Duration::from_secs(20);
 /// How long `claude --bg` may take to start a session.
 const BACKGROUND: Duration = Duration::from_secs(60);
 /// How long a new tab is watched: a command that fails at once closes it.
-pub(super) const SETTLE: Duration = Duration::from_millis(1500);
+pub(crate) const SETTLE: Duration = Duration::from_millis(1500);
 
 /// What a launch or a proposal ended as.
 #[derive(Clone, Debug)]
@@ -229,6 +229,13 @@ pub(crate) fn about_a_session(name: &str) -> bool {
         || name.starts_with("CLAUDE_CODE_")
 }
 
+/// The variables a multiplexer gives a pane to say which one it is.
+fn about_a_pane(name: &str) -> bool {
+    volee_proto::ui::PANE_VARIABLES.contains(&name)
+        || name.starts_with("HERDR_")
+        || name.starts_with("TUIOS_")
+}
+
 /// Starts `argv` (a `claude` command) with `--bg` and returns the short id
 /// Claude Code gives the session. `client` is volee's own environment: what
 /// is about the session volee runs in is not passed on.
@@ -253,7 +260,12 @@ fn background_command(
 ) -> Command {
     let mut command = Command::new(&argv[0]);
     command.arg("--bg").args(&argv[1..]).current_dir(cwd);
-    for name in client.keys().filter(|n| about_a_session(n)) {
+    // Nor what is about the pane volee runs in: the session is in none, and what
+    // it launches would open tabs there.
+    for name in client
+        .keys()
+        .filter(|n| about_a_session(n) || about_a_pane(n))
+    {
         command.env_remove(name);
     }
     command.envs(env.iter().map(|(k, v)| (k, v)));
@@ -414,9 +426,14 @@ mod tests {
 
     #[test]
     fn a_background_session_carries_its_own_launch_not_the_clients() {
-        let client = [("VOLEE_LAUNCH", "the-lead"), ("CLAUDECODE", "1")]
-            .map(|(k, v)| (k.to_owned(), v.to_owned()))
-            .into();
+        let client = [
+            ("VOLEE_LAUNCH", "the-lead"),
+            ("CLAUDECODE", "1"),
+            ("TMUX", "/tmp/t,1,0"),
+            ("TUIOS_PANE_TOKEN", "secret"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
         let argv = ["claude".to_owned(), "--name".to_owned()];
         let variables = |env: &[(String, String)]| {
             background_command(&argv, Path::new("/"), env, &client)
@@ -427,6 +444,9 @@ mod tests {
         let own = variables(&[(LAUNCH_VARIABLE.to_owned(), "own".to_owned())]);
         assert_eq!(own[OsStr::new("VOLEE_LAUNCH")], Some("own".into()));
         assert_eq!(own[OsStr::new("CLAUDECODE")], None);
+        // It is in no pane: what it launches must not open tabs beside volee.
+        assert_eq!(own[OsStr::new("TMUX")], None);
+        assert_eq!(own[OsStr::new("TUIOS_PANE_TOKEN")], None);
         // A session that is no recorded launch carries none.
         assert_eq!(variables(&[])[OsStr::new("VOLEE_LAUNCH")], None);
     }

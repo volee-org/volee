@@ -207,6 +207,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
 
     let mut terminal = ratatui::try_init()?;
     let mouse = capture();
+    // `shift+enter` is a key of the interface, and of an agent's own prompt.
+    let tmux = app.inside == Some("tmux") && volee_mux::tmux::tells_keys_apart(&env);
+    live::io::tell_keys_apart(true, tmux);
     let input = sender.clone();
     // The keyboard is read again only once the last key is handled: a
     // program started here then has the keys to itself.
@@ -241,13 +244,19 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     // The view that is open, numbered so that a closed one is not heard.
     let mut view: Option<volee_live::Handle> = None;
     let mut views = 0u64;
-    let mut apart = false;
+    // The tabs `p` opened, for agents with no pane.
+    let tabs = see::Tabs::default();
     // "view in Rex/tmux" is asked about the selection, only where it can apply.
     let locator = app.inside.is_some().then(|| {
         let feed = sender.clone();
-        live::io::locator(&options.socket, &home, move |session, sight| {
-            let _ = feed.send(Message::There(session, sight));
-        })
+        live::io::locator(
+            &options.socket,
+            &home,
+            Arc::clone(&tabs),
+            move |session, sight| {
+                let _ = feed.send(Message::There(session, sight));
+            },
+        )
     });
     let mut looked_at: Option<String> = None;
     let mut on_screen: Option<Buffer> = None;
@@ -352,13 +361,13 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     demo = Some(over(&app));
                 }
                 Some(Effect::See(session)) => {
-                    go(&app, session, &options.socket, &home, &sender);
+                    go(&app, session, &options.socket, &home, &tabs, &sender);
                 }
                 Some(Effect::Where(session)) => {
                     let (socket, home) = (options.socket.clone(), home.clone());
-                    let feed = sender.clone();
+                    let (feed, tabs) = (sender.clone(), Arc::clone(&tabs));
                     thread::spawn(move || {
-                        let sight = live::io::look(&socket, &home, &session);
+                        let sight = live::io::look(&socket, &home, &session, &tabs);
                         let _ = feed.send(Message::Answered(session, sight));
                     });
                 }
@@ -472,18 +481,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 None => {}
             }
-            // A view that was left closes: its connection, and what it asked
-            // of the terminal.
+            // A view that was left closes, with its connection.
             if app.live.is_none() && view.take().is_some() {
                 looked_at = None;
-            }
-            if apart != app.live.is_some() {
-                apart = !apart;
-                live::io::tell_keys_apart(apart);
             }
             // A program that takes the terminal does so before the keyboard
             // is read again.
             if let Some(here) = here_queue.take() {
+                live::io::tell_keys_apart(false, tmux);
                 if mouse {
                     release();
                 }
@@ -499,6 +504,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 if mouse {
                     capture();
                 }
+                live::io::tell_keys_apart(true, tmux);
                 on_screen = None;
                 if let Err(error) = ran {
                     told(
@@ -591,9 +597,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             Err(RecvTimeoutError::Disconnected) => break Ok(()),
         };
     };
-    if apart {
-        live::io::tell_keys_apart(false);
-    }
+    live::io::tell_keys_apart(false, tmux);
     drop(view);
     if mouse {
         release();
@@ -903,7 +907,15 @@ fn float(home: &Path, cwd: &Path, argv: &[String]) -> Result<bool, String> {
 
 /// `see`, off the loop: the daemon says where the agent is, then the
 /// adapters look for its pane.
-fn go(app: &App, session: String, socket: &Path, home: &Path, sender: &Sender<Message>) {
+fn go(
+    app: &App,
+    session: String,
+    socket: &Path,
+    home: &Path,
+    tabs: &see::Tabs,
+    sender: &Sender<Message>,
+) {
+    let (claude, tabs) = (app.launching.claude.clone(), Arc::clone(tabs));
     let name = app
         .agent(&session)
         .map_or_else(|| session.clone(), App::name);
@@ -916,7 +928,16 @@ fn go(app: &App, session: String, socket: &Path, home: &Path, sender: &Sender<Me
             Ok(info) => {
                 let env = volee_mux::process_env();
                 let adapters = volee_mux::detect(&home, &env);
-                see::see(&name, &session, &info, &adapters, &env, &see::terminal_of)
+                see::Going {
+                    name: &name,
+                    session: &session,
+                    info: &info,
+                    adapters: &adapters,
+                    env: &env,
+                    claude: &claude,
+                    tabs: &tabs,
+                }
+                .go()
             }
             Err(error) => Report {
                 title: format!("see {name}"),
@@ -1060,7 +1081,7 @@ fn finish(app: &App, session: &str, target: end::Target, socket: &Path, sender: 
 
 /// A launch, off the loop: it talks to the multiplexer, git and the daemon.
 fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Message>) {
-    let (setup, place) = (app.launching.clone(), app.launches_in());
+    let setup = app.launching.clone();
     let (home, sender) = (home.to_owned(), sender.clone());
     let host = app.host.clone();
     thread::spawn(move || {
@@ -1077,7 +1098,12 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
             }
         }
         let mut open = None;
-        let mut report = match launch::plan(&request, &setup, &launch::new_session_id(), place) {
+        let mut report = match launch::plan(
+            &request,
+            &setup,
+            &launch::new_session_id(),
+            launch::Where::Background,
+        ) {
             Ok(plan) => {
                 let done = launch::launch(&plan, &setup, &adapters);
                 open = done.open;

@@ -76,7 +76,7 @@ Everywhere:
 | `/` | Filter; `↵` keeps it, `esc` clears it |
 | `.` | Show or hide what ended (an ended agent with unmerged finished work is always shown) |
 | `↵` | [View the agent](#the-live-view) |
-| `p` | Go to its pane in Rex or tmux |
+| `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
 | `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
@@ -196,15 +196,14 @@ from depends on where the agent runs:
 | A bare terminal tab | Nothing to open: the view says to press `←` on its empty prompt, in its terminal. Claude Code then moves it to the background, and `↵` opens it here. |
 
 What volee starts itself (the setup session, `space a w`, `a m` or `a l`: worker, mission or lead)
-opens the same way when no multiplexer runs volee: it starts in Claude Code's
-background, with the arguments it has in a tab, and opens at once in volee. With
-a multiplexer it is a new tab, as before. Either way, leaving volee, or
-`ctrl+q`, ends only what volee opened: nothing it did not start is stopped.
+opens the same way, in a multiplexer or not: it starts in Claude Code's
+background and opens at once in volee. Leaving volee, or `ctrl+q`, ends only the
+view: the session goes on.
 
 volee reads a screen and relays keys only while this view is open, and, for a
 pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
-goes to the pane instead, when volee runs in the same multiplexer, and says in
-one line why when it cannot.
+or `shift+enter` shows the agent in the multiplexer volee runs in instead: its
+pane, else a new tab.
 
 An editor, the diff tool or a pager opened from volee takes the whole terminal
 until it ends when there is no multiplexer to float it in, as git's editor
@@ -246,9 +245,9 @@ A worker starts in Claude Code's own permission mode: `space a w` passes none, s
 `auto` it decides permissions itself and none reaches volee (see
 [See it work](getting-started.md#see-it-work)).
 
-The session opens in a new tab of the multiplexer volee runs in, else it starts
-as a Claude Code background session and opens at once inside volee. Claude Code asks to trust a directory it never
-worked in: answer it there. [`volee launch`](cli.md#launching) does the same
+The session starts as a Claude Code background session and opens at once inside
+volee, in a multiplexer or not; `p` then shows it in a tab. Claude Code asks to trust a directory it never
+worked in: answer it there. [`volee launch`](cli.md#launching) starts one
 from a shell.
 
 A name is never used twice. Before anything starts, volee refuses a worker

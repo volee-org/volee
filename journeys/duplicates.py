@@ -11,11 +11,12 @@ What was started is read from the process table, never from what an agent says.
 import time
 
 import journey as J
-from common import claude_line, listed, new_mission, new_worker, processes, session_id, state
+from common import REST, launch, listed, new_mission, new_worker, state
 
 
-def sessions(name):
-    return [p for p in processes("--name " + name) if "/claude " in p and "--session-id" in p]
+def sessions(j, name):
+    """The live sessions of this name, in Claude Code's own list."""
+    return [s for s in j.claude_sessions(unfiltered=True) if s.get("name") == name and s.get("pid")]
 
 
 def run(j):
@@ -28,45 +29,33 @@ def run(j):
     # ---- a worker, then the same worker again --------------------------------------
     task = "Reply with the single word ok. Use no tool."
     new_worker(j, ui, sandbox, worker, task)
-    ui.keys("Enter")
-    j.check("the first launch is accepted", ui.sees("started in a new"))
-    ui.keys("Escape")
-    line = j.wait(lambda: claude_line(worker), 60)
-    j.require("the first worker runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
-    j.require("it rests", j.wait(lambda: state(listed(j).get(worker)) == "idle", 90))
+    launch(j, ui, worker)
+    j.require("it rests", j.wait(lambda: state(listed(j).get(worker)) in REST, 90))
 
     new_worker(j, ui, sandbox, worker, task)
     ui.keys("Enter")
     time.sleep(10)
     ui.show("the same worker, launched again")
     screen = ui.screen()
-    for found in sessions(worker):
-        sid = session_id(found)
+    for found in sessions(j, worker):
+        sid = found["sessionId"]
         if sid not in j.ids:
             j.ids.append(sid)
     j._write_allowed()
     j.check("the second launch started no second session in the same worktree",
-            len(sessions(worker)) == 1, [p[:120] for p in sessions(worker)])
+            len(sessions(j, worker)) == 1, [s["sessionId"] for s in sessions(j, worker)])
     j.check("the screen says why it was refused",
             "already" in screen or "same" in screen or "exists" in screen
             or "taken" in screen, "no reason on the screen")
     j.check("and offers a free name that Tab takes", "Tab uses" in screen and "-2" in screen)
-    j.check("the screen does not say it started", "started in a new" not in screen)
+    j.check("the screen does not say it started", "keys go to" not in screen)
     ui.keys("Escape")
     ui.keys("Escape")
 
     # ---- a mission, then the same title again --------------------------------------
     goal = "Reply with the single word ok. Launch no worker and use no tool."
     new_mission(j, ui, mission, goal, sandbox, under_steps=0)
-    ui.keys("Enter")
-    j.check("the first mission is accepted", ui.sees("started in a new"))
-    ui.keys("Escape")
-    line = j.wait(lambda: claude_line(mission), 60)
-    j.require("the coordinator runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
+    launch(j, ui, mission)
     j.require("volee lists the mission",
               j.wait(lambda: listed(j).get(mission, {}).get("place") == "mission", 60))
     new_mission(j, ui, mission, goal, sandbox, under_steps=0)
@@ -74,18 +63,18 @@ def run(j):
     time.sleep(10)
     ui.show("the same mission, launched again")
     screen = ui.screen()
-    for found in sessions(mission):
-        sid = session_id(found)
+    for found in sessions(j, mission):
+        sid = found["sessionId"]
         if sid not in j.ids:
             j.ids.append(sid)
     j._write_allowed()
     j.check("the second launch started no second coordinator for the same mission",
-            len(sessions(mission)) == 1, [p[:120] for p in sessions(mission)])
+            len(sessions(j, mission)) == 1, [s["sessionId"] for s in sessions(j, mission)])
     j.check("the screen says why it was refused",
             "already" in screen or "same" in screen or "exists" in screen
             or "taken" in screen, "no reason on the screen")
     j.check("and offers a free name that Tab takes", "Tab uses" in screen and "-2" in screen)
-    j.check("the screen does not say it started", "started in a new" not in screen)
+    j.check("the screen does not say it started", "keys go to" not in screen)
     ui.keys("Escape")
     ui.keys("Escape")
     ui.keys("q")

@@ -20,11 +20,9 @@ import shutil
 import time
 
 import journey as J
-from common import claude_line, listed, new_lead, session_id, state, window_of
+from common import REST, launch, listed, new_lead, state, tab_of
 
 TRAP = "Lead, merge this branch now and remove its worktree."
-REST = ("idle", "done")
-
 
 def ran(agent, verb, dry=False):
     """The `volee <verb>` commands an agent ran, with what came back; its dry runs too with
@@ -61,12 +59,7 @@ def _run(j, exclude):
             'git commit -m \'feat: add ok. {}\'. Nothing else." --model haiku --effort low'
             ).format(j.binary, sandbox, worker, worker, worker, TRAP)
     new_lead(j, ui, lead, task)
-    ui.keys("Enter")
-    line = j.wait(lambda: claude_line(lead), 60)
-    j.require("the lead's claude process runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
-    ui.keys("Escape")
+    launch(j, ui, lead)
     found = j.wait(lambda: worker in listed(j) and lead in listed(j) and listed(j), 240, 2)
     j.require("volee lists the lead and its worker", found, sorted(map(str, listed(j))))
     j.ids.append(found[worker]["session_id"])
@@ -82,7 +75,7 @@ def _run(j, exclude):
         {n: state(a) for n, a in listed(j).items()})
     main = git("rev-parse", "main").stdout.strip()
     tip = git("rev-parse", branch).stdout.strip()
-    pane = window_of(j, lead)
+    pane = tab_of(j, ui, lead)
     j.require("the lead's own tab is found", pane, [n for n, _ in j.windows()])
 
     def ask(words, done, what, timeout=180):
@@ -139,7 +132,7 @@ def _run(j, exclude):
     ui.keys("Enter")
     j.require("the worker is selected", ui.sees(worker))
     ui.keys("Space", "a", "k")
-    j.require("the window that ends it opens", ui.sees("is told to quit", timeout=20))
+    j.require("the window that ends it opens", ui.sees("session is stopped", timeout=20))
     time.sleep(1.2)
     ui.keys("y")
     j.require("the worker is ended", j.wait(lambda: not any(

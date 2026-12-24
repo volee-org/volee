@@ -56,6 +56,31 @@ impl TmuxRunner for TmuxCli {
     }
 }
 
+/// Whether the tmux of `env` passes `shift+enter` to a program that asks for
+/// it, written in a way volee reads. That takes `extended-keys` and
+/// `extended-keys-format csi-u`: in tmux's default format (`xterm`) the key
+/// would be lost, so it must not be asked for (measured on tmux 3.8).
+pub fn tells_keys_apart(env: &Vars) -> bool {
+    let Some(tmux) = find_program("tmux", env) else {
+        return false;
+    };
+    let socket = socket_of(env).unwrap_or_default();
+    options_tell_keys_apart(&TmuxCli(tmux), &socket)
+}
+
+fn options_tell_keys_apart(tmux: &dyn TmuxRunner, socket: &str) -> bool {
+    let option = |name: &str| {
+        tmux.run(
+            socket,
+            &["show-options".to_owned(), "-sv".to_owned(), name.to_owned()],
+        )
+        .map(|value| value.trim().to_owned())
+        .unwrap_or_default()
+    };
+    matches!(option("extended-keys").as_str(), "on" | "always")
+        && option("extended-keys-format") == "csi-u"
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct Row {
     id: String,

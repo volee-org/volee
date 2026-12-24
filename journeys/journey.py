@@ -893,7 +893,7 @@ class Journey:
         environment it is typed in. Both names a person could type reach it."""
         kept = ["HOME", "CLAUDE_CONFIG_DIR", "VOLEE_CONFIG_DIR", "VOLEE_STATE_DIR",
                 "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_AGENT_REGISTRY", "VOLEE_SETUP_MODEL",
-                "VOLEE_LOG"]
+                "VOLEE_LOG", "XDG_RUNTIME_DIR"]
         lines = ["#!/bin/sh"]
         lines += ["export {}={}".format(key, shlex.quote(self.env[key])) for key in kept
                   if key in self.env]
@@ -915,6 +915,8 @@ class Journey:
                     CLAUDE_CONFIG_DIR=self.claude_config,
                     PATH=os.path.join(self.workdir, "bin") + os.pathsep + self.person["PATH"],
                     SHELL="/bin/sh",
+                    # Where tuios keeps its default server: volee asks it, and it must find none.
+                    XDG_RUNTIME_DIR=os.path.join(self.workdir, "run"),
                     VOLEE_CONFIG_DIR=self.config_dir,
                     VOLEE_STATE_DIR=self.state_dir,
                     VOLEE_SOCKET=self.socket,

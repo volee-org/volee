@@ -3,8 +3,11 @@ the dialog of `+`. Not a journey."""
 import json
 import os
 import re
+import shlex
 import subprocess
 import time
+
+import nomux as N
 
 
 def processes(word):
@@ -77,6 +80,9 @@ def state(agent):
     return str(value)
 
 
+# The states of an agent at rest: a session of Claude Code's background is `done`.
+REST = ("idle", "done")
+
 # These wait for the parent's next turn: they never wake it.
 SILENT = ("permission", "question-to-lead")
 
@@ -110,7 +116,7 @@ class Rest:
         untold = [name for name in self.workers if not ids[name] or ids[name] not in told]
         seen = {"states": states, "reports on their way": coming, "workers not told about": untold,
                 "reports": len(reports)}
-        return (all(s in ("idle", "done") for s in states.values()) and not coming and not untold,
+        return (all(s in REST for s in states.values()) and not coming and not untold,
                 seen)
 
     def __call__(self):
@@ -197,7 +203,7 @@ def new_worker(j, ui, sandbox, name, task, model_steps=2):
         ui.keys("Tab")
         j.require("tab completes the path", ui.sees("path         " + sandbox + "/"))
     else:
-        j.require("the repository is the one volee lists", ui.sees("‹ beta ›", sandbox))
+        j.require("the repository is the one volee lists", ui.sees("‹ " + os.path.basename(sandbox) + " ›", sandbox))
     j.require("the cursor can go to the name", to_field(ui, "name"))
     ui.type(name)
     ui.keys("Tab")
@@ -206,13 +212,59 @@ def new_worker(j, ui, sandbox, name, task, model_steps=2):
     ui.keys("Tab", "Right")
 
 
-def window_of(j, word):
-    """The pane of the tab volee opened for the agent named `word` (its window name or its
-    screen carries the name), or None."""
-    found = [pane for name, pane in j.windows() if word in name]
-    if found:
-        return found[0]
-    return next((pane for name, pane in j.windows() if name != "volee" and word in pane.screen()), None)
+def launch(j, ui, name, after=None):
+    """The Enter that ends the dialog of `+`. In a multiplexer or not, the agent runs in Claude
+    Code's background and opens inside volee; ctrl+q gives the list back. `after` runs while it
+    is open. Returns the session, as Claude Code lists it."""
+    if not os.path.exists(os.path.join(j.workdir, "bin", "claude-shim")):
+        N.log_claude(j)
+    tabs = len(j.windows())
+    ui.keys("Enter")
+    session = j.wait(lambda: listed_session(j, name), 90, 1)
+    j.require(name + ": Claude Code lists it", session, ui.screen()[-600:])
+    N.adopt_id(j, session)
+    j.check(name + ": it opens inside volee, and in no tab",
+            N.opened(ui, name) and len(j.windows()) == tabs)
+    if after:
+        after()
+    ui.keys(N.BACK)
+    j.check(name + ": ctrl+q gives the list back", N.closed(ui, name))
+    return session
+
+
+def listed_session(j, name):
+    """The live session called `name` in Claude Code's own list, or None."""
+    return next((s for s in j.claude_sessions(unfiltered=True)
+                 if s.get("name") == name and s.get("pid")), None)
+
+
+def pid_of(j, name):
+    """The process of the session `name`, or None."""
+    return (listed_session(j, name) or {}).get("pid")
+
+
+def arguments(j, name):
+    """The arguments the run gave `claude` for the session `name`, on one line. Only since the
+    first `launch`: it is what logs them."""
+    call = N.named_call(j, name)
+    return "claude " + shlex.join(call) if call else None
+
+
+def tab_of(j, ui, name):
+    """Selects `name` and presses `p`: the tab of the multiplexer that shows it."""
+    before = {pane.window for _, pane in j.windows()}
+    ui.keys("Escape")
+    ui.keys("/")
+    ui.type(name)
+    ui.keys("Enter")
+    j.require("p is offered for " + name, ui.sees("p view in tmux", timeout=40))
+    ui.keys("p")
+    pane = j.wait(lambda: next((p for _, p in j.windows() if p.window not in before), None), 20)
+    j.require("p opens a tab on " + name, pane, [n for n, _ in j.windows()])
+    j.require("which shows it", pane.sees("❯", timeout=30), pane.screen()[-300:])
+    ui.keys("Escape")
+    ui.keys("Escape")
+    return pane
 
 
 def closes(agent):

@@ -419,7 +419,7 @@ fn content(
             )
         }
         Step::Ai => {
-            let (lines, cursor) = ais(wizard, found);
+            let (lines, cursor) = ais(wizard);
             dim(
                 &mut keys,
                 "↑↓ choose   ↵ open its session   m by hand   c check again   esc skip",
@@ -709,7 +709,7 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
     (lines, cursor)
 }
 
-fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
+fn ais(wizard: &Wizard) -> (Lines, usize) {
     let mut lines = Lines::new();
     let mut cursor = 0;
     for line in wizard
@@ -762,13 +762,9 @@ fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
         ));
     }
     blank(&mut lines);
-    let multiplexer = found.multiplexers.iter().find(|m| m.runs_in).map_or_else(
-        || "volee, in a terminal of its own".to_owned(),
-        |m| format!("a new {} tab", m.name),
-    );
     text(
         &mut lines,
-        format!("↵ opens a session in {multiplexer}: it reads, it cannot edit files,"),
+        "↵ opens a session here, in volee: it reads, it cannot edit files,",
     );
     text(
         &mut lines,
@@ -787,7 +783,7 @@ fn following(wizard: &Wizard) -> Lines {
     blank(&mut lines);
     let state = match wizard.session {
         Some("working") => "working",
-        Some("waits for you") => "waits for you: answer it in its tab",
+        Some("waits for you") => "waits for you: ↵ opens it here",
         Some("idle") => "idle",
         Some(_) => "ended",
         None if wizard.seen_session => "ended",

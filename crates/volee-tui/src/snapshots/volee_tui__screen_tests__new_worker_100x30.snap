@@ -20,8 +20,8 @@ expression: "screen(&mut app, 100, 30)"
 │   ┃  One session, the cheapest: take it when the task fits in one sentence.                  ┃%  ┃
 │   ┃  It gets volee's hooks. The repository's files are not changed.                          ┃   ┃
 │   ┃                                                                                          ┃   ┃
-│   ┃  WILL RUN  in a new Rex tab                                                              ┃   ┃
-╰─ ?┃    claude -w name --name name --session-id '…' --model sonnet --effort medium            ┃ ━━┛
+│   ┃  WILL RUN  opens here, in volee: a Claude background session                             ┃   ┃
+╰─ ?┃    claude --bg -w name --name name --model sonnet --effort medium                        ┃ ━━┛
 ╭─ ▸┃    --append-system-prompt-file 'name-….md' -- '…'                                        ┃n ─╮
 │ Ba┃                                                                                          ┃   │
 │   ┃                                                                                          ┃   │

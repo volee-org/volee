@@ -9,8 +9,8 @@ use super::{EFFORTS, Form, Kind, MODELS, Setup, Where, plan};
 use crate::draw::{Frame, boxed, put};
 use crate::theme::{self, bold, fg};
 
-/// Draws the dialog over the screen. `place` is where volee runs.
-pub(crate) fn draw(form: &Form, setup: &Setup, place: Where, buffer: &mut Buffer, area: Rect) {
+/// Draws the dialog over the screen.
+pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) {
     let width = 92.min(area.width.saturating_sub(2));
     let height = 24.min(area.height.saturating_sub(2));
     let at = Rect::new(
@@ -29,9 +29,9 @@ pub(crate) fn draw(form: &Form, setup: &Setup, place: Where, buffer: &mut Buffer
     // The keys stay on screen, whatever else does not fit.
     let tall = usize::from(inside.height.saturating_sub(1));
     // A sentence that does not fit goes on the next line, never cut.
-    let mut lines = wrapped(body(form, setup, place, room, true), room);
+    let mut lines = wrapped(body(form, setup, room, true), room);
     if lines.len() > tall {
-        lines = wrapped(body(form, setup, place, room, false), room);
+        lines = wrapped(body(form, setup, room, false), room);
     }
     lines.truncate(tall);
     let keys = match form.current() {
@@ -159,13 +159,7 @@ fn about(kind: Kind) -> [&'static str; 2] {
 }
 
 #[allow(clippy::too_many_lines)] // One field per arm, read from top to bottom.
-fn body(
-    form: &Form,
-    setup: &Setup,
-    place: Where,
-    room: usize,
-    explained: bool,
-) -> Vec<(String, Style)> {
+fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String, Style)> {
     let marked = |field: Field| if form.current() == field { "▸" } else { " " };
     let style = |field: Field| {
         if form.current() == field {
@@ -317,7 +311,7 @@ fn body(
             lines.extend(about(form.kind).map(|l| (l.to_owned(), fg(theme::DIM))));
         }
     }
-    lines.extend(will_run(form, setup, place, room));
+    lines.extend(will_run(form, setup, room));
     if let Some(why) = &form.refused {
         lines.extend(why.lines().map(|line| (line.to_owned(), fg(theme::RED))));
     }
@@ -325,17 +319,13 @@ fn body(
 }
 
 /// Where it will run and the command, so that the person sees both before.
-fn will_run(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(String, Style)> {
+fn will_run(form: &Form, setup: &Setup, room: usize) -> Vec<(String, Style)> {
     let mut lines = Vec::new();
     lines.push((String::new(), fg(theme::TEXT)));
-    let place_line = match place {
-        Where::Tab(name) => {
-            let name = if name == "rex" { "Rex" } else { name };
-            format!("in a new {name} tab")
-        }
-        Where::Background => "opens here, in volee: a Claude background session".to_owned(),
-    };
-    lines.push((format!("WILL RUN  {place_line}"), bold(theme::MAUVE)));
+    lines.push((
+        "WILL RUN  opens here, in volee: a Claude background session".to_owned(),
+        bold(theme::MAUVE),
+    ));
     // Nothing is refused while a field is only empty: the command is shown
     // with a stand-in, and a refusal is said only for a name that was typed.
     let mut request = form.request();
@@ -345,12 +335,9 @@ fn will_run(form: &Form, setup: &Setup, place: Where, room: usize) -> Vec<(Strin
     if request.task.trim().is_empty() {
         "…".clone_into(&mut request.task);
     }
-    match plan(&request, setup, "…", place) {
+    match plan(&request, setup, "…", Where::Background) {
         Ok(plan) => {
-            let mut command = plan.shown();
-            if plan.place == Where::Background {
-                command = command.replacen(" -", " --bg -", 1);
-            }
+            let command = plan.shown().replacen(" -", " --bg -", 1);
             let width = room.saturating_sub(2).max(1);
             lines.extend(
                 wrap_command(&command, width, 3)

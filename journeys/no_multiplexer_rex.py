@@ -1,7 +1,6 @@
-"""With a multiplexer nothing changes: the same trip as `no_multiplexer`, volee in Rex.
+"""In a multiplexer, the same as without one: the trip of `no_multiplexer`, volee in Rex.
 
-A worker started with `+` opens in a new tab of volee's Rex session, as before (a window more
-in the session, a claude process under its name, nothing of it in volee's frame). A background
+A worker started with `+` opens in volee, with no window more in the Rex session. A background
 session that has no pane (`claude --bg`) opens in volee by Enter, shown by `claude attach` in
 the terminal volee holds, and `ctrl+q` gives the list back with the session still alive.
 
@@ -33,20 +32,22 @@ def run(j):
     session = j.rex_sessions[-1]
     j.require("volee is up in Rex", ui.sees("1 Tree", timeout=40))
 
-    # ---- a worker: a tab of the Rex session, as before ---------------------------------------
+    # ---- a worker: in volee, no tab --------------------------------------------------------
     before = len(windows(j, session))
     worker = j.prefix + "-w"
     new_worker(j, ui, sandbox, worker, "Reply with the single word ok. Use no tool.")
     ui.keys("Enter")
+    opened = N.opened(ui, worker, 90)
     found = j.wait(lambda: N.find_session(j, worker, sandbox), 90, 1)
     j.require("Claude Code lists the worker", found)
     N.adopt_id(j, found)
-    j.check("it opened in a new tab of the Rex session",
-            j.wait(lambda: len(windows(j, session)) > before, 30),
+    j.check("it opened in volee: Claude Code's screen is in its frame", opened, ui.screen()[-300:])
+    j.check("and in no new tab of the Rex session", len(windows(j, session)) == before,
             "{} window(s) before, {} now".format(before, len(windows(j, session))))
-    j.check("and not in volee: no agent screen in volee's frame, no `claude attach` under it",
-            "keys go to " + worker not in ui.screen() and not N.held_by_volee(j, found), ui.screen()[-300:])
     j.check("the old refusal is not on the screen", N.OLD_REFUSAL not in ui.screen())
+
+    ui.keys(N.BACK)
+    j.require("ctrl+q gives the list back after the worker", N.closed(ui, worker))
 
     # ---- a session with no pane: it opens in volee --------------------------------------------------
     name = j.prefix + "-bg"

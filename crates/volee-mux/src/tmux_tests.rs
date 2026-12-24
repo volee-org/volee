@@ -303,3 +303,24 @@ fn only_a_pane_volee_opened_is_closed() {
         [words(&["kill-pane", "-t", "%3"])]
     );
 }
+
+#[test]
+fn shift_enter_is_asked_for_only_in_the_format_volee_reads() {
+    #[derive(Debug)]
+    struct Options(&'static str, &'static str);
+    impl TmuxRunner for Options {
+        fn run(&self, _socket: &str, args: &[String]) -> Result<String, String> {
+            match args[2].as_str() {
+                "extended-keys" => Ok(format!("{}\n", self.0)),
+                // tmux before 3.5 has no such option.
+                _ if self.1.is_empty() => Err("invalid option".into()),
+                _ => Ok(format!("{}\n", self.1)),
+            }
+        }
+    }
+    let asked = |keys, format| options_tell_keys_apart(&Options(keys, format), "");
+    assert!(asked("on", "csi-u") && asked("always", "csi-u"));
+    assert!(!asked("off", "csi-u"));
+    assert!(!asked("on", "xterm"));
+    assert!(!asked("on", ""));
+}

@@ -858,7 +858,8 @@ impl App {
         }
     }
 
-    /// `p`: go to the agent in the multiplexer where that applies, and
+    /// `p` and `shift+enter`: go to the agent in the multiplexer volee runs in,
+    /// to its pane or else to a tab of its own, where that applies, and
     /// otherwise find out why not, to say it.
     pub(crate) fn go_there(&mut self) -> Option<Effect> {
         let why = match self.can_press(Do::There) {
@@ -872,11 +873,6 @@ impl App {
         }
         self.say(why);
         None
-    }
-
-    /// Where a launched agent goes.
-    pub(crate) fn launches_in(&self) -> Where {
-        crate::terminal::Way::for_new(self.inside).place()
     }
 
     /// The dialog of `+`, on the selection's repository.
@@ -1161,7 +1157,6 @@ impl App {
     }
 
     pub(crate) fn form_key(&mut self, key: KeyCode) -> Option<Effect> {
-        let place = self.launches_in();
         let Some(Overlay::New(form)) = &mut self.overlay else {
             return None;
         };
@@ -1219,7 +1214,8 @@ impl App {
                     form.refuse_name(taken);
                     return None;
                 }
-                if let Err(why) = launch::plan(&request, &self.launching, "…", place) {
+                if let Err(why) = launch::plan(&request, &self.launching, "…", Where::Background)
+                {
                     form.refuse(why);
                     return None;
                 }
@@ -1243,12 +1239,31 @@ impl App {
             if self.now >= self.note_until {
                 self.note = None;
             }
-            let effect = self.press(key);
+            // `shift+enter` is `p` wherever `enter` opens the agent.
+            let there = key.code == KeyCode::Enter
+                && key.modifiers.contains(KeyModifiers::SHIFT)
+                && self.on_an_agent();
+            let effect = self.press(if there {
+                KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)
+            } else {
+                key
+            });
             self.arm();
             self.played(effect)
         };
         self.catch_up();
         effect
+    }
+
+    /// Whether the keys are those of an agent: no window, no text to type.
+    fn on_an_agent(&self) -> bool {
+        self.setup.is_none()
+            && self.overlay.is_none()
+            && !self.filtering
+            && matches!(
+                self.act.mode,
+                crate::act::Mode::None | crate::act::Mode::Request(_) | crate::act::Mode::Work(_)
+            )
     }
 
     // One key per line, read from top to bottom.

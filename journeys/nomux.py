@@ -28,7 +28,7 @@ OLD_REFUSAL = "No multiplexer here"
 # What the step 4 screen said when the session opened in a tab of the multiplexer.
 OLD_TAB_WORDS = "a new tmux tab"
 # Step 4 with no multiplexer, and with tmux.
-STEP4_HERE = "opens a session in volee, in a terminal of its own"
+STEP4_HERE = "opens a session here, in volee"
 STEP4_TMUX = "in a new tmux tab"
 # Step "your AI is working", where ctrl+q comes back to.
 SETUP_BACK = ("your AI is working", "started in Claude Code's background",

@@ -133,8 +133,8 @@ pub(crate) enum Said {
 pub(crate) struct Sight {
     /// The multiplexer of the pane, and whether it was found for sure.
     pub(crate) found: Option<(&'static str, bool)>,
-    /// Whether "view in" applies.
-    pub(crate) there: bool,
+    /// The multiplexer `p` leads to, when it can: the one volee runs in.
+    pub(crate) there: Option<&'static str>,
     /// A multiplexer did not answer.
     pub(crate) silent: bool,
     /// The agent runs in Claude Code's background.
@@ -335,9 +335,8 @@ impl App {
             _ => {}
         }
         self.there = sight
-            .found
-            .filter(|_| sight.there)
-            .map(|(multiplexer, _)| (session.to_owned(), multiplexer));
+            .there
+            .map(|multiplexer| (session.to_owned(), multiplexer));
     }
 
     /// The answer to a `p` pressed where "view in" was not offered: it goes
@@ -357,7 +356,7 @@ impl App {
                 if self.hands_full() {
                     return None;
                 }
-                if sight.there {
+                if sight.there.is_some() {
                     return Some(Effect::See(session.to_owned()));
                 }
                 self.note = Some(why_not(&self.command, self.inside, &sight));

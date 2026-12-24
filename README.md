@@ -111,7 +111,7 @@ and `gh`. The daemon never starts an agent and never holds a terminal. Rules
 | `1` to `5` | Tree, All, Messages, Journal, Worktrees |
 | `↑↓←→` or `hjkl` | move |
 | `↵` | open the agent's screen inside volee (`ctrl+q` goes back to volee) |
-| `p` | go to its pane in Rex, tmux, tuios or herdr, when you use one |
+| `p` | show it in Rex, tmux, tuios or herdr, when volee runs in one: its pane, else a new tab |
 | `o` | open: the whole request, or the finished work |
 | `y` `a` `n` | allow once, always, deny |
 | `space a w` `a m` `a l` | new worker, mission or lead |
