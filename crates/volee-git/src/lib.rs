@@ -72,6 +72,7 @@ mod cli;
 mod command;
 mod error;
 mod forge;
+mod mission;
 mod parse;
 mod remote;
 mod replay;
@@ -83,6 +84,7 @@ pub use forge::{
     BranchHead, Forge, ForgeStatus, GhCli, LISTED, MERGED_READ, MergeMethod, MergedPullRequest,
     PullRequests,
 };
+pub use mission::{AdvanceRefusal, Advanced};
 pub use remote::RepoSlug;
 pub use replay::{Replay, taken_back};
 

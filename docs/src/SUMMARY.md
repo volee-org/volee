@@ -78,6 +78,7 @@
   - [0047. The Tree has levels, and what does not fit becomes an overview](adr/0047-the-tree-has-levels.md)
   - [0048. volee selects text itself, panel by panel](adr/0048-volee-selects-text-itself.md)
   - [0049. The worktrees show before they are read, and what shows is no proof](adr/0049-worktrees-show-before-they-are-read.md)
+  - [0050. A mission has one branch per repository, and its workers deliver into it](adr/0050-one-branch-per-mission.md)
   - [0051. A message to an agent is stored first, handed over once, and proven](adr/0051-writing-to-an-agent.md)
   - [0054. The birds are a screen of their own, and draw only facts](adr/0054-the-birds.md)
   - [Template](adr/template.md)

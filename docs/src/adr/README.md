@@ -54,6 +54,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0047](0047-the-tree-has-levels.md) | The Tree has levels, and what does not fit becomes an overview |
 | [0048](0048-volee-selects-text-itself.md) | volee selects text itself, panel by panel |
 | [0049](0049-worktrees-show-before-they-are-read.md) | The worktrees show before they are read, and what shows is no proof |
+| [0050](0050-one-branch-per-mission.md) | A mission has one branch per repository, and its workers deliver into it |
 | [0051](0051-writing-to-an-agent.md) | A message to an agent is stored first, handed over once, and proven |
 | [0054](0054-the-birds.md) | The birds are a screen of their own, and draw only facts |
 
