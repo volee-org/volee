@@ -655,3 +655,164 @@ fn the_first_screen_of_the_setup_is_left_at_once() {
     step(&mut app, Step::Projects);
     assert!(app.guarded());
 }
+
+/// The agent selected leaves the list by itself, and the selection moves.
+fn selected_leaves(app: &mut App) {
+    let on = app.selected.clone().unwrap();
+    let mut next = app.snapshot.clone();
+    next.agents.retain(|agent| agent.session_id != on);
+    app.by_itself(|app| app.take(next));
+    assert_ne!(app.selected, Some(on));
+}
+
+#[test]
+fn a_filter_typed_while_the_list_moves_is_whole_and_commands_nothing() {
+    // In one go, as a script or a fast hand, and at a usual pace.
+    for pace in [0, 15, 120] {
+        for moment in 0..=6 {
+            for before in [0, 100, 400] {
+                let mut app = app("web-checkout", Vec::new());
+                app.now += before;
+                for (at, c) in "/drone".chars().enumerate() {
+                    if at == moment {
+                        selected_leaves(&mut app);
+                    }
+                    app.now += pace;
+                    assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+                }
+                if moment == 6 {
+                    selected_leaves(&mut app);
+                }
+                assert!(app.filtering, "moment {moment}, pace {pace}");
+                assert_eq!(app.filter, "drone", "moment {moment}, pace {pace}");
+                assert_eq!(press(&mut app, KeyCode::Enter), None);
+                assert!(!app.filtering);
+            }
+        }
+    }
+}
+
+#[test]
+fn what_commits_nothing_is_never_held_as_a_list_moves() {
+    let moved = || {
+        let mut app = app("web-checkout", Vec::new());
+        selected_leaves(&mut app);
+        app
+    };
+    assert_eq!(press(&mut moved(), KeyCode::Char('q')), Some(Effect::Quit));
+    let mut app = moved();
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(press(&mut app, KeyCode::Char('q')), Some(Effect::Quit));
+    let mut app = moved();
+    press(&mut app, KeyCode::Char('4'));
+    assert_eq!(app.view, View::Journal);
+    let mut app = moved();
+    press(&mut app, KeyCode::Char('?'));
+    assert!(matches!(app.overlay, Some(Overlay::Help)));
+    let mut app = moved();
+    let on = app.selected.clone();
+    press(&mut app, KeyCode::Char('2'));
+    press(&mut app, KeyCode::Down);
+    assert_ne!(app.selected, on);
+    // What acts on the row is held, through a move and through the menu too.
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+    assert!(app.live.is_none());
+    let mut app = moved();
+    for c in [' ', 'a', 'k'] {
+        assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+    }
+    assert!(app.overlay.is_none() && matches!(app.act.mode, Mode::None));
+    assert!(screen(&mut app).contains("keys wait"));
+    // The menu was open when the list moved.
+    let mut app = self::app("web-checkout", Vec::new());
+    press(&mut app, KeyCode::Char(' '));
+    press(&mut app, KeyCode::Char('a'));
+    selected_leaves(&mut app);
+    assert_eq!(press(&mut app, KeyCode::Char('k')), None);
+    assert!(matches!(app.act.mode, Mode::None));
+    // What is not about the row goes on.
+    let mut app = moved();
+    for c in [' ', 'u', 't'] {
+        press(&mut app, KeyCode::Char(c));
+    }
+    assert!(matches!(app.overlay, Some(Overlay::Themes(_))));
+}
+
+#[test]
+fn a_held_key_holds_the_rest_of_its_burst() {
+    // `f` would ask for a fix of the new row: its text acts on nothing.
+    for before in [0, 300, 480] {
+        let mut app = app("web-checkout", Vec::new());
+        selected_leaves(&mut app);
+        app.now += before;
+        for c in "fquit 4 days/".chars() {
+            app.now += 15;
+            assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+        }
+        assert_eq!(app.view, View::Tree);
+        assert!(app.overlay.is_none() && !app.filtering);
+        // A pause ends it.
+        app.now += 260.max(500 - before);
+        assert_eq!(press(&mut app, KeyCode::Char('q')), Some(Effect::Quit));
+    }
+}
+
+#[test]
+fn a_filter_typed_as_a_tool_closes_is_whole() {
+    let mut app = app("web-checkout", Vec::new());
+    app.open_tool(crate::popup::Tool::for_tests());
+    press(&mut app, KeyCode::Char('q'));
+    app.now += 100;
+    let left = Said::Update(Update::Left("exit 0".to_owned()));
+    app.by_itself(|app| app.popup_said(left));
+    // The second `q` of an impatient hand still goes nowhere.
+    assert_eq!(press(&mut app, KeyCode::Char('q')), None);
+    app.now += 260;
+    for c in "/drone".chars() {
+        assert_eq!(press(&mut app, KeyCode::Char(c)), None);
+    }
+    assert_eq!(app.filter, "drone");
+}
+
+#[test]
+fn the_end_of_a_filter_does_not_open_the_row_that_just_came() {
+    let mut app = app("web-checkout", Vec::new());
+    press(&mut app, KeyCode::Char('/'));
+    selected_leaves(&mut app);
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+    assert!(!app.filtering);
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+    assert!(app.live.is_none() && app.dropped_words().is_some());
+}
+
+#[test]
+fn a_move_never_answers_the_request_that_just_came() {
+    let mut app = app("docs-api", Vec::new());
+    app.by_itself(|app| app.act.mode = Mode::Request("ask-1".to_owned()));
+    for code in [
+        KeyCode::Enter,
+        KeyCode::Char('y'),
+        KeyCode::Char('n'),
+        KeyCode::Char('1'),
+        KeyCode::Char('q'),
+        KeyCode::Char('/'),
+    ] {
+        app.guard.burst = 0;
+        assert_eq!(press(&mut app, code), None, "{code:?}");
+        assert!(matches!(app.act.mode, Mode::Request(_)), "{code:?}");
+    }
+}
+
+#[test]
+fn a_letter_that_changes_a_value_is_not_a_move() {
+    let mut app = app("docs-api", Vec::new());
+    app.by_itself(|app| app.act.mode = Mode::Request("ask-1".to_owned()));
+    for code in [KeyCode::Char('g'), KeyCode::Left, KeyCode::Tab] {
+        assert!(
+            app.drops(KeyEvent::new(code, KeyModifiers::NONE)),
+            "{code:?}"
+        );
+        app.guard.burst = 0;
+    }
+    assert!(!app.drops(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)));
+}

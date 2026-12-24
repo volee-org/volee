@@ -1006,6 +1006,12 @@ impl App {
                     }
                     crate::leader::To::Do(act) => {
                         self.overlay = None;
+                        // The session it would act on just took the place of
+                        // the one the menu was opened for.
+                        if self.guarded() && act.on_the_selection() {
+                            self.dropped("key");
+                            return None;
+                        }
                         return self.leader_do(act);
                     }
                 }
@@ -1283,8 +1289,7 @@ impl App {
         if self.popup.is_some() {
             return self.popup_key(key);
         }
-        if self.late_for_the_popup() {
-            self.dropped("key");
+        if self.late_for_the_popup() && self.drops_late(key) {
             return None;
         }
         if self.asks.is_some() {
@@ -1292,8 +1297,7 @@ impl App {
             self.arm();
             return self.played(effect);
         }
-        if self.late_for_the_asks() {
-            self.dropped("key");
+        if self.late_for_the_asks() && self.drops_late(key) {
             return None;
         }
         let effect = if self.live.is_some() {

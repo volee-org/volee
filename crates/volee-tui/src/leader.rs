@@ -38,6 +38,11 @@ pub(crate) enum Act {
 }
 
 impl Act {
+    /// Whether it acts on the session selected.
+    pub(crate) fn on_the_selection(self) -> bool {
+        !matches!(self.needs(), None | Some(Do::New | Do::Setup | Do::Demo))
+    }
+
     /// The action [`App::can`] answers for; `None` for what can always be
     /// done.
     pub(crate) fn needs(self) -> Option<Do> {

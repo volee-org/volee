@@ -2,11 +2,12 @@
 //!
 //! Most windows open, close and change by a key of the person. Some do by
 //! themselves: a request answered elsewhere, a view whose pane closed, a
-//! confirmation that comes with an answer of the daemon. Whoever is typing at
-//! that moment goes on for a few letters, and each letter is a command
-//! somewhere. So one rule holds for the whole interface: when what the keys
-//! act on changes and no key did it, the keys that follow are dropped for a
-//! moment, and the bottom line says it. The keys that leave always pass.
+//! confirmation that comes with an answer of the daemon, a list whose selected
+//! row ends. So one rule holds for the whole interface: for a moment after what
+//! the keys act on was replaced and no key did it, a key that would act on the
+//! replacement is held, and the bottom line says it. What commits nothing (a
+//! filter, a move, a view, the menu, help, leaving) goes through, and a key
+//! that is held takes the rest of its burst with it, never a part.
 
 use std::mem::{Discriminant, discriminant};
 
@@ -26,6 +27,9 @@ const TYPING_MS: i64 = 1_000;
 /// The longest that keys are dropped, however fast the person types on.
 const LONGEST_MS: i64 = 3_000;
 
+/// Keys closer than this are one burst: held or taken together.
+const BURST_MS: i64 = 250;
+
 /// How long the bottom line says that a key was dropped.
 const SAID_MS: i64 = 1_500;
 
@@ -39,7 +43,10 @@ enum Surface {
     Live(String, bool),
     /// A step of the setup, and the line the arrows are on.
     Setup(Step, Option<String>),
-    Filter,
+    /// The filter being typed, and the session it selects.
+    Filter(Option<String>),
+    /// The menu, and the session it is about.
+    Menu(Option<String>),
     Overlay(Discriminant<Overlay>),
     Window(Window),
     /// The views: the session selected, and the row under the cursor.
@@ -56,17 +63,48 @@ pub(crate) struct Before {
     text: bool,
 }
 
-/// The keys dropped since something changed by itself.
-#[derive(Clone, Copy, Debug, Default)]
+/// What is held after a change, from the least to the most.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum Held {
+    /// Another row came under the cursor: the keys that act on a row.
+    #[default]
+    Row,
+    /// Another screen: all but the keys that only move or look.
+    Screen,
+    /// Text was being typed, or goes to an agent now: everything.
+    Text,
+}
+
+/// The keys held since something changed by itself.
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Guard {
     until: i64,
-    /// A sentence was being typed: each letter dropped is waited for again,
-    /// until then.
-    renewed_until: Option<i64>,
+    held: Held,
+    /// What was on screen then: a window the person opened since has its keys.
+    at: Option<Surface>,
+    /// A key was dropped: those that follow without a pause go with it.
+    burst: i64,
+    /// The end of the longest wait.
+    longest: i64,
     /// The last key typed, and when.
     last: Option<(KeyEvent, i64)>,
     /// What was dropped last, and when.
     dropped: Option<(&'static str, i64)>,
+}
+
+/// Whether both are the same list or text, on another row. The end of a filter
+/// leaves the list it chose in.
+fn same_place(old: &Surface, new: &Surface) -> bool {
+    let projects = |window: &Window| window.0 == discriminant(&Mode::Projects);
+    match (old, new) {
+        (Surface::Views(..), Surface::Views(..))
+        | (Surface::Filter(_), Surface::Filter(_) | Surface::Views(..))
+        | (Surface::Menu(_), Surface::Menu(_))
+        | (Surface::Asks(None, _), Surface::Asks(None, _)) => true,
+        (Surface::Setup(old, _), Surface::Setup(new, _)) => old == new,
+        (Surface::Window(was), Surface::Window(is)) => was == is || (projects(was) && projects(is)),
+        (old, new) => old == new,
+    }
 }
 
 impl App {
@@ -111,7 +149,8 @@ impl App {
             .filter(|overlay| !matches!(overlay, Overlay::Told(_)));
         match (overlay, &self.setup) {
             (None, Some(wizard)) => Surface::Setup(wizard.step, wizard.line()),
-            _ if self.filtering => Surface::Filter,
+            _ if self.filtering => Surface::Filter(self.selected.clone()),
+            (Some(Overlay::Leader(_)), _) => Surface::Menu(self.selected.clone()),
             (Some(overlay), _) => Surface::Overlay(discriminant(overlay)),
             _ => open.map_or_else(
                 || {
@@ -130,14 +169,14 @@ impl App {
     /// Whether the keys write text now.
     fn writes(&self) -> bool {
         match self.surface() {
-            Surface::Popup | Surface::Filter => true,
+            Surface::Popup | Surface::Filter(_) => true,
             Surface::Live(_, typing) => typing,
             Surface::Overlay(_) => matches!(self.overlay, Some(Overlay::New(_))),
             Surface::Asks(..) | Surface::Window(_) => {
                 self.act.typing()
                     || matches!(self.act.mode, Mode::Fix { .. } | Mode::CloseMission { .. })
             }
-            Surface::Setup(..) | Surface::Views(..) => false,
+            Surface::Setup(..) | Surface::Views(..) | Surface::Menu(_) => false,
         }
     }
 
@@ -173,14 +212,22 @@ impl App {
             .guard
             .last
             .is_some_and(|(_, at)| self.now - at < TYPING_MS);
-        // Neither the end of a sentence for the agent that left, nor one
-        // without its beginning for the agent that came.
-        if typing && (before.text || self.writes()) {
-            self.guard
-                .renewed_until
-                .get_or_insert(self.now + LONGEST_MS);
+        let held = if same_place(&before.surface, &after) {
+            Held::Row
+        } else if matches!(after, Surface::Live(_, true)) || (typing && before.text) {
+            // Neither the end of a sentence for the agent that left, nor one
+            // without its beginning for the agent that came.
+            Held::Text
+        } else {
+            Held::Screen
+        };
+        if !self.guarded() {
+            self.guard.held = held;
+            self.guard.longest = self.now + LONGEST_MS;
         }
+        self.guard.held = self.guard.held.max(held);
         self.guard.until = self.now + GUARD_MS;
+        self.guard.at = Some(after);
     }
 
     /// Whether the last key is one that ends a tool: then it did not end by
@@ -212,20 +259,79 @@ impl App {
             return true;
         }
         self.guard.last = Some((key, self.now));
-        if !self.guarded() {
-            self.guard.renewed_until = None;
-            return false;
-        }
         if self.leaves(key) {
+            self.guard.burst = 0;
             return false;
         }
-        let letter = matches!(key.code, KeyCode::Char(_))
-            && (key.modifiers - KeyModifiers::SHIFT).is_empty();
-        if let Some(longest) = self.guard.renewed_until.filter(|_| letter) {
-            let wanted = (self.now + GUARD_MS).min(longest);
-            self.guard.until = self.guard.until.max(wanted);
+        let surface = self.surface();
+        let in_burst = self.now < self.guard.burst;
+        let same = self
+            .guard
+            .at
+            .as_ref()
+            .is_some_and(|at| same_place(at, &surface));
+        let held = self.now < self.guard.until && same && !self.passes(key, self.guard.held);
+        if !held && !in_burst {
+            return false;
         }
+        let sentence = same && self.guard.held == Held::Text;
+        self.hold_the_burst(key, if sentence { GUARD_MS } else { BURST_MS });
         self.dropped("key")
+    }
+
+    /// The keys that follow `key`, just dropped, for `pause` without a key, go
+    /// with it: half a word is worse than none. A key that is in no text (an
+    /// arrow held down) makes nothing wait.
+    fn hold_the_burst(&mut self, key: KeyEvent, pause: i64) {
+        let text = matches!(key.code, KeyCode::Char(_) | KeyCode::Enter)
+            && (key.modifiers - KeyModifiers::SHIFT).is_empty();
+        if !text {
+            return;
+        }
+        if self.now >= self.guard.longest && self.now >= self.guard.burst {
+            self.guard.longest = self.now + LONGEST_MS;
+        }
+        self.guard.burst = (self.now + pause).min(self.guard.longest);
+    }
+
+    /// Whether a key typed just after the person closed a window is dropped,
+    /// with the rest of its burst: it may belong to that window.
+    pub(crate) fn drops_late(&mut self, key: KeyEvent) -> bool {
+        let in_the_list = matches!(self.surface(), Surface::Views(..) | Surface::Filter(_));
+        if in_the_list && self.passes(key, Held::Screen) {
+            return false;
+        }
+        self.hold_the_burst(key, BURST_MS);
+        self.dropped("key")
+    }
+
+    /// Whether `key` commits nothing on what is there now, so that it goes
+    /// through whatever changed.
+    fn passes(&self, key: KeyEvent, held: Held) -> bool {
+        let now = self.surface();
+        // The filter takes text, and the menu holds its own actions.
+        if matches!(now, Surface::Filter(_) | Surface::Menu(_)) {
+            return true;
+        }
+        let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
+        if held == Held::Text || !plain {
+            return false;
+        }
+        let in_views = matches!(now, Surface::Views(..));
+        match key.code {
+            KeyCode::Up | KeyCode::Down => true,
+            // In a text they are its letters, held or taken with the others.
+            KeyCode::Char('j' | 'k' | '?') => !self.writes(),
+            // Elsewhere than in the views, some of these change a value.
+            KeyCode::Left
+            | KeyCode::Right
+            | KeyCode::Tab
+            | KeyCode::BackTab
+            | KeyCode::Char('h' | 'l' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '1'..='5') => in_views,
+            // It closed the window that went, if one did.
+            KeyCode::Char('q') => held == Held::Row,
+            _ => false,
+        }
     }
 
     /// Whether `key` only leaves: it is never dropped. `esc` interrupts an
@@ -246,7 +352,19 @@ impl App {
 
     /// Whether what is typed or pasted now was meant for something else.
     pub(crate) fn guarded(&self) -> bool {
-        self.now < self.guard.until
+        self.now < self.guard.until.max(self.guard.burst)
+    }
+
+    /// Whether a paste is dropped: it is text, for what takes text.
+    pub(crate) fn drops_paste(&self) -> bool {
+        let surface = self.surface();
+        let same = self
+            .guard
+            .at
+            .as_ref()
+            .is_some_and(|at| same_place(at, &surface));
+        let held = self.now < self.guard.until && same && !matches!(surface, Surface::Filter(_));
+        held || self.now < self.guard.burst
     }
 
     /// What the bottom line says of the keys dropped.
