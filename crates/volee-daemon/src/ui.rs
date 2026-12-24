@@ -325,8 +325,11 @@ async fn feed(
                 }
                 // Both remember what they already said, and a question its
                 // lead has first (ADR 0031) becomes new to them when it is due.
-                let (calls, next) =
-                    crate::delegation::calls_the_person(&published, crate::acts::now_ms());
+                let (calls, next) = crate::delegation::calls_the_person(
+                    &published,
+                    shared.settings.reports,
+                    crate::acts::now_ms(),
+                );
                 rings_at = next;
                 if let Some(notifier) = &notifier {
                     told.tell(notifier, &calls, watched);

@@ -128,9 +128,15 @@ pub(crate) fn lead_above<'a>(snapshot: &'a Snapshot, session: &str) -> Option<&'
 /// When the question of `card` starts to call the person, with a sound or a
 /// notification, if its lead has it first; `None` when it calls them at once:
 /// a permission, a question addressed to them (`ask_human`), no lead above, or
-/// a lead that is stopped or that volee could not reach.
-fn rings_at(snapshot: &Snapshot, card: &DecisionCard) -> Option<i64> {
+/// a lead that will not hear of it now: it is stopped, volee could not reach
+/// it, or the person's `reports` keep volee from telling it.
+fn rings_at(
+    snapshot: &Snapshot,
+    card: &DecisionCard,
+    reports: volee_config::Reports,
+) -> Option<i64> {
     if !snapshot.lead_answers
+        || !reports.enabled
         || card.kind != DecisionKind::Question
         || card.id.starts_with(crate::questions::CARD_PREFIX)
     {
@@ -141,7 +147,8 @@ fn rings_at(snapshot: &Snapshot, card: &DecisionCard) -> Option<i64> {
     let unreached = lead.report.as_ref().is_some_and(|report| {
         report.state == NoticeState::NotDelivered && report.created_at >= card.created_at
     });
-    if gone || unreached {
+    let rests = matches!(lead.state, Some(AgentState::Idle | AgentState::Done));
+    if gone || unreached || rests && !reports.wake {
         return None;
     }
     let hold = card.expires_at.saturating_sub(card.created_at).max(0);
@@ -151,11 +158,15 @@ fn rings_at(snapshot: &Snapshot, card: &DecisionCard) -> Option<i64> {
 /// `snapshot` with only the requests that call the person `now`, and when the
 /// next one will if its lead does not answer it. The person sees them all in
 /// For you: this is about what makes a noise.
-pub(crate) fn calls_the_person(snapshot: &Snapshot, now: i64) -> (Snapshot, Option<i64>) {
+pub(crate) fn calls_the_person(
+    snapshot: &Snapshot,
+    reports: volee_config::Reports,
+    now: i64,
+) -> (Snapshot, Option<i64>) {
     let mut calls = snapshot.clone();
     let mut next = None::<i64>;
     calls.decisions.retain(|card| {
-        let later = rings_at(snapshot, card).filter(|at| *at > now);
+        let later = rings_at(snapshot, card, reports).filter(|at| *at > now);
         if let Some(at) = later {
             next = Some(next.map_or(at, |n| n.min(at)));
         }
@@ -473,16 +484,25 @@ mod tests {
     }
 
     fn calls(tree: &Snapshot, now: i64) -> bool {
-        !calls_the_person(tree, now).0.decisions.is_empty()
+        !calls_the_person(tree, volee_config::Reports::default(), now)
+            .0
+            .decisions
+            .is_empty()
     }
 
     #[test]
     fn a_question_the_lead_has_is_silent_then_calls_the_person_when_nobody_answers() {
         let mut tree = asked("d1");
-        assert_eq!(calls_the_person(&tree, 0).1, Some(LEAD_FIRST_MS));
+        assert_eq!(
+            calls_the_person(&tree, volee_config::Reports::default(), 0).1,
+            Some(LEAD_FIRST_MS)
+        );
         assert!(!calls(&tree, LEAD_FIRST_MS - 1));
         assert!(calls(&tree, LEAD_FIRST_MS));
-        assert_eq!(calls_the_person(&tree, LEAD_FIRST_MS).1, None);
+        assert_eq!(
+            calls_the_person(&tree, volee_config::Reports::default(), LEAD_FIRST_MS).1,
+            None
+        );
         // Held for less: it rings while volee can still answer it.
         tree.decisions[0].expires_at = 60_000;
         assert!(!calls(&tree, 29_999) && calls(&tree, 30_000));
@@ -528,5 +548,19 @@ mod tests {
         assert!(calls(&unreached, 2));
         unreached.agents[0].report = Some(failed(-1));
         assert!(!calls(&unreached, 2));
+        // The person's settings: volee tells it nothing, or does not wake it.
+        let with = |state, enabled, wake| {
+            let mut tree = asked("d1");
+            tree.agents[0].state = Some(state);
+            let reports = volee_config::Reports { enabled, wake };
+            !calls_the_person(&tree, reports, 0).0.decisions.is_empty()
+        };
+        assert!(with(AgentState::Working, false, true));
+        assert!(with(AgentState::Idle, true, false));
+        assert!(
+            !with(AgentState::Working, true, false),
+            "its next hook says it"
+        );
+        assert!(!with(AgentState::Idle, true, true));
     }
 }
