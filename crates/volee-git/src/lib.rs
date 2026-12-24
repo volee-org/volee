@@ -68,6 +68,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use volee_core::delivery::Delivery;
 
+pub mod builds;
+pub mod carry;
 mod cli;
 mod command;
 mod error;

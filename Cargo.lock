@@ -2339,6 +2339,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "volee-prepare"
+version = "0.23.1"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "volee-proto"
 version = "0.23.1"
 dependencies = [
