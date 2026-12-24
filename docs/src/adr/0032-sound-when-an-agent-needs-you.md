@@ -71,6 +71,8 @@ keeps (`tui.json`) with `config.lua` winning key by key.
 
 - A person with a machine that has no player, or `sound.enabled = false`, hears
   nothing and loses nothing else.
+- When the person lets their lead answer for them, a question the lead has first
+  waits before it rings ([0031](0031-the-lead-answers-for-the-person.md)).
 - A sound plays even when a notification was suppressed because an interface was
   open. This is intended.
 - The daemon spawns a short-lived process per sound, like the notification does.

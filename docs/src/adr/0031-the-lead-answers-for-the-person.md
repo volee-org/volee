@@ -44,6 +44,13 @@ refused a yes it could not check.
 - **The question reaches the lead.** On, the report of
   [0030](0030-reports-to-the-parent.md) goes to the lead, waking it, whatever
   the depth; a coordinator in between is only told, and is not woken.
+- **It does not ring for the person while the lead has it.** The card shows in
+  For you at once, but the sound ([0032](0032-sound-when-an-agent-needs-you.md))
+  and the notification wait two minutes, or half of the question's hold when
+  that is shorter: long enough for a wake and a turn of the lead, short enough
+  that volee can still take the person's answer. They come at once for what the
+  lead cannot answer: a permission, an `ask_human` question, an agent with no
+  lead above it, a lead that is stopped or that volee could not reach.
 - **The first answer wins.** The person still sees the card and may answer in
   volee or in the terminal. Whoever comes second is told how it ended:
   "answered by the lead boss", "answered by the person in volee", "answered in

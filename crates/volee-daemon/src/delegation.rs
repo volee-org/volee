@@ -12,11 +12,18 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
 
+use volee_core::state::AgentState;
 use volee_proto::mission::display_name;
-use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_proto::notice::NoticeState;
+use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
 /// What turns it on, as the person writes it.
 pub(crate) const LINE: &str = "lead = { answers = true }";
+
+/// How long a question is the lead's before it rings for the person: a wake a
+/// minute at most, and the time of a turn. Half of its hold when that is
+/// shorter: what nobody answers must ring while volee can still answer it.
+const LEAD_FIRST_MS: i64 = 2 * 60_000;
 
 type Stamp = Option<(SystemTime, u64)>;
 
@@ -116,6 +123,45 @@ pub(crate) fn lead_above<'a>(snapshot: &'a Snapshot, session: &str) -> Option<&'
     above(snapshot, session)
         .into_iter()
         .find(|agent| agent.place == Place::Lead)
+}
+
+/// When the question of `card` starts to call the person, with a sound or a
+/// notification, if its lead has it first; `None` when it calls them at once:
+/// a permission, a question addressed to them (`ask_human`), no lead above, or
+/// a lead that is stopped or that volee could not reach.
+fn rings_at(snapshot: &Snapshot, card: &DecisionCard) -> Option<i64> {
+    if !snapshot.lead_answers
+        || card.kind != DecisionKind::Question
+        || card.id.starts_with(crate::questions::CARD_PREFIX)
+    {
+        return None;
+    }
+    let lead = lead_above(snapshot, &card.session_id)?;
+    let gone = !lead.alive || matches!(lead.state, Some(AgentState::Stopped | AgentState::Lost));
+    let unreached = lead.report.as_ref().is_some_and(|report| {
+        report.state == NoticeState::NotDelivered && report.created_at >= card.created_at
+    });
+    if gone || unreached {
+        return None;
+    }
+    let hold = card.expires_at.saturating_sub(card.created_at).max(0);
+    Some(card.created_at + LEAD_FIRST_MS.min(hold / 2))
+}
+
+/// `snapshot` with only the requests that call the person `now`, and when the
+/// next one will if its lead does not answer it. The person sees them all in
+/// For you: this is about what makes a noise.
+pub(crate) fn calls_the_person(snapshot: &Snapshot, now: i64) -> (Snapshot, Option<i64>) {
+    let mut calls = snapshot.clone();
+    let mut next = None::<i64>;
+    calls.decisions.retain(|card| {
+        let later = rings_at(snapshot, card).filter(|at| *at > now);
+        if let Some(at) = later {
+            next = Some(next.map_or(at, |n| n.min(at)));
+        }
+        later.is_none()
+    });
+    (calls, next)
 }
 
 /// Whether `caller` may answer the question of `child` for the person.
@@ -303,5 +349,83 @@ mod tests {
         assert!(setting.on());
         std::fs::write(&file, "return { lead = { answers = } } -- broken").expect("written");
         assert!(!setting.on());
+    }
+
+    /// A question of `api`, asked at 0 and held ten minutes.
+    fn asked(id: &str) -> Snapshot {
+        let mut tree = tree();
+        tree.lead_answers = true;
+        tree.decisions.push(DecisionCard {
+            id: id.to_owned(),
+            kind: DecisionKind::Question,
+            session_id: "api".to_owned(),
+            tool_name: "AskUserQuestion".to_owned(),
+            summary: "Publish?".to_owned(),
+            tool_input: serde_json::Value::Null,
+            suggestions: Vec::new(),
+            questions: serde_json::Value::Null,
+            created_at: 0,
+            expires_at: 600_000,
+            asked_by: None,
+        });
+        tree
+    }
+
+    fn calls(tree: &Snapshot, now: i64) -> bool {
+        !calls_the_person(tree, now).0.decisions.is_empty()
+    }
+
+    #[test]
+    fn a_question_the_lead_has_is_silent_then_calls_the_person_when_nobody_answers() {
+        let mut tree = asked("d1");
+        assert_eq!(calls_the_person(&tree, 0).1, Some(LEAD_FIRST_MS));
+        assert!(!calls(&tree, LEAD_FIRST_MS - 1));
+        assert!(calls(&tree, LEAD_FIRST_MS));
+        assert_eq!(calls_the_person(&tree, LEAD_FIRST_MS).1, None);
+        // Held for less: it rings while volee can still answer it.
+        tree.decisions[0].expires_at = 60_000;
+        assert!(!calls(&tree, 29_999) && calls(&tree, 30_000));
+    }
+
+    #[test]
+    fn a_request_that_is_the_persons_calls_them_at_once() {
+        // The setting is off.
+        let mut off = asked("d1");
+        off.lead_answers = false;
+        assert!(calls(&off, 0));
+        // A question for them by name, and a permission.
+        assert!(calls(&asked("msg:1"), 0));
+        let mut permission = asked("d1");
+        permission.decisions[0].kind = DecisionKind::Permission;
+        assert!(calls(&permission, 0));
+    }
+
+    #[test]
+    fn a_question_whose_lead_cannot_answer_calls_the_person_at_once() {
+        // No lead above.
+        let mut alone = asked("d1");
+        alone.decisions[0].session_id = "solo".to_owned();
+        assert!(calls(&alone, 0));
+        // It is stopped, or its process is gone.
+        let mut stopped = asked("d1");
+        stopped.agents[0].state = Some(AgentState::Stopped);
+        assert!(calls(&stopped, 0));
+        let mut gone = asked("d1");
+        gone.agents[0].alive = false;
+        assert!(calls(&gone, 0));
+        // volee could not bring it the question; an older failure says nothing.
+        let mut unreached = asked("d1");
+        let failed = |created_at| volee_proto::report::ReportView {
+            state: NoticeState::NotDelivered,
+            summary: String::new(),
+            created_at,
+            via: None,
+            why: None,
+            waiting: 0,
+        };
+        unreached.agents[0].report = Some(failed(1));
+        assert!(calls(&unreached, 2));
+        unreached.agents[0].report = Some(failed(-1));
+        assert!(!calls(&unreached, 2));
     }
 }

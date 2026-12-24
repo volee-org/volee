@@ -224,6 +224,8 @@ async fn feed(
     let mut published = Snapshot::default();
     let mut told = Told::default();
     let mut heard = Heard::default();
+    // When a question left to its lead starts to call the person.
+    let mut rings_at = None::<i64>;
     loop {
         // Seen now: what changes while building wakes the loop again.
         for receiver in [
@@ -270,14 +272,19 @@ async fn feed(
                     snapshot.revision = revision;
                     published = snapshot.clone();
                     sender.send_replace(Some(Arc::new(snapshot)));
-                    if let Some(notifier) = &notifier {
-                        // One receiver is the daemon's own; the others are
-                        // interfaces.
-                        told.tell(notifier, &published, sender.receiver_count() > 1);
-                    }
-                    if let Some(chime) = &chime {
-                        heard.hear(chime, &published, std::time::Instant::now());
-                    }
+                }
+                // Both remember what they already said, and a question its
+                // lead has first (ADR 0031) becomes new to them when it is due.
+                let (calls, next) =
+                    crate::delegation::calls_the_person(&published, crate::acts::now_ms());
+                rings_at = next;
+                if let Some(notifier) = &notifier {
+                    // One receiver is the daemon's own; the others are
+                    // interfaces.
+                    told.tell(notifier, &calls, sender.receiver_count() > 1);
+                }
+                if let Some(chime) = &chime {
+                    heard.hear(chime, &calls, std::time::Instant::now());
                 }
             }
             Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),
@@ -289,10 +296,20 @@ async fn feed(
             () = changed(&mut launched) => {}
             () = changed(&mut asked) => {}
             () = changed(&mut described) => {}
+            () = until(rings_at) => {}
             _ = stop.changed() => return,
         }
         tokio::time::sleep(SETTLE).await;
     }
+}
+
+/// Waits for the time `at`, in milliseconds; for ever without one.
+async fn until(at: Option<i64>) {
+    let Some(at) = at else {
+        return std::future::pending().await;
+    };
+    let left = u64::try_from(at - crate::acts::now_ms()).unwrap_or(0);
+    tokio::time::sleep(Duration::from_millis(left)).await;
 }
 
 /// `ui.subscribe`: the current snapshot, then each new one.

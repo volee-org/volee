@@ -80,6 +80,8 @@ struct Running {
     work: std::path::PathBuf,
     harness: Arc<FakeHarness>,
     sockets: std::path::PathBuf,
+    /// How many sounds the daemon made.
+    rung: Arc<std::sync::atomic::AtomicUsize>,
     _dir: tempfile::TempDir,
 }
 
@@ -94,8 +96,13 @@ fn listed(work: &std::path::Path, id: &str, name: &str, state: AgentState) -> Li
 }
 
 /// A daemon with a lead, a coordinator in `coordinator` state and its worker.
-#[allow(clippy::too_many_lines)] // The whole daemon, set up in one place.
 async fn start(coordinator: AgentState, wake: bool) -> Running {
+    start_holding(coordinator, wake, 600).await
+}
+
+/// The same, a request being held for `hold` seconds.
+#[allow(clippy::too_many_lines)] // The whole daemon, set up in one place.
+async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Running {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let paths = Paths::rooted(root.join("volee"));
@@ -135,6 +142,14 @@ async fn start(coordinator: AgentState, wake: bool) -> Running {
         ..EvidenceSources::default()
     };
     evidence.settings.reports.wake = wake;
+    let rung = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = Arc::clone(&rung);
+    evidence.chime = Some(volee_daemon::Chime::new(
+        volee_sound::Settings::default,
+        move |_, _| {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        },
+    ));
     // Never the machine's own `claude`: a stopped parent is resumed with it.
     "/nonexistent/claude".clone_into(&mut evidence.settings.claude.command);
     let config = Config {
@@ -147,7 +162,7 @@ async fn start(coordinator: AgentState, wake: bool) -> Running {
             token: TOKEN.into(),
             database: database.clone(),
             hold: HoldSettings {
-                permission_timeout: Duration::from_secs(600),
+                permission_timeout: Duration::from_secs(hold),
             },
         }),
         agents_view: Some(AgentsViewConfig {
@@ -174,6 +189,7 @@ async fn start(coordinator: AgentState, wake: bool) -> Running {
         work,
         harness,
         sockets,
+        rung,
         _dir: dir,
     };
     for (session, role) in [
@@ -675,4 +691,58 @@ async fn a_tool_permission_stays_the_persons_even_when_the_lead_answers_for_them
     );
     assert!(!hook.is_finished(), "the person's card still waits");
     hook.abort();
+}
+
+/// Asks a question as `s-api`, held for `hold` seconds, with the setting `on`;
+/// says how long after the card the first sound came, watching for `watch`.
+async fn first_sound(on: bool, hold: u64, watch: Duration) -> Option<Duration> {
+    let mut running = start_holding(AgentState::Working, false, hold).await;
+    let paths = Paths::rooted(running.work.parent().unwrap().join("volee"));
+    std::fs::create_dir_all(&paths.config_dir).unwrap();
+    std::fs::write(
+        paths.config_file(),
+        format!("return {{ lead = {{ answers = {on} }} }}"),
+    )
+    .unwrap();
+    let question = json!({
+        "hook_event_name": "PermissionRequest",
+        "session_id": "s-api",
+        "cwd": running.work,
+        "tool_name": "AskUserQuestion",
+        "tool_input": {"questions": [{
+            "question": "Publish?",
+            "header": "Publish",
+            "multiSelect": false,
+            "options": [{"label": "yes", "description": ""}, {"label": "no", "description": ""}],
+        }]},
+    });
+    let addr = running.addr;
+    let hook = tokio::spawn(async move { post(addr, "PermissionRequest", &question).await });
+    let asked = until(&mut running.updates, |s| !s.decisions.is_empty()).await;
+    let card = &asked.decisions[0];
+    let seconds = (card.expires_at - card.created_at) / 1000;
+    assert_eq!(seconds, i64::try_from(hold).unwrap(), "how long it is held");
+    let shown = std::time::Instant::now();
+    let mut heard = None;
+    while heard.is_none() && shown.elapsed() < watch {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        heard =
+            (running.rung.load(std::sync::atomic::Ordering::SeqCst) > 0).then(|| shown.elapsed());
+    }
+    hook.abort();
+    heard
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_the_lead_has_first_rings_only_when_it_stays_unanswered() {
+    let (off, first, due) = tokio::join!(
+        first_sound(false, 600, Duration::from_secs(10)),
+        first_sound(true, 600, Duration::from_secs(10)),
+        first_sound(true, 16, Duration::from_secs(14)),
+    );
+    assert!(off.is_some(), "it rings for the person when it is theirs");
+    assert_eq!(first, None, "the lead has it first");
+    // Nothing changes on the screen: the clock alone makes it ring.
+    let due = due.expect("nobody answered: it rings");
+    assert!(due > Duration::from_secs(6), "{due:?}");
 }
