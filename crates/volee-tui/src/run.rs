@@ -27,6 +27,7 @@ use volee_proto::act::{
 };
 use volee_proto::blocking;
 use volee_proto::methods::{Empty, Method};
+use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
@@ -417,7 +418,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::CheckEnd(session)) => {
                     check_end(&app, session, &options.socket, &home, &sender);
                 }
-                Some(Effect::End(session, target)) => finish(&app, &session, target, &sender),
+                Some(Effect::End(session, target)) => {
+                    finish(&app, &session, target, &options.socket, &sender);
+                }
                 Some(Effect::PlanClose(mission)) => {
                     plan_close(&app, mission, &options.socket, &home, &sender);
                 }
@@ -1004,19 +1007,25 @@ fn close_mission(
 }
 
 /// Ends what was confirmed, off the loop.
-fn finish(app: &App, session: &str, target: end::Target, sender: &Sender<Message>) {
+fn finish(app: &App, session: &str, target: end::Target, socket: &Path, sender: &Sender<Message>) {
     let agent = app.agent(session);
     let cwd = agent.map(|agent| agent.cwd.clone()).unwrap_or_default();
     let name = agent.map_or_else(|| session.to_owned(), App::name);
     let (claude, session) = (app.launching.claude.clone(), session.to_owned());
-    let sender = sender.clone();
+    let (socket, sender) = (socket.to_owned(), sender.clone());
     thread::spawn(move || {
         // The confirmation may have waited: the process is read again, so
         // that nothing else is ever signalled.
         let still =
             end::listing(&claude).is_ok_and(|listed| end::still(&session, &listed, &target));
         let ended = if still {
-            end::end(&target, &claude, &cwd)
+            // The daemon must not start it again for a report (ADR 0030).
+            end::announce(&socket, EndingParams::ends(&session));
+            let ended = end::end(&target, &claude, &cwd);
+            if ended.is_err() {
+                end::announce(&socket, EndingParams::kept(&session));
+            }
+            ended
         } else {
             Err("it changed since you were asked: nothing was done.".to_owned())
         };

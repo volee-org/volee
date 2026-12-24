@@ -51,7 +51,8 @@ refused a yes it could not check.
   that is shorter: long enough for a wake and a turn of the lead, short enough
   that volee can still take the person's answer. They come at once for what the
   lead cannot answer: a permission, an `ask_human` question, an agent with no
-  lead above it, a lead that is stopped or that volee could not reach.
+  lead above it, a lead that is stopped or that volee could not reach, or that
+  the person's `reports` settings keep from hearing of it now.
 - **The answer goes to the question that was read.** The report gives the id of
   the question, and an agent must repeat it: an agent answered in its terminal
   may have asked something else meanwhile, and a yes to "run the tests again?"

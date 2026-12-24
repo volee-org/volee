@@ -888,7 +888,7 @@ mod tests {
             assert_eq!(decisions.cards().len(), 1, "the dialog still waits");
             // The session's own next tool: the dialog is behind it.
             decisions.observe(&seen("PreToolUse", None));
-            assert!(decisions.cards().is_empty());
+            assert_eq!(decisions.cards(), Vec::new());
             assert_eq!(task.await.unwrap(), None);
         }
         // The request of a subagent ends when that one goes on, not another.
@@ -901,7 +901,7 @@ mod tests {
         decisions.observe(&seen("PreToolUse", Some("another")));
         assert_eq!(decisions.cards().len(), 1);
         decisions.observe(&seen("PreToolUse", Some("sub")));
-        assert!(decisions.cards().is_empty());
+        assert_eq!(decisions.cards(), Vec::new());
         assert_eq!(task.await.unwrap(), None);
     }
 

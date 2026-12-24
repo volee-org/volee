@@ -325,7 +325,9 @@ fn child_reports(shared: &Shared, session: Option<&str>, event: &str) -> Option<
         let taken = file.take(session, event, &program, now);
         let changed = taken.is_some();
         (taken, changed)
-    })?;
+    })
+    // Not marked as handed over: it is not, or each hook would carry it.
+    .ok()??;
     if let Some(actions) = &shared.actions {
         for report in &taken {
             crate::reports::note(

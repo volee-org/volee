@@ -21,7 +21,7 @@ use serde_json::Value;
 use tokio::sync::{Notify, mpsc, watch};
 use volee_core::state::AgentState;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
-use volee_proto::records::{CloseMissionParams, CloseParams, LaunchRecord};
+use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
@@ -773,6 +773,34 @@ pub(crate) async fn close_mission(
     };
     journal_close(shared, &name, who.is_some(), &message);
     shown_closed(shared, &name).await;
+    // Once the view no longer shows its agents, so that nothing says it anew.
+    if let Some(path) = reports_file(shared) {
+        crate::reports::mission_closed(path, name).await;
+    }
+    Ok(Empty {})
+}
+
+fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
+    shared.services.get()?.reports_file.clone()
+}
+
+/// `records.ending`: what is ended on purpose is not started again for a
+/// report.
+pub(crate) async fn ending(
+    shared: &Arc<Shared>,
+    params: EndingParams,
+) -> Result<Empty, DaemonError> {
+    let Some(path) = reports_file(shared) else {
+        return Ok(Empty {});
+    };
+    let snapshot = shared
+        .ui
+        .get()
+        .and_then(|ui| ui.newest())
+        .unwrap_or_default();
+    crate::reports::ending(path, params, snapshot)
+        .await
+        .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))?;
     Ok(Empty {})
 }
 

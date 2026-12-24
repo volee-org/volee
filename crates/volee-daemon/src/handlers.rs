@@ -10,7 +10,7 @@ use volee_proto::methods::{
     AgentsView, Empty, Method, Shutdown, Status, StatusInfo, StatusParams, ViewAgents, ViewParams,
 };
 use volee_proto::questions::{Answers, Ask};
-use volee_proto::records::{RecordsClose, RecordsCloseMission, RecordsPut};
+use volee_proto::records::{RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut};
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::ui::AgentPanes;
 
@@ -56,6 +56,9 @@ pub(crate) async fn dispatch(
         }
         RecordsCloseMission::NAME => {
             respond(crate::ui::close_mission(shared, parse::<RecordsCloseMission>(params)?).await)
+        }
+        RecordsEnding::NAME => {
+            respond(crate::ui::ending(shared, parse::<RecordsEnding>(params)?).await)
         }
         RecordsClose::NAME => {
             respond(crate::ui::close_record(shared, parse::<RecordsClose>(params)?).await)

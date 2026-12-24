@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use volee_mux::{How, Multiplexer, Whereabouts, exec};
+use volee_proto::blocking;
+use volee_proto::records::{EndingParams, RecordsEnding};
 use volee_proto::ui::PaneInfo;
 
 /// How long `claude` and `git` have to answer.
@@ -42,6 +44,15 @@ impl Target {
             Self::Pane { pid, .. } => Some(*pid),
             Self::Background { pid, .. } => *pid,
         }
+    }
+}
+
+/// Tells the daemon what is about to be ended, or was not after all. When it
+/// does not answer, the end goes on: the worst is a report that starts the
+/// session again.
+pub(crate) fn announce(socket: &Path, params: EndingParams) {
+    if let Err(error) = blocking::call::<RecordsEnding>(socket, params, ANSWER) {
+        tracing::warn!(%error, "the daemon was not told what ends");
     }
 }
 

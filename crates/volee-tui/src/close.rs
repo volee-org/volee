@@ -31,7 +31,7 @@ use volee_proto::act::{
 use volee_proto::blocking;
 use volee_proto::methods::Empty;
 use volee_proto::mission::{display_name, frozen, frozen_line, parts, refusal, resumed};
-use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
+use volee_proto::records::{CloseMissionParams, EndingParams, RecordsCloseMission};
 use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent};
 
 use crate::end::{self, Target};
@@ -731,6 +731,46 @@ pub fn plan_for(
     Ok(found)
 }
 
+/// Tells the daemon that a mission is being closed, before anything is
+/// stopped, and that it is over when dropped, however the close ends: until
+/// then it wakes nobody about the mission's agents, and it never starts again
+/// the ones stopped here (ADR 0030).
+struct Announced<'a> {
+    mission: &'a str,
+    socket: &'a Path,
+}
+
+impl<'a> Announced<'a> {
+    fn new(plan: &'a Plan, reach: &'a Reach) -> Self {
+        let sessions = plan.stop.iter().map(|stop| stop.session.clone()).collect();
+        end::announce(
+            &reach.socket,
+            EndingParams {
+                sessions,
+                mission: Some(plan.mission.clone()),
+                ends: true,
+            },
+        );
+        Self {
+            mission: &plan.mission,
+            socket: &reach.socket,
+        }
+    }
+}
+
+impl Drop for Announced<'_> {
+    fn drop(&mut self) {
+        end::announce(
+            self.socket,
+            EndingParams {
+                sessions: Vec::new(),
+                mission: Some(self.mission.to_owned()),
+                ends: false,
+            },
+        );
+    }
+}
+
 /// What the person or the agent says when closing.
 #[derive(Clone, Debug, Default)]
 pub struct Closing {
@@ -781,6 +821,7 @@ pub fn run(
     };
     let mut under_lead = plan.under_lead.clone();
     let mut all_stopped = true;
+    let _closing = Announced::new(plan, reach);
     // Read again before the agents are stopped: afterwards the link is lost.
     let before = announced(plan, tied_now(plan, &reach.claude));
     if !plan.stop.is_empty() {
@@ -1015,7 +1056,10 @@ fn stop_one(stop: &Stop, reach: &Reach, say: &(dyn Fn(&str) + Sync)) -> Result<S
     };
     match &ended {
         Ok(_) => say(&format!("Stopped {}.", stop.name)),
-        Err(why) => say(&format!("Not stopped: {}: {why}", stop.name)),
+        Err(why) => {
+            end::announce(&reach.socket, EndingParams::kept(&stop.session));
+            say(&format!("Not stopped: {}: {why}", stop.name));
+        }
     }
     ended
 }

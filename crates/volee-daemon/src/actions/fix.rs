@@ -201,6 +201,15 @@ pub(crate) struct ClaudeCli {
     pub(crate) patience: Duration,
 }
 
+impl ClaudeCli {
+    pub(crate) fn new(program: &str) -> Self {
+        Self {
+            program: program.to_owned(),
+            patience: PATIENCE,
+        }
+    }
+}
+
 impl Resumer for ClaudeCli {
     fn resume(&self, session: &str, cwd: &Path, text: &str) -> Result<(), ResumeFailure> {
         if !cwd.is_dir() {

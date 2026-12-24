@@ -69,8 +69,27 @@ and chose to have volee wake the parent.
   turning to working; a resume that exits well and shows in the transcript is
   proven, one that does not show is said so. A report handed over by a wake to a
   parent that rests a minute later, without a sign of a turn since, goes again,
-  three times at most. Anything else is said *not
+  three times at most, then it is *not delivered*. Anything else is said *not
   delivered*, with the reason, in the Journal and on the parent's row.
+- **What the person ended stays ended.** A session ended through volee (the end
+  key, the close of a mission) is not started again to read a report, until
+  someone opens it again and it does a turn. The report goes up instead: a
+  coordinator's to its lead. A lead has nobody above it, so its reports wait
+  for it, a day at most. A session that stopped another way, by Claude Code
+  itself or by `claude stop` in a terminal, is resumed as before: volee cannot
+  tell that the person meant it.
+- **Nobody is woken about a mission being closed.** Whoever closes it tells the
+  daemon before stopping the first agent (`records.ending`) and when it is over,
+  done or failed. Meanwhile the reports of its agents and about them stay; ten
+  minutes later they leave anyway, since the one that closes may have died.
+- **A wake is looked at again right before it leaves,** on what volee sees then:
+  the ones before it may have taken a minute, in which a hook carried its
+  reports, a question was answered or a mission was closed.
+- **No wake without its mark.** What leaves is first written down. When the
+  file cannot be written (a full disk), nothing leaves, or the same report would
+  wake the same parent for ever; it waits and leaves once the file can be
+  written. A `claude` command that does not answer is stopped after a minute, so
+  that it does not hold back the other reports.
 - **Guards.** At most one wake a minute per parent; a report waits 5 seconds
   so that the ones that follow it go in the same wake. Each report is about
   one event of one child and is said once (its key: the end of a turn by its
@@ -93,7 +112,8 @@ and chose to have volee wake the parent.
   Only the person answers it, or their lead when they let it
   ([0031](0031-the-lead-answers-for-the-person.md)). When the hold runs out the terminal asks; volee
   keeps it under For you with "answer in its terminal", and the parent is told
-  where to answer.
+  where to answer. A question a subagent's work goes past stays held: only the
+  session's own next step shows that its dialog is over.
 - **Briefs.** A worker launched by volee gets one: commit on its branch, end
   the turn with a short report (what, commits, tests, what is left), ask the
   parent by message and in its last message, never with the question tool.

@@ -221,20 +221,37 @@ fn a_question_reaches_the_parent_with_its_choices_and_how_to_answer() {
     );
     assert!(!text.contains("/opt/volee answer"), "{text}");
     assert!(text.contains("For you"), "{text}");
-    // Its hold runs out: the terminal asks the same question, said once.
+    // The card was answered and the listing is late to say so: nothing new.
     let mut file = File::default();
     file.record(found, true, NOW);
     tree.decisions.clear();
-    let later = events(
-        &tree,
-        &no_stops(),
-        &HashSet::new(),
-        "/opt/volee",
-        NOW + 3_600_000,
+    let asked = |at: i64, turn: Option<i64>| {
+        let facts = StopFacts {
+            prompted: turn,
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([("api".to_owned(), facts)]);
+        let found = events(&tree, &stops, &HashSet::new(), "/opt/volee", at);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].key.starts_with("qt:"));
+        found
+    };
+    assert_eq!(
+        file.clone().record(asked(NOW + 500, None), true, NOW + 500),
+        Vec::new()
     );
-    assert_eq!(later.len(), 1);
-    assert!(later[0].key.starts_with("qt:"));
-    assert_eq!(file.record(later, true, NOW + 3_600_000), Vec::new());
+    // It was given a prompt since: this is another question, which volee does
+    // not hold.
+    let other = asked(NOW + 500, Some(NOW + 100));
+    assert_eq!(file.clone().record(other, true, NOW + 500).len(), 1);
+    // The hold ran out: the terminal asks it now, and the parent hears where.
+    let later = asked(NOW + 2000, None);
+    assert_eq!(file.record(later.clone(), true, NOW + 2000).len(), 1);
+    assert_eq!(file.record(later, true, NOW + 3000), Vec::new());
+    // Answered there: what still waits is taken back.
+    tree.agents[2].state = Some(AgentState::Working);
+    let taken = file.withdraw(&tree, NOW + 4000);
+    assert!(taken.iter().any(|r| r.key.starts_with("qt:")), "{taken:?}");
 }
 
 #[test]
@@ -285,7 +302,7 @@ fn a_permission_is_told_but_never_wakes_by_itself() {
     let mut file = File::default();
     file.record(found, true, NOW);
     let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
-    assert_eq!(file.plan(&parents, true, "volee", NOW + 60_000), Vec::new());
+    assert_eq!(file.plan(&parents, true, NOW + 60_000), Vec::new());
 }
 
 #[test]
@@ -673,6 +690,7 @@ fn waiting(file: &mut File, parent: &str, at: i64, what: What) -> String {
         why: None,
         sending_until: None,
         card: None,
+        held_until: None,
     });
     id
 }
@@ -684,26 +702,18 @@ fn a_resting_parent_is_woken_once_with_the_reports_grouped() {
     let second = waiting(&mut file, "coord", NOW + 3000, What::Ended);
     let rests = HashMap::from([("coord".to_owned(), Parent::Rests)]);
     // Too soon after the newest: others may follow.
-    assert_eq!(file.plan(&rests, true, "volee", NOW + 4000), Vec::new());
-    let steps = file.plan(&rests, true, "volee", NOW + 3000 + GROUP_MS);
-    let [Step::Wake { parent, ids, text }] = steps.as_slice() else {
+    assert_eq!(file.plan(&rests, true, NOW + 4000), Vec::new());
+    let steps = file.plan(&rests, true, NOW + 3000 + GROUP_MS);
+    let [Step::Wake { parent, ids }] = steps.as_slice() else {
         panic!("{steps:?}");
     };
     assert_eq!(parent, "coord");
     assert_eq!(ids, &vec![first.clone(), second]);
-    assert!(text.contains(&format!("({first})")) && text.starts_with("From volee"));
     // A wake that did not deliver: not again within the minute.
     file.wakes.insert("coord".to_owned(), NOW + 8000);
     file.missed(ids, "no socket");
-    assert_eq!(
-        file.plan(&rests, true, "volee", NOW + 8000 + 30_000),
-        Vec::new()
-    );
-    assert_eq!(
-        file.plan(&rests, true, "volee", NOW + 8000 + WAKE_EVERY_MS)
-            .len(),
-        1
-    );
+    assert_eq!(file.plan(&rests, true, NOW + 8000 + 30_000), Vec::new());
+    assert_eq!(file.plan(&rests, true, NOW + 8000 + WAKE_EVERY_MS).len(), 1);
 }
 
 #[test]
@@ -712,24 +722,24 @@ fn a_busy_parent_waits_for_its_hook_and_a_stopped_one_is_resumed() {
     waiting(&mut file, "coord", NOW, What::Ended);
     let at = NOW + GROUP_MS;
     let busy = HashMap::from([("coord".to_owned(), Parent::Busy)]);
-    assert_eq!(file.plan(&busy, true, "volee", at), Vec::new());
+    assert_eq!(file.plan(&busy, true, at), Vec::new());
     let stopped = HashMap::from([("coord".to_owned(), Parent::Stopped)]);
     assert!(matches!(
-        file.plan(&stopped, true, "volee", at).as_slice(),
+        file.plan(&stopped, true, at).as_slice(),
         [Step::Wake { .. }]
     ));
     // The person turned the wake off: the report waits for its next turn.
-    assert_eq!(file.plan(&stopped, false, "volee", at), Vec::new());
+    assert_eq!(file.plan(&stopped, false, at), Vec::new());
 }
 
 #[test]
 fn a_gone_parent_or_a_day_of_waiting_is_said_not_delivered() {
     let mut file = File::default();
     let id = waiting(&mut file, "coord", NOW, What::Ended);
-    let steps = file.plan(&HashMap::new(), true, "volee", NOW + GROUP_MS);
+    let steps = file.plan(&HashMap::new(), true, NOW + GROUP_MS);
     assert!(matches!(&steps[..], [Step::GiveUp { ids, .. }] if ids == &vec![id.clone()]));
     let busy = HashMap::from([("coord".to_owned(), Parent::Busy)]);
-    let steps = file.plan(&busy, true, "volee", NOW + WAITS_MS);
+    let steps = file.plan(&busy, true, NOW + WAITS_MS);
     assert!(matches!(&steps[..], [Step::GiveUp { why, .. }] if why.contains("24 hours")));
     file.give_up(&[id], "gone");
     assert_eq!(file.reports[0].state, NoticeState::NotDelivered);
@@ -794,7 +804,8 @@ fn the_file_round_trips_and_keeps_waiting_reports_when_it_trims() {
         file.delivered(&ids, "socket", 1);
         file.record(Vec::new(), true, 2);
         ((), true)
-    });
+    })
+    .unwrap();
     let file = read(&path);
     assert_eq!(file.reports.len(), KEPT_REPORTS);
     assert_eq!(
@@ -817,7 +828,7 @@ fn the_turn_a_wake_starts_does_not_get_its_reports_a_second_time() {
         None
     );
     let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
-    assert_eq!(file.plan(&parents, true, "volee", NOW + 80_000), Vec::new());
+    assert_eq!(file.plan(&parents, true, NOW + 80_000), Vec::new());
     file.delivered(std::slice::from_ref(&id), "socket", NOW + 12_000);
     assert_eq!(file.reports[0].via.as_deref(), Some("socket"));
     assert_eq!(file.reports[0].sending_until, None);
@@ -900,35 +911,51 @@ fn handed_over() -> (Snapshot, File) {
 fn a_report_its_resting_parent_never_read_goes_again() {
     let (_, file) = handed_over();
     let sign = |at: i64| HashMap::from([("coord".to_owned(), at)]);
+    let none = || (Vec::new(), Vec::new());
     // It did a turn since: it read it.
     assert_eq!(
         file.clone().unread_again(&sign(NOW + 1), NOW + DEAD_MS),
-        Vec::new()
+        none()
     );
     // Too early to tell, or a parent whose hooks say nothing.
     assert_eq!(
         file.clone().unread_again(&sign(NOW - 1), NOW + 1_000),
-        Vec::new()
+        none()
     );
     assert_eq!(
         file.clone().unread_again(&HashMap::new(), NOW + DEAD_MS),
-        Vec::new()
+        none()
     );
     // A hook of its turn carried it.
     let mut read = file.clone();
     read.reports[0].via = Some("hook PostToolUse".to_owned());
-    assert_eq!(read.unread_again(&sign(NOW - 1), NOW + DEAD_MS), Vec::new());
+    assert_eq!(read.unread_again(&sign(NOW - 1), NOW + DEAD_MS), none());
     // No sign of a turn a minute later: it waits again, a few times at most.
     let mut lost = file;
     let mut at = NOW;
     for _ in 0..ATTEMPTS {
         at += DEAD_MS;
-        let back = lost.unread_again(&sign(NOW - 1), at);
-        assert_eq!(back.len(), 1);
+        let (back, given_up) = lost.unread_again(&sign(NOW - 1), at);
+        assert_eq!((back.len(), given_up.len()), (1, 0));
         assert_eq!(lost.reports[0].state, NoticeState::Waiting);
         lost.delivered(&[back[0].id.clone()], "socket", at);
     }
-    assert_eq!(lost.unread_again(&sign(NOW - 1), at + DEAD_MS), Vec::new());
+    // Then it is given up, and what waited for it to be read goes on.
+    assert!(lost.unread("coord", NOW - 1));
+    let (back, given_up) = lost.unread_again(&sign(NOW - 1), at + DEAD_MS);
+    assert_eq!((back.len(), given_up.len()), (0, 1));
+    assert_eq!(lost.reports[0].state, NoticeState::NotDelivered);
+    assert!(
+        given_up[0]
+            .why
+            .as_deref()
+            .is_some_and(|w| w.contains("never read"))
+    );
+    assert!(!lost.unread("coord", NOW - 1));
+    assert_eq!(
+        escalate(&given_up, &coordinator_tree(60_000, 30_000), NOW).len(),
+        1
+    );
 }
 
 #[test]
@@ -1008,14 +1035,15 @@ fn a_restart_between_a_report_and_its_delivery_loses_nothing_and_repeats_nothing
         // The daemon dies while the wake carries them.
         file.sending(&ids, NOW);
         (ids, true)
-    });
+    })
+    .unwrap();
     assert_eq!(ids.len(), 2, "two children at once");
     let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
-    let again = update(&path, |file| (file.record(found(), true, NOW), true));
+    let again = update(&path, |file| (file.record(found(), true, NOW), true)).unwrap();
     assert_eq!(again, Vec::new(), "not said twice");
     let file = read(&path);
-    assert_eq!(file.plan(&parents, true, "volee", NOW + 10_000), Vec::new());
-    let steps = file.plan(&parents, true, "volee", NOW + SENDING_MS);
+    assert_eq!(file.plan(&parents, true, NOW + 10_000), Vec::new());
+    let steps = file.plan(&parents, true, NOW + SENDING_MS);
     let [Step::Wake { ids: sent, .. }] = steps.as_slice() else {
         panic!("one wake for both: {steps:?}");
     };
@@ -1047,4 +1075,116 @@ fn with_the_lead_answering_a_question_wakes_it_at_any_depth_and_only_tells_the_c
     assert_eq!(file.withdraw(&tree, NOW), Vec::new());
     tree.decisions.clear();
     assert_eq!(file.withdraw(&tree, NOW).len(), 2);
+}
+
+#[test]
+fn a_report_a_hook_took_meanwhile_does_not_leave_again_with_a_wake() {
+    let mut file = File::default();
+    let first = waiting(&mut file, "coord", NOW, What::Ended);
+    let rests = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    let steps = file.plan(&rests, true, NOW + GROUP_MS);
+    let [Step::Wake { ids, .. }] = steps.as_slice() else {
+        panic!("{steps:?}");
+    };
+    // The wake of another parent takes its time; a hook carries the report.
+    assert!(
+        file.take("coord", "PreToolUse", "volee", NOW + 6_000)
+            .is_some()
+    );
+    assert_eq!(file.depart("coord", ids, NOW + 7_000), Vec::new());
+    assert!(file.wakes.is_empty(), "no wake, so no minute to wait");
+    // One more came since: only that one leaves.
+    let second = waiting(&mut file, "coord", NOW, What::Ended);
+    let gone = file.depart("coord", &[first, second.clone()], NOW + 7_000);
+    assert_eq!(gone.len(), 1);
+    assert_eq!(gone[0].id, second);
+    assert_eq!(file.wakes["coord"], NOW + 7_000);
+}
+
+#[test]
+fn while_a_mission_is_closed_nobody_is_woken_about_it() {
+    let tree = mission_tree(rested("api", "coord", 10_000));
+    let mut file = File::default();
+    waiting(&mut file, "coord", NOW, What::Ended);
+    waiting(&mut file, "lead", NOW, What::Failed);
+    file.reports[1].child = "coord".to_owned();
+    let close = |ends| EndingParams {
+        sessions: vec!["coord".to_owned()],
+        mission: Some("refunds".to_owned()),
+        ends,
+    };
+    file.ending(&close(true), &tree, NOW);
+    let parents = HashMap::from([
+        ("coord".to_owned(), Parent::Stopped),
+        ("lead".to_owned(), Parent::Rests),
+    ]);
+    let at = NOW + GROUP_MS;
+    assert_eq!(file.plan(&parents, true, at), Vec::new());
+    assert_eq!(file.take("lead", "PreToolUse", "volee", at), None);
+    assert_eq!(file.depart("coord", &["r1".to_owned()], at), Vec::new());
+    // The close failed, or the client died: they leave.
+    let mut failed = file.clone();
+    failed.ending(&close(false), &tree, at);
+    assert_eq!(failed.plan(&parents, true, at).len(), 2);
+    assert_eq!(file.plan(&parents, true, NOW + CLOSING_MS).len(), 2);
+    // It is closed: nothing is left to say, and what moved is said anew.
+    file.reports[0].key = "e:api:stop1".to_owned();
+    file.said.push(("e:api:stop1".to_owned(), NOW));
+    assert_eq!(file.mission_closed("refunds").len(), 2);
+    assert_eq!((file.reports.len(), file.said.len()), (0, 0));
+}
+
+#[test]
+fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
+    let tree = mission_tree(rested("api", "coord", 10_000));
+    let mut file = File::default();
+    let id = waiting(&mut file, "coord", NOW, What::Ended);
+    let ended = |ends| EndingParams {
+        sessions: vec!["coord".to_owned()],
+        mission: None,
+        ends,
+    };
+    file.ending(&ended(true), &tree, NOW);
+    assert!(file.ended_by_person("coord", None));
+    assert!(
+        file.ended_by_person("coord", Some(NOW + 1_000)),
+        "its last hook"
+    );
+    assert!(
+        !file.ended_by_person("coord", Some(NOW + 60_000)),
+        "it was opened again, and did a turn"
+    );
+    let at = NOW + GROUP_MS;
+    let up = |up| HashMap::from([("coord".to_owned(), Parent::Ended { up })]);
+    let steps = file.plan(&up(true), true, at);
+    let [Step::GiveUp { ids, why }] = steps.as_slice() else {
+        panic!("{steps:?}");
+    };
+    assert_eq!(ids, &[id]);
+    assert!(why.contains("the person ended it in volee"), "{why}");
+    // Nobody above to hear: it waits for whoever opens it again.
+    assert_eq!(file.plan(&up(false), true, at), Vec::new());
+    // It could not be ended after all.
+    file.ending(&ended(false), &tree, at);
+    assert!(!file.ended_by_person("coord", None));
+}
+
+#[test]
+fn a_file_that_cannot_be_written_changes_nothing_and_says_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("gone").join(FILE);
+    let written = update(&path, |file| {
+        waiting(file, "coord", NOW, What::Ended);
+        ((), true)
+    });
+    assert!(written.is_err());
+    let ended = Ended {
+        ids: vec!["r1".to_owned()],
+        done: Ok("socket".to_owned()),
+        at: NOW,
+    };
+    assert!(
+        ended.save(&path).is_err(),
+        "kept in memory for the next round"
+    );
 }

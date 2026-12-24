@@ -32,6 +32,7 @@ use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::notice::NoticeState;
 use volee_proto::paths::Paths;
+use volee_proto::records::{EndingParams, RecordsEnding};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::rpc::Notification;
 use volee_proto::ui::{Snapshot, UiSubscribe};
@@ -83,6 +84,9 @@ struct Running {
     socket: std::path::PathBuf,
     /// Where the stand-in for the system's notifications writes.
     notified: std::path::PathBuf,
+    /// Where the stand-in for `claude` writes the sessions it is asked to
+    /// resume; it never manages to.
+    resumed: std::path::PathBuf,
     /// How many sounds the daemon made.
     rung: Arc<std::sync::atomic::AtomicUsize>,
     _dir: tempfile::TempDir,
@@ -161,18 +165,28 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
         },
     ));
     // Never the machine's own notifications.
-    let (notified, notifier) = (root.join("notified"), root.join("notify"));
+    let (notified, player) = (root.join("notified"), root.join("notify"));
     std::fs::write(
-        &notifier,
+        &player,
         format!("#!/bin/sh\necho \"$@\" >> '{}'\n", notified.display()),
     )
     .unwrap();
-    std::fs::set_permissions(&notifier, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::set_permissions(&player, std::fs::Permissions::from_mode(0o755)).unwrap();
     evidence.notifier = Some(volee_daemon::Notifier::with(
-        notifier.to_string_lossy().into_owned(),
+        player.to_string_lossy().into_owned(),
     ));
     // Never the machine's own `claude`: a stopped parent is resumed with it.
-    "/nonexistent/claude".clone_into(&mut evidence.settings.claude.command);
+    let (resumed, claude) = (root.join("resumed"), root.join("claude"));
+    std::fs::write(
+        &claude,
+        format!(
+            "#!/bin/sh\n[ \"$2\" = --resume ] && echo \"$3\" >> '{}'\nexit 1\n",
+            resumed.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    evidence.settings.claude.command = claude.to_string_lossy().into_owned();
     let config = Config {
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
@@ -212,6 +226,7 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
         sockets,
         socket,
         notified,
+        resumed,
         rung,
         _dir: dir,
     };
@@ -623,8 +638,8 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
     let hook = tokio::spawn(async move { post(addr, "PermissionRequest", &question).await });
     let held = until(&mut running.updates, |s| !s.decisions.is_empty()).await;
     let card = held.decisions[0].id.clone();
-    let short = volee_proto::act::short_id(&card);
-    let short = Some(short.as_str());
+    let id = volee_proto::act::short_id(&card);
+    let short = Some(id.as_str());
 
     // Off: its own lead is refused, and the person's card stays.
     called_by(&mut running, "s-lead").await;
@@ -668,9 +683,7 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
     for wrong in [None, Some("abc123")] {
         let blind = answer(&running, None, wrong).await;
         assert!(
-            !blind.ok
-                && blind.message.contains("Which color?")
-                && blind.message.contains(short.unwrap()),
+            !blind.ok && blind.message.contains("Which color?") && blind.message.contains(&id),
             "it says what is asked now: {blind:?}"
         );
     }
@@ -748,7 +761,7 @@ async fn a_tool_permission_stays_the_persons_even_when_the_lead_answers_for_them
 /// Asks a question as `s-api`, held for `hold` seconds, with the setting `on`;
 /// says how long after the card the first sound came, watching for `watch`.
 async fn first_sound(on: bool, hold: u64, watch: Duration) -> Option<Duration> {
-    let mut running = start_holding(AgentState::Working, false, hold).await;
+    let mut running = start_holding(AgentState::Working, true, hold).await;
     let paths = Paths::rooted(running.work.parent().unwrap().join("volee"));
     std::fs::create_dir_all(&paths.config_dir).unwrap();
     std::fs::write(
@@ -838,4 +851,119 @@ async fn the_system_notifies_when_no_interface_is_open_and_only_then() {
     assert!(!said.contains("make seen"), "{said}");
     seen.abort();
     unseen.abort();
+}
+
+/// The coordinator's session stopped, its worker ends its turn after it.
+async fn ends_under_a_stopped_coordinator(running: &mut Running) {
+    turn(running, "s-api", &["UserPromptSubmit", "Stop"]).await;
+    let mut coordinator = listed(&running.work, "s-coord", "refunds", AgentState::Stopped);
+    (coordinator.alive, coordinator.pid) = (false, None);
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Working),
+        coordinator,
+        listed(&running.work, "s-api", "api", AgentState::Idle),
+    ]);
+}
+
+fn resumes(running: &Running) -> String {
+    std::fs::read_to_string(&running.resumed).unwrap_or_default()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_the_person_ended_stays_ended_and_its_lead_hears() {
+    let mut running = start(AgentState::Working, true).await;
+    running
+        .client
+        .call::<RecordsEnding>(EndingParams {
+            sessions: vec!["s-coord".to_owned()],
+            mission: None,
+            ends: true,
+        })
+        .await
+        .unwrap();
+    ends_under_a_stopped_coordinator(&mut running).await;
+    let told = until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-lead" && a.report.is_some())
+    })
+    .await;
+    let lead = told.agents.iter().find(|a| a.session_id == "s-lead");
+    let summary = &lead.unwrap().report.as_ref().unwrap().summary;
+    assert!(summary.contains("api ended its turn"), "{summary}");
+    assert_eq!(resumes(&running), "", "it was started again");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mission_being_closed_starts_no_coordinator_again() {
+    let mut running = start(AgentState::Working, true).await;
+    let closing = |ends| EndingParams {
+        sessions: Vec::new(),
+        mission: Some("refunds".to_owned()),
+        ends,
+    };
+    running
+        .client
+        .call::<RecordsEnding>(closing(true))
+        .await
+        .unwrap();
+    ends_under_a_stopped_coordinator(&mut running).await;
+    until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-coord" && a.report.is_some())
+    })
+    .await;
+    tokio::time::sleep(Duration::from_secs(16)).await;
+    assert_eq!(resumes(&running), "", "started while its mission closes");
+    // The close failed: the report leaves.
+    running
+        .client
+        .call::<RecordsEnding>(closing(false))
+        .await
+        .unwrap();
+    for _ in 0..TRIES {
+        if !resumes(&running).is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(resumes(&running).lines().next(), Some("s-coord"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_report_that_cannot_be_marked_as_sent_does_not_leave() {
+    let mut running = start(AgentState::Idle, true).await;
+    let listener = socket(&running);
+    the_worker_ends(&mut running, AgentState::Idle).await;
+    until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-coord" && a.report.is_some())
+    })
+    .await;
+    // As on a full disk: the file is read, and cannot be written.
+    let state = running.work.parent().unwrap().join("volee");
+    let blocked = files_named(&state, "child-reports.json")
+        .pop()
+        .unwrap()
+        .with_extension("json.tmp");
+    std::fs::create_dir(&blocked).unwrap();
+    let woken = tokio::time::timeout(Duration::from_secs(16), listener.accept()).await;
+    assert!(woken.is_err(), "woken with nothing to remember it by");
+    std::fs::remove_dir(&blocked).unwrap();
+    assert!(wake(&listener).await.contains("worker \"api\""));
+}
+
+fn files_named(dir: &std::path::Path, name: &str) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            found.extend(files_named(&path, name));
+        } else if path.file_name().is_some_and(|n| n == name) {
+            found.push(path);
+        }
+    }
+    found
 }

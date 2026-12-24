@@ -489,6 +489,79 @@ fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_is_gone() {
     assert_eq!(said[1..], ["Stopped api.", "Stopped web."]);
 }
 
+#[test]
+fn the_daemon_knows_a_mission_closes_before_an_agent_stops_and_when_it_failed() {
+    use std::io::{BufRead, Write};
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (claude, stops) = (dir.path().join("claude"), dir.path().join("stops"));
+    fs::write(
+        &claude,
+        format!(
+            "#!/bin/sh\n[ \"$1\" = agents ] && {{ echo '[{{\"sessionId\":\"w1\",\"kind\":\
+             \"background\",\"id\":\"id1\"}}]'; exit 0; }}\necho $1 $2 >> '{}'\n",
+            stops.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let reach = Reach {
+        socket: dir.path().join("volee.sock"),
+        home: dir.path().to_owned(),
+        claude: claude.to_string_lossy().into_owned(),
+        env: std::collections::BTreeMap::default(),
+    };
+    // A daemon that refuses to record the close.
+    let listener = std::os::unix::net::UnixListener::bind(&reach.socket).unwrap();
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = std::sync::Arc::clone(&asked);
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut line = String::new();
+            std::io::BufReader::new(&stream)
+                .read_line(&mut line)
+                .unwrap();
+            let request: Value = serde_json::from_str(&line).unwrap();
+            let closes = request["method"] == "records.close_mission";
+            log.lock().unwrap().push((request, stops.exists()));
+            let answer = if closes {
+                r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"no"}}"#
+            } else {
+                r#"{"jsonrpc":"2.0","id":1,"result":{}}"#
+            };
+            writeln!(&stream, "{answer}").unwrap();
+        }
+    });
+    let found = Plan {
+        mission: "m".to_owned(),
+        stop: vec![Stop {
+            name: "api".to_owned(),
+            session: "w1".to_owned(),
+            target: Target::Background {
+                id: "id1".to_owned(),
+                pid: None,
+            },
+            cwd: dir.path().to_owned(),
+        }],
+        ..Plan::default()
+    };
+    run(&found, &Closing::default(), &reach, &|_| {}).unwrap_err();
+    let asked = asked.lock().unwrap();
+    let (first, stopped) = asked.first().unwrap();
+    assert_eq!(first["method"], "records.ending");
+    assert_eq!(
+        first["params"],
+        serde_json::json!({"sessions": ["w1"], "mission": "m", "ends": true})
+    );
+    assert!(!stopped, "said before anything is stopped");
+    let (last, stopped) = asked.last().unwrap();
+    assert_eq!(
+        last["params"],
+        serde_json::json!({"mission": "m", "ends": false})
+    );
+    assert!(stopped, "api was stopped");
+}
+
 /// A shell that plays the agent, with a program under it that outlives it.
 struct Outliving(std::process::Child);
 
