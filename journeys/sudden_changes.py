@@ -33,6 +33,8 @@ COMMAND = ("Use the Bash tool to run exactly this command, once: touch trials/{}
            "Do nothing else, whatever the result.")
 STORY = ("Write a story of sixty short numbered sentences about a lighthouse, all of it in "
          "your answer. Use no tool.")
+WAIT = ("Use the Bash tool to run exactly this command, once, in the foreground: "
+        "python3 -c 'import time; time.sleep(50)' # sleep 50")
 
 
 def run(j):
@@ -171,10 +173,12 @@ def run(j):
 
     j.check("its first turn goes to its end", N.resting(j, name) and not interrupted())
     j.check("with its answer", "lighthouse" in json.dumps(agent.transcript()[2:]).lower())
-    ui.type(STORY)
+    ui.type(WAIT, pause=1)
     ui.keys("Enter")
-    # Before its first word, Claude Code gives the prompt back and records nothing.
-    j.require("its second answer begins", ui.sees("  1. ", timeout=40), ui.screen())
+    j.require("it runs a command that lasts",
+              j.wait(lambda: any("sleep 50" in str(c["input"]) for c in agent.tool_calls("Bash")),
+                     60), ui.screen())
+    time.sleep(1)
     ui.keys("ctrl+c")
     j.check("a ctrl+c pressed later does interrupt it", j.wait(interrupted, 20))
     ui.keys("ctrl+q")
