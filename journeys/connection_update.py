@@ -15,6 +15,7 @@ account file of the run, never the person's own.
 import hashlib
 import json
 import os
+import time
 
 import journey as J
 
@@ -79,6 +80,7 @@ def run(j):
     ui = j.interface(cols=100, rows=30)
     j.require("esc was only 'later': it asks again", ui.sees(QUESTION, timeout=30))
     keep("R5-update-100x30.txt", ui.screen())
+    time.sleep(1)  # The question opens by itself: its keys wait for half a second.
     ui.keys("n")
     j.check("n closes it", ui.lacks(QUESTION))
     j.check("and the account file is as it was", digest(account) == old)
@@ -96,6 +98,7 @@ def run(j):
     os.remove(os.path.join(j.state_dir, "connection-update-declined"))
     ui = j.interface(cols=100, rows=30)
     j.require("asked again with no mark", ui.sees(QUESTION, timeout=30))
+    time.sleep(1)  # The question opens by itself: its keys wait for half a second.
     ui.keys("Enter")
     j.check("Enter says what it did", ui.sees("Claude Code connection", "Connected", timeout=20),
             ui.screen()[-400:])
