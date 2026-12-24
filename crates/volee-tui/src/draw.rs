@@ -831,6 +831,12 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
     app.hits.extend(hits);
 }
 
+/// The branch a merged work went into: its base, unless it is known to have
+/// gone elsewhere.
+pub(crate) fn merged_into(agent: &UiAgent) -> Option<&str> {
+    agent.merged_into.as_deref().or(agent.base.as_deref())
+}
+
 /// `+212 −18 ↑3`, `merged → main e632641`, `no commit`, or nothing outside a
 /// repository.
 pub(crate) fn changes(agent: &UiAgent) -> String {
@@ -841,7 +847,7 @@ pub(crate) fn changes(agent: &UiAgent) -> String {
     // did nothing. A pull request merged by squash leaves commits ahead.
     let merged = changes
         .merged
-        .then(|| agent.merged_commit.as_ref().zip(agent.base.as_ref()))
+        .then(|| agent.merged_commit.as_ref().zip(merged_into(agent)))
         .flatten();
     if let Some((commit, base)) = merged {
         let dirty = if changes.dirty { " dirty" } else { "" };

@@ -697,10 +697,11 @@ fn note_landed(card: &mut AgentCard, sources: &Sources, memory: &mut Memory) {
         tip: tip.clone(),
     };
     let (forge, ready) = (sources.forge.as_ref(), &sources.forge_ready);
-    if sources.landed.proof(&work, forge, ready).is_some() {
+    if let Some(proof) = sources.landed.proof(&work, forge, ready) {
         facts.merged = true;
         facts.merged_commit = Some(tip.chars().take(7).collect());
         facts.merge_source = Some("proof".to_owned());
+        facts.merged_into = Some(proof.into).filter(|into| into != base);
         facts.merge_unknown = None;
     }
 }
@@ -873,6 +874,7 @@ fn git_facts(
         dirty: delivery.dirty,
         merged: delivery.merged_into_base,
         merged_commit: None,
+        merged_into: None,
         diff: delivery.diff,
         push: delivery.push,
         merge_source: delivery.merged_into_base.then(|| "history".to_owned()),

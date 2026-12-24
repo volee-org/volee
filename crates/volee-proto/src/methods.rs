@@ -209,6 +209,10 @@ pub struct GitFacts {
     /// again under the same name.
     #[serde(default)]
     pub merged_commit: Option<String>,
+    /// The branch it went into, when that is not its base: released into the
+    /// default branch from an old release branch.
+    #[serde(default)]
+    pub merged_into: Option<String>,
     /// Files and lines changed against the merge base.
     pub diff: volee_core::delivery::DiffStat,
     /// Whether the branch reached its remote.

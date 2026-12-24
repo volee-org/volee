@@ -1361,6 +1361,7 @@ impl Sources {
                 pull_request: git.pull_request.as_ref().map(|pr| pr.number),
             }),
             merged_commit: card.git.as_ref().and_then(|git| git.merged_commit.clone()),
+            merged_into: card.git.as_ref().and_then(|git| git.merged_into.clone()),
             finished: card.finished_work,
             model: meta
                 .as_ref()

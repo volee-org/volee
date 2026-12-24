@@ -179,7 +179,8 @@ impl App {
                 match agent.changes {
                     // A squash merge leaves its commits ahead of the base.
                     Some(found) if found.merged && !found.dirty => {
-                        no(format!("{name} is merged into {base}: no diff is left."))
+                        let into = crate::draw::merged_into(agent).unwrap_or(base);
+                        no(format!("{name} is merged into {into}: no diff is left."))
                     }
                     Some(found) if found.files > 0 || found.ahead > 0 || found.dirty => Ok(()),
                     _ => no(format!("{name} has changed nothing against {base}.")),

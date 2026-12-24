@@ -397,6 +397,7 @@ mod tests {
                 dirty,
                 merged: false,
                 merged_commit: None,
+                merged_into: None,
                 diff: DiffStat {
                     files: 0,
                     insertions: 0,

@@ -875,6 +875,16 @@ fn a_merged_work_says_where_it_went_and_with_which_commit() {
     agent.merged_commit = Some("e632641".to_owned());
     assert_eq!(crate::draw::changes(&agent), "merged → main e632641");
 
+    // Made from an old release branch, and released into main.
+    agent.base = Some("old-release".to_owned());
+    agent.merged_into = Some("main".to_owned());
+    assert_eq!(crate::draw::changes(&agent), "merged → main e632641");
+    let mut released = app();
+    released.selected = Some(agent.session_id.clone());
+    released.snapshot.agents[0] = agent.clone();
+    let why = released.can(crate::can::Do::Diff).unwrap_err();
+    assert!(why.contains("is merged into main"), "{why}");
+
     // Said on the card, in the table (without the commit where it does not
     // fit) and under the screen.
     let mut app = app();

@@ -1373,6 +1373,7 @@ async fn work_released_by_its_own_pull_request_is_not_to_read_whatever_its_base(
     let daemon = released_alone(branch_tip);
     let card = landed_card(&daemon).await;
     assert_eq!(card.repo.unwrap().base.as_deref(), Some("old-release"));
+    assert_eq!(card.git.unwrap().merged_into.as_deref(), Some("main"));
     assert!(!card.finished_work);
     // One more commit: that one was not released.
     commit_more(&daemon);
