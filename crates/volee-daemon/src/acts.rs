@@ -184,6 +184,22 @@ pub(crate) async fn answer_agent(
         )
     };
     let Some(card) = held else {
+        let permission = services
+            .decisions
+            .cards()
+            .into_iter()
+            .any(|c| c.session_id == child && c.kind == DecisionKind::Permission);
+        if permission {
+            return Ok(acted(
+                false,
+                format!(
+                    "refused: {} waits for a tool permission, not an answer. Only the person \
+                     gives one, on its card or in the agent's terminal: it is the check on what \
+                     agents may run, so no setting hands it over",
+                    params.agent
+                ),
+            ));
+        }
         return Ok(acted(false, late(&services)));
     };
     let answers = match volee_proto::act::answers_in_order(&card.questions, &params.answers) {

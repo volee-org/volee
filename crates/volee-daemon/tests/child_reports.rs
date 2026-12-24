@@ -641,3 +641,38 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
     );
     assert!(entry.automatic, "not the person's own hand");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tool_permission_stays_the_persons_even_when_the_lead_answers_for_them() {
+    let mut running = start(AgentState::Working, false).await;
+    let config = Paths::rooted(running.work.parent().unwrap().join("volee")).config_file();
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    std::fs::write(&config, "return { lead = { answers = true } }").unwrap();
+    let request = json!({
+        "hook_event_name": "PermissionRequest",
+        "session_id": "s-api",
+        "cwd": running.work,
+        "tool_name": "Bash",
+        "tool_input": {"command": "npm publish"},
+    });
+    let addr = running.addr;
+    let hook = tokio::spawn(async move { post(addr, "PermissionRequest", &request).await });
+    let held = until(&mut running.updates, |s| !s.decisions.is_empty()).await;
+    called_by(&mut running, "s-lead").await;
+    let said = answer(&running, None).await;
+    assert!(
+        !said.ok && said.message.contains("Only the person gives"),
+        "{said:?}"
+    );
+    let around = DecideParams {
+        id: held.decisions[0].id.clone(),
+        decision: Decision::Allow { suggestion: None },
+    };
+    let around = running.client.call::<Decide>(around).await.unwrap();
+    assert!(
+        !around.ok && around.message.contains("refused"),
+        "{around:?}"
+    );
+    assert!(!hook.is_finished(), "the person's card still waits");
+    hook.abort();
+}

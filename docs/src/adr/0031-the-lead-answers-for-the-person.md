@@ -59,12 +59,27 @@ refused a yes it could not check.
   Claude Code's own guard on what may run, and a lead that could lift it would
   remove the last check on itself. So is a question asked with `ask_human`,
   which is addressed to the person by name.
+- **A yes to losing something is not part of this either:** unpublished work,
+  ignored files, a branch not proven to be elsewhere. The setting opens none of
+  volee's own consents (`volee mission close` with `--remove` or `--frozen`):
+  they still need the person's yes.
+
+What the daemon guarantees, and what only the brief says:
+
+| | Guaranteed by the daemon | Said in the brief only |
+| --- | --- | --- |
+| Who may answer | only the lead above, only while the setting is on | |
+| A tool permission | never through `volee answer`, never by an agent through the interface's way | not to look for another way |
+| A question about losing something | nothing: volee cannot tell what a free question means | the lead leaves it to the person and says what would be lost |
+| `--remove`, `--frozen` | they stay options of their own that no answer gives; volee cannot check that the person said yes | the lead adds them only on the person's own yes |
 
 ## Consequences
 
 - With the setting on, work under a lead no longer stops on a question while
   the person is away. The lead can say yes to something they would have
   refused; the Journal is where they see it, after the fact.
+- The limit on losing something is the weak one: a lead that misreads a question
+  can give that yes. The Journal shows it, after the fact.
 - An agent already running keeps the brief it started with: it may still ask
   by message, or refuse a relayed yes. The rights themselves change at once.
 - This guards against an agent that oversteps, not against a hostile program:

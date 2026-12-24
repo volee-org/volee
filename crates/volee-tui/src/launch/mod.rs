@@ -377,9 +377,16 @@ fn asking(kind: Kind, volee: &str, lead_answers: bool) -> String {
              at the facts first (the diff, the tests, what the person asked for), and say no or \
              ask for a proof when they are missing. The Journal shows the person each answer you \
              gave. They may answer first: volee tells you then, and theirs stands. Ask them \
-             (`ask_human`) only what you cannot decide from what they told you. {theirs}A tool \
-             permission stays the person's: you cannot give it, and never try another way. Your \
-             own questions go to the person with `ask_human`, never with the question tool.\n"
+             (`ask_human`) only what you cannot decide from what they told you. {theirs}\n\
+             TWO THINGS STAY THE PERSON'S\n\
+             - A tool permission: volee refuses it from you, and never try another way.\n\
+             - A yes to losing something: work that is not published or not merged, ignored \
+             files (a `.env`, a database), a branch not proven to be elsewhere, anything that \
+             cannot be brought back. volee cannot tell such a question from another, so you do: do \
+             not answer it, leave its card to the person and tell them with `ask_human` what would \
+             be lost. For the same reason, a consent volee itself asks for (`mission close` with \
+             `--remove` or `--frozen`) needs the person's own yes. When in doubt, it is theirs.\n\
+             Your own questions go to the person with `ask_human`, never with the question tool.\n"
         ),
         (Kind::Lead, false) => format!(
             "A question an agent asks with its question tool is for the person, who sees it in \

@@ -147,7 +147,7 @@ under an idle card in the tree. See
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `answers` | `false` | `true`: the lead above an agent may answer, in your place, a question that agent asks with its question tool, at any depth ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md)). Its yes counts as yours, to publish or to install included. You may still answer first; the Journal says who did. Tool permissions and questions asked with `ask_human` stay yours. |
+| `answers` | `false` | `true`: the lead above an agent may answer, in your place, a question that agent asks with its question tool, at any depth ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md)). Its yes counts as yours, to publish or to install included. You may still answer first; the Journal says who did. Tool permissions and questions asked with `ask_human` stay yours: volee refuses them from any agent. A yes to losing something (unpublished work, ignored files, an unproven branch) is yours too, but there volee can only tell the lead to leave it to you: it cannot guess what a free question means. |
 
 This one is read as soon as the file changes, without restarting the daemon.
 Agents already running keep the instructions they started with.
