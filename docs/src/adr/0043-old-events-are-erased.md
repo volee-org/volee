@@ -22,6 +22,9 @@ unread.
   (`session_digests`), with the number of the last event it counts, and the
   events go. A daemon that starts later takes the stored summary, then the events
   after that number.
+- **Nothing is erased while `config.lua` does not load.** The defaults apply to
+  the rest, but the file that cannot be read may be the one that says to keep
+  everything. `volee daemon status` says why it is not used.
 - **Nothing else is touched**: journal, missions, launches, questions, reviews,
   comments, descriptions.
 - **A summary goes when its session is gone**: no event left, not in a listing
@@ -31,7 +34,7 @@ unread.
   daemon starts, then every six hours. A failure is logged and tried again.
 - **The space goes back to the disk.** New databases use SQLite's incremental
   `auto_vacuum`. One made before is written anew once, after its first erasure,
-  when there is least to write.
+  when there is least to write; never when nothing was erased.
 
 ## Consequences
 
@@ -40,6 +43,9 @@ unread.
   pass, no field of any agent changed, before or after a restart, and the slowest
   hook sent meanwhile waited 0.1 s.
 - Writing an old database anew needs, for a moment, the room of what is left.
+- While a database is written anew, a hook waits up to five seconds, then is lost,
+  and Claude Code goes on: on a file of about 1 GB (measured on 84 MB only) that
+  can lose the hooks of a few seconds, once. Agents are listed as before.
 - `volee events` shows two weeks. A permission answered in the terminal was never
   in the journal, so its trace goes with the events.
 - A field added to the summary later says nothing of what was already erased.

@@ -169,6 +169,24 @@ fn what_a_command_prints_may_go_unread() {
 }
 
 #[test]
+fn the_status_says_that_a_broken_configuration_is_not_used() {
+    let home = Home::new();
+    let file = home.root.path().join("config/config.lua");
+    let good = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, good.replace("}\n", ", no_such_key = 1 }\n")).unwrap();
+    let said = |args: &[&str]| {
+        let out = home.volee(args).output().unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    // The port of the file is not read either: a free one is taken.
+    said(&["daemon", "start"]);
+    let status = said(&["daemon", "status"]);
+    said(&["daemon", "stop"]);
+    assert!(status.contains("config   not used:"), "{status}");
+    assert!(status.contains("no history is erased"), "{status}");
+}
+
+#[test]
 fn a_command_with_an_effect_goes_to_its_end_unread() {
     let home = Home::new();
     let repository = home.root.path().join("work/api");

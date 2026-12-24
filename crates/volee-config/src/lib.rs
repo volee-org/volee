@@ -96,6 +96,10 @@ pub struct Config {
     /// is used all the same.
     #[serde(skip)]
     pub repos_warning: Option<String>,
+    /// Why `config.lua` was not used, when it did not load
+    /// ([`Config::instead_of`]).
+    #[serde(skip)]
+    pub unread: Option<String>,
     /// `repos.json` and the home directory, to read the list again.
     #[serde(skip)]
     pub repos_source: Option<(PathBuf, PathBuf)>,
@@ -559,6 +563,17 @@ impl Config {
         Ok(Self::parse(&text, path, home)?.with_added(path, home))
     }
 
+    /// What the daemon runs with when `path` does not load: the defaults and
+    /// `repos.json`, but no history is erased, since the person may have
+    /// asked to keep it in the very file that cannot be read.
+    #[must_use]
+    pub fn instead_of(path: &Path, home: &Path, error: &ConfigError) -> Self {
+        let mut config = Self::default().with_added(path, home);
+        config.history.days = 0;
+        config.unread = Some(error.to_string());
+        config
+    }
+
     /// This configuration with the repositories of the `repos.json` that
     /// goes with `config_file`; a repository already here, by name or by
     /// path, stays as it is.
@@ -774,6 +789,26 @@ mod tests {
 
     fn parse(text: &str) -> Result<Config, ConfigError> {
         Config::parse(text, Path::new("config.lua"), Path::new("/home/ada"))
+    }
+
+    #[test]
+    fn a_file_that_does_not_load_erases_no_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("config.lua");
+        for text in [
+            "return { history = { days = 90 },",
+            "return { history = { days = 0 }, no_such_key = true }",
+        ] {
+            std::fs::write(&file, text).unwrap();
+            let error = Config::load(&file, dir.path()).unwrap_err();
+            let used = Config::instead_of(&file, dir.path(), &error);
+            assert_eq!(used.history.days, 0, "{text}");
+            assert!(used.unread.is_some());
+        }
+        // No file is a choice: the defaults.
+        std::fs::remove_file(&file).unwrap();
+        let config = Config::load(&file, dir.path()).unwrap();
+        assert_eq!((config.history.days, config.unread), (14, None));
     }
 
     #[test]

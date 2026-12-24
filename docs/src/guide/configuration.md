@@ -148,7 +148,7 @@ under an idle card in the tree. See
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `days` | `14` | How long volee keeps the hook events Claude Code sends (what `volee events` prints). `0` keeps every one. The daemon reads it when it starts. |
+| `days` | `14` | How long volee keeps the hook events Claude Code sends (what `volee events` prints). `0` keeps every one. The daemon reads it when it starts. When `config.lua` does not load, nothing is erased and `volee daemon status` says so. |
 
 Hook events are nearly all of the database: a tool call carries what it wrote
 or read. The daemon erases the old ones a minute after it starts, then every six

@@ -163,6 +163,7 @@ fn status(shared: &Arc<Shared>, params: &StatusParams) -> Result<StatusInfo, Dae
         started_at: shared.started_at,
         harnesses: shared.harnesses.clone(),
         forge: shared.forge_status(),
+        config_unread: shared.settings.unread.clone(),
     })
 }
 

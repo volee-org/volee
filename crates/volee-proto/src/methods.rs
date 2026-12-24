@@ -89,6 +89,10 @@ pub struct StatusInfo {
     /// or has not checked it yet.
     #[serde(default)]
     pub forge: Option<ForgeStatus>,
+    /// Why the daemon does not use `config.lua`, when it did not load as the
+    /// daemon started: the defaults apply, but no history is erased.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config_unread: Option<String>,
 }
 
 method!(

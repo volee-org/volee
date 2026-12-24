@@ -223,6 +223,17 @@ pub(crate) async fn status() -> Result<()> {
     );
     println!("  socket   {}", paths.socket.display());
     println!("  database {}", paths.database().display());
+    if let Some(why) = &status.config_unread {
+        println!(
+            "  config   not used: {}",
+            crate::text::printable(&why.replace('\n', "\n           "))
+        );
+        println!(
+            "           The defaults apply, but no history is erased. Fix it (`{0} config \
+             check`), then `{0} daemon stop` and `{0} daemon start`.",
+            super::name()
+        );
+    }
     for harness in &status.harnesses {
         if harness.available {
             let version = harness.version.as_deref().unwrap_or("unknown version");
@@ -298,7 +309,8 @@ fn forge_line(forge: Option<&ForgeStatus>) -> String {
 
 /// The person's configuration (repository names and base branches), or the
 /// defaults when it cannot be read: the daemon must start even when the file
-/// has a mistake, which `volee config check` explains.
+/// has a mistake, which `volee config check` explains. It then erases no
+/// history, and `volee daemon status` says so.
 fn settings(paths: &Paths) -> volee_config::Config {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -308,7 +320,7 @@ fn settings(paths: &Paths) -> volee_config::Config {
     }
     volee_config::Config::load(&paths.config_file(), &home).unwrap_or_else(|error| {
         tracing::warn!(%error, "ignoring the configuration file");
-        volee_config::Config::default().with_added(&paths.config_file(), &home)
+        volee_config::Config::instead_of(&paths.config_file(), &home, &error)
     })
 }
 
