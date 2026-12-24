@@ -254,6 +254,21 @@ fn a_window_that_opens_during_the_drag_is_seen_and_not_selected() {
 }
 
 #[test]
+fn a_window_over_a_drawing_keeps_its_text() {
+    let mut select = Select::default();
+    let draw = |b: &mut Buffer| {
+        put(b, 0, 0, 40, &"▀".repeat(40), Style::new());
+        map::bare(b.area);
+        map::mark(b.area);
+        let inside = boxed(b, Rect::new(4, 2, 20, 4), "", Frame::Plain);
+        put(b, inside.x, inside.y, 10, "a name", Style::new());
+    };
+    shown(&mut select, draw);
+    assert_eq!(drag(&mut select, (0, 0), (39, 0)), Act::Kept);
+    assert_eq!(drag(&mut select, (5, 3), (22, 3)), copied("a name"));
+}
+
+#[test]
 fn a_key_ends_the_selection_and_acts_on_nothing_held_still() {
     let mut select = Select::default();
     let draw = |b: &mut Buffer| two(b, &["first"], &[]);

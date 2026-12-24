@@ -37,8 +37,9 @@ pub(super) struct Panel {
 pub(crate) struct Map {
     panels: Vec<Panel>,
     joints: Vec<(Position, Joint)>,
-    /// What volee wrote inside a panel that is not its text.
-    marks: Vec<Rect>,
+    /// What volee drew inside a panel that is not its text, with the number of
+    /// panels noted before it: one that came later covers it.
+    marks: Vec<(usize, Rect)>,
 }
 
 impl Map {
@@ -53,7 +54,11 @@ impl Map {
     }
 
     pub(super) fn marked(&self, at: Position) -> bool {
-        self.marks.iter().any(|mark| mark.contains(at))
+        let above = self.panels.iter().rposition(|p| p.outer.contains(at));
+        let under = above.map_or(0, |index| index + 1);
+        self.marks
+            .iter()
+            .any(|(panels, mark)| *panels >= under && mark.contains(at))
     }
 
     /// How the row `y` of `panel` goes on, when it does.
@@ -94,7 +99,7 @@ pub(crate) fn bare(area: Rect) {
 /// Notes something of volee's own inside a panel that shows another
 /// program's screen.
 pub(crate) fn mark(area: Rect) {
-    DRAWN.with_borrow_mut(|map| map.marks.push(area));
+    DRAWN.with_borrow_mut(|map| map.marks.push((map.panels.len(), area)));
 }
 
 /// Notes that the line whose last cell is at `x`, `y` goes on under itself.
