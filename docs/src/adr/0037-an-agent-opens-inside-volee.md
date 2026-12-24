@@ -40,7 +40,9 @@ the viewer, and gets its own back when the viewer ends.
   so a coordinator in the background launches in the background too.
 - **`p` and `Shift+Enter` show the agent in the multiplexer volee runs in**: its
   pane there, else a new tab running a client of the session. volee remembers the
-  tab it opened for each agent and goes back to it, until it is restarted.
+  tab it opened for each agent and goes back to it, until it is restarted. It
+  remembers the program of the tab too: when the multiplexer started again, the
+  same id can name another pane, and volee then opens a new tab.
 - `Shift+Enter` is turned into `p` in one place. volee asks for the kitty
   keyboard protocol for the whole interface, and for `modifyOtherKeys` in a tmux
   whose options make it readable. The screen shows `p`, the key that works

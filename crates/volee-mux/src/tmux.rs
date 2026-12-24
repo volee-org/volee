@@ -510,6 +510,10 @@ impl Multiplexer for Tmux {
         Ok(self.rows(&pane.server)?.iter().any(|row| row.id == pane.id))
     }
 
+    fn process(&self, pane: &Pane) -> Option<u32> {
+        self.shell_of(&pane.server, &pane.id)
+    }
+
     fn close(&self, pane: &Pane) -> Result<(), MuxError> {
         self.owned
             .check(pane, self.shell_of(&pane.server, &pane.id))?;

@@ -68,8 +68,10 @@ pub fn see(
 }
 
 /// The tabs volee opened for the agents that have no pane in the multiplexer it
-/// runs in, by session, so that a second `p` goes back to the same one.
-pub(crate) type Tabs = Arc<Mutex<HashMap<String, Pane>>>;
+/// runs in, by session, so that a second `p` goes back to the same one. With the
+/// program each was opened on: the id alone may name another pane once the
+/// multiplexer started again.
+pub(crate) type Tabs = Arc<Mutex<HashMap<String, (Pane, u32)>>>;
 
 /// What it takes to go to an agent in the multiplexer volee runs in.
 pub(crate) struct Going<'a> {
@@ -135,7 +137,8 @@ impl Going<'_> {
                 .lock()
                 .ok()
                 .and_then(|tabs| tabs.get(self.session).cloned())
-                .filter(|pane| here.exists(pane) == Ok(true));
+                .filter(|(pane, process)| here.process(pane) == Some(*process))
+                .map(|(pane, _)| pane);
             match earlier {
                 Some(pane) => Road::Again(here, pane),
                 None => Road::Tab(here, words),
@@ -177,8 +180,11 @@ impl Going<'_> {
                 if here.exists(&pane) == Ok(false) {
                     return failed(format!("The new tab closed at once: {}", words.join(" ")));
                 }
-                if let Ok(mut tabs) = self.tabs.lock() {
-                    tabs.insert(self.session.to_owned(), pane.clone());
+                // A tab whose program is unknown is not gone back to.
+                if let Some(process) = here.process(&pane)
+                    && let Ok(mut tabs) = self.tabs.lock()
+                {
+                    tabs.insert(self.session.to_owned(), (pane.clone(), process));
                 }
                 (here, pane, true)
             }
@@ -304,6 +310,7 @@ pub(crate) fn terminal_of(pid: u32) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+    use std::sync::atomic::{AtomicU32, Ordering};
 
     use volee_mux::{Found, MuxError, Pane, Run, Vars};
 
@@ -426,6 +433,8 @@ mod tests {
         finds: bool,
         other_server: bool,
         opened: Mutex<Vec<Vec<String>>>,
+        /// The program of the pane, 0 when it is not known.
+        process: AtomicU32,
     }
 
     #[derive(Debug)]
@@ -466,12 +475,25 @@ mod tests {
         fn exists(&self, _pane: &Pane) -> Result<bool, MuxError> {
             Ok(true)
         }
+        fn process(&self, _pane: &Pane) -> Option<u32> {
+            Some(self.0.process.load(Ordering::Relaxed)).filter(|pid| *pid != 0)
+        }
         fn serves(&self, _pane: &Pane, _env: &Vars) -> bool {
             self.0.here && !self.0.other_server
         }
     }
 
     fn going(adapters: &[Arc<Tabbed>], background: bool, times: usize) -> (Sight, Vec<Report>) {
+        going_after(adapters, background, times, &|| {})
+    }
+
+    /// `between` happens after each visit.
+    fn going_after(
+        adapters: &[Arc<Tabbed>],
+        background: bool,
+        times: usize,
+        between: &dyn Fn(),
+    ) -> (Sight, Vec<Report>) {
         let adapters: Vec<Box<dyn Multiplexer>> = adapters
             .iter()
             .map(|a| Box::new(Shared(Arc::clone(a))) as Box<dyn Multiplexer>)
@@ -491,7 +513,12 @@ mod tests {
             claude: "/bin/claude",
             tabs: &tabs,
         };
-        (going.look(), (0..times).map(|_| going.go()).collect())
+        let mut said = Vec::new();
+        for _ in 0..times {
+            said.push(going.go());
+            between();
+        }
+        (going.look(), said)
     }
 
     #[test]
@@ -499,6 +526,7 @@ mod tests {
         let tmux = Arc::new(Tabbed {
             name: "tmux",
             here: true,
+            process: AtomicU32::new(41),
             ..Tabbed::default()
         });
         let (sight, said) = going(&[Arc::clone(&tmux)], true, 2);
@@ -510,6 +538,28 @@ mod tests {
             *opened,
             [["/usr/bin/env", "/bin/claude", "attach", "7c31e0b2"]]
         );
+    }
+
+    #[test]
+    fn a_tab_whose_id_names_another_pane_now_is_not_the_agents() {
+        // 41 then 42: the multiplexer started again and gave the id to another
+        // pane. 0: nothing says what the pane holds.
+        for (first, then) in [(41, 42), (41, 0), (0, 0)] {
+            let tmux = Arc::new(Tabbed {
+                name: "tmux",
+                here: true,
+                process: AtomicU32::new(first),
+                ..Tabbed::default()
+            });
+            let restart = || tmux.process.store(then, Ordering::Relaxed);
+            let (_, said) = going_after(&[Arc::clone(&tmux)], true, 2, &restart);
+            assert_eq!(
+                said[1].lines,
+                ["✓ api is in a new tmux tab"],
+                "{first} {then}"
+            );
+            assert_eq!(tmux.opened.lock().unwrap().len(), 2);
+        }
     }
 
     #[test]

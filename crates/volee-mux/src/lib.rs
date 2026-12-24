@@ -196,6 +196,12 @@ pub trait Multiplexer: Send + Sync + Debug {
         let _ = pane;
         Err(MuxError::Unsupported(self.name()))
     }
+    /// The program `pane` was started with, which tells it from another pane
+    /// that took its id after the multiplexer started again. `None`: unknown.
+    fn process(&self, pane: &Pane) -> Option<u32> {
+        let _ = pane;
+        None
+    }
     /// Closes a pane this adapter opened itself; any other is refused.
     fn close(&self, pane: &Pane) -> Result<(), MuxError> {
         let _ = pane;

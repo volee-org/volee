@@ -578,6 +578,10 @@ impl Multiplexer for Tuios {
             .any(|row| row.id == pane.id))
     }
 
+    fn process(&self, pane: &Pane) -> Option<u32> {
+        self.row_of(pane).and_then(|row| row.pid)
+    }
+
     fn close(&self, pane: &Pane) -> Result<(), MuxError> {
         self.owned
             .check(pane, self.row_of(pane).and_then(|row| row.pid))?;
