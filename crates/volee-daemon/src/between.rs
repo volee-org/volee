@@ -105,30 +105,34 @@ pub(crate) fn hidden<'a>(
 }
 
 /// Who the sessions are, those that are gone included.
-struct People<'a> {
+pub(crate) struct People<'a> {
     agents: &'a [UiAgent],
     /// The oldest first.
-    launches: Vec<LaunchRecord>,
+    pub(crate) launches: Vec<LaunchRecord>,
 }
 
 impl<'a> People<'a> {
-    fn new(snapshot: &'a Snapshot, stored: &[String]) -> Self {
+    pub(crate) fn new(snapshot: &'a Snapshot, stored: &[String]) -> Self {
         Self {
             agents: &snapshot.agents,
             launches: launches(stored),
         }
     }
 
-    fn listed(&self, session: &str) -> Option<&UiAgent> {
+    pub(crate) fn agents(&self) -> &'a [UiAgent] {
+        self.agents
+    }
+
+    pub(crate) fn listed(&self, session: &str) -> Option<&UiAgent> {
         self.agents.iter().find(|a| a.session_id == session)
     }
 
-    fn launched(&self, session: &str) -> Option<&LaunchRecord> {
+    pub(crate) fn launched(&self, session: &str) -> Option<&LaunchRecord> {
         let of = |l: &&LaunchRecord| l.session_id.as_deref() == Some(session);
         self.launches.iter().rev().find(of)
     }
 
-    fn party(&self, session: &str) -> Party {
+    pub(crate) fn party(&self, session: &str) -> Party {
         let name = self
             .listed(session)
             .map(display_name)

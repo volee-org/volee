@@ -137,6 +137,13 @@ journal.
 only when it is asked for, with the reports above. A partial index
 finds them.
 
+## The film of the birds
+
+`film.rs` ([ADR 0054](../adr/0054-the-birds.md)) answers `film.read`: what happened
+since a moment, in order, with who was there. It goes through the stored events once,
+adds the messages of `between.rs`, the merges of the journal and the closed missions,
+and stores nothing.
+
 ## Who answers
 
 `delegation.rs` ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md))

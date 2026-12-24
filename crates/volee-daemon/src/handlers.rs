@@ -97,6 +97,9 @@ pub(crate) async fn dispatch(
         volee_proto::between::Between::NAME => respond(
             crate::between::between(shared, parse::<volee_proto::between::Between>(params)?).await,
         ),
+        volee_proto::film::FilmRead::NAME => {
+            respond(crate::film::film(shared, parse::<volee_proto::film::FilmRead>(params)?).await)
+        }
         act::WorktreesList::NAME => {
             respond(crate::worktrees::list(shared, parse::<act::WorktreesList>(params)?).await)
         }

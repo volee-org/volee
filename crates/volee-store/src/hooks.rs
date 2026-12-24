@@ -125,6 +125,51 @@ impl Store {
         Ok(())
     }
 
+    /// Gives `take` every event received since `since`, the oldest first.
+    pub fn each_event_since(
+        &self,
+        since: i64,
+        mut take: impl FnMut(HookEvent),
+    ) -> Result<(), StoreError> {
+        // The number follows the time: only what is newer is looked at.
+        let before: i64 = self.connection.query_row(
+            "SELECT coalesce((SELECT seq FROM hook_events WHERE received_at < ?1 \
+             ORDER BY seq DESC LIMIT 1), 0)",
+            [since],
+            |row| row.get(0),
+        )?;
+        let mut statement = self.connection.prepare_cached(
+            "SELECT seq, received_at, event, session_id, cwd, payload FROM hook_events \
+             WHERE seq > ?1 ORDER BY seq ASC",
+        )?;
+        let mut rows = statement.query([before])?;
+        while let Some(row) = rows.next()? {
+            take(read(row)?);
+        }
+        Ok(())
+    }
+
+    /// Gives `take` the events of `session_id` received before `before`, the
+    /// newest first, until it answers `false`.
+    pub fn each_event_before(
+        &self,
+        session_id: &str,
+        before: i64,
+        mut take: impl FnMut(HookEvent) -> bool,
+    ) -> Result<(), StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT seq, received_at, event, session_id, cwd, payload FROM hook_events \
+             WHERE session_id = ?1 AND received_at < ?2 ORDER BY seq DESC",
+        )?;
+        let mut rows = statement.query(params![session_id, before])?;
+        while let Some(row) = rows.next()? {
+            if !take(read(row)?) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
     /// Gives `take` each event of `session_id` stored after the one numbered
     /// `after`, oldest first, without holding them all in memory.
     pub fn each_hook_event(
@@ -169,6 +214,35 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(store.hook_event_count().unwrap(), 3);
+    }
+
+    #[test]
+    fn events_are_read_from_a_time_on_and_back_from_it() {
+        let store = Store::open_in_memory().unwrap();
+        for at in 1..=6 {
+            let session = if at % 2 == 0 { "even" } else { "odd" };
+            let name = if at < 3 { "Stop" } else { "PreToolUse" };
+            store
+                .append_hook_event(&event(name, Some(session), at * 10))
+                .unwrap();
+        }
+        let mut since = Vec::new();
+        store
+            .each_event_since(40, |e| since.push(e.received_at))
+            .unwrap();
+        assert_eq!(since, [40, 50, 60]);
+        since.clear();
+        store
+            .each_event_since(0, |e| since.push(e.received_at))
+            .unwrap();
+        assert_eq!(since.len(), 6);
+        let mut before = Vec::new();
+        let take = |e: HookEvent| {
+            before.push(e.received_at);
+            e.event != "Stop"
+        };
+        store.each_event_before("even", 60, take).unwrap();
+        assert_eq!(before, [40, 20]);
     }
 
     #[test]

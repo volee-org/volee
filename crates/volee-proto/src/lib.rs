@@ -21,6 +21,7 @@ pub mod anomaly;
 pub mod between;
 pub mod blocking;
 pub mod client;
+pub mod film;
 pub mod methods;
 pub mod mission;
 pub mod notice;

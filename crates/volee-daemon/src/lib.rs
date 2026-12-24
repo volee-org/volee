@@ -21,6 +21,7 @@ mod describe;
 mod digest;
 mod error;
 mod evidence;
+mod film;
 mod forge_ready;
 mod handlers;
 mod history;
