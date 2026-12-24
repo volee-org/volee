@@ -28,6 +28,9 @@ pub(crate) const CLOSING: Duration = Duration::from_millis(1500);
 pub(crate) const CLOSING: Duration = Duration::from_millis(300);
 /// How often the pane is asked meanwhile.
 const CLOSING_GAP: Duration = Duration::from_millis(50);
+/// How long a pane that did not close in time is still looked at, and how often.
+const LATE: Duration = Duration::from_secs(30);
+const LATE_GAP: Duration = Duration::from_millis(500);
 /// How often a silent view answers what its server asks (pings).
 const IDLE: Duration = Duration::from_secs(1);
 
@@ -85,15 +88,51 @@ pub(crate) fn serve(
     emit: &mut dyn FnMut(Update),
 ) {
     if let Err(end) = view(backend, processes, receiver, emit) {
-        emit(settled(end, backend, processes));
+        let end = settled(end, backend, processes);
+        let ended = agent_ended(&end);
+        emit(end);
+        if ended && let Some(gone) = closed_late(backend, processes, receiver) {
+            emit(gone);
+        }
     }
+}
+
+fn agent_ended(end: &Update) -> bool {
+    matches!(end, Update::Left(why) if why == presence::ENDED)
+}
+
+/// On a busy machine a pane closes later than [`CLOSING`]: the view said LEFT,
+/// and is told when the pane goes, for as long as it is open and at most
+/// [`LATE`]. Nothing is typed meanwhile.
+fn closed_late(
+    backend: &mut dyn Backend,
+    processes: &dyn Processes,
+    receiver: &Receiver<Message>,
+) -> Option<Update> {
+    let until = Instant::now() + LATE;
+    let mut next = Instant::now() + LATE_GAP;
+    while Instant::now() < until {
+        match receiver.recv_timeout(next.saturating_duration_since(Instant::now())) {
+            Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return None,
+            Ok(_) => {}
+            Err(RecvTimeoutError::Timeout) => {
+                match backend.tty(processes) {
+                    Err(fault @ Fault::Gone(_)) => return Some(fault.into()),
+                    Err(Fault::Unreachable(_)) => return None,
+                    Ok(_) => {}
+                }
+                next = Instant::now() + LATE_GAP;
+            }
+        }
+    }
+    None
 }
 
 /// What ends a view that saw the agent's process end. The pane may be about to
 /// close, which says GONE and not LEFT: the pane is asked for a moment, and if
 /// it is not there any more, that is what the view says.
 fn settled(end: Update, backend: &mut dyn Backend, processes: &dyn Processes) -> Update {
-    if !matches!(&end, Update::Left(why) if why == presence::ENDED) {
+    if !agent_ended(&end) {
         return end;
     }
     let until = Instant::now() + CLOSING;
@@ -350,6 +389,38 @@ mod tests {
             &mut |u| said.push(u),
         );
         assert!(matches!(&said[..], [Update::Gone(why)] if why.contains("no pane")));
+    }
+
+    #[test]
+    fn a_pane_slow_to_close_is_left_and_then_gone() {
+        struct Slow(Instant);
+        impl Backend for Slow {
+            fn tty(&mut self, _: &dyn Processes) -> Result<Option<String>, Fault> {
+                if self.0.elapsed() > CLOSING * 2 {
+                    return Err(Fault::Gone("tmux has no pane %1.".into()));
+                }
+                Ok(Some("ttys001".into()))
+            }
+            fn read(&mut self) -> Result<Frame, Fault> {
+                Ok(Frame::default())
+            }
+            fn send(&mut self, _: &Input) -> Result<(), Fault> {
+                panic!("typed in a pane its agent left");
+            }
+        }
+        let (sender, receiver) = mpsc::channel();
+        sender.send(Message::Input(key('a'))).expect("open");
+        let mut said = Vec::new();
+        serve(
+            &mut Slow(Instant::now()),
+            &Agent(RefCell::new(vec![false])),
+            &receiver,
+            &mut |u| said.push(u),
+        );
+        assert!(
+            matches!(&said[..], [Update::Left(_), Update::Gone(why)] if why.contains("no pane")),
+            "{said:?}"
+        );
     }
 
     #[test]
