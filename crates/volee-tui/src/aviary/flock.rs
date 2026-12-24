@@ -174,6 +174,7 @@ pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
             }
         }
     }
+    let led = branches.keys().filter(|b| **b != Branch::Own).count();
     let mut seated: Vec<(String, Mission)> = Vec::new();
     for (branch, birds) in branches {
         let key = match &branch {
@@ -212,11 +213,12 @@ pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
             seated.push((key, mission(workers)));
             continue;
         }
-        // Many sessions outside a mission would not hold on one branch.
+        // Many sessions outside a mission would not hold on one branch. Where both
+        // sides of the trunk are free, they take both.
         let mut groups: BTreeMap<usize, Vec<Worker>> = BTreeMap::new();
         for worker in workers {
             groups
-                .entry(worker.slot / TOGETHER)
+                .entry(group_of(worker.slot, led % 2 == 0))
                 .or_default()
                 .push(worker);
         }
@@ -235,9 +237,25 @@ pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
     Flock { leads, missions }
 }
 
+/// The branch of a session outside a mission, among theirs.
+fn group_of(slot: usize, both_sides: bool) -> usize {
+    if both_sides {
+        slot / (2 * TOGETHER) * 2 + slot % 2
+    } else {
+        slot / TOGETHER
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sessions_on_their_own_use_both_sides_of_the_trunk_when_they_are_free() {
+        let groups = |both| -> Vec<_> { (0..12).map(|slot| group_of(slot, both)).collect() };
+        assert_eq!(groups(true), [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 2, 3]);
+        assert_eq!(groups(false), [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2]);
+    }
 
     #[test]
     fn a_place_is_kept_until_it_is_left() {

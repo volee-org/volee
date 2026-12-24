@@ -648,6 +648,12 @@ fn a_film_of_nothing_says_so_and_a_still_screen_does_not_play() {
     app.filmed(Ok(Reel::default()));
     let screen = seen(&mut app, (100, 30));
     assert!(screen.contains("nothing happened the last day"), "{screen}");
+    let week = Effect::Call(Call::Film(NOW - 7 * 24 * 3_600_000));
+    assert_eq!(
+        press(&mut app, KeyCode::Char('+')),
+        Some(week),
+        "as it says"
+    );
     app.act.settings.animations = false;
     let reel = film_of(&mut app);
     app.filmed(Ok(reel));
@@ -678,4 +684,26 @@ fn every_key_can_be_read_in_24_rows() {
     }
     read = seen(&mut app, (80, 24));
     assert!(read.contains("a V in the sky"), "{read}");
+}
+
+#[test]
+fn a_few_sessions_without_a_mission_have_their_whole_names_at_80x24() {
+    let mut machine = snapshot();
+    let mut one = machine.agents[0].clone();
+    one.place = volee_proto::ui::Place::Own;
+    (one.parent, one.mission) = (None, None);
+    machine.agents = (0..5)
+        .map(|n| {
+            let mut agent = one.clone();
+            agent.session_id = format!("s{n}");
+            agent.name = Some(format!("agent-{n:02}"));
+            agent
+        })
+        .collect();
+    machine.decisions.clear();
+    let mut app = app(machine);
+    let screen = seen(&mut app, (80, 24));
+    for n in 0..5 {
+        assert!(screen.contains(&format!("agent-{n:02}")), "{n}");
+    }
 }

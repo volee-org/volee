@@ -163,6 +163,7 @@ impl App {
             },
             KeyCode::Char('p') => return self.go_there(),
             KeyCode::Char('r') => return self.ask_film(),
+            KeyCode::Char('+' | '=' | '-') => return self.length_key(key.code),
             KeyCode::Char('f') => {
                 self.aviary.taste.plumage = self.aviary.taste.plumage.next();
                 let plumage = self.aviary.taste.plumage;
