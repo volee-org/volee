@@ -520,7 +520,13 @@ pub(crate) async fn link_role(
         | Role::Worker {
             lead: Some(lead), ..
         } => {
-            roles::lead_of(lead, agents).ok_or_else(|| bad(format!("{lead} is not a lead")))?;
+            let found =
+                roles::lead_of(lead, agents).ok_or_else(|| bad(format!("{lead} is not a lead")))?;
+            if volee_proto::roles::circles(&session, &found, agents) {
+                return Err(bad(format!(
+                    "{lead} works under this session: linked to it, neither would lead"
+                )));
+            }
         }
         _ => {}
     }
@@ -531,6 +537,20 @@ pub(crate) async fn link_role(
         && !missions.iter().any(|m| &m.name == mission)
     {
         return Err(bad(format!("there is no mission named {mission}")));
+    }
+    if let Role::Worker {
+        mission: Some(mission),
+        ..
+    } = &params.role
+        && agents.iter().any(|a| {
+            a.place == Place::Mission
+                && a.mission.as_ref() == Some(mission)
+                && volee_proto::roles::circles(&session, &a.session_id, agents)
+        })
+    {
+        return Err(bad(format!(
+            "the mission {mission} is led by this session: it cannot work for it"
+        )));
     }
     let name = agents
         .iter()

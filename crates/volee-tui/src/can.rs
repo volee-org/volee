@@ -74,6 +74,10 @@ pub(crate) enum Do {
     Hidden,
     /// `/`.
     Filter,
+    /// `+`, `-` and `0` in the Tree.
+    ZoomIn,
+    ZoomOut,
+    ZoomAuto,
 }
 
 impl Do {
@@ -116,7 +120,14 @@ impl App {
         // What only looks at what is already here works without the daemon.
         let local = matches!(
             what,
-            Do::Open | Do::Hidden | Do::Filter | Do::Setup | Do::Demo
+            Do::Open
+                | Do::Hidden
+                | Do::Filter
+                | Do::Setup
+                | Do::Demo
+                | Do::ZoomIn
+                | Do::ZoomOut
+                | Do::ZoomAuto
         );
         if offline && !local {
             return no(UNREACHABLE);
@@ -300,6 +311,9 @@ impl App {
                 }
                 Ok(())
             }
+            Do::ZoomIn => self.can_zoom(true),
+            Do::ZoomOut => self.can_zoom(false),
+            Do::ZoomAuto => self.can_zoom_auto(),
             Do::Filter => {
                 if self.snapshot.agents.is_empty() {
                     return no("There is no agent to filter yet.");
@@ -396,6 +410,9 @@ impl App {
     fn agent_here(&self) -> Result<&UiAgent, String> {
         if self.selected.as_deref() == Some(CLOSED) && !self.reading_work() {
             return no("These missions are closed: select an agent.");
+        }
+        if self.selected.as_deref() == Some(crate::rows::OWN) && !self.reading_work() {
+            return no("This is a heading: select an agent.");
         }
         self.acted_on()
             .filter(|agent| self.reading_work() || self.shown(agent))
@@ -639,6 +656,9 @@ mod tests {
         ('.', &[". show"], Do::Hidden),
         ('/', &["/ Filter"], Do::Filter),
         ('Z', &["Z ignore"], Do::Ignore),
+        ('+', &["+ zoom", "+ cards"], Do::ZoomIn),
+        ('-', &["- overview", "- back"], Do::ZoomOut),
+        ('0', &["0 auto"], Do::ZoomAuto),
     ];
 
     /// Every session of the fixture, on every view, with and without the

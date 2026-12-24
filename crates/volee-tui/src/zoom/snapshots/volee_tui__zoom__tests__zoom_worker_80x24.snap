@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/zoom/tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · typo-tolerance · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃▎ ● typo-tolerance  worker                                     working 10 min ┃
+┃▎   task      Builds the typo-tolerance of search                             ┃
+┃▎   now       working                                                         ┃
+┃▎   branch    shop-search · feat/typo-tolerance → main                        ┃
+┃▎   changes   +132 −18 ↑2                                                     ┃
+┃▎   context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                      ┃
+┃▎   LAUNCHED · 3 running · 3 ended                                            ┃
+┃▎   ◇ Explore: reads part 0 of typo-tolerance                         ● 2 min ┃
+┃▎   ◇ Explore: reads part 2 of typo-tolerance                         ● 4 min ┃
+┃▎   ◇ Explore: reads part 4 of typo-tolerance                         ● 6 min ┃
+┃▎   ◇ Explore: reads part 1 of typo-tolerance                         ✓ 1 min ▾
+┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · typo-tolerance · working ─────────────────────────────── 10 min ─╮
+│ working                                                                      │
+│                                                                              │
+│                                                                              │
+│ shop-search · feat/typo-tolerance · worker of search                         │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   typo-tolerance             ↵ view   o open   ␣ menu   ? help   q quit

@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │

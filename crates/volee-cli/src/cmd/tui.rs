@@ -59,6 +59,7 @@ fn open(setup: bool, finish: bool) -> Result<()> {
         settings: super::theme::file(&paths),
         theme: super::theme::configured(&paths),
         sound_file: paths.config_dir.join(volee_sound::FILE),
+        view_file: paths.state_dir.join(volee_tui::kept::FILE),
         sound: volee_config::Config::load(&paths.config_file(), &super::repos::home())
             .unwrap_or_default()
             .sound,

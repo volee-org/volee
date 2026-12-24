@@ -11,6 +11,24 @@
 use serde::{Deserialize, Serialize};
 
 use crate::methods::Method;
+use crate::ui::UiAgent;
+
+/// Whether `session` is `parent` or above it: put under it, they would lead
+/// each other in a circle, with nobody on top.
+#[must_use]
+pub fn circles(session: &str, parent: &str, agents: &[UiAgent]) -> bool {
+    let mut seen: Vec<&str> = Vec::new();
+    let mut at = Some(parent);
+    while let Some(id) = at.filter(|id| !seen.contains(id)) {
+        if id == session {
+            return true;
+        }
+        seen.push(id);
+        let agent = agents.iter().find(|a| a.session_id == id);
+        at = agent.and_then(|a| a.parent.as_deref());
+    }
+    false
+}
 
 /// What a session is to the others.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

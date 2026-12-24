@@ -12,8 +12,8 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ MISSIONS ──┃    f2           in the view: what waits for you, while its badge…  ┃ts       38%  ┃
 │   ◆ auth-refa┃    o            open: everything volee knows of the agent          ┃ssion    38%  ┃
 │   ◆ checkout ┃    1-5          Tree, All, Messages (← → its tabs), Journal, Wor…  ┃    ● 2 min   ┃
-│              ┃    tab esc      next zone, rail    ← →  fold its section           ┃    ● 4 min   ┃
-│ ▾ ON THEIR OW┃    . /          show what ended, filter                            ┃    ● 5 min   ┃
+│              ┃    tab esc      next zone, rail    ← →  fold (rail, All)           ┃    ● 4 min   ┃
+│ ▾ ON THEIR OW┃    + - 0  . /   Tree: closer, whole, auto; show ended, filter      ┃    ● 5 min   ┃
 │   ● nightly-d┃    L            link a session to a lead or a mission              ┃    ● 30 min  ┃
 │   ○ try-ratat┃    Z  P  z      ignore a project, list projects, take back         ┃    ✓ 3 min   ┃
 │              ┃    space        the menu: agents, git, interface, search           ┃hed      38%  ┃
@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 │              ┃    ␣ a c        close the mission of the agent selected            ┃              ┃
 │              ┃    ␣ a k        end the agent selected (asks first)                ┃              ┃
 │              ┃    ␣ u t        theme; u s: setup                                  ┃              ┃
-╰─ ? keys ─────┃    q  ctrl+c    quit (the daemon keeps running)                    ┃en · . show ━━┛
+╰─ ? keys ─────┃    q  ctrl+c    quit (the daemon keeps running)                    ┃━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · a┃  A PERMISSION OR A QUESTION                                        ┃───── 12 min ─╮
 │ Bash  pytest ┃    o            read the whole of it, answer it                    ┃              │
 │       Run the┃    y a n        allow once, always, deny                           ┃              │

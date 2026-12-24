@@ -2,9 +2,11 @@
 //! into a buffer, so that the loop can compare it with the one on the
 //! terminal and write nothing when they are equal.
 
-mod cards;
+pub(crate) mod cards;
 mod panel;
+mod table;
 pub(crate) mod windows;
+pub(crate) mod zoom;
 
 use std::fmt::Write as _;
 
@@ -142,7 +144,7 @@ fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
     if act::draw::takes_view(app) {
         act::draw::view(app, buffer, view);
     } else if app.view == View::All {
-        all(app, buffer, view);
+        table::all(app, buffer, view);
     } else {
         cards::tree(app, buffer, view);
     }
@@ -903,150 +905,6 @@ pub(crate) fn percent(agent: &UiAgent) -> String {
     agent
         .context_percent
         .map_or_else(|| "?".to_owned(), |p| format!("{p}%"))
-}
-
-/// One line per agent, the most urgent first.
-#[allow(clippy::too_many_lines)] // One table, read from top to bottom.
-fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
-    let frame = if app.zone == Zone::View {
-        Frame::Focused
-    } else {
-        Frame::Plain
-    };
-    let count = app.urgent().len();
-    let inside = boxed(buffer, area, &format!("ALL · {count}"), frame);
-    if area.width > 40 {
-        put(
-            buffer,
-            area.right() - 22,
-            area.y,
-            20,
-            " most urgent first ",
-            fg(theme::DIM),
-        );
-    }
-    if inside.height < 3 {
-        return;
-    }
-    let room = inside.width.saturating_sub(4);
-    // Columns in the order shown; the optional ones are dropped first.
-    let mut columns: Vec<(&str, u16, bool)> = vec![
-        ("NAME", 18, true),
-        ("ROLE", 11, false),
-        ("STATE", 13, true),
-        ("SINCE", 8, true),
-        ("REPOSITORY", 16, true),
-        ("BRANCH", 20, false),
-        ("MODEL", 11, false),
-        ("CTX", 6, true),
-        ("CHANGES", 15, true),
-        ("WHERE", 20, false),
-    ];
-    let order = ["WHERE", "ROLE", "BRANCH", "MODEL"];
-    let width = |c: &[(&str, u16, bool)]| c.iter().map(|c| c.1).sum::<u16>();
-    for name in order {
-        if width(&columns) <= room {
-            break;
-        }
-        columns.retain(|c| c.0 != name);
-    }
-    if width(&columns) < room {
-        // What is left goes to the name.
-        columns[0].1 += (room - width(&columns)).min(14);
-    }
-    let mut x = inside.x + 4;
-    for (title, w, _) in &columns {
-        put(buffer, x, inside.y, *w, title, bold(theme::MAUVE));
-        x = x.saturating_add(*w);
-    }
-    let agents = app.urgent();
-    let taught = if app.newcomer() && !agents.is_empty() {
-        crate::teach::first_sessions(usize::from(inside.width.saturating_sub(4).min(90)))
-    } else {
-        Vec::new()
-    };
-    // The list keeps three rows at least; the lines take what is left.
-    let under = u16::try_from(taught.len() + 1).unwrap_or(0);
-    let under = if inside.height >= under + 5 && !taught.is_empty() {
-        under
-    } else {
-        0
-    };
-    let visible = usize::from(inside.height - 2 - under);
-    let at = agents
-        .iter()
-        .position(|a| Some(&a.session_id) == app.selected.as_ref())
-        .unwrap_or(0);
-    let skip = (at + 1).saturating_sub(visible);
-    let mut hits = Vec::new();
-    for (row, agent) in agents.iter().skip(skip).take(visible).enumerate() {
-        let y = inside.y + 2 + u16::try_from(row).unwrap_or(0);
-        let selected = Some(&agent.session_id) == app.selected.as_ref();
-        let status = app.status(agent);
-        if selected {
-            put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
-        }
-        put(
-            buffer,
-            inside.x + 2,
-            y,
-            1,
-            glyph(app, status),
-            fg(app.call_of(agent, status).unwrap_or_else(|| color(status))),
-        );
-        let mut x = inside.x + 4;
-        for (title, w, _) in &columns {
-            let (text, style) = match *title {
-                "NAME" => (
-                    App::name(agent),
-                    if selected {
-                        bold(theme::LAVENDER)
-                    } else {
-                        fg(theme::TEXT)
-                    },
-                ),
-                "ROLE" => (role(agent).to_owned(), fg(theme::DIM)),
-                "STATE" => (status.words(), fg(color(status))),
-                "SINCE" => (since(app, agent), fg(theme::DIM)),
-                "REPOSITORY" => (place_of(agent), fg(theme::TEXT)),
-                "BRANCH" => (agent.branch.clone().unwrap_or_default(), fg(theme::TEXT)),
-                "MODEL" => (agent.model.clone().unwrap_or_default(), fg(theme::DIM)),
-                "CTX" => (percent(agent), fg(theme::DIM)),
-                "CHANGES" => (changes_within(agent, w.saturating_sub(1)), fg(theme::TEXT)),
-                _ => (
-                    if agent.background {
-                        "background".to_owned()
-                    } else {
-                        agent.mission.clone().unwrap_or_default()
-                    },
-                    fg(theme::DIM),
-                ),
-            };
-            put(
-                buffer,
-                x,
-                y,
-                w.saturating_sub(1).min(inside.right().saturating_sub(x)),
-                &text,
-                style,
-            );
-            x = x.saturating_add(*w);
-        }
-        hits.push((
-            Rect::new(inside.x, y, inside.width, 1),
-            agent.session_id.clone(),
-        ));
-    }
-    app.hits.extend(hits);
-    if under > 0 {
-        let rows = u16::try_from(app.urgent().len().min(visible)).unwrap_or(0);
-        let top = inside.y + 3 + rows;
-        for (row, line) in taught.iter().enumerate() {
-            let y = top + u16::try_from(row).unwrap_or(0);
-            let width = inside.width.saturating_sub(2);
-            put(buffer, inside.x + 2, y, width, line, fg(theme::DIM));
-        }
-    }
 }
 
 /// The repository, or the directory of a session outside any.

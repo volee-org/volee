@@ -21,7 +21,7 @@ expression: "screen(&mut app, width, height)"
 │          ┃  own entries change.                                                       ┃          ┃
 │          ┃                                                                            ┃          ┃
 │          ┃  [Enter] yes   [n] no, do not ask again   [esc] later                      ┃          ┃
-╰─ ? keys ─┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ . show ━━┛
+╰─ ? keys ─┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │

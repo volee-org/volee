@@ -6,11 +6,11 @@ expression: "screen(&mut app, width, height)"
  ◉ 1 waits for you     launched 4  ·  on their own 3
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ ALL · 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-┃    NAME              STATE        SINCE   REPOSITORY      CTX   CHANGES      ┃
+┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
 ┃                                                                              ┃
-┃▸ ◉ api-orders        permission   12 min  shop-api        38%   +212 −18 ↑3  ┃
-┃  ● web-checkout      working      3 min   shop-web        22%   +96 −4 ↑1    ┃
-┃  ○ try-ratatui       idle         52 min  sandbox         ?                  ┃
+┃▸   ◉ api-orders        permission   12 min  shop-api   38%   +212 −18 ↑3     ┃
+┃    ● web-checkout      working      3 min   shop-web   22%   +96 −4 ↑1       ┃
+┃    ○ try-ratatui       idle         52 min  sandbox    ?                     ┃
 ┃                                                                              ┃
 ┃  These are your Claude Code sessions, started as usual. When one needs you   ┃
 ┃  it turns red: answer in the panel below, or ↵ to see its screen.            ┃

@@ -142,6 +142,7 @@ fn update(buffer: &mut Buffer, area: Rect, file: &std::path::Path) {
     write(buffer, inside, &lines);
 }
 
+#[allow(clippy::too_many_lines)] // One list of lines.
 fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let scroll = app.help_scroll;
     let back = format!(
@@ -190,10 +191,13 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  tab esc      next zone, rail    ← →  fold its section",
+            "  tab esc      next zone, rail    ← →  fold (rail, All)",
             text,
         ),
-        ("  . /          show what ended, filter", text),
+        (
+            "  + - 0  . /   Tree: closer, whole, auto; show ended, filter",
+            text,
+        ),
         ("  L            link a session to a lead or a mission", text),
         (
             "  Z  P  z      ignore a project, list projects, take back",

@@ -21,7 +21,7 @@ expression: colored(&buffer)
 {bdae93/fbf1c7}│                        │ {427b58/fbf1c7}┃                                                                       ┃
 {bdae93/fbf1c7}│                        │ {427b58/fbf1c7}┃                                                                       ┃
 {bdae93/fbf1c7}│                        │ {427b58/fbf1c7}┃                                                                       ┃
-{bdae93/fbf1c7}╰─ {7c6f64/fbf1c7}? keys {bdae93/fbf1c7}───────────────╯ {427b58/fbf1c7}┗━━━━━━━━━━━━━━━━━━━━ {7c6f64/fbf1c7}1 ended session, 3 old launches hidden · . show {427b58/fbf1c7}━━┛
+{bdae93/fbf1c7}╰─ {7c6f64/fbf1c7}? keys {bdae93/fbf1c7}───────────────╯ {427b58/fbf1c7}┗━ {7c6f64/fbf1c7}+ zoom · - overview {427b58/fbf1c7}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 {9d0006/fbf1c7}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {9d0006/fbf1c7}│ {3c3836/fbf1c7}Bash  pytest tests/orders -q                                                                     {9d0006/fbf1c7}│
 {9d0006/fbf1c7}│       {7c6f64/fbf1c7}Run the order tests                                                                        {9d0006/fbf1c7}│

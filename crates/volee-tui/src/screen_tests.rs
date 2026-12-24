@@ -1145,20 +1145,28 @@ fn when_nothing_waits_the_selection_goes_to_the_neighbour_of_the_agent_that_left
     let mut app = app();
     app.take(resting());
     assert!(!app.urgent().iter().any(|a| app.status(a).waits_for_you()));
-    let order: Vec<String> = app.urgent().iter().map(|a| a.session_id.clone()).collect();
-    assert!(order.len() >= 3, "{order:?}");
-    let leaving = order[1].clone();
+    // In the order of the rows on screen, not of what is most urgent.
+    app.view = View::All;
+    app.zone = crate::app::Zone::View;
+    app.selected = Some("nobody".to_owned());
+    let order: Vec<String> = crate::rows::all(&app).into_iter().map(|i| i.id).collect();
+    let urgent: Vec<String> = app.urgent().iter().map(|a| a.session_id.clone()).collect();
+    let at = 2;
+    let leaving = order[at].clone();
+    let old = urgent.iter().position(|id| *id == leaving).unwrap() + 1;
+    assert_ne!(urgent.get(old), order.get(at + 1));
     app.selected = Some(leaving.clone());
     let mut next = resting();
     for agent in &mut next.agents {
         if agent.session_id == leaving {
             agent.alive = false;
             agent.finished = false;
+            agent.kept = false;
         }
     }
     app.take(next);
     // The line that took its place: the one after it.
-    assert_eq!(app.selected.as_deref(), Some(order[2].as_str()));
+    assert_eq!(app.selected.as_deref(), Some(order[at + 1].as_str()));
 }
 
 /// `L` links the session under the cursor: the window, then one `↵`.
@@ -1250,7 +1258,7 @@ fn space_opens_the_menu_with_its_help_and_a_group_goes_down_and_backspace_up() {
 fn the_keys_that_moved_under_space_do_nothing_alone_and_a_letter_never_has_two_meanings() {
     let mut app = app();
     screen(&mut app, 100, 30);
-    for key in ['+', 'x', 'X', 'S', 'T'] {
+    for key in ['x', 'X', 'S', 'T'] {
         assert_eq!(press(&mut app, &[KeyCode::Char(key)]), None, "{key}");
         assert!(app.overlay.is_none(), "{key} opened {:?}", app.overlay);
     }

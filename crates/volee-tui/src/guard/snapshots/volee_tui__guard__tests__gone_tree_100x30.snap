@@ -21,7 +21,7 @@ expression: "sized(&mut app, width, height)"
 │  ┃                                                                                            ┃  ┃
 │  ┃  esc close                                                                                 ┃  ┃
 │  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · web-checkout · working ────────────────────────────────────────────────────── 3 min ─╮
 │ Edit: src/cart/CartPage.tsx                                                                      │
 │                                                                                                  │

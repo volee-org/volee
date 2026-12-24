@@ -67,6 +67,8 @@ pub struct Options {
     pub theme: Option<String>,
     /// `sound.json`, where the sound chosen is kept.
     pub sound_file: PathBuf,
+    /// `view.json`, where what is folded is kept.
+    pub view_file: PathBuf,
     /// The `sound` of `config.lua`, which wins.
     pub sound: volee_config::Sound,
     /// What the setup reads and writes; `None` in the demo, which has none.
@@ -156,6 +158,7 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         settings,
         theme,
         sound_file: PathBuf::new(),
+        view_file: PathBuf::new(),
         sound: volee_config::Sound::default(),
         host: None,
         setup: false,
@@ -195,6 +198,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         chosen: volee_sound::load_chosen(&options.sound_file),
         names: volee_sound::available(&home),
     };
+    app.kept = crate::kept::load(&options.view_file);
+    let mut kept = app.kept.clone();
     // Shown over the interface while it is there.
     let mut demo = alone.then(|| over(&app));
 
@@ -473,6 +478,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }
                 None => {}
+            }
+            if app.kept != kept {
+                app.prune_folds();
+                kept.clone_from(&app.kept);
+                if let Err(error) = crate::kept::save(&options.view_file, &kept) {
+                    app.note = Some(format!(
+                        "view not kept: {}: {error}",
+                        options.view_file.display()
+                    ));
+                }
             }
             // A view that was left closes, with its connection.
             if app.live.is_none() && view.take().is_some() {
@@ -759,8 +774,8 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
         };
         let session = |session_id| AgentRef { session_id };
         let writing = match &asked {
-            Call::Decide(..) => Some("decision"),
-            Call::Fix(..) => Some("fix request"),
+            Call::Decide(id, _) => Some(("decision", id.clone())),
+            Call::Fix(_, text) => Some(("fix request", text.clone())),
             _ => None,
         };
         let reply = match asked {
@@ -903,17 +918,26 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 }),
             ),
         };
-        let reply = reply.unwrap_or_else(|error| match writing {
+        let reply = match (writing, reply) {
             // What was written is given back with the reason.
-            Some(title) => Reply::Acted {
+            (Some((title, about)), reply) => Reply::Sent {
                 title,
-                acted: Acted {
-                    ok: false,
-                    message: error.to_string(),
+                about,
+                acted: match reply {
+                    Ok(Reply::Acted { acted, .. }) => acted,
+                    Ok(other) => {
+                        let _ = sender.send(Message::Reply(Box::new(other)));
+                        return;
+                    }
+                    Err(error) => Acted {
+                        ok: false,
+                        message: error.to_string(),
+                    },
                 },
             },
-            None => Reply::Failed(error.to_string()),
-        });
+            (None, Ok(reply)) => reply,
+            (None, Err(error)) => Reply::Failed(error.to_string()),
+        };
         let _ = sender.send(Message::Reply(Box::new(reply)));
     });
 }
@@ -1133,6 +1157,7 @@ fn close_mission(
     sender: &Sender<Message>,
 ) {
     let (reach, sender) = (reach(app, socket, home), sender.clone());
+    let mission = plan.mission.clone();
     thread::spawn(move || {
         let closing = crate::close::Closing {
             summary: text,
@@ -1150,8 +1175,9 @@ fn close_mission(
                 message: why,
             },
         };
-        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+        let _ = sender.send(Message::Reply(Box::new(Reply::Sent {
             title: "close",
+            about: mission,
             acted,
         })));
     });

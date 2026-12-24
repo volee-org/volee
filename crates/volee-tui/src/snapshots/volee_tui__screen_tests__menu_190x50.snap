@@ -42,7 +42,7 @@ expression: "screen(&mut app, width, height)"
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old lau╭─ ␣ leader · esc closes ────────────────────────────────────╮╯
+╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old lau╭─ ␣ leader · esc closes ────────────────────────────────────╮╯
 ╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ a agents…        lead, worker, mission, link, end          │╮
 │ Bash  pytest tests/orders -q                                                                                                 │ g git…           changes, review, fix, merge               ││
 │       Run the order tests                                                                                                    │ o open           everything volee knows of it              ││

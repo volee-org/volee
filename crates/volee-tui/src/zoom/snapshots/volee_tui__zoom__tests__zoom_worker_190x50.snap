@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/zoom/tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
+ ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9  ·  launched 18  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · typo-tolerance · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃▎ ● typo-tolerance  worker                                                                            working 10 min ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead-shop              ● │ ┃▎   task      Builds the typo-tolerance of search                                                                    ┃│                                    │
+│                              │ ┃▎   now       working                                                                                                ┃│ ✓ TO READ · 3                      │
+│ ▾ MISSIONS ───────────────── │ ┃▎   branch    shop-search · feat/typo-tolerance → main                                                               ┃│ push-notices  finished      6 min  │
+│   ◆ mission-billing        ○ │ ┃▎   changes   +132 −18 ↑2                                                                                            ┃│   +172 −18 ↑2                      │
+│   ◆ mission-mobile         ○ │ ┃▎   context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                                                             ┃│ results-page  finished      6 min  │
+│   ◆ mission-search         ○ │ ┃▎   LAUNCHED · 3 running · 3 ended                                                                                   ┃│   +172 −18 ↑2                      │
+│                              │ ┃▎   ◇ Explore: reads part 0 of typo-tolerance                                                                ● 2 min ┃│ taxes         finished      6 min  │
+│ ▾ ON THEIR OWN ───────────── │ ┃▎   ◇ Explore: reads part 2 of typo-tolerance                                                                ● 4 min ┃│   +172 −18 ↑2                      │
+│   ○ nightly-deps           ○ │ ┃▎   ◇ Explore: reads part 4 of typo-tolerance                                                                ● 6 min ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃▎   ◇ Explore: reads part 1 of typo-tolerance                                                                ✓ 1 min ┃│                                    │
+│                              │ ┃▎   ◇ Explore: reads part 3 of typo-tolerance                                                                ✓ 3 min ┃│                                    │
+│                              │ ┃▎   ◇ Explore: reads part 5 of typo-tolerance                                                                ✓ 5 min ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
+╭─ worker · typo-tolerance ────╮ ┃                                                                                                                     ┃│                                    │
+│ repo     shop-search         │ ┃                                                                                                                     ┃│                                    │
+│ branch   feat/typo-tolerance │ ┃                                                                                                                     ┃│                                    │
+│ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
+│ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
+│ state    ● working 10 min    │ ┃                                                                                                                     ┃│                                    │
+│ mission  search              │ ┃                                                                                                                     ┃│                                    │
+│ role     worker              │ ┃                                                                                                                     ┃│                                    │
+│ changes  +132 −18 ↑2         │ ┃                                                                                                                     ┃│                                    │
+│ where    a terminal          │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│ ◇ reads part 0 of typo-tole… │ ┃                                                                                                                     ┃│                                    │
+│ ◇ reads part 2 of typo-tole… │ ┃                                                                                                                     ┃│                                    │
+│ ◇ reads part 4 of typo-tole… │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
+╭─ ▸ worker · typo-tolerance · working ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 10 min ─╮
+│ working                                                                                                                                                                                    │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│ shop-search · feat/typo-tolerance · worker of search                                                                                                                                       │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                                                                                                                  │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   typo-tolerance                                                                                                                ↵ view   o open   / filter   ␣ menu   ? help   q quit

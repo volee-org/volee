@@ -17,6 +17,7 @@ use crate::can::Do;
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
 use crate::motion::Motion;
 use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
+use crate::zoom::Level;
 
 /// One of the five views.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -321,6 +322,8 @@ pub struct App {
     pub selected: Option<String>,
     /// Whether ended sessions and old subagents are shown.
     pub show_hidden: bool,
+    /// How the person arranged the views, kept from one start to the next.
+    pub(crate) kept: crate::kept::Kept,
     /// Whether the closed missions are unfolded.
     pub closed_open: bool,
     /// The filter typed after `/`.
@@ -381,8 +384,8 @@ pub struct App {
     pub(crate) setup: Option<Box<Wizard>>,
     /// The width of the last drawing.
     pub(crate) width: u16,
-    /// Whether the last drawing showed the Tree as an outline.
-    pub(crate) outline: bool,
+    /// The zoom of the Tree, and where it is drawn.
+    pub(crate) zoom: crate::zoom::Zoom,
     /// Where clicks select, as last drawn.
     pub(crate) hits: Hits,
     /// What is being decided, read or tidied.
@@ -436,11 +439,9 @@ impl App {
         // Nothing is polled: the worktrees are read when an agent that
         // could be in one, or could change one, moved.
         let moved = in_worktrees(&self.snapshot) != in_worktrees(&snapshot);
-        // Where the selection stood in the list, to hand it to a neighbour.
-        let stood = self
-            .selected
-            .as_deref()
-            .and_then(|id| self.urgent().iter().position(|a| a.session_id == id));
+        // What is around the selection on screen, the nearest below first, to
+        // hand it to a neighbour.
+        let around = self.around();
         self.follow_work(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
         self.snapshot = snapshot;
@@ -452,35 +453,50 @@ impl App {
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
-        let on_closed =
-            self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
+        let on_closed = self.on_the_heading()
+            || self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
         // An agent that ended and left the list is not a selection to keep.
         let left = self.selected_agent().is_none_or(|a| !self.shown(a));
         if left && !asked && !on_closed {
             let listed = self.urgent();
+            // A zoom stays on what it shows.
+            let zoomed = self
+                .zoom
+                .on
+                .iter()
+                .rev()
+                .find(|id| self.agent(id).is_some_and(|a| self.shown(a)));
             // What waits for the person first, else the neighbour of the one
             // that left, else the most urgent.
             let waiting = listed
                 .first()
                 .filter(|a| self.status(a).waits_for_you())
-                .or_else(|| stood.and_then(|at| listed.get(at.min(listed.len().saturating_sub(1)))))
+                .or_else(|| {
+                    let listed = |id: &String| listed.iter().find(|a| &a.session_id == id);
+                    around.iter().find_map(listed)
+                })
                 .or_else(|| listed.first());
-            self.selected = waiting.map(|a| a.session_id.clone()).or_else(|| {
-                self.snapshot
-                    .decisions
-                    .first()
-                    .map(|d| d.session_id.clone())
-            });
+            let next = zoomed.cloned();
+            self.selected = next
+                .or_else(|| waiting.map(|a| a.session_id.clone()))
+                .or_else(|| {
+                    self.snapshot
+                        .decisions
+                        .first()
+                        .map(|d| d.session_id.clone())
+                });
         }
         // Opens once: on All until a lead or a mission exists.
         if !self.opened && !self.urgent().is_empty() {
             self.opened = true;
+            self.zoom.opening = self.now + crate::zoom::OPENING_MS;
             self.view = if self.newcomer() {
                 View::All
             } else {
                 View::Tree
             };
         }
+        self.settle_zoom();
         self.observe();
         self.settle();
         self.watch_asks();
@@ -613,8 +629,12 @@ impl App {
 
     /// Whether the agent is listed now.
     pub(crate) fn shown(&self, agent: &UiAgent) -> bool {
-        (self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone)
-            && self.matches(agent)
+        self.listed(agent) && self.matches(agent)
+    }
+
+    /// Whether the agent would be listed without the filter.
+    pub(crate) fn listed(&self, agent: &UiAgent) -> bool {
+        self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone
     }
 
     /// The closed missions that match the filter, the newest first.
@@ -682,22 +702,25 @@ impl App {
             .iter()
             .filter(|a| self.shown(a))
             .collect();
-        agents.sort_by_key(|agent| {
-            let status = self.status(agent);
-            let since = agent.since.unwrap_or(0);
-            let order = if status.waits_for_you() {
-                since
-            } else {
-                -since
-            };
-            (
-                status.rank(),
-                order,
-                Self::name(agent),
-                agent.session_id.clone(),
-            )
-        });
+        agents.sort_by_cached_key(|agent| self.urgency(agent));
         agents
+    }
+
+    /// The place of an agent among others: the smallest is the most urgent.
+    pub(crate) fn urgency(&self, agent: &UiAgent) -> impl Ord + use<> {
+        let status = self.status(agent);
+        let since = agent.since.unwrap_or(0);
+        let order = if status.waits_for_you() {
+            since
+        } else {
+            -since
+        };
+        (
+            status.rank(),
+            order,
+            Self::name(agent),
+            agent.session_id.clone(),
+        )
     }
 
     /// The section of the rail an agent is in, if it has a line there.
@@ -768,8 +791,13 @@ impl App {
                 ids(waiting.into_iter().chain(finished).collect())
             }
             _ => match self.view {
-                View::All => ids(self.urgent()),
+                View::All => crate::rows::all(self)
+                    .into_iter()
+                    .filter(|item| !item.context)
+                    .map(|item| item.id)
+                    .collect(),
                 View::Messages => self.messages(),
+                View::Tree if self.level() == Level::Zoom => self.zoomed(),
                 View::Tree => crate::tree::rows(self)
                     .iter()
                     .filter_map(|row| row.id.clone())
@@ -777,6 +805,27 @@ impl App {
                 _ => Vec::new(),
             },
         }
+    }
+
+    /// The rows after the selected one, then those before it from the nearest.
+    fn around(&self) -> Vec<String> {
+        let mut rows = self.walked();
+        let selected = |rows: &[String]| {
+            rows.iter()
+                .position(|id| Some(id) == self.selected.as_ref())
+        };
+        let at = selected(&rows).or_else(|| {
+            // A view that does not show it.
+            rows = self.urgent().iter().map(|a| a.session_id.clone()).collect();
+            selected(&rows)
+        });
+        let Some(at) = at else {
+            return Vec::new();
+        };
+        let mut around = rows.split_off(at);
+        around.remove(0);
+        around.extend(rows.into_iter().rev());
+        around
     }
 
     fn step(&mut self, by: isize) {
@@ -827,9 +876,16 @@ impl App {
     fn arrow(&mut self, key: KeyCode) {
         let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
         let tree = self.view == View::Tree && self.zone == Zone::View && !on_rail;
-        if tree && !self.outline {
-            self.link_step(key);
-            return;
+        let all = self.view == View::All && self.zone == Zone::View && !on_rail;
+        if tree {
+            match (self.level(), key) {
+                (Level::Cards, _) => return self.link_step(key),
+                (Level::Zoom, KeyCode::Up | KeyCode::Down) => {
+                    return self.zoom_step(key == KeyCode::Down);
+                }
+                (Level::Zoom, _) => return,
+                _ => {}
+            }
         }
         match key {
             KeyCode::Up => self.step(-1),
@@ -847,9 +903,15 @@ impl App {
                     self.folded.remove(&section);
                 }
             }
+            KeyCode::Left if all => self.fold(),
+            KeyCode::Right if all => self.unfold(),
             KeyCode::Left if tree => {
-                if let Some(parent) = self.selected_agent().and_then(|a| a.parent.clone()) {
-                    self.selected = Some(parent);
+                let parent = self
+                    .selected_agent()
+                    .and_then(|a| crate::tree::parent_of(self, a))
+                    .map(|a| a.session_id.clone());
+                if parent.is_some() {
+                    self.selected = parent;
                 }
             }
             KeyCode::Right if tree => {
@@ -1286,6 +1348,13 @@ impl App {
         if self.drops(key) {
             return None;
         }
+        let effect = self.take_key(key);
+        self.carry_the_hold();
+        effect
+    }
+
+    /// A key that nothing holds.
+    fn take_key(&mut self, key: KeyEvent) -> Option<Effect> {
         if self.popup.is_some() {
             return self.popup_key(key);
         }
@@ -1315,6 +1384,7 @@ impl App {
             } else {
                 key
             });
+            self.settle_zoom();
             self.arm();
             self.played(effect)
         };
@@ -1476,6 +1546,14 @@ impl App {
                 Err(why) => self.say(why),
             },
             KeyCode::Char(c @ '1'..='5') => {
+                // Only All has the heading: elsewhere, what it heads.
+                if self.selected.as_deref() == Some(crate::rows::OWN) {
+                    let first = self
+                        .section(Section::Own)
+                        .first()
+                        .map(|a| a.session_id.clone());
+                    self.selected = first;
+                }
                 self.view = View::ALL[usize::from(c as u8 - b'1')];
                 self.opened = true;
                 if self.zone == Zone::Column || matches!(c, '3'..='5') {
@@ -1487,6 +1565,18 @@ impl App {
             KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),
             KeyCode::Left | KeyCode::Char('h') => self.arrow(KeyCode::Left),
             KeyCode::Right | KeyCode::Char('l') => self.arrow(KeyCode::Right),
+            KeyCode::Char('+' | '=') => match self.can_press(Do::ZoomIn) {
+                Ok(()) => self.zoom_in(),
+                Err(why) => self.say(why),
+            },
+            KeyCode::Char('-' | '_') => match self.can_press(Do::ZoomOut) {
+                Ok(()) => self.zoom_out(),
+                Err(why) => self.say(why),
+            },
+            KeyCode::Char('0') => match self.can_press(Do::ZoomAuto) {
+                Ok(()) => self.zoom_auto(),
+                Err(why) => self.say(why),
+            },
             KeyCode::Char('g') => self.jump(false),
             KeyCode::Char('G') => self.jump(true),
             // Under 100 columns the rail is a panel: `tab` opens it, as `esc`.
@@ -1505,11 +1595,16 @@ impl App {
             KeyCode::Esc => {
                 if !self.filter.is_empty() {
                     self.filter.clear();
+                } else if self.view == View::Tree && !self.zoom.on.is_empty() {
+                    self.zoom_out();
                 } else if self.width < crate::draw::NARROW {
                     self.overlay = Some(Overlay::Rail);
                 } else {
                     self.zone = Zone::Rail;
                 }
+            }
+            KeyCode::Enter if self.view == View::All && self.on_the_heading() => {
+                self.toggle_own();
             }
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
                 self.closed_open = !self.closed_open;
@@ -1553,10 +1648,18 @@ impl App {
             }
             MouseEventKind::ScrollUp if self.on_the_talk() => self.talk_step(-1),
             MouseEventKind::ScrollDown if self.on_the_talk() => self.talk_step(1),
-            MouseEventKind::ScrollUp => self.step(-1),
-            MouseEventKind::ScrollDown => self.step(1),
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                let down = mouse.kind == MouseEventKind::ScrollDown;
+                if self.view == View::Tree && self.zone == Zone::View && self.level() == Level::Zoom
+                {
+                    self.zoom_step(down);
+                } else {
+                    self.step(if down { 1 } else { -1 });
+                }
+            }
             _ => {}
         }
+        self.settle_zoom();
         self.arm();
         None
     }

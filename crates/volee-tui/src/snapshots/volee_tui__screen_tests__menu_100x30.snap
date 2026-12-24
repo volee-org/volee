@@ -21,7 +21,7 @@ expression: "screen(&mut app, width, height)"
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission╭─ ␣ leader · esc closes ────────────────────────────────────╮╮
 │ Bash  pytest tests/orders -q       │ a agents…        lead, worker, mission, link, end          ││
 │       Run the order tests          │ g git…           changes, review, fix, merge               ││
