@@ -1368,12 +1368,19 @@ fn held_by_merged(
             },
         ));
     };
-    if how == "held by" && volee_git::taken_back(repo, &remote, tip, &pr.head) != Some(false) {
-        // Its commits are in the history of the pull request, not its work.
-        return Err(format!(
-            "pull request #{} had its commits, but may have taken them back since",
-            pr.number
-        ));
+    if how == "held by" {
+        // Its commits are in the history of the pull request: is its work?
+        let doubt = match volee_git::taken_back(repo, &remote, tip, &pr.head) {
+            Some(false) => None,
+            Some(true) => Some("a file they changed was put back, moved or removed there since"),
+            None => Some("git could not say whether it still has their changes"),
+        };
+        if let Some(doubt) = doubt {
+            return Err(format!(
+                "pull request #{} had its commits, but {doubt}",
+                pr.number
+            ));
+        }
     }
     if part_of_base(repo, &remote, &pr.merge_commit) {
         Ok(format!(
@@ -2035,7 +2042,7 @@ mod delivery_tests {
             git(root, &["revert", "--no-edit", "-m", "1", "HEAD"]);
         })
         .unwrap_err();
-        assert!(why.contains("taken them back"), "{why}");
+        assert!(why.contains("was put back, moved"), "{why}");
         // One file of two.
         judged(&|root| {
             git(root, &["switch", "-q", "work"]);
