@@ -2,18 +2,24 @@
 
 What a person does with volee, done for real: the terminal interface driven by keyboard,
 with real Claude Code sessions behind it. They are the release gate
-([RELEASING.md](../RELEASING.md)): no version ships unless they all pass. They are not
+([RELEASING.md](../RELEASING.md), which says what a failure means for a version). They are not
 tests, and they never run in CI.
 
 ## Running them
 
 ```sh
-python3 journeys/run.py                        # build volee, run every journey
+python3 journeys/run.py                        # build volee, run every journey but those of Rex
+python3 journeys/run.py --short                # the ten essential ones, about a quarter of an hour
 python3 journeys/run.py --only permission      # some of them (repeatable)
 python3 journeys/run.py --repeat 3             # three times in a row
 python3 journeys/run.py --volee path/to/volee  # a binary that is already built
 python3 journeys/permission.py                 # one journey on its own
 ```
+
+The short gate is `cli`, `upgrade-safety`, `first-run`, `permission`, `question`,
+`no-multiplexer`, `finished-work`, `mission`, `child-report` and `close-by-lead`. The journeys that
+open panes in Rex run outside the fence (below): a run leaves them out unless you set
+`VOLEE_JOURNEY_UNFENCED=1`. The summary names every journey left out as `NOT RUN`, with the reason.
 
 Each check prints `PASS` or `FAIL`, and the exit status is 0 only when every check of
 every journey passed. When a check fails, every window the journey had is printed before

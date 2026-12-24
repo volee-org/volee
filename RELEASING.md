@@ -106,10 +106,33 @@ The commands below release `X.Y.Z`: replace it with your version.
 A release ships only what a person can do with it. The [journeys](journeys/README.md)
 are scripts that drive the real terminal interface by keyboard, with real
 Claude Code agents, in a sandbox repository. From the release commit, on a
-machine with a signed-in Claude Code, run them as their README says
-(`python3 journeys/run.py`). **Every check must pass.** Delivery is proved by
-git, transcripts and stored events, never by words in an agent's answer; a failure caused by the model is rerun,
-one caused by volee is fixed first. They use their own directories, port and
+machine with the test token, run them as their README says. Two sizes:
+
+- `python3 journeys/run.py --short`: ten essential journeys, about a quarter of
+  an hour. Enough for a version with small fixes.
+- `python3 journeys/run.py`: all of them, about an hour and a half. For a version that
+  changes what a person does, a dependency on Claude Code, or the harness itself.
+  With `--short`, also run by name (`--only`) the journeys of what changed.
+
+Those that open panes in Rex run outside the fence that protects your own
+Claude Code. Neither size runs them: the summary names them `NOT RUN`, and the
+report of the release says so. Running them (`VOLEE_JOURNEY_UNFENCED=1`) is an
+explicit choice of the person.
+
+**What a failure means.** Every failed check is read, and rerun alone:
+
+- **A regression always blocks**: what worked in the version before does not any
+  more. It is fixed, then its journey runs again.
+- **A failure proved not to be a regression does not block**, once the person
+  said yes to the release. The proof is one of two: the same journey fails the same way
+  on the binary of the version before, or what failed came from the model's
+  own words and the journey passes when rerun alone. The report of the release names
+  the journey, the check and the proof, and the defect is written down for the
+  next version.
+- **Not proved is a regression.** A failure nobody could explain blocks.
+
+Delivery is proved by git, transcripts and stored events, never by words in an
+agent's answer. The journeys use their own directories, port and
 daemon, and never run in CI. `stale_window` builds a second, older volee (a copy of the
 tree with a lower version) to prove that an open window warns when the installed
 program and the daemon move on; give it one with `VOLEE_JOURNEY_OLDER=<binary>` to skip that build.

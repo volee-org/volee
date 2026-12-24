@@ -1,11 +1,15 @@
 """Runs the journeys, one after the other, on one build of volee.
 
-    python3 journeys/run.py                      every journey
+    python3 journeys/run.py                      every journey but those of Rex
+    python3 journeys/run.py --short              the short gate: about ten, a quarter of an hour
     python3 journeys/run.py --only permission    some of them (repeatable)
     python3 journeys/run.py --repeat 3           three times in a row
     python3 journeys/run.py --volee target/release/volee
 
-Exit status 0 only when every journey passed every time.
+The journeys that open panes in Rex run outside the fence. They are left out, and named as not
+run, unless the person chooses them with VOLEE_JOURNEY_UNFENCED=1.
+
+Exit status 0 only when every journey that ran passed every time.
 """
 import argparse
 import os
@@ -25,11 +29,45 @@ JOURNEYS = ["cli", "first-run", "permission", "question", "question-nomux", "con
             "animations",
             "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "setup-ai", "setup-tui-ai", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "command-hooks", "legacy-hooks", "ignore", "sound", "description", "drones"]
 
+# What nobody can do without: volee starts and updates, a decision reaches the agent, work is
+# launched, seen, merged and closed, and an agent hears of the one under it.
+SHORT = ["cli", "upgrade-safety", "first-run", "permission", "question", "no-multiplexer",
+         "finished-work", "mission", "child-report", "close-by-lead"]
+
+
+def path_of(name):
+    return os.path.join(HERE, name.replace("-", "_") + ".py")
+
+
+def needs_rex(name):
+    """Whether a journey opens panes in Rex, as its `J.main` says."""
+    with open(path_of(name), encoding="utf-8") as file:
+        return "rex=True" in file.read()
+
+
+def chosen(only, short, unfenced):
+    """What runs, and what does not with the reason: [name], [(name, why)]."""
+    if only:  # Named by the person: a Rex one refuses by itself, and says why.
+        return only, []
+    run, left = [], []
+    for name in JOURNEYS:
+        if short and name not in SHORT:
+            left.append((name, "not in the short gate"))
+        elif needs_rex(name) and not unfenced:
+            left.append((name, "opens panes in Rex, outside the fence: VOLEE_JOURNEY_UNFENCED=1 "
+                               "runs it"))
+        else:
+            run.append(name)
+    return run, left
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--only", action="append", choices=JOURNEYS, help="run only this one")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--only", action="append", choices=JOURNEYS, help="run only this one")
+    which.add_argument("--short", action="store_true",
+                       help="only the short gate: " + ", ".join(SHORT))
     parser.add_argument("--repeat", type=int, default=1, help="run them this many times")
     parser.add_argument("--volee", help="the binary under test (default: built here)")
     parser.add_argument("--model", default="haiku", help="the model of the throwaway agents")
@@ -41,11 +79,12 @@ def main():
     J.load_token()
     binary = os.path.abspath(args.volee) if args.volee else J.build()
 
+    names, left = chosen(args.only, args.short, os.environ.get("VOLEE_JOURNEY_UNFENCED") == "1")
     results = []
     for turn in range(1, args.repeat + 1):
-        for name in args.only or JOURNEYS:
+        for name in names:
             print("\n===== {} (run {}/{})".format(name, turn, args.repeat), flush=True)
-            command = [sys.executable, os.path.join(HERE, name.replace("-", "_") + ".py"),
+            command = [sys.executable, path_of(name),
                        "--volee", binary, "--model", args.model]
             started = time.time()
             done = subprocess.run(command + (["--keep"] if args.keep else []), check=False)
@@ -54,6 +93,8 @@ def main():
     print("\n===== summary")
     for turn, name, passed, seconds in results:
         print("{} {} (run {}, {:.0f} s)".format("PASS" if passed else "FAIL", name, turn, seconds))
+    for name, why in left:
+        print("NOT RUN {} ({})".format(name, why))
     sys.exit(0 if all(passed for _, _, passed, _ in results) else 1)
 
 
