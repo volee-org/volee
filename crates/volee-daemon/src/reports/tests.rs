@@ -91,6 +91,7 @@ fn a_worker_that_ended_its_turn_is_reported_once_to_its_coordinator() {
         StopFacts {
             last_words: Some("All tests pass and the branch is committed.".to_owned()),
             background_tasks: 0,
+            turn: None,
         },
     )]);
     let found = events(&tree, &stops, "volee", NOW);
@@ -126,6 +127,7 @@ fn a_stop_that_may_be_followed_or_that_leaves_tasks_running_is_not_an_end() {
         StopFacts {
             last_words: None,
             background_tasks: 1,
+            turn: None,
         },
     )]);
     let busy_behind = mission_tree(rested("api", "coord", 60_000));
@@ -255,6 +257,7 @@ fn a_failure_is_reported_with_its_last_words() {
         StopFacts {
             last_words: Some("I could not finish.".to_owned()),
             background_tasks: 0,
+            turn: None,
         },
     )]);
     let found = events(&mission_tree(failed), &stops, "volee", NOW);
@@ -349,6 +352,7 @@ fn waiting(file: &mut File, parent: &str, at: i64, what: What) -> String {
         delivered_at: None,
         tries: 0,
         why: None,
+        sending_until: None,
     });
     id
 }
@@ -480,4 +484,79 @@ fn the_file_round_trips_and_keeps_waiting_reports_when_it_trims() {
             .count(),
         5
     );
+}
+
+#[test]
+fn the_turn_a_wake_starts_does_not_get_its_reports_a_second_time() {
+    let mut file = File::default();
+    let id = waiting(&mut file, "coord", NOW, What::Ended);
+    file.sending(std::slice::from_ref(&id), NOW + 10_000);
+    // The wake's text fires the parent's UserPromptSubmit: nothing to hand over.
+    assert_eq!(
+        file.take("coord", "UserPromptSubmit", "volee", NOW + 11_000),
+        None
+    );
+    let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
+    assert_eq!(file.plan(&parents, true, "volee", NOW + 80_000), Vec::new());
+    file.delivered(std::slice::from_ref(&id), "socket", NOW + 12_000);
+    assert_eq!(file.reports[0].via.as_deref(), Some("socket"));
+    assert_eq!(file.reports[0].sending_until, None);
+}
+
+#[test]
+fn a_wake_that_never_ends_lets_the_next_hook_carry_its_reports() {
+    let mut file = File::default();
+    let id = waiting(&mut file, "coord", NOW, What::Ended);
+    file.sending(std::slice::from_ref(&id), NOW + 10_000);
+    let later = NOW + 10_000 + SENDING_MS;
+    let (_, taken) = file
+        .take("coord", "PreToolUse", "volee", later)
+        .unwrap_or_else(|| panic!("the report is handed over once the wake is past"));
+    assert_eq!(taken.len(), 1);
+}
+
+#[test]
+fn the_same_turn_is_reported_once_even_when_its_state_moves() {
+    let stops = HashMap::from([(
+        "api".to_owned(),
+        StopFacts {
+            last_words: None,
+            background_tasks: 0,
+            turn: Some(42),
+        },
+    )]);
+    let mut file = File::default();
+    let first = events(
+        &mission_tree(rested("api", "coord", 10_000)),
+        &stops,
+        "volee",
+        NOW,
+    );
+    assert_eq!(file.record(first, NOW).len(), 1);
+    // Claude Code reads it again, or its process stops: `since` moves, the
+    // turn does not.
+    let later = NOW + 600_000;
+    let moved = events(
+        &mission_tree(rested("api", "coord", 20_000)),
+        &stops,
+        "volee",
+        later,
+    );
+    assert_eq!(file.record(moved, later), Vec::new());
+    // A new turn is a new report.
+    let next = HashMap::from([(
+        "api".to_owned(),
+        StopFacts {
+            last_words: None,
+            background_tasks: 0,
+            turn: Some(57),
+        },
+    )]);
+    let again = events(
+        &mission_tree(rested("api", "coord", 20_000)),
+        &next,
+        "volee",
+        later,
+    );
+    assert_eq!(file.record(again, later).len(), 1);
 }

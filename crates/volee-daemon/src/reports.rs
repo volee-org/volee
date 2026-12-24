@@ -38,6 +38,9 @@ use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 /// The name of the file, in the state directory.
 pub(crate) const FILE: &str = "child-reports.json";
 
+/// The longest a wake carries its reports, after which a hook may hand
+/// them over again: more than a resume and its confirmation take.
+pub(crate) const SENDING_MS: i64 = 5 * 60_000;
 /// At most one wake a minute per parent.
 pub(crate) const WAKE_EVERY_MS: i64 = 60_000;
 /// A new report waits this long before a wake, so that the ones that follow
@@ -98,6 +101,13 @@ pub(crate) struct Event {
     pub(crate) text: String,
 }
 
+impl Report {
+    /// Whether a wake carries it now.
+    fn in_flight(&self, now: i64) -> bool {
+        self.sending_until.is_some_and(|until| now < until)
+    }
+}
+
 /// One report.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Report {
@@ -125,6 +135,10 @@ pub(crate) struct Report {
     /// Why the last wake did not deliver it.
     #[serde(default)]
     pub(crate) why: Option<String>,
+    /// Until when a wake carries it: the turn that wake starts fires the
+    /// parent's hooks, which must not hand it over a second time.
+    #[serde(default)]
+    pub(crate) sending_until: Option<i64>,
 }
 
 /// The file.
@@ -176,6 +190,10 @@ pub(crate) struct StopFacts {
     pub(crate) last_words: Option<String>,
     /// How many background tasks still ran.
     pub(crate) background_tasks: usize,
+    /// Which turn ended: the sequence number of that `Stop`. A session's
+    /// `since` also moves when nothing new happened (its process stops,
+    /// Claude Code reads it again), so the end of a turn is keyed on this.
+    pub(crate) turn: Option<i64>,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -348,6 +366,16 @@ pub(crate) fn events(
             .and_then(|stop| stop.last_words.as_deref())
             .map(quote);
         let name = name_of(child);
+        // Which turn: its last Stop, else when its state last changed.
+        let turn_of = |agent: &UiAgent| {
+            stops
+                .get(&agent.session_id)
+                .and_then(|stop| stop.turn)
+                .map_or_else(
+                    || format!("at{}", agent.since.unwrap_or_default()),
+                    |seq| format!("stop{seq}"),
+                )
+        };
         // What it asks.
         for card in snapshot
             .decisions
@@ -402,7 +430,6 @@ pub(crate) fn events(
                 ));
             }
             Some(AgentState::Failed) => {
-                let since = child.since.unwrap_or_default();
                 let why = child
                     .waiting_for
                     .clone()
@@ -412,7 +439,7 @@ pub(crate) fn events(
                     let _ = write!(text, " Its last words: \"{words}\"");
                 }
                 found.push(event(
-                    format!("f:{}:{since}", child.session_id),
+                    format!("f:{}:{}", child.session_id, turn_of(child)),
                     What::Failed,
                     format!("{name} failed"),
                     text,
@@ -430,7 +457,6 @@ pub(crate) fn events(
                     .is_none_or(|stop| stop.background_tasks == 0)
         };
         if child.place == Place::Worker && settled(child) {
-            let since = child.since.unwrap_or_default();
             let mut text = format!("The {who} ended its turn and rests");
             match changes_of(child) {
                 Some(changes) => {
@@ -442,7 +468,7 @@ pub(crate) fn events(
                 let _ = write!(text, " Its last words: \"{words}\"");
             }
             found.push(event(
-                format!("e:{}:{since}", child.session_id),
+                format!("e:{}:{}", child.session_id, turn_of(child)),
                 What::Ended,
                 format!("{name} ended its turn"),
                 text,
@@ -467,7 +493,7 @@ pub(crate) fn events(
             if all_rest && coordinator_since > latest {
                 let mut stamps: Vec<String> = workers
                     .iter()
-                    .map(|w| format!("{}={}", w.session_id, w.since.unwrap_or_default()))
+                    .map(|w| format!("{}={}", w.session_id, turn_of(w)))
                     .collect();
                 stamps.sort();
                 let said: Vec<String> = workers
@@ -559,6 +585,7 @@ impl File {
                 delivered_at: None,
                 tries: 0,
                 why: None,
+                sending_until: None,
             };
             self.said.push((event.key, now));
             self.reports.push(report.clone());
@@ -604,7 +631,7 @@ impl File {
         for report in self
             .reports
             .iter()
-            .filter(|r| r.state == NoticeState::Waiting)
+            .filter(|r| r.state == NoticeState::Waiting && !r.in_flight(now))
         {
             by_parent.entry(&report.parent).or_default().push(report);
         }
@@ -648,6 +675,15 @@ impl File {
         steps
     }
 
+    /// Marks these reports as carried by a wake that starts now.
+    pub(crate) fn sending(&mut self, ids: &[String], now: i64) {
+        for report in &mut self.reports {
+            if ids.contains(&report.id) && report.state == NoticeState::Waiting {
+                report.sending_until = Some(now + SENDING_MS);
+            }
+        }
+    }
+
     /// Marks these reports delivered.
     pub(crate) fn delivered(&mut self, ids: &[String], via: &str, now: i64) {
         for report in &mut self.reports {
@@ -656,6 +692,7 @@ impl File {
                 report.via = Some(via.to_owned());
                 report.delivered_at = Some(now);
                 report.why = None;
+                report.sending_until = None;
             }
         }
     }
@@ -667,6 +704,7 @@ impl File {
             if ids.contains(&report.id) && report.state == NoticeState::Waiting {
                 report.tries += 1;
                 report.why = Some(why.to_owned());
+                report.sending_until = None;
                 if report.tries >= ATTEMPTS {
                     report.state = NoticeState::NotDelivered;
                 }
@@ -692,7 +730,13 @@ impl File {
         program: &str,
         now: i64,
     ) -> Option<(String, Vec<Report>)> {
-        let waiting: Vec<Report> = self.waiting_for(parent).into_iter().cloned().collect();
+        // A report a wake carries now is in the turn that fired this hook.
+        let waiting: Vec<Report> = self
+            .waiting_for(parent)
+            .into_iter()
+            .filter(|r| !r.in_flight(now))
+            .cloned()
+            .collect();
         if waiting.is_empty() {
             return None;
         }
@@ -775,10 +819,7 @@ pub(crate) fn program() -> String {
 /// What the last `Stop` of `session` said, from the stored hooks.
 fn stop_facts(store: &volee_store::Store, session: &str) -> StopFacts {
     let events = store
-        .hook_events(&volee_store::HookFilter {
-            session_id: Some(session.to_owned()),
-            limit: Some(60),
-        })
+        .hook_events_named(session, &["Stop", "StopFailure"], "", 1)
         .unwrap_or_default();
     let Some(stop) = events
         .iter()
@@ -797,6 +838,7 @@ fn stop_facts(store: &volee_store::Store, session: &str) -> StopFacts {
             .get("background_tasks")
             .and_then(serde_json::Value::as_array)
             .map_or(0, Vec::len),
+        turn: Some(stop.seq),
     }
 }
 
@@ -971,6 +1013,7 @@ fn round(
                 };
                 update(path, |file| {
                     file.wakes.insert(parent.clone(), now);
+                    file.sending(&ids, now);
                     ((), true)
                 });
                 let reports: Vec<Report> = read(path)

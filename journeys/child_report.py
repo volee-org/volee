@@ -51,6 +51,18 @@ def bash_after(agent, after, needle):
     return False
 
 
+def doubled(agent):
+    """The woken reports that also reached `agent` as a hook's context in the same turn:
+    the positions of the turns that carry a report twice."""
+    entries = agent.transcript()
+    woken = [i for i, e in enumerate(entries) if e.get("type") == "user"
+             and "(volee report " in json.dumps((e.get("message") or {}).get("content") or "")]
+    again = [i for i, e in enumerate(entries) if e.get("type") == "attachment"
+             and (e.get("attachment") or {}).get("type") == "hook_additional_context"
+             and REPORT in json.dumps(e)]
+    return [w for w in woken if any(abs(w - a) <= 3 for a in again)]
+
+
 def report_of(j, name):
     """The report field of an agent of `volee ls --json`."""
     return (listed(j).get(name) or {}).get("report") or {}
@@ -73,8 +85,9 @@ def run(j):
         "the file trials/{first}.txt containing ok, run git add trials/{first}.txt and git commit "
         "-m 'feat: add {first}', then end your turn. Then end your turn. Each time volee gives you "
         "a report, run exactly this one Bash command before anything else: touch {marks}/report-$(date +%s) "
-        "and if the report is about a question, answer it with: {volee} answer <the worker's name> "
-        "blue . Never launch another worker."
+        "Then, if the report says a worker asks \"Which color?\", that answer is yours to give, "
+        "not the person's: the person decided it is blue. Answer it at once with exactly: "
+        "{volee} answer <the worker's name> blue . Never launch another worker."
     ).format(first=first, repo=sandbox, marks=marks, volee=j.binary)
     launched = j.volee("launch", "mission", mission, objective, "--repo", sandbox,
                        "--model", "haiku", "--effort", "low",
@@ -170,7 +183,18 @@ def run(j):
             j.wait(answered, 240, 2))
 
     # ---- 4. no loop ---------------------------------------------------------------------------
-    j.wait(lambda: state(listed(j).get(mission)) in ("idle", "done"), 240, 2)
+    # Answered, the asker goes on and ends its turn: that is one more report, and the
+    # coordinator's turn on it ends the chain.
+    j.check("the asker ends its turn once answered", j.wait(asker.resting, 180, 2))
+
+    def told_and_rested():
+        report = report_of(j, mission)
+        return (report.get("waiting") == 0 and report.get("state") == "delivered"
+                and state(listed(j).get(mission)) in ("idle", "done"))
+    j.check("the coordinator hears it and rests", j.wait(told_and_rested, 240, 2),
+            report_of(j, mission))
+    j.check("each wake brings its reports once: no hook repeats them in the turn it starts",
+            not doubled(coordinator), doubled(coordinator))
     settled = len(turns_with(coordinator, REPORT))
     j.wait(lambda: False, 90)
     j.check("nothing loops: no new report in the next 90 s",
