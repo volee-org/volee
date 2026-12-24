@@ -985,7 +985,7 @@ async fn an_agent_is_described_from_its_launch_task() {
     std::fs::write(
         &claude,
         format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$2\" >> '{}'\necho '{{\"result\":\"\\\"Corrige le bug du paiement.\\\"\",\"is_error\":false}}'\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$2\" >> '{}'\nprintf '%s\\n' '{{\"result\":\"Fix the payment bug\\n\\\"Corrige le bug du paiement.\\\"\",\"is_error\":false}}'\n",
             asked.display()
         ),
     )
