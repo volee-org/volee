@@ -51,6 +51,11 @@ impl Replay {
     /// not sure.
     #[must_use]
     pub fn is_in(&self, head: &str) -> bool {
+        // Asked first: reading the changes of `head` costs far more, and most
+        // heads fail here.
+        if !self.adds_nothing_to(head) {
+            return false;
+        }
         let taken = || {
             let fork = git(&self.repo, &["merge-base", head, &self.tip])?;
             let fork = String::from_utf8(fork).ok()?;
@@ -63,7 +68,7 @@ impl Replay {
         self.own.iter().all(|diff| {
             let commits = left.get_mut(diff).filter(|commits| **commits > 0);
             commits.map(|commits| *commits -= 1).is_some()
-        }) && self.adds_nothing_to(head)
+        })
     }
 
     /// Whether merging the branch into `head` would leave its files as they

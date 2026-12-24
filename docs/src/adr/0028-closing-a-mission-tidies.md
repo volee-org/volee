@@ -81,7 +81,11 @@ daemon does not have, so no other client could apply it.
 Closing a finished mission is one step for the person, and for a lead they
 asked. The refusal is the same everywhere. A close can leave part of the work
 in place (a worktree that did not land): it says which and why, and the
-worker stays listed under the lead until it is tidied from Worktrees.
+worker stays listed under the lead until it is tidied from Worktrees. Since
+0.23.1 it leaves the list once it ended, its work is proven in the base
+([0012](0012-finished-work.md)) and nothing is uncommitted: Worktrees still
+lists its worktree, with why it stayed, and closing the mission again still
+takes it up.
 
 An agent that runs the command is trusted to have been asked. The journal
 records that it ran it, with its name, so the person can see it afterwards.

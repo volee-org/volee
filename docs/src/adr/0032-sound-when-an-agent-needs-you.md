@@ -46,7 +46,12 @@ keeps (`tui.json`) with `config.lua` winning key by key.
   seconds, so questions that arrive together are one sound. A request that is
   gone by the time the snapshot is built (answered in the terminal at once)
   plays nothing: the first to answer wins. Finished work that was already
-  finished when the daemon started is not news.
+  finished when the daemon started is not news. Since 0.23.1 that is judged once
+  git was read, agent by agent: the sessions are listed first, and reading git
+  takes seconds. Work that ends in those seconds rings, since its end is later
+  than the start of the daemon; work that ended while no daemon ran does not. A
+  question of `ask_human` still open from before the start does not ring or
+  notify again.
 - **Which kinds.** A question rings by default. A permission request and finished
   work are settable the same way and off by default: a permission arrives often,
   and finished work is already visible on the card.

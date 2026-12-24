@@ -209,13 +209,18 @@ pub struct GitFacts {
     /// again under the same name.
     #[serde(default)]
     pub merged_commit: Option<String>,
+    /// The branch it went into, when that is not its base: released into the
+    /// default branch from an old release branch.
+    #[serde(default)]
+    pub merged_into: Option<String>,
     /// Files and lines changed against the merge base.
     pub diff: volee_core::delivery::DiffStat,
     /// Whether the branch reached its remote.
     pub push: volee_core::delivery::PushState,
     /// How the merge is known when `merged`: `history` (the branch's last
-    /// tip is part of the base) or `pull-request` (the forge says its pull
-    /// request was merged, which is the only way to see a squash).
+    /// tip is part of the base), `pull-request` (the forge says its pull
+    /// request was merged) or `proof` (for an ended agent: the base has its
+    /// work, which went in through another branch).
     #[serde(default)]
     pub merge_source: Option<String>,
     /// Why a squash merge cannot be told from here, when the branch has

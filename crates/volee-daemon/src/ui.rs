@@ -30,7 +30,7 @@ use volee_proto::ui::{
 use volee_store::{ClosedMission, Store};
 
 use crate::agents_view::Agents;
-use crate::chime::{Chime, Heard};
+use crate::chime::{Chime, GitRead, Heard};
 use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
@@ -246,17 +246,22 @@ async fn changed(receiver: &mut Option<watch::Receiver<u64>>) {
 
 // Each argument is one thing that wakes the loop or feeds the snapshot.
 /// The last reading of the agents. Before the first one is over, the listing
-/// is published before git is read, and that is worth showing.
-async fn current(agents: &Agents, readings: &mut Option<watch::Receiver<u64>>) -> AgentsView {
-    if let Some(view) = agents.peek() {
+/// is published before git is read, and that is worth showing: the second
+/// value says whether git was read.
+async fn current(
+    agents: &Agents,
+    readings: &mut Option<watch::Receiver<u64>>,
+) -> (AgentsView, bool) {
+    if let Some(view) = agents.peek_read() {
         return view;
     }
     tokio::select! {
-        () = changed(readings) => match agents.peek() {
-            Some(view) => view,
-            None => agents.latest().await,
-        },
-        view = agents.latest() => view,
+        () = changed(readings) => {}
+        _ = agents.latest() => {}
+    }
+    match agents.peek_read() {
+        Some(view) => view,
+        None => (agents.latest().await, false),
     }
 }
 
@@ -283,8 +288,9 @@ async fn feed(
     let mut described = described;
     let mut revision = 0;
     let mut published = Snapshot::default();
-    let mut told = Told::default();
-    let mut heard = Heard::default();
+    let started = shared.started_at.as_millis();
+    let mut told = Told::new(started);
+    let mut heard = Heard::new(started);
     // When a question left to its lead starts to call the person.
     let mut rings_at = None::<i64>;
     loop {
@@ -302,7 +308,12 @@ async fn feed(
         {
             receiver.borrow_and_update();
         }
-        let view = current(&agents, &mut readings).await;
+        let (view, whole) = current(&agents, &mut readings).await;
+        let failed = view.agents.iter().filter(|card| card.git_error.is_some());
+        let git = GitRead {
+            whole,
+            failed: failed.map(|card| card.session_id.clone()).collect(),
+        };
         let mut cards = decisions
             .as_ref()
             .map(|decisions| decisions.cards())
@@ -351,7 +362,7 @@ async fn feed(
                     told.tell(notifier, &calls, watched);
                 }
                 if let Some(chime) = &chime {
-                    heard.hear(chime, &calls, std::time::Instant::now());
+                    heard.hear(chime, &calls, &git, std::time::Instant::now());
                 }
             }
             Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),
@@ -1350,6 +1361,7 @@ impl Sources {
                 pull_request: git.pull_request.as_ref().map(|pr| pr.number),
             }),
             merged_commit: card.git.as_ref().and_then(|git| git.merged_commit.clone()),
+            merged_into: card.git.as_ref().and_then(|git| git.merged_into.clone()),
             finished: card.finished_work,
             model: meta
                 .as_ref()

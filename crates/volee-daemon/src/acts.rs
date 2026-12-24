@@ -1029,7 +1029,7 @@ fn inside_dir(path: &Path, dir: &Path) -> bool {
 
 /// What `git` says in `repo`: its exit code and its output. `None` when it did
 /// not answer in time (a network mount that is gone), which proves nothing.
-fn ask_git(repo: &Path, args: &[&str]) -> Option<(Option<i32>, String)> {
+pub(crate) fn ask_git(repo: &Path, args: &[&str]) -> Option<(Option<i32>, String)> {
     let mut command = std::process::Command::new("git");
     command.arg("-C").arg(repo).args(args);
     let said = volee_mux::exec::answer(command, "", volee_git::GitCli::DEFAULT_TIMEOUT).ok()?;
@@ -1039,7 +1039,7 @@ fn ask_git(repo: &Path, args: &[&str]) -> Option<(Option<i32>, String)> {
 /// Whether `tip` is already part of `base`: an empty branch, a fast-forward
 /// merge or a merged branch all leave the tip in the history of the base, so
 /// nothing would be lost (ADR 0006).
-fn part_of_base(repo: &Path, base: &str, tip: &str) -> bool {
+pub(crate) fn part_of_base(repo: &Path, base: &str, tip: &str) -> bool {
     ask_git(repo, &["merge-base", "--is-ancestor", tip, base])
         .is_some_and(|(code, _)| code == Some(0))
 }
@@ -1320,10 +1320,10 @@ fn still_ours(git: &dyn volee_git::Git, repo: &Path, made: &Made) -> Result<(), 
 }
 
 /// The merged pull requests of a repository, or why they are not known.
-type Merged = Result<Vec<MergedPullRequest>, String>;
+pub(crate) type Merged = Result<Vec<MergedPullRequest>, String>;
 
 /// Asks the forge for the merged pull requests of `repo`.
-fn merged_pull_requests(forge: Option<&dyn volee_git::Forge>, repo: &Path) -> Merged {
+pub(crate) fn merged_pull_requests(forge: Option<&dyn volee_git::Forge>, repo: &Path) -> Merged {
     let forge = forge.ok_or("no gh to look for a merged pull request that holds it")?;
     forge
         .merged(repo)
@@ -1331,16 +1331,28 @@ fn merged_pull_requests(forge: Option<&dyn volee_git::Forge>, repo: &Path) -> Me
 }
 
 /// The proof that a merged pull request took `tip` in, among the commits it
-/// had when the forge merged it, or why there is none. Only for a branch or a
-/// worktree volee created (ADR 0035).
-fn held_by_merged(
+/// had when the forge merged it, or why there is none. To delete something, only
+/// for a branch or a worktree volee created (ADR 0035).
+pub(crate) fn held_by_merged(
     repo: &Path,
     base: Option<&str>,
     tip: &str,
     merged: &Merged,
 ) -> Result<String, String> {
     let base = base.ok_or("its base is only a guess")?;
-    let remote = format!("refs/remotes/origin/{base}");
+    let at = format!("refs/remotes/origin/{base}");
+    held_by_merged_within(repo, (base, &at), tip, merged, usize::MAX)
+}
+
+/// [`held_by_merged`], which searches only `replays` pull requests for
+/// replayed commits, the newest first, and judges its base by the commit `at`.
+pub(crate) fn held_by_merged_within(
+    repo: &Path,
+    (base, at): (&str, &str),
+    tip: &str,
+    merged: &Merged,
+    replays: usize,
+) -> Result<String, String> {
     let pulls = || {
         let pulls = merged.as_ref().map_err(Clone::clone)?.iter();
         Ok::<_, String>(pulls.filter(|pr| pr.state == PrState::Merged))
@@ -1350,12 +1362,14 @@ fn held_by_merged(
         .filter(|pr| part_of_base(repo, &pr.head, tip))
         .collect();
     if holding.is_empty()
-        && let Some(own) = volee_git::Replay::of(repo, &remote, tip)
+        && let Some(own) = volee_git::Replay::of(repo, at, tip)
     {
         // Its commits may have been cherry-picked there instead.
         how = "its commits are in";
         holding = pulls()?
-            .find(|pr| pr.base == base && own.is_in(&pr.head))
+            .filter(|pr| pr.base == base)
+            .take(replays)
+            .find(|pr| own.is_in(&pr.head))
             .into_iter()
             .collect();
     }
@@ -1372,7 +1386,7 @@ fn held_by_merged(
     };
     if how == "held by" {
         // Its commits are in the history of the pull request: is its work?
-        let doubt = match volee_git::taken_back(repo, &remote, tip, &pr.head) {
+        let doubt = match volee_git::taken_back(repo, at, tip, &pr.head) {
             Some(false) => None,
             Some(true) => Some("a file they changed was put back, moved or removed there since"),
             None => Some("git could not say whether it still has their changes"),
@@ -1384,7 +1398,7 @@ fn held_by_merged(
             ));
         }
     }
-    if part_of_base(repo, &remote, &pr.merge_commit) {
+    if part_of_base(repo, at, &pr.merge_commit) {
         Ok(format!(
             "{how} pull request #{}, merged into {base}",
             pr.number
@@ -1496,8 +1510,19 @@ fn proving<'a>(base: Option<&'a str>, guessed: bool, tip: &str, facts: &Facts) -
     base.filter(|_| !guessed || facts.merged.contains(tip))
 }
 
+/// How the commit `at` of a base has the work of `tip`, when it does.
+pub(crate) fn held_at(root: &Path, at: &str, tip: &str) -> Option<&'static str> {
+    if part_of_base(root, at, tip) || merged_by_commit(root, at, tip) {
+        Some("merged into")
+    } else {
+        // A squash or a cherry-pick leaves no link to the branch: the base
+        // already has what merging it would add.
+        adds_nothing_to(root, at, tip).then_some("its changes are already in")
+    }
+}
+
 /// Why the work at `tip` counts as delivered, when it does.
-fn delivery_proof(
+pub(crate) fn delivery_proof(
     root: &Path,
     base: Option<&str>,
     tip: &str,
@@ -1920,6 +1945,19 @@ mod delivery_tests {
             judged(&tip, &head).unwrap(),
             "its commits are in pull request #13, merged into main"
         );
+        // A search that stops before it proves nothing.
+        let within = |replays| {
+            let pull = MergedPullRequest {
+                number: 13,
+                state: PrState::Merged,
+                head: head.clone(),
+                base: "main".to_owned(),
+                merge_commit: landed.clone(),
+            };
+            held_by_merged_within(&root, ("main", &landed), &tip, &Ok(vec![pull]), replays).is_ok()
+        };
+        assert!(within(1));
+        assert!(!within(0));
         // Without the pull request's own commit here, nothing can be compared.
         assert!(judged(&tip, &"a".repeat(40)).is_err());
         // One of them is not there.

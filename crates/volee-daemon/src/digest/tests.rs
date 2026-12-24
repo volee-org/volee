@@ -501,3 +501,35 @@ fn the_first_request_is_the_first_prompt_that_asks_something_and_a_brief_is_long
     events.push(prompt(9, "Write the migration guide"));
     assert_eq!(of(&events).first_request, None);
 }
+
+/// What it does not know of the past, a summary never makes up.
+#[test]
+fn a_summary_says_every_place_or_none() {
+    let at = |seq, name: &str, cwd: &str| {
+        let mut event = event(seq, name, &json!({}));
+        event.cwd = Some(cwd.to_owned());
+        event
+    };
+    let events = [
+        at(1, "SessionStart", "/elsewhere"),
+        at(2, "UserPromptSubmit", "/repo"),
+        at(3, "Stop", "/repo/w"),
+    ];
+    let digest = of(&events);
+    let places: Vec<&str> = digest
+        .worked_at
+        .iter()
+        .flatten()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(places, ["/repo", "/repo/w"]);
+    // Stored by a version that did not note them.
+    let mut stored = serde_json::to_value(&digest).unwrap();
+    stored.as_object_mut().unwrap().remove("worked_at");
+    let mut old: Digest = serde_json::from_value(stored).unwrap();
+    old.take(&at(4, "Stop", "/repo/w"));
+    assert_eq!(old.worked_at, None);
+    // Too many to note.
+    let many: Vec<_> = (1..60).map(|n| at(n, "Stop", &format!("/{n}"))).collect();
+    assert_eq!(of(&many).worked_at, None);
+}
