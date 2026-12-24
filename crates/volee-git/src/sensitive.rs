@@ -1,5 +1,6 @@
-//! What closing a mission could lose that a clean `git status` does not show
-//! (ADR 0028, layer 3). A worktree can look clean and hold files git ignores
+//! What removing a worktree could lose that a clean `git status` does not show
+//! (ADR 0028, layer 3): the one rule of closing a mission, of the Worktrees
+//! view and of the daemon, which applies it right before it removes. A worktree can look clean and hold files git ignores
 //! that nothing else keeps: a lab, a database, notes. `git worktree remove`
 //! deletes them without a word. So volee reads them first and says what, how
 //! many and where, and keeps the worktree unless the person consents to that
@@ -65,9 +66,28 @@ pub struct Sensitive {
     pub untracked_total: usize,
     /// What git ignores, other than what a build makes again.
     pub ignored: Vec<Ignored>,
+    /// git did not answer: what is ignored is unknown, not empty.
+    pub unread: bool,
 }
 
 impl Sensitive {
+    /// Why the worktree stays although it looks clean: what the person would
+    /// lose with it, said so that they can decide. `None` when nothing git
+    /// ignores would be lost.
+    #[must_use]
+    pub fn lost_words(&self) -> Option<String> {
+        if self.unread {
+            return Some("volee could not read what git ignores in it".to_owned());
+        }
+        (!self.ignored.is_empty()).then(|| {
+            format!(
+                "it holds files git ignores and nothing else keeps, which removing it would \
+                 lose: {}",
+                self.ignored_words()
+            )
+        })
+    }
+
     /// What the person would lose that no commit holds, in words: empty when
     /// there is nothing to say.
     #[must_use]
@@ -182,8 +202,9 @@ fn measure(path: &Path) -> (u64, u64, bool) {
 }
 
 /// Reads what the worktree at `dir` holds that would be lost with it. `base`
-/// is the branch the work is compared with. What cannot be read is left out:
-/// the Worktrees rule is still what decides.
+/// is the branch the work is compared with; without one only the files are
+/// read. A count that cannot be read is left out: the Worktrees rule is still
+/// what decides.
 #[must_use]
 pub fn inspect(dir: &Path, base: Option<&str>) -> Sensitive {
     let mut found = Sensitive::default();
@@ -216,6 +237,7 @@ pub fn inspect(dir: &Path, base: Option<&str>) -> Sensitive {
             "-z",
         ],
     );
+    found.unread = listed.is_none();
     for path in listed
         .iter()
         .flat_map(|out| out.split(|b| *b == 0))

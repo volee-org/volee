@@ -302,7 +302,10 @@ why it stays or why it can go.
 | `c`, then `y` | Remove it |
 
 A worktree is removed only when its work is proven to have landed, its tree is
-clean and no agent is in it. Nothing is forced and the branch is kept. The list
+clean, no agent is in it and git ignores nothing in it that nothing else holds,
+the same rule as closing a mission. The row then says what and where
+(`lab/ (3 files, 6.1 KB)`): move or delete those files yourself, then press `c`
+again. Nothing is forced and the branch is kept. The list
 is read again when an agent ends, moves or changes branch, and when you open
 the view.
 

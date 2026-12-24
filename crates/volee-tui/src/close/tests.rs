@@ -4,10 +4,10 @@
 use volee_core::state::AgentState;
 
 use super::programs::Program;
-use super::sensitive::{self, Ignored};
 use super::*;
 use std::fs;
 use std::path::Path;
+use volee_git::sensitive::Ignored;
 
 type Find<'a> = &'a dyn Fn(&UiAgent) -> Result<Target, String>;
 

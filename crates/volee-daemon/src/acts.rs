@@ -952,10 +952,21 @@ fn worktree_rows(
                 row.delivered = delivery_proof(root, base, tip, facts, pull_request.as_ref());
             }
             row.kept_because = row.why_kept(worktree.locked.as_deref(), &[]);
+            // Read only for a worktree that could otherwise go.
+            if row.kept_because.is_none() {
+                row.kept_because = would_lose(&row.path);
+                row.holds_ignored = row.kept_because.is_some();
+            }
             list.rows.push(row);
         }
     }
     list
+}
+
+/// What git ignores in the worktree and nothing else keeps, in words: the
+/// rule closing a mission applies too (ADR 0028).
+fn would_lose(path: &Path) -> Option<String> {
+    volee_git::sensitive::inspect(path, None).lost_words()
 }
 
 /// Why the work at `tip` counts as delivered, when it does.
@@ -1005,12 +1016,19 @@ pub(crate) async fn tidy(shared: &Arc<Shared>, params: TidyWorktree) -> Result<A
     else {
         return Ok(acted(false, "this worktree is gone"));
     };
-    if let Some(why) = &row.kept_because {
+    let agreed = params.lose_ignored && row.holds_ignored;
+    if let Some(why) = row.kept_because.as_ref().filter(|_| !agreed) {
         return Ok(acted(false, format!("Kept: {why}")));
     }
     let actions = actions(shared)?;
     let git = crate::support::git(shared)?;
     blocking(move || {
+        // Reading every repository took a moment: a file may have come since.
+        if !params.lose_ignored
+            && let Some(why) = would_lose(&row.path)
+        {
+            return acted(false, format!("Kept: {why}"));
+        }
         if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
             return acted(false, format!("Kept: {error}"));
         }

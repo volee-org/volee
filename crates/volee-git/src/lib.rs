@@ -71,6 +71,7 @@ mod error;
 mod forge;
 mod parse;
 mod remote;
+pub mod sensitive;
 
 pub use cli::GitCli;
 pub use error::{GitError, MergeRefusal, RemovalRefusal};

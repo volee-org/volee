@@ -590,7 +590,20 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     assert_eq!(keys(&mut app, "c"), None);
     assert!(screen(&mut app).contains("Not removed: uncommitted changes."));
     key(&mut app, KeyCode::Esc);
-    keys(&mut app, "jc");
+    // Files git ignores: said, with what to do, and nothing is removed.
+    let mut lab = row(
+        "lab",
+        Some("it holds files git ignores: lab/ (3 files, 6.1 KB)"),
+    );
+    lab.holds_ignored = true;
+    app.act.worktrees.rows.push(lab);
+    keys(&mut app, "jj");
+    assert_eq!(keys(&mut app, "c"), None);
+    let shown = screen(&mut app);
+    assert!(shown.contains("lab/ (3 files, 6.1 KB)") && shown.contains("Move or delete them"));
+    key(&mut app, KeyCode::Esc);
+    app.act.worktrees.rows.pop();
+    keys(&mut app, "kc");
     insta::assert_snapshot!("tidy_100x30", screen(&mut app));
     assert_eq!(
         keys(&mut app, "y"),

@@ -449,6 +449,7 @@ fn worktree(
         pull_request: None,
         agents: agent.into_iter().map(str::to_owned).collect(),
         delivered: delivered.map(str::to_owned),
+        holds_ignored: false,
         kept_because: match (main, delivered, agent) {
             (true, ..) => Some("it is the main checkout".to_owned()),
             (_, Some(_), None) => None,

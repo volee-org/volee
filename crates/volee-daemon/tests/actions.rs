@@ -681,6 +681,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
         .call::<WorktreesTidy>(TidyWorktree {
             repo: row.repo.clone(),
             path: row.path.clone(),
+            lose_ignored: false,
         })
         .await
         .unwrap();
@@ -720,13 +721,34 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
     assert!(done.ok, "{}", done.message);
     assert!(daemon.repo.join("docs/guide.md").is_file());
 
-    let removed = client
-        .call::<WorktreesTidy>(TidyWorktree {
-            repo: row.repo,
-            path: row.path,
-        })
-        .await
-        .unwrap();
+    // What git ignores is lost with a worktree, though it looks clean: it is
+    // listed with that reason, and the removal itself refuses.
+    let exclude = daemon.repo.join(".git/info/exclude");
+    std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    std::fs::write(exclude, "lab/\ntarget/\n").unwrap();
+    for (dir, file) in [("lab", "results.db"), ("target", "build")] {
+        std::fs::create_dir_all(daemon.worktree.join(dir)).unwrap();
+        std::fs::write(daemon.worktree.join(dir).join(file), "12345").unwrap();
+    }
+    let why = "it holds files git ignores and nothing else keeps, which removing it would lose: \
+               lab/ (1 file, 5 B)";
+    let list = client.call::<WorktreesList>(Empty {}).await.unwrap();
+    let held = list.rows.iter().find(|r| !r.main).unwrap();
+    assert_eq!(held.kept_because.as_deref(), Some(why), "{list:?}");
+    assert!(held.holds_ignored);
+    let mut tidy = TidyWorktree {
+        repo: row.repo,
+        path: row.path,
+        lose_ignored: false,
+    };
+    let kept = client.call::<WorktreesTidy>(tidy.clone()).await.unwrap();
+    assert!(!kept.ok);
+    assert_eq!(kept.message, format!("Kept: {why}"));
+    assert!(daemon.worktree.join("lab/results.db").is_file());
+
+    // Only the person's word for this worktree lets them go.
+    tidy.lose_ignored = true;
+    let removed = client.call::<WorktreesTidy>(tidy).await.unwrap();
     assert!(removed.ok, "{}", removed.message);
     assert!(!daemon.worktree.exists());
     // The branch is never deleted.

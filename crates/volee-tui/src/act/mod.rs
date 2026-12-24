@@ -728,6 +728,13 @@ impl App {
             'c' if self.act.removing.is_some() => None,
             'c' => {
                 match row.kept_because {
+                    Some(why) if row.holds_ignored => self.told(
+                        "kept",
+                        &format!(
+                            "Not removed: {why}. Move or delete them yourself first, then press \
+                             c again."
+                        ),
+                    ),
                     Some(why) => self.told("kept", &format!("Not removed: {why}.")),
                     None => {
                         self.act.mode = Mode::Tidy {

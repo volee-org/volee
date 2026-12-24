@@ -515,7 +515,7 @@ fn x_asks_before_it_closes_a_mission() {
             })
         };
         let inspect =
-            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+            |_: &volee_proto::act::WorktreeRow| volee_git::sensitive::Sensitive::default();
         let machine = crate::close::Machine {
             rows: &[],
             find: &find,
@@ -557,7 +557,7 @@ fn a_coordinator_that_seems_frozen_is_closed_past_only_on_the_windows_confirmati
     let plan = {
         let find = |_: &volee_proto::ui::UiAgent| Err("not here".to_owned());
         let inspect =
-            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+            |_: &volee_proto::act::WorktreeRow| volee_git::sensitive::Sensitive::default();
         let machine = crate::close::Machine {
             rows: &[],
             find: &find,
@@ -630,7 +630,7 @@ fn work_that_starts_while_the_line_is_typed_stops_the_close() {
     let plan = {
         let find = |_: &volee_proto::ui::UiAgent| Err("not here".to_owned());
         let inspect =
-            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+            |_: &volee_proto::act::WorktreeRow| volee_git::sensitive::Sensitive::default();
         let machine = crate::close::Machine {
             rows: &[],
             find: &find,

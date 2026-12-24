@@ -469,6 +469,10 @@ pub struct WorktreeRow {
     pub delivered: Option<String>,
     /// Why it cannot be tidied, when it cannot.
     pub kept_because: Option<String>,
+    /// It could go but for files git ignores and nothing else keeps, which is
+    /// then what `kept_because` says: the person decides about them.
+    #[serde(default)]
+    pub holds_ignored: bool,
 }
 
 impl WorktreeRow {
@@ -519,6 +523,10 @@ pub struct TidyWorktree {
     pub repo: PathBuf,
     /// The worktree to remove.
     pub path: PathBuf,
+    /// The person agreed, for this very worktree, to lose the files git
+    /// ignores in it. Without it such a worktree stays.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lose_ignored: bool,
 }
 
 /// A project volee ignores. A project is told by its main checkout, which

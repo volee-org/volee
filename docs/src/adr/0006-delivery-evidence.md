@@ -17,7 +17,8 @@ restarts, which says nothing about its work.
   a session is never evidence.
 - A worktree is removed only from the Worktrees screen, on the person's
   confirmation, when its work is delivered, its tree is clean, no agent is in
-  it, it is not locked and it is not the main checkout. Otherwise the screen
+  it, git ignores nothing in it that nothing else keeps
+  ([0028](0028-closing-a-mission-tidies.md)), it is not locked and it is not the main checkout. Otherwise the screen
   says why it stays. Nothing is forced.
 - A base volee only guessed is no proof ([0018](0018-base-of-a-branch.md)).
 - volee never deletes a branch.

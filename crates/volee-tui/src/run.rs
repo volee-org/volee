@@ -762,7 +762,15 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             ),
             Call::Tidy(repo, path) => acted(
                 "tidy",
-                blocking::call::<WorktreesTidy>(&socket, TidyWorktree { repo, path }, slow),
+                blocking::call::<WorktreesTidy>(
+                    &socket,
+                    TidyWorktree {
+                        repo,
+                        path,
+                        lose_ignored: false,
+                    },
+                    slow,
+                ),
             ),
         };
         let reply = reply.unwrap_or_else(|error| Reply::Failed(error.to_string()));

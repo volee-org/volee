@@ -2412,6 +2412,7 @@ dependencies = [
  "unicode-width",
  "volee-config",
  "volee-core",
+ "volee-git",
  "volee-live",
  "volee-mux",
  "volee-proto",

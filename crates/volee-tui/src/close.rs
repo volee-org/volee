@@ -22,6 +22,7 @@ use std::thread;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use volee_git::sensitive::{self, Sensitive};
 use volee_mux::Vars;
 use volee_proto::act::{TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy};
 use volee_proto::blocking;
@@ -33,7 +34,6 @@ use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent};
 use crate::end::{self, Target};
 
 use programs::Program;
-use sensitive::Sensitive;
 
 /// What the client needs to reach the machine.
 #[derive(Clone, Debug)]
@@ -336,13 +336,14 @@ fn judge(
             ..Note::default()
         });
     }
-    let lost = !sensitive.ignored.is_empty();
-    if lost && !allowed(allow, &names, row) {
+    let lost = sensitive.lost_words();
+    let consented = lost.is_some();
+    if let Some(why) = lost.filter(|_| !allowed(allow, &names, row)) {
         // Clean to git, but not empty: only the person may give it up.
         return Judged::Kept(Note {
             name: names,
             branch: row.branch.clone(),
-            why: lost_words(&sensitive),
+            why,
             consent: Some(consent_word(row)),
         });
     }
@@ -351,16 +352,8 @@ fn judge(
         repo: row.repo.clone(),
         path: row.path.clone(),
         branch: row.branch.clone().unwrap_or_default(),
-        consented: lost,
+        consented,
     })
-}
-
-/// What the person would lose, said so that they can decide.
-fn lost_words(sensitive: &Sensitive) -> String {
-    format!(
-        "it holds files git ignores and nothing else keeps, which removing it would lose: {}",
-        sensitive.ignored_words()
-    )
 }
 
 /// What names a worktree in `--remove`: its folder.
@@ -660,6 +653,7 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
         let params = TidyWorktree {
             repo: tidy.repo.clone(),
             path: tidy.path.clone(),
+            lose_ignored: tidy.consented,
         };
         // Read again right before: what is in a worktree may have changed
         // since the plan, and only the person's word lets ignored files go.
@@ -739,13 +733,14 @@ fn occupied(tidy: &Tidy, left: &[Program]) -> Option<Note> {
 
 /// Keeps a worktree that now holds ignored files nobody agreed to lose.
 fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
-    if tidy.consented || now.ignored.is_empty() {
+    if tidy.consented {
         return None;
     }
+    let why = now.lost_words()?;
     Some(Note {
         name: tidy.name.clone(),
         branch: Some(tidy.branch.clone()),
-        why: lost_words(now),
+        why,
         consent: tidy
             .path
             .file_name()
@@ -754,7 +749,6 @@ fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
 }
 
 pub mod programs;
-pub mod sensitive;
 
 #[cfg(test)]
 mod tests;

@@ -136,7 +136,7 @@ impl App {
                             pid: 0,
                         })
                     };
-                    let inspect = |_: &WorktreeRow| crate::close::sensitive::Sensitive::default();
+                    let inspect = |_: &WorktreeRow| volee_git::sensitive::Sensitive::default();
                     let machine = crate::close::Machine {
                         rows: &rows,
                         find: &find,

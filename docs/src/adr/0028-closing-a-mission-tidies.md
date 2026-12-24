@@ -46,7 +46,10 @@ daemon does not have, so no other client could apply it.
      with what, how many and where said. Only `--remove <worktree>`, naming it,
      lets them go: a yes to closing the mission is not that consent, and a
      lead never adds it without asking the person per worktree. Uncommitted
-     changes and unlanded commits keep a worktree too, counted in the report;
+     changes and unlanded commits keep a worktree too, counted in the report.
+     Since 0.22.0 the rule (`volee_git::sensitive`) is the daemon's: `c` in
+     Worktrees shows and applies it too, and nothing is removed without it.
+     `c` has no way to give the files up, the person moves or deletes them;
   4. branches always stay, nothing is merged or pushed;
   5. the daemon records the mission as closed, with its day and line, and
      writes the journal entry (`close`), which says who did it: the person, or
