@@ -816,3 +816,24 @@ fn a_letter_that_changes_a_value_is_not_a_move() {
     }
     assert!(!app.drops(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)));
 }
+
+#[test]
+fn a_filter_typed_before_the_first_agent_comes_is_whole() {
+    for moment in 0..=6 {
+        let full = app("web-checkout", Vec::new());
+        let mut app = App::new("volee");
+        let mut empty = full.snapshot.clone();
+        empty.agents.clear();
+        app.now = full.now;
+        app.by_itself(|app| app.take(empty));
+        for (at, c) in "/drone ".chars().enumerate() {
+            if at == moment {
+                let next = full.snapshot.clone();
+                app.by_itself(|app| app.take(next));
+            }
+            app.now += 15;
+            assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+        }
+        assert_eq!(app.filter, "drone ", "moment {moment}");
+    }
+}

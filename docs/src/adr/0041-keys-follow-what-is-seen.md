@@ -27,7 +27,8 @@ Half a dozen places had a delay of their own, and others had none.
   to an agent, everything is held.
 - **A burst is held whole or not at all.** The keys that follow a dropped one go
   with it until a quarter of a second without a key: dropping the `/` alone made
-  commands of the letters of a filter.
+  commands of the letters of a filter. For the same reason `/` is never refused,
+  even with no agent to filter yet.
 - In the middle of a sentence, each letter dropped starts the half second again,
   for three seconds at most. That is only where text is written: an agent that
   left, or one that opens by itself, which must not get the end of a sentence

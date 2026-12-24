@@ -1499,10 +1499,9 @@ impl App {
                 Ok(()) => self.show_hidden = !self.show_hidden,
                 Err(why) => self.say(why),
             },
-            KeyCode::Char('/') => match self.can_press(Do::Filter) {
-                Ok(()) => self.filtering = true,
-                Err(why) => self.say(why),
-            },
+            // Never refused, whatever the list: what follows is a text, and
+            // its letters would act as keys.
+            KeyCode::Char('/') => self.filtering = true,
             KeyCode::Esc => {
                 if !self.filter.is_empty() {
                     self.filter.clear();
