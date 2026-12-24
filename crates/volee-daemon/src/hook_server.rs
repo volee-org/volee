@@ -313,7 +313,7 @@ fn role_notice(shared: &Shared, session: Option<&str>, event: &str) -> Option<St
 /// The reports that wait for `session`, as a parent, when `event` may carry
 /// them; the journal says they left.
 fn child_reports(shared: &Shared, session: Option<&str>, event: &str) -> Option<String> {
-    if !crate::notices::HOOKS.contains(&event) {
+    if !crate::reports::HOOKS.contains(&event) {
         return None;
     }
     let (path, session) = (shared.reports.as_deref()?, session?);

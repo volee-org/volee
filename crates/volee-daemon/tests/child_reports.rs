@@ -132,6 +132,8 @@ async fn start(coordinator: AgentState, wake: bool) -> Running {
         ..EvidenceSources::default()
     };
     evidence.settings.reports.wake = wake;
+    // Never the machine's own `claude`: a stopped parent is resumed with it.
+    "/nonexistent/claude".clone_into(&mut evidence.settings.claude.command);
     let config = Config {
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
@@ -380,4 +382,131 @@ async fn with_the_wake_off_a_resting_coordinator_is_left_alone() {
     .await;
     let woken = tokio::time::timeout(Duration::from_secs(16), listener.accept()).await;
     assert!(woken.is_err(), "woken although the wake is off");
+}
+
+/// The coordinator's own socket, which this process answers for.
+fn socket(running: &Running) -> UnixListener {
+    let path = running.sockets.join(format!("{}.sock", std::process::id()));
+    let listener = UnixListener::bind(&path).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    listener
+}
+
+/// The words of the next wake written on `listener`.
+async fn wake(listener: &UnixListener) -> String {
+    let (stream, _) = tokio::time::timeout(Duration::from_secs(40), listener.accept())
+        .await
+        .expect("nothing woke the coordinator")
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).await.unwrap();
+    let sent: Value = serde_json::from_str(&line).unwrap();
+    sent["message"]["content"].as_str().unwrap().to_owned()
+}
+
+/// A turn of `session` begins, and ends when told to.
+async fn turn(running: &Running, session: &str, events: &[&str]) {
+    for event in events {
+        post(running.addr, event, &hook(running, session, event)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_start_with_no_turn_after_it_does_not_swallow_a_report() {
+    let mut running = start(AgentState::Idle, true).await;
+    let listener = socket(&running);
+    the_worker_ends(&mut running, AgentState::Idle).await;
+    until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-coord" && a.report.is_some())
+    })
+    .await;
+    // Claude Code starts the resting session's process again: the hook runs,
+    // and nothing makes the session read what it answers.
+    let answer = post(
+        running.addr,
+        "SessionStart",
+        &hook(&running, "s-coord", "SessionStart"),
+    )
+    .await;
+    assert!(!answer.contains("a report"), "{answer}");
+    let words = wake(&listener).await;
+    assert!(words.contains("worker \"api\""), "{words}");
+}
+
+/// A worker and its coordinator end their turns in the same instant, in this
+/// order, under a lead whose session is stopped: the coordinator is woken,
+/// and once it rested again the lead hears of the mission.
+async fn both_end_at_once(order: [&str; 2]) {
+    let mut running = start(AgentState::Working, true).await;
+    let listener = socket(&running);
+    turn(&running, "s-coord", &["UserPromptSubmit"]).await;
+    turn(&running, "s-api", &["UserPromptSubmit"]).await;
+    for session in order {
+        turn(&running, session, &["Stop"]).await;
+    }
+    let mut lead = listed(&running.work, "s-lead", "boss", AgentState::Stopped);
+    lead.alive = false;
+    running.harness.set(vec![
+        lead,
+        listed(&running.work, "s-coord", "refunds", AgentState::Idle),
+        listed(&running.work, "s-api", "api", AgentState::Idle),
+    ]);
+    let words = wake(&listener).await;
+    assert!(words.contains("worker \"api\""), "{words}");
+    // Its turn is over before volee saw it begin: the end of a turn while the
+    // report is still being handed over.
+    turn(&running, "s-coord", &["UserPromptSubmit", "Stop"]).await;
+    // The transcript would show it; here, the listing does.
+    running.harness.set({
+        let mut lead = listed(&running.work, "s-lead", "boss", AgentState::Stopped);
+        lead.alive = false;
+        vec![
+            lead,
+            listed(&running.work, "s-coord", "refunds", AgentState::Working),
+            listed(&running.work, "s-api", "api", AgentState::Idle),
+        ]
+    });
+    until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| {
+            a.session_id == "s-coord"
+                && a.report
+                    .as_ref()
+                    .is_some_and(|r| r.state == NoticeState::Delivered)
+        })
+    })
+    .await;
+    running.harness.set({
+        let mut lead = listed(&running.work, "s-lead", "boss", AgentState::Stopped);
+        lead.alive = false;
+        vec![
+            lead,
+            listed(&running.work, "s-coord", "refunds", AgentState::Idle),
+            listed(&running.work, "s-api", "api", AgentState::Idle),
+        ]
+    });
+    let told = until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-lead" && a.report.is_some())
+    })
+    .await;
+    let lead = told
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-lead")
+        .unwrap();
+    let report = lead.report.as_ref().unwrap();
+    assert!(report.summary.contains("refunds"), "{report:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_that_ends_with_its_coordinator_is_heard_up_to_a_stopped_lead() {
+    both_end_at_once(["s-api", "s-coord"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_worker_that_ends_just_after_its_coordinator_is_heard_up_to_a_stopped_lead() {
+    both_end_at_once(["s-coord", "s-api"]).await;
 }

@@ -40,6 +40,10 @@ use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 /// The name of the file, in the state directory.
 pub(crate) const FILE: &str = "child-reports.json";
 
+/// The hooks a report rides on: those of a turn. Not `SessionStart`: Claude
+/// Code also starts the process of a session at rest, and nothing then makes
+/// the session read what the hook answered.
+pub(crate) const HOOKS: [&str; 3] = ["UserPromptSubmit", "PreToolUse", "PostToolUse"];
 /// The longest a wake carries its reports, after which a hook may hand
 /// them over again: more than a resume and its confirmation take.
 pub(crate) const SENDING_MS: i64 = 5 * 60_000;
@@ -133,6 +137,9 @@ impl Report {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Report {
     pub(crate) id: String,
+    /// The event it is about, to say it again if it was taken back.
+    #[serde(default)]
+    pub(crate) key: String,
     pub(crate) parent: String,
     #[serde(default)]
     pub(crate) parent_name: Option<String>,
@@ -399,7 +406,7 @@ pub(crate) fn events(
         }
         let facts = stops.get(&child.session_id);
         let at = facts
-            .and_then(|stop| stop.at)
+            .and_then(|stop| stop.cut(now).map(|(_, at)| at).or(stop.at))
             .or(child.since)
             .unwrap_or(now);
         let event = |key: String, what: What, summary: String, text: String| Event {
@@ -421,19 +428,23 @@ pub(crate) fn events(
         let who = role_of(child);
         let last_words = stops
             .get(&child.session_id)
+            // Those of the turn before, when this one was cut.
+            .filter(|stop| stop.cut(now).is_none())
             .and_then(|stop| stop.last_words.as_deref())
             .map(quote);
         let name = name_of(child);
         let called = volee_mux::shell::quote(&name);
-        // Which turn: its last Stop, else when its state last changed.
+        // Which turn: the one cut without a Stop, its last Stop, else when its
+        // state last changed.
         let turn_of = |agent: &UiAgent| {
-            stops
-                .get(&agent.session_id)
-                .and_then(|stop| stop.turn)
-                .map_or_else(
-                    || format!("at{}", agent.since.unwrap_or_default()),
-                    |seq| format!("stop{seq}"),
-                )
+            let facts = stops.get(&agent.session_id);
+            if let Some((seq, _)) = facts.and_then(|stop| stop.cut(now)) {
+                return format!("cut{seq}");
+            }
+            facts.and_then(|stop| stop.turn).map_or_else(
+                || format!("at{}", agent.since.unwrap_or_default()),
+                |seq| format!("stop{seq}"),
+            )
         };
         // What it asks.
         for card in snapshot
@@ -557,6 +568,10 @@ pub(crate) fn events(
         // A worker that ended its turn.
         let settled = |agent: &UiAgent| {
             let facts = stops.get(&agent.session_id);
+            if facts.is_some_and(|stop| stop.cut(now).is_some()) {
+                // A session with no process is told as dead, above.
+                return matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
+            }
             let ended = facts.and_then(|stop| stop.at).or(agent.since);
             let over = facts.map_or(agent.stopped_last, |stop| {
                 stop.open.is_none() && (stop.turn.is_some() || agent.stopped_last)
@@ -568,7 +583,9 @@ pub(crate) fn events(
         };
         // A turn that ended in an error whose process is gone too.
         if settled(child)
-            && let Some(error) = facts.and_then(|stop| stop.error.as_ref())
+            && let Some(error) = facts
+                .filter(|stop| stop.cut(now).is_none())
+                .and_then(|stop| stop.error.as_ref())
         {
             found.push(event(
                 format!("f:{}:{}", child.session_id, turn_of(child)),
@@ -586,7 +603,10 @@ pub(crate) fn events(
                 }
                 None => text.push('.'),
             }
-            match facts.map_or(0, |stop| stop.background_tasks) {
+            match facts
+                .filter(|stop| stop.cut(now).is_none())
+                .map_or(0, |stop| stop.background_tasks)
+            {
                 0 => {}
                 tasks => {
                     let _ = write!(text, " It left {tasks} background task(s) running.");
@@ -614,7 +634,7 @@ pub(crate) fn events(
             let ended = |agent: &UiAgent| {
                 stops
                     .get(&agent.session_id)
-                    .and_then(|stop| stop.at)
+                    .and_then(|stop| stop.cut(now).map(|(_, at)| at).or(stop.at))
                     .or(agent.since)
                     .unwrap_or_default()
             };
@@ -695,6 +715,20 @@ pub(crate) fn letter(reports: &[&Report], nonce: Option<&str>, program: &str) ->
     text
 }
 
+impl StopFacts {
+    /// When the session last did something in a turn, or ended one.
+    pub(crate) fn sign(&self) -> Option<i64> {
+        self.open.map(|(_, at)| at).max(self.at)
+    }
+
+    /// The turn that is over without a `Stop`: the session rests, and the last
+    /// thing its hooks said is a minute old. The hook was lost, or the turn
+    /// was interrupted.
+    fn cut(&self, now: i64) -> Option<(i64, i64)> {
+        self.open.filter(|(_, at)| now - at >= DEAD_MS)
+    }
+}
+
 impl File {
     fn said(&self, key: &str) -> bool {
         self.said.iter().any(|(k, _)| k == key)
@@ -743,7 +777,46 @@ impl File {
         };
         let taken: Vec<Report> = self.reports.iter().filter(|r| stale(r)).cloned().collect();
         self.reports.retain(|r| !taken.iter().any(|t| t.id == r.id));
+        // Its child may only have moved, or been out of sight for a moment:
+        // if the event still stands, it is said again, to who is above now.
+        self.said.retain(|(key, _)| {
+            !taken
+                .iter()
+                .any(|t| t.card.is_none() && !t.key.is_empty() && &t.key == key)
+        });
         taken
+    }
+
+    /// Puts back the reports that were handed over and that their parent, at
+    /// rest, never read: it gave no sign of a turn since. `signs` holds the
+    /// last sign of each parent at rest. Returns them.
+    pub(crate) fn unread_again(&mut self, signs: &HashMap<String, i64>, now: i64) -> Vec<Report> {
+        let mut back = Vec::new();
+        for report in &mut self.reports {
+            let Some(at) = report.delivered_at else {
+                continue;
+            };
+            // A hook of a turn carried it: the turn read it, even one the
+            // person interrupted after.
+            let by_hook = report
+                .via
+                .as_deref()
+                .is_some_and(|via| HOOKS.iter().any(|hook| via == format!("hook {hook}")));
+            if report.state == NoticeState::Delivered
+                && !by_hook
+                && report.tries < ATTEMPTS
+                && (DEAD_MS..WAITS_MS).contains(&(now - at))
+                && signs.get(&report.parent).is_some_and(|sign| *sign < at)
+            {
+                report.state = NoticeState::Waiting;
+                report.delivered_at = None;
+                report.via = None;
+                report.tries += 1;
+                report.why = Some("handed over, and never read".to_owned());
+                back.push(report.clone());
+            }
+        }
+        back
     }
 
     /// Keeps the events not said yet as waiting reports; returns the new
@@ -794,6 +867,7 @@ impl File {
             let report = Report {
                 card,
                 id: format!("r{}", self.counter),
+                key: event.key.clone(),
                 parent: event.parent,
                 parent_name: event.parent_name,
                 child: event.child,
@@ -1232,7 +1306,7 @@ fn round(
         let stops: HashMap<String, StopFacts> = whole
             .agents
             .iter()
-            .filter(|a| a.parent.is_some())
+            .filter(|a| a.parent.is_some() || a.place == Place::Lead)
             .map(|a| (a.session_id.clone(), stop_facts(&store, &a.session_id)))
             .collect();
         let with_workers: HashSet<String> = launches
@@ -1243,15 +1317,37 @@ fn round(
         (whole, stops, with_workers)
     };
     let found = events(&whole, &stops, &with_workers, program, now);
-    let (added, taken) = update(path, |file| {
+    // A stopped parent that a wake resumed shows a turn, or its report goes
+    // again; one that works will read it.
+    let signs: HashMap<String, i64> = whole
+        .agents
+        .iter()
+        .filter(|a| at_rest(a.state.as_ref()))
+        .filter_map(|a| Some((a.session_id.clone(), stops.get(&a.session_id)?.sign()?)))
+        .collect();
+    let (added, taken, back) = update(path, |file| {
+        let back = file.unread_again(&signs, now);
         let first = file.started_at.is_none();
         file.started_at.get_or_insert(now);
         let taken = file.withdraw(&whole, now);
         let said = file.said.len();
         let added = file.record(found, wake, now);
-        let changed = first || !added.is_empty() || !taken.is_empty() || file.said.len() != said;
-        ((added, taken), changed)
+        let changed = first
+            || !added.is_empty()
+            || !taken.is_empty()
+            || !back.is_empty()
+            || file.said.len() != said;
+        ((added, taken, back), changed)
     });
+    for report in &back {
+        note(
+            actions,
+            report,
+            now,
+            false,
+            "handed over, but its parent did no turn since: it goes again",
+        );
+    }
     for report in &taken {
         note(actions, report, now, true, "taken back: it no longer holds");
     }

@@ -44,14 +44,18 @@ and chose to have volee wake the parent.
   typed it, and asks for no answer to volee.
 - **No way of ending is silent.** A child whose process disappears in the
   middle of its turn (a crash, a kill) is reported as failed after a minute
-  without a hook, even when Claude Code no longer lists it. One that ends its
+  without a hook, even when Claude Code no longer lists it. One that rests
+  without its `Stop` having reached volee (a lost hook, an interruption) is
+  reported after that same minute. One that ends its
   turn with a background task still running is reported after 10 minutes, since
   a server it left behind may never end. A message a child sends to a parent
   whose session is stopped is only queued by Claude Code: volee quotes it in a
   report that brings the parent back.
 - **It rides on the parent's next hook while it works**, as
-  `additionalContext` of `UserPromptSubmit`, `PreToolUse`, `PostToolUse` or
-  `SessionStart`, exactly like the notice of a role. Every report that waits
+  `additionalContext` of `UserPromptSubmit`, `PreToolUse` or `PostToolUse`, as
+  the notice of a role does. Not `SessionStart`: Claude Code also restarts the
+  process of a session at rest (an update of Claude Code does), and nothing
+  then makes the session read what the hook answered. Every report that waits
   goes with that one hook. A hook sent from within a subagent of the parent
   carries nothing: its answer would reach the subagent only.
 - **A parent at rest is woken; a stopped one is resumed.** This replaces "volee
@@ -63,7 +67,9 @@ and chose to have volee wake the parent.
   its directory when it stopped. Nothing is typed into a terminal. A socket
   delivery is proven by the transcript (the report's nonce) or by the parent
   turning to working; a resume that exits well and shows in the transcript is
-  proven, one that does not show is said so. Anything else is said *not
+  proven, one that does not show is said so. A report handed over by a wake to a
+  parent that rests a minute later, without a sign of a turn since, goes again,
+  three times at most. Anything else is said *not
   delivered*, with the reason, in the Journal and on the parent's row.
 - **Guards.** At most one wake a minute per parent; a report waits 5 seconds
   so that the ones that follow it go in the same wake. Each report is about
@@ -78,6 +84,8 @@ and chose to have volee wake the parent.
   that parent is a coordinator, its lead is told instead. A report that no
   longer holds is taken back before it leaves: its question was answered, or
   its mission was closed (it must not resume a coordinator the close stopped).
+  One taken back while its event still stands is said again, to who is above
+  the child then.
   What ended before volee first made reports, or more than a day ago, is old
   news and is not reported: updating volee wakes nobody.
 - **A question never dies in a dialog nobody sees.** Its card stays in the
