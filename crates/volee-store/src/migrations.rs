@@ -8,6 +8,8 @@
 //! its own transaction, the next time a store is opened. Add a test in this
 //! module that checks the new shape.
 
+use std::time::Duration;
+
 use rusqlite::Connection;
 
 use crate::error::StoreError;
@@ -216,6 +218,17 @@ pub(crate) fn run(connection: &mut Connection) -> Result<(), StoreError> {
     if checked(connection)? == latest() {
         return Ok(());
     }
+    // Longer than for a write: another process may be migrating a large file.
+    connection.busy_timeout(MIGRATED_WITHIN)?;
+    let done = migrate(connection);
+    connection.busy_timeout(crate::store::BUSY_TIMEOUT)?;
+    done
+}
+
+/// How long to wait for a process that migrates the same database.
+const MIGRATED_WITHIN: Duration = Duration::from_secs(60);
+
+fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
     let transaction =
         connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     // Another process may have done it meanwhile.
@@ -264,7 +277,7 @@ mod tests {
 
     #[test]
     fn many_can_open_a_database_to_migrate_at_once() {
-        for from in [0_u32, 9] {
+        for from in [0_u32, 9, 10] {
             for _ in 0..10 {
                 let dir = tempfile::tempdir().unwrap();
                 let path = dir.path().join("v.db");
@@ -287,6 +300,22 @@ mod tests {
                 });
             }
         }
+    }
+
+    #[test]
+    fn a_long_migration_by_another_process_is_waited_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v.db");
+        let other = Connection::open(&path).unwrap();
+        other
+            .execute_batch("PRAGMA journal_mode = WAL; BEGIN IMMEDIATE")
+            .unwrap();
+        std::thread::scope(|scope| {
+            let opened = scope.spawn(|| crate::Store::open(&path).map(drop));
+            std::thread::sleep(crate::store::BUSY_TIMEOUT + Duration::from_secs(1));
+            other.execute_batch("COMMIT").unwrap();
+            opened.join().unwrap().unwrap();
+        });
     }
 
     #[test]

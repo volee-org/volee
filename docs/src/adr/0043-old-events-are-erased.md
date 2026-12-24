@@ -22,7 +22,8 @@ unread.
   (`session_digests`), with the number of the last event it counts, and the
   events go. A daemon that starts later takes the stored summary, then the events
   after that number.
-- **Nothing is erased while `config.lua` does not load.** The defaults apply to
+- **Nothing is erased while `config.lua` does not load**, a link that leads
+  nowhere included. The defaults apply to
   the rest, but the file that cannot be read may be the one that says to keep
   everything. `volee daemon status` says why it is not used.
 - **Nothing else is touched**: journal, missions, launches, questions, reviews,
@@ -33,8 +34,8 @@ unread.
 - **In small batches**: 500 events at a time, with a pause, a minute after the
   daemon starts, then every six hours. A failure is logged and tried again.
 - **The space goes back to the disk.** New databases use SQLite's incremental
-  `auto_vacuum`. One made before is written anew once, after its first erasure,
-  when there is least to write; never when nothing was erased.
+  `auto_vacuum`. One made before is written anew once, as soon as a tenth of
+  it is free, after an erasure then; a failure is tried again at the next look.
 
 ## Consequences
 

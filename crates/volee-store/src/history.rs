@@ -112,15 +112,16 @@ impl Store {
     }
 
     /// Gives the space nothing uses any more back to the disk. A database made
-    /// before 0.23 is written anew once, so that it can shrink: that takes the
-    /// room of what is left, for a moment.
+    /// before 0.23 is written anew once, so that it can shrink, as soon as a
+    /// tenth of it is free: that takes the room of what is left, for a moment.
     pub fn give_space_back(&self) -> Result<(), StoreError> {
         let pragma = |name: &str| -> Result<i64, StoreError> {
             Ok(self
                 .connection
                 .pragma_query_value(None, name, |row| row.get(0))?)
         };
-        if pragma("freelist_count")? == 0 {
+        let free = pragma("freelist_count")?;
+        if free == 0 {
             return Ok(());
         }
         if pragma("auto_vacuum")? == INCREMENTAL {
@@ -128,6 +129,8 @@ impl Store {
             let mut statement = self.connection.prepare("PRAGMA incremental_vacuum")?;
             let mut rows = statement.query([])?;
             while rows.next()?.is_some() {}
+        } else if free * 10 < pragma("page_count")? {
+            return Ok(());
         } else {
             self.connection
                 .pragma_update(None, "auto_vacuum", INCREMENTAL)?;
@@ -250,5 +253,38 @@ mod tests {
             store.give_space_back().unwrap();
             assert!(size(&path) < after);
         }
+    }
+
+    #[test]
+    fn a_database_made_before_is_written_anew_only_for_something_and_until_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("volee.db");
+        let old = rusqlite::Connection::open(&path).unwrap();
+        old.execute_batch("CREATE TABLE t (x);").unwrap();
+        let store = Store::open(&path).unwrap();
+        fill(&store, 0..200);
+        let mode = || -> i64 {
+            Store::open(&path)
+                .unwrap()
+                .connection
+                .pragma_query_value(None, "auto_vacuum", |row| row.get(0))
+                .unwrap()
+        };
+        store.erase_hook_events(&[1, 2], &[]).unwrap();
+        store.give_space_back().unwrap();
+        assert_eq!(mode(), 0, "next to nothing is free");
+        // It fails, as on a full disk: someone else writes.
+        let all: Vec<i64> = (3..=150).collect();
+        store.erase_hook_events(&all, &[]).unwrap();
+        store
+            .connection
+            .busy_timeout(std::time::Duration::ZERO)
+            .unwrap();
+        old.execute_batch("BEGIN IMMEDIATE").unwrap();
+        store.give_space_back().unwrap_err();
+        old.execute_batch("ROLLBACK").unwrap();
+        // Nothing more was erased: the next time does it all the same.
+        store.give_space_back().unwrap();
+        assert_eq!(mode(), INCREMENTAL);
     }
 }
