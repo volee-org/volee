@@ -136,11 +136,20 @@ out and be clean. Nothing is forced and no branch is deleted. A local merge is
 verified (the tip is part of the base), a forge merge is verified by asking the
 forge again, and a merge that cannot be shown is reported as failed.
 
+## Listing the worktrees
+
+The view shows the worktrees as soon as git names them, then completes each row
+([ADR 0049](../adr/0049-worktrees-show-before-they-are-read.md)). It asks the
+forge once for each repository (`gh pr list --state all --limit 500`), and for
+one branch only when that list does not go back far enough. What it shows is
+never the proof of a removal: the worktree is read again first.
+
 ## Removing a worktree
 
 Removing a worktree is asked for in the
 [Worktrees view](../guide/interface.md), and volee never forces it. It refuses to remove the main checkout, a locked
 worktree, a worktree with uncommitted changes or untracked files, and a detached
 `HEAD` that no branch, tag or remote-tracking branch contains, since those
-commits would be lost with the worktree. Ignored files, such as build outputs,
+commits would be lost with the worktree. The daemon refuses too when a program
+runs in it, or when it cannot tell. Ignored files, such as build outputs,
 are deleted with it. The branch is always kept.
