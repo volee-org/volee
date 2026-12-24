@@ -406,6 +406,10 @@ def main():
     check("a second write merges and keeps what was there", set(data["projects"]) == {"/a/b", "/c", "/d"})
     check("the daemon key is the first 8 hex digits of sha256(directory)",
           len(J.daemon_key(config)) == 8 and J.daemon_key(config) != J.REAL_DAEMON_KEY and J.daemon_key("/x") == J.daemon_key("/x"))
+    check("the key of a daemon is read from its socket, whatever lies below the key",
+          [J.Guard.key_in(J.DAEMON_ROOT + rest) for rest in
+           ("/4802a9c6", "/4802a9c6/control.sock", "/4802a9c6/rv/1138df1e.sock")] == ["4802a9c6"] * 3
+          and J.Guard.key_in("/tmp/other/control.sock") is None)
     guard = J.Guard()
     guard.done.set()
     check("the guard reads the daemons of the person's account without error", isinstance(guard.daemons_of_real_account(), set))

@@ -797,14 +797,18 @@ fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
 }
 
 /// `records.ending`: what is ended on purpose is not started again for a
-/// report.
+/// report. Only the person says so, or a lead of what is under it: it holds
+/// the reports of a mission, and marks a session as ended by the person.
 pub(crate) async fn ending(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: EndingParams,
 ) -> Result<Empty, DaemonError> {
     let Some(path) = reports_file(shared) else {
         return Ok(Empty {});
     };
+    let (caller, seen) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
+    crate::delegation::may_end(&seen, &caller, &params).map_err(DaemonError::InvalidParams)?;
     let snapshot = shared
         .ui
         .get()

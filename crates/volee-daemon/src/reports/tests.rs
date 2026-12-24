@@ -1111,6 +1111,7 @@ fn while_a_mission_is_closed_nobody_is_woken_about_it() {
     waiting(&mut file, "lead", NOW, What::Failed);
     file.reports[1].child = "coord".to_owned();
     let close = |ends| EndingParams {
+        by: None,
         sessions: vec!["coord".to_owned()],
         mission: Some("refunds".to_owned()),
         ends,
@@ -1142,6 +1143,7 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
     let mut file = File::default();
     let id = waiting(&mut file, "coord", NOW, What::Ended);
     let ended = |ends| EndingParams {
+        by: None,
         sessions: vec!["coord".to_owned()],
         mission: None,
         ends,

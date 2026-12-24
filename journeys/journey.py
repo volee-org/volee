@@ -407,12 +407,22 @@ class Guard:
 
     @staticmethod
     def daemon_key_of(pid):
-        """The key of the socket directory entry a daemon holds, or None."""
+        """The key of the socket directory entry a daemon holds, or None: the socket is
+        `<DAEMON_ROOT>/<key>`, or lies below that folder (`<key>/control.sock`)."""
         done = subprocess.run(["lsof", "-a", "-p", str(pid), "-U", "-F", "n"],
                               capture_output=True, text=True, check=False)
         for line in done.stdout.splitlines():
-            if line.startswith("n" + DAEMON_ROOT + "/"):
-                return line.rsplit("/", 1)[1]
+            key = Guard.key_in(line[1:]) if line.startswith("n") else None
+            if key:
+                return key
+        return None
+
+    @staticmethod
+    def key_in(path):
+        """The key a socket path names: what comes right after the root folder."""
+        for root in (DAEMON_ROOT, os.path.realpath(DAEMON_ROOT)):
+            if path.startswith(root + "/"):
+                return path[len(root) + 1:].split("/", 1)[0] or None
         return None
 
     @staticmethod
