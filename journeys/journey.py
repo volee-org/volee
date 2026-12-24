@@ -873,10 +873,12 @@ class Journey:
 
     def config(self, extra=""):
         """Writes the journey's config.lua: its own hook port, no notification, no
-        review on its own. `extra` is more Lua table entries, each ending in a comma."""
+        sound, no review on its own. `extra` is more Lua table entries, each ending in a
+        comma: a key it repeats wins."""
         write_text(self.config_file,
                    "return {{\n  hooks = {{ port = {} }},\n"
                    "  notifications = {{ enabled = false }},\n"
+                   "  sound = {{ enabled = false }},\n"
                    "  review = {{ auto = false }},\n{}}}\n".format(self.port, extra))
 
     def scratch_repository(self, name):
