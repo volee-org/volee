@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.23.0] - 2026-12-24
+
+You stay in volee. The diff opens in a window over it, every agent opens inside it, and what waits for you shows while you are with an agent: a red badge, and `f2` to answer without leaving. You can read what your agents write to one another, and tuios joins Rex, tmux and herdr. The daemon costs far less: on the same bench, 2.6 % of a processor core instead of 116 %.
+
+Upgrading:
+
+- **The database is upgraded the first time 0.23.0 opens it** (schema 10 to 11), and 0.22.0 then refuses to start on it. To be able to go back, stop the daemon and copy `~/.local/state/volee/daemon` before you install (see "Going back to an older version" in the installation guide).
+- **Hook events older than 14 days are erased**, a minute after the first start. The journal, missions, launches, questions, reviews and descriptions stay. To keep every event, put `history = { days = 0 }` in `config.lua` once 0.23.0 is installed and before its daemon starts: 0.22.0 does not know this key and would set the whole file aside.
+- **The text of the messages between agents is now shown**, on this machine only: nothing more is stored and nothing leaves.
+- **`volee doctor` no longer writes anything**: it only diagnoses.
+
+### Added
+
+- **tui**: Read a diff in a window over volee, with delta or lazygit as you choose; your choice is remembered
+- **tui**: Open every agent inside volee with `Enter`. `p` or `Shift+Enter` shows it in the multiplexer volee runs in
+- **mux**: Find, show and open agents in tuios, and view tuios and herdr panes inside volee
+- **tui**: See a red badge while you are with an agent when something waits for you, and answer it there with `f2` (`view.requests` changes the key)
+- **tui**: Read what the agents wrote to one another in Messages, under "Between agents", and whether it was delivered when that is proved
+- **cli**: List what volee finds wrong by itself with `volee anomalies`: a missing report, a message that did not arrive, a question that waits, a state nothing confirms. It repairs nothing
+- **daemon**: Erase hook events older than 14 days, keeping what they said of each agent (`history.days`)
+
+### Changed
+
+- **tui**: Show a key only when it can act, and say why when it cannot
+- **tui**: Read the open work again when its agent moves
+- **daemon**: Keep one summary per session instead of reading its events again and again
+- **daemon**: Close a mission only for you or for a lead above it, and take the end of an agent only from them
+- **cli**: Make `volee doctor` a diagnosis that writes nothing
+
+### Fixed
+
+- **tui**: Never let a key typed for what was on screen act on what replaced it. Keys wait for half a second when something changes by itself, and the bottom line says so
+- **tui**: Keep the text you were writing when its request leaves, or when it is refused
+- **tui**: No longer take a chord with the command key for its plain letter
+- **tui**: Say what waits to be read, what is merged, and how to add a repository
+- **daemon**: Make `volee daemon stop` return only once the daemon is gone, and never leave two daemons on one database
+- **daemon**: Let no agent give itself a role
+- **daemon**: Let a lead or a coordinator launch again under the name of an agent that ended
+- **daemon**: Describe an agent from its own task, not from rules many agents share
+- **daemon**: Hide the git commands Claude Code runs for itself under each agent
+- **git**: Recognize a branch replayed in a merged pull request, and keep one whose work was taken back or is incomplete
+- **cli**: Go on when nobody reads what a command prints
+
+### Known limits
+
+- After more than three seconds of typing without looking, the end of a sentence can still act as keys when the screen changed by itself.
+- A message between agents is marked delivered only when that is proved; otherwise it says "sent".
+- `volee events` goes back two weeks unless you set `history.days`.
+- The panes of tmux are not resized to the view.
+- The journeys in Rex were not run for this release.
+
 ## [0.22.0] - 2026-12-24
 
 Agents hear each other, and you hear them. The agent above a worker is told, and woken, when that worker ends, fails or asks; a sound calls you for a question; each agent has a line that says what it is for; each agent shows what it launched; and closing a mission stops the programs its agents left. If you let it, your lead answers its agents' questions for you.
@@ -795,6 +846,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.23.0]: https://github.com/volee-org/volee/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/volee-org/volee/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/volee-org/volee/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/volee-org/volee/compare/v0.20.0...v0.20.1
