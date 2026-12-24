@@ -173,6 +173,7 @@ def _run(j, program, pids, shells):
               ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + worker, timeout=60),
               ui.screen()[:3000])
     ui.show("the window that takes up what stayed")
+    time.sleep(1)  # Closing removes things: Enter waits for half a second after the window says what.
     ui.keys("Enter")
     j.check("it says that it is at work", ui.sees("closing the mission", timeout=5, every=0.1))
     j.require("then what it did", ui.sees("Removed the worktree of: " + worker, timeout=90), ui.screen()[:3000])
