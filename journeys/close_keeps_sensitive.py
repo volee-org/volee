@@ -234,8 +234,8 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
             bool(left) and left[0].get("name") == "sleep"
             and os.path.realpath(left[0].get("cwd") or "") == os.path.realpath(tree(w4)),
             plan.get("left"))
-    j.check("the text says it runs now and volee stops none of them",
-            "seems left by the mission" in dry.stdout and str(sleeper.pid) in dry.stdout, dry.stdout[:900])
+    j.check("the text says it seems left and that nothing proves it",
+            "seems left by the mission, but nothing proves it" in dry.stdout and str(sleeper.pid) in dry.stdout, dry.stdout[:900])
     plain = json.loads(j.volee("mission", "close", m2, "--dry-run", "--json").stdout or "{}")
     j.check("a plain close would keep the lab: no worktree to remove but the sleep's is a keeper too",
             w3 in {k["name"] for k in plain.get("kept", [])}, plain.get("kept"))
@@ -254,7 +254,7 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
     j.check("the worktree the sleep runs in is kept, and the report names the program",
             os.path.isdir(tree(w4)) and "Kept the worktree of " + w4 in done.stdout
             and "seems left" in done.stdout and str(sleeper.pid) in done.stdout, done.stdout[:900])
-    j.check("the sleep still runs: close stops no program", sleeper.poll() is None)
+    j.check("the sleep still runs: nothing proves that it is the mission's", sleeper.poll() is None)
     j.check("the branch of the kept worktree stays too", branch_of(w4) in branches())
     closed_listed(j, m2)
     sleeper.send_signal(signal.SIGTERM)

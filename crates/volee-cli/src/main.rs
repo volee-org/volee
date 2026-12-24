@@ -474,7 +474,8 @@ enum MissionCommand {
     /// Close a mission, as `space a c` does: refused while a worker of it is
     /// working or waits for you; its finished agents are stopped, a worker's
     /// worktree is removed only when its work landed, with the local branch
-    /// volee created for it; every other branch stays.
+    /// volee created for it; every other branch stays. The programs proven to
+    /// be left by its agents are asked to quit.
     Close {
         /// The mission's name.
         name: String,

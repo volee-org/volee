@@ -88,6 +88,7 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
             agent.mission.clone_from(&record.mission);
             agent.objective.clone_from(&record.objective);
             agent.left_by.clone_from(&record.left_by);
+            agent.launch = Some(record.id.clone());
             agent.parent = None;
         }
     }

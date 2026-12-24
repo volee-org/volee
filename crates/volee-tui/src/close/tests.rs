@@ -3,7 +3,7 @@
 
 use volee_core::state::AgentState;
 
-use super::programs::Program;
+use super::programs::{self, Program};
 use super::*;
 use std::fs;
 use std::path::Path;
@@ -270,6 +270,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
             ..Note::default()
         }],
         frozen: Vec::new(),
+        ended: Vec::new(),
         left: Vec::new(),
     };
     assert_eq!(
@@ -475,6 +476,95 @@ fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_is_gone() {
     said.sort();
     assert!(said[0].starts_with("Not stopped: db: "), "{said:?}");
     assert_eq!(said[1..], ["Stopped api.", "Stopped web."]);
+}
+
+/// A shell that plays the agent, with a program under it that outlives it.
+struct Outliving(std::process::Child);
+
+impl Drop for Outliving {
+    fn drop(&mut self) {
+        // The program first: it is found by its parent.
+        std::process::Command::new("pkill")
+            .args(["-P", &self.0.id().to_string()])
+            .status()
+            .ok();
+        self.0.kill().ok();
+        self.0.wait().ok();
+    }
+}
+
+#[test]
+fn what_an_agent_left_is_stopped_even_with_a_worktree_kept_but_not_with_an_agent_left() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let claude = dir.path().join("claude");
+    // It cannot stop the session `id2`.
+    fs::write(
+        &claude,
+        "#!/bin/sh\n[ \"$1\" = agents ] && { echo '[{\"sessionId\":\"w1\",\"kind\":\"background\",\
+         \"id\":\"id1\"},{\"sessionId\":\"w2\",\"kind\":\"background\",\"id\":\"id2\"}]'; exit 0; }\n\
+         [ \"$2\" = id2 ] && exit 1\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let reach = Reach {
+        socket: dir.path().join("none.sock"),
+        home: dir.path().to_owned(),
+        claude: claude.to_string_lossy().into_owned(),
+        env: std::collections::BTreeMap::default(),
+    };
+    let agent = Outliving(
+        std::process::Command::new("sh")
+            .args(["-c", "sleep 60 & wait"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let stop = |n: u32, name: &str| Stop {
+        name: name.to_owned(),
+        session: format!("w{n}"),
+        target: Target::Background {
+            id: format!("id{n}"),
+            pid: None,
+        },
+        cwd: dir.path().to_owned(),
+    };
+    let mut found = Plan {
+        mission: "m".to_owned(),
+        stop: vec![stop(1, "api"), stop(2, "web")],
+        roots: vec![agent.0.id()],
+        // The worktree of api stays: that says nothing of what it runs.
+        under_lead: vec!["w1".to_owned()],
+        ..Plan::default()
+    };
+    for _ in 0..50 {
+        found.programs = programs::collect(&found.ties(Vec::new()));
+        if !found.programs.is_empty() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    let pid = found.programs[0].pid;
+    let close = |plan: &Plan| run(plan, &Closing::default(), &reach, &|_| {}).unwrap_err();
+    let why = close(&found);
+    assert!(
+        why.contains("an agent of the mission still runs: nothing was done"),
+        "{why}"
+    );
+    assert!(end::alive(pid));
+    found.stop.pop();
+    let why = close(&found);
+    assert!(
+        why.contains(&format!(
+            "Stopped a program the mission had left: sleep (pid {pid}"
+        )),
+        "{why}"
+    );
+    assert_eq!(
+        programs::survivors(&found.programs, &programs::read_machine()),
+        []
+    );
 }
 
 #[test]
@@ -732,6 +822,7 @@ fn left_sleep() -> Program {
         name: "sleep".to_owned(),
         since: "Sat Dec 20 10:11:12 2026".to_owned(),
         cwd: Some(PathBuf::from("/r/.wt/api/lab")),
+        ..Program::default()
     }
 }
 
@@ -770,11 +861,28 @@ fn the_dry_run_lists_what_seems_left_without_stopping_it() {
     let lines = plan.expected().lines();
     assert!(
         lines.contains(
-            &"Runs now and seems left by the mission, volee stops none of them: sleep (pid 4242, \
+            &"Runs now and seems left by the mission, but nothing proves it: sleep (pid 4242, \
           since Sat Dec 20 10:11:12 2026, in /r/.wt/api/lab)."
                 .to_owned()
         ),
         "{lines:?}"
     );
+    assert!(
+        lines.contains(&"  To stop it yourself: kill 4242".to_owned()),
+        "{lines:?}"
+    );
     assert_eq!(plan.expected().json()["left"][0]["pid"], 4242);
+    // Proven: it is stopped, and that is said before.
+    let plan = Plan {
+        mission: "m".to_owned(),
+        programs: vec![Program {
+            proven: true,
+            ..left_sleep()
+        }],
+        ..Plan::default()
+    };
+    assert!(!plan.is_empty());
+    let lines = plan.expected().lines();
+    let line = "Would stop, if it outlives its agent: sleep (pid 4242, ";
+    assert!(lines.iter().any(|l| l.starts_with(line)), "{lines:?}");
 }

@@ -260,12 +260,15 @@ Closing tidies, and only by proof (ADR 0028):
   hook is a stop and everything else of the mission rests. The window says so
   in yellow ("Needs your confirmation") and Enter is that confirmation. An
   agent really at work, or waiting for you, still refuses the close.
-- **Programs that seem left**: the window lists what still runs and
-  seems left by the mission, with name, pid, since when and where: what
-  descends from its agents, and what runs in a worktree about to be removed.
-  It says "seems", never "belongs", and stops none of them; only the agents are
-  stopped. A worktree where one still runs once the agents are gone is kept,
-  and the reason names it.
+- **Programs its agents started** and that outlive them (a server, a watcher)
+  are stopped, asked to quit and never forced. The window names each before you
+  confirm, with its pid, since when and where. Only what is proven to be the
+  mission's is stopped, and never what another agent, a multiplexer or Claude
+  Code itself may need ([ADR 0035](../adr/0035-closing-deletes-proven-branches.md)).
+- **Programs that only seem left**, because they work in a worktree about to be
+  removed, are shown and left alone: one can be your own shell. The window gives
+  the command that ends one yourself (`kill <pid>`). A worktree where a program
+  still runs is kept, and the reason names it.
 - **What git does not show** also keeps a worktree: files it ignores that
   nothing else holds (a lab, a database, notes: not `target`, `node_modules` or
   other build outputs). The window says what, how many and where

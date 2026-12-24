@@ -131,7 +131,7 @@ and not on the `state` field, so it holds whatever Claude Code reports.
 - The L3 protection (sensitive items) applies as for any close.
 - Not part of this version: waking the coordinator when a worker finishes.
 
-## Programs that seem left (0.21.0: said, never stopped)
+## Programs that seem left (0.21.0: said, never stopped; changed in 0.22.0)
 
 Closing stops the mission's agents and sends no signal to anything else. It
 says what it saw. A program **seems** left by the mission when it descends
@@ -143,7 +143,8 @@ reused pid is not). `--dry-run` and the `space a c` window show the ones
 running now; the final account shows the survivors, with name, pid, since and
 directory. A worktree where one still runs is kept, and the reason names it.
 The caller's own line (this process and its ancestors) is never listed.
-Stopping programs is a later decision.
+Since 0.22.0 closing stops those that are proven to be the mission's:
+[ADR 0035](0035-closing-deletes-proven-branches.md).
 
 ## Closing again takes up what stayed (0.22.0)
 

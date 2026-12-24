@@ -20,7 +20,30 @@ fn program(pid: u32, parent: u32, cwd: Option<&str>) -> Program {
         name: format!("p{pid}"),
         since: "Sat Dec 20 10:11:12 2026".to_owned(),
         cwd: cwd.map(PathBuf::from),
+        ..Program::default()
     }
+}
+
+/// A program of that name and command.
+fn named_program(pid: u32, parent: u32, name: &str) -> Program {
+    Program {
+        name: name.to_owned(),
+        ..program(pid, parent, None)
+    }
+}
+
+/// The pids that seem left, and those of them that are proven.
+fn judged(machine: &[Program], marks: &[(u32, &str)], ties: &Ties) -> (Vec<u32>, Vec<u32>) {
+    let marks = marks
+        .iter()
+        .map(|(pid, m)| (*pid, (*m).to_owned()))
+        .collect();
+    let found = tied(machine, &marks, ties, &HashSet::new());
+    let pids = |only: bool| {
+        let some = found.iter().filter(|p| !only || p.proven);
+        some.map(|p| p.pid).collect()
+    };
+    (pids(false), pids(true))
 }
 
 #[test]
@@ -53,13 +76,123 @@ fn descendants_and_programs_in_a_worktree_seem_left_and_nothing_else() {
         program(30, 1, Some("/elsewhere")),     // unrelated
         program(40, 10, Some("/r/.wt/api")),    // a child that is also inside
     ];
-    let trees = [PathBuf::from("/r/.wt/api")];
-    let found = seem_left(&machine, &[10], &trees, &HashSet::new());
-    let pids: Vec<u32> = found.iter().map(|p| p.pid).collect();
-    assert_eq!(pids, [11, 12, 20, 40]);
+    let ties = Ties {
+        roots: vec![10],
+        trees: vec![PathBuf::from("/r/.wt/api")],
+        ..Ties::default()
+    };
+    // The person's shell seems left, and is not proven: it is not stopped.
+    assert_eq!(
+        judged(&machine, &[], &ties),
+        (vec![11, 12, 20, 40], vec![11, 12, 40])
+    );
     // The caller's own line is never reported.
-    let found = seem_left(&machine, &[10], &trees, &HashSet::from([20]));
+    let found = tied(&machine, &HashMap::new(), &ties, &HashSet::from([20]));
     assert!(found.iter().all(|p| p.pid != 20));
+}
+
+fn launched(launch: &str) -> Ties {
+    Ties {
+        launches: vec![launch.to_owned()],
+        ..Ties::default()
+    }
+}
+
+#[test]
+fn the_mark_of_a_launch_proves_a_detached_program() {
+    let machine = [
+        program(50, 1, None),
+        program(51, 1, None),
+        program(52, 1, None),
+    ];
+    let marks = [(50, "ours"), (51, "another")];
+    assert_eq!(
+        judged(&machine, &marks, &launched("ours")),
+        (vec![50], vec![50])
+    );
+}
+
+#[test]
+fn the_mark_alone_never_stops_what_sessions_share() {
+    // Claude Code under each of its names, volee, and the multiplexers.
+    let mut version = named_program(60, 1, "2.1.346");
+    version.path = "/u/.local/share/claude/versions/2.1.346".to_owned();
+    let mut node = named_program(61, 1, "node");
+    node.command = "node /usr/lib/@anthropic-ai/claude-code/cli.js daemon".to_owned();
+    let mut machine = vec![version, node];
+    let names = [
+        "claude",
+        "volee",
+        "tmux",
+        "-tmux",
+        "Rex Server",
+        "rex",
+        "herdr",
+        "zellij",
+        "tuios",
+        "SCREEN",
+        "dtach",
+        "abduco",
+        "wezterm-mux-server",
+        "kitty",
+        "ghostty",
+        "Terminal",
+    ];
+    for (pid, name) in (62..).zip(names) {
+        machine.push(named_program(pid, 1, name));
+    }
+    let all: Vec<u32> = machine.iter().map(|p| p.pid).collect();
+    let marks: Vec<(u32, &str)> = all.iter().map(|pid| (*pid, "ours")).collect();
+    assert_eq!(judged(&machine, &marks, &launched("ours")), (all, vec![]));
+}
+
+#[test]
+fn what_runs_under_something_shared_is_not_proven() {
+    // The agent started a tmux server; a person opened a shell in it.
+    let machine = [
+        named_program(70, 1, "tmux"),
+        program(71, 70, None),
+        program(72, 71, None),
+    ];
+    let marks = [(70, "ours"), (71, "ours"), (72, "ours")];
+    assert_eq!(
+        judged(&machine, &marks, &launched("ours")),
+        (vec![70, 71, 72], vec![])
+    );
+    // The agent itself runs in tmux: that says nothing of what it started.
+    let machine = [
+        named_program(80, 1, "tmux"),
+        named_program(81, 80, "claude"),
+        program(82, 81, None),
+    ];
+    let ties = Ties {
+        roots: vec![81],
+        ..Ties::default()
+    };
+    assert_eq!(judged(&machine, &[], &ties), (vec![82], vec![82]));
+}
+
+#[test]
+fn what_another_living_agent_runs_or_runs_under_is_not_proven() {
+    let machine = [
+        program(90, 1, None),  // what the other agent runs under
+        program(91, 90, None), // the other agent
+        program(92, 91, None), // what it runs
+        program(93, 1, None),  // nobody else's
+    ];
+    let marks = [(90, "ours"), (92, "ours"), (93, "ours")];
+    let ties = Ties {
+        others: vec![91],
+        ..launched("ours")
+    };
+    assert_eq!(
+        judged(&machine, &marks, &ties),
+        (vec![90, 92, 93], vec![93])
+    );
+    // It carries the very mark: something they share passed it on, and the
+    // mark says nothing any more.
+    let marks = [(90, "ours"), (91, "ours"), (92, "ours"), (93, "ours")];
+    assert_eq!(judged(&machine, &marks, &ties), (vec![], vec![]));
 }
 
 #[test]
@@ -90,11 +223,14 @@ fn a_real_program_in_a_worktree_is_seen_and_left_alone() {
     // lsof needs a moment to see the new process.
     let mut found = Vec::new();
     for _ in 0..50 {
-        found = collect(&[], std::slice::from_ref(&tree));
+        found = collect(&Ties {
+            trees: vec![tree.clone()],
+            ..Ties::default()
+        });
         if found.iter().any(|p| p.pid == pid) {
             break;
         }
-        std::thread::sleep(Duration::from_millis(100));
+        thread::sleep(Duration::from_millis(100));
     }
     let seen = found.iter().find(|p| p.pid == pid).expect("sleep was seen");
     assert_eq!(seen.name, "sleep");
@@ -117,12 +253,29 @@ fn a_real_descendant_of_an_agent_process_is_seen() {
     let root = agent.id();
     let mut found = Vec::new();
     for _ in 0..50 {
-        found = collect(&[root], &[]);
+        found = collect(&Ties {
+            roots: vec![root],
+            ..Ties::default()
+        });
         if !found.is_empty() {
             break;
         }
-        std::thread::sleep(Duration::from_millis(100));
+        thread::sleep(Duration::from_millis(100));
     }
+    let sleeper = found.iter().find(|p| p.name == "sleep").cloned();
+    // Another agent's now, or another start time: nothing is sent.
+    let kept = sleeper.as_ref().map(|sleep| {
+        let other = Program {
+            since: "Sun Dec 21 01:00:00 2026".to_owned(),
+            ..sleep.clone()
+        };
+        (
+            stop(sleep, &[sleep.pid]),
+            stop(&other, &[]),
+            crate::end::alive(sleep.pid),
+        )
+    });
+    let stopped = sleeper.as_ref().map(|sleep| stop(sleep, &[]));
     // Stop the sleep before anything else can fail.
     let sleepers: Vec<u32> = found
         .iter()
@@ -135,4 +288,36 @@ fn a_real_descendant_of_an_agent_process_is_seen() {
     agent.kill().ok();
     agent.wait().ok();
     assert_eq!(sleepers.len(), 1, "{found:?}");
+    assert!(sleeper.unwrap().proven);
+    let (others, reused, alive) = kept.unwrap();
+    assert!(others.unwrap_err().contains("another agent needs it"));
+    assert_eq!(reused, Ok(()));
+    assert!(alive);
+    assert_eq!(stopped, Some(Ok(())));
+}
+
+#[test]
+fn a_program_that_does_not_quit_is_said_and_never_forced() {
+    let child = Command::new("sh")
+        .args(["-c", "trap '' TERM; while :; do sleep 0.2; done"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let started = Started(child);
+    // Until the trap is set.
+    thread::sleep(Duration::from_millis(500));
+    let stubborn = read_machine().into_iter().find(|p| p.pid == pid).unwrap();
+    let why = stop(&stubborn, &[]).unwrap_err();
+    assert!(why.contains("still runs after 5 s"), "{why}");
+    assert!(crate::end::alive(pid));
+    drop(started);
+}
+
+#[test]
+fn the_line_of_the_caller_is_never_stopped() {
+    let own = std::process::id();
+    let me = read_machine().into_iter().find(|p| p.pid == own).unwrap();
+    assert!(stop(&me, &[]).unwrap_err().contains("this very command"));
 }

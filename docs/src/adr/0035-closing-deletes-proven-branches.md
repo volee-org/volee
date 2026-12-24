@@ -1,8 +1,9 @@
-# 0035. Closing a mission deletes the local branches volee created, by proof
+# 0035. Closing a mission deletes the branches and stops the programs it left, by proof
 
 - Status: Accepted. Supersedes [0006](0006-delivery-evidence.md) on one point
   only, "volee never deletes a branch", and the line of
-  [0028](0028-closing-a-mission-tidies.md) that says branches always stay.
+  [0028](0028-closing-a-mission-tidies.md) that says branches always stay,
+  and its section on programs that seem left ("said, never stopped").
 - Date: 2026-12-24
 
 ## Context
@@ -11,6 +12,10 @@ Each worker gets a branch from `claude -w`. Closing a mission removed the
 worktree and left the branch, so a repository collects `worktree-*` branches
 whose content is in the base, and the person deletes them by hand, with `-D`
 when the merge was a squash: git then checks nothing.
+
+Agents also start programs that outlive them: a server, a watcher, a loop that
+waits for a file. Closing named those it saw and stopped none. One detached
+from its agent was not even seen.
 
 ## Decision
 
@@ -70,6 +75,44 @@ back: `git branch <name> <commit>`.
 `c` in Worktrees still keeps every branch: it says so, and one key should not
 come to do more than it did.
 
+### Programs
+
+A program is **proven** to be the mission's when it descends from one of the
+agents being stopped, read before they are stopped, or when it carries the
+launch of one of the mission's agents (`VOLEE_LAUNCH`, which a detached program
+keeps). A program that only works inside a worktree about to be removed is not:
+it can be a person's shell.
+
+Being proven is not enough. These are only shown, whatever they carry:
+
+- Claude Code itself, volee, a multiplexer or a terminal, and what runs under
+  one of them short of the agent. They serve several sessions. Claude Code's
+  background service, for one, may carry the launch of the first agent that
+  started it, and pass it on;
+- what another living agent runs under, is, or runs;
+- anything that carries a launch another living agent carries too, outside the
+  agents being stopped: the mark was passed on by something they share;
+- the command that closes, and its ancestors.
+
+When Claude Code does not say which sessions run, nothing is proven. When one
+of the mission's agents could not be stopped, no program is stopped either.
+
+Once the agents are gone, each proven program that still runs gets `SIGTERM`:
+that one process by its number, never a group, with its pid and start time and
+the living agents read again right before. It has five seconds. One that still
+runs is said to, and is never sent `SIGKILL`: the person has the pid. Only what
+the person was told of is stopped; what appears between the plan and the close
+is shown.
+
+The others are shown with their pid and the command that ends one (`kill
+<pid>`), for the person to run: volee has no option for it. A worktree where a
+program still runs is kept, as before, and closing again takes it up.
+
+A program that hides its environment (on macOS, Apple's own: `sh`, `sleep`,
+`python3` from Xcode) and is detached from its agent cannot be tied to it. It
+is shown when it works in a worktree of the mission, and not seen otherwise.
+Neither is one started by an agent launched before 0.22.0.
+
 ## Consequences
 
 A closed mission whose work landed leaves nothing behind when its workers
@@ -82,6 +125,11 @@ the journal's command works during that time only.
 
 ## Alternatives considered
 
+- **Stop whatever runs in the worktree.** A person's shell or editor would go.
+- **Signal the agent's process group.** A detached program has left it, and a
+  group can hold what somebody else started.
+- **`SIGKILL` after a delay.** A database could be cut in the middle of a
+  write; the person can do it knowingly.
 - **Trust the name.** A person's `worktree-x` would go.
 - **`git config branch.<name>.volee-created`.** Readable without volee, but it
   writes in the person's repository, and it can only be written after the

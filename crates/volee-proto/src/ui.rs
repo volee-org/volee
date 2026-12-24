@@ -154,6 +154,10 @@ pub struct UiAgent {
     /// that mission again takes it up.
     #[serde(default)]
     pub left_by: Option<String>,
+    /// The id of the launch volee started it with: the value of
+    /// `VOLEE_LAUNCH` in what it runs.
+    #[serde(default)]
+    pub launch: Option<String>,
     /// What it does now, as Claude Code reports it.
     pub state: Option<AgentState>,
     /// What it waits for, in words, when it waits.

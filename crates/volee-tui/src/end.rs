@@ -129,7 +129,7 @@ pub(crate) fn still(session: &str, listed: &str, target: &Target) -> bool {
 }
 
 /// Whether a process is still there; a dead one not yet waited for is not.
-fn alive(pid: u32) -> bool {
+pub(crate) fn alive(pid: u32) -> bool {
     let mut command = Command::new("/bin/ps");
     command.args(["-o", "stat=", "-p", &pid.to_string()]);
     exec::run(command, "", ANSWER).is_ok_and(|stat| {

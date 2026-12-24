@@ -103,7 +103,9 @@ CI, so do not use language or library features newer than it.
   0009).
 - Destructive operations need delivery evidence (ADR 0006). The only branch
   volee deletes is a local one it recorded creating, proven in its base, when a
-  mission is closed (ADR 0035).
+  mission is closed (ADR 0035). The only programs it stops are those closing a
+  mission proves its agents left: `SIGTERM`, one pid, never `SIGKILL` (ADR
+  0035).
 
 ## Tests
 
