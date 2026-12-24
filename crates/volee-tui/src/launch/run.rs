@@ -276,38 +276,37 @@ fn background_command(
 /// The arguments of `plan`, its settings file replaced by a copy that also
 /// names its launch. Claude Code's background service gives every session the
 /// environment it was itself started with: the launch of the first agent.
-/// Without the copy the session still starts, and closing its mission only
-/// shows what it left running.
-fn with_own_settings(plan: &Plan, setup: &Setup) -> Vec<String> {
+/// Without the copy it would carry the launch of another agent, so it does not
+/// start: closing its mission could not prove what it left running, and
+/// nothing would say so.
+fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> {
     let mut argv = plan.argv.clone();
     let Some(shared) = &setup.settings else {
-        return argv;
+        return Ok(argv);
     };
+    let failed = |why: String| {
+        format!(
+            "cannot mark the background session with its own launch, so it is not started: {why}"
+        )
+    };
+    let words = shared.display().to_string();
+    let file = argv
+        .iter()
+        .position(|word| word == "--settings")
+        .and_then(|at| argv.get_mut(at + 1))
+        .filter(|file| **file == words)
+        .ok_or_else(|| failed(format!("its command does not name {words}")))?;
     let own = setup
         .briefs
         .join(format!("{}-{}.json", plan.record.name, plan.record.id));
     let launch = plan.env.iter().filter(|(name, _)| name == LAUNCH_VARIABLE);
     let own_launch: Vec<_> = launch.cloned().collect();
-    let written = fs::read_to_string(shared)
-        .map_err(|error| error.to_string())
-        .and_then(|text| settings_with(&text, &own_launch))
-        .and_then(|text| {
-            fs::create_dir_all(&setup.briefs)
-                .and_then(|()| fs::write(&own, text))
-                .map_err(|error| error.to_string())
-        });
-    match written {
-        Ok(()) => {
-            let shared = shared.display().to_string();
-            if let Some(at) = argv.iter().position(|a| a == "--settings")
-                && let Some(file) = argv.get_mut(at + 1).filter(|file| **file == shared)
-            {
-                *file = own.display().to_string();
-            }
-        }
-        Err(why) => tracing::warn!(why, "no settings of its own for the background session"),
-    }
-    argv
+    let text = fs::read_to_string(shared)
+        .map_err(|error| failed(format!("cannot read {words}: {error}")))?;
+    let text = settings_with(&text, &own_launch).map_err(failed)?;
+    write_brief(&own, &text).map_err(failed)?;
+    *file = own.display().to_string();
+    Ok(argv)
 }
 
 /// The settings `text` with `env` added to the variables they set.
@@ -328,7 +327,7 @@ fn settings_with(text: &str, env: &[(String, String)]) -> Result<String, String>
 }
 
 fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
-    let argv = with_own_settings(plan, setup);
+    let argv = with_own_settings(plan, setup)?;
     let id = background(&argv, &plan.cwd, &plan.env, &setup.env)?;
     let mut record = plan.record.clone();
     record.session_id = session_of(&plan.argv[0], &id);
@@ -489,6 +488,47 @@ mod tests {
         assert_eq!(settings["env"]["A"], "1");
         assert!(settings["hooks"]["Stop"].is_array());
         assert!(settings_with("[]", &env).is_err());
+    }
+
+    #[test]
+    fn a_background_session_without_its_own_launch_does_not_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let shared = dir.path().join("launch-settings.json");
+        fs::write(&shared, "{}").unwrap();
+        let mut setup = Setup {
+            claude: "claude".into(),
+            settings: Some(shared.clone()),
+            ..Setup::default()
+        };
+        let mut plan = Plan {
+            argv: ["claude", "--settings", &shared.display().to_string()]
+                .map(str::to_owned)
+                .into(),
+            env: vec![(LAUNCH_VARIABLE.to_owned(), "id".to_owned())],
+            cwd: dir.path().to_owned(),
+            place: Where::Background,
+            brief: None,
+            record: LaunchRecord {
+                id: "id".to_owned(),
+                name: "cart".to_owned(),
+                ..LaunchRecord::default()
+            },
+            fetch: None,
+        };
+        setup.briefs = dir.path().join("briefs");
+        let argv = with_own_settings(&plan, &setup).unwrap();
+        let own = setup.briefs.join("cart-id.json").display().to_string();
+        assert!(argv.contains(&own), "{argv:?}");
+
+        // A file is where the directory should be.
+        setup.briefs = dir.path().join("file");
+        fs::write(&setup.briefs, "").unwrap();
+        let why = with_own_settings(&plan, &setup).unwrap_err();
+        assert!(why.contains("cannot mark"), "{why}");
+        // Nor when the words do not name the settings to replace.
+        setup.briefs = dir.path().join("briefs");
+        plan.argv.retain(|word| word != "--settings");
+        assert!(with_own_settings(&plan, &setup).is_err());
     }
 
     #[test]

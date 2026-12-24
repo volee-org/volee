@@ -109,6 +109,9 @@ stopped; so are those of an AI that sets no session.
 So volee gives each background session it starts a settings file of its own,
 which sets its launch: otherwise it would carry the launch of the first agent
 the service ran, and what it detached would only be shown.
+When that file cannot be written, the session is not started and volee says why.
+Nothing else rests on that launch: who calls volee and who an agent reports to
+are read from its processes and its session.
 
 A program that only works inside a worktree about to be removed is not:
 it can be a person's shell.
