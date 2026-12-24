@@ -597,6 +597,22 @@ fn finishing(kind: Kind, volee: &str) -> String {
     )
 }
 
+/// `repo` as a coordinator is told of it: with a name only when
+/// [`repo_named`] takes that name to this very repository. Another one of the
+/// person's list may have the name of its folder, and a repository out of the
+/// list has no name to launch in.
+fn as_told(repo: &Repo, setup: &Setup) -> String {
+    let path = repo.path.display();
+    setup
+        .repos
+        .iter()
+        .find(|known| known.path == repo.path)
+        .map_or_else(
+            || format!("- {path}"),
+            |known| format!("- {}: {path}", known.name),
+        )
+}
+
 fn brief(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);
     let lead_answers = setup.busy.lead_answers;
@@ -604,7 +620,7 @@ fn brief(request: &Request, setup: &Setup) -> String {
     let repos = request
         .repos
         .iter()
-        .map(|r| format!("- {}: {}", r.name, r.path.display()))
+        .map(|r| as_told(r, setup))
         .collect::<Vec<_>>()
         .join("\n");
     let flag = |name: &str, value: &Option<String>| {
@@ -619,7 +635,7 @@ fn brief(request: &Request, setup: &Setup) -> String {
              Objective: {objective}\n\
              Repositories:\n{repos}\n\n\
              You do not edit code. You give each repository's part to a worker:\n\
-             \x20 {volee} launch worker <repository> <name> \"<task>\" --mission {name}{model}{effort}\n\
+             \x20 {volee} launch worker {repository} <name> \"<task>\" --mission {name}{model}{effort}\n\
              {follow}\
              A command to be run by the person (a push, a deploy) is proposed, never run:\n\
              \x20 {volee} propose -- <command>\n\
@@ -632,6 +648,12 @@ fn brief(request: &Request, setup: &Setup) -> String {
              and what is left; volee also tells your lead when you and all your workers rest. \
              When the person or the lead writes to you, answer the same way.\n",
             flow = finishing(Kind::Mission, &volee),
+            // Without it the model types the folder's name here, and copies the
+            // path in the task, which sends the worker out of its worktree.
+            repository = match request.repos.as_slice() {
+                [only] => volee_mux::shell::quote(&only.path.display().to_string()),
+                _ => "<repository>".to_owned(),
+            },
             name = request.name,
             objective = request.task,
             model = flag("model", &request.worker_model),
