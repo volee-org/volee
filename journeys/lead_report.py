@@ -12,7 +12,8 @@ lead (haiku). Two links are proved, each with the lead at rest and with its sess
 
 For each, the lead's transcript has the report exactly once, in a turn of its own (or beside a
 tool call), and a stopped lead runs again. At the end nothing loops: 90 s later no agent has a
-new report. Proved by transcripts and `volee ls --json`, never by what an agent says.
+new report. When the lead asks the person whether to close a mission that is over, they answer
+no, leave it. Proved by transcripts and `volee ls --json`, never by what an agent says.
 
     python3 journeys/lead_report.py
 """
@@ -100,8 +101,22 @@ def run(j):
     boss = agent(lead)
     as_lead = dict(j.env, CLAUDE_CODE_SESSION_ID=boss.session_id)
 
+    def answered():
+        """The lead may ask the person whether to close a mission it hears is over, as its brief
+        says: they answer it, or it waits for them and reads nothing more. Said each time."""
+        if state(listed(j).get(lead)) != "needs-input":
+            return
+        for count in range(1, 5):  # One answer per question of the dialog.
+            done = j.volee("answer", lead, *["No, leave everything as it is and wait."] * count)
+            if done.returncode == 0:
+                j.say("the person answers the lead: " + done.stdout.strip()[:300])
+                return
+
     def rests(name, timeout=300):
-        return j.wait(lambda: state(listed(j).get(name)) in ("idle", "done"), timeout, 2)
+        def at_rest():
+            answered()
+            return state(listed(j).get(name)) in ("idle", "done")
+        return j.wait(at_rest, timeout, 2)
 
     def session(one):
         return next((s for s in j.claude_sessions() if s.get("sessionId") == one.session_id), {})
@@ -131,7 +146,10 @@ def run(j):
 
     def heard(what, needle, stopped):
         """The lead got the report `needle` once, and runs again when it was stopped."""
-        j.check(what, j.wait(lambda: received(boss, needle), 300, 2),
+        def reads_it():
+            answered()
+            return received(boss, needle)
+        j.check(what, j.wait(reads_it, 300, 2),
                 (listed(j).get(lead) or {}).get("report"))
         if stopped:
             j.check("the stopped lead runs again", j.wait(lambda: session(boss).get("pid"), 60, 2))
@@ -219,7 +237,7 @@ def run(j):
               role + ' "' + name + '"' + (" asks a question" if kind == "worker" else
                                           ' of the mission "' + name + '" asks a question'), stopped)
         j.check("and answers it: the question tool came back with blue",
-                j.wait(lambda: got_blue(child), 180, 2), child.tool_calls("AskUserQuestion"))
+                j.wait(lambda: answered() or got_blue(child), 180, 2), child.tool_calls("AskUserQuestion"))
         heard("then hears that it ended its turn",
               role + ' "' + name + '"' + (" ended its turn" if kind == "worker" else
                                           ' of the mission "' + name + '" ended its turn'), False)
