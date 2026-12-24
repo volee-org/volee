@@ -1092,8 +1092,13 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         &format!(" {mode} "),
         badge(mode_color),
     ) + 2;
-    // An answer takes the line until the next key.
-    if let Some(note) = &app.note {
+    // An answer takes the line until the next key, and what volee is doing
+    // until it is done, unless a window already says it.
+    let doing = app
+        .act
+        .busy
+        .filter(|_| matches!(app.act.mode, act::Mode::None) && app.view != View::Worktrees);
+    if let Some(note) = app.note.as_deref().or(doing) {
         let room = area.right().saturating_sub(x);
         put(buffer, x, area.y, room, note, fg(theme::YELLOW));
         return;

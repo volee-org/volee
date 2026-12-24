@@ -536,6 +536,20 @@ fn x_asks_before_it_closes_a_mission() {
             "Sell more than one thing per cart".to_owned()
         ))
     );
+    // It takes a while: the line says so, whatever is pressed, until it ends.
+    let doing = "closing the mission, tidying what is done";
+    assert!(screen(&mut app, 100, 30).contains(doing));
+    press(&mut app, &[KeyCode::Down]);
+    assert!(screen(&mut app, 100, 30).contains(doing));
+    app.reply(crate::act::Reply::Acted {
+        title: "close",
+        acted: volee_proto::act::Acted {
+            ok: true,
+            message: "The mission checkout is closed.".to_owned(),
+        },
+    });
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(!screen(&mut app, 100, 30).contains(doing));
 }
 
 #[test]
