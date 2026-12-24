@@ -109,7 +109,12 @@ automatic review off. Nothing of yours is read into it:
   refusal with the tag of the run: the journey is stopped at the first one, which names the
   program and the file. **You can use your own volee and Claude Code during a run**: what you
   write has no tag, and stops nothing. Every run first makes one refusal on a file of its own;
-  when it is not refused, or not logged, the run fails.
+  when it is not refused, or not logged, the run fails. The refusal always holds, but the system
+  sometimes loses the line that tells it (measured: about one refused call in two), so a run that
+  passes proves that nothing was touched, not that nothing was tried.
+- At each start, Claude Code's background service lists `/tmp/cc-daemon-<uid>` and calls the service
+  of every account it finds there. The fence refuses that list, without a word: the service of a run
+  cannot see yours, and does not try to call it.
 - The fence does not reach what a server started before the run starts, so the journeys that
   open panes in Rex (`rex=True` in their `J.main`) run without it, and so does every journey on
   another system than macOS. They compare before and after, as all did: the installed volee was

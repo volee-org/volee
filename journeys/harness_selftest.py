@@ -66,6 +66,13 @@ print("the end")
 """
 
 
+# What Claude Code's background daemon does when it starts: makes its own folder among those of
+# the others, looks for theirs, and calls each. It must find none, and that stops nothing.
+LOOKS = """os.mkdir(HOME_ + '/daemons/mine'); open(HOME_ + '/daemons/mine/file', 'w').close()
+    print('own', os.listdir(HOME_ + '/daemons/mine'), flush=True)
+    print('found', os.listdir(HOME_ + '/daemons'))"""
+
+
 def fenced(root, number, act, seconds=6, during=None):
     """Runs `act` inside a fence around a made up home. Returns the exit status, what was said,
     and whether the home is as it was."""
@@ -80,13 +87,15 @@ def fenced(root, number, act, seconds=6, during=None):
     for path in files:
         J.write_text(path, "#!/bin/sh\ntouch " + os.path.join(run, "ran") + "\n")
         os.chmod(path, 0o755)
+    os.makedirs(os.path.join(home, "daemons", "theirs"))
     server = socket.socket(socket.AF_UNIX)
     outside = subprocess.Popen(["sleep", "60"])
     said, saw = [], []
     protected = fence.Protected(
         files=[os.path.join(home, *path) for path in (
             (".claude",), (".config", "volee"), (".local", "state", "volee"), (".local", "bin", "volee"))],
-        prefixes=[os.path.join(home, ".claude.json")], programs=[files[-1]])
+        prefixes=[os.path.join(home, ".claude.json")], programs=[files[-1]],
+        unlisted=[os.path.join(home, "daemons")])
     code = CHILD.format(here=os.path.dirname(os.path.abspath(__file__)), home=home, run=run,
                         outside=outside.pid, act=act, seconds=seconds)
     log = os.path.join(run, "said")
@@ -142,6 +151,7 @@ def check_fence(root):
     acts = list(FAULTS.items())
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         quiet = pool.submit(fenced, root, 90, "open(RUN + '/mine', 'w').close()", 5, person)
+        looks = pool.submit(fenced, root, 91, LOOKS, 5)
         done = [pool.submit(fenced, root, n, act) for n, (_, act) in enumerate(acts)]
         for (what, _), one in zip(acts, done):
             status, said, log, intact, _ = one.result()
@@ -153,6 +163,12 @@ def check_fence(root):
         check("the person changes the same files beside a run: it goes to its end and passes",
               status == 0 and saw and "the end" in log and said[-1].startswith("PASS"),
               "" if status == 0 else (status, said, log))
+
+
+        status, said, log, _, _ = looks.result()
+        check("a run that looks for the daemons of others finds none, keeps its own, and passes",
+              status == 0 and "own ['file']" in log and "found" not in log and "refused" in log
+              and "the end" in log, "" if status == 0 else (status, said, log))
 
 
 def private_token(root, text):

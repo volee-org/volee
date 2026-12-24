@@ -47,11 +47,14 @@ def inside(pid=None):
 class Protected:
     """What a run may not touch."""
 
-    def __init__(self, files, prefixes=(), sockets=(), programs=()):
+    def __init__(self, files, prefixes=(), sockets=(), programs=(), unlisted=()):
         self.files = list(files)        # Files and folders, with all they hold.
         self.prefixes = list(prefixes)  # Every path that starts so.
         self.sockets = list(sockets)
         self.programs = list(programs)
+        # Folders whose names cannot be listed: what does not know a name in there cannot find
+        # it. Refused in silence, for a program that lists one does nothing wrong.
+        self.unlisted = list(unlisted)
 
 
 def quoted(text):
@@ -75,6 +78,8 @@ def rules(protected, tag, canary, allowed=()):
         lines.append("(deny network-outbound (subpath {})".format(quoted(real(path))) + told)
     for path in protected.programs:
         lines.append("(deny process-exec* (literal {})".format(quoted(real(path))) + told)
+    for path in protected.unlisted:
+        lines.append("(deny file-read-data (literal {}) (with no-log))".format(quoted(real(path))))
     lines += ["(deny signal" + told, "(allow signal (target same-sandbox))"]
     # `ps` runs with the rights of root, which a sandbox refuses. It writes nothing.
     lines.append('(allow process-exec* (literal "/bin/ps") (with no-sandbox))')

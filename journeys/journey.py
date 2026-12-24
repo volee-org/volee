@@ -91,6 +91,10 @@ PROTECTED = fence.Protected(
     # `.claude.json`, its lock and its backups.
     prefixes=[CLAUDE_DIR + ".json"],
     sockets=[os.path.join(DAEMON_ROOT, REAL_DAEMON_KEY)],
+    # At each start the background daemon of Claude Code lists this folder and calls every other
+    # daemon in it (measured with 2.1.358: 10 starts out of 10). The run's must see only its own,
+    # whose path it knows without a list.
+    unlisted=[DAEMON_ROOT],
     programs=[os.path.join(REAL_HOME, ".local", "bin", "volee"),
               os.path.join(INSTALLED_BIN, "volee"), os.path.join(INSTALLED_BIN, "volee2")])
 
