@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::hash::BuildHasher;
+use std::path::Path;
 use std::process::Command;
 
 use crate::exec::{self, TIMEOUT};
@@ -42,9 +43,12 @@ pub struct Row {
     pub ppid: u32,
     /// How long it has run, in seconds.
     pub age_s: u64,
-    /// When it started, as `ps` writes it: with the pid, what tells it apart
-    /// from another program that reuses the pid.
+    /// When it started, as `ps` writes it, for people. On Linux `ps` works it
+    /// out at each call and may be a second off the last one: compare `start`.
     pub since: String,
+    /// When it started, the same at every reading: with the pid, what tells it
+    /// apart from another program that reuses the pid.
+    pub start: String,
     /// The path of its program, when [`list`] was asked for names.
     pub path: String,
 }
@@ -62,7 +66,39 @@ pub fn list(names: bool) -> Option<Vec<Row>> {
         "pid=,ppid=,etime=,lstart="
     });
     let out = exec::run(command, "", TIMEOUT).ok()?;
-    Some(rows(&out))
+    let mut found = rows(&out);
+    if cfg!(target_os = "linux") {
+        read_proc(&mut found, Path::new("/proc"), names);
+    }
+    Some(found)
+}
+
+/// What Linux says better than its `ps`: when a program started, counted by
+/// the kernel, and its whole path, of which `ps` gives 15 characters of the
+/// name. What cannot be read (the program of another user, or one that ended)
+/// stays as it was.
+fn read_proc(rows: &mut [Row], proc: &Path, names: bool) {
+    for row in rows {
+        let folder = proc.join(row.pid.to_string());
+        if let Ok(stat) = std::fs::read(folder.join("stat"))
+            && let Some(start) = start_in(&String::from_utf8_lossy(&stat))
+        {
+            start.clone_into(&mut row.start);
+        }
+        if names && let Ok(path) = std::fs::read_link(folder.join("exe")) {
+            // Said of a program whose file was replaced since, by an update.
+            let path = path.to_string_lossy();
+            path.trim_end_matches(" (deleted)")
+                .clone_into(&mut row.path);
+        }
+    }
+}
+
+/// The start of a program in `/proc/<pid>/stat`, the 22nd field. The second
+/// is its name in parentheses, which may hold spaces and parentheses.
+fn start_in(stat: &str) -> Option<&str> {
+    let (_, after_the_name) = stat.rsplit_once(')')?;
+    after_the_name.split_whitespace().nth(19)
 }
 
 /// Reads `pid=,ppid=,etime=,lstart=` and what follows, one program a line:
@@ -76,11 +112,13 @@ pub fn rows(out: &str) -> Vec<Row> {
             let parent = words.next()?.parse().ok()?;
             let age_s = elapsed(words.next()?)?;
             let since: Vec<&str> = words.by_ref().take(5).collect();
-            (since.len() == 5).then(|| Row {
+            let since = (since.len() == 5).then(|| since.join(" "))?;
+            Some(Row {
                 pid,
                 ppid: parent,
                 age_s,
-                since: since.join(" "),
+                start: since.clone(),
+                since,
                 path: words.collect::<Vec<_>>().join(" "),
             })
         })
@@ -242,6 +280,47 @@ pub(crate) mod tests {
             "/Applications/Some App.app/Contents/MacOS/app"
         );
         assert_eq!(read[2].path, "");
+    }
+
+    #[test]
+    fn on_linux_the_start_never_moves_and_the_path_is_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        let program = "/home/me/.local/share/claude/versions/2.1.353";
+        let folder = dir.path().join("70");
+        std::fs::create_dir(&folder).unwrap();
+        let stat = "70 (tmux: a) b) S 1 70 70 0 -1 4194304 9 0 0 0 1 2 0 0 20 0 1 0 8765432 9 9";
+        std::fs::write(folder.join("stat"), stat).unwrap();
+        std::os::unix::fs::symlink(program, folder.join("exe")).unwrap();
+        // The same two programs, read twice: `ps` moves by a second.
+        let read = |second: &str, names: bool| {
+            let mut read = rows(&format!(
+                "70 1 00:09 Thu Dec 24 10:11:{second} 2026 2.1.353\n\
+                 71 1 00:09 Thu Dec 24 10:11:12 2026 other-user\n"
+            ));
+            read_proc(&mut read, dir.path(), names);
+            read
+        };
+        let (first, again) = (read("12", true), read("13", true));
+        assert_ne!(first[0].since, again[0].since);
+        assert_eq!(first[0].start, "8765432");
+        assert_eq!(first[0].start, again[0].start);
+        assert_eq!(first[0].path, program);
+        assert_eq!(read("12", false)[0].path, "2.1.353");
+        // What /proc does not say stays what `ps` said.
+        assert_eq!(first[1].path, "other-user");
+        assert_eq!(first[1].start, first[1].since);
+    }
+
+    #[test]
+    fn this_very_program_is_listed_with_its_path_and_one_start() {
+        let me = |rows: Vec<Row>| {
+            let own = std::process::id();
+            rows.into_iter().find(|row| row.pid == own).unwrap()
+        };
+        let first = me(list(true).unwrap());
+        assert!(first.path.starts_with('/'), "{}", first.path);
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        assert_eq!(me(list(true).unwrap()).start, first.start);
     }
 
     #[test]

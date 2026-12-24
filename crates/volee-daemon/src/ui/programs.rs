@@ -70,7 +70,7 @@ impl Table {
             return false;
         };
         self.known
-            .retain(|pid, (since, _)| rows.iter().any(|r| r.pid == *pid && r.since == *since));
+            .retain(|pid, (start, _)| rows.iter().any(|r| r.pid == *pid && r.start == *start));
         let new: Vec<u32> = rows
             .iter()
             .filter(|row| row.age_s >= MIN_AGE_S && !self.known.contains_key(&row.pid))
@@ -79,7 +79,7 @@ impl Table {
         let mut read = process::details_with(&new, [LAUNCH_VARIABLE, SESSION_VARIABLE]);
         for row in &rows {
             if let Some(details) = read.remove(&row.pid) {
-                self.known.insert(row.pid, (row.since.clone(), details));
+                self.known.insert(row.pid, (row.start.clone(), details));
             }
         }
         self.procs = rows.iter().filter_map(|row| self.proc(row)).collect();
