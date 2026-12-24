@@ -62,6 +62,19 @@ pub fn load(path: &Path) -> Settings {
     }
 }
 
+/// The diff opened last (`volee` or `lazygit`), when the file says one.
+pub fn load_diff(path: &Path) -> Option<String> {
+    let map = read(path).ok()?;
+    map.get("diff").and_then(Value::as_str).map(str::to_owned)
+}
+
+/// Remembers the diff opened last, keeping the other keys of the file.
+pub fn save_diff(path: &Path, shown: &str) -> io::Result<()> {
+    let mut map = read(path)?;
+    map.insert("diff".to_owned(), Value::from(shown));
+    write(path, &map)
+}
+
 /// Writes `settings`, keeping the other keys of the file. A file that cannot
 /// be read is left as it is.
 pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
@@ -73,7 +86,11 @@ pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
         "background".to_owned(),
         Value::from(settings.background.word()),
     );
-    let mut text = serde_json::to_string_pretty(&map)?;
+    write(path, &map)
+}
+
+fn write(path: &Path, map: &Map<String, Value>) -> io::Result<()> {
+    let mut text = serde_json::to_string_pretty(map)?;
     text.push('\n');
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;

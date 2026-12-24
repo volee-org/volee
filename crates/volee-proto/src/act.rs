@@ -518,6 +518,9 @@ pub struct Settings {
     pub editors: Vec<EditorInfo>,
     /// `delta`, `lazygit`, `nvim` or a command line.
     pub diff: String,
+    /// Whether the person set `diff`, rather than this being the default.
+    #[serde(default)]
+    pub diff_set: bool,
     /// The key that leaves the live view, such as `ctrl+q`; empty for
     /// that default.
     #[serde(default)]

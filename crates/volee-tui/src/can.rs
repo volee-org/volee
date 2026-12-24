@@ -447,6 +447,7 @@ mod tests {
 
     use super::*;
     use crate::fixture::{NOW, snapshot};
+    use crate::leader::{Entry, To};
 
     fn app(selected: &str) -> App {
         let mut app = App::new("volee");
@@ -602,6 +603,149 @@ mod tests {
         assert_eq!(app.note.as_deref(), Some("short"));
         app.say("long ".repeat(30));
         assert!(matches!(app.overlay, Some(Overlay::Told(_))));
+    }
+
+    /// Every key the panels and the windows write, with its action.
+    const SHOWN: &[(char, &[&str], Do)] = &[
+        ('d', &["d Diff", "d diff"], Do::Diff),
+        ('r', &["r review"], Do::Review),
+        ('f', &["f fix"], Do::Fix),
+        ('m', &["m merge"], Do::Merge),
+        ('e', &["e/E edit"], Do::Edit),
+        ('R', &["R risk"], Do::Risk),
+        ('y', &["y allow once"], Do::Allow),
+        ('a', &["a always", "a allow always"], Do::AllowAlways),
+        ('n', &["n deny"], Do::Deny),
+        (
+            't',
+            &["t terminal", "t answer in its terminal"],
+            Do::Terminal,
+        ),
+        ('L', &["L Link"], Do::Link),
+        (
+            'o',
+            &["o Open its card", "o whole", "o answer here"],
+            Do::Open,
+        ),
+        ('p', &["p view in"], Do::There),
+        ('.', &[". show"], Do::Hidden),
+        ('/', &["/ Filter"], Do::Filter),
+        ('Z', &["Z ignore"], Do::Ignore),
+    ];
+
+    /// Every session of the fixture, on every view, with and without the
+    /// daemon.
+    fn everywhere(mut visit: impl FnMut(&App, &str)) {
+        let sessions: Vec<String> = snapshot()
+            .agents
+            .iter()
+            .map(|agent| agent.session_id.clone())
+            .collect();
+        for session in &sessions {
+            for view in "12345".chars() {
+                for lost in [false, true] {
+                    let mut app = app(session);
+                    app.show_hidden = true;
+                    press(&mut app, &view.to_string());
+                    app.selected = Some(session.clone());
+                    if lost {
+                        app.lost();
+                    }
+                    app.now += 2 * crate::act::GUARD_MS;
+                    screen(&mut app);
+                    app.now += 2 * crate::act::GUARD_MS;
+                    app.note = None;
+                    visit(&app, &format!("{session}, view {view}, lost {lost}"));
+                }
+            }
+        }
+    }
+
+    /// What was answered instead of acting.
+    fn refusal(app: &App) -> Option<String> {
+        match &app.overlay {
+            Some(Overlay::Told(report)) => Some(report.lines.join(" ")),
+            _ => app.note.clone(),
+        }
+    }
+
+    #[test]
+    fn a_key_on_screen_can_act_and_one_that_cannot_answers_everywhere() {
+        let (mut shown, mut refused) = (0, 0);
+        everywhere(|app, place| {
+            for (key, words, what) in SHOWN {
+                let mut app = app.clone();
+                // A list of worktrees has its own `d` and `e`.
+                let what = match key {
+                    'd' if app.view == View::Worktrees => &Do::RowDiff,
+                    'e' if app.view == View::Worktrees => &Do::RowEdit,
+                    // On a permission, `r` denies it with a reason.
+                    'r' if app.can_press(Do::Deny).is_ok() => &Do::Deny,
+                    _ => what,
+                };
+                let text = screen(&mut app);
+                let can = app.can_press(*what);
+                if words.iter().any(|word| text.contains(word)) {
+                    shown += 1;
+                    assert!(can.is_ok(), "{place}: {key} is shown: {can:?}");
+                }
+                // `p` looks for the pane before it says that there is none.
+                let looks = *key == 'p' && !matches!(app.connection, Connection::Offline(_));
+                if let Err(why) = can
+                    && !looks
+                {
+                    refused += 1;
+                    assert_eq!(press(&mut app, &key.to_string()), None, "{place}: {key}");
+                    let said = refusal(&app);
+                    assert!(
+                        said.as_ref()
+                            .is_some_and(|said| *said == why || *key == 'r'),
+                        "{place}: {key} says {said:?}, not {why:?}"
+                    );
+                }
+            }
+        });
+        assert!(shown > 100 && refused > 100, "{shown} {refused}");
+    }
+
+    #[test]
+    fn every_line_of_the_menu_acts_or_says_why_everywhere() {
+        fn lines(entries: &'static [Entry], path: &str, all: &mut Vec<(String, &'static Entry)>) {
+            for entry in entries {
+                let path = format!("{path}{}", entry.key);
+                if let To::Group(inner) = entry.to {
+                    lines(inner, &path, all);
+                }
+                all.push((path, entry));
+            }
+        }
+        let mut all = Vec::new();
+        lines(crate::leader::ROOT, "", &mut all);
+        everywhere(|app, place| {
+            for (path, entry) in &all {
+                let mut app = app.clone();
+                press(&mut app, " ");
+                let (parents, last) = path.split_at(path.len() - 1);
+                press(&mut app, parents);
+                // A group with nothing to do does not open.
+                let Some(Overlay::Leader(open)) = app.overlay.clone() else {
+                    assert!(entry.offered(&app).is_err(), "{place}: {path}");
+                    continue;
+                };
+                assert_eq!(open.len(), parents.len());
+                let written = screen(&mut app).contains(entry.help);
+                assert_eq!(written, entry.offered(&app).is_ok(), "{place}: {path}");
+                if let Err(why) = entry.offered(&app) {
+                    assert_eq!(press(&mut app, last), None, "{place}: {path}");
+                    let said = refusal(&app).unwrap_or_default();
+                    assert!(
+                        said.contains(&why) || *path == "ac",
+                        "{place}: {path} says {said:?}, not {why:?}"
+                    );
+                    assert!(!said.is_empty(), "{place}: {path}");
+                }
+            }
+        });
     }
 
     #[test]

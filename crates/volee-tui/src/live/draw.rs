@@ -357,6 +357,34 @@ fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
     }
 }
 
+/// Writes a screen whose terminal is as big as `room`, nothing folded: while
+/// a new size is on its way, what is around the cursor. Returns where it went
+/// and its cursor.
+pub(crate) fn exact(
+    buffer: &mut Buffer,
+    frame: &Frame,
+    room: Rect,
+) -> (Placed, Option<(u16, u16)>) {
+    let top = from_the_end(frame.rows, room.height, frame.cursor.map(|c| c.1));
+    let shown: Vec<Line> = (top..frame.rows)
+        .take(usize::from(room.height))
+        .map(Line::Row)
+        .collect();
+    let width = room.width.min(frame.columns);
+    pane(buffer, frame, &shown, Rect { width, ..room }, 0);
+    let cursor = frame.cursor.and_then(|(x, y)| {
+        let y = y.checked_sub(top).filter(|y| *y < room.height)?;
+        (x < width).then_some((room.x + x, room.y + y))
+    });
+    let placed = Placed {
+        at: (room.x, room.y),
+        column: 0,
+        rows: shown.iter().map(|line| line.first()).collect(),
+        width,
+    };
+    (placed, cursor)
+}
+
 /// Draws the view over the whole screen, and notes where the pane went.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     let Some(mut view) = app.live.take() else {

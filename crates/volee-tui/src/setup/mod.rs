@@ -61,6 +61,8 @@ pub(crate) enum Item {
     Agents,
     /// The review of every finished work, a setting of `config.lua`.
     Review,
+    /// lazygit offered first by the diff, in `tui.json`.
+    Lazygit,
     /// The theme chosen, in `tui.json`.
     Theme,
 }
@@ -77,6 +79,8 @@ pub enum Task {
     Agents,
     /// The theme chosen, in `tui.json`.
     Theme(Settings),
+    /// lazygit offered first by the diff, in `tui.json`.
+    Lazygit,
     /// A project, listed in `repos.json`.
     Project {
         /// Its name, to say what happened.
@@ -486,10 +490,20 @@ impl Wizard {
         }
         // Unticked: it spends quota, so it waits for a yes.
         items.push((Item::Review, was(Item::Review).unwrap_or(false)));
+        // Unticked: volee's own diff is the one that shows the whole change.
+        if self.has_lazygit() {
+            items.push((Item::Lazygit, was(Item::Lazygit).unwrap_or(false)));
+        }
         if self.chosen_theme().is_some() {
             items.push((Item::Theme, true));
         }
         items
+    }
+
+    fn has_lazygit(&self) -> bool {
+        self.found
+            .as_deref()
+            .is_some_and(|found| found.tools.iter().any(|t| t.found && t.name == "lazygit"))
     }
 
     /// Whether there is an AI volee works with that it is not connected to.
@@ -662,7 +676,8 @@ impl Wizard {
                 Item::Theme if *ticked => {
                     tasks.extend(self.chosen_theme().cloned().map(Task::Theme));
                 }
-                Item::Agents | Item::Review | Item::Theme => {}
+                Item::Lazygit if *ticked => tasks.push(Task::Lazygit),
+                Item::Agents | Item::Review | Item::Lazygit | Item::Theme => {}
             }
         }
         tasks
@@ -945,6 +960,12 @@ impl Wizard {
                     crate::theme::settings::FILE,
                     chosen.theme.as_deref().unwrap_or_default()
                 )),
+                Task::Lazygit => {
+                    lines.push(format!(
+                        "{}: diff = \"lazygit\"",
+                        crate::theme::settings::FILE
+                    ));
+                }
                 Task::Agents => {
                     lines.push(format!("{} agents setup", host.command()));
                     lines.push("  volee's hooks, added to the account settings".to_owned());

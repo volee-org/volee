@@ -24,6 +24,7 @@ impl App {
         self.overlay.is_some()
             || self.setup.is_some()
             || self.live.is_some()
+            || self.popup.is_some()
             || self.filtering
             || self.act.form.as_ref().is_some_and(|f| f.typing.is_some())
             || !matches!(self.act.mode, Mode::None | Mode::Work(_) | Mode::Projects)

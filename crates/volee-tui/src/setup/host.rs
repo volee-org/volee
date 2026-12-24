@@ -86,6 +86,10 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// Writes the theme chosen in volee's own `tui.json`.
     fn write_theme(&self, chosen: &Settings) -> Result<(), String>;
 
+    /// Remembers in volee's own `tui.json` that lazygit is offered first by the
+    /// diff.
+    fn write_lazygit(&self) -> Result<(), String>;
+
     /// Lists the repository `path` is in, in `repos.json` unless it is listed
     /// already; returns what to tell the person.
     fn add_repository(&self, path: &Path) -> Result<String, String>;

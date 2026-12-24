@@ -159,6 +159,8 @@ impl App {
                 }
                 // The demo writes nothing: a theme tried here is not kept.
                 Effect::Relay(_)
+                | Effect::Tool(_)
+                | Effect::ToTool(_)
                 | Effect::Demo
                 | Effect::KeepLook(_)
                 | Effect::KeepSound(_)

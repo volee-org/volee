@@ -106,8 +106,11 @@ pub(crate) fn first_line(runner: &dyn CommandRunner, invocation: &Invocation) ->
 }
 
 pub(crate) fn tools(env: &Vars, runner: &dyn CommandRunner) -> Vec<Tool> {
+    // lazygit is only offered to those who have it: it is not missed.
+    let lazygit = volee_mux::find_program("lazygit", env).map(|_| "lazygit");
     ["git", "gh", "delta"]
         .into_iter()
+        .chain(lazygit)
         .map(|name| {
             let program = volee_mux::find_program(name, env);
             // "git version 2.50.1", "gh version 2.80.0 (...)", "delta 0.18.2".

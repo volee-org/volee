@@ -186,7 +186,7 @@ fn why_not(command: &str, inside: Option<&str>, sight: &Sight) -> String {
 }
 
 /// Whether `key` is the chord `back`.
-fn is(back: Chord, key: KeyEvent) -> bool {
+pub(crate) fn is(back: Chord, key: KeyEvent) -> bool {
     let held = (
         key.modifiers.contains(KeyModifiers::CONTROL),
         key.modifiers.contains(KeyModifiers::ALT),
@@ -204,7 +204,7 @@ fn is(back: Chord, key: KeyEvent) -> bool {
 }
 
 /// The key as the pane gets it.
-fn relayed(key: KeyEvent) -> Option<Key> {
+pub(crate) fn relayed(key: KeyEvent) -> Option<Key> {
     let mut shift = key.modifiers.contains(KeyModifiers::SHIFT);
     let mut ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let code = match key.code {
@@ -239,6 +239,34 @@ fn relayed(key: KeyEvent) -> Option<Key> {
         shift,
         ctrl,
         alt: key.modifiers.contains(KeyModifiers::ALT),
+    })
+}
+
+/// A paste as the program gets it: terminals end its lines with a carriage
+/// return.
+pub(crate) fn pasted(text: &str) -> Input {
+    Input::Paste(text.replace("\r\n", "\n").replace('\r', "\n"))
+}
+
+/// A turn of the wheel over a screen placed at `placed`.
+pub(crate) fn wheel(placed: &Placed, mouse: MouseEvent) -> Option<Input> {
+    let up = match mouse.kind {
+        MouseEventKind::ScrollUp => true,
+        MouseEventKind::ScrollDown => false,
+        _ => return None,
+    };
+    let Placed {
+        at,
+        column: first,
+        rows,
+        width,
+    } = placed;
+    let column = mouse.column.checked_sub(at.0).filter(|c| c < width)?;
+    let row = *rows.get(usize::from(mouse.row.checked_sub(at.1)?))?;
+    Some(Input::Wheel {
+        up,
+        column: column + first,
+        row,
     })
 }
 
@@ -296,30 +324,12 @@ impl App {
 
     pub(crate) fn live_paste(&mut self, text: &str) -> Option<Effect> {
         let typing = self.live.as_ref().is_some_and(LiveView::typing);
-        // Terminals end the lines of a paste with a carriage return.
-        typing.then(|| Effect::Relay(Input::Paste(text.replace("\r\n", "\n").replace('\r', "\n"))))
+        typing.then(|| Effect::Relay(pasted(text)))
     }
 
     pub(crate) fn live_mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
         let view = self.live.as_ref().filter(|v| v.typing())?;
-        let up = match mouse.kind {
-            MouseEventKind::ScrollUp => true,
-            MouseEventKind::ScrollDown => false,
-            _ => return None,
-        };
-        let Placed {
-            at,
-            column: first,
-            rows,
-            width,
-        } = &view.placed;
-        let column = mouse.column.checked_sub(at.0).filter(|c| c < width)?;
-        let row = *rows.get(usize::from(mouse.row.checked_sub(at.1)?))?;
-        Some(Effect::Relay(Input::Wheel {
-            up,
-            column: column + first,
-            row,
-        }))
+        wheel(&view.placed, mouse).map(Effect::Relay)
     }
 
     /// Takes what a look for `session`'s pane found: its card says where it

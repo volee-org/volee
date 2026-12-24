@@ -43,6 +43,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0035](0035-closing-deletes-proven-branches.md) | Closing a mission deletes the branches and stops the programs it left, by proof |
 | [0036](0036-the-lead-merges-and-tidies-on-request.md) | A lead merges and tidies when the person asks it to |
 | [0037](0037-an-agent-opens-inside-volee.md) | An agent opens inside volee, whatever runs it |
+| [0039](0039-a-popup-for-the-diff.md) | The diff opens in a popup over volee |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.
