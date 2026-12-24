@@ -13,7 +13,9 @@ restarts, which says nothing about its work.
 ## Decision
 
 - **Delivery evidence** is computed from git and the forge: the branch is part
-  of its base, its pull request is merged, or volee merged it. The absence of
+  of its base, its pull request is merged, or volee merged it. The base is
+  the local branch or its copy on `origin`, where work merged on the forge
+  arrives first. The absence of
   a session is never evidence.
 - A worktree is removed only from the Worktrees screen, on the person's
   confirmation, when its work is delivered, its tree is clean, no agent is in

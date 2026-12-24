@@ -991,12 +991,30 @@ fn delivery_proof(
     } else if let Some(pr) = pull_request.filter(|pr| pr.state == PrState::Merged) {
         Some(format!("pull request #{} is merged", pr.number))
     } else {
-        base.filter(|base| part_of_base(root, base, tip) || merged_by_commit(root, base, tip))
+        // The local base can be behind: work merged on the forge is in the
+        // remote's copy first.
+        let bases: Vec<(String, String)> = base.map_or_else(Vec::new, |base| {
+            [
+                (format!("refs/heads/{base}"), base.to_owned()),
+                (
+                    format!("refs/remotes/origin/{base}"),
+                    format!("origin/{base}"),
+                ),
+            ]
+            .into()
+        });
+        let holding = |holds: &dyn Fn(&str) -> bool| {
+            bases
+                .iter()
+                .find(|(reference, _)| holds(reference))
+                .map(|(_, name)| name)
+        };
+        holding(&|base| part_of_base(root, base, tip) || merged_by_commit(root, base, tip))
             .map(|base| format!("merged into {base}"))
             // A squash or a cherry-pick leaves no link to the branch: the base
             // already has what merging it would add.
             .or_else(|| {
-                base.filter(|base| adds_nothing_to(root, base, tip))
+                holding(&|base| adds_nothing_to(root, base, tip))
                     .map(|base| format!("its changes are already in {base}"))
             })
     }
@@ -1155,6 +1173,35 @@ mod delivery_tests {
         let tip = git(dir.path(), &["rev-parse", "work"]);
         git(dir.path(), &["switch", "-q", "main"]);
         assert!(delivery_proof(dir.path(), Some("main"), &tip, &facts(), None).is_none());
+    }
+
+    #[test]
+    fn work_that_landed_on_the_remote_base_counts_before_the_local_one_moves() {
+        let dir = repo();
+        git(dir.path(), &["switch", "-q", "-c", "work"]);
+        std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+        git(dir.path(), &["add", "a.txt"]);
+        git(dir.path(), &["commit", "-q", "-m", "one"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        // Squashed on the forge and fetched: only origin/main moved.
+        git(dir.path(), &["switch", "-q", "--detach", "main"]);
+        git(dir.path(), &["merge", "--squash", "work"]);
+        git(dir.path(), &["commit", "-q", "-m", "one, squashed"]);
+        git(
+            dir.path(),
+            &["update-ref", "refs/remotes/origin/main", "HEAD"],
+        );
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        assert_eq!(
+            proof.as_deref(),
+            Some("its changes are already in origin/main")
+        );
+        git(
+            dir.path(),
+            &["update-ref", "refs/remotes/origin/main", &tip],
+        );
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        assert_eq!(proof.as_deref(), Some("merged into origin/main"));
     }
 
     #[test]
