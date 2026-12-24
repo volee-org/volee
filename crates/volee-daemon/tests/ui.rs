@@ -1117,7 +1117,7 @@ impl Drop for Launched {
 
 /// What the journey does, without Claude: a fake agent (a process with the
 /// launch record of its session) detaches a real `/bin/bash` script that runs
-/// a copy of `sleep`, the only one to show the record. The daemon lists it under
+/// a copy of `sleep`, the only one to show the session. The daemon lists it under
 /// the agent while it runs, also once the agent is gone, then says it ended.
 #[tokio::test]
 #[allow(clippy::too_many_lines)] // One story, told in order.
@@ -1205,7 +1205,9 @@ async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
     let started = std::process::Command::new("sh")
         .args(["-c", "nohup /bin/bash \"$0\" >/dev/null 2>&1 & echo $!"])
         .arg(&script)
-        .env("VOLEE_LAUNCH", &tag)
+        // The background service gave its session the record of another agent.
+        .env("VOLEE_LAUNCH", "another-launch")
+        .env("CLAUDE_CODE_SESSION_ID", "s-pay")
         .output()
         .unwrap();
     let id = String::from_utf8(started.stdout).unwrap().trim().to_owned();

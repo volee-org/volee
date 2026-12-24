@@ -1065,6 +1065,7 @@ impl Sources {
                     told: &told,
                     pid: pid(agent),
                     launch: agent.launch.as_deref(),
+                    session: &agent.session_id,
                 };
                 let from = machine.proven(from, shared);
                 programs::follow(before, machine.launched_by(from, &kept, now), now);

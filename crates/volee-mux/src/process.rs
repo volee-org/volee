@@ -115,6 +115,18 @@ pub struct Details {
 /// in its environment. No other variable is kept.
 #[must_use]
 pub fn details(pids: &[u32], variable: &str) -> HashMap<u32, Details> {
+    details_with(pids, [variable])
+        .into_iter()
+        .map(|(pid, (command, [variable]))| (pid, Details { command, variable }))
+        .collect()
+}
+
+/// The command line of a program, and what each variable asked for holds.
+pub type With<const N: usize> = (String, [Option<String>; N]);
+
+/// The same as [`details`] for several variables, read at once.
+#[must_use]
+pub fn details_with<const N: usize>(pids: &[u32], variables: [&str; N]) -> HashMap<u32, With<N>> {
     if pids.is_empty() {
         return HashMap::new();
     }
@@ -128,10 +140,14 @@ pub fn details(pids: &[u32], variable: &str) -> HashMap<u32, Details> {
         exec::run(command, "", TIMEOUT).unwrap_or_default()
     };
     // `e` writes the environment after the command line.
-    join_details(&ask("-ww"), &ask("eww"), variable)
+    join_details(&ask("-ww"), &ask("eww"), variables)
 }
 
-fn join_details(plain: &str, with_environment: &str, variable: &str) -> HashMap<u32, Details> {
+fn join_details<const N: usize>(
+    plain: &str,
+    with_environment: &str,
+    variables: [&str; N],
+) -> HashMap<u32, With<N>> {
     let read = |out: &str| -> HashMap<u32, String> {
         out.lines()
             .filter_map(|line| {
@@ -140,26 +156,23 @@ fn join_details(plain: &str, with_environment: &str, variable: &str) -> HashMap<
             })
             .collect()
     };
-    let needle = format!(" {variable}=");
+    let needles = variables.map(|variable| format!(" {variable}="));
     let environments = read(with_environment);
     read(plain)
         .into_iter()
         .map(|(pid, command)| {
             // Only what comes after the command line is the environment: a
             // command that merely names the variable does not carry it.
-            let value = environments
+            let environment = environments
                 .get(&pid)
                 .and_then(|line| line.strip_prefix(command.as_str()))
-                .and_then(|environment| {
-                    let from = environment.find(&needle)? + needle.len();
-                    environment[from..].split_whitespace().next()
-                })
-                .map(str::to_owned);
-            let details = Details {
-                command,
-                variable: value,
-            };
-            (pid, details)
+                .unwrap_or_default();
+            let values = needles.each_ref().map(|needle| {
+                let from = environment.find(needle.as_str())? + needle.len();
+                let value = environment[from..].split_whitespace().next()?;
+                Some(value.to_owned())
+            });
+            (pid, (command, values))
         })
         .collect()
 }
@@ -234,13 +247,16 @@ pub(crate) mod tests {
     #[test]
     fn a_variable_is_read_from_the_environment_never_from_the_command() {
         let plain = " 10 /bin/claude --x\n11 sh -c VOLEE_LAUNCH=no true\n12 sleep 9\n";
-        let full = " 10 /bin/claude --x HOME=/h VOLEE_LAUNCH=ab-12 PATH=/b\n\
+        let full = " 10 /bin/claude --x HOME=/h VOLEE_LAUNCH=ab-12 S=s-1 PATH=/b\n\
                     11 sh -c VOLEE_LAUNCH=no true\n12 sleep 9 OLD_VOLEE_LAUNCH=x\n";
-        let read = join_details(plain, full, "VOLEE_LAUNCH");
-        assert_eq!(read[&10].command, "/bin/claude --x");
-        assert_eq!(read[&10].variable.as_deref(), Some("ab-12"));
-        assert_eq!(read[&11].variable, None);
-        assert_eq!(read[&12].variable, None);
+        let read = join_details(plain, full, ["VOLEE_LAUNCH", "S"]);
+        let some = |text: &str| Some(text.to_owned());
+        assert_eq!(
+            read[&10],
+            ("/bin/claude --x".to_owned(), [some("ab-12"), some("s-1")])
+        );
+        assert_eq!(read[&11].1, [None, None]);
+        assert_eq!(read[&12].1, [None, None]);
     }
 
     #[test]

@@ -12,6 +12,15 @@ fn proc(number: u32, parent: u32, age_s: u64, command: &str, launch: Option<&str
         age_s,
         command: command.to_owned(),
         launch: launch.map(str::to_owned),
+        session: None,
+    }
+}
+
+/// The same program, run by a session of Claude Code.
+fn of_session(session: &str, p: Proc) -> Proc {
+    Proc {
+        session: Some(session.to_owned()),
+        ..p
     }
 }
 
@@ -20,6 +29,7 @@ fn found(procs: &[Proc], launch: Option<&str>, kept: &[(u32, i64)]) -> Vec<Drone
     let agent = Launcher {
         pid: Some(100),
         launch,
+        session: "s-1",
         told: &[],
     };
     Machine::new(procs, [100]).launched_by(agent, kept, 1_000_000)
@@ -65,6 +75,7 @@ fn a_command_the_hooks_told_of_is_not_listed_twice() {
         let agent = Launcher {
             pid: Some(100),
             launch: None,
+            session: "s-1",
             told,
         };
         Machine::new(&procs, [100]).launched_by(agent, &[], 0).len()
@@ -144,6 +155,7 @@ fn a_script_outlives_the_agent_that_detached_it() {
     let gone = Launcher {
         pid: None,
         launch: Some("rec-1"),
+        session: "s-1",
         told: &[],
     };
     let found = Machine::new(&procs, []).launched_by(gone, &[], 0);
@@ -163,6 +175,7 @@ fn a_program_is_shown_under_the_nearest_agent_only() {
         let agent = Launcher {
             pid: Some(pid),
             launch,
+            session: "s-1",
             told: &[],
         };
         machine.launched_by(agent, &[], 0)
@@ -183,6 +196,7 @@ fn a_launch_record_another_session_carries_proves_nothing() {
     let agent = Launcher {
         pid: Some(100),
         launch: Some("rec-1"),
+        session: "s-1",
         told: &[],
     };
     let found = |procs: &[Proc]| Machine::new(procs, [100, 150]).launched_by(agent, &[], 0);
@@ -204,6 +218,7 @@ fn a_shared_launch_record_still_proves_nothing_once_the_other_session_ended() {
     let agent = Launcher {
         pid: Some(100),
         launch: Some("rec-1"),
+        session: "s-1",
         told: &[],
     };
     let mut shared = HashSet::new();
@@ -216,6 +231,33 @@ fn a_shared_launch_record_still_proves_nothing_once_the_other_session_ended() {
     // The other session ends; what it detached still runs, with the record.
     procs.remove(1);
     assert_eq!(found(&procs, &[100]), []);
+}
+
+#[test]
+fn the_session_says_whose_a_detached_script_is_whatever_launch_it_carries() {
+    // Three sessions of one background service, which hands all of them the
+    // launch record of the first: two of volee, one of the person that ended.
+    let procs = [
+        proc(100, 90, 600, "claude", Some("rec-1")),
+        proc(150, 90, 300, "claude", Some("rec-1")),
+        proc(200, 1, 100, "/bin/bash /w/first.sh", None),
+        of_session("s-1", proc(201, 200, 99, "cargo test", Some("rec-1"))),
+        proc(300, 1, 100, "/bin/bash /w/second.sh", None),
+        of_session("s-2", proc(301, 300, 99, "cargo test", Some("rec-1"))),
+        of_session("s-9", proc(400, 1, 100, "node by-hand.js", Some("rec-1"))),
+    ];
+    let machine = Machine::new(&procs, [100, 150]);
+    let of = |pid: u32, session: &str, launch: &str| {
+        let agent = Launcher {
+            pid: Some(pid),
+            launch: Some(launch),
+            session,
+            told: &[],
+        };
+        kinds(&machine.launched_by(agent, &[], 0)).join(" ")
+    };
+    assert_eq!(of(100, "s-1", "rec-1"), "first.sh");
+    assert_eq!(of(150, "s-2", "rec-2"), "second.sh");
 }
 
 #[test]
@@ -260,6 +302,8 @@ fn a_really_detached_program_is_found_by_its_tag() {
     let started = Command::new("sh")
         .args(["-c", &line])
         .env(LAUNCH_VARIABLE, &tag)
+        // The tests may themselves be run by a session of Claude Code.
+        .env_remove(SESSION_VARIABLE)
         .status()
         .unwrap();
     assert!(started.success());
@@ -268,6 +312,7 @@ fn a_really_detached_program_is_found_by_its_tag() {
     let agent = Launcher {
         pid: None,
         launch: Some(&tag),
+        session: "s-1",
         told: &[],
     };
     // Read twice: the second reading uses what the first one kept.

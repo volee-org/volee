@@ -49,12 +49,13 @@ Measured on Claude Code 2.1.352, on a test account, with hooks that only log:
   `Stop` closes a task it no longer lists. A subagent's own commands (the
   event carries `agent_id`) are its, not the agent's.
 - **Programs come from the process table, for any AI.** A program is shown when
-  it descends from the agent's process, or when it or one of its children carries
-  `VOLEE_LAUNCH=<launch id>` (the drone is then the root of that tree: a
-  `bash gate.sh` that Apple hides is found through the `python3` or `cargo`
-  it runs),
-  which volee sets on every agent it launches (in the environment of the
-  command, or of the tab). Only the top-most program is shown, tool wrappers
+  it descends from the agent's process, or when it or one of its children says so
+  in its environment (the drone is then the root of that tree: a `bash gate.sh`
+  that Apple hides is found through the `python3` or `cargo` it runs):
+  `CLAUDE_CODE_SESSION_ID`, which Claude Code sets, to its own session, in what
+  an agent runs, decides alone; without one, for another AI, it is
+  `VOLEE_LAUNCH=<launch id>`, which volee sets on every agent it launches (in the
+  environment of the command, or of the tab). Only the top-most program is shown, tool wrappers
   (`sh -c` run by the agent, the shell snapshot), the agent's helpers (started
   with the session, `caffeinate`) and anything younger than three seconds are
   not. A program that stops running ended: the exit code is not in the
@@ -67,19 +68,15 @@ Measured on Claude Code 2.1.352, on a test account, with hooks that only log:
 - **A launch record that another agent carries proves nothing.** Claude Code's
   background service is shared by every background session and hands its own
   environment down: a session the person started with `claude --bg` after a worker
-  of volee carried that worker's record (measured). When an agent that this one did
-  not start carries the same record, only descent counts, and it stays so after that
-  agent ended, since what it detached keeps the record. The limit: the daemon learns
-  it by seeing both agents run while an interface is open. If the other one lived
-  and ended before that, what it detached is shown under the wrong agent. A second
-  worker of volee started with `claude --bg` carries the record of the first
-  (measured): the scripts it detaches are not listed. Showing is
-  all this proof is good for: it is not enough to stop a program.
+  of volee carried that worker's record, and so did volee's next worker (measured).
+  That is why the session decides when there is one. For what says no session, once
+  an agent that this one did not start carries the same record, only descent counts,
+  and it stays so after that agent ended.
 - **A detached script outlives its agent**: it stays listed, running, under the
   ended agent, as long as the agent is.
 - **A cheap table, only when someone looks.** While an interface is open the
   process table is read every five seconds, without the command lines, which cost
-  most: they are asked once per program, with the launch record, when it is three
+  most: they are asked once per program, with both variables, when it is three
   seconds old. With no interface
   open it is not read at all. When it cannot be read, the last one stays.
 - **One reader.** `volee_mux::process` reads the table for the daemon and for the

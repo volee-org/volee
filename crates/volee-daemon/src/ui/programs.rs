@@ -1,10 +1,12 @@
 //! The programs an agent launched that still run, found in the process table:
 //! the drones of any AI, with or without hooks (ADR 0034).
 //!
-//! A program belongs to an agent when it descends from the agent's process,
-//! or when it carries the `VOLEE_LAUNCH` variable volee sets on the agents it
-//! launches: a script started detached (`nohup`, `setsid`, reparented to
-//! launchd) has no hook and no parent left, but it keeps its environment.
+//! A program belongs to an agent when it descends from the agent's process.
+//! A script started detached (`nohup`, `setsid`, reparented to launchd) has no
+//! hook and no parent left, but it keeps its environment: the session Claude
+//! Code sets in what an agent runs says whose it is, and nothing else then
+//! does. Without one, for another AI, the `VOLEE_LAUNCH` volee sets on the
+//! agents it launches does.
 
 use std::collections::{HashMap, HashSet};
 
@@ -18,6 +20,8 @@ const MIN_AGE_S: u64 = 3;
 /// A program that started within this many seconds of its agent is part of
 /// the agent (its servers and helpers), not something it launched.
 const BORN_WITH_S: u64 = 8;
+/// Set by Claude Code, to its own session, in what an agent runs.
+const SESSION_VARIABLE: &str = "CLAUDE_CODE_SESSION_ID";
 /// The longest command kept.
 const LINE: usize = 120;
 /// What an agent's own tooling runs, never a drone.
@@ -41,6 +45,8 @@ pub(crate) struct Proc {
     pub(crate) command: String,
     /// The launch record it carries, when it does and the system shows it.
     pub(crate) launch: Option<String>,
+    /// The Claude Code session that ran it, in the same way.
+    pub(crate) session: Option<String>,
 }
 
 /// The process table, read again and again. A command line costs more to read
@@ -50,7 +56,7 @@ pub(crate) struct Proc {
 /// live a moment cost nothing.
 #[derive(Debug, Default)]
 pub(crate) struct Table {
-    known: HashMap<u32, (String, process::Details)>,
+    known: HashMap<u32, (String, process::With<2>)>,
     pub(crate) procs: Vec<Proc>,
     /// The launch records seen in an agent their own did not start.
     pub(crate) shared: HashSet<String>,
@@ -70,7 +76,7 @@ impl Table {
             .filter(|row| row.age_s >= MIN_AGE_S && !self.known.contains_key(&row.pid))
             .map(|row| row.pid)
             .collect();
-        let mut read = process::details(&new, LAUNCH_VARIABLE);
+        let mut read = process::details_with(&new, [LAUNCH_VARIABLE, SESSION_VARIABLE]);
         for row in &rows {
             if let Some(details) = read.remove(&row.pid) {
                 self.known.insert(row.pid, (row.since.clone(), details));
@@ -81,13 +87,14 @@ impl Table {
     }
 
     fn proc(&self, row: &Row) -> Option<Proc> {
-        let (_, details) = self.known.get(&row.pid)?;
+        let (_, (command, [launch, session])) = self.known.get(&row.pid)?;
         Some(Proc {
             pid: row.pid,
             ppid: row.ppid,
             age_s: row.age_s,
-            command: details.command.clone(),
-            launch: details.variable.clone(),
+            command: command.clone(),
+            launch: launch.clone(),
+            session: session.clone(),
         })
     }
 }
@@ -148,6 +155,8 @@ pub(crate) struct Launcher<'a> {
     pub(crate) pid: Option<u32>,
     /// Its launch record, when volee launched it.
     pub(crate) launch: Option<&'a str>,
+    /// Its session.
+    pub(crate) session: &'a str,
     /// The commands its hooks already told of, listed as drones of their own:
     /// their processes are not listed again.
     pub(crate) told: &'a [&'a str],
@@ -281,7 +290,8 @@ impl<'a> Machine<'a> {
     }
 
     /// The programs `agent` launched that run, the oldest first: the top-most
-    /// of its descendants, of those that carry its launch record and of
+    /// of its descendants, of those that carry its session or, when they say
+    /// none, its launch record, and of
     /// `kept`, the detached ones found before (process id and start).
     pub(crate) fn launched_by(
         &self,
@@ -294,16 +304,18 @@ impl<'a> Machine<'a> {
             .and_then(|pid| self.by_pid.get(&pid))
             .map(|p| p.age_s);
         let started = |p: &Proc| now_ms - i64::try_from(p.age_s).unwrap_or(0) * 1000;
-        let tagged: HashSet<u32> = if self.trusted(agent) {
-            self.procs
-                .iter()
-                .filter(|p| agent.launch.is_some() && p.launch.as_deref() == agent.launch)
-                .filter(|p| !self.agents.contains(&p.pid) && self.agent_above(p).is_none())
-                .map(|p| self.detached_root(p, agent_age))
-                .collect()
-        } else {
-            HashSet::new()
+        let launch = agent.launch.filter(|_| self.trusted(agent));
+        let carries = |p: &Proc| match p.session.as_deref() {
+            Some(session) => session == agent.session,
+            None => launch.is_some() && p.launch.as_deref() == launch,
         };
+        let tagged: HashSet<u32> = self
+            .procs
+            .iter()
+            .filter(|p| carries(p))
+            .filter(|p| !self.agents.contains(&p.pid) && self.agent_above(p).is_none())
+            .map(|p| self.detached_root(p, agent_age))
+            .collect();
         // Ages are whole seconds, read at different moments.
         let was_kept = |p: &Proc| {
             kept.iter()
