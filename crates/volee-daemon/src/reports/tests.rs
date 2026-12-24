@@ -1192,3 +1192,28 @@ fn a_file_that_cannot_be_written_changes_nothing_and_says_so() {
         "kept in memory for the next round"
     );
 }
+
+#[test]
+fn old_reports_go_but_those_that_wait_and_the_newest_of_each_parent() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("child-reports.json");
+    let report = |id: &str, parent: &str, at: i64, state: &str| -> Report {
+        serde_json::from_value(serde_json::json!({"id": id, "parent": parent, "child": "c",
+            "what": "ended", "summary": "", "text": "", "created_at": at, "state": state}))
+        .unwrap()
+    };
+    let file = File {
+        reports: vec![
+            report("old", "p", 1, "delivered"),
+            report("waits", "p", 2, "waiting"),
+            report("only", "q", 3, "delivered"),
+            report("new", "p", 9, "delivered"),
+        ],
+        ..File::default()
+    };
+    write_file(&path, &file).unwrap();
+    assert_eq!(forget_old(&path, 5).unwrap(), 1);
+    let ids: Vec<String> = read(&path).reports.into_iter().map(|r| r.id).collect();
+    assert_eq!(ids, ["waits", "only", "new"]);
+    assert_eq!(forget_old(&path, 5).unwrap(), 0);
+}

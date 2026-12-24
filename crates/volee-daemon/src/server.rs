@@ -229,6 +229,7 @@ impl Daemon {
                 .map(|(hooks, agents)| {
                     tokio::spawn(crate::history::keep_short(
                         hooks.database.clone(),
+                        reports_beside(&hooks.database),
                         shared.settings.history.days,
                         agents,
                         Arc::clone(&shared.clock),
@@ -344,6 +345,11 @@ fn open_reviews(
     }
 }
 
+/// The reports to parents, beside the database.
+fn reports_beside(database: &Path) -> Option<std::path::PathBuf> {
+    database.parent().map(|dir| dir.join(crate::reports::FILE))
+}
+
 /// Starts the hook server when one is configured: binds first, so that a port
 /// already in use stops the daemon with a message instead of failing later.
 async fn start_hook_server(
@@ -386,10 +392,8 @@ async fn start_hook_server(
             .database
             .parent()
             .map(|dir| dir.join(crate::notices::FILE));
-        services.reports_file = hook_config
-            .database
-            .parent()
-            .map(|dir| dir.join(crate::reports::FILE));
+        services.database = Some(hook_config.database.clone());
+        services.reports_file = reports_beside(&hook_config.database);
         services
     });
     // The actions on finished changes: merge and fix requests.

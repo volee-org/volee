@@ -109,10 +109,10 @@ Claude Code agents, in a sandbox repository. From the release commit, on a
 machine with the test token, run them as their README says. Two sizes:
 
 - `python3 journeys/run.py --short`: ten essential journeys, about a quarter of
-  an hour. Enough for a version with small fixes.
-- `python3 journeys/run.py`: all of them, about an hour and a half. For a version that
-  changes what a person does, a dependency on Claude Code, or the harness itself.
-  With `--short`, also run by name (`--only`) the journeys of what changed.
+  an hour. Enough for a version with small fixes, with the journeys of what they
+  change (`--only`).
+- `python3 journeys/run.py`: all of them, about an hour and three quarters. For a version that
+  changes what a person does, the database, a dependency on Claude Code, or the harness itself.
 
 Those that open panes in Rex run outside the fence that protects your own
 Claude Code. Neither size runs them: the summary names them `NOT RUN`, and the

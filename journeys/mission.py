@@ -14,7 +14,7 @@ import os
 import time
 
 import journey as J
-from common import REST, launch, listed, new_lead, state
+from common import REST, launch, listed, new_lead, rest_for_good, state
 
 
 def rail(ui):
@@ -143,6 +143,8 @@ def run(j):
     ui.show("the worker ended")
 
     # ---- x is accepted when nothing works --------------------------------------
+    # volee tells the coordinator that its worker ended, which wakes it for a moment.
+    rest_for_good(j, "the coordinator rests again", [mission], [])
     ui.keys("Escape")
     ui.keys("Space", "a", "c")
     j.check("x opens the close window", ui.sees("close mission " + mission))
