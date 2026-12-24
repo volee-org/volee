@@ -202,7 +202,7 @@ impl Default for Review {
     }
 }
 
-/// The one-line description of each agent (ADR 0028): what the agent is for,
+/// The one-line description of each agent (ADR 0033): what the agent is for,
 /// written by a small model from its task, in the person's language. Without
 /// a model, or with `enabled = false`, the line is the first sentence of the
 /// task.

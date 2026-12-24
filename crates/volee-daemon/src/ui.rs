@@ -823,7 +823,7 @@ impl Sources {
         }
     }
 
-    /// What each agent is for, as written (ADR 0028).
+    /// What each agent is for, as written (ADR 0033).
     fn describe(&self, agents: &mut [UiAgent]) {
         let Some(store) = self.store() else {
             return;

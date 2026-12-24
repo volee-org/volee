@@ -1,4 +1,4 @@
-//! The one-line description of each agent (ADR 0028).
+//! The one-line description of each agent (ADR 0033).
 //!
 //! Each agent gets a short sentence that says what it is for. It is written
 //! once from the agent's task, by a small model that the person already uses

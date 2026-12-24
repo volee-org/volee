@@ -29,7 +29,7 @@ expression: shown
 │ role     worker              │ ┃                                    ┃ Opus 5.5              ┃  │ Haiku 4.5             │  │ Opus 5.5              │  ┃│                                    │
 │ changes  +212 −18 ↑3         │ ┃                                    ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
 │ where    a terminal          │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
-│                              │ ┃                                    ┃ Bash: pytest tests/o… ┃  │                       │  │ Edit: src/cart/CartP… │  ┃│                                    │
+│                              │ ┃                                    ┃ Bash: pytest tests/o… ┃  │ Documents the orders… │  │ Edit: src/cart/CartP… │  ┃│                                    │
 │ ◇ cart totals                │ ┃                                    ┃                       ┃  │                       │  │                       │  ┃│                                    │
 │                              │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
 │                              │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │

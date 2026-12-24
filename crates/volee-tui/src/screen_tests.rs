@@ -88,7 +88,7 @@ fn the_windows() {
 }
 
 /// `o` on an agent opens its card, which says what the agent is for and, when
-/// no model wrote the line, where it comes from (ADR 0028).
+/// no model wrote the line, where it comes from (ADR 0033).
 #[test]
 fn the_card_says_what_the_agent_is_for() {
     let open = |app: &mut App, who: &str, width, height| {
