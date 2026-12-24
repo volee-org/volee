@@ -71,7 +71,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     ui.keys("Enter")
     ui.sees("Write 2 changes?")
     ui.keys("y")
-    j.require("the AI step", ui.sees("choose your AI", "Claude Code", timeout=30))
+    j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     ui.show("4 your AI")
     j.config()
     N.log_claude(j)

@@ -42,7 +42,7 @@ def run(j):
     ui.keys("Enter")
     ui.sees("Write 2 changes?")
     ui.keys("y")
-    j.require("the AI step", ui.sees("choose your AI", "Claude Code", timeout=30))
+    j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     j.config()
     before = N.session_ids(j)  # Sessions of the same name that an earlier run left behind.
     j.check("step 4 says the session opens in volee, in a terminal of its own, not in a tab",
