@@ -986,7 +986,7 @@ fn close_mission(
             // The window said it, and Enter confirmed.
             frozen: true,
         };
-        let acted = match crate::close::run(&plan, &closing, &reach) {
+        let acted = match crate::close::run(&plan, &closing, &reach, &|_| {}) {
             Ok(report) => Acted {
                 ok: true,
                 message: report.lines().join("\n"),

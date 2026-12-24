@@ -662,13 +662,18 @@ const SETTLE: (u32, Duration) = (8, Duration::from_millis(1000));
 
 /// Does what `plan` says, then closes the mission. The sessions are looked up
 /// again right before each is ended, and a worktree is judged again by the
-/// daemon right before it is removed.
+/// daemon right before it is removed. `say` is told each step as it happens.
 ///
 /// # Errors
 ///
 /// The daemon's refusal or failure to close the mission, in words.
 #[allow(clippy::too_many_lines)] // One story, told in order.
-pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, String> {
+pub fn run(
+    plan: &Plan,
+    closing: &Closing,
+    reach: &Reach,
+    say: &(dyn Fn(&str) + Sync),
+) -> Result<Report, String> {
     if !plan.frozen.is_empty() && !closing.frozen {
         let mut lines = vec![volee_proto::mission::NOT_CLOSED.to_owned()];
         lines.extend(plan.frozen.iter().map(|name| frozen_line(name)));
@@ -691,15 +696,26 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
     // What runs under the agents, read before they are stopped: afterwards
     // the link is lost.
     let before = programs::collect(&plan.roots, &plan.trees());
-    for stop in &plan.stop {
-        let still = end::listing(&reach.claude)
-            .is_ok_and(|listed| end::still(&stop.session, &listed, &stop.target));
-        let ended = if still {
-            end::end(&stop.target, &reach.claude, &stop.cwd)
-        } else {
-            // It ended or changed: nothing is signalled.
-            Err("it changed since volee looked: nothing was done".to_owned())
-        };
+    if !plan.stop.is_empty() {
+        let names: Vec<&str> = plan.stop.iter().map(|s| s.name.as_str()).collect();
+        say(&format!("Stopping {}...", names.join(", ")));
+    }
+    // All at once: each has its own process, and may take ten seconds to quit.
+    let ended: Vec<Result<String, String>> = thread::scope(|scope| {
+        let ending: Vec<_> = plan
+            .stop
+            .iter()
+            .map(|stop| scope.spawn(move || stop_one(stop, reach, say)))
+            .collect();
+        ending
+            .into_iter()
+            .map(|one| {
+                one.join()
+                    .unwrap_or_else(|_| Err("stopping it did not finish: look at it".to_owned()))
+            })
+            .collect()
+    });
+    for (stop, ended) in plan.stop.iter().zip(ended) {
         match ended {
             Ok(_) => report.stopped.push(stop.name.clone()),
             Err(why) => {
@@ -742,6 +758,10 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
             report.kept.push(note);
             continue;
         }
+        say(&format!(
+            "Looking at the worktree of {} again...",
+            tidy.name
+        ));
         let mut said = None;
         for attempt in 0..SETTLE.0 {
             // One that fails does not hold back the rest: it is kept, said,
@@ -754,6 +774,7 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
                 });
             if acted.ok {
                 said = None;
+                say(&format!("Removed the worktree of {}.", tidy.name));
                 report.tidied.push(Tidy {
                     branches: acted.branches,
                     ..tidy.clone()
@@ -769,6 +790,7 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
             thread::sleep(SETTLE.1);
         }
         if let Some(message) = said {
+            say(&format!("Kept the worktree of {}.", tidy.name));
             report.kept.push(Note {
                 name: tidy.name.clone(),
                 branch: Some(tidy.branch.clone()),
@@ -810,6 +832,23 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
         }
     })?;
     Ok(report)
+}
+
+/// Ends one agent, looked up again right before.
+fn stop_one(stop: &Stop, reach: &Reach, say: &(dyn Fn(&str) + Sync)) -> Result<String, String> {
+    let still = end::listing(&reach.claude)
+        .is_ok_and(|listed| end::still(&stop.session, &listed, &stop.target));
+    let ended = if still {
+        end::end(&stop.target, &reach.claude, &stop.cwd)
+    } else {
+        // It ended or changed: nothing is signalled.
+        Err("it changed since volee looked: nothing was done".to_owned())
+    };
+    match &ended {
+        Ok(_) => say(&format!("Stopped {}.", stop.name)),
+        Err(why) => say(&format!("Not stopped: {}: {why}", stop.name)),
+    }
+    ended
 }
 
 const SLOW: Duration = Duration::from_secs(60);

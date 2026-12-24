@@ -381,11 +381,65 @@ fn a_closed_mission_that_left_nothing_says_so_and_asks_the_daemon_nothing() {
         claude: "/nonexistent/claude".to_owned(),
         env: std::collections::BTreeMap::default(),
     };
-    let report = run(&found, &Closing::default(), &reach).unwrap();
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let report = run(&found, &Closing::default(), &reach, &say).unwrap();
     assert_eq!(
         report.lines(),
         ["The mission m is already closed, and it left nothing to tidy."]
     );
+    assert!(said.lock().unwrap().is_empty());
+}
+
+#[test]
+fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_is_gone() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    // Lists three background sessions, refuses to stop the last one.
+    let claude = dir.path().join("claude");
+    let session = |n: u32| format!(r#"{{"sessionId":"w{n}","kind":"background","id":"id{n}"}}"#);
+    let listing = [1, 2, 3].map(session).join(",");
+    fs::write(
+        &claude,
+        format!(
+            "#!/bin/sh\n[ \"$1\" = agents ] && {{ echo '[{listing}]'; exit 0; }}\n\
+             [ \"$2\" = id3 ] && {{ echo no >&2; exit 1; }}\nexit 0\n"
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let reach = Reach {
+        socket: dir.path().join("none.sock"),
+        home: dir.path().to_owned(),
+        claude: claude.to_string_lossy().into_owned(),
+        env: std::collections::BTreeMap::default(),
+    };
+    let stop = |n: u32, name: &str| Stop {
+        name: name.to_owned(),
+        session: format!("w{n}"),
+        target: Target::Background {
+            id: format!("id{n}"),
+            pid: None,
+        },
+        cwd: dir.path().to_owned(),
+    };
+    let found = Plan {
+        mission: "m".to_owned(),
+        stop: vec![stop(1, "api"), stop(2, "web"), stop(3, "db")],
+        ..Plan::default()
+    };
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let why = run(&found, &Closing::default(), &reach, &say).unwrap_err();
+    assert!(
+        why.contains("Done so far: stopped api, web; not touched db"),
+        "{why}"
+    );
+    let mut said = said.into_inner().unwrap();
+    assert_eq!(said.remove(0), "Stopping api, web, db...");
+    said.sort();
+    assert!(said[0].starts_with("Not stopped: db: "), "{said:?}");
+    assert_eq!(said[1..], ["Stopped api.", "Stopped web."]);
 }
 
 #[test]
@@ -613,7 +667,7 @@ fn a_coordinator_that_ended_its_turn_needs_the_confirmation() {
         claude: "/nonexistent/claude".to_owned(),
         env: std::collections::BTreeMap::default(),
     };
-    let refused = run(&found, &Closing::default(), &reach).unwrap_err();
+    let refused = run(&found, &Closing::default(), &reach, &|_| {}).unwrap_err();
     assert!(refused.starts_with("Not closed, nothing changed:"));
     assert!(refused.contains("mission close m --frozen"));
 }

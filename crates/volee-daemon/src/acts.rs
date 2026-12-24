@@ -1,11 +1,10 @@
 //! The socket methods of `volee_proto::act`: what the terminal interface
 //! does. Each one calls the services the hook server shares.
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use serde_json::{Value, json};
 use volee_core::delivery::{PrState, PullRequest};
@@ -858,10 +857,26 @@ fn merged_by_commit(repo: &Path, base: &str, tip: &str) -> bool {
         })
 }
 
+/// How many worktrees are read at once: each asks git and the forge.
+const AT_ONCE: usize = 8;
+
+/// What the worktrees of one repository share.
+struct Repository<'a> {
+    root: &'a Path,
+    name: String,
+    configured: Option<&'a str>,
+    origin: Option<volee_git::RepoSlug>,
+    worktrees: &'a [volee_git::WorktreeInfo],
+    merged: &'a MergedProof<'a>,
+}
+
+/// The worktrees of every repository, or only the one at `only`, as git and
+/// the forge say.
 fn worktree_rows(
     git: &dyn volee_git::Git,
     forge: Option<&dyn volee_git::Forge>,
     facts: &Facts,
+    only: Option<&Path>,
 ) -> WorktreeList {
     let mut list = WorktreeList::default();
     let mut seen: Vec<PathBuf> = Vec::new();
@@ -877,98 +892,136 @@ fn worktree_rows(
                 continue;
             }
         };
-        let repo_name = root
-            .file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let origin = git.origin(root).ok().flatten();
+        let wanted: Vec<(bool, &volee_git::WorktreeInfo)> = worktrees
+            .iter()
+            .enumerate()
+            .map(|(index, worktree)| (index == 0, worktree))
+            .filter(|(_, worktree)| !worktree.bare && worktree.path.is_dir())
+            .filter(|(_, worktree)| only.is_none_or(|only| same(only, &worktree.path)))
+            .collect();
+        if wanted.is_empty() {
+            continue;
+        }
         // Asked once, and only for a branch volee created that nothing else
         // proves.
-        let merged = OnceCell::new();
+        let merged = OnceLock::new();
         let by_merged = |base: Option<&str>, tip: &str| {
             let merged = merged.get_or_init(|| merged_pull_requests(forge, root));
             held_by_merged(root, base, tip, merged)
         };
-        for (index, worktree) in worktrees.iter().enumerate() {
-            if worktree.bare || !worktree.path.is_dir() {
-                continue;
-            }
-            let main = index == 0;
-            let (found, compare) = volee_git::base_and_comparison(
-                git,
-                root,
-                worktree.branch.as_deref(),
-                configured.as_deref(),
-            )
-            .unwrap_or_default();
-            let guessed = found
-                .as_ref()
-                .is_some_and(|found| found.source == volee_git::BaseSource::Guess);
-            let base_source = found.as_ref().map(|found| found.source.label().to_owned());
-            let base = found.map(|found| found.branch);
-            let mut row = WorktreeRow {
-                repo: root.clone(),
-                repo_name: repo_name.clone(),
-                path: worktree.path.clone(),
-                branch: worktree.branch.clone(),
-                base: base.clone(),
-                base_source,
-                main,
-                ..WorktreeRow::default()
-            };
-            row.agents = agents_in(worktree, &worktrees, facts);
-            let mut tip = worktree.head.clone();
-            if let (Some(branch), Some(base)) = (&worktree.branch, &compare) {
-                match git.delivery(
-                    &worktree.path,
-                    &volee_git::DeliveryQuery {
-                        branch,
-                        base,
-                        unmerged_tip: None,
-                    },
-                ) {
-                    Ok(report) => {
-                        row.ahead = report.delivery.commits;
-                        row.dirty = report.delivery.dirty;
-                        tip = report.delivery.tip.or(tip);
-                    }
-                    Err(error) => list
-                        .errors
-                        .push(format!("{}: {error}", worktree.path.display())),
+        let at = Repository {
+            root,
+            name: root
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+            configured: configured.as_deref(),
+            origin: git.origin(root).ok().flatten(),
+            worktrees: &worktrees,
+            merged: &by_merged,
+        };
+        for some in wanted.chunks(AT_ONCE) {
+            let read: Vec<_> = std::thread::scope(|scope| {
+                let readers: Vec<_> = some
+                    .iter()
+                    .map(|(main, worktree)| {
+                        let at = &at;
+                        scope.spawn(move || worktree_row(git, forge, facts, at, *main, worktree))
+                    })
+                    .collect();
+                readers
+                    .into_iter()
+                    .map(std::thread::ScopedJoinHandle::join)
+                    .collect()
+            });
+            for (read, (_, worktree)) in read.into_iter().zip(some) {
+                if let Ok((row, errors)) = read {
+                    list.rows.push(row);
+                    list.errors.extend(errors);
+                } else {
+                    let path = worktree.path.display();
+                    list.errors.push(format!("{path}: it could not be read"));
                 }
             }
-            if let (false, Some(tip), Some(branch), Some(base)) =
-                (main, &tip, &worktree.branch, &base)
-            {
-                let pull_request = pull_request_of(forge, origin.as_ref(), root, branch, tip);
-                row.pull_request = pull_request.as_ref().map(|pr| pr.number);
-                // A guessed base proves nothing about delivery.
-                let base = (!guessed).then_some(base.as_str());
-                row.delivered = delivery_proof(root, base, tip, facts, pull_request.as_ref());
-                if row.delivered.is_none() && checked_out_is_ours(git, &row, facts) {
-                    match by_merged(base, tip) {
-                        Ok(proof) => row.delivered = Some(proof),
-                        Err(why) => row.unproven = Some(why),
-                    }
-                }
-            }
-            if let (true, Some(tip)) = (row.delivered.is_some(), &tip) {
-                row.branches =
-                    branch_fates(git, &row, tip, configured.as_deref(), facts, &by_merged);
-            }
-            row.kept_because = row.why_kept(worktree.locked.as_deref(), &[]);
-            // Read only for a worktree that could otherwise go.
-            if row.kept_because.is_none() {
-                row.kept_because = would_lose(&row.path);
-                row.holds_ignored = row.kept_because.is_some();
-            }
-            list.rows.push(row);
         }
     }
     list
 }
 
+/// One worktree, with what could not be read of it.
+fn worktree_row(
+    git: &dyn volee_git::Git,
+    forge: Option<&dyn volee_git::Forge>,
+    facts: &Facts,
+    at: &Repository<'_>,
+    main: bool,
+    worktree: &volee_git::WorktreeInfo,
+) -> (WorktreeRow, Vec<String>) {
+    let root = at.root;
+    let mut errors = Vec::new();
+    let (found, compare) =
+        volee_git::base_and_comparison(git, root, worktree.branch.as_deref(), at.configured)
+            .unwrap_or_default();
+    let guessed = found
+        .as_ref()
+        .is_some_and(|found| found.source == volee_git::BaseSource::Guess);
+    let base_source = found.as_ref().map(|found| found.source.label().to_owned());
+    let base = found.map(|found| found.branch);
+    let mut row = WorktreeRow {
+        repo: root.to_owned(),
+        repo_name: at.name.clone(),
+        path: worktree.path.clone(),
+        branch: worktree.branch.clone(),
+        base: base.clone(),
+        base_source,
+        main,
+        ..WorktreeRow::default()
+    };
+    row.agents = agents_in(worktree, at.worktrees, facts);
+    let mut tip = worktree.head.clone();
+    if let (Some(branch), Some(base)) = (&worktree.branch, &compare) {
+        match git.delivery(
+            &worktree.path,
+            &volee_git::DeliveryQuery {
+                branch,
+                base,
+                unmerged_tip: None,
+            },
+        ) {
+            Ok(report) => {
+                row.ahead = report.delivery.commits;
+                row.dirty = report.delivery.dirty;
+                tip = report.delivery.tip.or(tip);
+            }
+            Err(error) => errors.push(format!("{}: {error}", worktree.path.display())),
+        }
+    }
+    if let (false, Some(tip), Some(branch), Some(base)) = (main, &tip, &worktree.branch, &base) {
+        let pull_request = pull_request_of(forge, at.origin.as_ref(), root, branch, tip);
+        row.pull_request = pull_request.as_ref().map(|pr| pr.number);
+        // A guessed base proves nothing about delivery.
+        let base = (!guessed).then_some(base.as_str());
+        row.delivered = delivery_proof(root, base, tip, facts, pull_request.as_ref());
+        if row.delivered.is_none() && checked_out_is_ours(git, &row, facts) {
+            match (at.merged)(base, tip) {
+                Ok(proof) => row.delivered = Some(proof),
+                Err(why) => row.unproven = Some(why),
+            }
+        }
+    }
+    if let (true, Some(tip)) = (row.delivered.is_some(), &tip) {
+        row.branches = branch_fates(git, &row, tip, at.configured, facts, at.merged);
+    }
+    row.kept_because = row.why_kept(worktree.locked.as_deref(), &[]);
+    // Read only for a worktree that could otherwise go.
+    if row.kept_because.is_none() {
+        row.kept_because = would_lose(&row.path);
+        row.holds_ignored = row.kept_because.is_some();
+    }
+    (row, errors)
+}
+
 /// The proof, by a merged pull request, that a commit is in a base.
-type MergedProof<'a> = dyn Fn(Option<&str>, &str) -> Result<String, String> + 'a;
+type MergedProof<'a> = dyn Fn(Option<&str>, &str) -> Result<String, String> + Sync + 'a;
 
 /// The branch's own pull request: opened from it, at its tip.
 fn pull_request_of(
@@ -1195,16 +1248,26 @@ fn delivery_proof(
     }
 }
 
-async fn read_worktrees(shared: &Arc<Shared>) -> Result<WorktreeList, DaemonError> {
-    let facts = facts(shared).await?;
+async fn read_worktrees(
+    shared: &Arc<Shared>,
+    only: Option<TidyWorktree>,
+) -> Result<WorktreeList, DaemonError> {
+    let mut facts = facts(shared).await?;
     let git = crate::support::git(shared)?;
     let forge = shared.forge_client.clone();
-    blocking(move || worktree_rows(git.as_ref(), forge.as_deref(), &facts)).await
+    blocking(move || {
+        if let Some(only) = &only {
+            facts.repos.retain(|root, _| same(root, &only.repo));
+        }
+        let only = only.as_ref().map(|only| only.path.as_path());
+        worktree_rows(git.as_ref(), forge.as_deref(), &facts, only)
+    })
+    .await
 }
 
 /// `worktrees.list`.
 pub(crate) async fn worktrees(shared: &Arc<Shared>) -> Result<WorktreeList, DaemonError> {
-    read_worktrees(shared).await
+    read_worktrees(shared, None).await
 }
 
 /// `worktrees.tidy`: judged again from git right before it is removed, never
@@ -1219,7 +1282,7 @@ pub(crate) async fn tidy(
         message: message.to_owned(),
         branches: Vec::new(),
     };
-    let list = read_worktrees(shared).await?;
+    let list = read_worktrees(shared, Some(params.clone())).await?;
     let Some(row) = list
         .rows
         .into_iter()
@@ -1486,7 +1549,7 @@ mod delivery_tests {
         };
         let cli = volee_git::GitCli::new();
         let row = |forge: Option<&dyn volee_git::Forge>, facts: &Facts| {
-            let list = worktree_rows(&cli, forge, facts);
+            let list = worktree_rows(&cli, forge, facts, None);
             list.rows.into_iter().find(|row| !row.main).unwrap()
         };
         let with = |pull: &MergedPullRequest| row(Some(&Merges(Some(vec![pull.clone()]))), &facts);

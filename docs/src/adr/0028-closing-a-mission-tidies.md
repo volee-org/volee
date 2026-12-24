@@ -171,3 +171,21 @@ Rejected: a "closing" state in the daemon. It would have to be left by hand
 when a worktree stays for a good reason, and every reader of missions would
 have to know a third state. What remains is read from the machine each time,
 so nothing can say that a step was done when it was not.
+
+## Closing says where it is, and is done when it says so (0.22.0)
+
+A close of four agents took more than two minutes and printed nothing. Before
+each removal the daemon read every worktree of every repository again, one
+`gh` call each: 23 s for the 31 worktrees of one repository. Now:
+
+- the agents are stopped at the same time;
+- the daemon reads only the worktree it is about to judge again (0.9 s), and
+  the full list eight worktrees at a time (10 s for the same 31);
+- `volee mission close` says each step on stderr as it happens. The report
+  alone goes to stdout, so `--json` stays clean;
+- the daemon answers once its own view shows the mission closed, so that
+  `volee mission ls` right after does not list it as open.
+
+A mission made by a link (`L`, `volee link`) is open until it is closed, like
+one volee launched. It used to vanish, neither open nor closed, with the
+session of its coordinator, and closing it was refused.

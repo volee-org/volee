@@ -51,6 +51,9 @@ pub(crate) async fn close(
     let reach = super::launch::reach(&paths);
     // Typed by an agent in its session, that session is who asks.
     let by = reach.env.get("CLAUDE_CODE_SESSION_ID").cloned();
+    // Each step as it happens, on stderr: the report alone is the output.
+    let say = |line: &str| eprintln!("{line}");
+    say(&format!("Looking at what {name} holds..."));
     let plan = {
         let (snapshot, name, by, reach) =
             (snapshot.clone(), name.clone(), by.clone(), reach.clone());
@@ -73,7 +76,7 @@ pub(crate) async fn close(
             by,
             frozen,
         };
-        tokio::task::spawn_blocking(move || volee_tui::close::run(&plan, &closing, &reach))
+        tokio::task::spawn_blocking(move || volee_tui::close::run(&plan, &closing, &reach, &say))
             .await
             .context("closing the mission did not finish")?
             .map_err(anyhow::Error::msg)?
