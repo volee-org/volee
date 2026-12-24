@@ -45,8 +45,10 @@ holds. Any doubt keeps it, and the account says why.
    is uncertain, the worktree and its branch stay and the reason is said.
    Since 0.23.0 the commits may also have been **replayed** in that head, by a
    cherry-pick or a rebase: each commit of the branch the base does not have
-   must then make the same change, to the byte, as a commit of that head, and
-   the other points hold as they are. `git cherry` is not used for this, since
+   must then make the same change, to the byte, as a commit of that head, each
+   one a commit of its own, merging the branch into that head must change
+   nothing (what was taken back there since, or changed again at the same place,
+   keeps the branch), and the other points hold as they are. `git cherry` is not used for this, since
    it ignores spaces. A merge or an empty commit in the branch keeps it.
 4. No worktree has it checked out.
 5. It still points at the commit that was proven. `git update-ref -d
