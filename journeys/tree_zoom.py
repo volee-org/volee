@@ -11,6 +11,7 @@ scrolling down. Proved by the screen, the transcript and `view.json`.
 """
 import json
 import os
+import time
 
 import journey as J
 from all_tree import team
@@ -46,6 +47,7 @@ def run(j):
               ui.screen())
     ui.show("the overview")
     j.check("nothing is kept: volee chose", detail() is None, detail())
+    time.sleep(1)  # A level key waits half a second after volee chose the level.
     ui.keys("+")
     j.check("+ shows the cards", ui.lacks("· overview", timeout=5), ui.screen())
     ui.show("the cards")
