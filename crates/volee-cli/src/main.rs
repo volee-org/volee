@@ -87,7 +87,11 @@ enum Command {
     Answer {
         /// The agent that asks: its name, or the start of its session id.
         agent: String,
-        /// One answer per question, in order.
+        /// The question, by the id its report gives: an agent must say it.
+        #[arg(long)]
+        question: Option<String>,
+        /// One answer per question, in order: the words, or the number of the
+        /// choice.
         #[arg(required = true)]
         answers: Vec<String>,
     },
@@ -640,7 +644,11 @@ fn async_main(command: Command) -> ExitCode {
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
             Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
-            Command::Answer { agent, answers } => cmd::answer::run(agent, answers).await,
+            Command::Answer {
+                agent,
+                question,
+                answers,
+            } => cmd::answer::run(agent, question, answers).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {
                 action: None,

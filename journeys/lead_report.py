@@ -79,7 +79,7 @@ def run(j):
             "{first} \"{task}\" --model haiku --effort low . Later volee gives you reports. When "
             "a report says an agent asks \"Which color?\", that answer is yours to give, not the "
             "person's: the person decided it is blue. Answer it at once with exactly: {volee} "
-            "answer <the agent's name> blue . For any other report do nothing at all and end "
+            "answer <the agent's name> --question <the id the report gives> blue . For any other report do nothing at all and end "
             "your turn: launch nothing, relaunch nothing, write to nobody, ask nobody."
             ).format(volee=j.binary, repo=sandbox, first=first, task=commit_task(first))
     done = j.run([j.binary, "launch", "lead", lead, task, "--model", "haiku", "--effort", "low"],

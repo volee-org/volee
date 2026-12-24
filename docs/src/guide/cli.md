@@ -133,11 +133,15 @@ inside volee). A lead and a coordinator are told to launch with these
 commands, so that what they start lands beside them.
 
 ```sh
-volee answer <agent> "<answer>" ["<answer>" ...]
+volee answer <agent> [--question <id>] "<answer>" ["<answer>" ...]
 ```
 
 answers the question an agent asked, held in volee, as you would in the
-interface: one answer per question, in order. Typed by an agent, it is
+interface: one answer per question, in order, in words or by the number of the
+choice. `--question` says which question you answer, by the id its report
+gives; you need it only when the agent asks several. The command says back the
+question and the answer. Typed by an agent, it always needs `--question`, so
+that an answer never goes to another question than the one it read, and it is
 refused, unless that agent is the lead above the one that asks and you let it
 ([`lead.answers`](configuration.md#lead)). It never answers a permission, and a
 question that waits in its own terminal is answered there.

@@ -9,11 +9,16 @@ use volee_proto::act::{AnswerAgent, AnswerParams};
 use crate::connect::connect_or_start;
 use crate::text::printable;
 
-pub(crate) async fn run(agent: String, answers: Vec<String>) -> Result<()> {
+pub(crate) async fn run(
+    agent: String,
+    question: Option<String>,
+    answers: Vec<String>,
+) -> Result<()> {
     let client = connect_or_start().await?;
     let acted = client
         .call::<AnswerAgent>(AnswerParams {
             agent: agent.clone(),
+            question,
             answers,
             by: std::env::var("CLAUDE_CODE_SESSION_ID")
                 .ok()

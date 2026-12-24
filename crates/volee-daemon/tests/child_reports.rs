@@ -580,12 +580,18 @@ async fn called_by(running: &mut Running, caller: &str) {
     .await;
 }
 
-/// `volee answer api blue`, from a command that says it is `says`.
-async fn answer(running: &Running, says: Option<&str>) -> volee_proto::act::Acted {
+/// `volee answer api --question <card> blue`, from a command that says it is
+/// `says`.
+async fn answer(
+    running: &Running,
+    says: Option<&str>,
+    card: Option<&str>,
+) -> volee_proto::act::Acted {
     running
         .client
         .call::<AnswerAgent>(AnswerParams {
             agent: "api".to_owned(),
+            question: card.map(str::to_owned),
             answers: vec!["blue".to_owned()],
             by: says.map(str::to_owned),
         })
@@ -617,10 +623,12 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
     let hook = tokio::spawn(async move { post(addr, "PermissionRequest", &question).await });
     let held = until(&mut running.updates, |s| !s.decisions.is_empty()).await;
     let card = held.decisions[0].id.clone();
+    let short = volee_proto::act::short_id(&card);
+    let short = Some(short.as_str());
 
     // Off: its own lead is refused, and the person's card stays.
     called_by(&mut running, "s-lead").await;
-    let off = answer(&running, Some("s-lead")).await;
+    let off = answer(&running, Some("s-lead"), short).await;
     assert!(
         !off.ok && off.message.contains("lead = { answers = true }"),
         "{off:?}"
@@ -628,7 +636,7 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
     // On: the coordinator is refused, even when it says it is the lead.
     let_it(true);
     called_by(&mut running, "s-coord").await;
-    let coordinator = answer(&running, Some("s-lead")).await;
+    let coordinator = answer(&running, Some("s-lead"), short).await;
     assert!(
         !coordinator.ok && coordinator.message.contains("refunds is a coordinator"),
         "{coordinator:?}"
@@ -656,9 +664,23 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
     assert!(!hook.is_finished(), "the question still waits");
 
     called_by(&mut running, "s-lead").await;
-    let done = answer(&running, None).await;
+    // The lead names the question it read: never the one asked meanwhile.
+    for wrong in [None, Some("abc123")] {
+        let blind = answer(&running, None, wrong).await;
+        assert!(
+            !blind.ok
+                && blind.message.contains("Which color?")
+                && blind.message.contains(short.unwrap()),
+            "it says what is asked now: {blind:?}"
+        );
+    }
+    assert!(!hook.is_finished(), "nothing was answered");
+    let done = answer(&running, None, short).await;
     assert!(done.ok, "{done:?}");
-    assert_eq!(done.message, "answered by the lead boss");
+    assert_eq!(
+        done.message,
+        "answered by the lead boss: \"Which color?\": blue"
+    );
     let answered: Value = serde_json::from_str(&hook.await.unwrap()).unwrap();
     assert!(answered.to_string().contains("blue"), "{answered}");
     let settled = until(&mut running.updates, |s| s.decisions.is_empty()).await;
@@ -667,7 +689,7 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
 
     // Whoever comes second is told who was first.
     called_by(&mut running, "nobody").await;
-    let late = answer(&running, None).await;
+    let late = answer(&running, None, short).await;
     assert!(
         !late.ok && late.message.contains("answered by the lead boss"),
         "{late:?}"
@@ -705,7 +727,7 @@ async fn a_tool_permission_stays_the_persons_even_when_the_lead_answers_for_them
     let hook = tokio::spawn(async move { post(addr, "PermissionRequest", &request).await });
     let held = until(&mut running.updates, |s| !s.decisions.is_empty()).await;
     called_by(&mut running, "s-lead").await;
-    let said = answer(&running, None).await;
+    let said = answer(&running, None, None).await;
     assert!(
         !said.ok && said.message.contains("Only the person gives"),
         "{said:?}"

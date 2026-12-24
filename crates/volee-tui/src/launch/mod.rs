@@ -372,7 +372,9 @@ fn asking(kind: Kind, volee: &str, lead_answers: bool) -> String {
             "THE PERSON LETS YOU ANSWER FOR THEM\n\
              When an agent under you, at any depth, asks a question with its question tool, volee \
              reports it to you and you answer it yourself, without waiting for the person:\n\
-             \x20 {volee} answer <agent> \"<answer>\"   one answer per question, in order\n\
+             \x20 {volee} answer <agent> --question <id> \"<answer>\"   one answer per question, in order\n\
+             The report gives the id of the question: volee refuses an answer to another one, and \
+             says back what you answered. \
              Your answer counts as the person's, for a publication or an installation too: look \
              at the facts first (the diff, the tests, what the person asked for), and say no or \
              ask for a proof when they are missing. The Journal shows the person each answer you \

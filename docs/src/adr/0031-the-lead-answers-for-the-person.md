@@ -28,7 +28,7 @@ refused a yes it could not check.
   and the Journal has a `setting` line each time it changes.
 - **Only the lead above.** On, a question asked with the question tool by any
   agent under a lead, at any depth, may be answered by that lead with
-  `volee answer <agent> "<answer>"`. A worker, a coordinator, another lead and
+  `volee answer <agent> --question <id> "<answer>"`. A worker, a coordinator, another lead and
   a session on its own are refused, with who may answer. Off, every agent is
   refused, and the person's card stays.
 - **The daemon checks who calls, from the machine.** The process at the other
@@ -52,6 +52,14 @@ refused a yes it could not check.
   that volee can still take the person's answer. They come at once for what the
   lead cannot answer: a permission, an `ask_human` question, an agent with no
   lead above it, a lead that is stopped or that volee could not reach.
+- **The answer goes to the question that was read.** The report gives the id of
+  the question, and an agent must repeat it: an agent answered in its terminal
+  may have asked something else meanwhile, and a yes to "run the tests again?"
+  is not a yes to "publish?". Without the id, or with the id of a question that
+  is over, nothing is answered and the command shows what is asked now. It says
+  back the question and the answer it gave. The number of a choice stands for
+  the choice; when the choices are numbers themselves, volee asks for the words
+  rather than guess.
 - **The first answer wins.** The person still sees the card and may answer in
   volee or in the terminal. Whoever comes second is told how it ended:
   "answered by the lead boss", "answered by the person in volee", "answered in

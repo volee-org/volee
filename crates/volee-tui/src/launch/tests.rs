@@ -534,7 +534,10 @@ fn the_briefs_say_whose_yes_counts() {
     assert!(!off.contains("answer <agent>"), "{off}");
     let on = told(Kind::Lead, true);
     assert!(on.contains("THE PERSON LETS YOU ANSWER FOR THEM"), "{on}");
-    assert!(on.contains("answer <agent> \"<answer>\""), "{on}");
+    assert!(
+        on.contains("answer <agent> --question <id> \"<answer>\""),
+        "{on}"
+    );
     assert!(on.contains("- A tool permission: volee refuses it"), "{on}");
     assert!(on.contains("- A yes to losing something"), "{on}");
     assert!(on.contains("`--remove` or `--frozen`"), "{on}");

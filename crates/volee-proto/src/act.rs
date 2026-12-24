@@ -186,22 +186,78 @@ pub struct DecideParams {
     pub decision: Decision,
 }
 
+/// The short id of a card, as a command names it: the last characters of its
+/// id, which are the random ones.
+pub fn short_id(id: &str) -> String {
+    let skip = id.chars().count().saturating_sub(6);
+    id.chars().skip(skip).collect::<String>().to_lowercase()
+}
+
+/// What `given` says to `question`: the choice it numbers (`1`, or `1, 3`
+/// when several may be chosen), else the words themselves.
+fn choice(question: &serde_json::Value, given: &str) -> Result<String, String> {
+    let given = given.trim();
+    let labels: Vec<&str> = question
+        .get("options")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|option| option.get("label").and_then(serde_json::Value::as_str))
+        .collect();
+    if labels.contains(&given) {
+        return Ok(given.to_owned());
+    }
+    let several = question
+        .get("multiSelect")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or_default();
+    let numbers: Option<Vec<usize>> = given
+        .split(',')
+        .map(|part| part.trim().parse::<usize>().ok())
+        .collect();
+    let chosen: Option<Vec<&str>> = numbers
+        .filter(|numbers| several || numbers.len() == 1)
+        .and_then(|numbers| {
+            numbers
+                .into_iter()
+                .map(|n| labels.get(n.checked_sub(1)?).copied())
+                .collect()
+        });
+    let Some(chosen) = chosen else {
+        return Ok(given.to_owned());
+    };
+    // "How many?" with the choices 2 and 4: is "1" the first, or one?
+    if labels
+        .iter()
+        .any(|label| label.starts_with(|c: char| c.is_ascii_digit()))
+    {
+        return Err(format!(
+            "\"{given}\" may be the number of a choice or the answer itself: say the choice in \
+             its own words ({})",
+            labels.join(", ")
+        ));
+    }
+    Ok(chosen.join(", "))
+}
+
 /// The answers `given` in order, by the text of each of the card's
-/// `questions`.
+/// `questions`. The number of a choice stands for the choice.
 ///
 /// # Errors
 ///
-/// When there is not one answer per question; the error lists the questions.
+/// When there is not one answer per question, the error lists the questions;
+/// when a number may mean two things, it says so.
 pub fn answers_in_order(
     questions: &serde_json::Value,
     given: &[String],
 ) -> Result<BTreeMap<String, String>, String> {
-    let texts: Vec<&str> = questions
+    let asked: Vec<(&str, &serde_json::Value)> = questions
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|q| q.get("question").and_then(serde_json::Value::as_str))
+        .filter_map(|q| Some((q.get("question")?.as_str()?, q)))
         .collect();
+    let texts: Vec<&str> = asked.iter().map(|(text, _)| *text).collect();
     if texts.is_empty() {
         return Err("the question has no text volee can answer".to_owned());
     }
@@ -218,11 +274,11 @@ pub fn answers_in_order(
             list.join("\n")
         ));
     }
-    Ok(texts
+    asked
         .into_iter()
-        .map(str::to_owned)
-        .zip(given.iter().map(|a| a.trim().to_owned()))
-        .collect())
+        .zip(given)
+        .map(|((text, question), given)| Ok((text.to_owned(), choice(question, given)?)))
+        .collect()
 }
 
 /// Parameters of [`AnswerAgent`].
@@ -230,6 +286,10 @@ pub fn answers_in_order(
 pub struct AnswerParams {
     /// The agent that asks: its name, its session id or the start of it.
     pub agent: String,
+    /// The short id ([`short_id`]) of the question answered. An agent must
+    /// say it: the one it read may no longer be the one asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<String>,
     /// One answer per question, in order.
     pub answers: Vec<String>,
     /// The session the caller says it is; the daemon believes its process
@@ -732,5 +792,36 @@ mod tests {
         let error = answers_in_order(&questions, &given[..1]).expect_err("one is missing");
         assert!(error.contains("2. Which host?"), "{error}");
         assert!(answers_in_order(&serde_json::Value::Null, &given).is_err());
+    }
+
+    #[test]
+    fn the_number_of_a_choice_is_the_choice() {
+        let ask = |labels: &[&str], several: bool, given: &str| {
+            let options: Vec<_> = labels
+                .iter()
+                .map(|l| serde_json::json!({ "label": l }))
+                .collect();
+            let questions = serde_json::json!([
+                {"question": "Q?", "multiSelect": several, "options": options}
+            ]);
+            answers_in_order(&questions, &[given.to_owned()]).map(|a| a["Q?"].clone())
+        };
+        assert_eq!(ask(&["yes", "no"], false, "1").as_deref(), Ok("yes"));
+        assert_eq!(ask(&["yes", "no"], false, " 2 ").as_deref(), Ok("no"));
+        assert_eq!(ask(&["a", "b", "c"], true, "1, 3").as_deref(), Ok("a, c"));
+        // Words, a number no choice has, and a list where one is chosen.
+        assert_eq!(ask(&["yes", "no"], false, "later").as_deref(), Ok("later"));
+        assert_eq!(ask(&["yes", "no"], false, "3").as_deref(), Ok("3"));
+        assert_eq!(ask(&["a", "b"], false, "1, 2").as_deref(), Ok("1, 2"));
+        // Choices that are numbers: their own words win, the rest is not guessed.
+        assert_eq!(ask(&["2", "4"], false, "2").as_deref(), Ok("2"));
+        assert!(ask(&["2", "4"], false, "1").is_err());
+        assert_eq!(ask(&["8080", "9090"], false, "8081").as_deref(), Ok("8081"));
+    }
+
+    #[test]
+    fn a_short_id_is_the_random_end() {
+        assert_eq!(short_id("01JFX3K8Q2ZR7M5N9P4TABCDEF"), "abcdef");
+        assert_eq!(short_id("d1"), "d1");
     }
 }

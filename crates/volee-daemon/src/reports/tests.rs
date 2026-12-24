@@ -1034,7 +1034,11 @@ fn with_the_lead_answering_a_question_wakes_it_at_any_depth_and_only_tells_the_c
     let found = super::events(&tree, &no_stops(), &HashSet::new(), true, "volee", NOW);
     assert_eq!(found.len(), 2, "{found:?}");
     let to = |parent: &str| found.iter().find(|e| e.parent == parent).expect("told");
-    assert!(to("lead").text.contains("volee answer api \"<answer>\""));
+    assert!(
+        to("lead")
+            .text
+            .contains("volee answer api --question d1 \"<answer>\"")
+    );
     assert!(to("lead").what.wakes() && !to("coord").what.wakes());
     assert!(!to("coord").text.contains("volee answer"));
     // Two levels up is still above: the report is not taken back.

@@ -494,9 +494,11 @@ pub(crate) fn events(
                             summary.clone(),
                             format!(
                                 "{asked} The person lets you answer it for them, and your answer \
-                                 counts as theirs: {program} answer {called} \"<answer>\" (one \
-                                 answer per question, in order). They may answer first; volee \
-                                 tells you then."
+                                 counts as theirs: {program} answer {called} --question \
+                                 {} \"<answer>\" (one answer per question, in order: the words, \
+                                 or the number of the choice). They may answer first; volee \
+                                 tells you then.",
+                                volee_proto::act::short_id(&card.id)
                             ),
                         )
                     });

@@ -13,7 +13,7 @@ use volee_proto::act::{
     Acted, AgentRef, AnswerParams, BranchFate, ChangedFile, DecideParams, Decision, EditorInfo,
     EditorParams, EditorRun, Extended, Finding, FixParams, IdParams, JournalLine, JournalPage,
     JournalParams, MergeParams, ReviewView, Risk, RiskParams, RunIn, Settings, Tidied,
-    TidyWorktree, WorkView, WorktreeList, WorktreeRow,
+    TidyWorktree, WorkView, WorktreeList, WorktreeRow, short_id,
 };
 use volee_proto::methods::AgentCard;
 use volee_proto::mission::display_name;
@@ -163,14 +163,21 @@ pub(crate) async fn answer_agent(
         Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
         Err(why) => return Ok(acted(false, why)),
     };
-    let held = services
+    let named = params.question.as_deref().map(str::to_lowercase);
+    let is_named = |id: &str| {
+        named
+            .as_deref()
+            .is_none_or(|n| short_id(id) == n || id.to_lowercase() == n)
+    };
+    let asked: Vec<DecisionCard> = services
         .decisions
         .cards()
         .into_iter()
-        .find(|c| c.session_id == child && c.kind == DecisionKind::Question);
+        .filter(|c| c.session_id == child && c.kind == DecisionKind::Question)
+        .collect();
     let late = |services: &Services| {
         settled(services, |s| {
-            s.session_id == child && s.kind == DecisionKind::Question
+            s.session_id == child && s.kind == DecisionKind::Question && is_named(&s.id)
         })
         .map_or_else(
             || {
@@ -183,6 +190,29 @@ pub(crate) async fn answer_agent(
             |how| format!("too late: the question of {} was {how}", params.agent),
         )
     };
+    // The question to answer is the one that was read: an agent names it, and
+    // the person does when there are several.
+    let held = asked.iter().find(|c| is_named(&c.id)).cloned();
+    if !asked.is_empty()
+        && (held.is_none() || named.is_none() && (lead.is_some() || asked.len() > 1))
+    {
+        let now: Vec<String> = asked
+            .iter()
+            .map(|c| format!("--question {}: \"{}\"", short_id(&c.id), c.summary))
+            .collect();
+        let why = match &named {
+            Some(id) => format!("{} no longer asks the question {id}", params.agent),
+            None => "say which question you answer".to_owned(),
+        };
+        return Ok(acted(
+            false,
+            format!(
+                "nothing was answered: {why}. {} asks now: {}",
+                params.agent,
+                now.join("; ")
+            ),
+        ));
+    }
     let Some(card) = held else {
         let permission = services
             .decisions
@@ -217,11 +247,24 @@ pub(crate) async fn answer_agent(
     {
         Ok(()) => {
             record(shared, &card, &decision, lead.as_ref()).await;
-            Ok(acted(true, how))
+            // Said back, so that whoever answered sees what they answered.
+            Ok(acted(true, format!("{how}: {}", said(&decision))))
         }
         Err(crate::decisions::DecideError::Gone) => Ok(acted(false, late(&services))),
         Err(crate::decisions::DecideError::Invalid(why)) => Ok(acted(false, why)),
     }
+}
+
+/// Each question with its answer.
+fn said(decision: &Decision) -> String {
+    let Decision::Answer { answers } = decision else {
+        return String::new();
+    };
+    answers
+        .iter()
+        .map(|(question, answer)| format!("\"{question}\": {answer}"))
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 /// Writes a decision in the journal, with the agent's branch when it has one,
