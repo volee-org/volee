@@ -86,4 +86,4 @@ def run(j):
 
 
 if __name__ == "__main__":
-    J.main("end-agent-rex", run, sandbox="gamma", description=__doc__)
+    J.main("end-agent-rex", run, sandbox="gamma", description=__doc__, rex=True)

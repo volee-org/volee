@@ -92,4 +92,4 @@ def run(j):
 
 
 if __name__ == "__main__":
-    J.main("live-view-resize", run, sandbox="gamma", description=__doc__)
+    J.main("live-view-resize", run, sandbox="gamma", description=__doc__, rex=True)

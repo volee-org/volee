@@ -126,7 +126,7 @@ def run(j):
                 path for path in others
                 if os.path.exists(os.path.join(path, ".claude", "settings.local.json"))
                 and token in (J.read_text(os.path.join(path, ".claude", "settings.local.json")) or "")])
-    j.check("the person's own ~/.claude/settings.json did not change", digest(J.ACCOUNT_SETTINGS) == real)
+    j.check("the person's own ~/.claude/settings.json did not change", J.account_left_alone(real))
     j.config()  # the journey's own config.lua says the hook port again
 
     ui.keys("m")
@@ -139,7 +139,7 @@ def run(j):
     j.check("repos.json names the sandbox, only the sandbox",
             box.path in (J.read_text(repos_file) or "")
             and not any(path in (J.read_text(repos_file) or "") for path in others))
-    j.check("the person's own ~/.claude/settings.json still did not change", digest(J.ACCOUNT_SETTINGS) == real)
+    j.check("the person's own ~/.claude/settings.json still did not change", J.account_left_alone(real))
 
     ui.keys("Enter")
     j.check("Enter closes the setup on the sessions",

@@ -23,7 +23,7 @@ def run(j):
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
     N.log_claude(j)
-    real = J.Guard.digest_settings()
+    real = J.digest(J.ACCOUNT_SETTINGS)
     repos_file = os.path.join(j.config_dir, "repos.json")
     j.require("the journey's daemon starts", j.start_daemon())
     os.remove(j.config_file)
@@ -94,7 +94,7 @@ def run(j):
               N.to_end(j, ui))
     ui.show("the result")
     j.check("repos.json was written by that one Enter", bool(J.read_text(repos_file)), J.read_text(repos_file))
-    j.check("the person's own ~/.claude/settings.json did not change", J.Guard.digest_settings() == real)
+    j.check("the person's own ~/.claude/settings.json did not change", J.account_left_alone(real))
 
 
 if __name__ == "__main__":

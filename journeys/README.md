@@ -91,8 +91,8 @@ automatic review off. Nothing of yours is read into it:
   folder outside the run, so no session, no `--bg` and no background daemon can reach your
   account. Claude Code's background daemon is keyed by that folder
   (`/tmp/cc-daemon-<uid>/<sha256(folder)[:8]>`): each run has its own, stopped at the end and checked
-  to be gone. The guard also watches, every 250 ms, that the daemons of your own account
-  (key of `~/.claude`) do not change, and stops the run if they do. `claude` gets the person's `HOME` (so `~` in a rule or a path means what it means to them) but the run's `CLAUDE_CONFIG_DIR`: measured with a fake HOME holding a `.claude.json` and a `.claude/settings.json`, a call wrote neither and put everything in the configuration directory. The shim also filters
+  to be gone. Outside the fence (below) the guard also watches, every 250 ms, that the daemons of your own
+  account (key of `~/.claude`) do not change, and stops the run if they do. `claude` gets the person's `HOME` (so `~` in a rule or a path means what it means to them) but the run's `CLAUDE_CONFIG_DIR`: measured with a fake HOME holding a `.claude.json` and a `.claude/settings.json`, a call wrote neither and put everything in the configuration directory. The shim also filters
   `claude agents --json` to the sessions of this run. The transcripts are in the run's folder, not
   in your `~/.claude/projects`.
 - The sessions a journey starts read the sandbox's settings, volee's hooks and the run's own
@@ -100,10 +100,21 @@ automatic review off. Nothing of yours is read into it:
 - `VOLEE_COMMAND` is the absolute path of a wrapper, `bin/volee` in the run's directory,
   that sets the whole environment again. volee types that word into new panes, whose
   shell has the machine's PATH: it can only reach the binary under test and its files.
-- Every run ends with two checks: the volee installed on the machine (the directory `journeys/journey.py` names) was never
-  started, and its files, `~/.config/volee` and `~/.local/state/volee/daemon` did not
-  change. What a daemon you left running writes (database, logs) is not watched. If you
-  open your own volee during a run, these checks can fail: close it and run again.
+- On macOS a journey runs inside a fence (`journeys/fence.py`): `sandbox-exec` refuses, to it
+  and to all it starts, even what detaches (the tmux server, Claude Code's background service),
+  to write in `~/.claude`, `~/.claude.json`, `~/.config/volee`, `~/.local/state/volee` and
+  `~/.local/bin/volee`, to call the daemons of your account or your volee's, to run the
+  installed volee, and to send a signal to a process that is not the run's. The system logs each
+  refusal with the tag of the run: the journey is stopped at the first one, which names the
+  program and the file. **You can use your own volee and Claude Code during a run**: what you
+  write has no tag, and stops nothing. Every run first makes one refusal on a file of its own;
+  when it is not refused, or not logged, the run fails.
+- The fence does not reach what a server started before the run starts, so the journeys that
+  open panes in Rex (`rex=True` in their `J.main`) run without it, and so does every journey on
+  another system than macOS. They compare before and after, as all did: the installed volee was
+  never started, its files, your `settings.json` and the daemons of your account did not change.
+  Not watched: what a daemon you left running writes (database, logs). If you use your own volee
+  during one of these, it can fail: close it and run again.
 
 Your own volee daemon, if one runs, sees the journey's sessions like any other session
 of the machine, for the time of the run.

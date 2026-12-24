@@ -26,7 +26,7 @@ def run(j):
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
     N.log_claude(j)
-    real = J.Guard.digest_settings()
+    real = J.digest(J.ACCOUNT_SETTINGS)
     j.require("the journey's daemon starts", j.start_daemon())
     os.remove(j.config_file)  # An empty home: the guided start opens by itself.
 
@@ -103,7 +103,7 @@ def run(j):
     ui.keys(N.BACK)
     j.check("ctrl+q again", N.closed(ui, SETUP) and N.session_alive(j, SETUP))
     j.check("the person's own ~/.claude/settings.json did not change",
-            J.Guard.digest_settings() == real)
+            J.account_left_alone(real))
 
     # ---- a worker, from + ------------------------------------------------------------------------------------
     # The wizard is left as a person leaves it: a fresh volee, on its list this time.
@@ -150,7 +150,7 @@ def run(j):
     j.check("ctrl+q", N.closed(ui, worker) and N.session_alive(j, worker))
     ui.show("the end")
     j.check("the person's own ~/.claude/settings.json did not change",
-            J.Guard.digest_settings() == real)
+            J.account_left_alone(real))
     j.check("no settings file was written in the sandbox",
             J.read_text(j.sandbox.hooks_file) == j.sandbox.hooks_before)
 

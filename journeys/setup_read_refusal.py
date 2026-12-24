@@ -261,7 +261,7 @@ def _run(j, sandbox, real, v):
             [(c["result"] or "")[:100] for c in mark_calls])
     ui.show("after the forced turns")
     j.check("the person's own ~/.claude/settings.json did not change",
-            digest(J.ACCOUNT_SETTINGS) == real)
+            J.account_left_alone(real))
 
 
 if __name__ == "__main__":

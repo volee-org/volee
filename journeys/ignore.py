@@ -67,7 +67,7 @@ def run(j):
               j.wait(lambda: not ignored(), 15), str(ignored()))
     ui.keys("Escape")
     j.require("the session comes back on the screen", ui.sees(name, timeout=30))
-    j.check("the account's settings did not change", digest(J.ACCOUNT_SETTINGS) == real)
+    j.check("the account's settings did not change", J.account_left_alone(real))
     j.check("no hooks were written in the sandbox",
             J.read_text(box.hooks_file) == box.hooks_before)
 

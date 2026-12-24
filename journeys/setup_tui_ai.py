@@ -195,7 +195,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.check("repos.json was written by that one Enter",
             bool(J.read_text(repos_file)), J.read_text(repos_file))
     j.check("the person's own ~/.claude/settings.json did not change",
-            digest(J.ACCOUNT_SETTINGS) == real)
+            J.account_left_alone(real))
     j.check("no settings file was written in the sandbox",
             J.read_text(j.sandbox.hooks_file) == j.sandbox.hooks_before)
 
