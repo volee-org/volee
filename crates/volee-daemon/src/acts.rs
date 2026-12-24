@@ -969,12 +969,15 @@ struct Facts {
 async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
     let services = services(shared)?;
     let view = services.agents.latest().await;
+    let unseen = services.agents.unseen().await;
     let mut repos = BTreeMap::new();
     let mut live = Vec::new();
     for agent in &view.agents {
         if let Some(repo) = &agent.repo {
             repos.entry(repo.root.clone()).or_insert(None);
         }
+    }
+    for agent in view.agents.iter().chain(&unseen) {
         if agent.alive {
             let dir = agent
                 .repo

@@ -1,16 +1,19 @@
 """Closing a mission stops the programs its agents left, and nobody else's.
 
 A lead (haiku) starts a mission with one worker, whose task is to run a small program and
-commit a file. The program detaches itself at once (its parent is process 1, its directory
-`/`), so only the variable volee gave the agent ties it to the mission. The journey starts
-the same program twice itself: as somebody else's, away from the worktree, and once a shell
-that waits inside the worker's worktree, as a person would have one open. The person merges
-the work. `volee mission close --dry-run` announces that it would stop the first, that the
-shell only seems left, with the command that stops it, and does not name the other; nothing
-is stopped. The close stops the first and only it: the shell lives, its worktree is kept and
-the report names both; no Claude Code process is among what it stopped. The person ends
-their shell and closes again, by `space a c` on the worker: the worktree goes. Proved by the process table, the
-disk and the command's report, never by an agent's words.
+commit a file. The program detaches itself at once (its parent is process 1), so only what
+volee and Claude Code put in its environment, and the worktree it works in, tie it to the
+mission. The worker runs it a second time in `/`, as a service a command starts on demand
+would be: its marks are the same, and nothing says whom it serves. The journey starts the
+same program itself: as somebody else's, away from the worktree, and once a shell that waits
+inside the worker's worktree, as a person would have one open. The person merges the work.
+`volee mission close --dry-run` announces that it would stop the first, that the second and
+the shell only seem left, with the command that stops them, and does not name the other;
+nothing is stopped. The close stops the first and only it: the second and the shell live,
+its worktree is kept and the report names both; no Claude Code process is among what it
+stopped. The person ends their shell and closes again, by `space a c` on the worker: the
+worktree goes. Proved by the process table, the disk and the command's report, never by an
+agent's words.
 
     python3 journeys/close_programs.py
 """
@@ -31,7 +34,7 @@ int main(int argc, char **argv) {
   if (argc < 2 || fork() != 0) return 0;
   setsid();
   if (fork() != 0) return 0;
-  if (chdir("/") != 0) return 1;
+  if (argc > 2 && chdir(argv[2]) != 0) return 1;
   FILE *file = fopen(argv[1], "w");
   if (!file) return 1;
   fprintf(file, "%d", (int)getpid());
@@ -59,7 +62,7 @@ def run(j):
     J.write_text(source, SOURCE)
     built = subprocess.run(["cc", "-o", program, source], capture_output=True, text=True, check=False)
     j.require("the program that outlives its agent is built", built.returncode == 0, built.stderr[:300])
-    pids = {who: os.path.join(j.workdir, who + ".pid") for who in ("agent", "other")}
+    pids = {who: os.path.join(j.workdir, who + ".pid") for who in ("agent", "service", "other")}
     shells = []
     try:
         _run(j, program, pids, shells)
@@ -85,10 +88,11 @@ def _run(j, program, pids, shells):
     j.require("the Tree is up", ui.sees("1 Tree"))
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
             '{} "Launch exactly one worker named {} in the repository {} with this task: run '
-            'this Bash command: {} {} , then create the file trials/{}.txt containing ok, run '
+            'this Bash command: {} {} && {} {} / , then create the file trials/{}.txt containing ok, run '
             'git add trials/{}.txt and git commit -m \'feat: add ok\'. Nothing else." '
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
-            ).format(j.binary, mission, worker, sandbox, program, pids["agent"], worker, worker, sandbox)
+            ).format(j.binary, mission, worker, sandbox, program, pids["agent"],
+                     program, pids["service"], worker, worker, sandbox)
     new_lead(j, ui, lead, task)
     ui.keys("Enter")
     line = j.wait(lambda: claude_line(lead), 60)
@@ -117,7 +121,10 @@ def _run(j, program, pids, shells):
     j.require("the worker started the program", left)
     j.require("which detached itself: its parent is process 1",
               row(left).split()[:2] == ["1", program], row(left))
-    subprocess.run([program, pids["other"]], check=True, env=j.person)
+    service = J.read_text(pids["service"])
+    j.require("and one that works in `/`, detached too",
+              service and row(service).split()[:2] == ["1", program], row(service) if service else None)
+    subprocess.run([program, pids["other"], "/"], check=True, env=j.person)
     j.require("somebody else runs the same program", j.wait(lambda: J.read_text(pids["other"]), 10))
     other = J.read_text(pids["other"])
     shell = subprocess.Popen(["sh"], cwd=tree, env=j.person, stdin=subprocess.PIPE)
@@ -133,6 +140,8 @@ def _run(j, program, pids, shells):
     j.check("that the shell only seems left, and how to stop it oneself",
             "nothing proves it: sh (pid {}".format(shell.pid) in dry.stdout
             and "kill {}".format(shell.pid) in dry.stdout, dry.stdout[:1500])
+    j.check("so does what the worker started in `/`",
+            "nothing proves it: {} (pid {}".format(NAME, service) in dry.stdout, dry.stdout[:1500])
     j.check("and it does not name somebody else's", "pid {}".format(other) not in dry.stdout, dry.stdout[:1500])
     j.check("nothing is stopped by it", bool(row(left)) and bool(row(other)) and shell.poll() is None)
     plan = json.loads(j.volee("mission", "close", mission, "--dry-run", "--json").stdout or "{}")
@@ -148,6 +157,8 @@ def _run(j, program, pids, shells):
     j.check("and the report says so",
             "Stopped a program the mission had left: {} (pid {}".format(NAME, left) in done.stdout,
             done.stdout[:1500])
+    j.check("what the worker started in `/` still runs, and the report shows it",
+            bool(row(service)) and "pid {}".format(service) in done.stdout, done.stdout[:1500])
     j.check("somebody else's program still runs, and is not named",
             bool(row(other)) and "pid {}".format(other) not in done.stdout, done.stdout[:1500])
     j.check("the shell in the worktree still runs", shell.poll() is None)

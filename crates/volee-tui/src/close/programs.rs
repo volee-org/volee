@@ -41,9 +41,11 @@ pub struct Program {
     pub ppid: u32,
     /// The program's name.
     pub name: String,
-    /// When it started, as `ps` writes it: with its pid, what tells it apart
-    /// from another program that reuses the pid.
+    /// When it started, as `ps` writes it, for people.
     pub since: String,
+    /// When it started, the same at every reading: with its pid, what tells it
+    /// apart from another program that reuses the pid.
+    pub start: String,
     /// Its working directory, when known.
     pub cwd: Option<PathBuf>,
     /// The path of its program, as `ps` gives it.
@@ -60,7 +62,7 @@ pub struct Program {
 impl Program {
     /// The very same process, not another that reuses its pid.
     pub(super) fn is(&self, other: &Self) -> bool {
-        self.pid == other.pid && self.since == other.since
+        self.pid == other.pid && self.start == other.start
     }
 
     /// One line, for people.
@@ -87,6 +89,7 @@ fn named(row: Row) -> Option<Program> {
         ppid: row.ppid,
         name,
         since: row.since,
+        start: row.start,
         path: row.path,
         ..Program::default()
     })
@@ -216,11 +219,11 @@ fn shared(program: &Program) -> bool {
         .iter()
         .any(|shared| name.trim_start_matches('-').starts_with(shared))
         || program.path.contains("/claude/versions/")
-        || program
-            .command
-            .split_whitespace()
-            .take(3)
-            .any(|word| word.contains("claude-code") || word.ends_with("/claude"))
+        || program.command.split_whitespace().take(3).any(|word| {
+            word.contains("claude-code")
+                || word.contains("/claude/versions/")
+                || word.ends_with("/claude")
+        })
 }
 
 /// The descendants of `roots` in `machine`, without them.

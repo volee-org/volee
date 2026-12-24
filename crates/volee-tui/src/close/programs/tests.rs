@@ -251,7 +251,7 @@ fn only_a_program_with_the_same_pid_and_start_time_survives() {
         program(3, 0, None),
     ];
     let mut reused = program(2, 0, None);
-    reused.since = "Sun Dec 21 01:00:00 2026".to_owned();
+    reused.start = "Sun Dec 21 01:00:00 2026".to_owned();
     let now = vec![program(1, 0, None), reused];
     assert_eq!(survivors(&before, &now), [program(1, 0, None)]);
 }
@@ -322,7 +322,7 @@ fn a_real_descendant_of_an_agent_process_is_seen() {
     // Another agent's now, or another start time: nothing is sent.
     let kept = sleeper.as_ref().map(|sleep| {
         let other = Program {
-            since: "Sun Dec 21 01:00:00 2026".to_owned(),
+            start: "Sun Dec 21 01:00:00 2026".to_owned(),
             ..sleep.clone()
         };
         (
@@ -419,6 +419,7 @@ fn a_table_that_was_not_read_is_not_an_empty_one() {
         ppid: 1,
         age_s: 1,
         since: "Sat Dec 20 10:11:12 2026".to_owned(),
+        start: "8765432".to_owned(),
         path: "/bin/test".to_owned(),
     };
     let rows = || Some(vec![row.clone()]);
@@ -433,4 +434,30 @@ fn a_table_that_was_not_read_is_not_an_empty_one() {
             .unwrap_err()
             .contains("where")
     );
+}
+
+#[test]
+fn a_start_that_ps_rounds_differently_is_the_same_program() {
+    let seen = |since: &str, start: &str| Program {
+        pid: 7,
+        since: since.to_owned(),
+        start: start.to_owned(),
+        ..Program::default()
+    };
+    let first = seen("Sat Dec 20 10:11:12 2026", "8765432");
+    assert!(first.is(&seen("Sat Dec 20 10:11:13 2026", "8765432")));
+    assert!(!first.is(&seen("Sat Dec 20 10:11:12 2026", "9999999")));
+}
+
+#[test]
+fn the_service_of_claude_code_is_shared_whatever_its_name_is() {
+    // Linux names a program by its file, and that of Claude Code is its version.
+    let service = Program {
+        pid: 7,
+        name: "2.1.346".to_owned(),
+        path: "2.1.346".to_owned(),
+        command: "/home/me/.local/share/claude/versions/2.1.346 daemon run".to_owned(),
+        ..Program::default()
+    };
+    assert!(shared(&service));
 }

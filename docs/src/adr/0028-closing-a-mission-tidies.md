@@ -25,7 +25,8 @@ daemon does not have, so no other client could apply it.
   (`records.close_mission`) and `volee mission close` all call it. It refuses
   while an agent of the mission works, waits for the person (permission,
   question, dialog), stopped on an error, or has a subagent working. Finished
-  work no longer holds it open.
+  work no longer holds it open. The client judges it on a fresh reading right
+  before it stops the first agent: the plan the person read may be minutes old.
 - `volee mission close <name> [--summary <line>] [--dry-run] [--json]` does what
   `space a c` does. A refusal is printed on stderr, with a non-zero exit code.
   `--dry-run` and the window of `space a c` say, before anything happens, what

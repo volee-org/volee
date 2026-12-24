@@ -142,6 +142,8 @@ struct Inner {
     /// Whether the last listing failed, so that a failure is logged once.
     failing: bool,
     memory: Memory,
+    /// The living agents with no card, because their project is ignored.
+    unseen: Vec<AgentCard>,
     /// How many readings succeeded, so that the first one always counts.
     read_count: u64,
 }
@@ -227,6 +229,12 @@ impl Agents {
         self.get(Duration::MAX).await
     }
 
+    /// The living agents of the last reading that have no card, because their
+    /// project is ignored: they work somewhere all the same.
+    pub(crate) async fn unseen(&self) -> Vec<AgentCard> {
+        self.inner.lock().await.unseen.clone()
+    }
+
     /// The agents, read again first when the last reading is older than
     /// `max_age`.
     pub(crate) async fn get(&self, max_age: Duration) -> AgentsView {
@@ -271,13 +279,17 @@ impl Agents {
                 .facts
                 .retain(|cwd, _| cards.iter().chain(&ended).any(|card| &card.cwd == cwd));
             cards.extend(ended);
-            cards.retain(|card| !sources.ignored.covers(&card.cwd));
-            (cards, memory)
+            let (mut unseen, cards): (Vec<_>, Vec<_>) = cards
+                .into_iter()
+                .partition(|card| sources.ignored.covers(&card.cwd));
+            unseen.retain(|card| card.alive);
+            (cards, unseen, memory)
         })
         .await;
         match built {
-            Ok((mut cards, memory)) => {
+            Ok((mut cards, unseen, memory)) => {
                 sort(&mut cards);
+                inner.unseen = unseen;
                 inner.memory = memory;
                 let changed = inner.view.agents != cards || inner.view.error.is_some();
                 inner.view = AgentsView {

@@ -437,7 +437,9 @@ fn a_closed_mission_that_left_nothing_says_so_and_asks_the_daemon_nothing() {
 fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_fails() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
-    fake_daemon(&dir.path().join("none.sock"), |method, _| at_rest(method));
+    fake_daemon(&dir.path().join("none.sock"), |method, _| {
+        Some(at_rest(method))
+    });
     // Lists three background sessions, refuses to stop the last one.
     let claude = dir.path().join("claude");
     let session = |n: u32| format!(r#"{{"sessionId":"w{n}","kind":"background","id":"id{n}"}}"#);
@@ -585,7 +587,9 @@ impl Drop for Outliving {
 fn what_an_agent_left_is_stopped_even_with_a_worktree_kept_but_not_with_an_agent_left() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
-    fake_daemon(&dir.path().join("none.sock"), |method, _| at_rest(method));
+    fake_daemon(&dir.path().join("none.sock"), |method, _| {
+        Some(at_rest(method))
+    });
     let claude = dir.path().join("claude");
     // It cannot stop the session `id2`.
     fs::write(
@@ -1010,12 +1014,12 @@ fn fake_daemon(
 }
 
 /// No agent works, and the rest fails.
-fn at_rest(method: &str) -> Option<Result<Value, String>> {
-    Some(if method == "ui.subscribe" {
+fn at_rest(method: &str) -> Result<Value, String> {
+    if method == "ui.subscribe" {
         Ok(serde_json::to_value(snapshot(Vec::new())).unwrap())
     } else {
         Err("no such luck".to_owned())
-    })
+    }
 }
 
 fn reach_of(dir: &Path) -> Reach {

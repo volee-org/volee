@@ -36,7 +36,9 @@ refused a yes it could not check.
   agents volee lists; the nearest agent is the caller. The session a command
   says it is only counts when no ancestor is an agent, as for an agent whose
   commands run elsewhere. The interface's own way to decide
-  (`decisions.decide`) is closed to agents altogether.
+  (`decisions.decide`) is closed to agents altogether. When the running
+  programs cannot be read, nobody knows who calls: it is refused, not taken
+  for the person.
 - **A role cannot be taken to get the right.** Only
   the person and a lead change a role, with the setting on or off since
   [0036](0036-the-lead-merges-and-tidies-on-request.md) (`volee link`), and a lead never takes a

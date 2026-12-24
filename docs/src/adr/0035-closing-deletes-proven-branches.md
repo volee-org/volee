@@ -116,6 +116,7 @@ Being proven is not enough. These are only shown, whatever they carry:
 
 When `ps` or `lsof` does not answer (each has a deadline), that is not "nothing
 runs": no program is stopped, every worktree stays, and the account says why.
+A session of an ignored project has no card, and its worktree stays too.
 
 The plan can be minutes old when the person confirms. Right before the first
 agent is stopped, the refusal of [0028](0028-closing-a-mission-tidies.md) is

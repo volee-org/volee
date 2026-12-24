@@ -165,6 +165,14 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
     );
     let mut settings = volee_config::Config::default();
     settings.review.enabled = false;
+    settings.repos.insert(
+        "alpha".to_owned(),
+        volee_config::Repo {
+            path: repo.clone(),
+            base: None,
+            merge: None,
+        },
+    );
     settings.claude.command = fake_claude.to_string_lossy().into_owned();
     let cli = GitCli::new()
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -1228,4 +1236,33 @@ async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
             "{lines:?}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_worktree_where_a_session_of_an_ignored_project_works_is_kept() {
+    use volee_proto::act::{IgnoreProject, ProjectsIgnore};
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    let client = client(&daemon.socket).await;
+    let ignored = client
+        .call::<ProjectsIgnore>(IgnoreProject {
+            path: daemon.repo.clone(),
+            reason: None,
+        })
+        .await
+        .unwrap();
+    assert!(ignored.ok, "{}", ignored.message);
+    // It has no card any more, and it still works there.
+    let kept = client
+        .call::<WorktreesTidy>(TidyWorktree {
+            repo: daemon.repo.clone(),
+            path: daemon.worktree.clone(),
+            ..TidyWorktree::default()
+        })
+        .await
+        .unwrap();
+    assert!(kept.message.contains(" is in it"), "{}", kept.message);
 }
