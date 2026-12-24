@@ -32,7 +32,7 @@ use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
 use crate::act::{Call, Open, Reply};
-use crate::app::{App, Effect, Overlay, Report};
+use crate::app::{App, Effect, Report};
 use crate::launch::{self, Repo, Setup};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
 use crate::terminal::Attach;
@@ -93,6 +93,8 @@ enum Message {
     Lost,
     Refused(String),
     Saw(Report),
+    /// What the launch of this agent said.
+    Launched(String, Report),
     /// A session started in Claude Code's background: it opens in volee's own
     /// terminal.
     Opened(Box<Attach>),
@@ -285,7 +287,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     None
                 }
                 Message::Refused(why) => {
-                    app.overlay = Some(Overlay::Told(Report {
+                    app.hear(Report {
                         title: "the daemon".to_owned(),
                         lines: vec![
                             why,
@@ -294,7 +296,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                                 app.command
                             ),
                         ],
-                    }));
+                    });
                     None
                 }
                 Message::Live(number, said) => {
@@ -330,10 +332,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     None
                 }
                 Message::Saw(report) => {
-                    app.overlay = Some(Overlay::Told(report));
+                    app.hear(report);
                     None
                 }
-                Message::Opened(attach) => Some(app.open_terminal(*attach, None)),
+                Message::Launched(name, report) => {
+                    app.launch_said(&name, report);
+                    None
+                }
+                Message::Opened(attach) => app.launched_here(*attach),
             };
             match effect {
                 // In the demo, `q` leaves it and not volee.
@@ -619,10 +625,10 @@ fn front<'a>(demo: &'a mut Option<Box<App>>, app: &'a mut App) -> &'a mut App {
 }
 
 fn told(app: &mut App, title: &str, line: &str) {
-    app.overlay = Some(Overlay::Told(Report {
+    app.hear(Report {
         title: title.to_owned(),
         lines: vec![line.to_owned()],
-    }));
+    });
 }
 
 fn fetch_settings(socket: &Path, sender: &Sender<Message>) {
@@ -1090,7 +1096,7 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
         // multiplexer switches to the new tab: no report to read first.
         let _ = match open {
             Some(attach) => sender.send(Message::Opened(Box::new(attach))),
-            None => sender.send(Message::Saw(report)),
+            None => sender.send(Message::Launched(request.name, report)),
         };
     });
 }

@@ -141,7 +141,6 @@ def run(j):
         ui.keys("c")
         j.check("c is refused, with the reason: " + name,
                 ui.sees("Not removed: " + name + " is in it"))
-        ui.keys("Escape")
     j.check("nothing was removed", all(os.path.isdir(t) for t in trees.values())
             and all("worktree-" + n in j.sandbox.read_branches() for n in names))
 
@@ -162,7 +161,6 @@ def run(j):
     ui.keys("c")
     j.check("c on it is refused: the work did not land",
             ui.sees("Not removed: no proof that its work landed"))
-    ui.keys("Escape")
 
     # ---- the empty branch holds nothing: it can go -----------------------------------
     j.require("the empty worktree no longer says its agent is in it",
