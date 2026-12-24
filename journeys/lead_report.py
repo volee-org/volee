@@ -220,6 +220,29 @@ def run(j):
                                           ' of the mission "' + name + '" ended its turn'), False)
         said += 2
 
+    # Claude Code restarts the sessions at rest when it updates itself, at any moment: here,
+    # while a report waits for the lead. Its new process reads no hook answer by itself.
+    j.say("---- a resting lead that Claude Code restarts")
+    j.require("the lead rests", rests(lead), state(listed(j).get(lead)))
+    name = j.prefix + "-restart"
+    launch("worker", name, commit_task(name))
+    reports = os.path.join(j.state_dir, "child-reports.json")
+
+    def waits():
+        with open(reports) as handle:
+            return any(r["child_name"] == name and r["state"] == "waiting"
+                       for r in json.load(handle)["reports"])
+    j.require("a report waits for the lead", j.wait(waits, 300, 0.2))
+    before = session(boss).get("pid")
+    done = j.run([os.path.join(j.workdir, "bin", "claude"), "respawn", session(boss)["id"]])
+    j.require("`claude respawn` restarts the lead", done.returncode == 0,
+              (done.stdout[:300], done.stderr[:300]))
+    j.check("it has a new process", j.wait(
+        lambda: session(boss).get("pid") not in (None, before), 60, 1), session(boss))
+    heard("the restarted lead still hears that its worker ended",
+          'worker "' + name + '" ended its turn', False)
+    said += 1
+
     j.check("no turn volee woke brings its report twice", not doubled(boss), doubled(boss))
     everyone = [J.Agent(j, n, a["session_id"], None) for n, a in listed(j).items()]
 
