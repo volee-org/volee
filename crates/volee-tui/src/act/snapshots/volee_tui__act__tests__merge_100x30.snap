@@ -29,6 +29,6 @@ expression: screen(&mut app)
 │                                                                                                  │
 │                                                                                                  │
 │ shop-docs · docs/orders · worker of checkout                                                     │
-│ d diff   o read the work   f ask for a fix   ↵ view                                              │
+│ d diff   o read the work   f ask for a fix   w write   ↵ view                                    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   docs-api                                                                y yes   esc no

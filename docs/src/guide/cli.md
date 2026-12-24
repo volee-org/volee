@@ -162,6 +162,24 @@ refused, unless that agent is the lead above the one that asks and you let it
 ([`lead.answers`](configuration.md#lead)). It never answers a permission, and a
 question that waits in its own terminal is answered there.
 
+```sh
+volee tell <agent> "<message>" [--wait <seconds>]
+volee tell mission:<name> "<message>"
+volee tell --list [--json]
+volee tell --take-back <number>
+```
+
+writes to an agent, or to the coordinator of a mission, without opening its
+conversation ([what happens to it](interface.md#writing-to-an-agent)). The
+command waits up to 20 seconds and says what is known: `arrived`, with the
+proof; `waits`, with the reason; or handed over without a proof yet. Its exit
+code is not zero when the message is refused or did not arrive. `-` as the
+message reads it on the standard input. `--list` says where the last messages
+are, `--take-back` withdraws one volee still holds.
+
+Typed by an agent, the message is signed by that agent, says that you did not
+write it, and goes only to the agents under it.
+
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.
 

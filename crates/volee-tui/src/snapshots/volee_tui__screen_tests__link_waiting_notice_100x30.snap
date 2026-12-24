@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │   ┃  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ┃   │
 │   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
 │ sandbox · main · on its own · role not told yet: it goes with the session's next turn            │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   LINK   try-ratatui                                                                     esc close

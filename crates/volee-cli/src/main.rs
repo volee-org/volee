@@ -117,6 +117,33 @@ enum Command {
         #[arg(required = true)]
         answers: Vec<String>,
     },
+    /// Write to an agent, or to a mission (its coordinator), without opening
+    /// its conversation, and say how far the message got. Nothing is typed in
+    /// its terminal: a draft of yours stays there. An agent that works reads
+    /// it at its next step, one that asks something once it is answered, and a
+    /// stopped one is started again with it. An agent that calls this writes
+    /// in its own name, and only to the agents under it.
+    Tell {
+        /// The agent: its name, or the start of its session id. A mission:
+        /// its name, or `mission:<name>`.
+        #[arg(required_unless_present_any = ["list", "take_back"])]
+        to: Option<String>,
+        /// The message; `-` reads it on the standard input.
+        #[arg(required_unless_present_any = ["list", "take_back"])]
+        message: Vec<String>,
+        /// How many seconds to wait for the proof that it arrived.
+        #[arg(long, default_value_t = 20)]
+        wait: u64,
+        /// List the last messages, and where each one is.
+        #[arg(long, conflicts_with_all = ["to", "take_back"])]
+        list: bool,
+        /// With --list: print JSON.
+        #[arg(long, requires = "list")]
+        json: bool,
+        /// Take back the message with this number, while volee still holds it.
+        #[arg(long, value_name = "NUMBER", conflicts_with = "to")]
+        take_back: Option<i64>,
+    },
     /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
@@ -679,6 +706,16 @@ fn async_main(command: Command) -> ExitCode {
                 question,
                 answers,
             } => cmd::answer::run(agent, question, answers).await,
+            Command::Tell {
+                list: true, json, ..
+            } => cmd::tell::list(json).await,
+            Command::Tell {
+                take_back: Some(id),
+                ..
+            } => cmd::tell::take_back(id).await,
+            Command::Tell {
+                to, message, wait, ..
+            } => cmd::tell::send(to.unwrap_or_default(), message, wait).await,
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {

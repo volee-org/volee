@@ -14,7 +14,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ checkout ┃    tab esc      next zone, rail    ← →  fold (rail, All)           ┃    ● 2 min   ┃
 │              ┃    + - 0  . /   Tree: closer, whole, auto; show ended, filter      ┃    ● 4 min   ┃
 │ ▾ ON THEIR OW┃    mouse        drag: copy a text   ctrl+click: open an address    ┃    ● 5 min   ┃
-│   ● nightly-d┃    L            link a session to a lead or a mission              ┃    ● 30 min  ┃
+│   ● nightly-d┃    w  L         write to the agent; link it to a lead, a mission   ┃    ● 30 min  ┃
 │   ○ try-ratat┃    Z  P  z      ignore a project, list projects, take back         ┃    ✓ 3 min   ┃
 │              ┃    space        the menu: agents, git, interface, search           ┃hed      38%  ┃
 │              ┃    ␣ a w        new worker (a m mission, a l lead)                 ┃ng       22%  ┃
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │              ┃  FINISHED WORK                                                     ┃              │
 │              ┃    o d r        read it, open the diff, ask for a review           ┃              │
 │ shop-api · fe┃    f m R        ask for a fix, merge, set the risk                 ┃              │
-│ ↵ View    d D┃  ↑↓ jk   more keys   esc closes                                    ┃              │
+│ ↵ View    w W┃  ↑↓ jk   more keys   esc closes                                    ┃              │
 ╰──────────────┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛──────────────╯
   TREE   api-orders                                                                      esc close

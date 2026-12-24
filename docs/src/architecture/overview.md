@@ -13,7 +13,8 @@ choice has a [decision record](../adr/index.html).
   or a lead you started, ask
   ([ADR 0015](../adr/0015-launching-and-proposing.md)). The one exception to
   typing is the [live view](../adr/0017-live-view.md) (also [a terminal of volee's own](../adr/0024-terminal-inside-volee.md)), where you type into an
-  agent's pane. Besides a fix request you ask for, the one message the daemon
+  agent's pane. Besides what you ask it to send, a fix request or
+  [a message](../adr/0051-writing-to-an-agent.md), the one message the daemon
   sends is a [report to the agent above](../adr/0030-reports-to-the-parent.md)
   a worker or a coordinator, on that agent's socket, or by resuming its stopped
   session.

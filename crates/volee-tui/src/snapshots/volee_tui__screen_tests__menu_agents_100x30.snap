@@ -22,13 +22,13 @@ expression: "screen(&mut app, width, height)"
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 ╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q       ╭─ ␣ a · agents · applies to api-orders ─────────────────────╮│
-│       Run the order tests          │ l new lead       a session you talk to                     ││
-│ y allow once  n deny  r reason  t t│ w new worker     one task, one repository                  ││
-│                                    │ m new mission    one goal, several repositories            ││
+╭─ ▸ worker · api-orders · permission╭─ ␣ a · agents · applies to api-orders ─────────────────────╮╮
+│ Bash  pytest tests/orders -q       │ l new lead       a session you talk to                     ││
+│       Run the order tests          │ w new worker     one task, one repository                  ││
+│ y allow once  n deny  r reason  t t│ m new mission    one goal, several repositories            ││
+│                                    │ s write to it    without opening it, and followed (also w) ││
 │                                    │ a link…          put the selected one under a lead         ││
 │ shop-api · feat/orders · worker of │ u unlink         back to: on its own                       ││
-│ ↵ View    d Diff    L Link    o Ope│ k end agent      asks first, never by typing               ││
+│ ↵ View    w Write    d Diff    L Li│ k end agent      asks first, never by typing               ││
 ╰────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯
   MENU   api-orders                                                             esc close   ⌫ back

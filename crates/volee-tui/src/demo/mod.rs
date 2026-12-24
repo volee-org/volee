@@ -15,6 +15,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::{Acted, Decision, JournalLine, WorkView, WorktreeList, WorktreeRow};
+use volee_proto::letters::{Letter, LetterSent, LetterState};
 use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Call, Open, Reply};
@@ -252,7 +253,7 @@ impl App {
         match call {
             Call::Decide(id, decision) => self.decided(&id, decision),
             // Nothing runs out in the demo.
-            Call::Extend(_) | Call::Projects => None,
+            Call::Extend(_) | Call::Projects | Call::TakeBack(..) => None,
             Call::Work(session) => {
                 let work = self.work(&session)?.clone();
                 self.reply(Reply::Work(Box::new(work)))
@@ -312,6 +313,28 @@ impl App {
                 "tell its role",
                 "Told on its socket (demo: nothing is sent).".to_owned(),
             ),
+            Call::Write(session, text, key) => {
+                let letter = Letter {
+                    id: self.now,
+                    session_id: session.clone(),
+                    text,
+                    state: LetterState::Arrived,
+                    created_at: self.now,
+                    via: Some("demo: nothing is sent".to_owned()),
+                    ..Letter::default()
+                };
+                let shown = letter.clone();
+                let moved = self.changed(|snapshot, _| {
+                    if let Some(agent) = find(snapshot, &session) {
+                        agent.letter = Some(shown);
+                    }
+                });
+                let sent = LetterSent {
+                    letter: Some(letter),
+                    refused: None,
+                };
+                self.reply(Reply::Letter(session, key, Ok(sent))).or(moved)
+            }
             Call::Journal => {
                 let journal = self.demo.as_ref()?.journal.clone();
                 self.reply(Reply::Journal(journal))

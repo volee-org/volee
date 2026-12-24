@@ -23,6 +23,6 @@ expression: shown
 │       Run the order tests                                                    │
 │ y allow once  n deny  r reason  t terminal  o whole                          │
 │ shop-api · feat/orders · worker of checkout                                  │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   api-orders    . 4 hidden   ↵ view   o open   ␣ menu   ? help   q quit

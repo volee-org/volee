@@ -23,6 +23,6 @@ expression: "sized(&mut app, width, height)"
 │                                                                              │
 │                                                                              │
 │ shop-web · feat/checkout · worker of checkout                                │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   KEPT   web-checkout                                                esc close

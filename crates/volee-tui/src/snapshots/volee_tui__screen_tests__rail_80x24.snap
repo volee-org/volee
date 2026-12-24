@@ -23,6 +23,6 @@ expression: "screen(&mut app, 80, 24)"
 ┃                                ┃                                             │
 ┃                                ┃t terminal  o whole                          │
 ┃                                ┃of checkout                                  │
-┃                                ┃Open its card    / Filter                    │
+┃                                ┃ Link    o Open its card    / Filter         │
 ┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛─────────────────────────────────────────────╯
   TREE   api-orders                                                  esc close

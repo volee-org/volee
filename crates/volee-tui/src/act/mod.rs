@@ -18,6 +18,7 @@ use serde_json::Value;
 use volee_proto::act::{
     Acted, Decision, EditorParams, JournalLine, ReviewView, Settings, WorkView, WorktreeList,
 };
+use volee_proto::letters::LetterSent;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
@@ -67,6 +68,10 @@ pub enum Call {
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
     TellRole(String),
+    /// Write to a session: the words, and the key of this message.
+    Write(String, String, String),
+    /// Take back a message volee holds: the session, its number, its words.
+    TakeBack(String, i64, String),
     /// The projects, ignored and with sessions.
     Projects,
     /// Ignore the project of a directory.
@@ -104,6 +109,10 @@ pub enum Reply {
         /// The outcome.
         acted: Acted,
     },
+    /// Whether volee holds a message: the session, its key, the answer.
+    Letter(String, String, Result<LetterSent, String>),
+    /// A message was taken back, or not: the session, its words.
+    LetterBack(String, String, Acted),
     /// Finished work.
     Work(Box<WorkView>),
     /// The read `m` asked for, which the merge confirmation is built from.
@@ -181,6 +190,9 @@ pub(crate) enum Mode {
     },
     /// The text of a fix request.
     Fix { session: String, text: String },
+    /// A message to an agent; its text is the draft of the session. `back` is
+    /// what was open.
+    Write { session: String, back: Box<Mode> },
     /// `y` removes the worktree.
     Tidy {
         repo: PathBuf,
@@ -710,10 +722,17 @@ impl App {
         let typing = self.act.form.as_ref().is_some_and(|f| f.typing.is_some());
         let text_mode = matches!(
             self.act.mode,
-            Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. } | Mode::Gone { .. }
+            Mode::Reason { .. }
+                | Mode::Fix { .. }
+                | Mode::Write { .. }
+                | Mode::CloseMission { .. }
+                | Mode::Gone { .. }
         );
         if !typing && !text_mode {
             return None;
+        }
+        if let Some(done) = self.write_key(key) {
+            return Some(done);
         }
         let clear = key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('u');
         match key.code {
@@ -745,6 +764,7 @@ impl App {
             | Mode::Fix { text, .. }
             | Mode::CloseMission { text, .. }
             | Mode::Gone { text, .. } => Some(text),
+            Mode::Write { session, .. } => Some(self.drafts.text_mut(session)),
             _ => self.act.form.as_mut().and_then(|f| f.typing.as_mut()),
         }
     }
@@ -768,6 +788,7 @@ impl App {
         match self.act.mode.clone() {
             Mode::Reason { id, .. } => self.act.mode = Mode::Request(id),
             Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
+            Mode::Write { back, .. } => self.act.mode = *back,
             Mode::CloseMission { .. } => self.close(),
             // An `esc` meant for what was there does not throw the text away.
             Mode::Gone { since, back, .. } if self.now - since >= GUARD_MS => match back {
@@ -811,6 +832,7 @@ impl App {
                 self.sent("fix request", &text, &text);
                 Some(Effect::Call(Call::Fix(session, text)))
             }
+            Mode::Write { session, back } => self.send_letter(session, *back),
             Mode::CloseMission { name, text, plan } => {
                 // Not before the machine was looked at: the window says what
                 // closing does, and the person confirms that.
@@ -1219,9 +1241,14 @@ impl App {
             'm' => Do::Merge,
             'e' | 'E' => Do::Edit,
             'R' => Do::Risk,
+            'w' => Do::Write,
             _ => return None,
         };
         Some(match self.can_press(what) {
+            Ok(()) if what == Do::Write => {
+                self.open_write();
+                None
+            }
             Ok(()) => self.work_key(c),
             Err(why) => {
                 self.say(why);
@@ -1483,6 +1510,7 @@ impl App {
             Mode::None
             | Mode::Reason { .. }
             | Mode::Fix { .. }
+            | Mode::Write { .. }
             | Mode::CloseMission { .. }
             | Mode::Gone { .. } => {}
         }
@@ -1672,6 +1700,8 @@ impl App {
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
+            Reply::Letter(session, key, said) => self.letter_said(&session, &key, said),
+            Reply::LetterBack(session, text, acted) => self.letter_back(&session, &text, &acted),
             Reply::Sent {
                 title,
                 about,

@@ -19,6 +19,6 @@ expression: "screen(&mut app, width, height)"
 │                                      │
 │                                      │
 │ shop · main · lead                   │
-│ ↵ View    L Link    o Open its card  │
+│ ↵ View    w Write    L Link          │
 ╰──────────────────────────────────────╯
   ALL   lead-shop  ↵ view   o open   ␣ …

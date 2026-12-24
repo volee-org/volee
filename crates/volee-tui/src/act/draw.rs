@@ -345,6 +345,36 @@ fn small(buffer: &mut Buffer, area: Rect, title: &str, lines: &[Line], footer: &
     framed(buffer, area, title, lines, &footer, from);
 }
 
+/// The message being written: what will come of it, what came of the last one.
+fn write_window(app: &App, buffer: &mut Buffer, area: Rect, session: &str) {
+    let width = text_width(area);
+    let mut lines = Vec::new();
+    let agent = app.agent(session);
+    let fate = agent.map_or("volee no longer sees this session.", |agent| {
+        crate::write::fate(&app.snapshot, agent)
+    });
+    wrapped(&mut lines, fate, width, fg(theme::DIM));
+    if let Some(letter) = agent.and_then(|agent| agent.letter.as_ref()) {
+        let from = letter.from.as_ref();
+        let whose = from.map_or_else(|| "Your last message".to_owned(), |f| format!("From {f}"));
+        let first = honest(letter.text.lines().next().unwrap_or_default());
+        let known = format!("{whose}: {}", letter.words());
+        blank(&mut lines);
+        wrapped(&mut lines, &known, width, fg(crate::write::color(letter)));
+        let shown: String = first.chars().take(width.saturating_sub(4)).collect();
+        lines.push((format!("  {shown}"), fg(theme::DIM)));
+    }
+    blank(&mut lines);
+    typed_box(&mut lines, app.drafts.text(session), width);
+    let mut keys = "↵ send  ^j new line  ^u clear".to_owned();
+    if agent.and_then(crate::write::takeable).is_some() {
+        keys.push_str("  ^r last one back");
+    }
+    keys.push_str("  esc keep it");
+    let name = agent.map(App::name).unwrap_or_default();
+    small(buffer, area, &format!("write to {name}"), &lines, &keys);
+}
+
 /// The window over the screen, when this module has one open.
 pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let width = text_width(area);
@@ -487,6 +517,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "↵ send   ^u clear   esc cancel",
             );
         }
+        Mode::Write { session, .. } => write_window(app, buffer, area, &session),
         Mode::TidyAll { go, stay } => super::trees::ask(app, buffer, area, &go, &stay),
         Mode::Tidy {
             path,
@@ -1404,6 +1435,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Reason { .. } | Mode::Fix { .. } => {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
+        Mode::Write { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc keep it"),
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),

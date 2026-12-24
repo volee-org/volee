@@ -53,6 +53,7 @@ mod teach;
 pub mod terminal;
 pub mod theme;
 mod tree;
+mod write;
 mod zoom;
 
 #[cfg(test)]

@@ -138,7 +138,7 @@ DROPPED_PREFIXES = ("REX_", "HERDR_", "TUIOS_", "ZELLIJ", "VOLEE_", "XDG_")
 # Key names a journey uses, and what tmux and Rex call them. Any other name, such as a
 # letter, is passed as it is.
 TMUX_KEYS = {"Backspace": "BSpace", "ctrl+c": "C-c", "ctrl+d": "C-d", "ctrl+q": "C-q",
-             "ctrl+u": "C-u", "ctrl+Space": "C-Space"}
+             "ctrl+u": "C-u", "ctrl+j": "C-j", "ctrl+Space": "C-Space"}
 REX_KEYS = {"Enter": "enter", "Escape": "escape", "Space": "space", "Tab": "tab",
             "Backspace": "backspace", "Up": "up", "Down": "down", "Left": "left",
             "Right": "right", "ctrl+Space": "ctrl+space"}

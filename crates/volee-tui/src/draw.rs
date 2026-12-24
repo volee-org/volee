@@ -14,6 +14,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
+use volee_proto::letters::LetterState;
 use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use crate::act;
@@ -739,7 +740,12 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 let waits = |state: Option<volee_proto::notice::NoticeState>| {
                     state == Some(volee_proto::notice::NoticeState::Waiting)
                 };
-                if waits(agent.role_notice.as_ref().map(|n| n.state))
+                let letter = agent.letter.as_ref();
+                let letter = letter.filter(|l| l.state != LetterState::Arrived);
+                if let Some(letter) = letter {
+                    let color = crate::write::color(letter);
+                    put(buffer, inside.right() - 4, y, 1, "✉", fg(color));
+                } else if waits(agent.role_notice.as_ref().map(|n| n.state))
                     || waits(agent.report.as_ref().map(|r| r.state))
                 {
                     put(buffer, inside.right() - 4, y, 1, "✉", fg(theme::YELLOW));

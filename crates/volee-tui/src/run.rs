@@ -27,6 +27,7 @@ use volee_proto::act::{
     WorktreesTidy,
 };
 use volee_proto::blocking;
+use volee_proto::letters::{LetterRef, LettersSend, LettersTakeBack, SendLetter};
 use volee_proto::methods::{Empty, Method};
 use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
@@ -217,6 +218,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     app.aviary.seen = crate::aviary::seen(&options.view_file, now());
     app.kept = crate::kept::load(&options.view_file);
     let mut kept = app.kept.clone();
+    let drafts_file = options.view_file.with_file_name(crate::write::FILE);
+    app.drafts = crate::write::load(&drafts_file);
+    let mut drafts = app.drafts.clone();
     // Shown over the interface while it is there.
     let mut demo = alone.then(|| over(&app));
 
@@ -524,6 +528,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         options.view_file.display()
                     ));
                 }
+            }
+            if app.drafts != drafts {
+                if let Err(error) = crate::write::save(&drafts_file, &drafts, &app.drafts) {
+                    app.note = Some(format!(
+                        "your text is not on disk: {}: {error}",
+                        drafts_file.display()
+                    ));
+                }
+                drafts.clone_from(&app.drafts);
             }
             // A view that was left closes, with its connection.
             if app.live.is_none() && view.take().is_some() {
@@ -988,6 +1001,24 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     message: done.message,
                 },
             }),
+            Call::Write(session, text, key) => {
+                let sent = blocking::call::<LettersSend>(
+                    &socket,
+                    SendLetter {
+                        to: session.clone(),
+                        text,
+                        key: key.clone(),
+                        by: None,
+                    },
+                    quick,
+                )
+                .map_err(|error| error.to_string());
+                Ok(Reply::Letter(session, key, sent))
+            }
+            Call::TakeBack(session, id, text) => {
+                blocking::call::<LettersTakeBack>(&socket, LetterRef { id, by: None }, quick)
+                    .map(|acted| Reply::LetterBack(session, text, acted))
+            }
             Call::Projects => {
                 blocking::call::<volee_proto::act::ProjectsList>(&socket, Empty {}, quick)
                     .map(Reply::Projects)

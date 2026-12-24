@@ -49,6 +49,6 @@ expression: "screen(&mut app, width, height)"
 │ y allow once  n deny  r reason  t terminal  o whole                                                                                                                                        │
 │                                                                                                                                                                                            │
 │ shop-api · feat/orders · on its own                                                                                                                                                        │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                                                                                                                                  │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   DECIDE   api-orders                                                                                                                                     y allow   n deny   ↵ view   ? help

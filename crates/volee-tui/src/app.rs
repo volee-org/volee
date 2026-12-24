@@ -324,6 +324,10 @@ pub struct App {
     pub selected: Option<String>,
     /// Whether ended sessions and old subagents are shown.
     pub show_hidden: bool,
+    /// What is being written to agents, kept until volee holds it.
+    pub(crate) drafts: crate::write::Drafts,
+    /// How many messages this window sent: each has a key of its own.
+    pub(crate) keys: u32,
     /// How the person arranged the views, kept from one start to the next.
     pub(crate) kept: crate::kept::Kept,
     /// Whether the closed missions are unfolded.
@@ -447,6 +451,7 @@ impl App {
         // hand it to a neighbour.
         let around = self.around();
         self.follow_work(&snapshot);
+        self.follow_letters(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
         self.snapshot = snapshot;
         self.connection = Connection::Online;
@@ -1131,6 +1136,7 @@ impl App {
                 let session = self.selected_agent()?.session_id.clone();
                 return Some(Effect::Call(Call::TellRole(session)));
             }
+            Act::Write => self.open_write(),
             Act::CloseMission => return self.close_key(),
             Act::EndAgent => return self.end_key(),
             Act::Work(c) => return self.work_key(c),

@@ -23,6 +23,6 @@ expression: "text(&cells(&mut app, 80, 24))"
 │       Run t┃ hard to read                                       ┃            │
 │ y allow onc┃ ↑↓ look   ↵ keep   esc back                        ┃            │
 │ shop-api · ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛            │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                         ↵ keep   esc back

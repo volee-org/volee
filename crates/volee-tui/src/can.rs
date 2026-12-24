@@ -64,6 +64,8 @@ pub(crate) enum Do {
     Link,
     Unlink,
     TellRole,
+    /// `w`: a message, without opening the conversation.
+    Write,
     CloseMission,
     EndAgent,
     /// `Z`: hide the project of the selection.
@@ -99,6 +101,7 @@ impl Do {
                 | Self::Merge
                 | Self::Edit
                 | Self::Ignore
+                | Self::Write
         )
     }
 
@@ -295,6 +298,7 @@ impl App {
                     _ => no("No role waits to be told to this session."),
                 }
             }
+            Do::Write => self.can_write(self.agent_here()?),
             Do::CloseMission => self
                 .closable()
                 .map(drop)
@@ -659,6 +663,7 @@ mod tests {
             Do::Terminal,
         ),
         ('L', &["L Link"], Do::Link),
+        ('w', &["w Write", "w write"], Do::Write),
         (
             'o',
             &["o Open its card", "o whole", "o answer here"],

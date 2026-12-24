@@ -124,6 +124,7 @@ impl App {
             Mode::Work(session)
             | Mode::Merge { session, .. }
             | Mode::Fix { session, .. }
+            | Mode::Write { session, .. }
             | Mode::End { session, .. } => session.clone(),
             Mode::TidyAll { go, .. } => format!("{go:?}"),
             Mode::Tidy { path, .. } | Mode::Ignore { path, .. } => path.display().to_string(),
@@ -184,7 +185,10 @@ impl App {
             Surface::Overlay(_) => matches!(self.overlay, Some(Overlay::New(_))),
             Surface::Asks(..) | Surface::Window(_) => {
                 self.act.typing()
-                    || matches!(self.act.mode, Mode::Fix { .. } | Mode::CloseMission { .. })
+                    || matches!(
+                        self.act.mode,
+                        Mode::Fix { .. } | Mode::CloseMission { .. } | Mode::Write { .. }
+                    )
             }
             Surface::Setup(..) | Surface::Views(..) | Surface::Menu(_) | Surface::Rail(_) => false,
         }

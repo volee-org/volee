@@ -83,6 +83,7 @@ Everywhere:
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
 | `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a tree |
+| `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
@@ -166,6 +167,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | Keys | Effect |
 | --- | --- |
 | `space a l`, `a w`, `a m` | New [lead, worker, mission](#new-worker-mission-or-lead) |
+| `space a s` | [Write](#writing-to-an-agent) to the selected agent (also `w`) |
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
 | `space a t` | Tell it the role that waits, now |
@@ -235,6 +237,40 @@ line (*report waits*, *report delivered (socket)*, *report NOT delivered
 delivered), and the Journal has a `report` line for each step. A closed mission
 reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
 the parent's next turn.
+
+## Writing to an agent
+
+`w` (or `space a s`) opens a window that writes to the selected agent without
+opening its conversation. On a coordinator, you write to its mission. The
+window says what will happen to the message:
+
+| The agent | Your message |
+| --- | --- |
+| works | is read at its next step; what it runs is not interrupted |
+| rests | starts a turn |
+| asks a permission or a question | waits in volee until you answer |
+| is stopped | starts it again, in the background, in the same conversation |
+
+`enter` sends, `ctrl+j` (or `shift+enter`) starts a new line, `ctrl+u` clears,
+`esc` closes and **keeps the text**: each agent has its own draft, still there
+after volee was closed. Nothing is typed in the agent's terminal, so what you
+were writing at its own prompt stays.
+
+The panel of the agent says where your message is, and a `✉` marks its line in
+the rail until it arrived:
+
+- **waits**, with the reason: volee still holds it. `ctrl+r` in the window takes
+  it back.
+- **handed over, no proof yet that it arrived.** If the agent rests and shows no
+  sign of it, look at its conversation: Claude Code may hold the message for
+  you there.
+- **arrived**, with the proof: the hook Claude Code sends when the agent takes
+  it, or its transcript.
+- **NOT arrived**, with the reason. The text comes back in the window.
+
+A message is never sent twice, even when the daemon stops in the middle. An
+agent of a closed mission gets nothing. The Journal says how each message
+went, without its words. From a shell: [`volee tell`](cli.md).
 
 ## Between agents
 

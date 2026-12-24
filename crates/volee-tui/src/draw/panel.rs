@@ -278,6 +278,7 @@ fn keys(app: &App, status: Status, width: u16) -> String {
             ("d diff", Do::Diff),
             ("o read the work", Do::Open),
             ("f ask for a fix", Do::Fix),
+            ("w write", Do::Write),
             ("↵ view", Do::View),
             there,
         ];
@@ -286,6 +287,7 @@ fn keys(app: &App, status: Status, width: u16) -> String {
         let keys = [
             ("↵ View", Do::View),
             there,
+            ("w Write", Do::Write),
             ("d Diff", Do::Diff),
             ("L Link", Do::Link),
             ("o Open its card", Do::Open),
@@ -365,11 +367,27 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         let y = inside.y + u16::try_from(index).unwrap_or(0);
         put(buffer, inside.x + 1, y, width, line, fg(*line_color));
     }
+    // Where the last message is, while that is news; in full, the column
+    // beside the rail cuts it.
+    let mut at = 0;
+    if let Some(letter) = crate::write::news(agent, app.now) {
+        let said = format!("✉ {}   ", letter.words());
+        let color = fg(crate::write::color(letter));
+        put(
+            buffer,
+            inside.x + 1,
+            inside.bottom() - 2,
+            width,
+            &said,
+            color,
+        );
+        at = u16::try_from(said.width()).unwrap_or(width).min(width);
+    }
     put(
         buffer,
-        inside.x + 1,
+        inside.x + 1 + at,
         inside.bottom() - 2,
-        width,
+        width - at,
         &whose(agent),
         fg(theme::DIM),
     );
@@ -448,6 +466,18 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
                 Some(volee_proto::notice::NoticeState::NotDelivered) => theme::RED.into(),
                 _ => theme::DIM.into(),
             },
+        ),
+        (
+            "message",
+            agent
+                .letter
+                .as_ref()
+                .map(volee_proto::letters::Letter::words)
+                .unwrap_or_default(),
+            agent
+                .letter
+                .as_ref()
+                .map_or(theme::DIM.into(), crate::write::color),
         ),
         (
             "changes",

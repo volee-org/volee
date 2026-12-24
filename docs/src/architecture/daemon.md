@@ -114,6 +114,16 @@ worktree removals are recorded in the journal, as are decisions on permissions
 and questions; editor commands and line comments are not. git and the forge run on background threads, never on a request path
 that waits for them.
 
+## Messages to an agent
+
+`letters.rs` ([ADR 0051](../adr/0051-writing-to-an-agent.md)) carries what is
+written in volee for an agent. A message is a row of the database: it goes from
+`waiting` to `sent` before a byte leaves, then to `arrived` when the
+`UserPromptSubmit` hook or the transcript shows its mark in a turn, or to
+`not-arrived`. The loop looks when the snapshot changes, when a message is
+written, and every second while one is on its way. What to do is decided by pure
+functions (`step`, `doubt`, `may_write`).
+
 ## Reports to the parent
 
 `reports.rs` ([ADR 0030](../adr/0030-reports-to-the-parent.md)) reads each

@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    p view in Rex    d Diff    L Link    o Open its card    / Filter                       │
+│ ↵ View    p view in Rex    w Write    d Diff    L Link    o Open its card    / Filter            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   api-orders        . 4 hidden   ↵ view   p view in Rex   o open   ␣ menu   ? help   q quit

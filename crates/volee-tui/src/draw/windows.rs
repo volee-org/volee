@@ -265,7 +265,10 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             "  mouse        drag: copy a text   ctrl+click: open an address",
             text,
         ),
-        ("  L            link a session to a lead or a mission", text),
+        (
+            "  w  L         write to the agent; link it to a lead, a mission",
+            text,
+        ),
         (
             "  Z  P  z      ignore a project, list projects, take back",
             text,

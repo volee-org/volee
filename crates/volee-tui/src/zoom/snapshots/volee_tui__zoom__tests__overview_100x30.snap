@@ -29,6 +29,6 @@ expression: "screen(&mut app, size)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop · main · lead                                                                               │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   lead-shop                           ↵ view   o open   / filter   ␣ menu   ? help   q quit

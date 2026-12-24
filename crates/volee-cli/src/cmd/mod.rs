@@ -22,5 +22,6 @@ pub(crate) mod repos;
 pub(crate) mod setup;
 pub(crate) mod setup_host;
 pub(crate) mod sound;
+pub(crate) mod tell;
 pub(crate) mod theme;
 pub(crate) mod tui;

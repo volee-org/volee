@@ -86,8 +86,9 @@ CI, so do not use language or library features newer than it.
   person confirms it, by a signal or `claude stop`, never by typing (ADR 0020). A
   proposed command is typed in a pane of its own, not run, without the
   keyboard. A decision goes back to Claude Code through a hook response; the only
-  messages volee sends are a fix request the person asked for (ADR 0013) and a
-  report to the agent above a worker or a coordinator, which may wake it or
+  messages volee sends are what the person writes (a fix request, ADR 0013; a
+  message, stored first, handed over once and proven, ADR 0051), what an agent
+  writes to one under it, in its own name (ADR 0051), and a report to the agent above a worker or a coordinator, which may wake it or
   resume it (ADR 0030). A held question is answered by the person, or by the
   lead above the agent that asks when they let it (ADR 0031): the daemon checks
   who calls. The

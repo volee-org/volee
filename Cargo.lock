@@ -2405,6 +2405,7 @@ dependencies = [
  "chrono",
  "insta",
  "ratatui",
+ "serde",
  "serde_json",
  "tempfile",
  "terminal-colorsaurus",

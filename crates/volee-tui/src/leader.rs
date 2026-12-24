@@ -23,6 +23,7 @@ pub(crate) enum Act {
     Link,
     Unlink,
     TellRole,
+    Write,
     CloseMission,
     EndAgent,
     /// One of the keys of the work screen: `d`, `r`, `f`, `m`, `e`, `E`.
@@ -52,6 +53,7 @@ impl Act {
             Self::Link => Do::Link,
             Self::Unlink => Do::Unlink,
             Self::TellRole => Do::TellRole,
+            Self::Write => Do::Write,
             Self::CloseMission => Do::CloseMission,
             Self::EndAgent => Do::EndAgent,
             Self::Work('r') => Do::Review,
@@ -139,6 +141,12 @@ const AGENTS: &[Entry] = &[
         "new mission",
         "one goal, several repositories",
         Act::NewMission,
+    ),
+    go(
+        's',
+        "write to it",
+        "without opening it, and followed (also w)",
+        Act::Write,
     ),
     go('a', "link…", "put the selected one under a lead", Act::Link),
     go('u', "unlink", "back to: on its own", Act::Unlink),

@@ -29,6 +29,6 @@ expression: "screen(&mut app, size)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-search · feat/typo-tolerance · worker of search                                             │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   typo-tolerance                      ↵ view   o open   / filter   ␣ menu   ? help   q quit

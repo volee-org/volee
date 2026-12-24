@@ -102,7 +102,7 @@ that proof, and the absence of a session is never one.
 
 Each of these writes one line, saying whether it was you or a rule: a
 permission you allowed, denied or left to the terminal, a question you
-answered or your lead answered for you, a merge (done or refused), a fix request (delivered or not) and a
+answered or your lead answered for you, a merge (done or refused), a fix request (delivered or not), a message to an agent (arrived or not, never its words), a
 worktree removed, and a mission closed (by you, or by the agent you asked).
 Ending an agent, opening an editor and line comments write no line. It is the only place an automatic merge is
 visible.
