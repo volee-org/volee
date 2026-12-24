@@ -189,9 +189,11 @@ def run(j):
 
     def told_and_rested():
         report = report_of(j, mission)
-        return (report.get("waiting") == 0 and report.get("state") == "delivered"
+        return (report.get("summary") == asker.name + " ended its turn"
+                and report.get("waiting") == 0 and report.get("state") == "delivered"
                 and state(listed(j).get(mission)) in ("idle", "done"))
-    j.check("the coordinator hears it and rests", j.wait(told_and_rested, 240, 2),
+    j.check("the coordinator hears that the asker ended, and rests",
+            j.wait(told_and_rested, 300, 2),
             report_of(j, mission))
     j.check("each wake brings its reports once: no hook repeats them in the turn it starts",
             not doubled(coordinator), doubled(coordinator))
