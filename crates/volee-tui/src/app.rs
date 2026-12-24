@@ -489,6 +489,7 @@ impl App {
         // Opens once: on All until a lead or a mission exists.
         if !self.opened && !self.urgent().is_empty() {
             self.opened = true;
+            self.zoom.opening = self.now + crate::zoom::OPENING_MS;
             self.view = if self.newcomer() {
                 View::All
             } else {

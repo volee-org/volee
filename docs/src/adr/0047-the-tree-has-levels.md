@@ -31,7 +31,8 @@ agent launched, so nothing showed all of it.
   drawing: two keys typed at once go two levels.
 - A tree that grows past the width while it is read turns into lines by itself. The
   title says `overview`, and `+` brings the cards back. Pressed in the half second
-  after volee changed the level by itself, `+` and `-` do nothing and save nothing.
+  after volee changed the level by itself, `+` and `-` do nothing and save nothing. While
+  volee opens, for one second, nothing is such a change.
 - The cards still scroll sideways when the person chose them.
 
 ## Alternatives considered

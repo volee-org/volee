@@ -202,7 +202,8 @@ impl App {
     /// To call after it.
     pub(crate) fn arrived(&mut self, before: &Before) {
         let after = self.surface();
-        if before.depth.is_some() && self.depth() != before.depth {
+        let depths = before.depth.as_ref().zip(self.depth());
+        if depths.is_some_and(|(old, new)| *old != new) {
             self.zoom.waits = self.now + GUARD_MS;
         }
         // What is read for the first time takes nobody's place.

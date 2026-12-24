@@ -37,12 +37,20 @@ pub(crate) struct Zoom {
     /// Until when `+` and `-` wait: the level just changed by itself, and they
     /// would change another one than the person saw.
     pub(crate) waits: i64,
+    /// Until when volee opens.
+    pub(crate) opening: i64,
 }
 
+/// How long volee opens after it has the first agents: the daemon gives the
+/// roles a moment later, and only then is the first level the right one.
+pub(crate) const OPENING_MS: i64 = 1_000;
+
 impl App {
-    /// The level on screen and what it is about.
+    /// The level on screen and what it is about; none while volee opens, when
+    /// there is no level the person had time to read.
     pub(crate) fn depth(&self) -> Option<(Level, Option<String>)> {
-        (self.view == View::Tree).then(|| (self.level(), self.zoom.on.last().cloned()))
+        (self.now >= self.zoom.opening && self.view == View::Tree)
+            .then(|| (self.level(), self.zoom.on.last().cloned()))
     }
 
     /// Whether `key` changes the level, just after it changed by itself.

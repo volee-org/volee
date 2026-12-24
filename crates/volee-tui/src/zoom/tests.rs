@@ -287,3 +287,22 @@ fn the_edge_says_which_key_goes_back_from_a_zoom() {
     key(&mut app, KeyCode::Esc);
     assert_eq!(app.level(), Level::Cards);
 }
+
+#[test]
+fn a_level_key_works_at_once_when_volee_opens() {
+    // The daemon gives the agents, then their roles: cards, then lines.
+    let mut app = App::new("volee-dev");
+    app.now = NOW;
+    app.by_itself(|app| app.take(snapshot()));
+    app.view = View::Tree;
+    screen(&mut app, WIDE);
+    assert_eq!(app.level(), Level::Cards);
+    app.now += 350;
+    app.by_itself(|app| app.take(big()));
+    screen(&mut app, WIDE);
+    assert_eq!(app.level(), Level::Overview);
+    app.now += 100;
+    press(&mut app, "+");
+    assert_eq!(app.level(), Level::Cards);
+    assert!(app.kept.detail.is_some());
+}
