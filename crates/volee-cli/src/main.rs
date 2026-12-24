@@ -4,6 +4,28 @@
 //! printing is allowed in this crate and only here.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+/// Prints as the standard macros do, but goes on when nobody reads any more
+/// (`volee ls | head`): they panic, and a command would stop halfway through
+/// what it does. Declared before the modules, so that all of them use these.
+macro_rules! println {
+    ($($said:tt)*) => {{
+        use ::std::io::Write as _;
+        crate::text::printed(::std::writeln!(::std::io::stdout(), $($said)*))
+    }};
+}
+macro_rules! print {
+    ($($said:tt)*) => {{
+        use ::std::io::Write as _;
+        crate::text::printed(::std::write!(::std::io::stdout(), $($said)*))
+    }};
+}
+macro_rules! eprintln {
+    ($($said:tt)*) => {{
+        use ::std::io::Write as _;
+        crate::text::printed(::std::writeln!(::std::io::stderr(), $($said)*))
+    }};
+}
+
 mod cmd;
 mod connect;
 mod hook_token;

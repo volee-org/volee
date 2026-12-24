@@ -213,15 +213,17 @@ fn report_environment(paths: &Paths) {
             _ => println!("  ok       {claude} {text}"),
         },
     }
-    match tool_version("git") {
-        Some(text) => println!("  ok       git {text}"),
-        None => println!("  MISSING  git: not found. volee reads diffs and merges with it."),
+    if let Some(text) = tool_version("git") {
+        println!("  ok       git {text}");
+    } else {
+        println!("  MISSING  git: not found. volee reads diffs and merges with it.");
     }
-    match tool_version("gh") {
-        Some(text) => println!("  ok       gh {text}"),
-        None => println!(
+    if let Some(text) = tool_version("gh") {
+        println!("  ok       gh {text}");
+    } else {
+        println!(
             "  optional gh: not found. Without it volee does not show pull requests and checks."
-        ),
+        );
     }
     let sound = volee_sound::Settings::load(&paths.config_file(), &home);
     for line in volee_sound::report(&sound, &home) {
