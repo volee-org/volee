@@ -53,13 +53,29 @@ pub struct Row {
     pub path: String,
 }
 
+/// `ps` for its columns: dates in plain English, whatever the person's language,
+/// and commands with their accents, which a `C` locale would spoil.
+fn ps() -> Command {
+    let utf8 = if cfg!(target_os = "macos") {
+        "en_US.UTF-8"
+    } else {
+        "C.UTF-8"
+    };
+    let mut command = Command::new("/bin/ps");
+    command
+        .env_remove("LC_ALL")
+        .env("LC_TIME", "C")
+        .env("LC_CTYPE", utf8);
+    command
+}
+
 /// Every running program. The names cost more to read than all the rest: ask
 /// for them only when they are used. `None` when `ps` did not answer, which
 /// is not the same as nothing running.
 #[must_use]
 pub fn list(names: bool) -> Option<Vec<Row>> {
-    let mut command = Command::new("/bin/ps");
-    command.env("LC_ALL", "C").args(["-axww", "-o"]);
+    let mut command = ps();
+    command.args(["-axww", "-o"]);
     command.arg(if names {
         "pid=,ppid=,etime=,lstart=,comm="
     } else {
@@ -171,10 +187,8 @@ pub fn details_with<const N: usize>(pids: &[u32], variables: [&str; N]) -> HashM
     let wanted: Vec<String> = pids.iter().map(u32::to_string).collect();
     let wanted = wanted.join(",");
     let ask = |form: &str| {
-        let mut command = Command::new("/bin/ps");
-        command
-            .env("LC_ALL", "C")
-            .args([form, "-o", "pid=,command=", "-p", &wanted]);
+        let mut command = ps();
+        command.args([form, "-o", "pid=,command=", "-p", &wanted]);
         exec::run(command, "", TIMEOUT).unwrap_or_default()
     };
     // `e` writes the environment after the command line.
@@ -309,6 +323,29 @@ pub(crate) mod tests {
         // What /proc does not say stays what `ps` said.
         assert_eq!(first[1].path, "other-user");
         assert_eq!(first[1].start, first[1].since);
+    }
+
+    #[test]
+    fn a_command_is_read_with_its_accents_and_the_start_in_plain_words() {
+        // It waits for an input that never comes, and ends with this test.
+        let mut child = Command::new("sh")
+            .args(["-c", "read line; echo réparé"])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let read = details(&[pid], "VOLEE_LAUNCH");
+        let listed = list(true).unwrap_or_default();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(read[&pid].command.contains("réparé"), "{read:?}");
+        let row = listed.iter().find(|row| row.pid == pid).unwrap();
+        let day = row.since.split(' ').next().unwrap();
+        assert!(
+            ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].contains(&day),
+            "{}",
+            row.since
+        );
     }
 
     #[test]
