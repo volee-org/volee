@@ -250,6 +250,7 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
     j.check("the report gives the command that brings the branch back, and it does",
             back in done.stdout and git(*back.split()[1:]).returncode == 0
             and git("rev-parse", branch_of(w3)).stdout.strip() == squashed, done.stdout[:900])
+    git("branch", "-D", branch_of(w3))  # Squashed: the harness would not dare.
     j.check("the worktree the sleep runs in is kept, and the report names the program",
             os.path.isdir(tree(w4)) and "Kept the worktree of " + w4 in done.stdout
             and "seems left" in done.stdout and str(sleeper.pid) in done.stdout, done.stdout[:900])
