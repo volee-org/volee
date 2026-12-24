@@ -115,8 +115,9 @@ def run(j):
     tip = git("rev-parse", branch).stdout.strip()
 
     # m, y: the merge.
+    # An open work screen is read again every 30 s: wait for longer than that.
     j.require("the work screen shows both commits",
-              ui.sees("COMMITS", "fix: add the second", "+2 −0", timeout=30))
+              ui.sees("COMMITS", "fix: add the second", "+2 −0", timeout=45))
     ui.keys("m")
     j.require("m asks for a confirmation", ui.sees("merge " + branch + " into main?"))
     fresh = ui.sees("tip " + tip[:7], timeout=3)
