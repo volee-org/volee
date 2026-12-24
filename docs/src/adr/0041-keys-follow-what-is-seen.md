@@ -40,6 +40,7 @@ Half a dozen places had a delay of their own, and others had none.
 - A tool that ends in its popup by a key that quits, and the window over the live view when it is
   answered, keep a shorter delay (0.3 s, not renewed): the person closed them.
   A tool that dies while it is typed in follows the rule above.
+- The first screen of the setup takes `Enter` at once: it writes nothing.
 - A chord with the command key is dropped. Terminals that tell the keys apart
   send it, and it would otherwise act as its plain letter.
 

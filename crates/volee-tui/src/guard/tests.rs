@@ -639,3 +639,19 @@ fn only_esc_closes_a_kept_text_over_a_view_and_an_empty_one_is_not_kept() {
         assert!(app.asks.is_none() && app.live.is_some());
     }
 }
+
+#[test]
+fn the_first_screen_of_the_setup_is_left_at_once() {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    let (wizard, _) = crate::setup::Wizard::new();
+    app.setup = Some(Box::new(wizard));
+    let step = |app: &mut App, to| app.by_itself(|app| app.setup.as_mut().unwrap().step = to);
+    // Its Enter only goes on.
+    step(&mut app, Step::Found);
+    assert!(!app.guarded());
+    // One that ticks and writes is seen first.
+    app.setup.as_mut().unwrap().step = Step::Following;
+    step(&mut app, Step::Projects);
+    assert!(app.guarded());
+}

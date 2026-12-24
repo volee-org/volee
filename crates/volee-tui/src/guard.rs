@@ -158,6 +158,9 @@ impl App {
             (Surface::Views(session, at), Surface::Views(now, there)) => {
                 row(session, now) && row(at, there)
             }
+            // Nothing was taken while the machine was read, and the first screen
+            // only goes on: it writes nothing.
+            (Surface::Setup(Step::Looking, _), Surface::Setup(Step::Found, _)) => true,
             (Surface::Setup(step, at), Surface::Setup(now, there)) => step == now && row(at, there),
             (Surface::Popup, _) => after == Surface::Popup || self.quits_a_tool(),
             (old, new) => old == new,
