@@ -1593,6 +1593,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
             );
             let handle = tokio::runtime::Handle::current();
             let (memory, latest) = (Arc::clone(&memory), watcher.snapshots.clone());
+            let stopping = stop.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 round(
                     &path,
@@ -1605,6 +1606,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
                     wake,
                     delegation.on(),
                     &latest,
+                    &stopping,
                     &mut memory.lock().unwrap_or_else(PoisonError::into_inner),
                 );
             })
@@ -1630,6 +1632,7 @@ fn round(
     wake: bool,
     lead_answers: bool,
     latest: &watch::Receiver<Option<Arc<Snapshot>>>,
+    stop: &watch::Receiver<bool>,
     memory: &mut Memory,
 ) {
     let now = now_ms();
@@ -1784,6 +1787,8 @@ fn round(
                 }
                 unheard.extend(gone);
             }
+            // The next daemon wakes it.
+            Step::Wake { .. } if *stop.borrow() => break,
             Step::Wake { parent, ids } => {
                 // The wakes before this one took time: everything is looked
                 // at again, right before it leaves.

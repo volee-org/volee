@@ -8,7 +8,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use volee_core::harness::HarnessKind;
 use volee_core::time::Elapsed;
-use volee_daemon::{Clock, Config, Daemon, EvidenceSources, SystemClock};
+use volee_daemon::{Clock, Config, Daemon, EvidenceSources, LockHolder, SystemClock, lock_holder};
 use volee_git::{GhCli, GitCli};
 use volee_harness::{ClaudeCode, Harness};
 use volee_proto::client::Client;
@@ -24,6 +24,10 @@ pub(crate) async fn run() -> Result<()> {
     let paths = paths()?;
     std::fs::create_dir_all(&paths.state_dir)
         .with_context(|| format!("cannot create {}", paths.state_dir.display()))?;
+    // First: what follows chooses and writes the port for the hooks.
+    let lock = Daemon::lock(&paths)
+        .await
+        .context("the daemon did not start")?;
     let (harness, status) = detect_claude_code().await;
     if harness.is_some() {
         tracing::info!(version = ?status.version, "using Claude Code");
@@ -59,7 +63,7 @@ pub(crate) async fn run() -> Result<()> {
             database,
         }),
     };
-    Daemon::run(config)
+    Daemon::run(config, lock)
         .await
         .context("the daemon stopped with an error")
 }
@@ -171,8 +175,7 @@ pub(crate) async fn start() -> Result<()> {
 /// Asks the running daemon to stop.
 pub(crate) async fn stop() -> Result<()> {
     let paths = paths()?;
-    let Ok(client) = Client::connect(&paths.socket).await else {
-        println!("The volee daemon is not running.");
+    let Some(client) = listening(&paths).await? else {
         return Ok(());
     };
     // The daemon of volee 0.18 speaks protocol 1 and takes the same request
@@ -193,7 +196,7 @@ pub(crate) async fn stop() -> Result<()> {
     client.call::<Shutdown>(Empty {}).await?;
     gone(status.pid).await?;
     println!("Stopped the volee daemon.");
-    if Client::connect(&paths.socket).await.is_ok() {
+    if followed(&paths).await {
         println!("Another one runs already: a command of volee, such as an agent's, starts it.");
     }
     Ok(())
@@ -201,6 +204,52 @@ pub(crate) async fn stop() -> Result<()> {
 
 /// How long `daemon stop` waits for the daemon to be gone.
 const GONE_WITHIN: Duration = Duration::from_secs(120);
+
+/// The daemon to stop. When none listens, one may still finish what it was
+/// doing after an earlier stop: this waits until it is gone and says so.
+async fn listening(paths: &Paths) -> Result<Option<Client>> {
+    let asked = tokio::time::Instant::now();
+    let mut said = false;
+    loop {
+        if let Ok(client) = Client::connect(&paths.socket).await {
+            return Ok(Some(client));
+        }
+        let LockHolder::Daemon(pid) = lock_holder(paths) else {
+            if said {
+                println!("Stopped the volee daemon.");
+            } else {
+                println!("The volee daemon is not running.");
+            }
+            return Ok(None);
+        };
+        let who = pid.map_or("pid unknown".to_owned(), |pid| format!("pid {pid}"));
+        if asked.elapsed() >= GONE_WITHIN {
+            bail!("the daemon takes no request, but still runs ({who}): {FINISHES}");
+        }
+        if !said {
+            said = true;
+            println!(
+                "The daemon takes no request any more and finishes what it was doing ({who})..."
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// Whether another daemon takes over: one that waited has the lock within
+/// moments.
+async fn followed(paths: &Paths) -> bool {
+    for _ in 0..10 {
+        if lock_holder(paths) != LockHolder::Nobody {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    false
+}
+
+const FINISHES: &str = "it finishes something, such as a merge. Do not install or copy anything \
+    before it is gone";
 
 /// Waits until the daemon that was told to stop is gone: it takes no request
 /// any more, but may still finish something, such as a merge.
@@ -211,8 +260,7 @@ async fn gone(pid: u32) -> Result<()> {
         if asked.elapsed() >= GONE_WITHIN {
             bail!(
                 "the daemon was told to stop and takes no request any more, but pid {pid} still \
-                 runs after {} s: it finishes something, such as a merge. Do not install or copy \
-                 anything before it is gone",
+                 runs after {} s: {FINISHES}",
                 GONE_WITHIN.as_secs()
             );
         }
