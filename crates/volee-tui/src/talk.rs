@@ -161,7 +161,7 @@ impl App {
     }
 
     /// The read to ask for now, if one is due: only while the tab is open,
-    /// one at a time, and never two within [`PACE_MS`].
+    /// one at a time, and never two within two seconds.
     pub fn next_read(&mut self) -> Option<Effect> {
         let due = self.talking()
             && self.talk.stale
