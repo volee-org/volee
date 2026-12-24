@@ -151,7 +151,8 @@ agent you asked ([ADR 0019](../adr/0019-closing-a-mission.md),
 ## Store
 
 One SQLite database (`volee.db`, WAL) in the state directory: hook events (raw,
-appended), questions, launch records and closed missions, the journal, line
+appended, erased after 14 days once the summary of their session is stored,
+[ADR 0043](../adr/0043-old-events-are-erased.md)), questions, launch records and closed missions, the journal, line
 comments, reviews and their findings, risk overrides, the one-line description
 of each agent ([ADR 0033](../adr/0033-agent-description.md)), and caches (merged
 branches, pull requests). A newer volee upgrades it the first time it opens it,

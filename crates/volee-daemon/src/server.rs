@@ -221,6 +221,20 @@ impl Daemon {
                     stop.clone(),
                 ))
             });
+        let erasing =
+            config
+                .hook_server
+                .as_ref()
+                .zip(shared.agents.clone())
+                .map(|(hooks, agents)| {
+                    tokio::spawn(crate::history::keep_short(
+                        hooks.database.clone(),
+                        shared.settings.history.days,
+                        agents,
+                        Arc::clone(&shared.clock),
+                        stop.clone(),
+                    ))
+                });
         let feeding = ui.map(|(ui, task)| {
             let _ = shared.ui.set(ui);
             task
@@ -258,6 +272,7 @@ impl Daemon {
             polling,
             reviewing,
             describing,
+            erasing,
             Some(watching_rules),
         ]
         .into_iter()

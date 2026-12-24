@@ -590,17 +590,38 @@ impl Digests {
         })
     }
 
+    /// Forgets a session whose stored summary was.
+    pub(crate) fn forget(&self, session: &str) {
+        self.held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(session);
+    }
+
     /// [`Digests::of`], for whoever must know that it could not be read.
     pub(crate) fn advance(&self, store: &Store, session: &str) -> Result<Arc<Digest>, StoreError> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        let known = held.get(session).cloned();
-        let mut digest = known.unwrap_or_default();
+        let mut digest = match held.get(session) {
+            Some(known) => Arc::clone(known),
+            None => Arc::new(stored(store, session)?),
+        };
         store.each_hook_event(session, digest.upto, |event| {
             Arc::make_mut(&mut digest).take(&event);
         })?;
         held.insert(session.to_owned(), Arc::clone(&digest));
         Ok(digest)
     }
+}
+
+/// What was kept of `session` when its old events were erased.
+fn stored(store: &Store, session: &str) -> Result<Digest, StoreError> {
+    let Some(kept) = store.stored_digest(session)? else {
+        return Ok(Digest::default());
+    };
+    Ok(serde_json::from_str(&kept.body).unwrap_or_else(|error| {
+        tracing::warn!(%error, session, "cannot read the stored summary of a session");
+        Digest::default()
+    }))
 }
 
 #[cfg(test)]

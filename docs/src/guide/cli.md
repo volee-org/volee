@@ -82,7 +82,8 @@ volee events [--session <id>] [--limit <n>] [--json]
 ```
 
 An answer given through volee is an `Answered` event, by you or by the lead.
-`volee events` reads the database, so it works with the daemon stopped.
+`volee events` reads the database, so it works with the daemon stopped. It has the
+last 14 days unless [`history.days`](configuration.md#history) says otherwise.
 
 `volee mission close` closes a mission exactly as `space a c` does, with the
 same refusal and the same tidying ([Closing a

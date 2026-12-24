@@ -20,6 +20,7 @@ mod digest;
 mod error;
 mod evidence;
 mod handlers;
+mod history;
 pub mod hook_server;
 mod ignored;
 mod notices;

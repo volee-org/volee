@@ -46,6 +46,10 @@ impl Store {
     fn configure(mut connection: Connection, durable: bool) -> Result<Self, StoreError> {
         connection.busy_timeout(BUSY_TIMEOUT)?;
         if durable {
+            // Lets the file shrink when old events are erased. SQLite takes it
+            // only before the first table, so a file made before stays as it
+            // is until `give_space_back`.
+            connection.pragma_update(None, "auto_vacuum", crate::history::INCREMENTAL)?;
             // WAL lets the daemon write while a reader (a CLI command) reads.
             connection.pragma_update_and_check(None, "journal_mode", "WAL", |row| {
                 row.get::<_, String>(0)
