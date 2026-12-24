@@ -818,6 +818,7 @@ pub(crate) async fn settings(shared: &Arc<Shared>) -> Result<Settings, DaemonErr
                 run_in: run_in(editor.place),
             })
             .collect(),
+        diff_set: shared.settings.diff.is_some(),
         diff: shared
             .settings
             .diff

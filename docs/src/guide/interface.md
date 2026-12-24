@@ -205,10 +205,26 @@ pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
 goes to the pane instead, when volee runs in the same multiplexer, and says in
 one line why when it cannot.
 
-An editor, the diff tool or a pager opened from volee takes the whole terminal
+## The diff
+
+`d` opens the diff in a popup over volee, with or without a multiplexer: about
+nine tenths of the screen, all of it on a small one. When
+[lazygit](https://github.com/jesseduffield/lazygit) is installed, volee asks
+which one to open, and the one opened last comes first:
+
+| Choice | What it shows |
+| --- | --- |
+| volee | The whole change against the base, with delta when it is installed |
+| lazygit | What is not committed, and the commits one by one |
+
+Every key goes to the tool, and quitting it (`q` in both) gives volee back as it
+was. If a tool hangs, `ctrl+q` pressed twice ends it. A tool you set in
+[`diff`](configuration.md#diff-and-editors) opens the same way, with no
+question. The decision is [ADR 0039](../adr/0039-a-popup-for-the-diff.md).
+
+An editor opened from volee takes the whole terminal
 until it ends when there is no multiplexer to float it in, as git's editor
-does, and volee comes back after. The diff's pager says on its last line that
-`q` returns to volee. A command that `volee propose` types stays
+does, and volee comes back after. A command that `volee propose` types stays
 text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 
 ## New worker, mission or lead
@@ -336,7 +352,7 @@ why it stays or why it can go.
 
 | Key | Effect |
 | --- | --- |
-| `d` | Its diff |
+| `d` | Its [diff](#the-diff) |
 | `e` | Open it in your editor |
 | `c`, then `y` | Remove it |
 

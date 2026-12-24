@@ -46,6 +46,7 @@ pub(super) fn settings() -> Settings {
             run_in: RunIn::Pane,
         }],
         diff: "delta".to_owned(),
+        diff_set: false,
         back: String::new(),
         animations: true,
     }

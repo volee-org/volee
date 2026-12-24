@@ -215,6 +215,8 @@ pub enum Overlay {
     /// The question that asks to update the connection to Claude Code, whose
     /// settings file is named.
     Update(PathBuf),
+    /// Which diff to open.
+    Diff(Box<crate::act::diff::Choice>),
 }
 
 /// What `see` found, to tell the person.
@@ -281,6 +283,10 @@ pub enum Effect {
     },
     /// Open an editor or the diff tool.
     Open(Open),
+    /// Start this tool in the popup that just opened.
+    Tool(Box<crate::popup::Tool>),
+    /// Send this to the tool in the popup.
+    ToTool(volee_live::Input),
     /// Read or write for the setup.
     Setup(Ask),
     /// Write the connection to Claude Code again: the person pressed Enter.
@@ -326,6 +332,10 @@ pub struct App {
     pub help_scroll: usize,
     /// The live view of an agent, over everything.
     pub(crate) live: Option<crate::live::LiveView>,
+    /// The popup, over everything else.
+    pub(crate) popup: Option<crate::popup::Popup>,
+    /// When the tool of the last popup ended by itself.
+    pub(crate) popup_ended: Option<i64>,
     /// The session that can be gone to in the multiplexer volee runs in, and
     /// that multiplexer.
     pub(crate) there: Option<(String, &'static str)>,
@@ -1086,6 +1096,11 @@ impl App {
         {
             wizard.reopen = Some(attach.clone());
         }
+        if let SetupReply::Wrote(wrote) = &reply
+            && wrote.contains(&(crate::setup::Task::Lazygit, Ok(())))
+        {
+            self.act.shown = crate::act::diff::Shown::Lazygit;
+        }
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {
@@ -1237,6 +1252,12 @@ impl App {
         if key.kind == KeyEventKind::Release {
             return None;
         }
+        if self.popup.is_some() {
+            return self.popup_key(key);
+        }
+        if self.late_for_the_popup() {
+            return None;
+        }
         let effect = if self.live.is_some() {
             self.live_key(key)
         } else {
@@ -1285,6 +1306,9 @@ impl App {
                 }
             }
             return None;
+        }
+        if let Some(Overlay::Diff(choice)) = self.overlay.clone() {
+            return self.diff_key(*choice, key.code);
         }
         if matches!(self.overlay, Some(Overlay::Update(_))) {
             return match key.code {
@@ -1446,6 +1470,9 @@ impl App {
     /// A click selects, the wheel moves; in the view, the wheel goes to the
     /// agent.
     pub fn mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
+        if self.popup.is_some() {
+            return self.popup_mouse(mouse);
+        }
         if self.live.is_some() {
             return self.live_mouse(mouse);
         }

@@ -1,6 +1,6 @@
 # 0024. A terminal inside volee, where there is no pane to show
 
-- Status: Accepted
+- Status: Accepted, amended by [0039](0039-a-popup-for-the-diff.md) for the diff
 - Date: 2026-12-17
 
 ## Context

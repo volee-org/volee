@@ -111,6 +111,8 @@ pub enum Open {
         /// The branch, for finished work; `None` includes what is not
         /// committed.
         branch: Option<String>,
+        /// Whose changes: the agent's name or the worktree's branch.
+        name: String,
     },
 }
 
@@ -191,6 +193,8 @@ pub struct Act {
     pub(crate) whole: Option<String>,
     /// Editors and diff tool.
     pub(crate) settings: Settings,
+    /// The diff opened last, offered first.
+    pub(crate) shown: diff::Shown,
     /// The finished work on screen.
     pub(crate) work: Option<WorkView>,
     pub(crate) journal: Vec<JournalLine>,
@@ -685,6 +689,9 @@ impl App {
 
     /// Text pasted: it goes where text is typed, and is never a key.
     pub fn paste(&mut self, pasted: &str) -> Option<Effect> {
+        if self.popup.is_some() {
+            return self.popup_paste(pasted);
+        }
         if self.live.is_some() {
             return self.live_paste(pasted);
         }
@@ -731,6 +738,10 @@ impl App {
         let row = self.worktree()?.clone();
         match c {
             'd' => Some(Effect::Open(Open::Diff {
+                name: row.branch.clone().unwrap_or_else(|| {
+                    let folder = row.path.file_name().unwrap_or_default();
+                    folder.to_string_lossy().into_owned()
+                }),
                 dir: row.path,
                 base: row.base?,
                 branch: None,
@@ -875,6 +886,7 @@ impl App {
         if self.selected.as_ref() != Some(&session)
             || self.overlay.is_some()
             || self.live.is_some()
+            || self.popup.is_some()
             || !matches!(self.act.mode, Mode::None)
         {
             return;
@@ -954,6 +966,7 @@ impl App {
                 dir: agent.cwd.clone(),
                 base: self.work_base().or(agent.base.as_deref())?.to_owned(),
                 branch: agent.branch.clone().filter(|_| finished),
+                name: Self::name(&agent),
             })),
             'E' => self.edit(Some(session), None, None, 1),
             'e' => {

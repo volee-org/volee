@@ -39,13 +39,13 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     let palette = app.look.palette();
     theme::activate(palette);
     screen(app, buffer);
+    crate::popup::draw(app, buffer);
     if app.look.painted() {
-        // The live view's pane keeps the agent's own colors.
-        theme::paint(
-            buffer,
-            &palette,
-            app.live.as_ref().map(crate::live::LiveView::pane),
-        );
+        // Another program's screen keeps its own colors.
+        let popup = app.popup.as_ref().map(crate::popup::Popup::pane);
+        let live = app.live.as_ref().map(crate::live::LiveView::pane);
+        let others: Vec<Rect> = popup.into_iter().chain(live).collect();
+        theme::paint(buffer, &palette, &others);
     }
 }
 
@@ -1081,6 +1081,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         (_, Some(crate::app::Overlay::Sound(_))) => ("SOUND".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Leader(_))) => ("MENU".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Link(_))) => ("LINK".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::Diff(_))) => ("DIFF".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Update(_))) => ("UPDATE".to_owned(), theme::YELLOW.into()),
         _ if app.filtering => ("FILTER".to_owned(), theme::YELLOW.into()),
         _ => acting.map_or_else(

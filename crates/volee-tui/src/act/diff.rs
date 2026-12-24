@@ -1,9 +1,221 @@
-//! The command of the diff tool. Branch names come from a repository, so
+//! The diff: which one is opened, and its command. It opens in a popup (ADR
+//! 0039). volee's own (git and its pager) shows the whole change; lazygit, when
+//! it is installed, is offered beside it and shows something else, which the
+//! choice says: it cannot be started on a comparison with a branch. A tool the
+//! person set in `diff` is opened with no question.
+//!
+//! Branch names come from a repository, so
 //! they are only ever whole words of an argument list, never read by a shell.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// What the pager's bottom line says: the diff takes the whole terminal.
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
+
+use crate::app::{App, Effect, Overlay};
+use crate::draw::{put, windows::window};
+use crate::popup::Tool;
+use crate::theme::{self, bold, fg};
+
+/// The two diffs of the choice.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Shown {
+    /// The whole change against the base.
+    #[default]
+    Volee,
+    /// lazygit, on the worktree.
+    Lazygit,
+}
+
+impl Shown {
+    /// As `tui.json` writes it, and as the choice shows it.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Volee => "volee",
+            Self::Lazygit => "lazygit",
+        }
+    }
+
+    /// What `tui.json` says; anything unknown is volee's.
+    pub(crate) fn read(word: Option<&str>) -> Self {
+        match word {
+            Some("lazygit") => Self::Lazygit,
+            _ => Self::Volee,
+        }
+    }
+
+    fn other(self) -> Self {
+        match self {
+            Self::Volee => Self::Lazygit,
+            Self::Lazygit => Self::Volee,
+        }
+    }
+}
+
+/// The programs of this machine a diff may use.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Installed {
+    pub(crate) lazygit: bool,
+    pub(crate) delta: bool,
+}
+
+/// What is compared.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Compared {
+    pub(crate) dir: PathBuf,
+    pub(crate) base: String,
+    pub(crate) branch: Option<String>,
+    pub(crate) name: String,
+}
+
+/// The window that asks which diff to open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    at: Shown,
+    compared: Compared,
+    delta: bool,
+}
+
+impl App {
+    /// `d`: the tool the person set, else the choice when there is one to
+    /// make, else volee's.
+    pub(crate) fn diff_asked(
+        &mut self,
+        compared: Compared,
+        installed: Installed,
+    ) -> Option<Effect> {
+        let settings = &self.act.settings;
+        let set = settings.diff_set || !matches!(settings.diff.as_str(), "" | "delta");
+        let words: Vec<String> = settings
+            .diff
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect();
+        if set && !words.is_empty() {
+            return self.open_diff(&words, &compared, installed.delta);
+        }
+        if installed.lazygit {
+            self.overlay = Some(Overlay::Diff(Box::new(Choice {
+                at: self.act.shown,
+                compared,
+                delta: installed.delta,
+            })));
+            return None;
+        }
+        self.open_diff(&[], &compared, installed.delta)
+    }
+
+    fn open_diff(&mut self, tool: &[String], what: &Compared, delta: bool) -> Option<Effect> {
+        let built = command(tool, &what.dir, &what.base, what.branch.as_deref(), delta);
+        let argv = match built {
+            Ok(argv) => argv,
+            Err(why) => {
+                self.say(why);
+                return None;
+            }
+        };
+        let own = matches!(tool.first().map(String::as_str), None | Some("delta"));
+        let program = argv.first().map_or("the diff", String::as_str);
+        let program = program.rsplit('/').next().unwrap_or(program);
+        let (name, quit) = match program {
+            _ if own => ("the diff", "q closes it".to_owned()),
+            "lazygit" => (program, "q closes it".to_owned()),
+            "nvim" | "vim" => (program, ":qa closes it".to_owned()),
+            _ => (program, format!("quit {program} to come back")),
+        };
+        let title = if own {
+            format!("diff · {} · against {}", what.name, what.base)
+        } else {
+            format!("diff · {} · {name}", what.name)
+        };
+        let tool = Tool {
+            title,
+            name: name.to_owned(),
+            quit,
+            program: volee_live::Program {
+                argv,
+                cwd: what.dir.clone(),
+                ..volee_live::Program::default()
+            },
+        };
+        Some(self.open_tool(tool))
+    }
+
+    /// A key of the choice.
+    pub(crate) fn diff_key(&mut self, mut choice: Choice, code: KeyCode) -> Option<Effect> {
+        match code {
+            KeyCode::Up | KeyCode::Down | KeyCode::Tab | KeyCode::Char('j' | 'k') => {
+                choice.at = choice.at.other();
+                self.overlay = Some(Overlay::Diff(Box::new(choice)));
+                None
+            }
+            KeyCode::Enter => {
+                self.overlay = None;
+                self.act.shown = choice.at;
+                let tool: &[String] = match choice.at {
+                    Shown::Volee => &[],
+                    Shown::Lazygit => &["lazygit".to_owned()],
+                };
+                self.open_diff(tool, &choice.compared, choice.delta)
+            }
+            KeyCode::Esc | KeyCode::Char('q' | 'd') => {
+                self.overlay = None;
+                None
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The choice on screen: each line says what that diff shows.
+pub(crate) fn draw(choice: &Choice, buffer: &mut Buffer, area: Rect) {
+    let title = format!("diff · {}", choice.compared.name);
+    let inside = window(buffer, area, 74, 8, &title);
+    // Work still going on is shown with what is not committed.
+    let too = match choice.compared.branch {
+        None => ", committed or not",
+        Some(_) => "",
+    };
+    let whole = format!("the whole change against {}{too}", choice.compared.base);
+    let lines = [
+        (Shown::Volee, whole.as_str()),
+        (
+            Shown::Lazygit,
+            "what is not committed, and the commits one by one",
+        ),
+    ];
+    for ((shown, says), y) in lines.into_iter().zip(inside.y + 1..) {
+        let here = shown == choice.at;
+        let style = if here {
+            bold(theme::LAVENDER)
+        } else {
+            fg(theme::TEXT)
+        };
+        let mark = if here { "▸" } else { " " };
+        let x = put(
+            buffer,
+            inside.x + 2,
+            y,
+            12,
+            &format!("{mark} {}", shown.word()),
+            style,
+        );
+        let from = (inside.x + 15).max(x);
+        let room = inside.right().saturating_sub(from + 1);
+        put(buffer, from, y, room, says, fg(theme::DIM));
+    }
+    put(
+        buffer,
+        inside.x + 2,
+        inside.y + 4,
+        inside.width.saturating_sub(4),
+        "↵ open   ↑↓ choose   esc close",
+        fg(theme::DIM),
+    );
+}
+
+/// What the pager's bottom line says.
 const BACK: &str = "q returns to volee";
 
 /// The arguments that show the changes of `dir` against `base`: `base...branch`
@@ -35,10 +247,11 @@ pub(crate) fn command(
                 "GIT_PAGER=less -R"
             };
             // git would give less `-F`: a diff that fits on one screen
-            // would leave before it is read.
+            // would leave before it is read. `c` and `~`: a short one starts at
+            // the top, with nothing under it.
             // The pager's own bottom line says how to come back to volee
             // (`$` ends the prompt text).
-            let less = format!("LESS=R -Ps{BACK}$ -Pm{BACK}$ -PM{BACK}$");
+            let less = format!("LESS=Rc~ -Ps{BACK}$ -Pm{BACK}$ -PM{BACK}$");
             let mut argv = words(&["/usr/bin/env", &less, pager, "git", "-C", &dir, "diff"]);
             match &range {
                 Some(range) => argv.push(range.clone()),
@@ -102,7 +315,7 @@ mod tests {
         assert_eq!(
             finished[1..],
             [
-                "LESS=R -Psq returns to volee$ -Pmq returns to volee$ -PMq returns to volee$",
+                "LESS=Rc~ -Psq returns to volee$ -Pmq returns to volee$ -PMq returns to volee$",
                 "GIT_PAGER=delta --paging=always",
                 "git",
                 "-C",

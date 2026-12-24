@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/popup.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
+│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
+│   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 2 min   ┃
+│                        │ ┃      │  ├─ ◎ monitor: watch the build                       ● 4 min   ┃
+│ ▾ ON THEIR ┏━ diff · web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ● 5 min   ┃
+│   ● nightly┃                                                                        ┃  ● 30 min  ┃
+│   ○ try-rat┃  ▸ volee      the whole change against main                            ┃  ✓ 3 min   ┃
+│            ┃    lazygit    what is not committed, and the commits one by one        ┃d      38%  ┃
+│            ┃                                                                        ┃       22%  ┃
+│            ┃  ↵ open   ↑↓ choose   esc close                                        ┃            ┃
+│            ┃                                                                        ┃            ┃
+│            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛            ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ y allow once  n deny  r reason  t terminal  o whole                                              │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout                                                      │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  DIFF   api-orders                                                                      esc close

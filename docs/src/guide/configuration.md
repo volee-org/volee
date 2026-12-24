@@ -216,8 +216,14 @@ return {
 ```
 
 `delta` falls back to `less` when it is not installed; `nvim` needs
-`diffview.nvim`; `lazygit` shows uncommitted changes only. A command line of
+`diffview.nvim`; `lazygit` shows what is not committed and the commits one by
+one, not the whole change against the base. A command line of
 your own receives `{base}`, `{branch}` and `{dir}`.
+
+Set or not, the diff opens in a popup over volee. Without `diff` in `config.lua`,
+`d` asks which one to open when `lazygit` is installed (volee's own or lazygit)
+and remembers the last in `tui.json`; with `diff` set, it opens that one with no
+question.
 
 An editor with `where = "pane"` is a terminal program, `"app"` opens its own
 window; `e` uses `open` on a file, `E` uses `open_dir` on a worktree. Commands

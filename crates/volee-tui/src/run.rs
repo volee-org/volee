@@ -101,6 +101,8 @@ enum Message {
     Reply(Box<Reply>),
     /// From the view opened with this number.
     Live(u64, live::Said),
+    /// From the tool opened with this number.
+    Tool(u64, live::Said),
     /// Whether this session can be gone to, and in what.
     There(String, live::Sight),
     /// Whether this session can be ended, and how.
@@ -186,6 +188,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         terminal_is,
     );
     app.note = app.look.refused();
+    let last = theme::settings::load_diff(&options.settings);
+    app.act.shown = act::diff::Shown::read(last.as_deref());
     app.sound = crate::SoundSetup {
         config: options.sound.clone(),
         chosen: volee_sound::load_chosen(&options.sound_file),
@@ -242,6 +246,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let mut view: Option<volee_live::Handle> = None;
     let mut views = 0u64;
     let mut apart = false;
+    // The tool in the popup, numbered the same way.
+    let mut tool: Option<volee_live::Handle> = None;
+    let mut tools = 0u64;
+    let mut kept_diff = app.act.shown;
     // "view in Rex/tmux" is asked about the selection, only where it can apply.
     let locator = matches!(app.inside, Some("rex" | "tmux")).then(|| {
         let feed = sender.clone();
@@ -305,6 +313,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     }
                     None
                 }
+                Message::Tool(number, said) => {
+                    if number == tools {
+                        app.popup_said(said);
+                    }
+                    None
+                }
                 Message::Setup(reply) => app.setup_said(*reply),
                 Message::Outdated(file) => {
                     app.offer_update(file);
@@ -340,6 +354,27 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     None
                 }
                 Message::Opened(attach) => app.launched_here(*attach),
+            };
+            // Which programs are installed is asked at each diff.
+            let effect = match effect {
+                Some(Effect::Open(Open::Diff {
+                    dir,
+                    base,
+                    branch,
+                    name,
+                })) => app.diff_asked(
+                    act::diff::Compared {
+                        dir,
+                        base,
+                        branch,
+                        name,
+                    },
+                    act::diff::Installed {
+                        lazygit: on_path("lazygit"),
+                        delta: on_path("delta"),
+                    },
+                ),
+                other => other,
             };
             match effect {
                 // In the demo, `q` leaves it and not volee.
@@ -401,6 +436,38 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Relay(input)) => {
                     if let Some(view) = &view {
                         view.send(input);
+                    }
+                }
+                Some(Effect::Tool(started)) => {
+                    // The choice made is remembered with the tool it opened.
+                    let shown = app.act.shown;
+                    if shown != kept_diff {
+                        kept_diff = shown;
+                        if let Err(error) =
+                            theme::settings::save_diff(&options.settings, shown.word())
+                        {
+                            app.note = Some(format!(
+                                "choice not kept: {}: {error}",
+                                options.settings.display()
+                            ));
+                        }
+                    }
+                    tools += 1;
+                    let (number, feed) = (tools, sender.clone());
+                    let screen = terminal
+                        .size()
+                        .unwrap_or(ratatui::layout::Size::new(80, 24));
+                    tool = Some(live::io::open_program(
+                        started.program,
+                        crate::popup::size(screen.width, screen.height),
+                        move |said| {
+                            let _ = feed.send(Message::Tool(number, said));
+                        },
+                    ));
+                }
+                Some(Effect::ToTool(input)) => {
+                    if let Some(tool) = &tool {
+                        tool.send(input);
                     }
                 }
                 Some(Effect::Launch(request)) => {
@@ -477,7 +544,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             if app.live.is_none() && view.take().is_some() {
                 looked_at = None;
             }
-            if apart != app.live.is_some() {
+            if app.popup.is_none() {
+                tool = None;
+            }
+            if apart != (app.live.is_some() || app.popup.is_some()) {
                 apart = !apart;
                 live::io::tell_keys_apart(apart);
             }
@@ -553,10 +623,20 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 handle.resize(wanted);
             }
         }
+        if let (Some(handle), Some(popup)) = (&tool, app.popup.as_mut()) {
+            let wanted = crate::popup::size(size.width, size.height);
+            if popup.sized != Some(wanted) {
+                popup.sized = Some(wanted);
+                handle.resize(wanted);
+            }
+        }
         let mut next = Buffer::empty(Rect::new(0, 0, size.width, size.height));
         let shown = front(&mut demo, &mut app);
         draw::draw(shown, &mut next);
-        let at = shown.live.as_ref().and_then(|view| view.cursor);
+        let at = match &shown.popup {
+            Some(popup) => popup.cursor,
+            None => shown.live.as_ref().and_then(|view| view.cursor),
+        };
         // Nothing is written while nothing changes.
         if on_screen.as_ref() != Some(&next) || cursor != at {
             if let Err(error) = terminal.draw(|frame| {
@@ -595,6 +675,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         live::io::tell_keys_apart(false);
     }
     drop(view);
+    drop(tool);
     if mouse {
         release();
     }
@@ -793,42 +874,18 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
     });
 }
 
-/// The diff tool as configured, split into words.
-fn diff_tool(app: &App) -> Vec<String> {
-    app.act
-        .settings
-        .diff
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect()
-}
-
 fn on_path(program: &str) -> bool {
     std::env::var_os("PATH")
         .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
 }
 
-/// Opens an editor or the diff tool: in a floating pane beside volee's own,
+/// Opens an editor: in a floating pane beside volee's own,
 /// or in this terminal (returned, for the loop to step aside); a graphical
 /// editor as an application.
 fn open_program(app: &mut App, open: &Open, socket: &Path, home: &Path) -> Option<Here> {
     let (argv, cwd, place) = match open {
-        Open::Diff { dir, base, branch } => {
-            let built = act::diff::command(
-                &diff_tool(app),
-                dir,
-                base,
-                branch.as_deref(),
-                on_path("delta"),
-            );
-            match built {
-                Ok(argv) => (argv, dir.clone(), RunIn::Pane),
-                Err(why) => {
-                    told(app, "diff", &why);
-                    return None;
-                }
-            }
-        }
+        // Opened in a popup before it gets here.
+        Open::Diff { .. } => return None,
         Open::Editor(params) => {
             let params: EditorParams = params.clone();
             match blocking::call::<EditorCommand>(socket, params, Duration::from_secs(5)) {
@@ -1159,6 +1216,7 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                             }
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
+                            Task::Lazygit => host.write_lazygit(),
                             Task::Project { path, .. } => host.add_repository(path).map(drop),
                             Task::Ignore { path, reason, .. } => {
                                 host.ignore_project(path, reason).map(drop)

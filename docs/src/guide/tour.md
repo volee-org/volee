@@ -128,7 +128,7 @@ An agent that stopped with commits its base does not have is **finished**. It
 waits under *To read* in Messages. <kbd>o</kbd> opens a page with the
 summary, the **risk** and its reasons (from your [rules](../reference/rules.md)),
 the files, the commits and what the agent left open. <kbd>d</kbd> reads the
-diff in your own tool, <kbd>r</kbd> asks Claude Code for a read-only review
+diff in a popup, <kbd>r</kbd> asks Claude Code for a read-only review
 (an opinion, never a gate) and <kbd>f</kbd> asks the agent for a fix.
 
 <kbd>m</kbd> then <kbd>y</kbd> merges the commit you read, through your pull

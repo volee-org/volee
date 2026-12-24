@@ -110,6 +110,7 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
         Some(Overlay::Sound(window)) => crate::chime::draw(app, &window, buffer, area),
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
+        Some(Overlay::Diff(choice)) => crate::act::diff::draw(&choice, buffer, area),
         Some(Overlay::Leader(path)) => crate::leader::draw(app, &path, buffer, area),
         None => {}
     }

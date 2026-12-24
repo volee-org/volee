@@ -37,6 +37,7 @@ pub mod list;
 mod live;
 mod motion;
 mod picker;
+mod popup;
 mod run;
 pub mod see;
 pub mod setup;
