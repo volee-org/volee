@@ -1131,7 +1131,9 @@ async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
     let work = root.join("shop");
     common::repository(&work);
     let tag = format!("test-{}", std::process::id());
-    let copy = root.join("drone-sleeper");
+    // Under its own name: on some Linux systems one program is all of the
+    // system's, and its name says which.
+    let copy = root.join("sleep");
     std::fs::copy("/bin/sleep", &copy).unwrap();
     let mut launched = Launched {
         agent: std::process::Command::new(&copy)

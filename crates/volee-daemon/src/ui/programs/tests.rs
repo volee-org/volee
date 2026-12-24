@@ -290,13 +290,15 @@ fn a_program_that_stops_running_ends_and_is_forgotten_later() {
 
 /// Against the real process table: a program detached from this process that
 /// carries the launch variable is found by it alone. It is a copy of `sleep`:
-/// macOS hides the environment of the system's own programs. It ends by itself
+/// macOS hides the environment of the system's own programs. The copy keeps the
+/// name: on some Linux systems one program is all of them, and its name says
+/// which. It ends by itself
 /// within seconds, whatever happens to this test.
 #[test]
 fn a_really_detached_program_is_found_by_its_tag() {
     let folder = tempfile::tempdir().unwrap();
     let tag = format!("test-{}", std::process::id());
-    let sleeper = folder.path().join("drone-sleeper");
+    let sleeper = folder.path().join("sleep");
     std::fs::copy("/bin/sleep", &sleeper).unwrap();
     let line = format!("nohup {} 12 >/dev/null 2>&1 &", sleeper.display());
     let started = Command::new("sh")
@@ -326,6 +328,6 @@ fn a_really_detached_program_is_found_by_its_tag() {
         Command::new("kill").arg(&drone.id).status().ok();
     }
     for found in &scans {
-        assert_eq!(kinds(found), ["drone-sleeper"], "{found:?}");
+        assert_eq!(kinds(found), ["sleep"], "{found:?}");
     }
 }
