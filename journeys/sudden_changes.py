@@ -172,7 +172,9 @@ def run(j):
     j.check("its first turn goes to its end", N.resting(j, name) and not interrupted())
     j.check("with its answer", "lighthouse" in json.dumps(agent.transcript()[2:]).lower())
     ui.type(STORY)
-    ui.keys("Enter", pause=2)
+    ui.keys("Enter")
+    # Before its first word, Claude Code gives the prompt back and records nothing.
+    j.require("its second answer begins", ui.sees("  1. ", timeout=40), ui.screen())
     ui.keys("ctrl+c")
     j.check("a ctrl+c pressed later does interrupt it", j.wait(interrupted, 20))
     ui.keys("ctrl+q")
