@@ -51,6 +51,7 @@ mod tree;
 
 #[cfg(test)]
 mod fixture;
+mod guard;
 #[cfg(test)]
 mod screen_tests;
 

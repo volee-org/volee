@@ -7,7 +7,7 @@ pub(crate) mod diff;
 pub(crate) mod draw;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -137,6 +137,14 @@ pub(crate) enum Mode {
     },
     /// The reason of a denial.
     Reason { id: String, text: String },
+    /// What was being written about went away. The text stays, for the person
+    /// to copy or to read again, and goes nowhere; only `esc` closes.
+    Gone {
+        title: String,
+        lines: Vec<String>,
+        text: String,
+        since: i64,
+    },
     /// The finished work of a session, in the view area.
     Work(String),
     /// `y` merges.
@@ -231,7 +239,7 @@ pub struct Act {
     pub(crate) mode: Mode,
     pub(crate) form: Option<Form>,
     /// The request under the cursor, and since when.
-    armed: Option<(String, i64)>,
+    pub(crate) armed: Option<(String, i64)>,
     /// The request whose whole text is on screen, as last drawn.
     pub(crate) whole: Option<String>,
     /// Editors and diff tool.
@@ -240,6 +248,10 @@ pub struct Act {
     pub(crate) shown: diff::Shown,
     /// The finished work on screen.
     pub(crate) work: Option<WorkView>,
+    /// The last text sent, and by which action, until its answer comes.
+    pub(crate) sent: Option<(&'static str, String)>,
+    /// When the window that closes a mission said what closing does.
+    pub(crate) planned_at: i64,
     /// Its agent moved since it was read.
     pub(crate) work_moved: bool,
     /// When it was last read again for that.
@@ -410,6 +422,16 @@ impl App {
         });
     }
 
+    /// The same, with the text it was about, so that it is not lost.
+    fn told_with(&mut self, title: &str, line: &str, refused: Option<(&str, String)>) {
+        let mut lines = vec![line.to_owned()];
+        lines.extend(refused.map(|(_, text)| format!("You wrote: {text}")));
+        self.hear(Report {
+            title: title.to_owned(),
+            lines,
+        });
+    }
+
     fn close(&mut self) {
         self.act.mode = Mode::None;
         self.act.form = None;
@@ -428,6 +450,7 @@ impl App {
             _ => None,
         };
         if let Some(id) = gone {
+            let written = self.typed().map(std::mem::take);
             self.close();
             let how = self
                 .snapshot
@@ -440,12 +463,26 @@ impl App {
                     |settled| settled.how.as_str(),
                 )
                 .to_owned();
-            if !self.ask_is_gone(&how) {
-                let words = format!("This request is gone: it was {how}.");
+            let words = format!("This request is gone: it was {how}.");
+            let over_a_view = self.ask_is_gone(&how);
+            if let Some(text) = written {
+                self.keep_text("gone", vec![words], text);
+            } else if !over_a_view {
                 self.told("gone", &words);
             }
         }
         self.arm();
+    }
+
+    /// Keeps what was being written, now that it can go nowhere.
+    fn keep_text(&mut self, title: &str, lines: Vec<String>, text: String) {
+        self.close();
+        self.act.mode = Mode::Gone {
+            title: title.to_owned(),
+            lines,
+            text,
+            since: self.now,
+        };
     }
 
     /// Opens what `o` opens for the selection; `false` for an agent with
@@ -572,7 +609,8 @@ impl App {
                     .then(|| self.decide(card.id.clone(), Decision::Terminal));
             }
             KeyCode::Enter => {
-                if !self.armed(&card.id) {
+                // Nobody answers what was not on screen.
+                if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
                     return None;
                 }
                 if form.cursor == last {
@@ -629,7 +667,7 @@ impl App {
         let typing = self.act.form.as_ref().is_some_and(|f| f.typing.is_some());
         let text_mode = matches!(
             self.act.mode,
-            Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. }
+            Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. } | Mode::Gone { .. }
         );
         if !typing && !text_mode {
             return None;
@@ -662,7 +700,8 @@ impl App {
         match &mut self.act.mode {
             Mode::Reason { text, .. }
             | Mode::Fix { text, .. }
-            | Mode::CloseMission { text, .. } => Some(text),
+            | Mode::CloseMission { text, .. }
+            | Mode::Gone { text, .. } => Some(text),
             _ => self.act.form.as_mut().and_then(|f| f.typing.as_mut()),
         }
     }
@@ -687,6 +726,8 @@ impl App {
             Mode::Reason { id, .. } => self.act.mode = Mode::Request(id),
             Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
             Mode::CloseMission { .. } => self.close(),
+            // An `esc` meant for what was there does not throw the text away.
+            Mode::Gone { since, .. } if self.now - since >= GUARD_MS => self.close(),
             _ => {}
         }
     }
@@ -695,6 +736,7 @@ impl App {
         match self.act.mode.clone() {
             Mode::Reason { id, text } => {
                 let message = Some(text.trim().to_owned()).filter(|t| !t.is_empty());
+                self.act.sent = message.clone().map(|text| ("decision", text));
                 Some(self.decide(id, Decision::Deny { message }))
             }
             Mode::Fix { session, text } => {
@@ -703,26 +745,31 @@ impl App {
                 }
                 self.act.mode = Mode::Work(session.clone());
                 self.act.busy = Some("sending the fix request…");
+                self.act.sent = Some(("fix request", text.clone()));
                 Some(Effect::Call(Call::Fix(session, text)))
             }
             Mode::CloseMission { name, text, plan } => {
                 // Not before the machine was looked at: the window says what
                 // closing does, and the person confirms that.
-                let Some(plan) = plan else {
+                let shown = self.now - self.act.planned_at >= GUARD_MS;
+                let Some(plan) = plan.filter(|_| shown) else {
                     self.note = Some(
                         "Still looking at what closing does: press ↵ again in a moment.".to_owned(),
                     );
                     return None;
                 };
                 let plan = (*plan).clone();
-                self.close();
                 // An agent may have started again while the line was typed.
-                if !self.refused_to_close(&name) {
-                    self.act.busy = Some("closing the mission, tidying what is done…");
-                    return Some(Effect::Close(Box::new(plan), text));
+                if let Some(why) = volee_proto::mission::refusal(&self.snapshot, &name, true) {
+                    self.keep_text(&format!("close mission {name}"), why, text);
+                    return None;
                 }
-                None
+                self.close();
+                self.act.busy = Some("closing the mission, tidying what is done…");
+                self.act.sent = Some(("close", text.clone()));
+                Some(Effect::Close(Box::new(plan), text))
             }
+            Mode::Gone { .. } => None,
             _ => {
                 let card = self.request()?.clone();
                 let mut form = self.act.form.clone()?;
@@ -741,6 +788,7 @@ impl App {
                     .chain(std::iter::once(typed))
                     .collect::<Vec<_>>()
                     .join(", ");
+                self.act.sent = Some(("decision", answer.clone()));
                 self.answered(&card, &questions, form, answer)
             }
         }
@@ -748,13 +796,13 @@ impl App {
 
     /// Text pasted: it goes where text is typed, and is never a key.
     pub fn paste(&mut self, pasted: &str) -> Option<Effect> {
+        if self.guarded() || self.late_for_the_asks() {
+            return None;
+        }
         if self.popup.is_some() {
             return self.popup_paste(pasted);
         }
         if self.asks.is_none() && self.live.is_some() {
-            if self.late_for_the_asks() {
-                return None;
-            }
             return self.live_paste(pasted);
         }
         let clean: String = pasted.replace("\r\n", "\n").replace('\r', "\n");
@@ -838,18 +886,6 @@ impl App {
             .then_some(name)
     }
 
-    /// Says why, when the mission cannot be closed.
-    fn refused_to_close(&mut self, mission: &str) -> bool {
-        let Some(lines) = volee_proto::mission::refusal(&self.snapshot, mission, true) else {
-            return false;
-        };
-        self.overlay = Some(Overlay::Told(Report {
-            title: format!("close mission {mission}"),
-            lines,
-        }));
-        true
-    }
-
     /// The mission of the selection, when it can be closed now. Otherwise the
     /// lines that say why, with the mission when there is one.
     pub(crate) fn closable(&self) -> Result<String, (Option<String>, Vec<String>)> {
@@ -911,7 +947,7 @@ impl App {
         mission: &str,
         found: Result<crate::close::Plan, Vec<String>>,
     ) {
-        let Mode::CloseMission { name, plan, .. } = &mut self.act.mode else {
+        let Mode::CloseMission { name, plan, text } = &mut self.act.mode else {
             return;
         };
         if name != mission {
@@ -920,15 +956,13 @@ impl App {
         match found {
             Ok(found) => {
                 *plan = Some(Box::new(found));
+                self.act.planned_at = self.now;
                 // The wait note, if a ↵ came too early, has done its job.
                 self.note = None;
             }
             Err(lines) => {
-                self.act.mode = Mode::None;
-                self.hear(Report {
-                    title: format!("close mission {mission}"),
-                    lines,
-                });
+                let text = std::mem::take(text);
+                self.keep_text(&format!("close mission {mission}"), lines, text);
             }
         }
     }
@@ -1341,7 +1375,11 @@ impl App {
                 }
                 _ => return None,
             },
-            Mode::None | Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. } => {}
+            Mode::None
+            | Mode::Reason { .. }
+            | Mode::Fix { .. }
+            | Mode::CloseMission { .. }
+            | Mode::Gone { .. } => {}
         }
         if code == KeyCode::Char('P') {
             if let Err(why) = self.can(Do::Projects) {
@@ -1472,6 +1510,7 @@ impl App {
     }
 
     /// What the daemon answered.
+    #[allow(clippy::too_many_lines)] // One arm per answer.
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
             Reply::Acted { title, acted } => {
@@ -1490,8 +1529,10 @@ impl App {
                         self.act.removed = Some(path);
                     }
                 }
+                let refused = self.act.sent.take_if(|sent| sent.0 == title);
+                let refused = refused.filter(|_| !acted.ok);
                 if !acted.ok || !acted.message.is_empty() {
-                    self.told(title, &acted.message);
+                    self.told_with(title, &acted.message, refused);
                 }
                 // What it changed is read again.
                 if matches!(self.act.mode, Mode::Projects) {
@@ -1572,7 +1613,8 @@ impl App {
                 self.act.removing = None;
                 self.act.reading = false;
                 self.act.again = false;
-                self.told("the daemon", &why);
+                let refused = self.act.sent.take();
+                self.told_with("the daemon", &why, refused);
             }
         }
         None

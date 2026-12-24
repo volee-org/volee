@@ -62,6 +62,13 @@ pub(crate) struct Asks {
     changed: Option<i64>,
 }
 
+impl Asks {
+    /// The line the arrows are on.
+    pub(crate) fn line(&self) -> Option<&String> {
+        self.on.as_ref()
+    }
+}
+
 /// What the badge remembers from one snapshot to the next.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Watch {
@@ -248,8 +255,16 @@ impl App {
         if let [only] = waiting.as_slice()
             && only.held
         {
-            self.open_card(&only.id.clone());
+            self.open_ask(&only.id);
         }
+    }
+
+    /// Opens one request. It may have been the selection under the view for a
+    /// while: here nobody read it yet.
+    fn open_ask(&mut self, id: &str) {
+        self.open_card(id);
+        self.act.whole = None;
+        self.act.armed = None;
         self.arm();
     }
 
@@ -290,6 +305,7 @@ impl App {
         if matches!(self.act.mode, Mode::None) {
             return self.asks_list_key(key);
         }
+        let dead = matches!(self.act.mode, Mode::Gone { .. });
         let typing = self.act.typing();
         // `p` and `?` would leave for another place.
         if !typing && matches!(key.code, KeyCode::Char('p' | '?')) {
@@ -310,7 +326,11 @@ impl App {
             asks.said = said;
         }
         let moved = self.live.as_ref().map(|view| view.session.clone()) != viewed;
-        let listed = back && self.asks.as_ref().is_some_and(|asks| !asks.direct);
+        let listed = if dead {
+            !self.asks_waiting().is_empty()
+        } else {
+            back && self.asks.as_ref().is_some_and(|asks| !asks.direct)
+        };
         if moved || (matches!(self.act.mode, Mode::None) && !listed) {
             self.close_asks();
         }
@@ -343,7 +363,7 @@ impl App {
                 }
                 let ask = waiting.get(at)?;
                 if ask.held {
-                    self.open_card(&ask.id);
+                    self.open_ask(&ask.id);
                 } else {
                     let session = ask.session.clone();
                     self.close_asks();
@@ -489,7 +509,7 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
 impl Act {
     /// Whether a line of text is being typed.
     fn typing(&self) -> bool {
-        matches!(self.mode, Mode::Reason { .. })
+        matches!(self.mode, Mode::Reason { .. } | Mode::Gone { .. })
             || self.form.as_ref().is_some_and(|form| form.typing.is_some())
     }
 }

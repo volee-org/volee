@@ -356,7 +356,10 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             };
             match card.kind {
                 DecisionKind::Permission => permission(app, buffer, area, &card),
-                DecisionKind::Question => question(app, buffer, area, &card),
+                DecisionKind::Question => {
+                    question(app, buffer, area, &card);
+                    app.act.whole = Some(card.id);
+                }
             }
         }
         Mode::Message { message, when } => {
@@ -405,6 +408,18 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 &lines,
                 "↵ deny   ^u clear   esc back",
             );
+        }
+        Mode::Gone {
+            title, lines, text, ..
+        } => {
+            let mut shown = Vec::new();
+            for line in &lines {
+                wrapped(&mut shown, line, width, fg(theme::YELLOW));
+            }
+            let words = "What you wrote stays here and is not sent.";
+            wrapped(&mut shown, words, width, fg(theme::DIM));
+            typed_box(&mut shown, &text, width);
+            small(buffer, area, &title, &shown, "esc close");
         }
         Mode::Merge { session, tip, base } => {
             let Some(work) = app.act.work.as_ref() else {
@@ -1498,6 +1513,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
+        Mode::Gone { .. } => ("NOT SENT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
         Mode::Merge { .. } | Mode::Tidy { .. } | Mode::End { .. } | Mode::Ignore { .. } => {

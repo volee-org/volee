@@ -240,6 +240,7 @@ fn a_question_is_answered_over_the_conversation_and_the_keys_go_back() {
     // What is typed before the key is the agent's, what follows is not.
     assert_eq!(press(&mut app, KeyCode::Char('h')), Some(typed('h')));
     assert_eq!(press(&mut app, F2), None);
+    screen(&mut app, 100, 30);
     app.now += GUARD_MS;
     assert_eq!(press(&mut app, KeyCode::Char('2')), None);
     let answer = press(&mut app, KeyCode::Enter);

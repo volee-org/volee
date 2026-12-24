@@ -540,6 +540,8 @@ fn x_asks_before_it_closes_a_mission() {
     assert!(!screen(&mut app, 100, 30).contains("close mission checkout?"));
     press(&mut app, &keys);
     app.can_close("checkout", Ok(plan.clone()));
+    // Once it could be read.
+    app.now += crate::act::GUARD_MS;
     assert_eq!(
         press(&mut app, &[KeyCode::Enter]),
         Some(Effect::Close(
@@ -627,6 +629,8 @@ fn what_a_closed_mission_left_is_tidied_from_the_same_window() {
     };
     assert!(plan.resumed);
     app.can_close("checkout", Ok(plan));
+    // Once it could be read.
+    app.now += crate::act::GUARD_MS;
     insta::assert_snapshot!("close_again_100x30", screen(&mut app, 100, 30));
     assert!(matches!(
         press(&mut app, &[KeyCode::Enter]),
@@ -663,6 +667,8 @@ fn a_coordinator_that_seems_frozen_is_closed_past_only_on_the_windows_confirmati
     };
     assert_eq!(plan.frozen.len(), 1);
     app.can_close("checkout", Ok(plan.clone()));
+    // Once it could be read.
+    app.now += crate::act::GUARD_MS;
     insta::assert_snapshot!("close_frozen_100x30", screen(&mut app, 100, 30));
     assert!(matches!(
         press(&mut app, &[KeyCode::Enter]),
@@ -735,6 +741,8 @@ fn work_that_starts_while_the_line_is_typed_stops_the_close() {
         crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
     };
     app.can_close("checkout", Ok(plan));
+    // Once it could be read.
+    app.now += crate::act::GUARD_MS;
     let mut again = resting();
     for agent in &mut again.agents {
         if agent.session_id == "api-orders" {

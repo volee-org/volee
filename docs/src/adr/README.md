@@ -45,6 +45,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0037](0037-an-agent-opens-inside-volee.md) | An agent opens inside volee, whatever runs it |
 | [0039](0039-a-popup-for-the-diff.md) | The diff opens in a popup over volee |
 | [0040](0040-requests-over-the-live-view.md) | What waits for you shows over the live view |
+| [0041](0041-keys-follow-what-is-seen.md) | A key typed for what was there never acts on what replaced it |
 | [0042](0042-one-summary-per-session.md) | The daemon keeps one summary of each session's events |
 | [0043](0043-old-events-are-erased.md) | Hook events are erased after 14 days, once what they said is stored |
 | [0044](0044-the-messages-between-agents.md) | The text of the messages between agents is shown, on demand |

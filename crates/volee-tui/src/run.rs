@@ -278,6 +278,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             let app_now = now();
             app.now = app_now;
             let typed = matches!(message, Message::Input(_));
+            let acted_on = (!typed).then(|| app.surface());
             // What is typed goes to the demo while it is open.
             if let Some(demo) = demo.as_deref_mut() {
                 demo.now = app_now;
@@ -583,6 +584,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         &format!("could not start: {error}"),
                     );
                 }
+            }
+            if let Some(before) = acted_on {
+                app.arrived(&before);
             }
             if typed {
                 let _ = go_on.send(());
@@ -1211,6 +1215,9 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
             said.iter()
                 .filter_map(|line| line.lines().next().map(str::to_owned)),
         );
+        if open.is_none() && !request.task.is_empty() {
+            report.lines.push(format!("You wrote: {}", request.task));
+        }
         // A session started in Claude Code's background opens at once, as a
         // multiplexer switches to the new tab: no report to read first.
         let _ = match open {

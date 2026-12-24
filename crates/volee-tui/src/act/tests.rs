@@ -308,7 +308,7 @@ fn a_question_of_no_listed_agent_waits_in_messages() {
     ));
 }
 
-fn work() -> WorkView {
+pub(crate) fn work() -> WorkView {
     WorkView {
         session_id: "docs-api".to_owned(),
         branch: Some("docs/orders".to_owned()),

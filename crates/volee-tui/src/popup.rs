@@ -189,6 +189,7 @@ impl App {
     pub(crate) fn popup_paste(&mut self, text: &str) -> Option<Effect> {
         let popup = self.popup.as_mut()?;
         popup.typed = true;
+        popup.leaving = false;
         Some(Effect::ToTool(crate::live::pasted(text)))
     }
 
@@ -451,6 +452,16 @@ mod tests {
         assert_eq!(key(&mut app, KeyCode::Char('q')), None);
         app.now += LATE_MS;
         assert_eq!(key(&mut app, KeyCode::Char('q')), Some(Effect::Quit));
+    }
+
+    #[test]
+    fn a_paste_between_two_back_keys_keeps_the_tool() {
+        let mut app = app();
+        started(app.diff_asked(compared(), Installed::default()));
+        back(&mut app);
+        assert!(app.paste("text").is_some());
+        back(&mut app);
+        assert!(app.popup.is_some());
     }
 
     #[test]

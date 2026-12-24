@@ -340,6 +340,8 @@ pub struct App {
     pub(crate) asks: Option<crate::asks::Asks>,
     /// What the badge of the live view remembers.
     pub(crate) watch: crate::asks::Watch,
+    /// The keys dropped since something changed by itself.
+    pub(crate) guard: crate::guard::Guard,
     /// The popup, over everything else.
     pub(crate) popup: Option<crate::popup::Popup>,
     /// When the tool of the last popup ended by itself.
@@ -1271,6 +1273,9 @@ impl App {
     /// A key press.
     pub fn key(&mut self, key: KeyEvent) -> Option<Effect> {
         if key.kind == KeyEventKind::Release {
+            return None;
+        }
+        if self.drops(key) {
             return None;
         }
         if self.popup.is_some() {

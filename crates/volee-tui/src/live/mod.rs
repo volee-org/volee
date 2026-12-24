@@ -414,6 +414,13 @@ impl App {
                 self.panes.remove(&view.session);
             }
             Said::Update(Update::Unreachable(why)) => view.phase = Phase::Unreachable(why),
+            // The window over the view is being used: the view stays under
+            // it, and says why when it is left.
+            Said::Instead(report) if self.asks.is_some() => {
+                let why = report.lines.first().cloned().unwrap_or_default();
+                view.phase = Phase::Unreachable(why);
+                self.hear(report);
+            }
             Said::Instead(report) => {
                 self.live = None;
                 self.hear(report);

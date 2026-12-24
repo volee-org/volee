@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/guard/tests.rs
+expression: "sized(&mut app, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                                                                              ┃
+┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
+┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
+┃      ├─ ● api-orders                        worker      ◉ permission    38%  ┃
+┃  ┏━ gone ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
+┃  ┃  This request is gone: it was answered in the terminal, or its hold    ┃  ┃
+┃  ┃  ran out and the terminal asks now.                                    ┃  ┃
+┃  ┃  What you wrote stays here and is not sent.                            ┃  ┃
+┃  ┃  │ first no, ask me before you quit or remove any of my files▏         ┃  ┃
+┃  ┃                                                                        ┃  ┃
+┃ ▸┃  esc close                                                             ┃  ┃
+┗━━┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
+╭─ ▸ worker · web-checkout · working ────────────────────────────────── 3 min ─╮
+│ Edit: src/cart/CartPage.tsx                                                  │
+│                                                                              │
+│                                                                              │
+│ shop-web · feat/checkout · worker of checkout                                │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  NOT SENT   web-checkout                                            esc close

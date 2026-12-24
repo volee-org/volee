@@ -311,7 +311,9 @@ impl App {
     /// [`App::can`], for the key pressed on this screen: the lists of Journal
     /// and Worktrees have keys of their own.
     pub(crate) fn can_press(&self, what: Do) -> Result<(), String> {
-        if self.on_the_talk() && what.needs_the_agent_in_front() {
+        // An open request has its own keys, whatever the view under it.
+        let request = matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. });
+        if self.on_the_talk() && !request && what.needs_the_agent_in_front() {
             return no("These messages are only read here: ← goes back to what waits for you.");
         }
         if self.on_a_list() && what.needs_the_agent_in_front() {
@@ -382,6 +384,10 @@ impl App {
     pub(crate) fn acted_on(&self) -> Option<&UiAgent> {
         match self.open_work_of() {
             Some(session) => self.agent(session),
+            // An open request may be of another agent than the selection.
+            None if matches!(self.act.mode, Mode::Request(_)) => {
+                self.agent(&self.request()?.session_id)
+            }
             None => self.selected_agent(),
         }
     }
