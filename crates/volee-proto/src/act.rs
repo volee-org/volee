@@ -108,11 +108,12 @@ method!(
     WorktreeList
 );
 method!(
-    /// Removes a linked worktree whose work is delivered. Keeps the branch.
+    /// Removes a linked worktree whose work is delivered. Its branches stay
+    /// unless the request says otherwise, and then go only by proof.
     WorktreesTidy,
     "worktrees.tidy",
     TidyWorktree,
-    Acted
+    Tidied
 );
 
 method!(
@@ -473,6 +474,28 @@ pub struct WorktreeRow {
     /// then what `kept_because` says: the person decides about them.
     #[serde(default)]
     pub holds_ignored: bool,
+    /// What was still looked at, for a branch volee created, when nothing
+    /// proves that its work landed.
+    #[serde(default)]
+    pub unproven: Option<String>,
+    /// What closing a mission does with its local branches (the one checked
+    /// out, and the one its launch made), once its work is delivered.
+    #[serde(default)]
+    pub branches: Vec<BranchFate>,
+}
+
+/// A local branch, and whether it goes when a mission is closed (ADR 0035);
+/// in an answer, whether it went.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BranchFate {
+    /// The branch.
+    pub name: String,
+    /// The commit it was judged at: `git branch <name> <tip>` brings it back.
+    pub tip: String,
+    /// It goes, or it went.
+    pub goes: bool,
+    /// The proof when it goes, else why it stays.
+    pub why: String,
 }
 
 impl WorktreeRow {
@@ -500,7 +523,11 @@ impl WorktreeRow {
         } else if self.branch.is_none() {
             Some("no branch: nothing would keep its commits".to_owned())
         } else if self.delivered.is_none() {
-            Some("no proof that its work landed".to_owned())
+            let why = self.unproven.as_ref().map(|why| format!(": {why}"));
+            Some(format!(
+                "no proof that its work landed{}",
+                why.unwrap_or_default()
+            ))
         } else {
             None
         }
@@ -527,6 +554,22 @@ pub struct TidyWorktree {
     /// ignores in it. Without it such a worktree stays.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lose_ignored: bool,
+    /// Also delete its local branches that volee created and whose content is
+    /// proven in the base (ADR 0035).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub delete_branches: bool,
+}
+
+/// What [`WorktreesTidy`] did.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tidied {
+    /// The worktree was removed.
+    pub ok: bool,
+    /// One or two sentences.
+    pub message: String,
+    /// What became of its branches, when the request asked for them.
+    #[serde(default)]
+    pub branches: Vec<BranchFate>,
 }
 
 /// A project volee ignores. A project is told by its main checkout, which

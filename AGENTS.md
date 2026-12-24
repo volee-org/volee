@@ -101,8 +101,9 @@ CI, so do not use language or library features newer than it.
 - Lua (`volee-rules`) only decides: Rust owns the facts and the effects. Keep
   the sandbox limits in Rust, and keep the safest answer as the fallback (ADR
   0009).
-- Destructive operations need delivery evidence and never delete branches
-  (ADR 0006).
+- Destructive operations need delivery evidence (ADR 0006). The only branch
+  volee deletes is a local one it recorded creating, proven in its base, when a
+  mission is closed (ADR 0035).
 
 ## Tests
 

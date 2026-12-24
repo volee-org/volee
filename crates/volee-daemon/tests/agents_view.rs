@@ -50,6 +50,15 @@ impl Git for CountingGit {
     fn remove_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError> {
         self.inner.remove_worktree(repo, path)
     }
+    fn branch_tip(&self, repo: &Path, branch: &str) -> Result<Option<String>, GitError> {
+        self.inner.branch_tip(repo, branch)
+    }
+    fn branch_created_at(&self, repo: &Path, branch: &str) -> Result<Option<i64>, GitError> {
+        self.inner.branch_created_at(repo, branch)
+    }
+    fn delete_branch(&self, repo: &Path, branch: &str, tip: &str) -> Result<(), GitError> {
+        self.inner.delete_branch(repo, branch, tip)
+    }
     fn delivery(
         &self,
         worktree: &Path,
@@ -146,6 +155,10 @@ impl Forge for FakeForge {
                 stderr: "boom".into(),
             }),
         }
+    }
+
+    fn merged(&self, _repo: &Path) -> Result<Vec<volee_git::MergedPullRequest>, GitError> {
+        Ok(Vec::new())
     }
 
     fn merge(

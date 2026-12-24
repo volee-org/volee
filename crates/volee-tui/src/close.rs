@@ -10,7 +10,8 @@
 //! 2. a worker's worktree is removed only by the Worktrees rule (ADR 0006):
 //!    work proven delivered, clean tree, no agent inside; else it stays, with
 //!    the reason;
-//! 3. branches always stay;
+//! 3. with a worktree goes the local branch volee created for it, when its
+//!    content is proven in the base (ADR 0035); any other branch stays;
 //! 4. the daemon records the mission as closed. The workers that stay move
 //!    under the lead.
 //!
@@ -24,7 +25,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use volee_git::sensitive::{self, Sensitive};
 use volee_mux::Vars;
-use volee_proto::act::{Acted, TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy};
+use volee_proto::act::{
+    BranchFate, Tidied, TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy,
+};
 use volee_proto::blocking;
 use volee_proto::methods::Empty;
 use volee_proto::mission::{display_name, frozen, frozen_line, parts, refusal, resumed};
@@ -84,8 +87,10 @@ pub struct Tidy {
     pub repo: PathBuf,
     /// The worktree.
     pub path: PathBuf,
-    /// Its branch, which stays.
+    /// Its branch.
     pub branch: String,
+    /// What becomes of its local branches: planned, then done.
+    pub branches: Vec<BranchFate>,
     /// The person agreed, by name, to lose the ignored files it holds.
     pub consented: bool,
 }
@@ -182,8 +187,9 @@ fn detailed(why: String, sensitive: &Sensitive) -> String {
         } else {
             "commits"
         };
+        let then = if why.contains(": ") { ";" } else { ":" };
         format!(
-            "{why}: {} {commits} the base does not have",
+            "{why}{then} {} {commits} the base does not have",
             sensitive.ahead
         )
     } else {
@@ -359,6 +365,7 @@ fn judge(
         repo: row.repo.clone(),
         path: row.path.clone(),
         branch: row.branch.clone().unwrap_or_default(),
+        branches: row.branches.clone(),
         consented,
     })
 }
@@ -466,10 +473,15 @@ impl Report {
             lines.push(format!("{stopped}: {}.", self.stopped.join(", ")));
         }
         for tidy in &self.tidied {
-            lines.push(format!(
-                "{tidied}: {} (branch {} stays).",
-                tidy.name, tidy.branch
-            ));
+            if tidy.branches.is_empty() {
+                lines.push(format!(
+                    "{tidied}: {} (branch {} stays).",
+                    tidy.name, tidy.branch
+                ));
+            } else {
+                lines.push(format!("{tidied}: {}.", tidy.name));
+            }
+            lines.extend(tidy.branches.iter().map(|b| self.branch_line(b)));
         }
         for program in &self.left {
             lines.push(if self.dry_run {
@@ -515,6 +527,19 @@ impl Report {
         lines
     }
 
+    /// What is said of one branch.
+    fn branch_line(&self, branch: &BranchFate) -> String {
+        let BranchFate { name, tip, why, .. } = branch;
+        match (branch.goes, self.dry_run) {
+            (true, true) => format!("Would delete the local branch {name}: {why}."),
+            (true, false) => format!(
+                "Deleted the local branch {name}: {why}. To bring it back: git branch {name} {tip}"
+            ),
+            (false, true) => format!("Keeps the branch {name}: {why}."),
+            (false, false) => format!("Kept the branch {name}: {why}."),
+        }
+    }
+
     /// One line for the journal.
     #[must_use]
     pub fn line(&self) -> String {
@@ -525,6 +550,16 @@ impl Report {
         if !self.tidied.is_empty() {
             let names: Vec<&str> = self.tidied.iter().map(|t| t.name.as_str()).collect();
             parts.push(format!("tidied {}", names.join(", ")));
+        }
+        let gone: Vec<&str> = self
+            .tidied
+            .iter()
+            .flat_map(|t| &t.branches)
+            .filter(|b| b.goes)
+            .map(|b| b.name.as_str())
+            .collect();
+        if !gone.is_empty() {
+            parts.push(format!("deleted the branches {}", gone.join(", ")));
         }
         if !self.kept.is_empty() {
             let names: Vec<&str> = self.kept.iter().map(|n| n.name.as_str()).collect();
@@ -552,6 +587,9 @@ impl Report {
             })).collect::<Vec<_>>(),
             "tidied": self.tidied.iter().map(|t| json!({
                 "name": t.name, "branch": t.branch, "path": t.path,
+                "branches": t.branches.iter().map(|b| json!({
+                    "name": b.name, "tip": b.tip, "goes": b.goes, "why": b.why,
+                })).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
             "kept": self.kept.iter().map(note).collect::<Vec<_>>(),
             "untouched": self.untouched.iter().map(note).collect::<Vec<_>>(),
@@ -695,6 +733,7 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
             repo: tidy.repo.clone(),
             path: tidy.path.clone(),
             lose_ignored: tidy.consented,
+            delete_branches: true,
         };
         // Read again right before: what is in a worktree may have changed
         // since the plan, and only the person's word lets ignored files go.
@@ -708,13 +747,17 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
             // One that fails does not hold back the rest: it is kept, said,
             // and a second close takes it up.
             let acted = blocking::call::<WorktreesTidy>(&reach.socket, params.clone(), SLOW)
-                .unwrap_or_else(|error| Acted {
+                .unwrap_or_else(|error| Tidied {
                     ok: false,
                     message: format!("the daemon did not remove it: {error}"),
+                    branches: Vec::new(),
                 });
             if acted.ok {
                 said = None;
-                report.tidied.push(tidy.clone());
+                report.tidied.push(Tidy {
+                    branches: acted.branches,
+                    ..tidy.clone()
+                });
                 break;
             }
             // The daemon may still list a stopped agent for a moment.

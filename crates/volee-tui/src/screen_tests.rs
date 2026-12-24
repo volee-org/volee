@@ -539,6 +539,77 @@ fn x_asks_before_it_closes_a_mission() {
 }
 
 #[test]
+fn what_a_closed_mission_left_is_tidied_from_the_same_window() {
+    let mut app = on_mission("web-checkout");
+    let mut closed = resting();
+    closed.missions = vec![MissionCard {
+        name: "checkout".to_owned(),
+        closed_on: Some("2026-12-23".to_owned()),
+        ..Default::default()
+    }];
+    closed.agents.retain(|a| a.session_id != "checkout");
+    let mut path = std::path::PathBuf::new();
+    for agent in &mut closed.agents {
+        if agent.mission.take_if(|m| m == "checkout").is_some() {
+            agent.left_by = (agent.session_id == "web-checkout").then(|| "checkout".to_owned());
+            agent.parent = None;
+        }
+        if agent.session_id == "web-checkout" {
+            path.clone_from(&agent.cwd);
+        }
+    }
+    app.take(closed);
+    let keys = [KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')];
+    assert_eq!(
+        press(&mut app, &keys),
+        Some(Effect::PlanClose("checkout".to_owned()))
+    );
+    let fate = |name: &str, goes, why: &str| volee_proto::act::BranchFate {
+        name: name.to_owned(),
+        tip: "1a2b3c4d".to_owned(),
+        goes,
+        why: why.to_owned(),
+    };
+    let rows = [volee_proto::act::WorktreeRow {
+        path,
+        branch: Some("feat/checkout".to_owned()),
+        delivered: Some("merged into main".to_owned()),
+        branches: vec![
+            fate(
+                "feat/checkout",
+                false,
+                "volee has no record that it created it",
+            ),
+            fate("worktree-web-checkout", true, "merged into main"),
+        ],
+        ..Default::default()
+    }];
+    let plan = {
+        let find = |_: &volee_proto::ui::UiAgent| {
+            Ok(crate::end::Target::Pane {
+                multiplexer: "tmux",
+                pid: 7,
+            })
+        };
+        let inspect =
+            |_: &volee_proto::act::WorktreeRow| volee_git::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &rows,
+            find: &find,
+            inspect: &inspect,
+        };
+        crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
+    };
+    assert!(plan.resumed);
+    app.can_close("checkout", Ok(plan));
+    insta::assert_snapshot!("close_again_100x30", screen(&mut app, 100, 30));
+    assert!(matches!(
+        press(&mut app, &[KeyCode::Enter]),
+        Some(Effect::Close(..))
+    ));
+}
+
+#[test]
 fn a_coordinator_that_seems_frozen_is_closed_past_only_on_the_windows_confirmation() {
     let mut app = on_mission("checkout");
     let mut frozen = resting();

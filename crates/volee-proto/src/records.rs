@@ -42,6 +42,20 @@ pub struct LaunchRecord {
     /// takes it up (ADR 0028).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_by: Option<String>,
+    /// The branch this launch makes, when volee saw right before it that no
+    /// branch had that name (ADR 0035).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<NewBranch>,
+}
+
+/// A branch a launch makes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBranch {
+    /// Its name.
+    pub name: String,
+    /// When volee saw that it did not exist, in milliseconds since the Unix
+    /// epoch.
+    pub absent_at: i64,
 }
 
 /// Remembers a launch.

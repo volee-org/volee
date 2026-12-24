@@ -15,6 +15,7 @@ use tokio::sync::watch;
 use volee_core::state::AgentState;
 use volee_git::{Forge, Git, MergeMethod};
 use volee_proto::methods::AgentCard;
+use volee_proto::records::LaunchRecord;
 use volee_rules::Risk;
 use volee_store::{JournalEntry, NewJournalEntry, Store};
 
@@ -49,6 +50,18 @@ fn now() -> i64 {
         .map_or(0, |elapsed| {
             i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
         })
+}
+
+/// A branch volee recorded that a launch made.
+#[derive(Clone, Debug)]
+pub(crate) struct Made {
+    /// Where the launch ran.
+    pub(crate) cwd: PathBuf,
+    /// The worker, which names its worktree.
+    pub(crate) worker: String,
+    pub(crate) branch: String,
+    /// When it was created, in seconds since the Unix epoch.
+    pub(crate) within: std::ops::RangeInclusive<i64>,
 }
 
 /// The actions, and the store of the journal they write to.
@@ -106,6 +119,29 @@ impl Actions {
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The branches the open launches made, each with the time it must have
+    /// been created in: after volee saw that it did not exist, and before the
+    /// first hook of the session, which already ran in its worktree.
+    pub(crate) fn made_branches(&self) -> Vec<Made> {
+        let store = self.lock();
+        store
+            .open_launches()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
+            .filter_map(|record| {
+                let first = store.first_hook_at(record.session_id.as_deref()?).ok()??;
+                let branch = record.branch?;
+                Some(Made {
+                    cwd: record.cwd,
+                    worker: record.name,
+                    branch: branch.name,
+                    within: (branch.absent_at / 1000)..=(first / 1000),
+                })
+            })
+            .collect()
     }
 
     /// Reads the agents again after an action.

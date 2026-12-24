@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
 use volee_proto::blocking;
-use volee_proto::records::{CloseParams, LAUNCH_VARIABLE, LaunchRecord, RecordsClose, RecordsPut};
+use volee_proto::records::{
+    CloseParams, LAUNCH_VARIABLE, LaunchRecord, NewBranch, RecordsClose, RecordsPut,
+};
 
 use super::{Plan, Setup, Where};
 use crate::app::Report;
@@ -126,6 +128,9 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
         return failed(why);
     }
     let note = plan.fetch.as_deref().and_then(fetch);
+    let mut plan = plan.clone();
+    plan.record.branch = new_branch(&plan.record);
+    let plan = &plan;
     // Before the session starts, so that its first hook finds it linked.
     if let Err(why) = put(setup, plan.record.clone()) {
         return failed(format!("the daemon did not take the record: {why}"));
@@ -146,6 +151,25 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             failed(why)
         }
     }
+}
+
+/// The branch `claude -w` makes for a worker, when no branch has its name
+/// yet: a proof, written before the launch, that it is this launch's. When
+/// git does not answer, nothing is claimed.
+fn new_branch(record: &LaunchRecord) -> Option<NewBranch> {
+    use volee_git::Git;
+    if record.kind != volee_proto::ui::Place::Worker {
+        return None;
+    }
+    let name = format!("worktree-{}", record.name);
+    let absent = volee_git::GitCli::new()
+        .branch_tip(&record.cwd, &name)
+        .is_ok_and(|tip| tip.is_none());
+    let absent_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .and_then(|since| i64::try_from(since.as_millis()).ok())?;
+    absent.then_some(NewBranch { name, absent_at })
 }
 
 fn kind(plan: &Plan) -> &'static str {
@@ -344,6 +368,40 @@ mod tests {
         assert_eq!(&id[14..15], "4");
         assert!("89ab".contains(&id[19..20]), "{id}");
         assert_ne!(id, new_session_id());
+    }
+
+    #[test]
+    fn only_a_branch_that_does_not_exist_yet_is_claimed() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            let out = Command::new("git")
+                .arg("-C")
+                .arg(dir.path())
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(["-c", "commit.gpgsign=false"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+        };
+        let mut record = LaunchRecord {
+            kind: volee_proto::ui::Place::Worker,
+            name: "cart".to_owned(),
+            cwd: dir.path().to_owned(),
+            ..LaunchRecord::default()
+        };
+        // Not a repository: git cannot say.
+        assert_eq!(new_branch(&record), None);
+        git(&["init", "-q", "-b", "main"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "root"]);
+        let made = new_branch(&record).unwrap();
+        assert_eq!(made.name, "worktree-cart");
+        assert!(made.absent_at > 0);
+        git(&["branch", "worktree-cart"]);
+        assert_eq!(new_branch(&record), None, "it is somebody else's");
+        record.name = "other".to_owned();
+        record.kind = volee_proto::ui::Place::Mission;
+        assert_eq!(new_branch(&record), None);
     }
 
     #[test]

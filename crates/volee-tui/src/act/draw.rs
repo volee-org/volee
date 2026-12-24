@@ -641,6 +641,7 @@ fn close_mission(
     for line in plan.expected().lines().into_iter().skip(1) {
         let style = if line.starts_with("Not touched")
             || line.starts_with("Kept")
+            || line.starts_with("Keeps")
             || line.starts_with("Needs your confirmation")
         {
             fg(theme::YELLOW)
@@ -677,7 +678,7 @@ fn close_mission(
     typed_box(&mut lines, typed, width);
     wrapped(
         &mut lines,
-        "Branches stay. A worker that stays moves under the lead.",
+        "No other branch is deleted. A worker that stays moves under the lead.",
         width,
         fg(theme::DIM),
     );

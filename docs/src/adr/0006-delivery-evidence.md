@@ -1,6 +1,8 @@
 # 0006. Destructive actions require delivery evidence
 
-- Status: Accepted
+- Status: Accepted. "volee never deletes a branch" is superseded by
+  [0035](0035-closing-deletes-proven-branches.md), on that point only,
+  which also adds one proof for the branches volee created
 - Date: 2026-11-06
 
 ## Context
@@ -23,7 +25,8 @@ restarts, which says nothing about its work.
   ([0028](0028-closing-a-mission-tidies.md)), it is not locked and it is not the main checkout. Otherwise the screen
   says why it stays. Nothing is forced.
 - A base volee only guessed is no proof ([0018](0018-base-of-a-branch.md)).
-- volee never deletes a branch.
+- volee never deletes a branch (since 0.22.0: except as
+  [0035](0035-closing-deletes-proven-branches.md) says).
 - A merge is checked afterwards: git or the forge must show it, or it is
   reported as failed.
 

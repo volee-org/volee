@@ -260,6 +260,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
             repo: PathBuf::from("/r"),
             path: PathBuf::from("/r/.wt/api"),
             branch: "api".to_owned(),
+            branches: Vec::new(),
             consented: false,
         }],
         kept: vec![Note {
@@ -286,6 +287,50 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         "stopped api; tidied api; kept db; not touched web"
     );
     assert_eq!(report.json()["kept"][0]["branch"], "db");
+}
+
+#[test]
+fn the_report_says_which_branches_go_and_how_to_bring_one_back() {
+    let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    let mut api = row("/r/.wt/api", "feat/api");
+    let fate = |name: &str, goes, why: &str| BranchFate {
+        name: name.to_owned(),
+        tip: "1a2b".to_owned(),
+        goes,
+        why: why.to_owned(),
+    };
+    api.branches = vec![
+        fate("feat/api", false, "volee has no record that it created it"),
+        fate("worktree-api", true, "merged into main"),
+    ];
+    let found = plan(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &[main_row(), api],
+        &|a| pane(&a.session_id),
+    )
+    .unwrap();
+    let mut report = found.expected();
+    assert_eq!(
+        report.lines()[2..],
+        [
+            "Would remove the worktree of: api.",
+            "Keeps the branch feat/api: volee has no record that it created it.",
+            "Would delete the local branch worktree-api: merged into main.",
+        ]
+    );
+    assert_eq!(report.json()["tidied"][0]["branches"][1]["goes"], true);
+    report.dry_run = false;
+    assert_eq!(
+        report.lines()[4],
+        "Deleted the local branch worktree-api: merged into main. \
+         To bring it back: git branch worktree-api 1a2b"
+    );
+    assert_eq!(
+        report.line(),
+        "stopped api; tidied api; deleted the branches worktree-api"
+    );
 }
 
 #[test]
@@ -451,6 +496,7 @@ fn a_lab_that_appears_after_the_plan_stops_the_removal() {
         repo: PathBuf::from("/r"),
         path: PathBuf::from("/r/.wt/api"),
         branch: "api".to_owned(),
+        branches: Vec::new(),
         consented: false,
     };
     assert_eq!(guard(&tidy, &Sensitive::default()), None);
@@ -607,6 +653,7 @@ fn a_worktree_where_a_program_still_runs_is_kept_and_the_program_is_named() {
         repo: PathBuf::from("/r"),
         path: PathBuf::from("/r/.wt/api"),
         branch: "api".to_owned(),
+        branches: Vec::new(),
         consented: false,
     };
     let note = occupied(&tidy, &[left_sleep()]).unwrap();

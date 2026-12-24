@@ -284,6 +284,10 @@ mod tests {
                 head: Some(head.tip.to_owned()),
             }))
         }
+        fn merged(&self, _repo: &Path) -> Result<Vec<volee_git::MergedPullRequest>, GitError> {
+            Ok(Vec::new())
+        }
+
         fn merge(
             &self,
             repo: &Path,

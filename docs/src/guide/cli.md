@@ -99,6 +99,9 @@ A worktree that holds files git ignores and nothing else keeps (not build
 outputs) stays, and the report says what, how many and where; `--remove
 <worktree>` (its folder, branch or a worker's name; repeatable) is the
 person's consent to lose them, worktree by worktree.
+With a worktree goes the local branch volee created for it, when its work is
+proven in the base ([ADR 0035](../adr/0035-closing-deletes-proven-branches.md));
+the report names each branch, why it goes or stays, and how to bring one back.
 On a mission that is closed already, the command takes up what the first close
 left (a worktree that was kept, an agent that did not stop), by the same rules;
 `--json` then says `"resumed": true`. With nothing left it says so and exits

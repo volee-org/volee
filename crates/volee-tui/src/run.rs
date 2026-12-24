@@ -768,9 +768,14 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                         repo,
                         path,
                         lose_ignored: false,
+                        delete_branches: false,
                     },
                     slow,
-                ),
+                )
+                .map(|tidied| Acted {
+                    ok: tidied.ok,
+                    message: tidied.message,
+                }),
             ),
         };
         let reply = reply.unwrap_or_else(|error| Reply::Failed(error.to_string()));

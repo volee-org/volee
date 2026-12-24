@@ -37,6 +37,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0029](0029-stale-window-warning.md) | A window older than the installed volee says so |
 | [0032](0032-sound-when-an-agent-needs-you.md) | The daemon plays a sound when an agent needs you |
 | [0033](0033-agent-description.md) | Each agent has a one-line description, written once by a small model |
+| [0035](0035-closing-deletes-proven-branches.md) | Closing a mission deletes the local branches volee created, by proof |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

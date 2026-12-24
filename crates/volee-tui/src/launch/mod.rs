@@ -434,7 +434,7 @@ fn finishing(kind: Kind, volee: &str) -> String {
          where. If it refuses because a coordinator seems frozen, tell the person what it says and add \
          `--frozen` only on their yes (a coordinator really at work always blocks). \
          Never add `--remove <worktree>` on your own: ask the person, per worktree, with \
-         `ask_human`; a yes to closing the mission is not that consent. Branches stay. A worker \
+         `ask_human`; a yes to closing the mission is not that consent. With a worktree goes the local branch volee created for it, when its work is proven in the base; every other branch stays. You delete none yourself. A worker \
          that stays moves under you. Then check with `{volee} ls` and `{volee} mission ls --all` \
          and tell the person in one line what was stopped, tidied and kept.\n"
     )
@@ -589,6 +589,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             task: (!task.is_empty()).then(|| task.to_owned()),
             cwd: first.path.clone(),
             left_by: None,
+            branch: None,
         },
     })
 }

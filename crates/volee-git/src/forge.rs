@@ -35,6 +35,25 @@ pub struct BranchHead<'a> {
     pub tip: &'a str,
 }
 
+/// How many merged pull requests [`Forge::merged`] reads. An older one is not
+/// found, and then proves nothing.
+pub const MERGED_READ: usize = 100;
+
+/// A pull request the forge merged: see [`Forge::merged`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MergedPullRequest {
+    /// The forge's number.
+    pub number: u64,
+    /// Its state. Only [`PrState::Merged`] proves anything.
+    pub state: PrState,
+    /// The commit at its head when it was merged.
+    pub head: String,
+    /// The branch it was merged into.
+    pub base: String,
+    /// The commit that put it there.
+    pub merge_commit: String,
+}
+
 /// Where the pull requests of a repository come from.
 ///
 /// Implementations reach the forge over the network: callers call them off
@@ -58,6 +77,10 @@ pub trait Forge: Send + Sync {
         repo: &Path,
         head: &BranchHead<'_>,
     ) -> Result<Option<PullRequest>, GitError>;
+
+    /// The pull requests merged last, whatever branch they came from, as the
+    /// forge merged them: at most [`MERGED_READ`].
+    fn merged(&self, repo: &Path) -> Result<Vec<MergedPullRequest>, GitError>;
 
     /// Merges a pull request into its base branch, with `method`, or with
     /// the first method the repository allows when none is given, and
@@ -268,6 +291,15 @@ impl Forge for GhCli {
             .parse(|output| parse_pull_requests(output, head))
     }
 
+    fn merged(&self, repo: &Path) -> Result<Vec<MergedPullRequest>, GitError> {
+        self.runner
+            .request(repo, self.timeout)
+            .args(["pr", "list", "--state", "merged", "--json"])
+            .args(["number,state,headRefOid,baseRefName,mergeCommit", "--limit"])
+            .arg(MERGED_READ.to_string())
+            .parse(parse_merged)
+    }
+
     fn merge(
         &self,
         repo: &Path,
@@ -443,6 +475,45 @@ fn parse_pull_requests(
         url: found.url,
         head: found.head_ref_oid,
     }))
+}
+
+/// Parses the merged pull requests. One without its head, its base or its
+/// merge commit proves nothing and is left out.
+fn parse_merged(output: &[u8]) -> Result<Vec<MergedPullRequest>, ParseError> {
+    #[derive(Deserialize)]
+    struct Commit {
+        oid: String,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Merged {
+        number: u64,
+        state: String,
+        #[serde(default)]
+        head_ref_oid: Option<String>,
+        #[serde(default)]
+        base_ref_name: Option<String>,
+        #[serde(default)]
+        merge_commit: Option<Commit>,
+    }
+    let list: Vec<Merged> = serde_json::from_slice(output)
+        .map_err(|error| ParseError::new(format!("not a list of pull requests: {error}")))?;
+    let mut found = Vec::new();
+    for pr in list {
+        let state = pr_state(&pr.state, false)?;
+        if let (Some(head), Some(base), Some(commit)) =
+            (pr.head_ref_oid, pr.base_ref_name, pr.merge_commit)
+        {
+            found.push(MergedPullRequest {
+                number: pr.number,
+                state,
+                head,
+                base,
+                merge_commit: commit.oid,
+            });
+        }
+    }
+    Ok(found)
 }
 
 fn pr_state(state: &str, is_draft: bool) -> Result<PrState, ParseError> {
@@ -625,6 +696,18 @@ mod tests {
             r#"[{{"number":5,"url":"u","state":"CLOSED","isDraft":false,"statusCheckRollup":[],"headRefOid":"{TIP}","headRepository":null,"headRepositoryOwner":null}}]"#
         );
         assert_eq!(parse(output.as_bytes()).unwrap(), None);
+    }
+
+    #[test]
+    fn a_merged_pull_request_without_all_its_commits_is_left_out() {
+        let read = parse_merged(
+            br#"[{"number":7,"state":"MERGED","headRefOid":"a","baseRefName":"main","mergeCommit":{"oid":"b"}},
+                 {"number":6,"state":"MERGED","headRefOid":"a","baseRefName":"main","mergeCommit":null}]"#,
+        )
+        .unwrap();
+        assert_eq!(read.len(), 1);
+        assert_eq!((read[0].number, read[0].merge_commit.as_str()), (7, "b"));
+        assert!(parse_merged(b"no").is_err());
     }
 
     #[test]

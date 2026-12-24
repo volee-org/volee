@@ -68,6 +68,14 @@ pub enum GitError {
         /// Why it stays.
         reason: RemovalRefusal,
     },
+    /// A branch was not deleted. Nothing was changed.
+    #[error("the branch `{branch}` is not deleted: {reason}")]
+    BranchKept {
+        /// The branch.
+        branch: String,
+        /// Why not.
+        reason: String,
+    },
     /// A branch was not merged: the checkout it would be merged in is not
     /// ready for it, or the merge did not go through. Nothing was changed.
     #[error("cannot merge `{branch}` in `{}`: {reason}", .checkout.display())]

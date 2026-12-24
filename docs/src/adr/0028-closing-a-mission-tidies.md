@@ -50,7 +50,9 @@ daemon does not have, so no other client could apply it.
      Since 0.22.0 the rule (`volee_git::sensitive`) is the daemon's: `c` in
      Worktrees shows and applies it too, and nothing is removed without it.
      `c` has no way to give the files up, the person moves or deletes them;
-  4. branches always stay, nothing is merged or pushed;
+  4. branches always stay (since 0.22.0, but those
+     [0035](0035-closing-deletes-proven-branches.md) lets go), nothing is
+     merged or pushed;
   5. the daemon records the mission as closed, with its day and line, and
      writes the journal entry (`close`), which says who did it: the person, or
      the agent that ran the command because the person asked.

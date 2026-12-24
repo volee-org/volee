@@ -35,6 +35,8 @@ use volee_proto::act::{
 };
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
+use volee_proto::records::{LaunchRecord, NewBranch};
+use volee_proto::ui::Place;
 use volee_store::{NewHookEvent, Store};
 
 const TOKEN: &str = "actions-test-token";
@@ -650,6 +652,7 @@ async fn a_held_permission_is_decided_over_the_socket_and_journalled() {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines)] // One change, from the merge to the tidying.
 async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proof() {
     let daemon = start(Options {
         personal_rules: None,
@@ -682,6 +685,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
             repo: row.repo.clone(),
             path: row.path.clone(),
             lose_ignored: false,
+            delete_branches: false,
         })
         .await
         .unwrap();
@@ -740,6 +744,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
         repo: row.repo,
         path: row.path,
         lose_ignored: false,
+        delete_branches: false,
     };
     let kept = client.call::<WorktreesTidy>(tidy.clone()).await.unwrap();
     assert!(!kept.ok);
@@ -899,4 +904,156 @@ async fn work_read_after_a_new_commit_names_the_new_tip_and_that_tip_merges() {
         .unwrap();
     assert!(done.ok, "{}", done.message);
     assert!(daemon.repo.join("docs/more.md").is_file());
+}
+
+/// Closing a mission deletes a branch only with every proof: volee recorded
+/// that it made it, its content is in the base, and nothing uses it.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One table, then what each line became.
+async fn closing_deletes_only_the_branches_volee_made_whose_work_landed() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    let repo = &daemon.repo;
+    let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
+    let now = || {
+        let since = std::time::UNIX_EPOCH.elapsed().unwrap();
+        i64::try_from(since.as_millis()).unwrap()
+    };
+    let tree = |name: &str| repo.join(".claude/worktrees").join(name);
+    let launch = |name: &str, recorded: bool, absent_at: i64, first_hook: i64| {
+        let branch = format!("worktree-{name}");
+        let path = tree(name);
+        let path = path.to_str().unwrap();
+        git(
+            repo,
+            &["worktree", "add", "-q", "-b", &branch, path, "main"],
+        );
+        std::fs::write(tree(name).join(name), "work\n").unwrap();
+        git(&tree(name), &["add", "."]);
+        git(&tree(name), &["commit", "-q", "-m", name]);
+        let body = serde_json::to_string(&LaunchRecord {
+            id: name.to_owned(),
+            kind: Place::Worker,
+            name: name.to_owned(),
+            session_id: Some(format!("s-{name}")),
+            mission: Some("m".to_owned()),
+            cwd: repo.clone(),
+            branch: recorded.then_some(NewBranch {
+                name: branch,
+                absent_at,
+            }),
+            ..LaunchRecord::default()
+        });
+        store.put_launch(name, &body.unwrap(), absent_at).unwrap();
+        store
+            .append_hook_event(&NewHookEvent {
+                received_at: first_hook,
+                event: "SessionStart".to_owned(),
+                session_id: Some(format!("s-{name}")),
+                cwd: Some(tree(name).to_string_lossy().into_owned()),
+                payload: "{}".to_owned(),
+            })
+            .unwrap();
+    };
+    let (before, after) = (now() - 2000, now() + 60_000);
+    launch("squashed", true, before, after);
+    launch("unmerged", true, before, after);
+    // Same name convention, no record that volee made it.
+    launch("byhand", false, before, after);
+    // Its branch was made again after the session had started.
+    launch("replaced", true, before - 60_000, before);
+    // The agent moved to a branch of its own: both were merged.
+    launch("moved", true, before, after);
+    git(&tree("moved"), &["switch", "-q", "-c", "feat/own"]);
+    // A base volee only guesses proves nothing: this one is said.
+    git(repo, &["branch", "-q", "-u", "main", "feat/own"]);
+    for name in ["squashed", "byhand", "replaced", "moved"] {
+        git(
+            repo,
+            &["merge", "-q", "--squash", &format!("worktree-{name}")],
+        );
+        // Another message: the same one could make the same commit.
+        git(repo, &["commit", "-q", "-m", &format!("land {name}")]);
+    }
+
+    let client = client(&daemon.socket).await;
+    let list = client.call::<WorktreesList>(Empty {}).await.unwrap();
+    let squashed = rev(repo, "worktree-squashed");
+    let mut told = Vec::new();
+    for name in ["squashed", "unmerged", "byhand", "replaced", "moved"] {
+        let row = list.rows.iter().find(|r| r.path.ends_with(name)).unwrap();
+        let tidied = client
+            .call::<WorktreesTidy>(TidyWorktree {
+                repo: row.repo.clone(),
+                path: row.path.clone(),
+                lose_ignored: false,
+                delete_branches: true,
+            })
+            .await
+            .unwrap();
+        assert_eq!(tidied.ok, name != "unmerged", "{}", tidied.message);
+        assert_eq!(tidied.ok, !tree(name).exists());
+        if tidied.ok {
+            // What was announced is what was done.
+            assert_eq!(tidied.branches, row.branches);
+        }
+        for fate in tidied.branches {
+            told.push(format!("{} {}: {}", fate.goes, fate.name, fate.why));
+        }
+    }
+    assert_eq!(
+        told,
+        [
+            "true worktree-squashed: its changes are already in main",
+            "false worktree-byhand: volee has no record that it created it",
+            "false worktree-replaced: it is not the branch volee created",
+            "false feat/own: volee has no record that it created it",
+            "true worktree-moved: its changes are already in main",
+        ]
+    );
+    let left = rev_list(repo);
+    for gone in ["worktree-squashed", "worktree-moved"] {
+        assert!(!left.contains(&gone.to_owned()), "{left:?}");
+    }
+    for stays in [
+        "worktree-unmerged",
+        "worktree-byhand",
+        "worktree-replaced",
+        "feat/own",
+    ] {
+        assert!(left.contains(&stays.to_owned()), "{left:?}");
+    }
+    // The journal has what brings one back.
+    let page = client
+        .call::<JournalList>(JournalParams {
+            before: None,
+            limit: 20,
+        })
+        .await
+        .unwrap();
+    let entry = page
+        .entries
+        .iter()
+        .find(|e| e.kind == "branch" && e.branch == "worktree-squashed")
+        .unwrap();
+    assert!(
+        entry
+            .message
+            .ends_with(&format!("git branch worktree-squashed {squashed}"))
+    );
+    git(repo, &["branch", "worktree-squashed", &squashed]);
+}
+
+fn rev_list(repo: &Path) -> Vec<String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    text.lines().map(str::to_owned).collect()
 }

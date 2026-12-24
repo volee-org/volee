@@ -450,6 +450,8 @@ fn worktree(
         agents: agent.into_iter().map(str::to_owned).collect(),
         delivered: delivered.map(str::to_owned),
         holds_ignored: false,
+        unproven: None,
+        branches: Vec::new(),
         kept_because: match (main, delivered, agent) {
             (true, ..) => Some("it is the main checkout".to_owned()),
             (_, Some(_), None) => None,

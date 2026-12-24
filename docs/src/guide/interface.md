@@ -273,7 +273,13 @@ Closing tidies, and only by proof (ADR 0028):
   time, with `volee mission close <name> --remove <worktree>`: your yes to
   closing the mission is not that. Uncommitted changes and commits the base
   does not have keep it too, and the window counts them.
-- **Branches** always stay, and nothing is merged or pushed.
+- **The local branch volee created** for a worker goes with its worktree, when
+  its work is proven in the base (a squash counts) and nothing uses it. Every
+  other branch stays: one an agent or you made, one that did not land, one
+  volee has no record of. The window names each, with the reason, and the
+  Journal keeps the command that brings a deleted one back
+  (`git branch <name> <commit>`). No remote branch is ever deleted, and nothing
+  is merged or pushed.
 
 What stayed can be taken up later, once its reason is gone (the work landed,
 the program ended, the files were moved): select an agent the mission left and

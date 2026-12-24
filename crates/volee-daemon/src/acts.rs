@@ -1,23 +1,26 @@
 //! The socket methods of `volee_proto::act`: what the terminal interface
 //! does. Each one calls the services the hook server shares.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
 use volee_core::delivery::{PrState, PullRequest};
+use volee_git::MergedPullRequest;
 use volee_proto::act::{
-    Acted, AgentRef, ChangedFile, DecideParams, Decision, EditorInfo, EditorParams, EditorRun,
-    Extended, Finding, FixParams, IdParams, JournalLine, JournalPage, JournalParams, MergeParams,
-    ReviewView, Risk, RiskParams, RunIn, Settings, TidyWorktree, WorkView, WorktreeList,
-    WorktreeRow,
+    Acted, AgentRef, BranchFate, ChangedFile, DecideParams, Decision, EditorInfo, EditorParams,
+    EditorRun, Extended, Finding, FixParams, IdParams, JournalLine, JournalPage, JournalParams,
+    MergeParams, ReviewView, Risk, RiskParams, RunIn, Settings, Tidied, TidyWorktree, WorkView,
+    WorktreeList, WorktreeRow,
 };
 use volee_proto::methods::AgentCard;
 use volee_proto::ui::DecisionCard;
 use volee_store::{JournalEntry, NewJournalEntry};
 
-use crate::actions::Actions;
+use crate::actions::{Actions, Made};
 use crate::error::DaemonError;
 use crate::questions::CARD_PREFIX;
 use crate::review::{Requested, Target};
@@ -725,6 +728,8 @@ struct Facts {
     live: Vec<(PathBuf, String)>,
     /// Tips volee merged.
     merged: BTreeSet<String>,
+    /// Branches the launches made.
+    made: Vec<Made>,
 }
 
 async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
@@ -755,19 +760,21 @@ async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         repos.insert(repo.path, repo.base);
     }
     let actions = actions(shared)?;
-    let merged = blocking(move || {
-        actions
+    let (merged, made) = blocking(move || {
+        let merged = actions
             .journal(2000)
             .into_iter()
             .filter(|entry| entry.ok && entry.kind == "merge")
             .map(|entry| entry.tip)
-            .collect()
+            .collect();
+        (merged, actions.made_branches())
     })
     .await?;
     Ok(Facts {
         repos,
         live,
         merged,
+        made,
     })
 }
 
@@ -874,6 +881,13 @@ fn worktree_rows(
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let origin = git.origin(root).ok().flatten();
+        // Asked once, and only for a branch volee created that nothing else
+        // proves.
+        let merged = OnceCell::new();
+        let by_merged = |base: Option<&str>, tip: &str| {
+            let merged = merged.get_or_init(|| merged_pull_requests(forge, root));
+            held_by_merged(root, base, tip, merged)
+        };
         for (index, worktree) in worktrees.iter().enumerate() {
             if worktree.bare || !worktree.path.is_dir() {
                 continue;
@@ -925,18 +939,21 @@ fn worktree_rows(
             if let (false, Some(tip), Some(branch), Some(base)) =
                 (main, &tip, &worktree.branch, &base)
             {
-                let pull_request = forge.zip(origin.as_ref()).and_then(|(forge, origin)| {
-                    let head = volee_git::BranchHead {
-                        branch,
-                        origin: Some(origin),
-                        tip,
-                    };
-                    forge.pull_request(root, &head).ok().flatten()
-                });
+                let pull_request = pull_request_of(forge, origin.as_ref(), root, branch, tip);
                 row.pull_request = pull_request.as_ref().map(|pr| pr.number);
                 // A guessed base proves nothing about delivery.
                 let base = (!guessed).then_some(base.as_str());
                 row.delivered = delivery_proof(root, base, tip, facts, pull_request.as_ref());
+                if row.delivered.is_none() && checked_out_is_ours(git, &row, facts) {
+                    match by_merged(base, tip) {
+                        Ok(proof) => row.delivered = Some(proof),
+                        Err(why) => row.unproven = Some(why),
+                    }
+                }
+            }
+            if let (true, Some(tip)) = (row.delivered.is_some(), &tip) {
+                row.branches =
+                    branch_fates(git, &row, tip, configured.as_deref(), facts, &by_merged);
             }
             row.kept_because = row.why_kept(worktree.locked.as_deref(), &[]);
             // Read only for a worktree that could otherwise go.
@@ -948,6 +965,164 @@ fn worktree_rows(
         }
     }
     list
+}
+
+/// The proof, by a merged pull request, that a commit is in a base.
+type MergedProof<'a> = dyn Fn(Option<&str>, &str) -> Result<String, String> + 'a;
+
+/// The branch's own pull request: opened from it, at its tip.
+fn pull_request_of(
+    forge: Option<&dyn volee_git::Forge>,
+    origin: Option<&volee_git::RepoSlug>,
+    repo: &Path,
+    branch: &str,
+    tip: &str,
+) -> Option<PullRequest> {
+    let head = volee_git::BranchHead {
+        branch,
+        origin: Some(origin?),
+        tip,
+    };
+    forge?.pull_request(repo, &head).ok().flatten()
+}
+
+/// Whether the branch checked out in this worktree is the one its launch made.
+fn checked_out_is_ours(git: &dyn volee_git::Git, row: &WorktreeRow, facts: &Facts) -> bool {
+    made_for(facts, row).is_some_and(|made| {
+        row.branch.as_ref() == Some(&made.branch) && still_ours(git, &row.repo, made).is_ok()
+    })
+}
+
+/// The branch the launch of the worker of this worktree made.
+fn made_for<'a>(facts: &'a Facts, row: &WorktreeRow) -> Option<&'a Made> {
+    facts.made.iter().rev().find(|made| {
+        inside_dir(&made.cwd, &row.repo)
+            && row
+                .path
+                .ends_with(Path::new(".claude/worktrees").join(&made.worker))
+    })
+}
+
+/// Whether the branch that has the name today is the one that launch made
+/// (ADR 0035), else why nobody can say so.
+fn still_ours(git: &dyn volee_git::Git, repo: &Path, made: &Made) -> Result<(), &'static str> {
+    match git.branch_created_at(repo, &made.branch).ok().flatten() {
+        None => Err("nothing says when it was created"),
+        Some(at) if !made.within.contains(&at) => Err("it is not the branch volee created"),
+        Some(_) => Ok(()),
+    }
+}
+
+/// The merged pull requests of a repository, or why they are not known.
+type Merged = Result<Vec<MergedPullRequest>, String>;
+
+/// Asks the forge for the merged pull requests of `repo`.
+fn merged_pull_requests(forge: Option<&dyn volee_git::Forge>, repo: &Path) -> Merged {
+    let forge = forge.ok_or("no gh to look for a merged pull request that holds it")?;
+    forge
+        .merged(repo)
+        .map_err(|error| format!("the merged pull requests could not be read: {error}"))
+}
+
+/// The proof that a merged pull request took `tip` in, among the commits it
+/// had when the forge merged it, or why there is none. Only for a branch volee
+/// created (ADR 0035).
+fn held_by_merged(
+    repo: &Path,
+    base: Option<&str>,
+    tip: &str,
+    merged: &Merged,
+) -> Result<String, String> {
+    let base = base.ok_or("its base is only a guess")?;
+    let holding: Vec<&MergedPullRequest> = merged
+        .as_ref()
+        .map_err(Clone::clone)?
+        .iter()
+        .filter(|pr| pr.state == PrState::Merged && part_of_base(repo, &pr.head, tip))
+        .collect();
+    let Some(pr) = holding.iter().find(|pr| pr.base == base) else {
+        return Err(holding.first().map_or_else(
+            || "no merged pull request holds it".to_owned(),
+            |pr| {
+                format!(
+                    "pull request #{} holds it, but went into {}, not {base}",
+                    pr.number, pr.base
+                )
+            },
+        ));
+    };
+    let remote = format!("refs/remotes/origin/{base}");
+    if part_of_base(repo, &remote, &pr.merge_commit) {
+        Ok(format!(
+            "held by pull request #{}, merged into {base}",
+            pr.number
+        ))
+    } else {
+        Err(format!(
+            "pull request #{} holds it, but origin/{base} does not have its merge here yet",
+            pr.number
+        ))
+    }
+}
+
+/// What closing a mission does with the branches of a worktree whose work is
+/// delivered: the one checked out at `tip`, and the one its launch made when
+/// the agent moved to another.
+fn branch_fates(
+    git: &dyn volee_git::Git,
+    row: &WorktreeRow,
+    tip: &str,
+    configured: Option<&str>,
+    facts: &Facts,
+    merged: &MergedProof<'_>,
+) -> Vec<BranchFate> {
+    let made = made_for(facts, row);
+    let fate = |name: &str, tip: &str, judged: Result<String, String>| {
+        let goes = judged.is_ok();
+        let (Ok(why) | Err(why)) = judged;
+        BranchFate {
+            name: name.to_owned(),
+            tip: tip.to_owned(),
+            goes,
+            why,
+        }
+    };
+    let mut fates = Vec::new();
+    if let Some(name) = &row.branch {
+        let judged = match made.filter(|made| &made.branch == name) {
+            None => Err("volee has no record that it created it".to_owned()),
+            Some(made) => still_ours(git, &row.repo, made)
+                .map_err(str::to_owned)
+                .and_then(|()| {
+                    let proof = row.delivered.clone();
+                    proof.ok_or_else(|| "no proof that its work landed".to_owned())
+                }),
+        };
+        fates.push(fate(name, tip, judged));
+    }
+    if let Some(made) = made.filter(|made| row.branch.as_ref() != Some(&made.branch))
+        && let Ok(Some(tip)) = git.branch_tip(&row.repo, &made.branch)
+    {
+        let judged = still_ours(git, &row.repo, made)
+            .map_err(str::to_owned)
+            .and_then(|()| {
+                let base = git
+                    .base_of(&row.repo, Some(&made.branch), configured)
+                    .ok()
+                    .flatten()
+                    .filter(|base| base.source != volee_git::BaseSource::Guess);
+                let base = base.as_ref().map(|base| base.branch.as_str());
+                delivery_proof(&row.repo, base, &tip, facts, None).map_or_else(
+                    || {
+                        merged(base, &tip)
+                            .map_err(|why| format!("no proof that its work landed: {why}"))
+                    },
+                    Ok,
+                )
+            });
+        fates.push(fate(&made.branch, &tip, judged));
+    }
+    fates
 }
 
 /// The names of the live agents that work in `worktree`.
@@ -1033,8 +1208,17 @@ pub(crate) async fn worktrees(shared: &Arc<Shared>) -> Result<WorktreeList, Daem
 }
 
 /// `worktrees.tidy`: judged again from git right before it is removed, never
-/// forced, and the branch stays.
-pub(crate) async fn tidy(shared: &Arc<Shared>, params: TidyWorktree) -> Result<Acted, DaemonError> {
+/// forced. Its branches stay, unless `delete_branches` asks for those volee
+/// created and whose content is proven in the base (ADR 0035).
+pub(crate) async fn tidy(
+    shared: &Arc<Shared>,
+    params: TidyWorktree,
+) -> Result<Tidied, DaemonError> {
+    let acted = |ok: bool, message: &str| Tidied {
+        ok,
+        message: message.to_owned(),
+        branches: Vec::new(),
+    };
     let list = read_worktrees(shared).await?;
     let Some(row) = list
         .rows
@@ -1045,7 +1229,7 @@ pub(crate) async fn tidy(shared: &Arc<Shared>, params: TidyWorktree) -> Result<A
     };
     let agreed = params.lose_ignored && row.holds_ignored;
     if let Some(why) = row.kept_because.as_ref().filter(|_| !agreed) {
-        return Ok(acted(false, format!("Kept: {why}")));
+        return Ok(acted(false, &format!("Kept: {why}")));
     }
     let actions = actions(shared)?;
     let git = crate::support::git(shared)?;
@@ -1054,17 +1238,20 @@ pub(crate) async fn tidy(shared: &Arc<Shared>, params: TidyWorktree) -> Result<A
         if !params.lose_ignored
             && let Some(why) = would_lose(&row.path)
         {
-            return acted(false, format!("Kept: {why}"));
+            return acted(false, &format!("Kept: {why}"));
         }
         if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
-            return acted(false, format!("Kept: {error}"));
+            return acted(false, &format!("Kept: {error}"));
         }
         let branch = row.branch.clone().unwrap_or_default();
-        let message = format!(
-            "Removed the worktree {} ({}); the branch {branch} is kept",
+        let mut message = format!(
+            "Removed the worktree {} ({})",
             row.path.display(),
             row.delivered.as_deref().unwrap_or_default()
         );
+        if !params.delete_branches {
+            let _ = write!(message, "; the branch {branch} is kept");
+        }
         actions.note(&NewJournalEntry {
             at: now(),
             repo: &row.repo.to_string_lossy(),
@@ -1075,9 +1262,58 @@ pub(crate) async fn tidy(shared: &Arc<Shared>, params: TidyWorktree) -> Result<A
             automatic: false,
             message: &message,
         });
-        acted(true, message)
+        let branches = if params.delete_branches {
+            row.branches
+                .into_iter()
+                .map(|fate| delete_branch(git.as_ref(), &actions, &row.repo, fate))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Tidied {
+            branches,
+            ..acted(true, &message)
+        }
     })
     .await
+}
+
+/// Deletes a branch whose fate says so, at the commit it was judged at, and
+/// writes in the journal how to bring it back. What git refuses stays.
+fn delete_branch(
+    git: &dyn volee_git::Git,
+    actions: &Actions,
+    repo: &Path,
+    fate: BranchFate,
+) -> BranchFate {
+    if !fate.goes {
+        return fate;
+    }
+    if let Err(error) = git.delete_branch(repo, &fate.name, &fate.tip) {
+        let why = match error {
+            volee_git::GitError::BranchKept { reason, .. } => reason,
+            error => error.to_string(),
+        };
+        return BranchFate {
+            goes: false,
+            why,
+            ..fate
+        };
+    }
+    actions.note(&NewJournalEntry {
+        at: now(),
+        repo: &repo.to_string_lossy(),
+        branch: &fate.name,
+        tip: &fate.tip,
+        kind: "branch",
+        ok: true,
+        automatic: false,
+        message: &format!(
+            "Deleted the local branch {0} ({1}). To bring it back: git branch {0} {2}",
+            fate.name, fate.why, fate.tip
+        ),
+    });
+    fate
 }
 
 fn now() -> i64 {
@@ -1123,6 +1359,7 @@ mod delivery_tests {
             repos: BTreeMap::default(),
             live: Vec::default(),
             merged: BTreeSet::default(),
+            made: Vec::default(),
         }
     }
 
@@ -1173,6 +1410,137 @@ mod delivery_tests {
         let tip = git(dir.path(), &["rev-parse", "work"]);
         git(dir.path(), &["switch", "-q", "main"]);
         assert!(delivery_proof(dir.path(), Some("main"), &tip, &facts(), None).is_none());
+    }
+
+    /// A forge that knows these merged pull requests, or fails.
+    struct Merges(Option<Vec<MergedPullRequest>>);
+
+    impl volee_git::Forge for Merges {
+        fn status(&self) -> volee_git::ForgeStatus {
+            unreachable!("not asked")
+        }
+        fn pull_request(
+            &self,
+            _: &Path,
+            _: &volee_git::BranchHead<'_>,
+        ) -> Result<Option<PullRequest>, volee_git::GitError> {
+            Ok(None)
+        }
+        fn merged(&self, _: &Path) -> Result<Vec<MergedPullRequest>, volee_git::GitError> {
+            self.0.clone().ok_or(volee_git::GitError::Failed {
+                command: "gh pr list".to_owned(),
+                code: Some(1),
+                stderr: "boom".to_owned(),
+            })
+        }
+        fn merge(
+            &self,
+            _: &Path,
+            _: &PullRequest,
+            _: Option<volee_git::MergeMethod>,
+        ) -> Result<volee_git::MergeMethod, volee_git::GitError> {
+            unreachable!("nothing merges here")
+        }
+    }
+
+    /// A worker's branch went into an integration branch, which changed the
+    /// same lines again and was squashed on the forge: git alone sees nothing.
+    #[test]
+    #[allow(clippy::too_many_lines)] // One history, then one doubt at a time.
+    fn a_branch_a_merged_pull_request_held_goes_and_any_doubt_keeps_it() {
+        let dir = repo();
+        let root = dir.path().canonicalize().unwrap();
+        let commit = |at: &Path, text: &str| {
+            std::fs::write(at.join("a.txt"), text).unwrap();
+            git(at, &["add", "a.txt"]);
+            git(at, &["commit", "-q", "-m", text]);
+            git(at, &["rev-parse", "HEAD"])
+        };
+        let tree = root.join(".claude/worktrees/api");
+        let path = tree.to_str().unwrap();
+        git(
+            &root,
+            &["worktree", "add", "-q", "-b", "worktree-api", path, "main"],
+        );
+        let tip = commit(&tree, "one\n");
+        git(&root, &["switch", "-q", "-c", "release", "worktree-api"]);
+        let head = commit(&root, "two\n");
+        git(&root, &["switch", "-q", "main"]);
+        let landed = commit(&root, "two\n");
+        git(&root, &["update-ref", "refs/remotes/origin/main", "main"]);
+
+        let mut facts = facts();
+        facts.repos.insert(root.clone(), Some("main".to_owned()));
+        facts.made.push(Made {
+            cwd: root.clone(),
+            worker: "api".to_owned(),
+            branch: "worktree-api".to_owned(),
+            within: 0..=i64::MAX,
+        });
+        let pull = MergedPullRequest {
+            number: 12,
+            state: PrState::Merged,
+            head,
+            base: "main".to_owned(),
+            merge_commit: landed,
+        };
+        let cli = volee_git::GitCli::new();
+        let row = |forge: Option<&dyn volee_git::Forge>, facts: &Facts| {
+            let list = worktree_rows(&cli, forge, facts);
+            list.rows.into_iter().find(|row| !row.main).unwrap()
+        };
+        let with = |pull: &MergedPullRequest| row(Some(&Merges(Some(vec![pull.clone()]))), &facts);
+
+        let gone = with(&pull);
+        assert_eq!(gone.kept_because, None);
+        let fate = &gone.branches[0];
+        assert!(fate.goes);
+        assert_eq!(fate.tip, tip);
+        assert_eq!(fate.why, "held by pull request #12, merged into main");
+
+        let kept = |row: WorktreeRow, why: &str| {
+            assert!(row.branches.is_empty(), "{row:?}");
+            assert_eq!(
+                row.kept_because.unwrap(),
+                format!("no proof that its work landed: {why}")
+            );
+        };
+        // Closed without a merge, whatever else it says.
+        let mut other = pull.clone();
+        other.state = PrState::Closed;
+        kept(with(&other), "no merged pull request holds it");
+        // Merged into another base.
+        let mut other = pull.clone();
+        other.base = "next".to_owned();
+        kept(
+            with(&other),
+            "pull request #12 holds it, but went into next, not main",
+        );
+        // Its merge is not in origin's copy of the base.
+        let mut other = pull.clone();
+        other.merge_commit.clone_from(&pull.head);
+        kept(
+            with(&other),
+            "pull request #12 holds it, but origin/main does not have its merge here yet",
+        );
+        // No gh, or one that fails.
+        kept(
+            row(None, &facts),
+            "no gh to look for a merged pull request that holds it",
+        );
+        let failed = row(Some(&Merges(None)), &facts);
+        assert!(failed.kept_because.unwrap().contains("could not be read"));
+        // A branch volee has no record of is not judged by this rule.
+        let mut unknown = self::facts();
+        unknown.repos.clone_from(&facts.repos);
+        let row_of = row(Some(&Merges(Some(vec![pull.clone()]))), &unknown);
+        assert_eq!(
+            row_of.kept_because.as_deref(),
+            Some("no proof that its work landed")
+        );
+        // One commit more than what was merged.
+        commit(&tree, "three\n");
+        kept(with(&pull), "no merged pull request holds it");
     }
 
     #[test]

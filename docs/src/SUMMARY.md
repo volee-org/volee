@@ -59,6 +59,7 @@
   - [0029. A window older than the installed volee says so](adr/0029-stale-window-warning.md)
   - [0032. The daemon plays a sound when an agent needs you](adr/0032-sound-when-an-agent-needs-you.md)
   - [0033. Each agent has a one-line description, written once by a small model](adr/0033-agent-description.md)
+  - [0035. Closing a mission deletes the local branches volee created, by proof](adr/0035-closing-deletes-proven-branches.md)
   - [Template](adr/template.md)
 
 # Project

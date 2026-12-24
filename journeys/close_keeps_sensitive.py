@@ -1,7 +1,8 @@
 """Close keeps what only the person may give up: ignored files, programs, unlanded work.
 
 A lead (haiku) starts two missions of two workers each; every worker commits one file and
-rests. The journey then does what a person would: it merges three of the four branches
+rests. The journey then does what a person would: it merges three of the four branches,
+one of them squashed
 (the fourth stays unmerged), puts a folder `lab/` that git ignores (a line in the
 repository's `info/exclude`, put back at the end) in two worktrees, and starts a `sleep` whose directory is inside a third.
 Mission 1: `volee mission close --dry-run` announces `lab/ (3 files, ...)`; a plain close
@@ -9,7 +10,9 @@ keeps that worktree with its files, and keeps the worktree of the worker whose w
 merged. Closing mission 1 again takes up what stayed: the unmerged work, once merged, goes,
 and the lab goes only with `--remove`; a last close says that nothing is left. Mission 2: the dry run announces the other `lab/` and the `sleep`, which "seems
 left"; `close --remove <worktree>` removes the worktree with the lab, and keeps the one the
-`sleep` runs in, naming the program. Branches always stay. The journey stops the `sleep`
+`sleep` runs in, naming the program. With a worktree goes the branch volee created for it, squashed or
+merged, and `git branch <name> <commit>` from the Journal brings it back; the unmerged
+branch, the one of a kept worktree and one the journey made itself stay. The journey stops the `sleep`
 itself. Proved by the disk, git and the command's own report, never by an agent's words.
 
     python3 journeys/close_keeps_sensitive.py
@@ -65,6 +68,8 @@ def run(j):
         for worker in workers:
             if os.path.isdir(tree(worker)) and branch_of(worker) in branches():
                 git("worktree", "remove", "--force", tree(worker))
+        if "own-" + w2 in branches():
+            git("branch", "-D", "own-" + w2)
         if branch_of(w2) in branches() and git("merge-base", "--is-ancestor", branch_of(w2), "main").returncode != 0:
             git("branch", "-D", branch_of(w2))
 
@@ -151,7 +156,11 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
     sleeper = subprocess.Popen(["sleep", "600"], cwd=tree(w4), env=j.person)
     sleepers.append(sleeper)
     for worker in (w1, w3, w4):
-        merged = git("merge", "--no-ff", "-m", "chore: merge " + worker, branch_of(worker))
+        if worker == w3:
+            git("merge", "--squash", branch_of(worker))
+            merged = git("commit", "-m", "chore: squash " + worker)
+        else:
+            merged = git("merge", "--no-ff", "-m", "chore: merge " + worker, branch_of(worker))
         j.require("the person merged " + worker + " into main", merged.returncode == 0, merged.stderr)
     j.check("the fourth branch is not merged",
             git("merge-base", "--is-ancestor", branch_of(w2), "main").returncode != 0)
@@ -178,7 +187,8 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
                 ["data-{}.bin".format(i) for i in range(FILES)]))
     j.check("the worktree whose work did not land is still there",
             os.path.isdir(tree(w2)) and "Kept the worktree of " + w2 in done.stdout, done.stdout[:900])
-    j.check("both branches stay", branch_of(w1) in branches() and branch_of(w2) in branches())
+    j.check("the branches of the kept worktrees stay",
+            branch_of(w1) in branches() and branch_of(w2) in branches())
     closed_listed(j, m1)
 
     # ---- mission 1 again: what stayed is taken up once its reason is gone ----------------
@@ -189,11 +199,18 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
             {w: listed(j).get(w) for w in (w1, w2)})
     merged = git("merge", "--no-ff", "-m", "chore: merge " + w2, branch_of(w2))
     j.require("the person merges the fourth branch", merged.returncode == 0, merged.stderr)
+    # The worktree moves to a branch volee did not create, with a base that is said.
+    subprocess.run(["git", "-C", tree(w2), "switch", "-q", "-c", "own-" + w2], check=True, env=j.person)
+    git("branch", "-u", "main", "own-" + w2)
     again = j.volee("mission", "close", m1)
     j.check("closing the closed mission again removes the worktree whose work landed since",
             again.returncode == 0 and not os.path.isdir(tree(w2))
             and "is already closed" in again.stdout and "Removed the worktree of: " + w2 in again.stdout,
             again.stdout[:900] + again.stderr[:300])
+    j.check("the branch volee created goes, the one it did not create stays, and both are said",
+            branch_of(w2) not in branches() and "own-" + w2 in branches()
+            and "Deleted the local branch " + branch_of(w2) in again.stdout
+            and "Kept the branch own-" + w2 in again.stdout, (branches(), again.stdout[:900]))
     j.check("and still keeps the lab nobody gave up",
             os.path.isdir(labs[w1]) and "Kept the worktree of " + w1 in again.stdout, again.stdout[:900])
     again = j.volee("mission", "close", m1, "--remove", w1)
@@ -222,11 +239,17 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
     plain = json.loads(j.volee("mission", "close", m2, "--dry-run", "--json").stdout or "{}")
     j.check("a plain close would keep the lab: no worktree to remove but the sleep's is a keeper too",
             w3 in {k["name"] for k in plain.get("kept", [])}, plain.get("kept"))
+    j.check("the dry run deletes nothing", branch_of(w3) in branches())
+    squashed = git("rev-parse", branch_of(w3)).stdout.strip()
     done = j.volee("mission", "close", m2, "--remove", w3)
     j.require("`close --remove <worktree>` closes the mission", done.returncode == 0, done.stderr[:300])
-    j.check("the worktree whose lab the person gave up is removed, its branch stays",
-            not os.path.isdir(tree(w3)) and branch_of(w3) in branches()
+    j.check("the worktree whose lab the person gave up is removed, and its squashed branch",
+            not os.path.isdir(tree(w3)) and branch_of(w3) not in branches()
             and "Removed the worktree of: " + w3 in done.stdout, done.stdout[:900])
+    back = "git branch {} {}".format(branch_of(w3), squashed)
+    j.check("the report gives the command that brings the branch back, and it does",
+            back in done.stdout and git(*back.split()[1:]).returncode == 0
+            and git("rev-parse", branch_of(w3)).stdout.strip() == squashed, done.stdout[:900])
     j.check("the worktree the sleep runs in is kept, and the report names the program",
             os.path.isdir(tree(w4)) and "Kept the worktree of " + w4 in done.stdout
             and "seems left" in done.stdout and str(sleeper.pid) in done.stdout, done.stdout[:900])
