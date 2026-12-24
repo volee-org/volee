@@ -1121,7 +1121,7 @@ async fn the_reports_on_a_project_ignored_since_are_not_shown() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_agent_makes_itself_no_lead_and_closes_no_launch_of_its_mission() {
-    let running = start(AgentState::Working, false).await;
+    let mut running = start(AgentState::Working, false).await;
     let launch = |id: &str, kind: Place, session: Option<&str>| LaunchRecord {
         id: id.to_owned(),
         kind,
@@ -1148,4 +1148,23 @@ async fn an_agent_makes_itself_no_lead_and_closes_no_launch_of_its_mission() {
     };
     // What it launched and never came is its to take back.
     close("l2").await.unwrap();
+    // Once the session is there, only the person or the lead closes it.
+    put(launch("l3", Place::Worker, None)).await.unwrap();
+    put(launch("l3", Place::Worker, Some("s-web")))
+        .await
+        .unwrap();
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Idle),
+        listed(&running.work, "s-coord", "refunds", AgentState::Working),
+        listed(&running.work, "s-web", "web", AgentState::Working),
+    ]);
+    until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| a.session_id == "s-web")
+    })
+    .await;
+    let refused = close("l3").await.unwrap_err();
+    assert!(
+        refused.to_string().contains("is a coordinator"),
+        "{refused}"
+    );
 }

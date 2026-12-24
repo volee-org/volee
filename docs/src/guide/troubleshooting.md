@@ -72,6 +72,11 @@ port at all could be bound on `127.0.0.1`.
 The daemon says so in its log and uses the defaults when the file fails.
 `volee config check` shows the file and line.
 
+The defaults apply meanwhile, to everything the file says (reports, reviews and
+sound come back on if you had turned them off), but no history is erased.
+`volee daemon status` says when the running daemon does not use the file. The
+daemon reads it when it starts: fix it, then stop and start the daemon.
+
 ## A rules file is broken
 
 volee then gives every change the safest answer (high risk, no automatic

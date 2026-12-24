@@ -83,7 +83,7 @@ pub use forge::{
     BranchHead, Forge, ForgeStatus, GhCli, MERGED_READ, MergeMethod, MergedPullRequest,
 };
 pub use remote::RepoSlug;
-pub use replay::Replay;
+pub use replay::{Replay, taken_back};
 
 /// Everything volee asks of git.
 ///

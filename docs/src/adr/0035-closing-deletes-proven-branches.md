@@ -41,7 +41,9 @@ holds. Any doubt keeps it, and the account says why.
    had when the forge merged it (what the forge says, never a local branch of
    the same name); the pull request is merged, into the same base; its merge
    commit is in the copy of that base from `origin`. volee reads the 100 pull
-   requests merged last. When `gh` is missing or does not answer, or one point
+   requests merged last. And that head still holds the work: when undoing the
+   branch there would leave one of its files as it is, that file was taken back
+   before the merge, and the branch stays (0.23.0). When `gh` is missing or does not answer, or one point
    is uncertain, the worktree and its branch stay and the reason is said.
    Since 0.23.0 the commits may also have been **replayed** in that head, by a
    cherry-pick or a rebase: each commit of the branch the base does not have
