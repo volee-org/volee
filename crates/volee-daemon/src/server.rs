@@ -68,6 +68,10 @@ pub(crate) struct Shared {
     pub(crate) git: Option<Arc<dyn Git>>,
     /// The forge client, for the pull request of a finished change.
     pub(crate) forge_client: Option<Arc<dyn volee_git::Forge>>,
+    /// How the running programs are read.
+    pub(crate) programs: volee_mux::programs::ReadMachine,
+    /// The list of the worktrees, as far as it is read.
+    pub(crate) worktrees: crate::worktrees::Board,
     pub(crate) settings: volee_config::Config,
     /// Whether the lead may answer for the person, read live.
     pub(crate) delegation: Arc<crate::delegation::Setting>,
@@ -171,6 +175,8 @@ impl Daemon {
             harnesses: config.harnesses,
             git: config.evidence.git.clone(),
             forge_client: config.evidence.forge.clone(),
+            programs: config.evidence.programs,
+            worktrees: crate::worktrees::Board::default(),
             settings: config.evidence.settings.clone(),
             delegation: Arc::new(crate::delegation::Setting::new(config.paths.config_file())),
             fix: config.evidence.fix.clone(),

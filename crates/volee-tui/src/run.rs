@@ -22,8 +22,9 @@ use ratatui::layout::Rect;
 use volee_mux::{How, MuxError, Run, Whereabouts};
 use volee_proto::act::{
     Acted, AgentRef, Decide, DecideParams, EditorCommand, EditorParams, Extend, Fix, FixParams,
-    IdParams, JournalList, JournalParams, Merge, MergeParams, ReviewRequest, RiskParams, RunIn,
-    SetRisk, TidyWorktree, UiSettings, WorkGet, WorktreesList, WorktreesTidy,
+    IdParams, JournalList, JournalParams, ListWorktrees, Merge, MergeParams, ReviewRequest,
+    RiskParams, RunIn, SetRisk, TidyWorktree, UiSettings, WorkGet, WorktreeList, WorktreesList,
+    WorktreesTidy,
 };
 use volee_proto::blocking;
 use volee_proto::methods::{Empty, Method};
@@ -926,10 +927,8 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
-                blocking::call::<WorktreesList>(&socket, Empty {}, slow).map(|mut list| {
-                    programs::keep_occupied(&mut list.rows, programs::read_machine);
-                    Reply::Worktrees(list)
-                })
+                let shown = |list| sender.send(Message::Reply(Box::new(Reply::Worktrees(list))));
+                follow_worktrees(&socket, quick, shown).map(Reply::Worktrees)
             }
             Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
                 &socket,
@@ -1013,8 +1012,36 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
     });
 }
 
-/// Removes a worktree, unless a program works in it: the daemon does not look
-/// at programs.
+/// How often a list being read is asked for.
+const COMPLETING: Duration = Duration::from_millis(150);
+
+/// Asks for the worktrees and shows each step of the list with `shown`, until
+/// it is read whole: that one is returned.
+fn follow_worktrees<E>(
+    socket: &Path,
+    quick: Duration,
+    shown: impl Fn(WorktreeList) -> Result<(), E>,
+) -> Result<WorktreeList, blocking::BlockingError> {
+    let mut before = None;
+    loop {
+        let params = ListWorktrees {
+            now: true,
+            again: before.is_none(),
+        };
+        let list = blocking::call::<WorktreesList>(socket, params, quick)?;
+        if !list.reading {
+            return Ok(list);
+        }
+        if before.as_ref() != Some(&list) && shown(list.clone()).is_err() {
+            return Ok(list); // The interface is gone.
+        }
+        before = Some(list);
+        thread::sleep(COMPLETING);
+    }
+}
+
+/// Removes a worktree. The daemon refuses one a program works in; asked here
+/// too, for a daemon that is older than this interface.
 fn tidied(
     socket: &Path,
     repo: PathBuf,

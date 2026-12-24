@@ -8,7 +8,8 @@ use std::path::Path;
 
 use anyhow::{Result, bail};
 use volee_proto::act::{
-    AgentRef, Merge, MergeParams, TidyWorktree, WorkGet, WorktreeRow, WorktreesList, WorktreesTidy,
+    AgentRef, ListWorktrees, Merge, MergeParams, TidyWorktree, WorkGet, WorktreeRow, WorktreesList,
+    WorktreesTidy,
 };
 use volee_proto::methods::Empty;
 use volee_proto::ui::{UiAgent, UiSubscribe};
@@ -52,9 +53,12 @@ pub(crate) async fn merge(agent: String, dry_run: bool) -> Result<()> {
 
 pub(crate) async fn tidy(worktree: String, dry_run: bool) -> Result<()> {
     let client = connect_or_start().await?;
-    let list = client.call::<WorktreesList>(Empty {}).await?;
+    let list = client
+        .call::<WorktreesList>(ListWorktrees::default())
+        .await?;
     let row = named(&list.rows, &worktree)?;
-    // The daemon judges the rest, and does not look at programs.
+    // The daemon judges the rest, and looks at programs too: this one may be
+    // older than this command.
     if row.kept_because.is_none() {
         let path = row.path.clone();
         let why = tokio::task::spawn_blocking(move || {

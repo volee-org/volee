@@ -193,7 +193,8 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
               j.wait(lambda: "lab/ ({} files".format(FILES) in row_of(ui, branch_of(w1)), 30),
               ui.screen()[:3000])
     j.check("and the one whose work did not land, with its own reason",
-            "no proof that its work landed" in row_of(ui, branch_of(w2)), row_of(ui, branch_of(w2)))
+            j.wait(lambda: "no proof that its work landed" in row_of(ui, branch_of(w2)), 30),
+            row_of(ui, branch_of(w2)))
     ui.show("Worktrees, after the close")
     j.require("the cursor goes to the worktree with the lab", select(ui, branch_of(w1)))
     ui.keys("c")

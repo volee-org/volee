@@ -98,8 +98,7 @@ pub(crate) async fn dispatch(
             crate::between::between(shared, parse::<volee_proto::between::Between>(params)?).await,
         ),
         act::WorktreesList::NAME => {
-            parse::<act::WorktreesList>(params)?;
-            respond(acts::worktrees(shared).await)
+            respond(crate::worktrees::list(shared, parse::<act::WorktreesList>(params)?).await)
         }
         act::ProjectsList::NAME => {
             parse::<act::ProjectsList>(params)?;

@@ -30,8 +30,9 @@ use volee_git::{Git, GitCli};
 use volee_harness::Harness;
 use volee_proto::act::{
     Acted, AgentRef, Decide, DecideParams, Decision, EditorCommand, EditorParams, Fix, FixParams,
-    JournalLine, JournalList, JournalParams, Merge, MergeParams, RunIn, TidyWorktree, UiSettings,
-    WorkGet, WorkView, WorktreesList, WorktreesTidy,
+    JournalLine, JournalList, JournalParams, ListWorktrees, Merge, MergeParams, RunIn,
+    TidyWorktree, UiSettings, WorkGet, WorkView, WorktreeList, WorktreeRow, WorktreesList,
+    WorktreesTidy,
 };
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
@@ -80,8 +81,17 @@ async fn start(options: Options<'_>) -> Running {
 }
 
 /// `start`, saying how long the daemon waits for the agent to show a message.
-#[allow(clippy::too_many_lines)]
 async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Running {
+    start_with(options, confirm_within, |_| ()).await
+}
+
+/// `start`, with other sources: `change` says which.
+#[allow(clippy::too_many_lines)]
+async fn start_with(
+    options: Options<'_>,
+    confirm_within: Duration,
+    change: impl FnOnce(&mut EvidenceSources),
+) -> Running {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let repo = root.join("alpha");
@@ -177,7 +187,7 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
     let cli = GitCli::new()
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1");
-    let config = Config {
+    let mut config = Config {
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
@@ -207,6 +217,7 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
         }),
         paths,
     };
+    change(&mut config.evidence);
     tokio::spawn(Daemon::serve(listener, config));
     for _ in 0..TRIES {
         if TcpStream::connect(addr).await.is_ok() {
@@ -690,7 +701,10 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
     let tip = work.tip.unwrap();
 
     // Not proven yet: the worktree stays.
-    let list = client.call::<WorktreesList>(Empty {}).await.unwrap();
+    let list = client
+        .call::<WorktreesList>(ListWorktrees::default())
+        .await
+        .unwrap();
     let row = list.rows.iter().find(|r| !r.main).unwrap().clone();
     assert_eq!(
         row.kept_because.as_deref(),
@@ -757,7 +771,10 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
     }
     let why = "it holds files git ignores and nothing else keeps, which removing it would lose: \
                lab/ (1 file, 5 B)";
-    let list = client.call::<WorktreesList>(Empty {}).await.unwrap();
+    let list = client
+        .call::<WorktreesList>(ListWorktrees::default())
+        .await
+        .unwrap();
     let held = list.rows.iter().find(|r| !r.main).unwrap();
     assert_eq!(held.kept_because.as_deref(), Some(why), "{list:?}");
     assert!(held.holds_ignored);
@@ -1004,7 +1021,10 @@ async fn closing_deletes_only_the_branches_volee_made_whose_work_landed() {
     }
 
     let client = client(&daemon.socket).await;
-    let list = client.call::<WorktreesList>(Empty {}).await.unwrap();
+    let list = client
+        .call::<WorktreesList>(ListWorktrees::default())
+        .await
+        .unwrap();
     let squashed = rev(repo, "worktree-squashed");
     let mut told = Vec::new();
     for name in ["squashed", "unmerged", "byhand", "replaced", "moved"] {
@@ -1326,4 +1346,201 @@ async fn a_worktree_where_a_session_of_an_ignored_project_works_is_kept() {
         .await
         .unwrap();
     assert!(kept.message.contains(" is in it"), "{}", kept.message);
+}
+
+/// The list as it stands, without waiting for it to be whole.
+async fn listed_now(client: &volee_proto::client::Client, again: bool) -> WorktreeList {
+    let params = ListWorktrees { now: true, again };
+    client.call::<WorktreesList>(params).await.unwrap()
+}
+
+/// Reads the list again to its end; the row of the linked worktree.
+async fn read_whole(client: &volee_proto::client::Client) -> WorktreeRow {
+    let mut list = listed_now(client, true).await;
+    for _ in 0..TRIES {
+        if !list.reading {
+            assert!(list.rows.iter().all(|row| !row.unread), "{list:?}");
+            return list.rows.into_iter().find(|row| !row.main).unwrap();
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        list = listed_now(client, false).await;
+    }
+    panic!("still reading: {list:?}");
+}
+
+fn tidying(row: &WorktreeRow) -> TidyWorktree {
+    TidyWorktree {
+        repo: row.repo.clone(),
+        path: row.path.clone(),
+        ..TidyWorktree::default()
+    }
+}
+
+/// A stopped agent whose branch is merged: its worktree can go.
+async fn merged_worktree(change: impl FnOnce(&mut EvidenceSources)) -> Running {
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), change).await;
+    git(
+        &daemon.repo,
+        &["merge", "--quiet", "--no-ff", "--no-edit", "feat/invoices"],
+    );
+    daemon
+}
+
+/// The guard is the daemon's, whoever asks: this client looks at nothing.
+#[tokio::test]
+async fn a_worktree_where_a_program_works_is_never_removed() {
+    let daemon =
+        merged_worktree(|sources| sources.programs = volee_mux::programs::read_machine).await;
+    let client = client(&daemon.socket).await;
+    let row = read_whole(&client).await;
+    assert_eq!(row.kept_because, None, "{row:?}");
+    let mut shell = std::process::Command::new("sleep")
+        .arg("60")
+        .current_dir(daemon.worktree.join("docs"))
+        .spawn()
+        .unwrap();
+    let kept = client.call::<WorktreesTidy>(tidying(&row)).await.unwrap();
+    let said = read_whole(&client).await.kept_because;
+    shell.kill().unwrap();
+    shell.wait().unwrap();
+    let why = format!("sleep (pid {}) runs in it", shell.id());
+    assert_eq!((kept.ok, kept.message), (false, format!("Kept: {why}")));
+    assert!(daemon.worktree.is_dir());
+    assert_eq!(said, Some(why));
+    let gone = client.call::<WorktreesTidy>(tidying(&row)).await.unwrap();
+    assert!(gone.ok && !daemon.worktree.exists(), "{gone:?}");
+    // Its row left with it: nobody has to read the list again.
+    let list = listed_now(&client, false).await;
+    assert!(list.rows.iter().all(|row| row.main), "{list:?}");
+}
+
+/// Programs that cannot be read are not programs that are not there.
+#[tokio::test]
+async fn a_worktree_whose_programs_cannot_be_read_is_never_removed() {
+    let daemon =
+        merged_worktree(|sources| sources.programs = || Err("lsof: no answer".to_owned())).await;
+    let client = client(&daemon.socket).await;
+    let row = read_whole(&client).await;
+    let kept = client.call::<WorktreesTidy>(tidying(&row)).await.unwrap();
+    assert!(!kept.ok && kept.message.contains("lsof"), "{kept:?}");
+    assert!(daemon.worktree.is_dir());
+}
+
+/// What the list keeps from an earlier reading is shown, and proves nothing.
+#[tokio::test]
+async fn a_kept_list_is_no_evidence_for_a_removal() {
+    let daemon = merged_worktree(|_| ()).await;
+    let client = client(&daemon.socket).await;
+    let row = read_whole(&client).await;
+    assert_eq!(row.delivered.as_deref(), Some("merged into main"));
+    assert_eq!(row.kept_because, None);
+
+    let draft = daemon.worktree.join("docs/draft.md");
+    std::fs::write(&draft, "not saved anywhere else").unwrap();
+    let shown = listed_now(&client, false).await;
+    assert!(shown.rows.contains(&row), "still the old row: {shown:?}");
+    let kept = client.call::<WorktreesTidy>(tidying(&row)).await.unwrap();
+    assert_eq!(kept.message, "Kept: uncommitted changes");
+
+    git(&daemon.worktree, &["add", "."]);
+    git(&daemon.worktree, &["commit", "--quiet", "-m", "One more"]);
+    let shown = listed_now(&client, false).await;
+    assert!(shown.rows.contains(&row), "still the old row: {shown:?}");
+    let kept = client.call::<WorktreesTidy>(tidying(&row)).await.unwrap();
+    assert_eq!(kept.message, "Kept: no proof that its work landed");
+    assert!(draft.is_file());
+}
+
+/// A forge whose list does not come before the gate opens.
+#[derive(Default)]
+struct SlowForge {
+    open: std::sync::atomic::AtomicBool,
+}
+
+impl volee_git::Forge for SlowForge {
+    fn status(&self) -> volee_git::ForgeStatus {
+        volee_git::ForgeStatus {
+            program: "gh".into(),
+            available: true,
+            version: None,
+            detail: None,
+        }
+    }
+    fn pull_request(
+        &self,
+        _: &Path,
+        _: &volee_git::BranchHead<'_>,
+    ) -> Result<Option<volee_core::delivery::PullRequest>, volee_git::GitError> {
+        Ok(None)
+    }
+    fn pull_requests(
+        &self,
+        _: &Path,
+    ) -> Result<Option<volee_git::PullRequests>, volee_git::GitError> {
+        while !self.open.load(std::sync::atomic::Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Ok(None)
+    }
+    fn merged(&self, _: &Path) -> Result<Vec<volee_git::MergedPullRequest>, volee_git::GitError> {
+        Ok(Vec::new())
+    }
+    fn merge(
+        &self,
+        _: &Path,
+        _: &volee_core::delivery::PullRequest,
+        _: Option<volee_git::MergeMethod>,
+    ) -> Result<volee_git::MergeMethod, volee_git::GitError> {
+        unreachable!("not asked")
+    }
+}
+
+#[tokio::test]
+async fn the_list_does_not_wait_for_the_forge_and_lets_nothing_go_before_it() {
+    let forge = Arc::new(SlowForge::default());
+    let slow = Arc::clone(&forge) as Arc<dyn volee_git::Forge>;
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), |sources| {
+        sources.forge = Some(slow);
+    })
+    .await;
+    git(
+        &daemon.repo,
+        &["remote", "add", "origin", "https://github.com/o/alpha.git"],
+    );
+    let client = client(&daemon.socket).await;
+    let mut list = listed_now(&client, true).await;
+    for _ in 0..TRIES {
+        let read = |row: &WorktreeRow| !row.main && row.ahead == 1;
+        if list.rows.iter().any(read) {
+            break;
+        }
+        // Whatever is shown on the way, nothing in it can go.
+        let kept = |row: &WorktreeRow| row.kept_because.is_some();
+        assert!(list.rows.iter().all(kept), "{list:?}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        list = listed_now(&client, false).await;
+    }
+    let row = list.rows.iter().find(|row| !row.main).unwrap().clone();
+    assert!(list.reading && row.unread && row.ahead == 1, "{list:?}");
+    assert_eq!(
+        row.kept_because.as_deref(),
+        Some("no proof yet that its work landed, its pull requests are being read")
+    );
+    let kept = client.call::<WorktreesTidy>(tidying(&row)).await.unwrap();
+    assert!(!kept.ok && daemon.worktree.is_dir(), "{kept:?}");
+
+    forge.open.store(true, std::sync::atomic::Ordering::SeqCst);
+    let row = read_whole(&client).await;
+    assert_eq!(
+        row.kept_because.as_deref(),
+        Some("no proof that its work landed")
+    );
 }

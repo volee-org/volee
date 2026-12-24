@@ -53,6 +53,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0046](0046-all-is-a-tree-that-folds.md) | All is a tree that folds, and what is folded is remembered |
 | [0047](0047-the-tree-has-levels.md) | The Tree has levels, and what does not fit becomes an overview |
 | [0048](0048-volee-selects-text-itself.md) | volee selects text itself, panel by panel |
+| [0049](0049-worktrees-show-before-they-are-read.md) | The worktrees show before they are read, and what shows is no proof |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

@@ -585,6 +585,7 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     app.reply(Reply::Worktrees(WorktreeList {
         rows: vec![row("busy", Some("uncommitted changes")), row("done", None)],
         errors: vec![],
+        reading: false,
     }));
     screen(&mut app);
     // Refused, and read again: the reason may be gone the next time.
@@ -697,6 +698,7 @@ fn worktree_list(names: &[&str]) -> Reply {
     Reply::Worktrees(WorktreeList {
         rows: names.iter().map(|name| worktree_row(name)).collect(),
         errors: vec![],
+        reading: false,
     })
 }
 
@@ -1022,4 +1024,48 @@ fn the_open_work_is_read_again_when_its_agent_moves_and_not_too_often() {
     assert_eq!(app.pace_ms(), Some(1000), "the screen wakes for it");
     app.now += 1;
     assert_eq!(app.next_work(), read);
+}
+
+#[test]
+fn the_worktrees_show_themselves_while_they_are_read() {
+    let step = |rows: Vec<WorktreeRow>, reading| {
+        Reply::Worktrees(WorktreeList {
+            rows,
+            reading,
+            ..WorktreeList::default()
+        })
+    };
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(step(Vec::new(), true));
+    assert!(screen(&mut app).contains("reading the worktrees…"));
+    let named = |name: &str| WorktreeRow {
+        delivered: None,
+        kept_because: Some("it is still being read".to_owned()),
+        unread: true,
+        ..worktree_row(name)
+    };
+    let half = WorktreeRow {
+        unread: true,
+        ..worktree_row("half")
+    };
+    app.reply(step(
+        vec![worktree_row("read"), half.clone(), named("named")],
+        true,
+    ));
+    insta::assert_snapshot!("worktrees_reading_100x30", screen(&mut app));
+    // A row nothing was read of is not removed, and is not asked for twice.
+    keys(&mut app, "jj");
+    assert_eq!(keys(&mut app, "c"), None);
+    let shown = screen(&mut app);
+    assert!(shown.contains("Not removed: it is still being read."));
+
+    // The cursor stays on its worktree. The key asked for another reading.
+    let read = ["read", "half", "named"].map(worktree_row).to_vec();
+    let again = Some(Effect::Call(Call::Worktrees));
+    assert_eq!(app.reply(step(read.clone(), false)), again);
+    assert_eq!(app.reply(step(read, false)), None);
+    let shown = screen(&mut app);
+    assert!(shown.contains("━ WORKTREES ━"), "{shown}");
+    assert!(shown.contains("▸ named"), "{shown}");
 }

@@ -25,7 +25,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use volee_git::sensitive::{self, Sensitive};
 use volee_mux::Vars;
-use volee_proto::act::{BranchFate, TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy};
+use volee_proto::act::{
+    BranchFate, ListWorktrees, TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy,
+};
 use volee_proto::blocking::{self, BlockingError};
 use volee_proto::methods::Empty;
 use volee_proto::mission::{display_name, frozen, frozen_line, parts, refusal, resumed};
@@ -757,9 +759,13 @@ pub fn plan_for(
     allow: &[String],
     reach: &Reach,
 ) -> Result<Plan, Vec<String>> {
-    let rows = blocking::call::<WorktreesList>(&reach.socket, Empty {}, Duration::from_secs(180))
-        .map_err(|error| vec![format!("Not closed, nothing changed: {error}")])?
-        .rows;
+    let rows = blocking::call::<WorktreesList>(
+        &reach.socket,
+        ListWorktrees::default(),
+        Duration::from_secs(180),
+    )
+    .map_err(|error| vec![format!("Not closed, nothing changed: {error}")])?
+    .rows;
     let find = finder(reach);
     let inspect = |row: &WorktreeRow| sensitive::inspect(&row.path, row.base.as_deref());
     let machine = Machine {

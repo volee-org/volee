@@ -41,6 +41,7 @@ mod support;
 mod transcript;
 mod ui;
 mod work;
+mod worktrees;
 
 pub use actions::FixSources;
 pub use agents_view::AgentsViewConfig;

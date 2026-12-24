@@ -538,9 +538,16 @@ that nothing else holds, the same rule as closing a mission. A program is named
 never stopped here: end it yourself, then press `c` again. When volee cannot
 read which programs run, nothing is removed. The row then says what and where
 (`lab/ (3 files, 6.1 KB)`): move or delete those files yourself, then press `c`
-again. Nothing is forced and the branch is kept. The list
-is read again when an agent ends, moves or changes branch, and when you open
-the view.
+again. Nothing is forced and the branch is kept.
+
+The list shows itself at once and completes row by row: first what git says,
+then the pull requests. The title counts the rows still being read, and those
+are dimmed: a row nothing was read of says `it is still being read`, one git
+finds landed says `reading… can go`, and one whose proof may come from a pull
+request says that there is no proof yet. When you come back to the view, the
+last list is there while it is read again: an agent that ends, moves or changes
+branch has it read again too. What is dimmed is never a proof: `c`, then `y`,
+has the daemon read that worktree again, whole, before it removes it.
 
 ## Themes
 

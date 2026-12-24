@@ -80,7 +80,8 @@ pub mod sensitive;
 pub use cli::GitCli;
 pub use error::{GitError, MergeRefusal, RemovalRefusal};
 pub use forge::{
-    BranchHead, Forge, ForgeStatus, GhCli, MERGED_READ, MergeMethod, MergedPullRequest,
+    BranchHead, Forge, ForgeStatus, GhCli, LISTED, MERGED_READ, MergeMethod, MergedPullRequest,
+    PullRequests,
 };
 pub use remote::RepoSlug;
 pub use replay::{Replay, taken_back};

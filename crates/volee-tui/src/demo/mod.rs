@@ -323,7 +323,7 @@ impl App {
                 let rows = self.demo.as_ref()?.worktrees.clone();
                 self.reply(Reply::Worktrees(WorktreeList {
                     rows,
-                    errors: Vec::new(),
+                    ..WorktreeList::default()
                 }))
             }
             Call::Ignore(_) | Call::Restore(_) => {

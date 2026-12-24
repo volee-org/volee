@@ -76,6 +76,7 @@
   - [0046. All is a tree that folds, and what is folded is remembered](adr/0046-all-is-a-tree-that-folds.md)
   - [0047. The Tree has levels, and what does not fit becomes an overview](adr/0047-the-tree-has-levels.md)
   - [0048. volee selects text itself, panel by panel](adr/0048-volee-selects-text-itself.md)
+  - [0049. The worktrees show before they are read, and what shows is no proof](adr/0049-worktrees-show-before-they-are-read.md)
   - [Template](adr/template.md)
 
 # Project

@@ -1382,12 +1382,19 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
 }
 
 fn worktrees(app: &App, buffer: &mut Buffer, area: Rect) {
-    let inside = boxed(buffer, area, "WORKTREES", frame_of(app));
+    // What is said of a row that is still read is not all, or is old.
+    let list = &app.act.worktrees;
+    let left = list.rows.iter().filter(|row| row.unread).count();
+    let title = if left > 0 {
+        format!("WORKTREES · {left} of {} still being read", list.rows.len())
+    } else {
+        "WORKTREES".to_owned()
+    };
+    let inside = boxed(buffer, area, &title, frame_of(app));
     if inside.height < 5 {
         return;
     }
     let width = inside.width.saturating_sub(4);
-    let list = &app.act.worktrees;
     if list.rows.is_empty() {
         let said = if app.act.worktrees_read {
             list.errors
@@ -1430,6 +1437,7 @@ fn worktrees(app: &App, buffer: &mut Buffer, area: Rect) {
         let removing = app.act.removing.as_ref() == Some(&row.path);
         let (said, color) = match (&row.kept_because, &row.delivered) {
             _ if removing => ("working…".to_owned(), theme::YELLOW),
+            (None, Some(proof)) if row.unread => (format!("reading… can go: {proof}"), theme::DIM),
             (None, Some(proof)) => (format!("can go: {proof}"), theme::GREEN),
             (Some(why), _) => (why.clone(), theme::DIM),
             (None, None) => (String::new(), theme::DIM),

@@ -110,10 +110,11 @@ method!(
     JournalPage
 );
 method!(
-    /// Every worktree of the repositories the daemon knows.
+    /// Every worktree of the repositories the daemon knows: read whole before
+    /// it answers, or as far as it is read (`now`).
     WorktreesList,
     "worktrees.list",
-    Empty,
+    ListWorktrees,
     WorktreeList
 );
 method!(
@@ -577,6 +578,7 @@ pub struct JournalPage {
 }
 
 /// One worktree.
+#[allow(clippy::struct_excessive_bools)] // Each is a fact of its own.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorktreeRow {
     /// The repository's main checkout.
@@ -618,6 +620,11 @@ pub struct WorktreeRow {
     /// out, and the one its launch made), once its work is delivered.
     #[serde(default)]
     pub branches: Vec<BranchFate>,
+    /// It is still being read: what is said here is not all, or is what was
+    /// said last time. It is no proof (ADR 0049): the daemon reads the
+    /// worktree whole again before it removes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
 }
 
 /// A local branch, and whether it goes when a mission is closed (ADR 0035);
@@ -670,6 +677,19 @@ impl WorktreeRow {
     }
 }
 
+/// Parameters of [`WorktreesList`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListWorktrees {
+    /// Answer at once with what is known, while the daemon reads on: rows
+    /// complete themselves, and [`WorktreeList::reading`] says when it is
+    /// over. Without it, the answer waits until everything was read.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub now: bool,
+    /// With `now`: read everything again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub again: bool,
+}
+
 /// The result of [`WorktreesList`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorktreeList {
@@ -677,6 +697,9 @@ pub struct WorktreeList {
     pub rows: Vec<WorktreeRow>,
     /// Repositories that could not be read.
     pub errors: Vec<String>,
+    /// The daemon is still reading: ask again for more.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reading: bool,
 }
 
 /// Parameters of [`WorktreesTidy`].

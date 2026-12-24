@@ -1665,13 +1665,17 @@ impl App {
                 }
             }
             Reply::Worktrees(mut list) => {
-                self.act.reading = false;
-                if let Some(path) = self.act.removed.take() {
-                    list.rows.retain(|row| row.path != path);
+                self.act.reading = list.reading;
+                if let Some(path) = &self.act.removed {
+                    list.rows.retain(|row| &row.path != path);
+                }
+                if !list.reading {
+                    self.act.removed = None;
                 }
                 let on = self.worktree().map(|row| row.path.clone());
+                let list_reads = list.reading;
                 self.act.worktrees = list;
-                self.act.worktrees_read = true;
+                self.act.worktrees_read |= !list_reads;
                 if self.view == View::Worktrees {
                     // The same worktree, else the line that took its place.
                     let rows = &self.act.worktrees.rows;
@@ -1679,6 +1683,9 @@ impl App {
                         .iter()
                         .position(|row| Some(&row.path) == on.as_ref())
                         .unwrap_or_else(|| self.act.cursor.min(rows.len().saturating_sub(1)));
+                }
+                if list_reads {
+                    return None;
                 }
                 if std::mem::take(&mut self.act.again) && self.view == View::Worktrees {
                     return self.read_worktrees();

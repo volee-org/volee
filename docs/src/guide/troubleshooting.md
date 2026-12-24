@@ -105,8 +105,9 @@ not the one you want ([set it](configuration.md#the-base-branch)).
 ## A worktree cannot be removed
 
 Worktrees says why: an agent is in it, it has uncommitted changes, it is locked,
-or nothing proves its work landed. volee does not force it; `git worktree
-remove` is yours to run.
+a program runs in it, git could not read it, or nothing proves its work landed.
+A dimmed row is still being read: the title says how many are left. volee does
+not force it; `git worktree remove` is yours to run.
 
 # Questions
 

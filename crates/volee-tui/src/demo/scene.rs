@@ -563,6 +563,7 @@ fn worktree(
         agents: agent.into_iter().map(str::to_owned).collect(),
         delivered: delivered.map(str::to_owned),
         holds_ignored: false,
+        unread: false,
         unproven: None,
         branches: Vec::new(),
         kept_because: match (main, delivered, agent) {
