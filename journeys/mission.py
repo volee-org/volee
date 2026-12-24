@@ -14,7 +14,7 @@ import os
 import time
 
 import journey as J
-from common import claude_line, listed, new_lead, session_id, state
+from common import REST, launch, listed, new_lead, rest_for_good, state
 
 
 def rail(ui):
@@ -36,12 +36,7 @@ def run(j):
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
             ).format(j.binary, mission, worker, sandbox, worker, worker, sandbox)
     new_lead(j, ui, lead, task)
-    ui.keys("Enter")
-    line = j.wait(lambda: claude_line(lead), 60)
-    j.require("the lead's claude process runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
-    ui.keys("Escape")
+    launch(j, ui, lead)
 
     # ---- the mission appears: lead > mission > worker -------------------------
     def tree():
@@ -88,7 +83,7 @@ def run(j):
 
     def resting():
         by = listed(j)
-        return all(state(by.get(n)) == "idle" for n in (lead, mission, worker))
+        return all(state(by.get(n)) in REST for n in (lead, mission, worker))
     finished = time.time()
     j.require("the three agents rest", j.wait(resting, 240, 2),
               {n: state(a) for n, a in listed(j).items()})
@@ -104,7 +99,7 @@ def run(j):
             len(polls) <= 3 and not sleeps,
             [c["input"].get("command", "")[:80] for c in polls + sleeps])
     j.check("and it is idle, listed as such, a while after the worker finished",
-            state(listed(j).get(mission)) == "idle")
+            state(listed(j).get(mission)) in REST)
 
     # ---- the person merges the worker's finished work from the screen, not the coordinator ----------
     branch = "worktree-" + worker
@@ -130,7 +125,7 @@ def run(j):
     j.check("git says the worker's tip is in main",
             git("merge-base", "--is-ancestor", tip, "main").returncode == 0)
     j.check("the coordinator was not asked for a report: it is still idle",
-            state(listed(j).get(mission)) == "idle")
+            state(listed(j).get(mission)) in REST)
     ui.show("merged from the screen")
     ui.keys("Escape", "Escape")
 
@@ -148,12 +143,15 @@ def run(j):
     ui.show("the worker ended")
 
     # ---- x is accepted when nothing works --------------------------------------
+    # volee tells the coordinator that its worker ended, which wakes it for a moment.
+    rest_for_good(j, "the coordinator rests again", [mission], [])
     ui.keys("Escape")
     ui.keys("Space", "a", "c")
     j.check("x opens the close window", ui.sees("close mission " + mission))
     j.check("the window says what closing does, once the machine was looked at",
             ui.sees("The mission is marked closed", timeout=20))
     ui.show("close window")
+    time.sleep(1)  # Closing removes things: Enter waits for half a second after the window says what.
     ui.keys("Enter")
     j.check("the mission is closed: `volee mission ls` no longer lists it",
             j.wait(lambda: mission not in j.volee("mission", "ls").stdout, 20))

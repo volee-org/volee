@@ -96,6 +96,10 @@ pub struct Config {
     /// is used all the same.
     #[serde(skip)]
     pub repos_warning: Option<String>,
+    /// Why `config.lua` was not used, when it did not load
+    /// ([`Config::instead_of`]).
+    #[serde(skip)]
+    pub unread: Option<String>,
     /// `repos.json` and the home directory, to read the list again.
     #[serde(skip)]
     pub repos_source: Option<(PathBuf, PathBuf)>,
@@ -122,6 +126,8 @@ pub struct Config {
     /// What the agent above another hears when it finishes, fails or asks
     /// (ADR 0030).
     pub reports: Reports,
+    /// How long hook events are kept (ADR 0043).
+    pub history: History,
     /// What the person lets their lead do for them (ADR 0031).
     pub lead: Lead,
     /// The person's editors, the first one first. When empty, the editors of
@@ -140,13 +146,16 @@ pub struct Config {
     pub theme: Option<String>,
 }
 
-/// The live view of an agent (`view = { back = "ctrl+q" }`).
+/// The live view of an agent (`view = { back = "ctrl+q", requests = "f2" }`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct LiveViewSettings {
     /// The key that leaves the view: `ctrl+<key>`, `alt+<key>` or `f1` to
     /// `f12`. `ctrl+q` when unset.
     pub back: Option<String>,
+    /// The key that opens, over the view, what waits for the person. `f2`
+    /// when unset (`f3` when `back` is `f2`). It is taken only while something waits.
+    pub requests: Option<String>,
 }
 
 /// Where an editor runs.
@@ -280,6 +289,20 @@ impl Default for Reports {
     }
 }
 
+/// How long the hook events Claude Code sent are kept (ADR 0043).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct History {
+    /// Days before an event is erased; 0 keeps every one.
+    pub days: u32,
+}
+
+impl Default for History {
+    fn default() -> Self {
+        Self { days: 14 }
+    }
+}
+
 /// What the person lets a lead do in their place (ADR 0031). Nothing, unless
 /// they say so.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -370,7 +393,7 @@ pub struct Hooks {
     /// [`DEFAULT_HOOK_PORT`] or, that being taken, a free one, and remembers it.
     pub port_configured: bool,
     /// How long, in seconds, a permission request is held for the person to
-    /// decide. `volee doctor` writes it as the hook's timeout;
+    /// decide. `volee agents setup` writes it as the hook's timeout;
     /// when it runs out, Claude Code asks in the terminal as usual.
     pub permission_timeout: u64,
 }
@@ -522,13 +545,22 @@ pub fn split_command(line: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
+/// Whether `path`, or a folder above it, is a link to something that is not
+/// there: a file someone made, and that cannot be read.
+fn leads_nowhere(path: &Path) -> bool {
+    path.ancestors()
+        .take_while(|at| !at.exists())
+        .any(Path::is_symlink)
+}
+
 impl Config {
     /// Loads `path`, expanding `~` with `home`, then the repositories of
-    /// `repos.json` beside it. A missing file means the defaults.
+    /// `repos.json` beside it. A missing file means the defaults; a link that
+    /// leads nowhere is an error.
     pub fn load(path: &Path, home: &Path) -> Result<Self, ConfigError> {
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Err(error) if error.kind() == io::ErrorKind::NotFound && !leads_nowhere(path) => {
                 let mut config = Self::default().with_added(path, home);
                 config.absent = Some((path.to_owned(), home.to_owned()));
                 return Ok(config);
@@ -541,6 +573,17 @@ impl Config {
             }
         };
         Ok(Self::parse(&text, path, home)?.with_added(path, home))
+    }
+
+    /// What the daemon runs with when `path` does not load: the defaults and
+    /// `repos.json`, but no history is erased, since the person may have
+    /// asked to keep it in the very file that cannot be read.
+    #[must_use]
+    pub fn instead_of(path: &Path, home: &Path, error: &ConfigError) -> Self {
+        let mut config = Self::default().with_added(path, home);
+        config.history.days = 0;
+        config.unread = Some(error.to_string());
+        config
     }
 
     /// This configuration with the repositories of the `repos.json` that
@@ -673,6 +716,17 @@ impl Config {
             back.parse::<volee_core::chord::Chord>()
                 .map_err(|error| invalid(format!("view.back: {error}")))?;
         }
+        if let Some(requests) = &self.view.requests {
+            let requests = requests
+                .parse::<volee_core::chord::Chord>()
+                .map_err(|error| invalid(format!("view.requests: {error}")))?;
+            let back = self.view.back.as_deref().unwrap_or("ctrl+q").parse();
+            if back.is_ok_and(|back: volee_core::chord::Chord| back == requests) {
+                return Err(invalid(format!(
+                    "view.requests and view.back are both {requests}: give one another key"
+                )));
+            }
+        }
         if self.sound.volume.is_some_and(|volume| volume > 100) {
             return Err(invalid("sound.volume must be between 0 and 100".to_owned()));
         }
@@ -758,6 +812,36 @@ mod tests {
 
     fn parse(text: &str) -> Result<Config, ConfigError> {
         Config::parse(text, Path::new("config.lua"), Path::new("/home/ada"))
+    }
+
+    #[test]
+    fn a_file_that_does_not_load_erases_no_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("config.lua");
+        for text in [
+            "return { history = { days = 90 },",
+            "return { history = { days = 0 }, no_such_key = true }",
+        ] {
+            std::fs::write(&file, text).unwrap();
+            let error = Config::load(&file, dir.path()).unwrap_err();
+            let used = Config::instead_of(&file, dir.path(), &error);
+            assert_eq!(used.history.days, 0, "{text}");
+            assert!(used.unread.is_some());
+        }
+        // A link that leads nowhere is no choice, the file's or its folder's.
+        std::fs::remove_file(&file).unwrap();
+        std::os::unix::fs::symlink(dir.path().join("moved.lua"), &file).unwrap();
+        assert!(matches!(
+            Config::load(&file, dir.path()),
+            Err(ConfigError::Read { .. })
+        ));
+        let folder = dir.path().join("volee");
+        std::os::unix::fs::symlink(dir.path().join("dotfiles/volee"), &folder).unwrap();
+        assert!(Config::load(&folder.join("config.lua"), dir.path()).is_err());
+        // No file is a choice: the defaults.
+        std::fs::remove_file(&file).unwrap();
+        let config = Config::load(&file, dir.path()).unwrap();
+        assert_eq!((config.history.days, config.unread), (14, None));
     }
 
     #[test]
@@ -918,6 +1002,16 @@ mod tests {
     }
 
     #[test]
+    fn events_are_kept_two_weeks_unless_said_otherwise() {
+        assert_eq!(Config::default().history.days, 14);
+        let days = |text| parse(text).map(|config| config.history.days);
+        assert_eq!(days("return { history = { days = 90 } }").unwrap(), 90);
+        assert_eq!(days("return { history = { days = 0 } }").unwrap(), 0);
+        assert!(days("return { history = { days = -1 } }").is_err());
+        assert!(days("return { history = { weeks = 2 } }").is_err());
+    }
+
+    #[test]
     fn the_lead_answers_nothing_until_the_person_says_so() {
         assert!(!Config::default().lead.answers);
         assert!(
@@ -996,6 +1090,15 @@ mod tests {
         assert_eq!(tuned.descriptions.language.as_deref(), Some("french"));
         assert!(parse("return { descriptions = { timeout = 0 } }").is_err());
         assert!(parse("return { descriptions = { colour = 1 } }").is_err());
+    }
+
+    #[test]
+    fn the_two_keys_of_the_live_view_are_not_the_same() {
+        assert!(parse("return { view = { requests = \"alt+a\" } }").is_ok());
+        assert!(parse("return { view = { requests = \"a\" } }").is_err());
+        assert!(parse("return { view = { requests = \"ctrl+q\" } }").is_err());
+        // Written before `requests` existed: still valid.
+        assert!(parse("return { view = { back = \"f2\" } }").is_ok());
     }
 
     #[test]

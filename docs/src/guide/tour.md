@@ -30,7 +30,7 @@ one command. The whole path is on [Getting started](getting-started.md).
 > has no GIF here.
 
 You need Claude Code 2.1.330 or later and git. You do not need a
-terminal multiplexer: Rex, tmux and herdr are optional, and a plain terminal
+terminal multiplexer: Rex, tmux, tuios and herdr are optional, and a plain terminal
 does everything on this page.
 
 ## <span class="step">2</span> Read the main screen
@@ -47,7 +47,7 @@ for whom, with one state per agent: `working`, `permission`, `question`,
 or what it is doing, and the keys that act on it.
 
 The top line holds the five views: <kbd>1</kbd> Tree, <kbd>2</kbd> All (one
-line each, the most urgent first), <kbd>3</kbd> Messages (what waits for you),
+line each, the most urgent first), <kbd>3</kbd> Messages (what waits for you, and what the agents wrote to one another),
 <kbd>4</kbd> Journal (what was decided, and by whom) and <kbd>5</kbd>
 Worktrees. <kbd>/</kbd> filters. Details in [The interface](interface.md).
 
@@ -128,7 +128,7 @@ An agent that stopped with commits its base does not have is **finished**. It
 waits under *To read* in Messages. <kbd>o</kbd> opens a page with the
 summary, the **risk** and its reasons (from your [rules](../reference/rules.md)),
 the files, the commits and what the agent left open. <kbd>d</kbd> reads the
-diff in your own tool, <kbd>r</kbd> asks Claude Code for a read-only review
+diff in a popup, <kbd>r</kbd> asks Claude Code for a read-only review
 (an opinion, never a gate) and <kbd>f</kbd> asks the agent for a fix.
 
 <kbd>m</kbd> then <kbd>y</kbd> merges the commit you read, through your pull
@@ -161,12 +161,12 @@ with its next turn. See [Roles and linking](interface.md#roles-and-linking).
 volee needs none. The multiplexers are adapters, all optional, all at the same
 rank:
 
-| | Plain terminal | Rex | tmux | herdr |
-| --- | --- | --- | --- | --- |
-| See every agent, decide, merge | yes | yes | yes | yes |
-| Open an agent's screen (<kbd>↵</kbd>) | yes, for a Claude Code background session, in a terminal of volee's own | yes | yes | no |
-| Go to its pane (<kbd>p</kbd>) | no | yes | yes | yes |
-| Launch what you start | opens at once inside volee | in a new tab | in a new tab | in a new tab |
+| | Plain terminal | Rex | tmux | tuios | herdr |
+| --- | --- | --- | --- | --- | --- |
+| See every agent, decide, merge | yes | yes | yes | yes | yes |
+| Open an agent's screen (<kbd>↵</kbd>) | yes, for a Claude Code background session, in a terminal of volee's own | yes | yes | yes | yes |
+| Show it in the multiplexer, its pane or a new tab (<kbd>p</kbd>) | no | yes | yes | yes | yes |
+| Launch what you start | opens at once inside volee | the same | the same | the same | the same |
 
 Details and limits: [Multiplexers](multiplexers.md).
 

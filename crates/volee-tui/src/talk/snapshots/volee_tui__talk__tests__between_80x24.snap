@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/talk/tests.rs
+expression: shown
+---
+  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ MESSAGES  For you  [Between agents] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ volee-0-22-0                                                                 ┃
+┃   14 Jan                                                                     ┃
+┃   08:00  lead         → volee-0-22-0  Publish: yes                           ┃
+┃   today                                                                      ┃
+┃ ▸ 07:51  lead         → volee-0-22-0  volee · Tests finished.                ┃
+┃ drones                                                                       ┃
+┃   13 Jan                                                                     ┃
+┃   08:00  lead         → volee-0-22-0  Start with the listing.                ┃
+┃ outside a mission                                                            ┃
+┃                                                                              ┃
+┃  ↵ read it   ← for you                                                       ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                 │
+│       Run the order tests                                                    │
+│ 1 Tree, or 3 Messages, to decide                                             │
+│ shop-api · feat/orders · worker of checkout                                  │
+│ L Link    o Open its card    / Filter                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  MESSAGES   api-orders         . 4 hidden   o open   ␣ menu   ? help   q quit

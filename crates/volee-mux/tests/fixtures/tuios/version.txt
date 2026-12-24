@@ -1,0 +1,4 @@
+tuios version 0.12.1 [pure-Go backend]
+Commit: 850335c0c08bb8b802406fcc7f254355c89af04a
+Built: 2026-10-31T11:42:32Z
+By: Homebrew

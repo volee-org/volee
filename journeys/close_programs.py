@@ -21,9 +21,10 @@ import json
 import os
 import signal
 import subprocess
+import time
 
 import journey as J
-from common import claude_line, listed, new_lead, rest_for_good, session_id
+from common import launch, listed, new_lead, pid_of, rest_for_good
 
 # Built here, because macOS hides the environment of Apple's own programs. It ends by
 # itself after fifteen minutes, whatever happens to the journey.
@@ -94,12 +95,7 @@ def _run(j, program, pids, shells):
             ).format(j.binary, mission, worker, sandbox, program, pids["agent"],
                      program, pids["service"], worker, worker, sandbox)
     new_lead(j, ui, lead, task)
-    ui.keys("Enter")
-    line = j.wait(lambda: claude_line(lead), 60)
-    j.require("the lead's claude process runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
-    ui.keys("Escape")
+    launch(j, ui, lead)
 
     def agents():
         found = listed(j)
@@ -164,7 +160,7 @@ def _run(j, program, pids, shells):
     j.check("its worktree is kept, and the report names the shell",
             os.path.isdir(tree) and "Kept the worktree of " + worker in done.stdout
             and "sh (pid {}".format(shell.pid) in done.stdout, done.stdout[:1500])
-    j.check("the lead still runs", claude_line(lead) is not None)
+    j.check("the lead still runs", pid_of(j, lead) is not None)
 
     # ---- the person ends their shell ------------------------------------------------------
     shell.terminate()
@@ -178,6 +174,7 @@ def _run(j, program, pids, shells):
               ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + worker, timeout=60),
               ui.screen()[:3000])
     ui.show("the window that takes up what stayed")
+    time.sleep(1)  # Closing removes things: Enter waits for half a second after the window says what.
     ui.keys("Enter")
     j.check("it says that it is at work", ui.sees("closing the mission", timeout=5, every=0.1))
     j.require("then what it did", ui.sees("Removed the worktree of: " + worker, timeout=90), ui.screen()[:3000])

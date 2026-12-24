@@ -5,7 +5,7 @@ use std::fs::{self, OpenOptions};
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, OpenFlags};
 
@@ -13,7 +13,7 @@ use crate::error::StoreError;
 use crate::migrations;
 
 /// How long a connection waits for another one to release a lock.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// volee's database, in SQLite.
 #[derive(Debug)]
@@ -46,15 +46,41 @@ impl Store {
     fn configure(mut connection: Connection, durable: bool) -> Result<Self, StoreError> {
         connection.busy_timeout(BUSY_TIMEOUT)?;
         if durable {
+            // Lets the file shrink when old events are erased. SQLite takes it
+            // only before the first table, so a file made before stays as it
+            // is until `give_space_back`.
+            // Only then: it takes the write lock, even to change nothing.
+            let pages: i64 = connection.pragma_query_value(None, "page_count", |row| row.get(0))?;
+            if pages == 0 {
+                connection.pragma_update(None, "auto_vacuum", crate::history::INCREMENTAL)?;
+            }
             // WAL lets the daemon write while a reader (a CLI command) reads.
-            connection.pragma_update_and_check(None, "journal_mode", "WAL", |row| {
-                row.get::<_, String>(0)
-            })?;
+            write_ahead(&connection)?;
             connection.pragma_update(None, "synchronous", "NORMAL")?;
         }
         connection.pragma_update(None, "foreign_keys", true)?;
         migrations::run(&mut connection)?;
         Ok(Self { connection })
+    }
+}
+
+/// Turns the write-ahead log on. SQLite does not wait for its busy timeout
+/// there: when several processes open a new database at once, it tells all
+/// but one, at once, that it is locked. So this asks again.
+fn write_ahead(connection: &Connection) -> rusqlite::Result<()> {
+    let asked = Instant::now();
+    loop {
+        let set = connection
+            .pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0));
+        match set {
+            Err(error)
+                if error.sqlite_error_code() == Some(rusqlite::ErrorCode::DatabaseBusy)
+                    && asked.elapsed() < BUSY_TIMEOUT =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            set => return set.map(drop),
+        }
     }
 }
 
@@ -219,6 +245,31 @@ mod tests {
             )
             .unwrap();
         connection
+    }
+
+    #[test]
+    fn a_database_someone_writes_to_still_opens() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("volee.db");
+        // One made before 0.23, then one of now.
+        for incremental in [0, crate::history::INCREMENTAL] {
+            let mut writer = Connection::open(&path).unwrap();
+            writer
+                .execute_batch(&format!(
+                    "PRAGMA auto_vacuum = {incremental}; PRAGMA journal_mode = WAL;"
+                ))
+                .unwrap();
+            migrations::run(&mut writer).unwrap();
+            writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+            let asked = Instant::now();
+            Store::open(&path).unwrap().hook_event_count().unwrap();
+            assert!(
+                asked.elapsed() < BUSY_TIMEOUT / 2,
+                "it waited for the writer"
+            );
+            drop(writer);
+            fs::remove_file(&path).unwrap();
+        }
     }
 
     #[test]

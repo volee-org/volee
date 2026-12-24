@@ -32,7 +32,7 @@ use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
 use crate::act::{Call, Open, Reply};
-use crate::app::{App, Effect, Overlay, Report};
+use crate::app::{App, Effect, Report};
 use crate::launch::{self, Repo, Setup};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
 use crate::terminal::Attach;
@@ -93,12 +93,16 @@ enum Message {
     Lost,
     Refused(String),
     Saw(Report),
+    /// What the launch of this agent said, and its task when it did not start.
+    Launched(String, Report, Option<String>),
     /// A session started in Claude Code's background: it opens in volee's own
     /// terminal.
     Opened(Box<Attach>),
     Reply(Box<Reply>),
     /// From the view opened with this number.
     Live(u64, live::Said),
+    /// From the tool opened with this number.
+    Tool(u64, live::Said),
     /// Whether this session can be gone to, and in what.
     There(String, live::Sight),
     /// Whether this session can be ended, and how.
@@ -184,6 +188,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         terminal_is,
     );
     app.note = app.look.refused();
+    let last = theme::settings::load_diff(&options.settings);
+    app.act.shown = act::diff::Shown::read(last.as_deref());
     app.sound = crate::SoundSetup {
         config: options.sound.clone(),
         chosen: volee_sound::load_chosen(&options.sound_file),
@@ -205,6 +211,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
 
     let mut terminal = ratatui::try_init()?;
     let mouse = capture();
+    // `shift+enter` is a key of the interface, and of an agent's own prompt.
+    let tmux = app.inside == Some("tmux") && volee_mux::tmux::tells_keys_apart(&env);
+    live::io::tell_keys_apart(true, tmux);
     let input = sender.clone();
     // The keyboard is read again only once the last key is handled: a
     // program started here then has the keys to itself.
@@ -239,13 +248,23 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     // The view that is open, numbered so that a closed one is not heard.
     let mut view: Option<volee_live::Handle> = None;
     let mut views = 0u64;
-    let mut apart = false;
+    // The tabs `p` opened, for agents with no pane.
+    let tabs = see::Tabs::default();
+    // The tool in the popup, numbered the same way.
+    let mut tool: Option<volee_live::Handle> = None;
+    let mut tools = 0u64;
+    let mut kept_diff = app.act.shown;
     // "view in Rex/tmux" is asked about the selection, only where it can apply.
-    let locator = matches!(app.inside, Some("rex" | "tmux")).then(|| {
+    let locator = app.inside.is_some().then(|| {
         let feed = sender.clone();
-        live::io::locator(&options.socket, &home, move |session, sight| {
-            let _ = feed.send(Message::There(session, sight));
-        })
+        live::io::locator(
+            &options.socket,
+            &home,
+            Arc::clone(&tabs),
+            move |session, sight| {
+                let _ = feed.send(Message::There(session, sight));
+            },
+        )
     });
     let mut looked_at: Option<String> = None;
     let mut on_screen: Option<Buffer> = None;
@@ -263,77 +282,34 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             if let Some(demo) = demo.as_deref_mut() {
                 demo.now = app_now;
             }
-            let effect = match message {
-                Message::Input(Event::Key(key)) => front(&mut demo, &mut app).key(key),
-                Message::Input(Event::Paste(text)) => front(&mut demo, &mut app).paste(&text),
-                Message::Input(Event::Mouse(mouse)) => front(&mut demo, &mut app).mouse(mouse),
-                Message::Input(Event::Resize(..)) => {
-                    on_screen = None;
-                    None
-                }
-                Message::Input(_) => None,
-                Message::Snapshot(snapshot) => {
-                    let effect = app.take(*snapshot);
-                    if app.act.settings.editors.is_empty() {
-                        fetch_settings(&options.socket, &sender);
-                    }
-                    effect
-                }
-                Message::Reply(reply) => app.reply(*reply),
-                Message::Lost => {
-                    app.lost();
-                    None
-                }
-                Message::Refused(why) => {
-                    app.overlay = Some(Overlay::Told(Report {
-                        title: "the daemon".to_owned(),
-                        lines: vec![
-                            why,
-                            format!(
-                                "Restart it: `{} daemon stop`, then start this again.",
-                                app.command
-                            ),
-                        ],
-                    }));
-                    None
-                }
-                Message::Live(number, said) => {
-                    if number == views {
-                        app.live_said(said);
-                    }
-                    None
-                }
-                Message::Setup(reply) => app.setup_said(*reply),
-                Message::Outdated(file) => {
-                    app.offer_update(file);
-                    None
-                }
-                Message::Versions(stale) => {
-                    app.stale = stale;
-                    None
-                }
-                Message::Repositories(repos) => {
-                    app.launching.repos = repos;
-                    None
-                }
-                Message::There(session, sight) => {
-                    app.seen(&session, sight);
-                    None
-                }
-                Message::Answered(session, sight) => app.located(&session, sight),
-                Message::CanEnd(session, found) => {
-                    app.can_end(session, found);
-                    None
-                }
-                Message::CanClose(mission, found) => {
-                    app.can_close(&mission, *found);
-                    None
-                }
-                Message::Saw(report) => {
-                    app.overlay = Some(Overlay::Told(report));
-                    None
-                }
-                Message::Opened(attach) => Some(app.open_terminal(*attach, None)),
+            if matches!(message, Message::Input(Event::Resize(..))) {
+                on_screen = None;
+            }
+            let snapshot = matches!(message, Message::Snapshot(_));
+            let effect = received(&mut app, &mut demo, message, (views, tools));
+            if snapshot && app.act.settings.editors.is_empty() {
+                fetch_settings(&options.socket, &sender);
+            }
+            // Which programs are installed is asked at each diff.
+            let effect = match effect {
+                Some(Effect::Open(Open::Diff {
+                    dir,
+                    base,
+                    branch,
+                    name,
+                })) => app.diff_asked(
+                    act::diff::Compared {
+                        dir,
+                        base,
+                        branch,
+                        name,
+                    },
+                    act::diff::Installed {
+                        lazygit: on_path("lazygit"),
+                        delta: on_path("delta"),
+                    },
+                ),
+                other => other,
             };
             match effect {
                 // In the demo, `q` leaves it and not volee.
@@ -346,13 +322,13 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     demo = Some(over(&app));
                 }
                 Some(Effect::See(session)) => {
-                    go(&app, session, &options.socket, &home, &sender);
+                    go(&app, session, &options.socket, &home, &tabs, &sender);
                 }
                 Some(Effect::Where(session)) => {
                     let (socket, home) = (options.socket.clone(), home.clone());
-                    let feed = sender.clone();
+                    let (feed, tabs) = (sender.clone(), Arc::clone(&tabs));
                     thread::spawn(move || {
-                        let sight = live::io::look(&socket, &home, &session);
+                        let sight = live::io::look(&socket, &home, &session, &tabs);
                         let _ = feed.send(Message::Answered(session, sight));
                     });
                 }
@@ -395,6 +371,38 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Relay(input)) => {
                     if let Some(view) = &view {
                         view.send(input);
+                    }
+                }
+                Some(Effect::Tool(started)) => {
+                    // The choice made is remembered with the tool it opened.
+                    let shown = app.act.shown;
+                    if shown != kept_diff {
+                        kept_diff = shown;
+                        if let Err(error) =
+                            theme::settings::save_diff(&options.settings, shown.word())
+                        {
+                            app.note = Some(format!(
+                                "choice not kept: {}: {error}",
+                                options.settings.display()
+                            ));
+                        }
+                    }
+                    tools += 1;
+                    let (number, feed) = (tools, sender.clone());
+                    let screen = terminal
+                        .size()
+                        .unwrap_or(ratatui::layout::Size::new(80, 24));
+                    tool = Some(live::io::open_program(
+                        started.program,
+                        crate::popup::size(screen.width, screen.height),
+                        move |said| {
+                            let _ = feed.send(Message::Tool(number, said));
+                        },
+                    ));
+                }
+                Some(Effect::ToTool(input)) => {
+                    if let Some(tool) = &tool {
+                        tool.send(input);
                     }
                 }
                 Some(Effect::Launch(request)) => {
@@ -466,18 +474,17 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 None => {}
             }
-            // A view that was left closes: its connection, and what it asked
-            // of the terminal.
+            // A view that was left closes, with its connection.
             if app.live.is_none() && view.take().is_some() {
                 looked_at = None;
             }
-            if apart != app.live.is_some() {
-                apart = !apart;
-                live::io::tell_keys_apart(apart);
+            if app.popup.is_none() {
+                tool = None;
             }
             // A program that takes the terminal does so before the keyboard
             // is read again.
             if let Some(here) = here_queue.take() {
+                live::io::tell_keys_apart(false, tmux);
                 if mouse {
                     release();
                 }
@@ -493,6 +500,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 if mouse {
                     capture();
                 }
+                live::io::tell_keys_apart(true, tmux);
                 on_screen = None;
                 if let Err(error) = ran {
                     told(
@@ -516,6 +524,11 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         if app.now - refreshed >= every {
             refreshed = app.now;
             if let Some(Effect::Call(asked)) = app.refresh() {
+                call(&asked, &options.socket, &sender);
+            }
+        }
+        for next in [app.next_read(), app.next_work()] {
+            if let Some(Effect::Call(asked)) = next {
                 call(&asked, &options.socket, &sender);
             }
         }
@@ -547,10 +560,20 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 handle.resize(wanted);
             }
         }
+        if let (Some(handle), Some(popup)) = (&tool, app.popup.as_mut()) {
+            let wanted = crate::popup::size(size.width, size.height);
+            if popup.sized != Some(wanted) {
+                popup.sized = Some(wanted);
+                handle.resize(wanted);
+            }
+        }
         let mut next = Buffer::empty(Rect::new(0, 0, size.width, size.height));
         let shown = front(&mut demo, &mut app);
         draw::draw(shown, &mut next);
-        let at = shown.live.as_ref().and_then(|view| view.cursor);
+        let at = match &shown.popup {
+            Some(popup) => popup.cursor,
+            None => shown.live.as_ref().and_then(|view| view.cursor),
+        };
         // Nothing is written while nothing changes.
         if on_screen.as_ref() != Some(&next) || cursor != at {
             if let Err(error) = terminal.draw(|frame| {
@@ -585,10 +608,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             Err(RecvTimeoutError::Disconnected) => break Ok(()),
         };
     };
-    if apart {
-        live::io::tell_keys_apart(false);
-    }
+    live::io::tell_keys_apart(false, tmux);
     drop(view);
+    drop(tool);
     if mouse {
         release();
     }
@@ -614,15 +636,103 @@ fn over(app: &App) -> Box<App> {
 }
 
 /// The interface on screen: the demo while it is open.
+/// What one message changes. Only what the person types may act on what it
+/// finds: anything else holds their keys when it changes what those act on.
+/// `views` and `tools` are the numbers of the view and of the tool open now.
+fn received(
+    app: &mut App,
+    demo: &mut Option<Box<App>>,
+    message: Message,
+    (views, tools): (u64, u64),
+) -> Option<Effect> {
+    let before = (!matches!(message, Message::Input(_))).then(|| app.before());
+    let effect = match message {
+        Message::Input(Event::Key(key)) => front(demo, app).key(key),
+        Message::Input(Event::Paste(text)) => front(demo, app).paste(&text),
+        Message::Input(Event::Mouse(mouse)) => front(demo, app).mouse(mouse),
+        Message::Input(_) => None,
+        Message::Snapshot(snapshot) => app.take(*snapshot),
+        Message::Reply(reply) => app.reply(*reply),
+        Message::Lost => {
+            app.lost();
+            None
+        }
+        Message::Refused(why) => {
+            app.hear(Report {
+                title: "the daemon".to_owned(),
+                lines: vec![
+                    why,
+                    format!(
+                        "Restart it: `{} daemon stop`, then start this again.",
+                        app.command
+                    ),
+                ],
+            });
+            None
+        }
+        Message::Live(number, said) => {
+            if number == views {
+                app.live_said(said);
+            }
+            None
+        }
+        Message::Tool(number, said) => {
+            if number == tools {
+                app.popup_said(said);
+            }
+            None
+        }
+        Message::Setup(reply) => app.setup_said(*reply),
+        Message::Outdated(file) => {
+            app.offer_update(file);
+            None
+        }
+        Message::Versions(stale) => {
+            app.stale = stale;
+            None
+        }
+        Message::Repositories(repos) => {
+            app.launching.repos = repos;
+            None
+        }
+        Message::There(session, sight) => {
+            app.seen(&session, sight);
+            None
+        }
+        Message::Answered(session, sight) => app.located(&session, sight),
+        Message::CanEnd(session, found) => {
+            app.can_end(session, found);
+            None
+        }
+        Message::CanClose(mission, found) => {
+            app.can_close(&mission, *found);
+            None
+        }
+        Message::Saw(report) => {
+            app.hear(report);
+            None
+        }
+        Message::Launched(name, report, unsent) => {
+            app.launch_said(&name, report, unsent);
+            None
+        }
+        Message::Opened(attach) => app.launched_here(*attach),
+    };
+    if let Some(before) = before {
+        app.arrived(&before);
+    }
+    effect
+}
+
 fn front<'a>(demo: &'a mut Option<Box<App>>, app: &'a mut App) -> &'a mut App {
     demo.as_deref_mut().unwrap_or(app)
 }
 
 fn told(app: &mut App, title: &str, line: &str) {
-    app.overlay = Some(Overlay::Told(Report {
+    app.hear(Report {
         title: title.to_owned(),
         lines: vec![line.to_owned()],
-    }));
+    });
 }
 
 fn fetch_settings(socket: &Path, sender: &Sender<Message>) {
@@ -648,6 +758,11 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             result.map(|acted| Reply::Acted { title, acted })
         };
         let session = |session_id| AgentRef { session_id };
+        let writing = match &asked {
+            Call::Decide(..) => Some("decision"),
+            Call::Fix(..) => Some("fix request"),
+            _ => None,
+        };
         let reply = match asked {
             Call::Decide(id, decision) => acted(
                 "decision",
@@ -704,6 +819,12 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 quick,
             )
             .map(|page| Reply::Journal(page.entries)),
+            Call::Between(limit) => {
+                let _ = sender.send(Message::Reply(Box::new(Reply::Between(between(
+                    &socket, limit, quick,
+                )))));
+                return;
+            }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
@@ -782,19 +903,44 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 }),
             ),
         };
-        let reply = reply.unwrap_or_else(|error| Reply::Failed(error.to_string()));
+        let reply = reply.unwrap_or_else(|error| match writing {
+            // What was written is given back with the reason.
+            Some(title) => Reply::Acted {
+                title,
+                acted: Acted {
+                    ok: false,
+                    message: error.to_string(),
+                },
+            },
+            None => Reply::Failed(error.to_string()),
+        });
         let _ = sender.send(Message::Reply(Box::new(reply)));
     });
 }
 
-/// The diff tool as configured, split into words.
-fn diff_tool(app: &App) -> Vec<String> {
-    app.act
-        .settings
-        .diff
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect()
+/// The messages between agents, with the clock of this machine.
+fn between(socket: &Path, limit: u32, quick: Duration) -> Result<crate::talk::Page, String> {
+    use chrono::{Local, Offset, TimeZone};
+    let params = volee_proto::between::BetweenParams { limit: Some(limit) };
+    let said = blocking::call::<volee_proto::between::Between>(socket, params, quick).map_err(
+        |error| match error {
+            blocking::BlockingError::Rpc(error)
+                if error.code == volee_proto::rpc::METHOD_NOT_FOUND =>
+            {
+                "The daemon that runs is older than this window: restart it to read these \
+                 messages."
+                    .to_owned()
+            }
+            error => error.to_string(),
+        },
+    )?;
+    let shift = |at: i64| {
+        let local = Local.timestamp_millis_opt(at).earliest();
+        local.map_or(0, |t| t.offset().fix().local_minus_utc())
+    };
+    let shifts = said.messages.iter().map(|m| shift(m.at));
+    let shifts = shifts.chain([shift(now())]).collect();
+    Ok(crate::talk::Page { said, shifts })
 }
 
 fn on_path(program: &str) -> bool {
@@ -802,27 +948,13 @@ fn on_path(program: &str) -> bool {
         .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
 }
 
-/// Opens an editor or the diff tool: in a floating pane beside volee's own,
+/// Opens an editor: in a floating pane beside volee's own,
 /// or in this terminal (returned, for the loop to step aside); a graphical
 /// editor as an application.
 fn open_program(app: &mut App, open: &Open, socket: &Path, home: &Path) -> Option<Here> {
     let (argv, cwd, place) = match open {
-        Open::Diff { dir, base, branch } => {
-            let built = act::diff::command(
-                &diff_tool(app),
-                dir,
-                base,
-                branch.as_deref(),
-                on_path("delta"),
-            );
-            match built {
-                Ok(argv) => (argv, dir.clone(), RunIn::Pane),
-                Err(why) => {
-                    told(app, "diff", &why);
-                    return None;
-                }
-            }
-        }
+        // Opened in a popup before it gets here.
+        Open::Diff { .. } => return None,
         Open::Editor(params) => {
             let params: EditorParams = params.clone();
             match blocking::call::<EditorCommand>(socket, params, Duration::from_secs(5)) {
@@ -897,7 +1029,15 @@ fn float(home: &Path, cwd: &Path, argv: &[String]) -> Result<bool, String> {
 
 /// `see`, off the loop: the daemon says where the agent is, then the
 /// adapters look for its pane.
-fn go(app: &App, session: String, socket: &Path, home: &Path, sender: &Sender<Message>) {
+fn go(
+    app: &App,
+    session: String,
+    socket: &Path,
+    home: &Path,
+    tabs: &see::Tabs,
+    sender: &Sender<Message>,
+) {
+    let (claude, tabs) = (app.launching.claude.clone(), Arc::clone(tabs));
     let name = app
         .agent(&session)
         .map_or_else(|| session.clone(), App::name);
@@ -910,7 +1050,16 @@ fn go(app: &App, session: String, socket: &Path, home: &Path, sender: &Sender<Me
             Ok(info) => {
                 let env = volee_mux::process_env();
                 let adapters = volee_mux::detect(&home, &env);
-                see::see(&name, &session, &info, &adapters, &env, &see::terminal_of)
+                see::Going {
+                    name: &name,
+                    session: &session,
+                    info: &info,
+                    adapters: &adapters,
+                    env: &env,
+                    claude: &claude,
+                    tabs: &tabs,
+                }
+                .go()
             }
             Err(error) => Report {
                 title: format!("see {name}"),
@@ -1054,7 +1203,7 @@ fn finish(app: &App, session: &str, target: end::Target, socket: &Path, sender: 
 
 /// A launch, off the loop: it talks to the multiplexer, git and the daemon.
 fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Message>) {
-    let (setup, place) = (app.launching.clone(), app.launches_in());
+    let setup = app.launching.clone();
     let (home, sender) = (home.to_owned(), sender.clone());
     let host = app.host.clone();
     thread::spawn(move || {
@@ -1071,10 +1220,17 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
             }
         }
         let mut open = None;
-        let mut report = match launch::plan(&request, &setup, &launch::new_session_id(), place) {
+        let mut started = false;
+        let mut report = match launch::plan(
+            &request,
+            &setup,
+            &launch::new_session_id(),
+            launch::Where::Background,
+        ) {
             Ok(plan) => {
                 let done = launch::launch(&plan, &setup, &adapters);
                 open = done.open;
+                started = done.ok;
                 done.report
             }
             Err(why) => Report {
@@ -1086,11 +1242,12 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
             said.iter()
                 .filter_map(|line| line.lines().next().map(str::to_owned)),
         );
+        let unsent = Some(request.task).filter(|task| !started && !task.is_empty());
         // A session started in Claude Code's background opens at once, as a
         // multiplexer switches to the new tab: no report to read first.
         let _ = match open {
             Some(attach) => sender.send(Message::Opened(Box::new(attach))),
-            None => sender.send(Message::Saw(report)),
+            None => sender.send(Message::Launched(request.name, report, unsent)),
         };
     });
 }
@@ -1153,6 +1310,7 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                             }
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
+                            Task::Lazygit => host.write_lazygit(),
                             Task::Project { path, .. } => host.add_repository(path).map(drop),
                             Task::Ignore { path, reason, .. } => {
                                 host.ignore_project(path, reason).map(drop)
@@ -1311,4 +1469,54 @@ fn watch_versions(
             thread::sleep(VERSIONS);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use volee_live::Update;
+
+    use super::*;
+    use crate::fixture::{NOW, snapshot};
+
+    fn viewing() -> App {
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(snapshot());
+        app.view_agent("lead-shop".to_owned());
+        app.live_said(live::Said::Own);
+        app
+    }
+
+    fn key(code: KeyCode) -> Message {
+        Message::Input(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)))
+    }
+
+    #[test]
+    fn the_loop_drops_the_keys_and_pastes_that_follow_a_change_by_itself() {
+        let gone = || Message::Live(3, live::Said::Update(Update::Gone("closed".to_owned())));
+        let mut app = viewing();
+        let to_agent = received(&mut app, &mut None, key(KeyCode::Char('a')), (3, 0));
+        assert!(matches!(to_agent, Some(Effect::Relay(_))));
+        // An older view is not heard, and holds nothing.
+        received(&mut app, &mut None, gone(), (4, 0));
+        assert!(!app.guarded());
+        received(&mut app, &mut None, gone(), (3, 0));
+        assert!(app.guarded());
+        for typed in [
+            key(KeyCode::Enter),
+            key(KeyCode::Char('q')),
+            Message::Input(Event::Paste("text".to_owned())),
+        ] {
+            assert_eq!(received(&mut app, &mut None, typed, (3, 0)), None);
+            assert!(app.live.is_some());
+        }
+        // The person's own key holds nothing.
+        received(&mut app, &mut None, key(KeyCode::Esc), (3, 0));
+        assert!(app.live.is_none());
+        let mut app = viewing();
+        app.live = None;
+        received(&mut app, &mut None, key(KeyCode::Char('/')), (3, 0));
+        assert!(app.filtering && !app.guarded());
+    }
 }

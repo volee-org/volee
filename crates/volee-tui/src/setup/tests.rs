@@ -18,7 +18,7 @@ use crate::fixture::{NOW, snapshot};
 use crate::launch::Repo;
 use crate::theme::settings::Settings;
 
-const HOME: &str = "/home/ada";
+pub(crate) const HOME: &str = "/home/ada";
 
 /// A machine as the tests want it, and what was asked to be written.
 #[derive(Debug, Default)]
@@ -38,6 +38,8 @@ pub(crate) struct Fake {
     pub(crate) roles: Mutex<Vec<volee_setup::roles::RoleLine>>,
     /// A machine where no project was seen.
     pub(crate) bare: bool,
+    /// Whether lazygit is installed.
+    pub(crate) lazygit: Mutex<bool>,
 }
 
 impl Fake {
@@ -187,6 +189,11 @@ impl SetupHost for Fake {
         if self.bare {
             found.repositories.clear();
         }
+        if *self.lazygit.lock().unwrap() {
+            let mut lazygit = found.tools[0].clone();
+            "lazygit".clone_into(&mut lazygit.name);
+            found.tools.push(lazygit);
+        }
         found
     }
     fn write_roles(&self, roles: &[super::RoleChoice]) -> Result<String, String> {
@@ -266,6 +273,10 @@ impl SetupHost for Fake {
         self.did(format!("theme {theme}"));
         Ok(())
     }
+    fn write_lazygit(&self) -> Result<(), String> {
+        self.did("lazygit".to_owned());
+        Ok(())
+    }
     fn add_repository(&self, path: &Path) -> Result<String, String> {
         self.did(format!("add {}", path.display()));
         Ok(format!("Added {}", path.display()))
@@ -335,6 +346,7 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
                         Task::Config { auto_review } => host.write_config(*auto_review).map(drop),
                         Task::Agents => host.agents_setup().map(drop),
                         Task::Theme(chosen) => host.write_theme(chosen),
+                        Task::Lazygit => host.write_lazygit(),
                         Task::Project { path, .. } => host.add_repository(path).map(drop),
                         Task::Ignore { path, reason, .. } => {
                             host.ignore_project(path, reason).map(drop)
@@ -1540,4 +1552,42 @@ fn the_last_screen_names_the_keys_of_the_leader_menu() {
     let shown = screen(&mut app, 100, 30);
     assert!(!shown.contains(" S lists"), "{shown}");
     assert!(!shown.contains("S, on any screen"), "{shown}");
+}
+
+#[test]
+fn lazygit_is_offered_when_it_is_there_and_never_chosen_for_the_person() {
+    let host = Arc::new(Fake::default());
+    *host.lazygit.lock().unwrap() = true;
+    let mut app = app(&host);
+    screen(&mut app, 100, 30);
+    let effect = press(
+        &mut app,
+        &[KeyCode::Char(' '), KeyCode::Char('u'), KeyCode::Char('s')],
+    );
+    answer(&mut app, &host, effect);
+    let found = screen(&mut app, 100, 30);
+    assert!(found.contains("d can open it"), "{found}");
+    to_choices(&mut app);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("[ ] lazygit is here"), "{shown}");
+    insta::assert_snapshot!("start_choices_lazygit_100x30", shown);
+    let small = screen(&mut app, 80, 24);
+    insta::assert_snapshot!("start_choices_lazygit_80x24", small);
+    let place = app.setup.as_ref().unwrap().items.iter();
+    let row = place
+        .clone()
+        .position(|(i, _)| *i == crate::setup::Item::Lazygit)
+        .unwrap();
+    for _ in 0..row {
+        press(&mut app, &[KeyCode::Down]);
+    }
+    press(&mut app, &[KeyCode::Char(' ')]);
+    write_choices(&mut app, &host);
+    assert!(
+        done(&host).contains(&"lazygit".to_owned()),
+        "{:?}",
+        done(&host)
+    );
+    // The diff follows at once, without a restart.
+    assert_eq!(app.act.shown, crate::act::diff::Shown::Lazygit);
 }

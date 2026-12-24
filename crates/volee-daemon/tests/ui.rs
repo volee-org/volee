@@ -449,6 +449,20 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
             .any(|a| a.session_id == "s-worker" && a.state == Some(AgentState::Working))
     })
     .await;
+    // A coordinator never closes its own mission.
+    let refused = client
+        .call::<RecordsCloseMission>(CloseMissionParams {
+            name: "refunds".into(),
+            summary: String::new(),
+            by: Some("s-mission".into()),
+            keep: vec![],
+            report: String::new(),
+            frozen: true,
+        })
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("refunds is a coordinator"), "{refused}");
     let refused = client
         .call::<RecordsCloseMission>(CloseMissionParams {
             name: "refunds".into(),
@@ -985,7 +999,7 @@ async fn an_agent_is_described_from_its_launch_task() {
     std::fs::write(
         &claude,
         format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$2\" >> '{}'\necho '{{\"result\":\"\\\"Corrige le bug du paiement.\\\"\",\"is_error\":false}}'\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$2\" >> '{}'\nprintf '%s\\n' '{{\"result\":\"Fix the payment bug\\n\\\"Corrige le bug du paiement.\\\"\",\"is_error\":false}}'\n",
             asked.display()
         ),
     )
@@ -1131,6 +1145,9 @@ async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
     let work = root.join("shop");
     common::repository(&work);
     let tag = format!("test-{}", std::process::id());
+    // The script carries it: the same test, run elsewhere on this machine at
+    // the same time, must not have the same.
+    let pay = format!("s-pay-{}", std::process::id());
     // Under its own name: on some Linux systems one program is all of the
     // system's, and its name says which.
     let copy = root.join("sleep");
@@ -1150,7 +1167,7 @@ async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
         alive,
         pid: alive.then_some(launched.agent.id()),
         name: Some("pay".to_owned()),
-        ..ListedSession::new(SessionKey::claude("s-pay"), &work, AgentState::Working)
+        ..ListedSession::new(SessionKey::claude(pay.as_str()), &work, AgentState::Working)
     };
     let (running, gone) = (session(true), session(false));
     harness.set(vec![running]);
@@ -1187,7 +1204,7 @@ async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
             id: tag.clone(),
             kind: Place::Worker,
             name: "pay".to_owned(),
-            session_id: Some("s-pay".to_owned()),
+            session_id: Some(pay.clone()),
             cwd: work.clone(),
             ..LaunchRecord::default()
         })
@@ -1210,7 +1227,7 @@ async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
         .arg(&script)
         // The background service gave its session the record of another agent.
         .env("VOLEE_LAUNCH", "another-launch")
-        .env("CLAUDE_CODE_SESSION_ID", "s-pay")
+        .env("CLAUDE_CODE_SESSION_ID", &pay)
         .output()
         .unwrap();
     let id = String::from_utf8(started.stdout).unwrap().trim().to_owned();
@@ -1222,8 +1239,8 @@ async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
     client.call::<UiSubscribe>(Empty {}).await.unwrap();
 
     let drones = |s: &Snapshot| -> Vec<Drone> {
-        let pay = s.agents.iter().find(|a| a.session_id == "s-pay");
-        pay.map(|a| a.drones.clone()).unwrap_or_default()
+        let agent = s.agents.iter().find(|a| a.session_id == pay);
+        agent.map(|a| a.drones.clone()).unwrap_or_default()
     };
     let shown = tokio::time::timeout(
         Duration::from_secs(15),

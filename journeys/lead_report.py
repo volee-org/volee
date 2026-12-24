@@ -51,7 +51,7 @@ def stamp(agent, index):
 
 def got_blue(agent):
     """Whether the question tool of `agent` came back with blue."""
-    return any("blue" in (c["result"] or "") for c in agent.tool_calls("AskUserQuestion"))
+    return any("blue" in (c["result"] or "").lower() for c in agent.tool_calls("AskUserQuestion"))
 
 
 def run(j):

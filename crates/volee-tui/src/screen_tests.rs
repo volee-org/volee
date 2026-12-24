@@ -13,8 +13,15 @@ use crate::app::{App, Effect, Overlay, Report, View};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
 
+/// An interface that can open the setup, as `volee` starts it.
+fn new(command: &str) -> App {
+    let mut app = App::new(command);
+    app.host = Some(std::sync::Arc::new(crate::setup::tests::Fake::default()));
+    app
+}
+
 fn app() -> App {
-    let mut app = App::new("volee-dev");
+    let mut app = new("volee-dev");
     app.now = NOW;
     app.inside = Some("rex");
     app.take(snapshot());
@@ -144,7 +151,7 @@ fn nothing() -> Snapshot {
 #[test]
 fn the_empty_tree_teaches() {
     for (width, height) in SIZES {
-        let mut app = App::new("volee");
+        let mut app = new("volee");
         app.now = NOW;
         app.take(nothing());
         insta::assert_snapshot!(
@@ -157,7 +164,7 @@ fn the_empty_tree_teaches() {
 #[test]
 fn the_other_views_show_themselves_with_no_agent() {
     for key in ['3', '4', '5'] {
-        let mut app = App::new("volee");
+        let mut app = new("volee");
         app.now = NOW;
         app.take(nothing());
         press(&mut app, &[KeyCode::Char(key)]);
@@ -173,7 +180,7 @@ fn the_other_views_show_themselves_with_no_agent() {
 #[test]
 fn a_new_user_opens_on_all_with_three_lines() {
     for (width, height) in SIZES {
-        let mut app = App::new("volee");
+        let mut app = new("volee");
         app.now = NOW;
         app.take(newcomer_snapshot());
         assert_eq!(app.view, View::All);
@@ -187,7 +194,7 @@ fn a_new_user_opens_on_all_with_three_lines() {
 #[test]
 fn the_view_opens_once_and_then_stays() {
     // From the empty tree, the first session opens All.
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.now = NOW;
     app.take(nothing());
     assert_eq!(app.view, View::Tree);
@@ -206,12 +213,12 @@ fn the_view_opens_once_and_then_stays() {
         closed_on: Some("2026-12-01".to_owned()),
         ..MissionCard::default()
     }];
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.take(closed);
     assert_eq!(app.view, View::Tree);
 
     // A view the person chose first is kept.
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.now = NOW;
     app.take(nothing());
     press(&mut app, &[KeyCode::Char('1')]);
@@ -221,7 +228,7 @@ fn the_view_opens_once_and_then_stays() {
 
 #[test]
 fn the_demo_is_offered_on_the_empty_tree_only() {
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.now = NOW;
     app.take(nothing());
     assert_eq!(
@@ -435,7 +442,7 @@ fn names_from_agents_cannot_write_control_characters_or_break_a_small_screen() {
     for agent in &mut snapshot.agents {
         agent.name = Some("x\u{1b}[31m 日本語のとても長い名前".to_owned());
     }
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.now = NOW;
     app.take(snapshot);
     for (width, height) in [(20, 5), (30, 10), (60, 15), (100, 16), (150, 12), (300, 80)] {
@@ -533,6 +540,8 @@ fn x_asks_before_it_closes_a_mission() {
     assert!(!screen(&mut app, 100, 30).contains("close mission checkout?"));
     press(&mut app, &keys);
     app.can_close("checkout", Ok(plan.clone()));
+    // Once it could be read.
+    app.now += crate::act::GUARD_MS;
     assert_eq!(
         press(&mut app, &[KeyCode::Enter]),
         Some(Effect::Close(
@@ -620,6 +629,8 @@ fn what_a_closed_mission_left_is_tidied_from_the_same_window() {
     };
     assert!(plan.resumed);
     app.can_close("checkout", Ok(plan));
+    // Once it could be read.
+    app.now += crate::act::GUARD_MS;
     insta::assert_snapshot!("close_again_100x30", screen(&mut app, 100, 30));
     assert!(matches!(
         press(&mut app, &[KeyCode::Enter]),
@@ -656,6 +667,8 @@ fn a_coordinator_that_seems_frozen_is_closed_past_only_on_the_windows_confirmati
     };
     assert_eq!(plan.frozen.len(), 1);
     app.can_close("checkout", Ok(plan.clone()));
+    // Once it could be read.
+    app.now += crate::act::GUARD_MS;
     insta::assert_snapshot!("close_frozen_100x30", screen(&mut app, 100, 30));
     assert!(matches!(
         press(&mut app, &[KeyCode::Enter]),
@@ -728,6 +741,8 @@ fn work_that_starts_while_the_line_is_typed_stops_the_close() {
         crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
     };
     app.can_close("checkout", Ok(plan));
+    // Once it could be read.
+    app.now += crate::act::GUARD_MS;
     let mut again = resting();
     for agent in &mut again.agents {
         if agent.session_id == "api-orders" {
@@ -1529,4 +1544,75 @@ fn a_lost_daemon_is_said_before_an_old_window() {
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("daemon unreachable since"), "{shown}");
     assert!(!shown.contains("STALE"));
+}
+
+/// The header counts finished work: it never says that nothing waits while
+/// something is to be read. What was merged since says so, not "idle".
+#[test]
+fn finished_work_is_in_the_header_and_merged_work_says_so() {
+    let header = |app: &mut App| screen(app, 190, 50).lines().nth(1).unwrap().to_owned();
+    let mut snapshot = snapshot();
+    snapshot.decisions.clear();
+    for agent in &mut snapshot.agents {
+        if !matches!(agent.state, Some(AgentState::Working)) {
+            agent.state = Some(AgentState::Idle);
+        }
+    }
+    let mut app = app();
+    app.take(snapshot.clone());
+    let all = app.snapshot.agents.iter().filter(|a| a.finished).count();
+    let said = header(&mut app);
+    assert!(said.contains(&format!("✓ {all} to read")), "{said}");
+    assert!(!said.contains("nothing waits"), "{said}");
+
+    // Its reading done and its work merged: at rest, and it says why.
+    let session = snapshot.agents.iter().find(|a| a.finished).unwrap();
+    let session = session.session_id.clone();
+    for agent in &mut snapshot.agents {
+        agent.finished = false;
+        if agent.session_id == session {
+            agent.merged_commit = Some("7f1939b".to_owned());
+            agent.changes = agent.changes.map(|mut changes| {
+                (changes.merged, changes.dirty) = (true, false);
+                changes
+            });
+        }
+    }
+    app.take(snapshot);
+    app.selected = Some(session);
+    assert!(header(&mut app).contains("✓ nothing waits for you"));
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("merged"), "{shown}");
+        insta::assert_snapshot!(format!("merged_{width}x{height}"), shown);
+    }
+}
+
+#[test]
+fn a_second_repository_is_typed_right_after_the_first() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        screen(&mut app, width, height);
+        press(&mut app, &[KeyCode::Char(' ')]);
+        press(&mut app, &[KeyCode::Char('a'), KeyCode::Char('m')]);
+        let Some(Overlay::New(form)) = &mut app.overlay else {
+            panic!("the dialog is open");
+        };
+        form.ask_path();
+        press(
+            &mut app,
+            &format!("{}/code/one", crate::setup::tests::HOME)
+                .chars()
+                .map(KeyCode::Char)
+                .collect::<Vec<_>>(),
+        );
+        assert!(screen(&mut app, width, height).contains("↵ add"));
+        assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+        let shown = screen(&mut app, width, height);
+        assert!(
+            shown.contains("[x] one") && shown.contains("path of one more"),
+            "{shown}"
+        );
+        insta::assert_snapshot!(format!("one_more_repository_{width}x{height}"), shown);
+    }
 }

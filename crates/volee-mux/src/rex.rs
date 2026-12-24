@@ -448,6 +448,10 @@ impl Multiplexer for Rex {
         Ok(self.panes()?.iter().any(|p| p.id == pane.id))
     }
 
+    fn process(&self, pane: &Pane) -> Option<u32> {
+        self.shell_of(pane)
+    }
+
     fn close(&self, pane: &Pane) -> Result<(), MuxError> {
         self.owned.check(pane, self.shell_of(pane))?;
         self.call(&["block", "close", "-s", &pane.session, &pane.id], "")

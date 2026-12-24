@@ -3,7 +3,7 @@
 //! never gets them.
 
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use volee_mux::exec;
 
@@ -39,6 +39,37 @@ pub(crate) fn absence(agent: Option<&Process>, pane_tty: &str) -> Option<&'stati
         return Some("Another program is in front of the agent in its pane.");
     }
     None
+}
+
+/// The checks of one view: the agent is asked about again only when the last
+/// answer is too old for what depends on it.
+pub(crate) struct Watch<'a> {
+    processes: &'a dyn Processes,
+    tty: String,
+    checked: Option<Instant>,
+}
+
+impl<'a> Watch<'a> {
+    pub(crate) fn new(processes: &'a dyn Processes, tty: String) -> Self {
+        Self {
+            processes,
+            tty,
+            checked: None,
+        }
+    }
+
+    /// Makes sure the agent is there, unless that was seen less than `fresh`
+    /// ago; whether it asked. `Err` says why keys would not reach it.
+    pub(crate) fn check(&mut self, fresh: Duration) -> Result<bool, &'static str> {
+        if self.checked.is_some_and(|at| at.elapsed() < fresh) {
+            return Ok(false);
+        }
+        if let Some(why) = absence(self.processes.agent().as_ref(), &self.tty) {
+            return Err(why);
+        }
+        self.checked = Some(Instant::now());
+        Ok(true)
+    }
 }
 
 /// The real `ps`.

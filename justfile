@@ -5,8 +5,8 @@
 default:
     @just --list
 
-# Run what CI runs: formatting, lints, tests
-check: fmt-check clippy test
+# Run what CI runs: formatting, lints, tests, API documentation
+check: fmt-check clippy test api-docs
 
 # Format the code
 fmt:
@@ -24,6 +24,10 @@ clippy:
 test:
     cargo nextest run --workspace --all-features --locked
     cargo test --doc --workspace --locked
+
+# Build the API documentation, warnings are errors
+api-docs:
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 
 # Review pending insta snapshots
 snapshots:

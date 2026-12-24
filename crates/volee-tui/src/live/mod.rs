@@ -9,7 +9,10 @@ pub(crate) mod io;
 #[cfg(test)]
 mod tests;
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::Position;
 use volee_core::chord::{Chord, ChordKey};
 use volee_live::{Code, Frame, Input, Key, Update};
 
@@ -66,7 +69,7 @@ pub(crate) struct LiveView {
     /// `Rex` or `tmux`, once the pane is found.
     pub(crate) multiplexer: &'static str,
     pub(crate) phase: Phase,
-    /// Whether the terminal is volee's own (ADR 0036): it is as big as the
+    /// Whether the terminal is volee's own (ADR 0024): it is as big as the
     /// view, and closing the view closes it.
     pub(crate) own: bool,
     /// The size last told to volee's own terminal.
@@ -104,9 +107,10 @@ impl LiveView {
     }
 
     /// Whether the pane is made as big as the view: a terminal of volee's
-    /// own, or a Rex pane (ADR 0026). tmux is not resized.
+    /// own, a Rex pane (ADR 0026), or one that tuios or herdr shows by a
+    /// command of its own (ADR 0037). tmux is not resized.
     pub(crate) fn takes_the_size(&self) -> bool {
-        self.own || self.multiplexer == "Rex"
+        self.own || matches!(self.multiplexer, "Rex" | "tuios" | "herdr")
     }
 
     /// Whether keys go to the pane.
@@ -132,8 +136,8 @@ pub(crate) enum Said {
 pub(crate) struct Sight {
     /// The multiplexer of the pane, and whether it was found for sure.
     pub(crate) found: Option<(&'static str, bool)>,
-    /// Whether "view in" applies.
-    pub(crate) there: bool,
+    /// The multiplexer `p` leads to, when it can: the one volee runs in.
+    pub(crate) there: Option<&'static str>,
     /// A multiplexer did not answer.
     pub(crate) silent: bool,
     /// The agent runs in Claude Code's background.
@@ -146,6 +150,7 @@ pub(crate) fn label(name: &str) -> Option<&'static str> {
         "rex" => Some("Rex"),
         "tmux" => Some("tmux"),
         "herdr" => Some("herdr"),
+        "tuios" => Some("tuios"),
         _ => None,
     }
 }
@@ -155,12 +160,7 @@ fn why_not(command: &str, inside: Option<&str>, sight: &Sight) -> String {
     let here = inside.and_then(label);
     match sight.found {
         Some((there, true)) => {
-            // herdr has no view: `↵` goes to the pane.
-            let enter = if there == "herdr" {
-                "↵ goes to its pane."
-            } else {
-                "↵ views it here."
-            };
+            let enter = "↵ views it here.";
             match here {
                 Some(here) if here == there => format!(
                     "Not in your multiplexer: the agent is on another {there} server. {enter}"
@@ -189,7 +189,7 @@ fn why_not(command: &str, inside: Option<&str>, sight: &Sight) -> String {
 }
 
 /// Whether `key` is the chord `back`.
-fn is(back: Chord, key: KeyEvent) -> bool {
+pub(crate) fn is(back: Chord, key: KeyEvent) -> bool {
     let held = (
         key.modifiers.contains(KeyModifiers::CONTROL),
         key.modifiers.contains(KeyModifiers::ALT),
@@ -207,7 +207,7 @@ fn is(back: Chord, key: KeyEvent) -> bool {
 }
 
 /// The key as the pane gets it.
-fn relayed(key: KeyEvent) -> Option<Key> {
+pub(crate) fn relayed(key: KeyEvent) -> Option<Key> {
     let mut shift = key.modifiers.contains(KeyModifiers::SHIFT);
     let mut ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let code = match key.code {
@@ -245,6 +245,34 @@ fn relayed(key: KeyEvent) -> Option<Key> {
     })
 }
 
+/// A paste as the program gets it: terminals end its lines with a carriage
+/// return.
+pub(crate) fn pasted(text: &str) -> Input {
+    Input::Paste(text.replace("\r\n", "\n").replace('\r', "\n"))
+}
+
+/// A turn of the wheel over a screen placed at `placed`.
+pub(crate) fn wheel(placed: &Placed, mouse: MouseEvent) -> Option<Input> {
+    let up = match mouse.kind {
+        MouseEventKind::ScrollUp => true,
+        MouseEventKind::ScrollDown => false,
+        _ => return None,
+    };
+    let Placed {
+        at,
+        column: first,
+        rows,
+        width,
+    } = placed;
+    let column = mouse.column.checked_sub(at.0).filter(|c| c < width)?;
+    let row = *rows.get(usize::from(mouse.row.checked_sub(at.1)?))?;
+    Some(Input::Wheel {
+        up,
+        column: column + first,
+        row,
+    })
+}
+
 impl App {
     /// The key that leaves the view.
     pub(crate) fn back_key(&self) -> Chord {
@@ -278,11 +306,15 @@ impl App {
     /// to the agent.
     pub(crate) fn live_key(&mut self, key: KeyEvent) -> Option<Effect> {
         let back = self.back_key();
-        let view = self.live.as_mut()?;
         if is(back, key) {
             self.live = None;
             return None;
         }
+        if self.opens_asks(key) {
+            self.open_asks();
+            return None;
+        }
+        let view = self.live.as_mut()?;
         if view.typing() {
             return relayed(key).map(|key| Effect::Relay(Input::Key(key)));
         }
@@ -299,30 +331,19 @@ impl App {
 
     pub(crate) fn live_paste(&mut self, text: &str) -> Option<Effect> {
         let typing = self.live.as_ref().is_some_and(LiveView::typing);
-        // Terminals end the lines of a paste with a carriage return.
-        typing.then(|| Effect::Relay(Input::Paste(text.replace("\r\n", "\n").replace('\r', "\n"))))
+        typing.then(|| Effect::Relay(pasted(text)))
     }
 
     pub(crate) fn live_mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
+        let at = Position::new(mouse.column, mouse.row);
+        if mouse.kind == MouseEventKind::Down(MouseButton::Left)
+            && self.watch.at.is_some_and(|badge| badge.contains(at))
+        {
+            self.open_asks();
+            return None;
+        }
         let view = self.live.as_ref().filter(|v| v.typing())?;
-        let up = match mouse.kind {
-            MouseEventKind::ScrollUp => true,
-            MouseEventKind::ScrollDown => false,
-            _ => return None,
-        };
-        let Placed {
-            at,
-            column: first,
-            rows,
-            width,
-        } = &view.placed;
-        let column = mouse.column.checked_sub(at.0).filter(|c| c < width)?;
-        let row = *rows.get(usize::from(mouse.row.checked_sub(at.1)?))?;
-        Some(Effect::Relay(Input::Wheel {
-            up,
-            column: column + first,
-            row,
-        }))
+        wheel(&view.placed, mouse).map(Effect::Relay)
     }
 
     /// Takes what a look for `session`'s pane found: its card says where it
@@ -338,9 +359,8 @@ impl App {
             _ => {}
         }
         self.there = sight
-            .found
-            .filter(|_| sight.there)
-            .map(|(multiplexer, _)| (session.to_owned(), multiplexer));
+            .there
+            .map(|multiplexer| (session.to_owned(), multiplexer));
     }
 
     /// The answer to a `p` pressed where "view in" was not offered: it goes
@@ -356,7 +376,11 @@ impl App {
         match sight {
             Ok(sight) => {
                 self.seen(session, sight);
-                if sight.there {
+                // Asked before what is being typed now: it does not leave.
+                if self.hands_full() {
+                    return None;
+                }
+                if sight.there.is_some() {
                     return Some(Effect::See(session.to_owned()));
                 }
                 self.note = Some(why_not(&self.command, self.inside, &sight));
@@ -390,9 +414,16 @@ impl App {
                 self.panes.remove(&view.session);
             }
             Said::Update(Update::Unreachable(why)) => view.phase = Phase::Unreachable(why),
+            // The window over the view is being used: the view stays under
+            // it, and says why when it is left.
+            Said::Instead(report) if self.asks.is_some() => {
+                let why = report.lines.first().cloned().unwrap_or_default();
+                view.phase = Phase::Unreachable(why);
+                self.hear(report);
+            }
             Said::Instead(report) => {
                 self.live = None;
-                self.overlay = Some(Overlay::Told(report));
+                self.hear(report);
             }
         }
     }

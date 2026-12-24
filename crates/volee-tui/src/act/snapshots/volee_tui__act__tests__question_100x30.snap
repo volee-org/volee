@@ -3,7 +3,7 @@ source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -25,10 +25,10 @@ expression: screen(&mut app)
 ╭─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ─╮
 │ Which format?                                                                                    │
 │   JSON  ·  CSV                                                                                   │
-│ o answer here, or ↵ and answer in its view                                                       │
+│ o answer here  ↵ answer in its view                                                              │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   ANSWER   api-orders                                                           esc later   ? help

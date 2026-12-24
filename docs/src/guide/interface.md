@@ -23,6 +23,10 @@ are on, and the bar at the bottom shows those that work right now.
 
 The mouse selects with a click and scrolls with the wheel.
 
+The first line says how many agents wait for you and how many finished ones are
+to read; it says that nothing waits only when both are at zero. An agent at rest
+whose work was merged says `merged` instead of `idle`.
+
 ### When nothing waits for you
 
 With no agent, the Tree says so: what will show up there (a permission to
@@ -56,7 +60,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | --- | --- | --- |
 | `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen |
 | `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
-| `3` | **Messages** | What waits for you, then the finished work to read |
+| `3` | **Messages** | Two tabs, `←` `→` go from one to the other: what waits for you, then the finished work to read; and [what the agents wrote to one another](#between-agents) |
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
@@ -76,7 +80,7 @@ Everywhere:
 | `/` | Filter; `↵` keeps it, `esc` clears it |
 | `.` | Show or hide what ended (an ended agent with unmerged finished work is always shown) |
 | `↵` | [View the agent](#the-live-view) |
-| `p` | Go to its pane in Rex or tmux |
+| `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
 | `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
@@ -93,6 +97,21 @@ never reached volee, the agent still waits in Claude Code: it stays in For you,
 and its card and `o` sheet say that the question can only be answered in the
 agent's terminal now. `↵` opens the agent there (`claude attach` for a session
 of the background, the live view for a pane).
+
+A key is on screen only when it can act now: no `d` on an agent that changed
+nothing, no `m` on work that is not finished, no *view in* without a pane to go
+to. The menu follows the same rule. Type the key anyway and the bottom line says
+why it did nothing. `?` always lists every key.
+
+When something changes by itself under your fingers (a request answered
+elsewhere, a view whose agent left, a confirmation that opens, the selected agent
+that leaves the list), a key that would act on it is dropped for half a second,
+with the letters that follow it, longer in the middle of a sentence. The bottom
+line says so: none acts on what you have not seen. In the views, moving, `/`,
+`?`, the menu and changing view always work. The back key, `ctrl+c`
+and `esc` still work, but `esc` waits like the others where it would interrupt an
+agent. A text you were writing stays in a window that says why; `esc` closes it.
+The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
 
 ## The menu
 
@@ -175,6 +194,22 @@ delivered), and the Journal has a `report` line for each step. A closed mission
 reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
 the parent's next turn.
 
+## Between agents
+
+The second tab of Messages (`3`, then `→`) shows what the agents wrote to one
+another, to read only: nothing there answers or sends. One thread per mission,
+the one that spoke last first, and one at the end for what belongs to no
+mission. Each line has the time, who wrote, to whom, and the first line of the
+text; `↵` opens the whole text.
+
+- `volee ·` marks a report volee wrote and delivered itself.
+- `not delivered ·` marks a message that is known not to have arrived. When
+  nothing tells whether it did, the open message says so.
+
+The texts are read from the daemon only when the tab opens, then again when
+something moves while it is open: the last 200 messages, for as long as
+[`history.days`](configuration.md) keeps them.
+
 ## The live view
 
 `↵` (also `i`, `a`, or a double click) opens the agent's screen inside volee,
@@ -186,24 +221,71 @@ from depends on where the agent runs:
 | --- | --- |
 | A Rex pane | Its pane, read and typed into. While the view is open volee makes the pane as big as the view (even if a Rex tab shows it, which is deformed meanwhile) and gives it back its size on `ctrl+q` ([ADR 0026](../adr/0026-live-view-resizes-the-pane.md)). |
 | A tmux pane | Its pane, read and typed into. The pane stays as it is: volee neither moves nor resizes it, and frames a smaller one. |
+| A tuios or herdr pane | Its pane, through the multiplexer's own command to show one pane (`tuios pane-view`, `herdr terminal attach`), run on a terminal of volee's own. The pane takes the size of the view and gets its own back on `ctrl+q` ([ADR 0037](../adr/0037-an-agent-opens-inside-volee.md)). |
 | Claude Code's background (no pane), **with or without a multiplexer** | A terminal of volee's own running `claude attach <id>`, exactly the size of the view and following it when the window changes. The session lives in Claude Code: `ctrl+q` ends the client and the session keeps running. |
 | A bare terminal tab | Nothing to open: the view says to press `←` on its empty prompt, in its terminal. Claude Code then moves it to the background, and `↵` opens it here. |
 
 What volee starts itself (the setup session, `space a w`, `a m` or `a l`: worker, mission or lead)
-opens the same way when no multiplexer runs volee: it starts in Claude Code's
-background, with the arguments it has in a tab, and opens at once in volee. With
-a multiplexer it is a new tab, as before. Either way, leaving volee, or
-`ctrl+q`, ends only what volee opened: nothing it did not start is stopped.
+opens the same way, in a multiplexer or not: it starts in Claude Code's
+background and opens at once in volee. Leaving volee, or `ctrl+q`, ends only the
+view: the session goes on.
 
 volee reads a screen and relays keys only while this view is open, and, for a
 pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
-goes to the pane instead, when volee runs in the same multiplexer, and says in
-one line why when it cannot.
+or `shift+enter` shows the agent in the multiplexer volee runs in instead: its
+pane, else a new tab.
 
-An editor, the diff tool or a pager opened from volee takes the whole terminal
+### What waits for you while you are in an agent
+
+While another agent waits for you, a red badge shows in the bottom line:
+
+```text
+ LIVE   keys go to boss    ● 2 FOR YOU  f2 opens  drones: question        ctrl+q back to volee
+```
+
+It counts the permissions and the questions that need you. It does not count
+finished work, a question its lead has first, nor what the agent in front of you
+asks. The name of who just asked stays for a few seconds. With nothing waiting,
+there is no badge. On a narrow screen the badge stays and the other words go.
+
+`f2` ([`view.requests`](configuration.md#view) changes the key), or a click on
+the badge, opens them in a window over the conversation: a list, or the request
+itself when there is only one. The keys are those of any
+request (see [Keys](#keys)). Once you answered, the window closes and
+you are where you were, typing to your agent.
+
+- While the window is open, nothing you type reaches the agent. It never opens
+  and never closes by itself: a request answered elsewhere leaves it open, and
+  it says so.
+- A key typed within 0.3 s of the closing is dropped, so that a second `↵` is
+  not sent to the agent.
+- A request volee does not hold is asked in the agent's own terminal: `↵` opens
+  that agent.
+- While the badge shows, `f2` is volee's. The rest of the time it goes to the
+  agent.
+
+The decision is [ADR 0040](../adr/0040-requests-over-the-live-view.md).
+
+## The diff
+
+`d` opens the diff in a popup over volee, with or without a multiplexer: about
+nine tenths of the screen, all of it on a small one. When
+[lazygit](https://github.com/jesseduffield/lazygit) is installed, volee asks
+which one to open, and the one opened last comes first:
+
+| Choice | What it shows |
+| --- | --- |
+| volee | The whole change against the base, with delta when it is installed |
+| lazygit | What is not committed, and the commits one by one |
+
+Every key goes to the tool, and quitting it (`q` in both) gives volee back as it
+was. If a tool hangs, `ctrl+q` pressed twice ends it. A tool you set in
+[`diff`](configuration.md#diff-and-editors) opens the same way, with no
+question. The decision is [ADR 0039](../adr/0039-a-popup-for-the-diff.md).
+
+An editor opened from volee takes the whole terminal
 until it ends when there is no multiplexer to float it in, as git's editor
-does, and volee comes back after. The diff's pager says on its last line that
-`q` returns to volee. A command that `volee propose` types stays
+does, and volee comes back after. A command that `volee propose` types stays
 text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 
 ## New worker, mission or lead
@@ -227,7 +309,9 @@ name, the task or objective, **under** (the mission or lead it works for, or
 `nobody`), the model and the effort, and for a
 mission or a lead the model and effort of the workers it starts (`its choice`
 lets a lead pick for each). `tab` moves to the next field, `←` `→` change a
-choice, `space` ticks the repositories of a mission. The dialog shows the
+choice, `space` ticks the repositories of a mission. In its `path`, `↵` adds
+what is typed and waits for the next one; on an empty path it launches. A typed
+path is never left out: `↵` adds it first, from any field. The dialog shows the
 command before `↵` runs it; `esc` cancels.
 
 The model cycles through `sonnet` (the one it starts on), `opus`, `haiku` and
@@ -240,9 +324,9 @@ A worker starts in Claude Code's own permission mode: `space a w` passes none, s
 `auto` it decides permissions itself and none reaches volee (see
 [See it work](getting-started.md#see-it-work)).
 
-The session opens in a new tab of the multiplexer volee runs in, else it starts
-as a Claude Code background session and opens at once inside volee. Claude Code asks to trust a directory it never
-worked in: answer it there. [`volee launch`](cli.md#launching) does the same
+The session starts as a Claude Code background session and opens at once inside
+volee, in a multiplexer or not; `p` then shows it in a tab. Claude Code asks to trust a directory it never
+worked in: answer it there. [`volee launch`](cli.md#launching) starts one
 from a shell.
 
 A name is never used twice. Before anything starts, volee refuses a worker
@@ -290,7 +374,7 @@ Closing tidies, and only by proof (ADR 0028):
   the command that ends one yourself (`kill <pid>`). A worktree where a program
   still runs is kept, and the reason names it.
 - **What git does not show** also keeps a worktree: files it ignores that
-  nothing else holds (a lab, a database, notes: not `target`, `node_modules` or
+  nothing else holds (a lab, a database, notes: not `target`, `node_modules`, the pages mdBook builds beside a `book.toml` or
   other build outputs). The window says what, how many and where
   (`lab/ (1204 files, 19.0 GB)`). Only you can give them up, one worktree at a
   time, with `volee mission close <name> --remove <worktree>`: your yes to
@@ -331,7 +415,7 @@ why it stays or why it can go.
 
 | Key | Effect |
 | --- | --- |
-| `d` | Its diff |
+| `d` | Its [diff](#the-diff) |
 | `e` | Open it in your editor |
 | `c`, then `y` | Remove it |
 

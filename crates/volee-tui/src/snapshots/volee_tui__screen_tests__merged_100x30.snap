@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                        lead        ○ idle          38%  ┃
+│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ○ idle          38%  ┃
+│   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ○ idle          38%  ┃
+│   ◆ checkout         ○ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 2 min   ┃
+│                        │ ┃      │  ├─ ◎ monitor: watch the build                       ● 4 min   ┃
+│ ▾ ON THEIR OWN ─────── │ ┃      │  ├─ ▷ bash: cargo test --workspace                   ● 5 min   ┃
+│   ● nightly-deps     ● │ ┃      │  ├─ ▫ gate.sh                                        ● 30 min  ┃
+│   ○ try-ratatui      ○ │ ┃      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   ┃
+│                        │ ┃ ▸    ├─ ● docs-api                   worker      ✓ merged        38%  ┃
+│                        │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+╭─ ▸ worker · docs-api · merged ────────────────────────────────────────────────────────── 26 min ─╮
+│ merged → main 7f1939b                                                                            │
+│ Waits for its next instruction.                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-docs · docs/orders · worker of checkout                                                     │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   docs-api               . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

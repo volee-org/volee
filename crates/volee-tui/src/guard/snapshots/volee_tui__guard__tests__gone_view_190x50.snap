@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/guard/tests.rs
+expression: "sized(&mut app, width, height)"
+---
+━━ ◉ 1 waits  lead-shop · shop · main · volee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+
+
+
+
+
+
+
+
+
+
+
+
+                                                      ╭────────────────────────────────────────────────────────────────────────────────╮
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                               ┏━ gone ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+                                               ┃  This request is gone: it was answered in the terminal, or its hold ran out and the          ┃
+                                               ┃  terminal asks now.                                                                          ┃
+                                               ┃  What you wrote is kept here until you close it.                                             ┃
+                                               ┃  │ first no, ask me before you quit or remove any of my files▏                               ┃
+                                               ┃                                                                                              ┃
+                                               ┃  esc close                                                                                   ┃
+                                               ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      │                                                                                │
+                                                      ╰────────────────────────────────────────────────────────────────────────────────╯
+                                                       the pane is 80x22: volee does not resize a volee pane
+
+
+
+
+
+
+
+
+
+
+
+  FOR YOU   keys answer here, none goes to the agent                                                                                                                ctrl+q back to lead-shop

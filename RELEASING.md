@@ -106,10 +106,33 @@ The commands below release `X.Y.Z`: replace it with your version.
 A release ships only what a person can do with it. The [journeys](journeys/README.md)
 are scripts that drive the real terminal interface by keyboard, with real
 Claude Code agents, in a sandbox repository. From the release commit, on a
-machine with a signed-in Claude Code, run them as their README says
-(`python3 journeys/run.py`). **Every check must pass.** Delivery is proved by
-git, transcripts and stored events, never by words in an agent's answer; a failure caused by the model is rerun,
-one caused by volee is fixed first. They use their own directories, port and
+machine with the test token, run them as their README says. Two sizes:
+
+- `python3 journeys/run.py --short`: ten essential journeys, about a quarter of
+  an hour. Enough for a version with small fixes, with the journeys of what they
+  change (`--only`).
+- `python3 journeys/run.py`: all of them, about an hour and three quarters. For a version that
+  changes what a person does, the database, a dependency on Claude Code, or the harness itself.
+
+Those that open panes in Rex run outside the fence that protects your own
+Claude Code. Neither size runs them: the summary names them `NOT RUN`, and the
+report of the release says so. Running them (`VOLEE_JOURNEY_UNFENCED=1`) is an
+explicit choice of the person.
+
+**What a failure means.** Every failed check is read, and rerun alone:
+
+- **A regression always blocks**: what worked in the version before does not any
+  more. It is fixed, then its journey runs again.
+- **A failure proved not to be a regression does not block**, once the person
+  said yes to the release. The proof is one of two: the same journey fails the same way
+  on the binary of the version before, or what failed came from the model's
+  own words and the journey passes when rerun alone. The report of the release names
+  the journey, the check and the proof, and the defect is written down for the
+  next version.
+- **Not proved is a regression.** A failure nobody could explain blocks.
+
+Delivery is proved by git, transcripts and stored events, never by words in an
+agent's answer. The journeys use their own directories, port and
 daemon, and never run in CI. `stale_window` builds a second, older volee (a copy of the
 tree with a lower version) to prove that an open window warns when the installed
 program and the daemon move on; give it one with `VOLEE_JOURNEY_OLDER=<binary>` to skip that build.
@@ -251,7 +274,8 @@ gh release view vX.Y.Z --repo volee-org/volee
 
 Check the title (`X.Y.Z - <date>`), the notes (the changelog section, then the
 install instructions) and the files listed above. Then install it as a user
-would. On macOS:
+would. On macOS, on a machine where volee runs, not before you followed
+[Install while agents work](#install-while-agents-work): this is its step 5.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/download/vX.Y.Z/volee-cli-installer.sh | sh
@@ -267,6 +291,44 @@ docker run --rm ubuntu:24.04 sh -c '
   curl --proto "=https" --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/download/vX.Y.Z/volee-cli-installer.sh | sh &&
   ~/.local/bin/volee --version'
 ```
+
+#### Install while agents work
+
+An agent's command (`volee ls`, `volee launch`, `volee mcp`...) and a window
+that opens start a daemon when there is none; hooks and windows already open do
+not. So a daemon stopped to install may be back a second later, with the old
+program. And up to 0.22.0, `volee daemon stop` says `Stopped` while the daemon
+still finishes what it was doing, minutes when it writes descriptions or
+reviews, and another one can start beside it. In this order:
+
+1. Nothing half done: no merge, tidying or mission being closed, and no
+   permission or question that waits (`volee ls`); one held when the daemon
+   stops goes back to the agent's terminal. Note the daemon's pid
+   (`volee daemon status`).
+2. Put the program aside, so that nobody starts it again:
+   `mv ~/.local/bin/volee ~/.local/bin/volee-before`. Until step 5, volee's
+   hooks fail without blocking an agent, and what they would have told is lost.
+3. `~/.local/bin/volee-before daemon stop`, then wait until
+   `ps -p <pid>` shows nothing. Not `kill -9`: it may be merging.
+   `pgrep -fl 'volee[^ ]* daemon run'` must show no other one of yours.
+4. Copy the state and the configuration
+   ([going back](docs/src/guide/installation.md#going-back-to-an-older-version)),
+   and only now write in `config.lua` the keys the old version does not know.
+5. Install (the command above), then `volee --version`, `volee daemon start` and
+   `volee daemon status`: the new version, no `config   not used`, and as many
+   agents as before.
+6. In each open window, `q`, then `volee`. Remove `volee-before` once the new
+   version has served.
+
+If something fails, or the installer does, nothing of the new version ran yet:
+put the program back (`mv ~/.local/bin/volee-before ~/.local/bin/volee`), and the
+copy of the configuration too if you had changed `config.lua` (an older volee
+ignores the whole file when it has a key it does not know). Once the new daemon
+has started, going back takes the copy of the state as well, in the same order:
+the new program aside, its daemon gone, both copies in place, then the old
+program.
+A daemon started at login (`volee daemon install`) only starts at login, so it
+does not come in between.
 
 Finally, check that the [installation guide](docs/src/guide/installation.md)
 and the README still describe what was released.

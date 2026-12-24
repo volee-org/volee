@@ -10,12 +10,11 @@
   volee never sees a token.
 - Optional: [delta](https://github.com/dandavison/delta) for reading diffs
   (`less` otherwise).
-- Optional: Rex, tmux or herdr, see [Multiplexers](multiplexers.md).
+- Optional: Rex, tmux, tuios or herdr, see [Multiplexers](multiplexers.md).
 
 `volee doctor` prints what a first run needs (Claude Code, `git`, `gh`, the
-configuration) and what is missing, then **writes volee's hooks** into
-`.claude/settings.local.json` of the repository you are in, and checks that
-the daemon answers. See [Hooks](#hooks).
+configuration) and what is missing, says whether volee's hooks are in place and
+whether the daemon answers. It writes nothing. See [Hooks](#hooks).
 
 ## With the installer
 
@@ -125,15 +124,18 @@ upgrade, so that new commands complete too.
 
 Run the installer again, or `cargo install` again, then `volee daemon stop`:
 a daemon keeps running the version that started it, and the next command
-starts the new one. A terminal window that was open during the update keeps
+starts the new one. `volee daemon stop` returns once the daemon is gone. (Up to
+0.22.0 it returns before: when agents work, follow
+[this order](https://github.com/volee-org/volee/blob/main/RELEASING.md#install-while-agents-work).)
+A terminal window that was open during the update keeps
 the old code and says so on its second line (`STALE`): press `q` and run
 `volee` again.
 
 ### Going back to an older version
 
 A newer volee may upgrade the database the first time it opens it (0.22.0
-does), and an older one then refuses to start: `the database schema is version
-10, newer than the version 9 this volee supports`. To be able to go back, copy
+and 0.23.0 do), and an older one then refuses to start: `the database schema is version
+11, newer than the version 10 this volee supports`. To be able to go back, copy
 the state **before** you install, with the daemon stopped and the windows of
 volee closed:
 
@@ -145,15 +147,19 @@ cp -Rp ~/.config/volee ~/volee-config-before
 
 To go back, stop the daemon, put both folders back in place of the current
 ones, and run the installer of the version you want
-(`https://github.com/volee-org/volee/releases/download/v0.21.0/volee-cli-installer.sh`).
+(`https://github.com/volee-org/volee/releases/download/v0.22.0/volee-cli-installer.sh`).
 What volee recorded since the copy is lost; your agents, repositories and
 branches are not touched. An older volee also ignores a whole `config.lua` that
-has a key it does not know, such as `lead` or `sound` for 0.21.0.
+has a key it does not know, such as `history` for 0.22.0.
+
+0.23.0 also erases hook events older than 14 days, a minute after its first
+start. To keep them, write `history = { days = 0 }` in `config.lua` before.
 
 ## Uninstall
 
 Take volee's hooks out of Claude Code's settings (everything else in the file
-stays), and out of each repository where you ran `volee doctor`:
+stays), and out of each repository where you ran `volee agents setup --project`
+(or `volee doctor` before 0.23, which wrote them there):
 
 ```sh
 volee agents remove                                # the account's settings

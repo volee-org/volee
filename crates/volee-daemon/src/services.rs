@@ -26,6 +26,8 @@ pub(crate) struct Services {
     pub(crate) notices_file: Option<PathBuf>,
     /// Where the reports to parents wait for a turn of their parent.
     pub(crate) reports_file: Option<PathBuf>,
+    /// Where the hook events are.
+    pub(crate) database: Option<PathBuf>,
 }
 
 impl Services {
@@ -45,6 +47,7 @@ impl Services {
             actions: None,
             notices_file: None,
             reports_file: None,
+            database: None,
         }
     }
 

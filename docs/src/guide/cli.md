@@ -48,11 +48,13 @@ session goes: a session takes the hooks at its next turn.
 volee doctor [--project DIR | --user] [--remove]
 ```
 
-`volee doctor` is the same for Claude Code, after checking Claude Code, git,
-`gh` and the configuration. A repository's file is written only inside a git
-repository, and without `--project` only at its root. `--remove` deletes a file
-it had created when nothing else is left in it, and takes out the entries of
-the earlier `http` format of this daemon too.
+`volee doctor` checks Claude Code, git, `gh`, the sound, the configuration, the
+rules, the hooks (the account's, and those of the repository you are in or name)
+and the daemon. It is a diagnosis: it writes nothing, and names the command
+that would. Only `--remove`, asked for by name, changes a file: it takes volee's
+hooks out of the repository's settings (the account's with `--user`), the
+entries of the earlier `http` format of this daemon included, and deletes a
+file volee had created when nothing else is left in it.
 
 ## The daemon
 
@@ -67,20 +69,33 @@ volee daemon uninstall
 ```
 
 A permission or a question held when the daemon stops goes back to the
-terminal.
+terminal. `volee daemon stop` returns once the daemon is gone: it cuts the
+descriptions and reviews short, and finishes a merge first. A daemon that
+starts meanwhile waits for it, so there are never two on one database. Any
+command that needs the daemon starts it, an agent's too: `stop` says so when
+one is back already.
 
 ## What volee sees
 
 ```sh
 volee ls [--json]                  # the agents, those that need you first
+volee anomalies [--json]           # what volee finds wrong by itself
 volee agents [--all] [--json]      # Claude Code's sessions: repository, branch, distance from the base
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
 
+`volee anomalies` lists an agent that stopped or rests without a report to the
+agent above it, a message or a report that did not arrive, a question or a
+permission that has waited ten minutes, and a state that the process or the hooks
+contradict, the oldest first. It only looks: nothing is repaired, and it exits
+with 0 whatever it finds. `--json` gives an agent that repairs the same, with the
+session and the mission ([ADR 0045](../adr/0045-volee-lists-its-anomalies.md)).
+
 An answer given through volee is an `Answered` event, by you or by the lead.
-`volee events` reads the database, so it works with the daemon stopped.
+`volee events` reads the database, so it works with the daemon stopped. It has the
+last 14 days unless [`history.days`](configuration.md#history) says otherwise.
 
 `volee mission close` closes a mission exactly as `space a c` does, with the
 same refusal and the same tidying ([Closing a
@@ -128,9 +143,10 @@ when a live lead has it. The message ends with a free name, such as `cart-2`,
 to run again with.
 
 The session opens in a new tab of the multiplexer the command runs in, else as
-a background session (`claude attach <id>` opens it; from the interface it opens
-inside volee). A lead and a coordinator are told to launch with these
-commands, so that what they start lands beside them.
+a background session (`claude attach <id>` opens it; `↵` in volee too). A lead
+and a coordinator are told to launch with these commands: what they start lands
+in a tab beside them when they run in one, and in the background when they do.
+From the interface a launch always opens inside volee.
 
 ```sh
 volee answer <agent> [--question <id>] "<answer>" ["<answer>" ...]

@@ -8,6 +8,8 @@
 //! its own transaction, the next time a store is opened. Add a test in this
 //! module that checks the new shape.
 
+use std::time::Duration;
+
 use rusqlite::Connection;
 
 use crate::error::StoreError;
@@ -174,6 +176,19 @@ const MIGRATIONS: &[&str] = &[
         written_at INTEGER NOT NULL
     );
     ",
+    // 11: what the erased hook events of a session said (ADR 0043), what
+    // finds the old ones, and the few that carry a message between agents
+    // (ADR 0044).
+    "
+    CREATE TABLE session_digests (
+        session_id TEXT    PRIMARY KEY,
+        upto       INTEGER NOT NULL,
+        body       TEXT    NOT NULL
+    ) WITHOUT ROWID;
+    CREATE INDEX hook_events_received ON hook_events (received_at);
+    CREATE INDEX hook_events_messages ON hook_events (seq)
+        WHERE instr(payload, 'SendMessage') OR instr(payload, 'cross-session-message');
+    ",
 ];
 
 /// The newest schema version this build understands.
@@ -182,7 +197,7 @@ pub(crate) fn latest() -> u32 {
 }
 
 /// A database at version 1 is the event log of volee 0.18 and earlier (this
-/// volee applies all its scripts in one open, so it never leaves one there).
+/// volee applies all its scripts in one transaction, so it never leaves one there).
 /// Those refuse a database that a newer volee changed, so it is not touched.
 pub(crate) fn refuse(connection: &Connection, version: u32) -> Result<(), StoreError> {
     if version == 1 {
@@ -194,8 +209,44 @@ pub(crate) fn refuse(connection: &Connection, version: u32) -> Result<(), StoreE
     Ok(())
 }
 
-/// Brings the database to [`latest`]. Safe to call on every open.
+/// Brings the database to [`latest`]. Safe to call on every open, by several
+/// processes at once: a database that is up to date is only read, and the
+/// steps are one transaction, which takes the write lock before it reads
+/// where to start. Nobody ever sees a version in between: version 1 would be
+/// taken for the database of volee 0.18.
 pub(crate) fn run(connection: &mut Connection) -> Result<(), StoreError> {
+    if checked(connection)? == latest() {
+        return Ok(());
+    }
+    // Longer than for a write: another process may be migrating a large file.
+    connection.busy_timeout(MIGRATED_WITHIN)?;
+    let done = migrate(connection);
+    connection.busy_timeout(crate::store::BUSY_TIMEOUT)?;
+    done
+}
+
+/// How long to wait for a process that migrates the same database.
+const MIGRATED_WITHIN: Duration = Duration::from_secs(60);
+
+fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
+    let transaction =
+        connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    // Another process may have done it meanwhile.
+    let current = checked(&transaction)?;
+    for script in MIGRATIONS.iter().skip(current as usize) {
+        transaction.execute_batch(script)?;
+    }
+    if current != latest() {
+        // `PRAGMA` cannot take bound parameters; this is our own integer.
+        transaction.pragma_update(None, "user_version", latest())?;
+        transaction.commit()?;
+        tracing::debug!(from = current, to = latest(), "migrated the schema");
+    }
+    Ok(())
+}
+
+/// The version of the database, when this build can bring it to its own.
+fn checked(connection: &Connection) -> Result<u32, StoreError> {
     let current: u32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if current > latest() {
         return Err(StoreError::SchemaTooNew {
@@ -204,16 +255,7 @@ pub(crate) fn run(connection: &mut Connection) -> Result<(), StoreError> {
         });
     }
     refuse(connection, current)?;
-    for (index, script) in MIGRATIONS.iter().enumerate().skip(current as usize) {
-        let version = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let transaction = connection.transaction()?;
-        transaction.execute_batch(script)?;
-        // `PRAGMA` cannot take bound parameters; `version` is a local integer.
-        transaction.pragma_update(None, "user_version", version)?;
-        transaction.commit()?;
-        tracing::debug!(version, "applied schema migration");
-    }
-    Ok(())
+    Ok(current)
 }
 
 #[cfg(test)]
@@ -231,6 +273,49 @@ mod tests {
         let mut connection = Connection::open_in_memory().unwrap();
         run(&mut connection).unwrap();
         assert_eq!(version(&connection), latest());
+    }
+
+    #[test]
+    fn many_can_open_a_database_to_migrate_at_once() {
+        for from in [0_u32, 9, 10] {
+            for _ in 0..10 {
+                let dir = tempfile::tempdir().unwrap();
+                let path = dir.path().join("v.db");
+                if from > 0 {
+                    let old = Connection::open(&path).unwrap();
+                    old.execute_batch("PRAGMA journal_mode = WAL").unwrap();
+                    for script in &MIGRATIONS[..from as usize] {
+                        old.execute_batch(script).unwrap();
+                    }
+                    old.pragma_update(None, "user_version", from).unwrap();
+                }
+                let together = std::sync::Barrier::new(6);
+                std::thread::scope(|scope| {
+                    for _ in 0..6 {
+                        scope.spawn(|| {
+                            together.wait();
+                            crate::Store::open(&path).unwrap();
+                        });
+                    }
+                });
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_migration_by_another_process_is_waited_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v.db");
+        let other = Connection::open(&path).unwrap();
+        other
+            .execute_batch("PRAGMA journal_mode = WAL; BEGIN IMMEDIATE")
+            .unwrap();
+        std::thread::scope(|scope| {
+            let opened = scope.spawn(|| crate::Store::open(&path).map(drop));
+            std::thread::sleep(crate::store::BUSY_TIMEOUT + Duration::from_secs(1));
+            other.execute_batch("COMMIT").unwrap();
+            opened.join().unwrap().unwrap();
+        });
     }
 
     #[test]

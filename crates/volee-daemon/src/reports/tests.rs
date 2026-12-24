@@ -629,7 +629,9 @@ fn the_hooks_of_a_subagent_say_nothing_of_the_turn() {
     let dir = tempfile::tempdir().expect("a directory");
     let store = volee_store::Store::open(&dir.path().join("volee.db")).expect("a store");
     stored(&store, "UserPromptSubmit", &serde_json::json!({}));
-    assert!(stop_facts(&store, "api").open.is_some());
+    let digests = crate::digest::Digests::default();
+    let read = |store: &volee_store::Store| stop_facts(&digests.of(store, "api"));
+    assert!(read(&store).open.is_some());
     stored(
         &store,
         "Stop",
@@ -637,7 +639,7 @@ fn the_hooks_of_a_subagent_say_nothing_of_the_turn() {
     );
     stored(&store, "PreToolUse", &serde_json::json!({"agent_id": "a"}));
     stored(&store, "StopFailure", &serde_json::json!({"agent_id": "a"}));
-    let facts = stop_facts(&store, "api");
+    let facts = read(&store);
     assert_eq!(facts.last_words.as_deref(), Some("Done."));
     assert_eq!((facts.open, facts.error), (None, None));
 }
@@ -778,6 +780,44 @@ fn a_hook_of_the_parent_carries_every_waiting_report_once() {
     assert_eq!(view.state, NoticeState::Delivered);
     assert_eq!(view.via.as_deref(), Some("hook PreToolUse"));
     assert_eq!(file.view("other", NOW).map(|v| v.waiting), Some(1));
+}
+
+#[test]
+fn a_report_held_back_by_a_question_is_never_lost() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let path = dir.path().join(FILE);
+    let held = update(&path, |file| {
+        waiting(file, "coord", NOW, What::Ended);
+        assert!(file.hold_back("coord", NOW + 1));
+        assert!(!file.hold_back("coord", NOW + 2), "said once");
+        (file.clone(), true)
+    })
+    .unwrap();
+    let parents = |parent| HashMap::from([("coord".to_owned(), parent)]);
+    // Nobody answers: it waits, and nothing wakes a parent that asks.
+    assert_eq!(held.plan(&parents(Parent::Busy), true, NOW + 80_000), []);
+    // The session stops meanwhile: the report brings it back, as any other.
+    let ids = vec![held.reports[0].id.clone()];
+    assert_eq!(
+        held.plan(&parents(Parent::Stopped), true, NOW + 80_000),
+        [Step::Wake {
+            parent: "coord".to_owned(),
+            ids
+        }]
+    );
+    // The daemon restarts in between: what it reads again still waits.
+    let mut again = read(&path);
+    assert_eq!(again, held);
+    let (_, taken) = again
+        .take("coord", "PostToolUse", "volee", NOW + 9)
+        .expect("the answer carries it");
+    assert_eq!(taken.len(), 1);
+    assert_eq!(again.reports[0].why, None);
+    assert!(
+        again
+            .take("coord", "PostToolUse", "volee", NOW + 10)
+            .is_none()
+    );
 }
 
 #[test]
@@ -1109,6 +1149,7 @@ fn while_a_mission_is_closed_nobody_is_woken_about_it() {
     waiting(&mut file, "lead", NOW, What::Failed);
     file.reports[1].child = "coord".to_owned();
     let close = |ends| EndingParams {
+        by: None,
         sessions: vec!["coord".to_owned()],
         mission: Some("refunds".to_owned()),
         ends,
@@ -1140,6 +1181,7 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
     let mut file = File::default();
     let id = waiting(&mut file, "coord", NOW, What::Ended);
     let ended = |ends| EndingParams {
+        by: None,
         sessions: vec!["coord".to_owned()],
         mission: None,
         ends,
@@ -1187,4 +1229,29 @@ fn a_file_that_cannot_be_written_changes_nothing_and_says_so() {
         ended.save(&path).is_err(),
         "kept in memory for the next round"
     );
+}
+
+#[test]
+fn old_reports_go_but_those_that_wait_and_the_newest_of_each_parent() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("child-reports.json");
+    let report = |id: &str, parent: &str, at: i64, state: &str| -> Report {
+        serde_json::from_value(serde_json::json!({"id": id, "parent": parent, "child": "c",
+            "what": "ended", "summary": "", "text": "", "created_at": at, "state": state}))
+        .unwrap()
+    };
+    let file = File {
+        reports: vec![
+            report("old", "p", 1, "delivered"),
+            report("waits", "p", 2, "waiting"),
+            report("only", "q", 3, "delivered"),
+            report("new", "p", 9, "delivered"),
+        ],
+        ..File::default()
+    };
+    write_file(&path, &file).unwrap();
+    assert_eq!(forget_old(&path, 5).unwrap(), 1);
+    let ids: Vec<String> = read(&path).reports.into_iter().map(|r| r.id).collect();
+    assert_eq!(ids, ["waits", "only", "new"]);
+    assert_eq!(forget_old(&path, 5).unwrap(), 0);
 }

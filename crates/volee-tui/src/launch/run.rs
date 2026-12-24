@@ -1,6 +1,7 @@
 //! Performing a plan, and proposing a command. Everything here talks to the
 //! outside: the multiplexer, `claude`, git, the daemon.
 
+use std::fs;
 use std::io::Read;
 use std::path::Path;
 use std::process::Command;
@@ -24,7 +25,7 @@ const FETCH: Duration = Duration::from_secs(20);
 /// How long `claude --bg` may take to start a session.
 const BACKGROUND: Duration = Duration::from_secs(60);
 /// How long a new tab is watched: a command that fails at once closes it.
-pub(super) const SETTLE: Duration = Duration::from_millis(1500);
+pub(crate) const SETTLE: Duration = Duration::from_millis(1500);
 
 /// What a launch or a proposal ended as.
 #[derive(Clone, Debug)]
@@ -51,7 +52,7 @@ pub fn new_session_id() -> String {
     let mut bytes = [0_u8; 16];
     // `/dev/urandom` exists on every system volee runs on; the time and the
     // process id stand in should it not, which still names the record.
-    if std::fs::File::open("/dev/urandom")
+    if fs::File::open("/dev/urandom")
         .and_then(|mut file| file.read_exact(&mut bytes))
         .is_err()
     {
@@ -89,9 +90,9 @@ fn close(setup: &Setup, id: &str) {
 pub(super) fn write_brief(path: &Path, text: &str) -> Result<(), String> {
     let failed = |error: std::io::Error| format!("cannot write {}: {error}", path.display());
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(failed)?;
+        fs::create_dir_all(dir).map_err(failed)?;
     }
-    std::fs::write(path, text).map_err(failed)
+    fs::write(path, text).map_err(failed)
 }
 
 /// Brings the remote's state before a worktree is made. Best effort: a
@@ -229,6 +230,13 @@ pub(crate) fn about_a_session(name: &str) -> bool {
         || name.starts_with("CLAUDE_CODE_")
 }
 
+/// The variables a multiplexer gives a pane to say which one it is.
+fn about_a_pane(name: &str) -> bool {
+    volee_proto::ui::PANE_VARIABLES.contains(&name)
+        || name.starts_with("HERDR_")
+        || name.starts_with("TUIOS_")
+}
+
 /// Starts `argv` (a `claude` command) with `--bg` and returns the short id
 /// Claude Code gives the session. `client` is volee's own environment: what
 /// is about the session volee runs in is not passed on.
@@ -253,15 +261,74 @@ fn background_command(
 ) -> Command {
     let mut command = Command::new(&argv[0]);
     command.arg("--bg").args(&argv[1..]).current_dir(cwd);
-    for name in client.keys().filter(|n| about_a_session(n)) {
+    // Nor what is about the pane volee runs in: the session is in none, and what
+    // it launches would open tabs there.
+    for name in client
+        .keys()
+        .filter(|n| about_a_session(n) || about_a_pane(n))
+    {
         command.env_remove(name);
     }
     command.envs(env.iter().map(|(k, v)| (k, v)));
     command
 }
 
+/// The arguments of `plan`, its settings file replaced by a copy that also
+/// names its launch. Claude Code's background service gives every session the
+/// environment it was itself started with: the launch of the first agent.
+/// Without the copy it would carry the launch of another agent, so it does not
+/// start: closing its mission could not prove what it left running, and
+/// nothing would say so.
+fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> {
+    let mut argv = plan.argv.clone();
+    let Some(shared) = &setup.settings else {
+        return Ok(argv);
+    };
+    let failed = |why: String| {
+        format!(
+            "cannot mark the background session with its own launch, so it is not started: {why}"
+        )
+    };
+    let words = shared.display().to_string();
+    let file = argv
+        .iter()
+        .position(|word| word == "--settings")
+        .and_then(|at| argv.get_mut(at + 1))
+        .filter(|file| **file == words)
+        .ok_or_else(|| failed(format!("its command does not name {words}")))?;
+    let own = setup
+        .briefs
+        .join(format!("{}-{}.json", plan.record.name, plan.record.id));
+    let launch = plan.env.iter().filter(|(name, _)| name == LAUNCH_VARIABLE);
+    let own_launch: Vec<_> = launch.cloned().collect();
+    let text = fs::read_to_string(shared)
+        .map_err(|error| failed(format!("cannot read {words}: {error}")))?;
+    let text = settings_with(&text, &own_launch).map_err(failed)?;
+    write_brief(&own, &text).map_err(failed)?;
+    *file = own.display().to_string();
+    Ok(argv)
+}
+
+/// The settings `text` with `env` added to the variables they set.
+fn settings_with(text: &str, env: &[(String, String)]) -> Result<String, String> {
+    let mut settings: serde_json::Value =
+        serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let held = settings
+        .as_object_mut()
+        .ok_or("the settings are not an object")?
+        .entry("env")
+        .or_insert_with(|| serde_json::json!({}));
+    let held = held.as_object_mut().ok_or("`env` is not an object")?;
+    held.extend(
+        env.iter()
+            .map(|(name, value)| (name.clone(), value.clone().into())),
+    );
+    serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())
+}
+
 fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
-    let id = background(&plan.argv, &plan.cwd, &plan.env, &setup.env)?;
+    let argv = with_own_settings(plan, setup)?;
+    let id = background(&argv, &plan.cwd, &plan.env, &setup.env)?;
     let mut record = plan.record.clone();
     record.session_id = session_of(&plan.argv[0], &id);
     if record.session_id.is_none() {
@@ -413,10 +480,67 @@ mod tests {
     }
 
     #[test]
+    fn the_settings_of_a_background_session_name_its_launch_and_keep_the_hooks() {
+        let env = [(LAUNCH_VARIABLE.to_owned(), "own".to_owned())];
+        let text = settings_with(r#"{"hooks":{"Stop":[]},"env":{"A":"1"}}"#, &env).unwrap();
+        let settings: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(settings["env"]["VOLEE_LAUNCH"], "own");
+        assert_eq!(settings["env"]["A"], "1");
+        assert!(settings["hooks"]["Stop"].is_array());
+        assert!(settings_with("[]", &env).is_err());
+    }
+
+    #[test]
+    fn a_background_session_without_its_own_launch_does_not_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let shared = dir.path().join("launch-settings.json");
+        fs::write(&shared, "{}").unwrap();
+        let mut setup = Setup {
+            claude: "claude".into(),
+            settings: Some(shared.clone()),
+            ..Setup::default()
+        };
+        let mut plan = Plan {
+            argv: ["claude", "--settings", &shared.display().to_string()]
+                .map(str::to_owned)
+                .into(),
+            env: vec![(LAUNCH_VARIABLE.to_owned(), "id".to_owned())],
+            cwd: dir.path().to_owned(),
+            place: Where::Background,
+            brief: None,
+            record: LaunchRecord {
+                id: "id".to_owned(),
+                name: "cart".to_owned(),
+                ..LaunchRecord::default()
+            },
+            fetch: None,
+        };
+        setup.briefs = dir.path().join("briefs");
+        let argv = with_own_settings(&plan, &setup).unwrap();
+        let own = setup.briefs.join("cart-id.json").display().to_string();
+        assert!(argv.contains(&own), "{argv:?}");
+
+        // A file is where the directory should be.
+        setup.briefs = dir.path().join("file");
+        fs::write(&setup.briefs, "").unwrap();
+        let why = with_own_settings(&plan, &setup).unwrap_err();
+        assert!(why.contains("cannot mark"), "{why}");
+        // Nor when the words do not name the settings to replace.
+        setup.briefs = dir.path().join("briefs");
+        plan.argv.retain(|word| word != "--settings");
+        assert!(with_own_settings(&plan, &setup).is_err());
+    }
+
+    #[test]
     fn a_background_session_carries_its_own_launch_not_the_clients() {
-        let client = [("VOLEE_LAUNCH", "the-lead"), ("CLAUDECODE", "1")]
-            .map(|(k, v)| (k.to_owned(), v.to_owned()))
-            .into();
+        let client = [
+            ("VOLEE_LAUNCH", "the-lead"),
+            ("CLAUDECODE", "1"),
+            ("TMUX", "/tmp/t,1,0"),
+            ("TUIOS_PANE_TOKEN", "secret"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
         let argv = ["claude".to_owned(), "--name".to_owned()];
         let variables = |env: &[(String, String)]| {
             background_command(&argv, Path::new("/"), env, &client)
@@ -427,6 +551,9 @@ mod tests {
         let own = variables(&[(LAUNCH_VARIABLE.to_owned(), "own".to_owned())]);
         assert_eq!(own[OsStr::new("VOLEE_LAUNCH")], Some("own".into()));
         assert_eq!(own[OsStr::new("CLAUDECODE")], None);
+        // It is in no pane: what it launches must not open tabs beside volee.
+        assert_eq!(own[OsStr::new("TMUX")], None);
+        assert_eq!(own[OsStr::new("TUIOS_PANE_TOKEN")], None);
         // A session that is no recorded launch carries none.
         assert_eq!(variables(&[])[OsStr::new("VOLEE_LAUNCH")], None);
     }

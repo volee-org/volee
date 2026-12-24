@@ -788,24 +788,27 @@ pub fn plan_for(
 /// the ones stopped here (ADR 0030).
 struct Announced<'a> {
     mission: &'a str,
+    by: Option<&'a str>,
     socket: &'a Path,
 }
 
 impl<'a> Announced<'a> {
-    fn new(plan: &'a Plan, reach: &'a Reach) -> Self {
+    fn new(plan: &'a Plan, by: Option<&'a str>, reach: &'a Reach) -> Result<Self, String> {
         let sessions = plan.stop.iter().map(|stop| stop.session.clone()).collect();
-        end::announce(
+        end::allowed(
             &reach.socket,
             EndingParams {
                 sessions,
                 mission: Some(plan.mission.clone()),
                 ends: true,
+                by: by.map(str::to_owned),
             },
-        );
-        Self {
+        )?;
+        Ok(Self {
             mission: &plan.mission,
+            by,
             socket: &reach.socket,
-        }
+        })
     }
 }
 
@@ -817,6 +820,7 @@ impl Drop for Announced<'_> {
                 sessions: Vec::new(),
                 mission: Some(self.mission.to_owned()),
                 ends: false,
+                by: self.by.map(str::to_owned),
             },
         );
     }
@@ -863,7 +867,8 @@ pub fn run(
     };
     let mut under_lead = plan.under_lead.clone();
     let mut all_stopped = true;
-    let _closing = Announced::new(plan, reach);
+    let _closing = Announced::new(plan, closing.by.as_deref(), reach)
+        .map_err(|why| format!("Not closed, nothing changed: {why}"))?;
     // Read again before the agents are stopped: afterwards the link is lost.
     let (before, mut blind) = match tied_now(plan, reach) {
         Ok(now) => (announced(plan, now), None),

@@ -31,8 +31,8 @@ pub struct AgentLink {
 pub struct Launched {
     /// What to tell the person.
     pub lines: Vec<String>,
-    /// A session to open in volee's own terminal, when it was started in
-    /// Claude Code's background (there was no multiplexer to open a tab in).
+    /// A session to open in volee's own terminal, started in Claude Code's
+    /// background.
     pub attach: Option<Attach>,
 }
 
@@ -56,9 +56,8 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// The person's home directory, to write `~`.
     fn home(&self) -> PathBuf;
 
-    /// Starts the AI session that registers the projects: in a new tab of the
-    /// multiplexer, and without one in Claude Code's background, to open in
-    /// volee. What to tell the person, or why there is none.
+    /// Starts the AI session that registers the projects, in Claude Code's
+    /// background, to open in volee. What to tell the person, or why there is none.
     fn open_claude(&self) -> Result<Launched, String>;
 
     /// How the person calls this program.
@@ -87,6 +86,10 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
     /// Writes the theme chosen in volee's own `tui.json`.
     fn write_theme(&self, chosen: &Settings) -> Result<(), String>;
 
+    /// Remembers in volee's own `tui.json` that lazygit is offered first by the
+    /// diff.
+    fn write_lazygit(&self) -> Result<(), String>;
+
     /// Lists the repository `path` is in, in `repos.json` unless it is listed
     /// already; returns what to tell the person.
     fn add_repository(&self, path: &Path) -> Result<String, String>;
@@ -110,8 +113,8 @@ pub trait SetupHost: fmt::Debug + Send + Sync {
         Err("this build cannot record roles".to_owned())
     }
 
-    /// Starts the lead `name` in `dir`: in a new tab of the multiplexer, and
-    /// without one in Claude Code's background, to open in volee.
+    /// Starts the lead `name` in `dir`, in Claude Code's background, to open in
+    /// volee.
     fn start_lead(&self, name: &str, dir: &Path, model: Option<&str>) -> Result<Launched, String> {
         let _ = (name, dir, model);
         Err("this build cannot start a lead".to_owned())

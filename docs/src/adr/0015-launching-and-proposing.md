@@ -1,6 +1,8 @@
 # 0015. The client launches agents and proposes commands
 
-- Status: Accepted; amended by [0030](0030-reports-to-the-parent.md) (reports to the parent wake it)
+- Status: Accepted; amended by [0030](0030-reports-to-the-parent.md) (reports to the
+  parent wake it) and [0037](0037-an-agent-opens-inside-volee.md) (a launch from the
+  interface opens inside volee)
 - Date: 2026-12-14
 
 ## Context

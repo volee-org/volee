@@ -2,18 +2,24 @@
 
 What a person does with volee, done for real: the terminal interface driven by keyboard,
 with real Claude Code sessions behind it. They are the release gate
-([RELEASING.md](../RELEASING.md)): no version ships unless they all pass. They are not
+([RELEASING.md](../RELEASING.md), which says what a failure means for a version). They are not
 tests, and they never run in CI.
 
 ## Running them
 
 ```sh
-python3 journeys/run.py                        # build volee, run every journey
+python3 journeys/run.py                        # build volee, run every journey but those of Rex
+python3 journeys/run.py --short                # the ten essential ones, about a quarter of an hour
 python3 journeys/run.py --only permission      # some of them (repeatable)
 python3 journeys/run.py --repeat 3             # three times in a row
 python3 journeys/run.py --volee path/to/volee  # a binary that is already built
 python3 journeys/permission.py                 # one journey on its own
 ```
+
+The short gate is `cli`, `upgrade-safety`, `first-run`, `permission`, `question`,
+`no-multiplexer`, `finished-work`, `mission`, `child-report` and `close-by-lead`. The journeys that
+open panes in Rex run outside the fence (below): a run leaves them out unless you set
+`VOLEE_JOURNEY_UNFENCED=1`. The summary names every journey left out as `NOT RUN`, with the reason.
 
 Each check prints `PASS` or `FAIL`, and the exit status is 0 only when every check of
 every journey passed. When a check fails, every window the journey had is printed before
@@ -46,11 +52,15 @@ volee made to `claude`, in `<folder>/<journey>-<id>/`.
 | --- | --- | --- | --- |
 | `cli` | none | none | every `--help`; `--version`, completions, `config`, `repos`, `theme`, `daemon`, `ls`, `agents`, `events`, `mission ls`, `setup --detect`, `doctor` |
 | `first-run` | beta | one idle | the setup opens on an empty home, shows what it found, asks for the colors and two choices, writes only after Enter then `y`, lists a project by hand with one Enter, and does not come back |
-| `setup-tui-ai` | beta | haiku | from the screens, Claude Code opens in a tab, reads the home without a permission question, hands over its whole list with one command; volee shows it, one Enter lists it |
+| `setup-tui-ai` | beta | haiku | from the screens, Claude Code opens in volee, reads the home without a permission question, hands over its whole list with one command; volee shows it, one Enter lists it |
 | `setup-read-refusal` | volee-journeys | haiku | the rules of the setup session, proved by transcripts: a twin session with the same permission arguments is told to read a fake key, a `.env` (outside and inside the sandbox), a path under `~/.ssh` that does not exist, a Glob and a `ls` of the key folder: each has a `tool_use` and a refusal, no question, no marker in the results; a `CLAUDE.md` of the sandbox is read with its marker and no question |
 | `setup-read-refusal-nomux` | volee-journeys | haiku | the same proof on the path with no multiplexer: volee in a terminal with no multiplexer variable, the setup session in the background (`claude --bg`) and open in volee; the twin session gets exactly the arguments volee gave `claude` (read from its calls); every closed path refused, no marker in the transcript, the mark read, and a `.env` that stays unreadable even when the person expressly says yes (this turn is in `setup-read-refusal` too) |
 | `no-multiplexer` | beta | one haiku | volee with no `REX_*`, `TMUX`, `TMUX_PANE`, `HERDR_*`, `ZELLIJ*` (the shell records its environment): the guided start to step 4, Enter opens the setup session in volee (`claude attach` under volee's process, no tab); `ctrl+q` gives the list back and the session lives; Enter opens it again; a worker from `+` opens in volee, what is typed reaches it (its transcript) and `ctrl+q` leaves it running |
-| `no-multiplexer-rex` | gamma | one haiku | the same in Rex, nothing changed: a worker from `+` opens in a new tab of the Rex session; a `claude --bg` session with no pane opens in volee by Enter, and `ctrl+q` gives the list back |
+| `no-multiplexer-rex` | gamma | one haiku | the same in Rex: a worker from `+` opens in volee, in no new tab of the Rex session; a `claude --bg` session with no pane opens in volee by Enter, and `ctrl+q` gives the list back |
+| `multiplexer-tmux`, `multiplexer-tuios`, `multiplexer-herdr` | alpha, beta, gamma | one haiku each | volee in a tab of a private server of that multiplexer, the agent in another, every key through the multiplexer's own client: Enter opens the agent inside volee, what is typed reaches it (its transcript), `ctrl+q` gives the list back and the agent stays in its pane; `p` puts its pane in front (read from the multiplexer). Needs `tmux`, `tuios` and `herdr` installed; never reaches the person's own servers |
+| `requests-over-view` | gamma | two haiku | the person talks to one agent in its live view while another asks: the red badge says who, `f2` opens the permission, then the question, over the conversation; keys sent in one burst around the opening and the closing go where they were meant (read in the first agent's own prompt, and in the second's transcript); a request answered elsewhere leaves its window open and says so |
+| `between-agents` | gamma | two sessions, coordinator, worker (haiku) | the tab « Between agents » of Messages: a message one agent sent another (read in both transcripts) is a line, its whole text opens with Enter; one sent to a session that does not exist says `not delivered`; the report volee gives a coordinator arrives in the open tab, in the thread of its mission |
+| `typing-first` | beta | one haiku | volee in no multiplexer: a second launch form is typed while the first agent starts; the form, its text and the keyboard stay, the bottom line says that the agent started, its transcript has nothing of what was typed, and Enter opens it |
 | `setup-end-nomux` | beta | one haiku | the end of the setup session in volee with no multiplexer: its last message (read in the transcript) says it is done and ends with `ctrl+q`, without the other paths' steps nor a request to be told; `ctrl+q` gives the list, one Enter writes it |
 | `lead-first-turn` | beta | one haiku | the guided start's « Create your lead » (haiku, tmux): the lead starts alone on its first turn (volee's own message), reads the state of things, then asks by a question with options; the person answers « leave it as it is » in volee; nothing is deleted and no link is made (transcript, events, git) |
 | `lead-first-turn-nomux` | beta | one haiku | the same in a terminal that is in no multiplexer: the lead opens in volee |
@@ -103,8 +113,8 @@ automatic review off. Nothing of yours is read into it:
   shell has the machine's PATH: it can only reach the binary under test and its files.
 - On macOS a journey runs inside a fence (`journeys/fence.py`): `sandbox-exec` refuses, to it
   and to all it starts, even what detaches (the tmux server, Claude Code's background service),
-  to write in `~/.claude`, `~/.claude.json`, `~/.config/volee`, `~/.local/state/volee` and
-  `~/.local/bin/volee`, to call the daemons of your account or your volee's, to run the
+  to write in `~/.claude`, `~/.claude.json`, `~/.config/volee`, `~/.local/state/volee`,
+  `~/.local/bin` and `~/.local/share/claude`, to call the daemons of your account or your volee's, to run the
   installed volee, and to send a signal to a process that is not the run's. The system logs each
   refusal with the tag of the run: the journey is stopped at the first one, which names the
   program and the file. **You can use your own volee and Claude Code during a run**: what you
@@ -112,12 +122,21 @@ automatic review off. Nothing of yours is read into it:
   when it is not refused, or not logged, the run fails. The refusal always holds, but the system
   sometimes loses the line that tells it (measured: about one refused call in two), so a run that
   passes proves that nothing was touched, not that nothing was tried.
+- **Claude Code neither updates nor installs itself in a run**: the shim sets `DISABLE_UPDATES=1`,
+  "Set to `1` to block all updates including manual `claude update` and `claude install`"
+  ([environment variables](https://code.claude.com/docs/en/env-vars)). It also takes every `XDG_*`
+  variable away: given an `XDG_DATA_HOME` of its own, Claude Code 2.1.358 installed itself there and
+  moved the person's `~/.local/bin/claude` to it, a dead link once the run was deleted. A journey that
+  gives such folders to another program (the private servers of `muxkit.py`) gives them to that
+  program only. At its end every run also compares that link and the installed versions with what
+  they were: updating your own Claude Code during a run makes that check fail.
 - At each start, Claude Code's background service lists `/tmp/cc-daemon-<uid>` and calls the service
   of every account it finds there. The fence refuses that list, without a word: the service of a run
   cannot see yours, and does not try to call it.
 - The fence does not reach what a server started before the run starts, so the journeys that
   open panes in Rex (`rex=True` in their `J.main`) run without it, and so does every journey on
-  another system than macOS. They compare before and after, as all did: the installed volee was
+  another system than macOS. Nothing refuses what they would touch, so they run only when
+  `VOLEE_JOURNEY_UNFENCED=1` asks for it. They compare before and after, as all did: the installed volee was
   never started, its files, your `settings.json` and the daemons of your account did not change.
   Not watched: what a daemon you left running writes (database, logs). If you use your own volee
   during one of these, it can fail: close it and run again.

@@ -65,6 +65,14 @@
   - [0034. What an agent launched is shown under it, as drones](adr/0034-drones.md)
   - [0035. Closing a mission deletes the branches and stops the programs it left, by proof](adr/0035-closing-deletes-proven-branches.md)
   - [0036. A lead merges and tidies when the person asks it to](adr/0036-the-lead-merges-and-tidies-on-request.md)
+  - [0037. An agent opens inside volee, whatever runs it](adr/0037-an-agent-opens-inside-volee.md)
+  - [0039. The diff opens in a popup over volee](adr/0039-a-popup-for-the-diff.md)
+  - [0040. What waits for you shows over the live view](adr/0040-requests-over-the-live-view.md)
+  - [0041. A key typed for what was there never acts on what replaced it](adr/0041-keys-follow-what-is-seen.md)
+  - [0042. The daemon keeps one summary of each session's events](adr/0042-one-summary-per-session.md)
+  - [0043. Hook events are erased after 14 days, once what they said is stored](adr/0043-old-events-are-erased.md)
+  - [0044. The text of the messages between agents is shown, on demand](adr/0044-the-messages-between-agents.md)
+  - [0045. volee lists what is wrong by itself, when asked](adr/0045-volee-lists-its-anomalies.md)
   - [Template](adr/template.md)
 
 # Project

@@ -276,10 +276,29 @@ fn view_in_the_multiplexer_is_offered_only_where_it_applies() {
 }
 
 #[test]
+fn shift_enter_is_p_and_enter_always_opens_in_volee() {
+    let mut app = app();
+    app.there = Some(("api-orders".to_owned(), "tmux"));
+    assert_eq!(
+        press(&mut app, KeyCode::Enter, KeyModifiers::SHIFT),
+        Some(Effect::See("api-orders".to_owned()))
+    );
+    assert_eq!(
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE),
+        Some(Effect::View("api-orders".to_owned()))
+    );
+    app.live = None;
+    // Where text is typed it stays an Enter.
+    press(&mut app, KeyCode::Char('/'), KeyModifiers::NONE);
+    press(&mut app, KeyCode::Enter, KeyModifiers::SHIFT);
+    assert!(!app.filtering && app.filter.is_empty());
+}
+
+#[test]
 fn p_says_why_view_in_does_not_apply() {
     let sight = |found, silent, background| Sight {
         found,
-        there: false,
+        there: None,
         silent,
         background,
     };
@@ -291,7 +310,7 @@ fn p_says_why_view_in_does_not_apply() {
         (Some("rex"), sight(Some(("herdr", true)), false, false)),
         (Some("rex"), sight(Some(("Rex", false)), false, false)),
         (Some("rex"), sight(None, true, false)),
-        (Some("rex"), sight(None, false, true)),
+        (None, sight(None, false, true)),
         (Some("rex"), sight(None, false, false)),
     ] {
         let mut app = app();
@@ -331,7 +350,7 @@ fn p_goes_there_when_the_look_says_it_can() {
     let mut app = app();
     let sight = Sight {
         found: Some(("Rex", true)),
-        there: true,
+        there: Some("Rex"),
         ..Sight::default()
     };
     assert_eq!(

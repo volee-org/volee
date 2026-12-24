@@ -78,10 +78,7 @@ def _run(j, sandbox, nomux, merged, branch):
     ui.keys("Enter")
     lead = j.wait(lambda: N.find_session(j, name, os.path.dirname(sandbox), before), 90, 2)
     ui.show("after the lead was created")
-    j.say("windows: {}".format([n for n, _ in j.windows()]))
-    for wname, pane in j.windows():
-        if wname == name:
-            j.say("lead window: " + " | ".join(l for l in pane.screen().splitlines() if l.strip())[:700])
+    j.check("no tab was opened for it", sorted(n for n, _ in j.windows()) == ["seen", "volee"], [n for n, _ in j.windows()])
     j.say("claude processes: {}".format([l[:150] for l in J.ps_lines() if "--name" in l and name in l]) if hasattr(J, "ps_lines") else "")
     j.require("Claude Code lists the lead session", lead)
     N.adopt_id(j, lead)
@@ -89,9 +86,7 @@ def _run(j, sandbox, nomux, merged, branch):
 
     # The question is held by volee for the person: its options are on `volee msg questions`,
     # and Claude Code writes the tool call to the transcript when the question is answered.
-    if not nomux:
-        j.check("the end screen says where to write to the lead", ui.sees("you're set", name))
-    # In a terminal with no multiplexer the lead opens in volee itself: back to the list first.
+    # The lead opens in volee itself, in a multiplexer or not: back to the list first.
     for _ in range(8):
         time.sleep(3)
         screen = ui.screen()

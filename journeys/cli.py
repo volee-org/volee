@@ -105,6 +105,8 @@ def run(j):
     j.daemon_status()
     expect("lists no agent", ["ls"], has=["No agents"])
     j.check("volee ls --json is an empty list", parsed(j.volee("ls", "--json")) == [])
+    expect("finds nothing wrong", ["anomalies"], has=["Nothing wrong found"])
+    j.check("volee anomalies --json is an empty list", parsed(j.volee("anomalies", "--json")) == [])
     expect("lists no session", ["agents"], has=["No agents are running"])
     listed = parsed(j.volee("agents", "--json", "--all")) or {}
     j.check("volee agents --json is read without error",
@@ -126,9 +128,12 @@ def run(j):
             not os.path.exists(os.path.join(j.home, "Library", "LaunchAgents"))
             and not os.path.exists(os.path.join(j.home, ".config", "systemd")))
     hooks = os.path.join(repository, ".claude", "settings.local.json")
-    expect("writes the hooks and finds the daemon", ["doctor", "--project", repository],
-           has=["write 16 hook entries in " + hooks,
-                "hook server answers on 127.0.0.1:{}".format(j.port)])
+    expect("finds the daemon and says the hooks are missing", ["doctor", "--project", repository],
+           has=["agents setup", "hook server answers on 127.0.0.1:{}".format(j.port)])
+    j.check("and a diagnosis writes nothing", not os.path.exists(hooks))
+    expect("writes the hooks when asked",
+           ["agents", "setup", "--agent", "claude", "--project", repository],
+           has=["write 16 hook entries in " + hooks])
     written = J.read_text(hooks) or ""
     j.check("the hooks are commands that find this daemon by its home, with no port and no token",
             "VOLEE_HOOK=1 VOLEE_STATE_DIR=" + j.state_dir in written
@@ -137,7 +142,7 @@ def run(j):
     expect("takes them out again", ["doctor", "--remove", "--project", repository],
            has=["remove 16 hook entries"])
     j.check("and the file volee had made is gone", not os.path.exists(hooks))
-    expect("writes nothing outside a repository", ["doctor", "--project", j.home], code=1,
+    expect("refuses a project outside a repository", ["doctor", "--project", j.home], code=1,
            has=["not in a git repository"])
 
     # The harness itself: a session never reads the person's own settings.

@@ -77,7 +77,7 @@ fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, ratatui::style::St
 
 pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     match app.overlay.clone() {
-        Some(Overlay::Help) => help(buffer, area, &app.back_key().to_string(), app.help_scroll),
+        Some(Overlay::Help) => help(app, buffer, area),
         Some(Overlay::Card) => card(app, buffer, area),
         Some(Overlay::Rail) => {
             let width = 34.min(area.width);
@@ -90,8 +90,7 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             rail(app, buffer, at);
         }
         Some(Overlay::New(form)) => {
-            let place = app.launches_in();
-            crate::launch::draw(&form, &app.launching, place, buffer, area);
+            crate::launch::draw(&form, &app.launching, buffer, area);
         }
         Some(Overlay::Told(report)) => {
             let width: u16 = 90;
@@ -110,10 +109,8 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
         Some(Overlay::Sound(window)) => crate::chime::draw(app, &window, buffer, area),
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
-        Some(Overlay::Leader(path)) => {
-            let subject = app.selected_agent().map_or_else(String::new, App::name);
-            crate::leader::draw(&path, &subject, buffer, area);
-        }
+        Some(Overlay::Diff(choice)) => crate::act::diff::draw(&choice, buffer, area),
+        Some(Overlay::Leader(path)) => crate::leader::draw(app, &path, buffer, area),
         None => {}
     }
 }
@@ -145,8 +142,16 @@ fn update(buffer: &mut Buffer, area: Rect, file: &std::path::Path) {
     write(buffer, inside, &lines);
 }
 
-fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
-    let back = format!("  {back:<12} in the view: back to volee");
+fn help(app: &App, buffer: &mut Buffer, area: Rect) {
+    let scroll = app.help_scroll;
+    let back = format!(
+        "  {:<12} in the view: back to volee",
+        app.back_key().to_string()
+    );
+    let asks = format!(
+        "  {:<12} in the view: what waits for you, while its badge shows",
+        app.requests_key().to_string()
+    );
     let line = |act, what: &str| format!("  {:<12} {what}", crate::leader::sequence(act));
     let new = line(
         crate::leader::Act::NewWorker,
@@ -171,16 +176,17 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
             text,
         ),
         (
-            "  ↵  p         view the agent here; p: view in Rex or tmux",
+            "  ↵  p  ⇧↵     view the agent here; p ⇧↵: in your multiplexer",
             text,
         ),
         (back.as_str(), text),
+        (asks.as_str(), text),
         (
             "  o            open: everything volee knows of the agent",
             text,
         ),
         (
-            "  1-5          Tree, All, Messages, Journal, Worktrees",
+            "  1-5          Tree, All, Messages (← → its tabs), Journal, Worktrees",
             text,
         ),
         (

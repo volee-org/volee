@@ -26,16 +26,21 @@ use volee_daemon::{
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    AnswerAgent, AnswerParams, Decide, DecideParams, Decision, JournalList, JournalParams,
+    AnswerAgent, AnswerParams, Decide, DecideParams, Decision, IgnoreProject, JournalList,
+    JournalParams, ProjectsIgnore,
 };
+use volee_proto::anomaly::{Anomalies, Anomaly, AnomalyKind};
+use volee_proto::between::{Between, BetweenParams};
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::notice::NoticeState;
 use volee_proto::paths::Paths;
-use volee_proto::records::{EndingParams, RecordsEnding};
+use volee_proto::records::{
+    CloseParams, EndingParams, LaunchRecord, RecordsClose, RecordsEnding, RecordsPut,
+};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::rpc::Notification;
-use volee_proto::ui::{Snapshot, UiSubscribe};
+use volee_proto::ui::{Place, Snapshot, UiSubscribe};
 
 const TOKEN: &str = "reports-test-token";
 
@@ -285,6 +290,54 @@ fn hook(running: &Running, session: &str, event: &str) -> Value {
         "last_assistant_message": "Done: two commits, cargo test passes.",
         "background_tasks": [],
     })
+}
+
+/// Two calls that wait for an answer: nothing reads what goes with them
+/// before it comes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_carries_no_report_until_its_answer_is_read() {
+    let mut running = start(AgentState::Working, true).await;
+    the_worker_ends(&mut running, AgentState::Working).await;
+    let shown = |state: NoticeState| {
+        move |s: &Snapshot| {
+            s.agents.iter().any(|a| {
+                a.session_id == "s-coord" && a.report.as_ref().is_some_and(|r| r.state == state)
+            })
+        }
+    };
+    until(&mut running.updates, shown(NoticeState::Waiting)).await;
+    let base = hook(&running, "s-coord", "PreToolUse");
+    let call = |event: &str, tool: &str| {
+        let mut sent = base.clone();
+        sent["hook_event_name"] = json!(event);
+        sent["tool_name"] = json!(tool);
+        sent
+    };
+    for tool in ["AskUserQuestion", "ExitPlanMode"] {
+        let answer = post(running.addr, "PreToolUse", &call("PreToolUse", tool)).await;
+        assert!(!answer.contains("From volee, a report"), "{answer}");
+    }
+    let asks = until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| {
+            a.session_id == "s-coord" && a.report.as_ref().is_some_and(|r| r.why.is_some())
+        })
+    })
+    .await;
+    let report = asks
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-coord")
+        .and_then(|a| a.report.clone())
+        .unwrap();
+    assert_eq!(report.state, NoticeState::Waiting);
+    assert!(report.words().contains("reads it with the answer"));
+    // The answer: the same call carries it, once.
+    let sent = call("PostToolUse", "AskUserQuestion");
+    let answer = post(running.addr, "PostToolUse", &sent).await;
+    assert!(answer.contains("From volee, a report"), "{answer}");
+    until(&mut running.updates, shown(NoticeState::Delivered)).await;
+    let again = post(running.addr, "PostToolUse", &sent).await;
+    assert!(!again.contains("From volee, a report"), "{again}");
 }
 
 /// The worker works, then ends its turn and rests.
@@ -867,6 +920,22 @@ async fn ends_under_a_stopped_coordinator(running: &mut Running) {
     ]);
 }
 
+/// The coordinator has no process any more: what calls from here is the
+/// person's.
+async fn the_person_calls(running: &mut Running) {
+    let mut coordinator = listed(&running.work, "s-coord", "refunds", AgentState::Working);
+    coordinator.pid = None;
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Working),
+        coordinator,
+        listed(&running.work, "s-api", "api", AgentState::Working),
+    ]);
+    until(&mut running.updates, |s| {
+        s.agents.iter().all(|a| a.pid.is_none())
+    })
+    .await;
+}
+
 fn resumes(running: &Running) -> String {
     std::fs::read_to_string(&running.resumed).unwrap_or_default()
 }
@@ -874,12 +943,14 @@ fn resumes(running: &Running) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_coordinator_the_person_ended_stays_ended_and_its_lead_hears() {
     let mut running = start(AgentState::Working, true).await;
+    the_person_calls(&mut running).await;
     running
         .client
         .call::<RecordsEnding>(EndingParams {
             sessions: vec!["s-coord".to_owned()],
             mission: None,
             ends: true,
+            by: None,
         })
         .await
         .unwrap();
@@ -897,12 +968,34 @@ async fn a_coordinator_the_person_ended_stays_ended_and_its_lead_hears() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_cannot_say_that_the_person_ended_its_coordinator() {
+    let mut running = start(AgentState::Working, true).await;
+    // This process is the coordinator's, whatever it says of itself.
+    let refused = running
+        .client
+        .call::<RecordsEnding>(EndingParams::ends("s-coord"))
+        .await
+        .unwrap_err();
+    assert!(refused.to_string().contains("Only the person"), "{refused}");
+    ends_under_a_stopped_coordinator(&mut running).await;
+    for _ in 0..TRIES {
+        if !resumes(&running).is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(resumes(&running).lines().next(), Some("s-coord"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_mission_being_closed_starts_no_coordinator_again() {
     let mut running = start(AgentState::Working, true).await;
+    the_person_calls(&mut running).await;
     let closing = |ends| EndingParams {
         sessions: Vec::new(),
         mission: Some("refunds".to_owned()),
         ends,
+        by: None,
     };
     running
         .client
@@ -957,6 +1050,29 @@ async fn a_report_that_cannot_be_marked_as_sent_does_not_leave() {
     assert!(wake(&listener).await.contains("worker \"api\""));
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_agents_write_to_one_another_is_read_when_asked() {
+    let running = start(AgentState::Working, false).await;
+    let mut sent = hook(&running, "s-api", "PreToolUse");
+    sent["tool_name"] = json!("SendMessage");
+    sent["tool_input"] = json!({"to": "refunds", "message": "Which currency?\nEuros?"});
+    post(running.addr, "PreToolUse", &sent).await;
+    let page = running
+        .client
+        .call::<Between>(BetweenParams::default())
+        .await
+        .unwrap();
+    assert_eq!((page.messages.len(), page.more, page.days), (1, false, 14));
+    let message = &page.messages[0];
+    assert_eq!(
+        (message.from.name.as_str(), message.to.name.as_str()),
+        ("api", "refunds")
+    );
+    assert_eq!(message.to.session_id.as_deref(), Some("s-coord"));
+    assert_eq!(message.mission.as_deref(), Some("refunds"));
+    assert_eq!(message.text, "Which currency?\nEuros?");
+}
+
 fn files_named(dir: &std::path::Path, name: &str) -> Vec<std::path::PathBuf> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir).unwrap().flatten() {
@@ -968,4 +1084,102 @@ fn files_named(dir: &std::path::Path, name: &str) -> Vec<std::path::PathBuf> {
         }
     }
     found
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_reports_on_a_project_ignored_since_are_not_shown() {
+    let mut running = start(AgentState::Working, true).await;
+    the_worker_ends(&mut running, AgentState::Working).await;
+    until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-coord" && a.report.is_some())
+    })
+    .await;
+    post(
+        running.addr,
+        "PreToolUse",
+        &hook(&running, "s-coord", "PreToolUse"),
+    )
+    .await;
+    let told = async || {
+        let call = running.client.call::<Between>(BetweenParams::default());
+        let messages = call.await.unwrap().messages;
+        messages.iter().filter(|m| m.by_volee).count()
+    };
+    assert_eq!(told().await, 1);
+    // And one that failed, for `volee anomalies`.
+    let state = running.work.parent().unwrap().join("volee");
+    let file = files_named(&state, "child-reports.json").pop().unwrap();
+    let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    kept["reports"][0]["state"] = json!("not-delivered");
+    std::fs::write(&file, kept.to_string()).unwrap();
+    let wrong = async || {
+        let call = running.client.call::<Anomalies>(Empty {});
+        let found = call.await.unwrap().anomalies;
+        let failed = |a: &&Anomaly| a.kind == AnomalyKind::NotDelivered;
+        found.iter().filter(failed).count()
+    };
+    assert_eq!(wrong().await, 1);
+    let ignored = IgnoreProject {
+        path: running.work.clone(),
+        reason: None,
+    };
+    running
+        .client
+        .call::<ProjectsIgnore>(ignored)
+        .await
+        .unwrap();
+    assert_eq!(told().await, 0);
+    assert_eq!(wrong().await, 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_makes_itself_no_lead_and_closes_no_launch_of_its_mission() {
+    let mut running = start(AgentState::Working, false).await;
+    let launch = |id: &str, kind: Place, session: Option<&str>| LaunchRecord {
+        id: id.to_owned(),
+        kind,
+        name: "web".to_owned(),
+        session_id: session.map(str::to_owned),
+        mission: Some("refunds".to_owned()),
+        parent: Some("s-coord".to_owned()),
+        cwd: running.work.clone(),
+        ..LaunchRecord::default()
+    };
+    let put = async |record: LaunchRecord| running.client.call::<RecordsPut>(record).await;
+    // This process is the coordinator's.
+    let refused = put(launch("l1", Place::Lead, Some("s-coord")))
+        .await
+        .unwrap_err();
+    assert!(refused.to_string().contains("changes a role"), "{refused}");
+    put(launch("l2", Place::Worker, None)).await.unwrap();
+    put(launch("l2", Place::Worker, Some("s-web")))
+        .await
+        .unwrap();
+    let close = async |id: &str| {
+        let params = CloseParams { id: id.to_owned() };
+        running.client.call::<RecordsClose>(params).await
+    };
+    // What it launched and never came is its to take back.
+    close("l2").await.unwrap();
+    // Once the session is there, only the person or the lead closes it.
+    put(launch("l3", Place::Worker, None)).await.unwrap();
+    put(launch("l3", Place::Worker, Some("s-web")))
+        .await
+        .unwrap();
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Idle),
+        listed(&running.work, "s-coord", "refunds", AgentState::Working),
+        listed(&running.work, "s-web", "web", AgentState::Working),
+    ]);
+    until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| a.session_id == "s-web")
+    })
+    .await;
+    let refused = close("l3").await.unwrap_err();
+    assert!(
+        refused.to_string().contains("is a coordinator"),
+        "{refused}"
+    );
 }

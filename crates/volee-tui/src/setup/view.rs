@@ -337,6 +337,7 @@ fn footer(wizard: &Wizard, keys: Lines) -> Lines {
                     Task::Config { .. } => "config.lua: your choices",
                     Task::Agents => "~/.claude/settings.json: volee's own hooks, nothing else",
                     Task::Theme(_) => "tui.json: the colors",
+                    Task::Lazygit => "tui.json: the diff offered first",
                     _ => continue,
                 };
                 lines.push((format!("  {file}"), fg(theme::DIM)));
@@ -419,7 +420,7 @@ fn content(
             )
         }
         Step::Ai => {
-            let (lines, cursor) = ais(wizard, found);
+            let (lines, cursor) = ais(wizard);
             dim(
                 &mut keys,
                 "↑↓ choose   ↵ open its session   m by hand   c check again   esc skip",
@@ -587,11 +588,19 @@ fn found_lines(found: &Detection, wizard: &Wizard, context: &Context<'_>) -> Lin
     let present: Vec<&str> = found
         .tools
         .iter()
-        .filter(|t| t.found)
+        .filter(|t| t.found && t.name != "lazygit")
         .map(|t| t.name.as_str())
         .collect();
     if !present.is_empty() {
         fact(&mut lines, "✓", &present.join(", "), "ok");
+    }
+    if found.tools.iter().any(|t| t.found && t.name == "lazygit") {
+        fact(
+            &mut lines,
+            "✓",
+            "lazygit",
+            "d can open it, beside volee's own diff",
+        );
     }
     for tool in found.tools.iter().filter(|t| !t.found) {
         let without = match tool.name.as_str() {
@@ -670,6 +679,10 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
                 "review every finished work with Claude (haiku, uses your quota)".to_owned(),
                 "off: you ask for a review on a finished work when you want one",
             ),
+            Item::Lazygit => (
+                "lazygit is here: offer it first when you press d on a change".to_owned(),
+                "off: volee's own diff first. d asks each time, and remembers the last one",
+            ),
             Item::Theme => (
                 format!(
                     "colors {}",
@@ -709,7 +722,7 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
     (lines, cursor)
 }
 
-fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
+fn ais(wizard: &Wizard) -> (Lines, usize) {
     let mut lines = Lines::new();
     let mut cursor = 0;
     for line in wizard
@@ -721,6 +734,9 @@ fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
                 Some(("✓ config.lua written".to_owned(), fg(theme::DIM)))
             }
             (Task::Agents, Ok(())) => Some(("✓ volee is connected".to_owned(), fg(theme::DIM))),
+            (Task::Lazygit, Ok(())) => {
+                Some(("✓ lazygit is offered first".to_owned(), fg(theme::DIM)))
+            }
             (Task::Theme(_), Ok(())) => Some(("✓ colors kept".to_owned(), fg(theme::DIM))),
             (Task::Project { .. } | Task::Ignore { .. } | Task::Roles(_), Ok(())) => None,
         })
@@ -762,13 +778,9 @@ fn ais(wizard: &Wizard, found: &Detection) -> (Lines, usize) {
         ));
     }
     blank(&mut lines);
-    let multiplexer = found.multiplexers.iter().find(|m| m.runs_in).map_or_else(
-        || "volee, in a terminal of its own".to_owned(),
-        |m| format!("a new {} tab", m.name),
-    );
     text(
         &mut lines,
-        format!("↵ opens a session in {multiplexer}: it reads, it cannot edit files,"),
+        "↵ opens a session here, in volee: it reads, it cannot edit files,",
     );
     text(
         &mut lines,
@@ -787,7 +799,7 @@ fn following(wizard: &Wizard) -> Lines {
     blank(&mut lines);
     let state = match wizard.session {
         Some("working") => "working",
-        Some("waits for you") => "waits for you: answer it in its tab",
+        Some("waits for you") => "waits for you: ↵ opens it here",
         Some("idle") => "idle",
         Some(_) => "ended",
         None if wizard.seen_session => "ended",
@@ -1031,7 +1043,7 @@ fn done(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> Lines {
         let Err(why) = outcome else { continue };
         let line = match task {
             Task::Ignore { name, .. } => format!("✗ ignoring {name}: {why}"),
-            Task::Theme(_) => format!("✗ {FILE}: {why}"),
+            Task::Theme(_) | Task::Lazygit => format!("✗ {FILE}: {why}"),
             Task::Config { .. } => format!("✗ config.lua: {why}"),
             Task::Agents => format!("✗ connecting the agents: {why}"),
             Task::Project { name, .. } => format!("✗ {name}: {why}"),

@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
@@ -46,9 +46,9 @@ expression: "screen(&mut app, width, height)"
 ╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ a agents…        lead, worker, mission, link, end          │╮
 │ Bash  pytest tests/orders -q                                                                                                 │ g git…           changes, review, fix, merge               ││
 │       Run the order tests                                                                                                    │ o open           everything volee knows of it              ││
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                │ u interface…     theme, sound, setup, demo                 ││
+│ y allow once  n deny  r reason  t terminal  o whole                                                                          │ u interface…     theme, sound, setup, demo                 ││
 │                                                                                                                              │ k keys           every key of this screen (also ?)         ││
 │ shop-api · feat/orders · worker of checkout                                                                                  │ n messages       your messages, questions first            ││
-│ ↵ View    L Link    o Open its card    / Filter                                                                              │ q quit           the daemon keeps running                  ││
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                                                    │ q quit           the daemon keeps running                  ││
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯
   MENU   api-orders                                                                                                                                                       esc close   ⌫ back

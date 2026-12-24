@@ -198,6 +198,13 @@ fn is_wrapper(p: &Proc, agent: Option<u32>) -> bool {
         && ((Some(p.ppid) == agent && runs_text) || p.command.contains("/shell-snapshots/"))
 }
 
+/// Whether `p` is the git Claude Code runs for itself (it watches the
+/// repository) or the shell it runs it in: both carry this setting, which it
+/// gives to no command of the agent.
+fn is_claudes_own(p: &Proc) -> bool {
+    p.command.contains("protocol.ext.allow=never")
+}
+
 /// The letters and digits of a command: what is left the same however a shell
 /// quotes it. The process table writes a line break as `\\012`.
 fn bare(command: &str) -> String {
@@ -360,6 +367,8 @@ impl<'a> Machine<'a> {
                 p.age_s >= MIN_AGE_S
                     && !is_wrapper(p, agent.pid)
                     && !NOISE.contains(&program_of(p))
+                    && !is_claudes_own(p)
+                    && !self.above(p).any(is_claudes_own)
                     && !told(p)
             })
             .map(|p| p.pid)

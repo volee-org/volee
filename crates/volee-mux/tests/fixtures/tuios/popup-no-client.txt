@@ -1,0 +1,1 @@
+{"error":{"code":"needs_client","hint":{"command":"tuios attach probe","detail":"the daemon has no viewport, so it cannot place a popup nobody is displaying. Attach a client and retry."},"message":"a popup is drawn on a screen, so it needs an attached client"}}

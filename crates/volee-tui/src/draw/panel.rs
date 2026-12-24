@@ -9,16 +9,31 @@ use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use super::{Frame, boxed, changes, color, percent, place_of, put, role, since};
 use crate::act;
-use crate::app::{App, Status, View};
+use crate::app::{App, Status};
+use crate::can::Do;
 use crate::theme::{self, fg};
 
 /// The keys that answer a held request from the panel.
-fn held_keys(view: View, kind: DecisionKind) -> &'static str {
+fn held_keys(app: &App, kind: DecisionKind) -> String {
     match kind {
         // The lists keep their own keys: nothing is decided from them.
-        _ if matches!(view, View::Journal | View::Worktrees) => "1 Tree, or 3 Messages, to decide",
-        DecisionKind::Permission => "y allow once  a always  n deny  r reason  t terminal  o whole",
-        DecisionKind::Question => "o answer here, or ↵ and answer in its view",
+        _ if app.on_a_list() => "1 Tree, or 3 Messages, to decide".to_owned(),
+        DecisionKind::Permission => app
+            .offered(&[
+                ("y allow once", Do::Allow),
+                ("a always", Do::AllowAlways),
+                ("n deny", Do::Deny),
+                ("r reason", Do::Deny),
+                ("t terminal", Do::Terminal),
+                ("o whole", Do::Open),
+            ])
+            .join("  "),
+        DecisionKind::Question => app
+            .offered(&[
+                ("o answer here", Do::Open),
+                ("↵ answer in its view", Do::View),
+            ])
+            .join("  "),
     }
 }
 
@@ -85,8 +100,8 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 }
             }
         }
-        let keys = held_keys(app.view, held.kind);
-        lines.push((keys.to_owned(), theme::LAVENDER.into()));
+        let keys = held_keys(app, held.kind);
+        lines.push((keys, theme::LAVENDER.into()));
         return lines;
     }
     match status {
@@ -147,7 +162,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 ));
             }
         }
-        Status::Idle => {
+        Status::Idle | Status::Merged => {
             if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {
                 lines.push((changes(agent), theme::GREEN.into()));
             }
@@ -253,6 +268,34 @@ fn wrap_advice(
         .collect()
 }
 
+/// What the selection offers now, on one line.
+fn keys(app: &App, status: Status, width: u16) -> String {
+    // "view in Rex" only where it applies.
+    let there = app.there().map(|there| format!("p view in {there}"));
+    let there = (there.as_deref().unwrap_or_default(), Do::There);
+    if status == Status::Finished {
+        let keys = [
+            ("d diff", Do::Diff),
+            ("o read the work", Do::Open),
+            ("f ask for a fix", Do::Fix),
+            ("↵ view", Do::View),
+            there,
+        ];
+        app.key_line(&keys, "   ", width)
+    } else {
+        let keys = [
+            ("↵ View", Do::View),
+            there,
+            ("d Diff", Do::Diff),
+            ("L Link", Do::Link),
+            ("o Open its card", Do::Open),
+            ("space a c Close mission", Do::CloseMission),
+            ("/ Filter", Do::Filter),
+        ];
+        app.key_line(&keys, "    ", width)
+    }
+}
+
 pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<String> {
     if app.selected.as_deref() == Some(crate::app::CLOSED) {
         closed(app, buffer, area);
@@ -330,21 +373,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         &whose(agent),
         fg(theme::DIM),
     );
-    // "view in Rex" only where it applies.
-    let there = app.there().map(|there| format!("p view in {there}"));
-    let keys = if status == Status::Finished {
-        let mut keys = vec!["d diff", "o read the work", "f ask for a fix", "↵ view"];
-        keys.extend(there.as_deref());
-        keys.join("   ")
-    } else {
-        let mut keys = vec!["↵ View"];
-        keys.extend(there.as_deref());
-        keys.extend(["L Link", "o Open its card", "/ Filter"]);
-        if app.selected_mission().is_some() {
-            keys.push("space a c Close mission");
-        }
-        keys.join("    ")
-    };
+    let keys = keys(app, status, width);
     put(
         buffer,
         inside.x + 1,

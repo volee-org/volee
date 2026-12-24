@@ -51,6 +51,17 @@ pub struct HookFilter {
     pub limit: Option<u32>,
 }
 
+fn read(row: &rusqlite::Row<'_>) -> rusqlite::Result<HookEvent> {
+    Ok(HookEvent {
+        seq: row.get(0)?,
+        received_at: row.get(1)?,
+        event: row.get(2)?,
+        session_id: row.get(3)?,
+        cwd: row.get(4)?,
+        payload: row.get(5)?,
+    })
+}
+
 impl Store {
     /// Stores a hook event and returns its sequence number.
     pub fn append_hook_event(&self, event: &NewHookEvent) -> Result<i64, StoreError> {
@@ -87,59 +98,50 @@ impl Store {
              ) ORDER BY seq ASC",
         )?;
         let limit = filter.limit.map_or(-1, i64::from);
-        let rows = statement.query_map(params![filter.session_id, limit], |row| {
-            Ok(HookEvent {
-                seq: row.get(0)?,
-                received_at: row.get(1)?,
-                event: row.get(2)?,
-                session_id: row.get(3)?,
-                cwd: row.get(4)?,
-                payload: row.get(5)?,
-            })
-        })?;
+        let rows = statement.query_map(params![filter.session_id, limit], read)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
-    /// When the first hook event of `session_id` was received.
-    pub fn first_hook_at(&self, session_id: &str) -> Result<Option<i64>, StoreError> {
-        Ok(self.connection.query_row(
-            "SELECT min(received_at) FROM hook_events WHERE session_id = ?1",
-            [session_id],
-            |row| row.get(0),
-        )?)
+    /// Gives `take` the events that may be about a message between agents, the
+    /// newest first, until it answers `false`. They only name `SendMessage` or
+    /// a message that arrived: the caller reads what each is.
+    pub fn each_message_event(
+        &self,
+        mut take: impl FnMut(HookEvent) -> bool,
+    ) -> Result<(), StoreError> {
+        // The condition of the index `hook_events_messages`, word for word:
+        // without it every event is read.
+        let mut statement = self.connection.prepare_cached(
+            "SELECT seq, received_at, event, session_id, cwd, payload FROM hook_events \
+             WHERE instr(payload, 'SendMessage') OR instr(payload, 'cross-session-message') \
+             ORDER BY seq DESC",
+        )?;
+        let mut rows = statement.query([])?;
+        while let Some(row) = rows.next()? {
+            if !take(read(row)?) {
+                break;
+            }
+        }
+        Ok(())
     }
 
-    /// The newest `limit` events of `session_id` whose name is one of
-    /// `events` and whose payload contains `containing`, oldest first.
-    pub fn hook_events_named(
+    /// Gives `take` each event of `session_id` stored after the one numbered
+    /// `after`, oldest first, without holding them all in memory.
+    pub fn each_hook_event(
         &self,
         session_id: &str,
-        events: &[&str],
-        containing: &str,
-        limit: u32,
-    ) -> Result<Vec<HookEvent>, StoreError> {
-        let names = vec!["?"; events.len()].join(", ");
-        let mut statement = self.connection.prepare_cached(&format!(
-            "SELECT seq, received_at, event, session_id, cwd, payload FROM ( \
-                 SELECT * FROM hook_events \
-                 WHERE session_id = ? AND instr(payload, ?) > 0 AND event IN ({names}) \
-                 ORDER BY seq DESC LIMIT {limit} \
-             ) ORDER BY seq ASC"
-        ))?;
-        let values = [session_id, containing]
-            .into_iter()
-            .chain(events.iter().copied());
-        let rows = statement.query_map(rusqlite::params_from_iter(values), |row| {
-            Ok(HookEvent {
-                seq: row.get(0)?,
-                received_at: row.get(1)?,
-                event: row.get(2)?,
-                session_id: row.get(3)?,
-                cwd: row.get(4)?,
-                payload: row.get(5)?,
-            })
-        })?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+        after: i64,
+        mut take: impl FnMut(HookEvent),
+    ) -> Result<(), StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT seq, received_at, event, session_id, cwd, payload FROM hook_events \
+             WHERE session_id = ?1 AND seq > ?2 ORDER BY seq ASC",
+        )?;
+        let mut rows = statement.query(params![session_id, after])?;
+        while let Some(row) = rows.next()? {
+            take(read(row)?);
+        }
+        Ok(())
     }
 }
 
@@ -170,29 +172,60 @@ mod tests {
     }
 
     #[test]
-    fn named_events_of_one_session_are_read_newest_first_within_the_limit() {
+    fn each_new_event_of_one_session_is_given_once_oldest_first() {
         let store = Store::open_in_memory().unwrap();
-        for (name, session, at) in [
-            ("SubagentStart", "s1", 1),
-            ("PreToolUse", "s1", 2),
-            ("SubagentStart", "s2", 3),
-            ("SubagentStop", "s1", 4),
-        ] {
+        for (name, session) in [("A", "s1"), ("B", "s2"), ("C", "s1"), ("D", "s1")] {
             store
-                .append_hook_event(&event(name, Some(session), at))
+                .append_hook_event(&event(name, Some(session), 1))
                 .unwrap();
         }
-        let read = |containing, limit| {
+        let after = |seq| {
+            let mut names = Vec::new();
             store
-                .hook_events_named("s1", &["SubagentStart", "SubagentStop"], containing, limit)
-                .unwrap()
-                .into_iter()
-                .map(|e| e.event)
-                .collect::<Vec<_>>()
+                .each_hook_event("s1", seq, |event| names.push(event.event))
+                .unwrap();
+            names
         };
-        assert_eq!(read("", 10), ["SubagentStart", "SubagentStop"]);
-        assert_eq!(read("", 1), ["SubagentStop"]);
-        assert_eq!(read("Stop", 10), ["SubagentStop"]);
+        assert_eq!(after(0), ["A", "C", "D"]);
+        assert_eq!(after(3), ["D"]);
+        assert_eq!(after(4), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_events_about_messages_are_found_by_their_index_newest_first() {
+        let store = Store::open_in_memory().unwrap();
+        for text in ["ls", "SendMessage", "cat", "<cross-session-message>"] {
+            let mut event = event("PreToolUse", Some("s1"), 1);
+            event.payload = format!("{{\"x\":\"{text}\"}}");
+            store.append_hook_event(&event).unwrap();
+        }
+        let mut seen = Vec::new();
+        store
+            .each_message_event(|event| {
+                seen.push(event.seq);
+                true
+            })
+            .unwrap();
+        assert_eq!(seen, [4, 2]);
+        seen.clear();
+        store
+            .each_message_event(|event| {
+                seen.push(event.seq);
+                false
+            })
+            .unwrap();
+        assert_eq!(seen, [4]);
+        let plan: String = store
+            .connection
+            .query_row(
+                "EXPLAIN QUERY PLAN SELECT * FROM hook_events WHERE \
+                 instr(payload, 'SendMessage') OR instr(payload, 'cross-session-message') \
+                 ORDER BY seq DESC",
+                [],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(plan.contains("hook_events_messages"), "{plan}");
     }
 
     #[test]

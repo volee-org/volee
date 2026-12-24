@@ -74,6 +74,7 @@ mod error;
 mod forge;
 mod parse;
 mod remote;
+mod replay;
 pub mod sensitive;
 
 pub use cli::GitCli;
@@ -82,6 +83,7 @@ pub use forge::{
     BranchHead, Forge, ForgeStatus, GhCli, MERGED_READ, MergeMethod, MergedPullRequest,
 };
 pub use remote::RepoSlug;
+pub use replay::{Replay, taken_back};
 
 /// Everything volee asks of git.
 ///

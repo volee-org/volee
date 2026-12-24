@@ -13,6 +13,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Act, Call, Open};
+use crate::can::Do;
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
 use crate::motion::Motion;
 use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
@@ -123,6 +124,8 @@ pub enum Status {
     Idle,
     /// Ended with an error.
     Failed,
+    /// At rest, its work merged.
+    Merged,
     /// Its process ended.
     Gone,
 }
@@ -145,6 +148,7 @@ impl Status {
             Self::Working => "working".to_owned(),
             Self::Waits(1) => "1 waits".to_owned(),
             Self::Waits(n) => format!("{n} wait"),
+            Self::Merged => "merged".to_owned(),
             Self::Idle => "idle".to_owned(),
             Self::Failed => "failed".to_owned(),
             Self::Gone => "ended".to_owned(),
@@ -154,7 +158,7 @@ impl Status {
     pub(crate) fn glyph(self) -> &'static str {
         match self {
             Self::Permission | Self::Question | Self::Waiting | Self::Waits(_) => "◉",
-            Self::Finished => "✓",
+            Self::Finished | Self::Merged => "✓",
             Self::Working => "●",
             Self::Idle => "○",
             Self::Failed => "✗",
@@ -172,8 +176,9 @@ impl Status {
             Self::Finished => 4,
             Self::Working => 5,
             Self::Waits(_) => 6,
-            Self::Idle => 7,
-            Self::Gone => 8,
+            Self::Merged => 7,
+            Self::Idle => 8,
+            Self::Gone => 9,
         }
     }
 }
@@ -214,6 +219,8 @@ pub enum Overlay {
     /// The question that asks to update the connection to Claude Code, whose
     /// settings file is named.
     Update(PathBuf),
+    /// Which diff to open.
+    Diff(Box<crate::act::diff::Choice>),
 }
 
 /// What `see` found, to tell the person.
@@ -223,6 +230,16 @@ pub struct Report {
     pub title: String,
     /// Its lines.
     pub lines: Vec<String>,
+}
+
+impl Report {
+    /// What stays on screen while `name` starts.
+    pub(crate) fn starting(kind: &str, name: &str) -> Self {
+        Self {
+            title: format!("new {kind}"),
+            lines: vec![format!("Starting {name}…")],
+        }
+    }
 }
 
 /// What happens outside the state.
@@ -270,6 +287,10 @@ pub enum Effect {
     },
     /// Open an editor or the diff tool.
     Open(Open),
+    /// Start this tool in the popup that just opened.
+    Tool(Box<crate::popup::Tool>),
+    /// Send this to the tool in the popup.
+    ToTool(volee_live::Input),
     /// Read or write for the setup.
     Setup(Ask),
     /// Write the connection to Claude Code again: the person pressed Enter.
@@ -315,13 +336,33 @@ pub struct App {
     pub help_scroll: usize,
     /// The live view of an agent, over everything.
     pub(crate) live: Option<crate::live::LiveView>,
+    /// The requests of the other agents, over the live view.
+    pub(crate) asks: Option<crate::asks::Asks>,
+    /// What the badge of the live view remembers.
+    pub(crate) watch: crate::asks::Watch,
+    /// Texts refused late, given back once the hands are free.
+    pub(crate) unsent: std::collections::VecDeque<(String, Vec<String>, String)>,
+    /// The keys dropped since something changed by itself.
+    pub(crate) guard: crate::guard::Guard,
+    /// The popup, over everything else.
+    pub(crate) popup: Option<crate::popup::Popup>,
+    /// When the tool of the last popup ended by itself.
+    pub(crate) popup_ended: Option<i64>,
     /// The session that can be gone to in the multiplexer volee runs in, and
     /// that multiplexer.
     pub(crate) there: Option<(String, &'static str)>,
     /// The multiplexer of each session whose pane was found for sure.
     pub(crate) panes: BTreeMap<String, &'static str>,
+    /// The second tab of Messages.
+    pub(crate) talk: crate::talk::Talk,
+    /// Where a click chooses a message of it, by its place in the page.
+    pub(crate) talk_hits: Vec<(Rect, usize)>,
     /// One line to say in the bottom bar, until the next key.
     pub(crate) note: Option<String>,
+    /// What was said while the person was typing, oldest first.
+    pub(crate) unheard: std::collections::VecDeque<Report>,
+    /// Until when `note` outlives the keys typed: it was said by itself.
+    pub(crate) note_until: i64,
     /// The multiplexer volee runs in, for the top bar.
     pub inside: Option<&'static str>,
     /// The invented machine of the demo, when this interface is one.
@@ -400,9 +441,11 @@ impl App {
             .selected
             .as_deref()
             .and_then(|id| self.urgent().iter().position(|a| a.session_id == id));
+        self.follow_work(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
         self.snapshot = snapshot;
         self.connection = Connection::Online;
+        self.talk_is_old();
         // Before the selection of an agent that is gone moves elsewhere.
         self.follow_lines();
         let asked = self
@@ -440,6 +483,7 @@ impl App {
         }
         self.observe();
         self.settle();
+        self.watch_asks();
         (moved && self.view == View::Worktrees)
             .then(|| self.read_worktrees())
             .flatten()
@@ -495,6 +539,13 @@ impl App {
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
             _ if agent.finished => Status::Finished,
+            // At rest with its work in the base; the commit tells it from a
+            // branch with nothing on it yet.
+            _ if agent.changes.is_some_and(|c| c.merged && !c.dirty)
+                && agent.merged_commit.is_some() =>
+            {
+                Status::Merged
+            }
             _ => Status::Idle,
         }
     }
@@ -518,7 +569,7 @@ impl App {
 
     pub(crate) fn status(&self, agent: &UiAgent) -> Status {
         let own = self.own_status(agent);
-        if matches!(own, Status::Idle | Status::Finished) {
+        if matches!(own, Status::Idle | Status::Merged | Status::Finished) {
             let waiting = self
                 .under(&agent.session_id)
                 .iter()
@@ -843,24 +894,21 @@ impl App {
         }
     }
 
-    /// `p`: go to the agent in the multiplexer where that applies, and
+    /// `p` and `shift+enter`: go to the agent in the multiplexer volee runs in,
+    /// to its pane or else to a tab of its own, where that applies, and
     /// otherwise find out why not, to say it.
     pub(crate) fn go_there(&mut self) -> Option<Effect> {
-        if matches!(self.connection, Connection::Offline(_)) {
-            self.note = Some("The daemon is unreachable: it says where agents are.".to_owned());
-            return None;
+        let why = match self.can_press(Do::There) {
+            Ok(()) => return Some(Effect::See(self.selected.clone()?)),
+            Err(why) => why,
+        };
+        // The look knows more than the last one said: it goes there, or says
+        // which pane it is.
+        if matches!(self.connection, Connection::Online) && self.selected_agent().is_some() {
+            return Some(Effect::Where(self.selected.clone()?));
         }
-        let session = self.selected.clone()?;
-        Some(if self.there().is_some() {
-            Effect::See(session)
-        } else {
-            Effect::Where(session)
-        })
-    }
-
-    /// Where a launched agent goes.
-    pub(crate) fn launches_in(&self) -> Where {
-        crate::terminal::Way::for_new(self.inside).place()
+        self.say(why);
+        None
     }
 
     /// The dialog of `+`, on the selection's repository.
@@ -946,12 +994,24 @@ impl App {
             KeyCode::Char(key) => {
                 let found = crate::leader::at(&path)?.iter().find(|e| e.key == key)?;
                 match found.to {
+                    // A group with nothing to do now says why, as its first
+                    // line would.
+                    crate::leader::To::Group(_) if found.offered(self).is_err() => {
+                        self.overlay = None;
+                        self.say(found.offered(self).err()?);
+                    }
                     crate::leader::To::Group(_) => {
                         path.push(key);
                         self.overlay = Some(Overlay::Leader(path));
                     }
                     crate::leader::To::Do(act) => {
                         self.overlay = None;
+                        // The session it would act on just took the place of
+                        // the one the menu was opened for.
+                        if self.guarded() && act.on_the_selection() {
+                            self.dropped("key");
+                            return None;
+                        }
                         return self.leader_do(act);
                     }
                 }
@@ -964,12 +1024,17 @@ impl App {
     /// What an action of the menu does.
     fn leader_do(&mut self, act: crate::leader::Act) -> Option<Effect> {
         use crate::leader::Act;
+        // Why a mission stays open takes more than a line: `close_key` says it.
+        if act != Act::CloseMission
+            && let Some(Err(why)) = act.needs().map(|what| self.can(what))
+        {
+            self.say(why);
+            return None;
+        }
         let new = |app: &mut Self, kind: launch::Kind| {
-            if matches!(app.connection, Connection::Online) {
-                let mut form = app.new_form();
-                form.open_as(kind);
-                app.overlay = Some(Overlay::New(Box::new(form)));
-            }
+            let mut form = app.new_form();
+            form.open_as(kind);
+            app.overlay = Some(Overlay::New(Box::new(form)));
         };
         match act {
             Act::NewWorker => new(self, launch::Kind::Worker),
@@ -984,33 +1049,18 @@ impl App {
                 )));
             }
             Act::TellRole => {
-                let agent = self.selected_agent()?;
-                if agent
-                    .role_notice
-                    .as_ref()
-                    .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
-                {
-                    let session = agent.session_id.clone();
-                    return Some(Effect::Call(Call::TellRole(session)));
-                }
-                self.note = Some("no role waits to be told to this session.".to_owned());
+                let session = self.selected_agent()?.session_id.clone();
+                return Some(Effect::Call(Call::TellRole(session)));
             }
             Act::CloseMission => return self.close_key(),
             Act::EndAgent => return self.end_key(),
-            Act::Work(c) => return self.work_key(c).flatten(),
-            Act::Card => {
-                if self.selected_agent().is_some_and(|a| self.shown(a)) {
-                    self.overlay = Some(Overlay::Card);
-                }
-            }
+            Act::Work(c) => return self.work_key(c),
+            Act::Card => self.overlay = Some(Overlay::Card),
             Act::Setup => return self.open_setup(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
             Act::Demo => {
-                if self.demo.is_none() && self.snapshot.agents.is_empty() {
-                    return Some(Effect::Demo);
-                }
-                self.note = Some("the demo is offered while no session is open.".to_owned());
+                return Some(Effect::Demo);
             }
             Act::Keys => {
                 self.help_scroll = 0;
@@ -1051,7 +1101,7 @@ impl App {
     /// to update it. Nothing is asked over another window or the setup; the
     /// question comes back at the next start.
     pub(crate) fn offer_update(&mut self, file: PathBuf) {
-        if self.overlay.is_none() && self.setup.is_none() && self.live.is_none() {
+        if !self.hands_full() {
             self.overlay = Some(Overlay::Update(file));
         }
     }
@@ -1073,6 +1123,11 @@ impl App {
             && let Some(attach) = &attach
         {
             wizard.reopen = Some(attach.clone());
+        }
+        if let SetupReply::Wrote(wrote) = &reply
+            && wrote.contains(&(crate::setup::Task::Lazygit, Ok(())))
+        {
+            self.act.shown = crate::act::diff::Shown::Lazygit;
         }
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
@@ -1149,7 +1204,6 @@ impl App {
     }
 
     pub(crate) fn form_key(&mut self, key: KeyCode) -> Option<Effect> {
-        let place = self.launches_in();
         let Some(Overlay::New(form)) = &mut self.overlay else {
             return None;
         };
@@ -1182,7 +1236,10 @@ impl App {
             FormKey::AddPath => {
                 match main {
                     Some(Ok(repo)) => form.add_repository(repo),
-                    Some(Err(why)) => form.refuse(why),
+                    Some(Err(why)) => {
+                        form.ask_path();
+                        form.refuse(why);
+                    }
                     None => form.refuse("type the path of a repository".to_owned()),
                 }
                 None
@@ -1207,14 +1264,15 @@ impl App {
                     form.refuse_name(taken);
                     return None;
                 }
-                if let Err(why) = launch::plan(&request, &self.launching, "…", place) {
+                if let Err(why) = launch::plan(&request, &self.launching, "…", Where::Background)
+                {
                     form.refuse(why);
                     return None;
                 }
-                self.overlay = Some(Overlay::Told(Report {
-                    title: format!("new {}", request.kind.word()),
-                    lines: vec![format!("Starting {}…", request.name)],
-                }));
+                self.overlay = Some(Overlay::Told(Report::starting(
+                    request.kind.word(),
+                    &request.name,
+                )));
                 Some(Effect::Launch(Box::new(request)))
             }
         }
@@ -1225,13 +1283,54 @@ impl App {
         if key.kind == KeyEventKind::Release {
             return None;
         }
-        if self.live.is_some() {
-            return self.live_key(key);
+        if self.drops(key) {
+            return None;
         }
-        self.note = None;
-        let effect = self.press(key);
-        self.arm();
-        self.played(effect)
+        if self.popup.is_some() {
+            return self.popup_key(key);
+        }
+        if self.late_for_the_popup() && self.drops_late(key) {
+            return None;
+        }
+        if self.asks.is_some() {
+            let effect = self.asks_key(key);
+            self.arm();
+            return self.played(effect);
+        }
+        if self.late_for_the_asks() && self.drops_late(key) {
+            return None;
+        }
+        let effect = if self.live.is_some() {
+            self.live_key(key)
+        } else {
+            if self.now >= self.note_until {
+                self.note = None;
+            }
+            // `shift+enter` is `p` wherever `enter` opens the agent.
+            let there = key.code == KeyCode::Enter
+                && key.modifiers.contains(KeyModifiers::SHIFT)
+                && self.on_an_agent();
+            let effect = self.press(if there {
+                KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)
+            } else {
+                key
+            });
+            self.arm();
+            self.played(effect)
+        };
+        self.catch_up();
+        effect
+    }
+
+    /// Whether the keys are those of an agent: no window, no text to type.
+    fn on_an_agent(&self) -> bool {
+        self.setup.is_none()
+            && self.overlay.is_none()
+            && !self.filtering
+            && matches!(
+                self.act.mode,
+                crate::act::Mode::None | crate::act::Mode::Request(_) | crate::act::Mode::Work(_)
+            )
     }
 
     // One key per line, read from top to bottom.
@@ -1268,6 +1367,9 @@ impl App {
                 }
             }
             return None;
+        }
+        if let Some(Overlay::Diff(choice)) = self.overlay.clone() {
+            return self.diff_key(*choice, key.code);
         }
         if matches!(self.overlay, Some(Overlay::Update(_))) {
             return match key.code {
@@ -1365,12 +1467,14 @@ impl App {
                 self.overlay = Some(Overlay::Help);
             }
             KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
-            code if crate::gestures::LINK.is(code) => self.open_link(),
-            KeyCode::Char('o') => {
-                if self.selected_agent().is_some_and(|a| self.shown(a)) {
-                    self.overlay = Some(Overlay::Card);
-                }
-            }
+            code if crate::gestures::LINK.is(code) => match self.can_press(Do::Link) {
+                Ok(()) => self.open_link(),
+                Err(why) => self.say(why),
+            },
+            KeyCode::Char('o') => match self.can_press(Do::Open) {
+                Ok(()) => self.overlay = Some(Overlay::Card),
+                Err(why) => self.say(why),
+            },
             KeyCode::Char(c @ '1'..='5') => {
                 self.view = View::ALL[usize::from(c as u8 - b'1')];
                 self.opened = true;
@@ -1391,7 +1495,12 @@ impl App {
             }
             KeyCode::Tab => self.next_zone(1),
             KeyCode::BackTab => self.next_zone(-1),
-            KeyCode::Char('.') => self.show_hidden = !self.show_hidden,
+            KeyCode::Char('.') => match self.can_press(Do::Hidden) {
+                Ok(()) => self.show_hidden = !self.show_hidden,
+                Err(why) => self.say(why),
+            },
+            // Never refused, whatever the list: what follows is a text, and
+            // its letters would act as keys.
             KeyCode::Char('/') => self.filtering = true,
             KeyCode::Esc => {
                 if !self.filter.is_empty() {
@@ -1405,10 +1514,13 @@ impl App {
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
                 self.closed_open = !self.closed_open;
             }
-            KeyCode::Enter => {
-                let id = self.selected_agent()?.session_id.clone();
-                return self.view_agent(id);
-            }
+            KeyCode::Enter => match self.can_press(Do::View) {
+                Ok(()) => {
+                    let id = self.selected_agent()?.session_id.clone();
+                    return self.view_agent(id);
+                }
+                Err(why) => self.say(why),
+            },
             KeyCode::Char('p') => return self.go_there(),
             _ => {}
         }
@@ -1418,16 +1530,29 @@ impl App {
     /// A click selects, the wheel moves; in the view, the wheel goes to the
     /// agent.
     pub fn mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
+        if self.popup.is_some() {
+            return self.popup_mouse(mouse);
+        }
+        if self.asks.is_some() {
+            self.asks_mouse(mouse);
+            return None;
+        }
         if self.live.is_some() {
             return self.live_mouse(mouse);
         }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 let at = Position::new(mouse.column, mouse.row);
+                let hit = self.talk_hits.iter().find(|(r, _)| r.contains(at));
+                if let Some(place) = hit.map(|(_, place)| *place) {
+                    self.talk_choose(place);
+                }
                 if let Some((_, id)) = self.hits.iter().rev().find(|(r, _)| r.contains(at)) {
                     self.selected = Some(id.clone());
                 }
             }
+            MouseEventKind::ScrollUp if self.on_the_talk() => self.talk_step(-1),
+            MouseEventKind::ScrollDown if self.on_the_talk() => self.talk_step(1),
             MouseEventKind::ScrollUp => self.step(-1),
             MouseEventKind::ScrollDown => self.step(1),
             _ => {}

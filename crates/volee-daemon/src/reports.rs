@@ -39,6 +39,7 @@ use volee_proto::report::ReportView;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
 use crate::delegation;
+use crate::digest::{Digest, Wrote};
 
 /// The name of the file, in the state directory.
 pub(crate) const FILE: &str = "child-reports.json";
@@ -47,6 +48,11 @@ pub(crate) const FILE: &str = "child-reports.json";
 /// Code also starts the process of a session at rest, and nothing then makes
 /// the session read what the hook answered.
 pub(crate) const HOOKS: [&str; 3] = ["UserPromptSubmit", "PreToolUse", "PostToolUse"];
+/// The tools whose call waits for the person: what goes with their
+/// `PreToolUse` is read only with the answer, which `PostToolUse` proves.
+pub(crate) const ASKING: [&str; 2] = ["AskUserQuestion", "ExitPlanMode"];
+/// Why a report waits meanwhile.
+const ASKS: &str = "it asked a question, and reads it with the answer";
 /// The longest a wake carries its reports, after which a hook may hand
 /// them over again: more than a resume and its confirmation take.
 pub(crate) const SENDING_MS: i64 = 5 * 60_000;
@@ -78,9 +84,6 @@ const ENDED_KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// A session with no process is taken for dead in the middle of its turn only
 /// after this long without a hook: a resume shows none for a moment.
 pub(crate) const DEAD_MS: i64 = 60_000;
-/// How many of the newest events of a kind are read for the ones of the
-/// session itself, passing over its subagents'.
-const WINDOW: u32 = 20;
 /// How many reports are kept, delivered or not, as history.
 const KEPT_REPORTS: usize = 400;
 /// The longest quote of a child's last words.
@@ -231,6 +234,10 @@ pub(crate) struct File {
     /// started again to read a report.
     #[serde(default)]
     pub(crate) ended: BTreeMap<String, i64>,
+    /// When the newest report that was let go was made: of what was asked
+    /// before, nothing here says any more whether it was reported.
+    #[serde(default)]
+    pub(crate) let_go_at: Option<i64>,
 }
 
 /// What a parent is now, as far as waking goes.
@@ -281,15 +288,6 @@ pub(crate) struct StopFacts {
     pub(crate) wrote: Option<Wrote>,
     /// When it was last given a prompt.
     pub(crate) prompted: Option<i64>,
-}
-
-/// A message sent with `SendMessage`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Wrote {
-    pub(crate) seq: i64,
-    pub(crate) to: String,
-    pub(crate) words: String,
-    pub(crate) at: i64,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -1103,9 +1101,11 @@ impl File {
             let extra = self.reports.len() - KEPT_REPORTS;
             // The oldest that are settled go first; a waiting one stays.
             let mut dropped = 0;
+            let let_go_at = &mut self.let_go_at;
             self.reports.retain(|r| {
                 if dropped < extra && r.state != NoticeState::Waiting {
                     dropped += 1;
+                    *let_go_at = (*let_go_at).max(Some(r.created_at));
                     false
                 } else {
                     true
@@ -1244,6 +1244,24 @@ impl File {
         }
     }
 
+    /// `parent` starts a call that waits for an answer: nothing handed over
+    /// now would be read before it comes. Its reports wait for the hook of
+    /// the call's result, and say so. Whether that changed something.
+    pub(crate) fn hold_back(&mut self, parent: &str, now: i64) -> bool {
+        let mut changed = false;
+        for report in &mut self.reports {
+            if report.parent == parent
+                && report.state == NoticeState::Waiting
+                && !report.in_flight(now)
+                && report.why.as_deref() != Some(ASKS)
+            {
+                report.why = Some(ASKS.to_owned());
+                changed = true;
+            }
+        }
+        changed
+    }
+
     /// What a hook of `parent` carries: every report that waits for it.
     pub(crate) fn take(
         &mut self,
@@ -1267,6 +1285,20 @@ impl File {
         let ids: Vec<String> = waiting.iter().map(|r| r.id.clone()).collect();
         self.delivered(&ids, &format!("hook {hook}"), now);
         Some((text, waiting))
+    }
+
+    /// Whether the report on what `child` was asked at `asked` is here, or
+    /// may have been let go. A volee before 0.23 let the oldest go once the
+    /// file was full, without a word.
+    pub(crate) fn may_have_told(&self, child: &str, asked: i64) -> bool {
+        let full = self.reports.len() >= KEPT_REPORTS;
+        let oldest = self.reports.iter().map(|r| r.created_at).min();
+        let gone = self.let_go_at.max(oldest.filter(|_| full));
+        gone.is_some_and(|at| asked <= at)
+            || self
+                .reports
+                .iter()
+                .any(|r| r.child == child && r.created_at >= asked)
     }
 
     /// The interface's view of the reports made for `parent`.
@@ -1334,6 +1366,35 @@ pub(crate) fn update<T>(
     Ok(out)
 }
 
+/// Forgets the settled reports made before `before`, but the newest of each
+/// parent: the interface shows it. What a report quotes is kept no longer than
+/// the events it was made from (ADR 0044).
+pub(crate) fn forget_old(path: &Path, before: i64) -> std::io::Result<usize> {
+    if !path.exists() {
+        return Ok(0);
+    }
+    update(path, |file| {
+        let mut newest: BTreeMap<String, i64> = BTreeMap::new();
+        for report in &file.reports {
+            let at = newest.entry(report.parent.clone()).or_default();
+            *at = report.created_at.max(*at);
+        }
+        let had = file.reports.len();
+        let let_go_at = &mut file.let_go_at;
+        file.reports.retain(|r| {
+            let kept = r.state == NoticeState::Waiting
+                || r.created_at >= before
+                || newest.get(&r.parent) == Some(&r.created_at);
+            if !kept {
+                *let_go_at = (*let_go_at).max(Some(r.created_at));
+            }
+            kept
+        });
+        let gone = had - file.reports.len();
+        (gone, gone > 0)
+    })
+}
+
 /// The file, read under the lock.
 pub(crate) fn read(path: &Path) -> File {
     let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
@@ -1355,69 +1416,28 @@ pub(crate) fn program() -> String {
         })
 }
 
-/// What the hooks of `session` say of its last turn. A subagent's are passed
-/// over: they carry its `agent_id`.
-fn stop_facts(store: &volee_store::Store, session: &str) -> StopFacts {
-    let newest = |events: &[&str], containing: &str| {
-        store
-            .hook_events_named(session, events, containing, WINDOW)
-            .unwrap_or_default()
-            .into_iter()
-            .rev()
-            .find_map(|event| {
-                let value: serde_json::Value =
-                    serde_json::from_str(&event.payload).unwrap_or_default();
-                value
-                    .get("agent_id")
-                    .is_none_or(serde_json::Value::is_null)
-                    .then_some((event, value))
-            })
+/// What the hooks of a session say of its last turn.
+fn stop_facts(digest: &Digest) -> StopFacts {
+    let ended = digest.ended.clone();
+    let after = ended.as_ref().map(|ended| ended.seq);
+    let facts = StopFacts {
+        open: digest
+            .active
+            .filter(|(seq, _)| after.is_none_or(|ended| *seq > ended)),
+        wrote: digest.wrote.clone(),
+        prompted: digest.prompted,
+        ..StopFacts::default()
     };
-    let stop = newest(&["Stop", "StopFailure"], "");
-    let active = newest(&["UserPromptSubmit", "PreToolUse", "PostToolUse"], "");
-    let prompted = newest(&["UserPromptSubmit"], "").map(|(event, _)| event.received_at);
-    let wrote =
-        newest(&["PreToolUse"], "\"tool_name\":\"SendMessage\"").and_then(|(event, value)| {
-            let input = value.get("tool_input")?;
-            let text = |key: &str| input.get(key).and_then(serde_json::Value::as_str);
-            Some(Wrote {
-                seq: event.seq,
-                to: text("to")?.to_owned(),
-                words: text("message").or_else(|| text("summary"))?.to_owned(),
-                at: event.received_at,
-            })
-        });
-    let ended = stop.as_ref().map(|(event, _)| event.seq);
-    let open = active
-        .map(|(event, _)| (event.seq, event.received_at))
-        .filter(|(seq, _)| ended.is_none_or(|ended| *seq > ended));
-    let Some((stop, value)) = stop else {
-        return StopFacts {
-            open,
-            wrote,
-            prompted,
-            ..StopFacts::default()
-        };
-    };
-    let text = |key: &str| {
-        value
-            .get(key)
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_owned)
+    let Some(ended) = ended else {
+        return facts;
     };
     StopFacts {
-        last_words: text("last_assistant_message"),
-        background_tasks: value
-            .get("background_tasks")
-            .and_then(serde_json::Value::as_array)
-            .map_or(0, Vec::len),
-        turn: Some(stop.seq),
-        at: Some(stop.received_at),
-        error: (stop.event == "StopFailure")
-            .then(|| text("error").unwrap_or_else(|| "unknown".to_owned())),
-        open,
-        wrote,
-        prompted,
+        last_words: ended.words,
+        background_tasks: ended.background,
+        turn: Some(ended.seq),
+        at: Some(ended.at),
+        error: ended.error,
+        ..facts
     }
 }
 
@@ -1573,6 +1593,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
             );
             let handle = tokio::runtime::Handle::current();
             let (memory, latest) = (Arc::clone(&memory), watcher.snapshots.clone());
+            let stopping = stop.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 round(
                     &path,
@@ -1585,6 +1606,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
                     wake,
                     delegation.on(),
                     &latest,
+                    &stopping,
                     &mut memory.lock().unwrap_or_else(PoisonError::into_inner),
                 );
             })
@@ -1610,6 +1632,7 @@ fn round(
     wake: bool,
     lead_answers: bool,
     latest: &watch::Receiver<Option<Arc<Snapshot>>>,
+    stop: &watch::Receiver<bool>,
     memory: &mut Memory,
 ) {
     let now = now_ms();
@@ -1654,14 +1677,8 @@ fn round(
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
         let last = |session: &str| {
-            store
-                .hook_events(&volee_store::HookFilter {
-                    session_id: Some(session.to_owned()),
-                    limit: Some(1),
-                })
-                .ok()?
-                .pop()
-                .map(|event| (event.event, event.received_at))
+            let last = agents.digests().of(&store, session).last.clone()?;
+            Some((last.event, last.at))
         };
         let mut whole = snapshot.clone();
         whole
@@ -1671,7 +1688,12 @@ fn round(
             .agents
             .iter()
             .filter(|a| a.parent.is_some() || a.place == Place::Lead)
-            .map(|a| (a.session_id.clone(), stop_facts(&store, &a.session_id)))
+            .map(|a| {
+                (
+                    a.session_id.clone(),
+                    stop_facts(&agents.digests().of(&store, &a.session_id)),
+                )
+            })
             .collect();
         let with_workers: HashSet<String> = launches
             .into_iter()
@@ -1765,6 +1787,8 @@ fn round(
                 }
                 unheard.extend(gone);
             }
+            // The next daemon wakes it.
+            Step::Wake { .. } if *stop.borrow() => break,
             Step::Wake { parent, ids } => {
                 // The wakes before this one took time: everything is looked
                 // at again, right before it leaves.

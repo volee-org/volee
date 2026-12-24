@@ -15,7 +15,7 @@ import re
 
 import journey as J
 import nomux as N
-from common import processes, to_field
+from common import launch, to_field
 
 TASK = ("Corrige le bug de connexion du formulaire de login et ajoute un test. "
         "(Essai : dis seulement ok, sans utiliser d'outil.)")
@@ -72,11 +72,7 @@ def run(j):
     ui.type(TASK)
     ui.keys("Tab", "Tab", "Right", "Right")
     j.check("the model is haiku", ui.sees("model        \u2039 haiku \u203a"))
-    ui.keys("Enter")
-    found = j.wait(lambda: [p for p in processes("--name " + worker)
-                            if "/claude " in p and "--session-id" in p], 60)
-    j.require("a claude process runs under the worker's name", found)
-    ui.keys("Escape")
+    launch(j, ui, worker)
     j.require("volee follows it as a worker",
               j.wait(lambda: any(a.get("name") == worker
                                  for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))

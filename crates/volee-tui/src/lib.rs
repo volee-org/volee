@@ -20,12 +20,15 @@
 #[allow(clippy::option_option, clippy::single_match_else)]
 pub mod act;
 pub mod app;
+mod asks;
+mod can;
 mod chime;
 pub mod close;
 mod demo;
 pub mod draw;
 mod end;
 mod gestures;
+mod hear;
 mod leader;
 pub mod link;
 
@@ -35,10 +38,12 @@ pub mod list;
 mod live;
 mod motion;
 mod picker;
+mod popup;
 mod run;
 pub mod see;
 pub mod setup;
 pub mod stale;
+mod talk;
 mod teach;
 pub mod terminal;
 pub mod theme;
@@ -46,6 +51,7 @@ mod tree;
 
 #[cfg(test)]
 mod fixture;
+mod guard;
 #[cfg(test)]
 mod screen_tests;
 

@@ -13,7 +13,9 @@ live data on its own gives as many answers as there are readers.
 ## Decision
 
 - One daemon (`volee daemon`) owns all state. A client starts it when none
-  answers; `volee daemon install` can start it at login.
+  answers; `volee daemon install` can start it at login. It holds a lock until
+  its process is gone, not only until it stops listening: work that cannot be
+  cut, such as a merge, may still write. The next one waits for that lock.
 - Clients speak JSON-RPC 2.0, one object per line, on a Unix socket only the
   person can open. They subscribe to a snapshot and receive a new one on each
   change; nobody polls the daemon.

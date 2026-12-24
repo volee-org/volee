@@ -124,10 +124,18 @@ for its lead. Reports wait in `child-reports.json` of the state directory, with
 the key of each event already said. The hook server hands every waiting report
 to the parent's next `UserPromptSubmit`, `PreToolUse` or `PostToolUse` (not
 `SessionStart`: Claude Code restarts a resting session when it updates, and
-nothing reads it then); a parent at rest is woken through the fix request's two paths
+nothing reads it then; nor the `PreToolUse` of a question, read only with its
+answer, which `PostToolUse` carries); a parent at rest is woken through the fix request's two paths
 (its socket, or `claude --bg --resume`), at most once a minute, and the
 delivery is confirmed by its transcript. Each step is a `report` line of the
 journal.
+
+## Messages between agents
+
+`between.rs` ([ADR 0044](../adr/0044-the-messages-between-agents.md)) answers
+`messages.between`: the text of each `SendMessage`, read from the stored events
+only when it is asked for, with the reports above. A partial index
+finds them.
 
 ## Who answers
 
@@ -151,7 +159,8 @@ agent you asked ([ADR 0019](../adr/0019-closing-a-mission.md),
 ## Store
 
 One SQLite database (`volee.db`, WAL) in the state directory: hook events (raw,
-appended), questions, launch records and closed missions, the journal, line
+appended, erased after 14 days once the summary of their session is stored,
+[ADR 0043](../adr/0043-old-events-are-erased.md)), questions, launch records and closed missions, the journal, line
 comments, reviews and their findings, risk overrides, the one-line description
 of each agent ([ADR 0033](../adr/0033-agent-description.md)), and caches (merged
 branches, pull requests). A newer volee upgrades it the first time it opens it,

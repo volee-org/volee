@@ -52,7 +52,7 @@ it cannot be read, the screen shows what git and the hooks know.
 
 | Key | Effect |
 | --- | --- |
-| `d` | The diff, in your tool ([`diff`](configuration.md#diff-and-editors)) |
+| `d` | The diff, in a [popup](interface.md#the-diff) |
 | `r` | Ask for the AI review |
 | `f` | Write a fix request |
 | `m`, then `y` | Merge: on the open work `m` asks at once; from a Messages line the first `m` opens the work (and says so), the next one asks |

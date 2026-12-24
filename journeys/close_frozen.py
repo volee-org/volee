@@ -8,7 +8,8 @@ as working although its newest hook is a stop (B1 of the essai of 2026-12-18) is
 past only with `--frozen`: without it the refusal names the option. That case needs the
 behaviour of Claude Code that was seen on 2.1.352 and not on 2.1.353; when this Claude
 Code does not produce it, the check says "not applicable on this Claude Code version" and
-does not fail. Then `volee mission close`, with no option, closes the mission. Proved by
+does not fail. A question the coordinator asks the person refuses the close: that is checked,
+then answered; when it keeps asking, the journey says "NOT PROVED" and stops there. Then `volee mission close`, with no option, closes the mission. Proved by
 exit codes, `volee mission ls --all` and git, never by what an agent says.
 
     python3 journeys/close_frozen.py
@@ -17,7 +18,7 @@ import json
 import os
 
 import journey as J
-from common import Rest, claude_line, listed, new_lead, session_id, state
+from common import REST, Rest, launch, listed, new_lead, state
 
 
 def run(j):
@@ -33,16 +34,13 @@ def run(j):
             '{} "Launch exactly one worker named {} in the repository {} with this task: run '
             'this Bash command: python3 -c \'import time; time.sleep(100)\' , then create the '
             'file trials/{}.txt containing ok, run git add trials/{}.txt and git commit -m '
-            '\'feat: add ok\'. Nothing else." '
+            '\'feat: add ok\'. Nothing else. '
+            'Never use your question tool, never close the mission: when the worker is done, '
+            'end your turn." '
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
             ).format(j.binary, mission, worker, sandbox, worker, worker, sandbox)
     new_lead(j, ui, lead, task)
-    ui.keys("Enter")
-    line = j.wait(lambda: claude_line(lead), 60)
-    j.require("the lead's claude process runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
-    ui.keys("Escape")
+    launch(j, ui, lead)
 
     def agents():
         found = listed(j)
@@ -71,11 +69,29 @@ def run(j):
     j.require("the worker committed on its branch", j.wait(
         lambda: git("rev-list", "--count", "main.." + branch).stdout.strip() == "1", 240, 2),
         git("log", "--oneline", "-3", branch).stdout)
-    j.require("the worker rests", j.wait(lambda: state(listed(j).get(worker)) == "idle", 120, 2),
+    j.require("the worker rests", j.wait(lambda: state(listed(j).get(worker)) in REST, 120, 2),
               state(listed(j).get(worker)))
+    # The model may ask the person something all the same: a held question refuses the close,
+    # which is checked here, then answered as a person would.
+    for _ in range(2):
+        if not j.wait(lambda: state(listed(j).get(mission)) == "needs-input", 40, 1):
+            break
+        asked = j.volee("mission", "close", mission)
+        j.check("the coordinator asks a question: close refuses, and says so",
+                asked.returncode != 0 and mission + " asks you a question" in asked.stderr,
+                (asked.returncode, asked.stderr[:300]))
+        told = j.volee("answer", mission, "Nothing more to do. End your turn, ask nothing else.")
+        j.require("the question is answered", told.returncode == 0, told.stderr[:300])
     # Told of its worker, the coordinator rests for good, unless this Claude Code lists it as
     # working for ever: that is the next check, so nothing is required here.
     j.wait(Rest(j, [mission, worker], [worker]), 90, 1)
+
+    last = j.volee("mission", "close", mission, "--dry-run")
+    if last.returncode != 0 and mission + " asks you a question" in last.stderr:
+        j.say("NOT PROVED: the coordinator keeps asking the person something, so this mission "
+              "cannot be closed, which is right. Run this journey again for the rest.")
+        ui.keys("q")
+        return
 
     # ---- a coordinator that seems frozen, if this Claude Code makes one -------------------
     def frozen_listed():

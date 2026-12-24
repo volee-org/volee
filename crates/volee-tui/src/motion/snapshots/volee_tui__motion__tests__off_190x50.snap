@@ -3,7 +3,7 @@ source: crates/volee-tui/src/motion/tests.rs
 expression: text(&first)
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
@@ -46,9 +46,9 @@ expression: text(&first)
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                                                                                                               │
 │       Run the order tests                                                                                                                                                                  │
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                                                                              │
+│ y allow once  n deny  r reason  t terminal  o whole                                                                                                                                        │
 │                                                                                                                                                                                            │
 │ shop-api · feat/orders · worker of checkout                                                                                                                                                │
-│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                                                                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   api-orders                                                                                                       . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

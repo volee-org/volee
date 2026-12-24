@@ -64,13 +64,23 @@ made. Without a `hooks.port`, volee takes `47835` or, when it is
 taken, a free port and remembers it (`volee doctor` says which, and why). When
 you set [`hooks.port`](configuration.md#hooks) yourself, `cannot listen for
 hooks on 127.0.0.1:...` means that port is taken: set another and run
-`volee agents setup` again only if you wrote the earlier `http` hooks (`volee doctor`). `cannot find a port` means no
+`volee agents setup` again only if you wrote the earlier `http` hooks (`volee doctor` says so). `cannot find a port` means no
 port at all could be bound on `127.0.0.1`.
+
+`another volee daemon is already running` with no daemon that answers means
+that the one before still finishes something, such as a merge: `volee daemon
+stop` waits for it, 2 minutes at most, and names its pid.
 
 ## `config.lua` is ignored
 
-The daemon says so in its log and uses the defaults when the file fails.
+The daemon says so in its log and uses the defaults when the file fails, or is a link that leads nowhere (a dotfiles folder that
+moved).
 `volee config check` shows the file and line.
+
+The defaults apply meanwhile, to everything the file says (reports, reviews and
+sound come back on if you had turned them off), but no history is erased.
+`volee daemon status` says when the running daemon does not use the file. The
+daemon reads it when it starts: fix it, then stop and start the daemon.
 
 ## A rules file is broken
 
@@ -101,8 +111,8 @@ first requests to it, to a small model; `descriptions = { model = false }` turns
 that off.
 
 **Does it change my Claude Code settings?** Only with `volee agents setup`
-or `volee doctor` (or when you agree to it in the setup), and only its own
-entries.
+(or when you agree to it in the setup), and only its own entries. `volee
+doctor` only looks.
 
 **Do agents have to be started by volee?** No. Every Claude Code session of the
 machine is listed. Those volee launched also know their place (worker, mission,

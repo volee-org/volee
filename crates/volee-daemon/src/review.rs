@@ -87,11 +87,17 @@ pub(crate) trait Reviewer: Send + Sync {
 pub(crate) struct ClaudeReviewer {
     command: String,
     timeout: Duration,
+    stop: watch::Receiver<bool>,
 }
 
 impl ClaudeReviewer {
-    pub(crate) fn new(command: String, timeout: Duration) -> Self {
-        Self { command, timeout }
+    /// A review does not keep the daemon there once `stop` says so.
+    pub(crate) fn new(command: String, timeout: Duration, stop: watch::Receiver<bool>) -> Self {
+        Self {
+            command,
+            timeout,
+            stop,
+        }
     }
 
     /// The arguments of one run. Read-only: `plan` mode and the edit tools
@@ -137,6 +143,11 @@ impl Reviewer for ClaudeReviewer {
         let status = loop {
             match child.try_wait() {
                 Ok(Some(status)) => break status,
+                Ok(None) if *self.stop.borrow() => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err("the daemon stopped before the review finished".to_owned());
+                }
                 Ok(None) if Instant::now() >= deadline => {
                     let _ = child.kill();
                     let _ = child.wait();
@@ -421,18 +432,40 @@ pub(crate) fn plan_for(rules: &RulesService, change: &Change, repo_root: &Path, 
 }
 
 fn git(cwd: &Path, args: &[&str]) -> Option<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(cwd)
-        .args(args)
+    let mut command = Command::new("git");
+    command.arg("-C").arg(cwd).args(args);
+    answer(command, GIT_WITHIN)
+}
+
+/// How long one of these reads may take.
+const GIT_WITHIN: Duration = Duration::from_secs(30);
+
+/// What `command` prints, or nothing when it fails or takes longer than
+/// `within`: a stuck one would keep a daemon that stops there for ever.
+fn answer(mut command: Command, within: Duration) -> Option<String> {
+    let mut child = command
         .stdin(Stdio::null())
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
         .ok()?;
-    output.status.success().then(|| {
-        String::from_utf8_lossy(&output.stdout)
-            .trim_end()
-            .to_owned()
-    })
+    let out = drain(child.stdout.take());
+    let asked = Instant::now();
+    let mut pause = Duration::from_millis(1);
+    let status = loop {
+        if let Some(status) = child.try_wait().ok()? {
+            break status;
+        }
+        if asked.elapsed() >= within {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(pause);
+        pause = (pause * 2).min(Duration::from_millis(20));
+    };
+    let said = out.join().unwrap_or_default();
+    status.success().then(|| said.trim_end().to_owned())
 }
 
 // ---------------------------------------------------------------------------
@@ -769,6 +802,20 @@ mod tests {
     // 2.1.330, haiku), and what `medium` printed. Real outputs, trimmed.
     const LOW: &str = "util.py:10 \u{2014} important \u{2014} `last(xs)` lit `xs[len(xs)]`, hors bornes. Fix : `return xs[-1]`.\n\nutil.py:14 \u{2014} important \u{2014} `percent(a, b)` divise sans garde : `percent(1, 0)` l\u{e8}ve `ZeroDivisionError`.\n\nBoth functions are new in this diff.";
     const MEDIUM: &str = "Le diff a \u{e9}t\u{e9} lu.\n\n2 findings (2 \u{1f534} Important):\n\n1. \u{1f534} Important `/work/trial/util.py:8`: last(xs) crashes on any list. Fix: return xs[-1].\n\n   Failure scenario: last([1, 2, 3]) \u{2192} IndexError.\n\n2. \u{1f534} Important `/work/trial/util.py:12`: percent(a, b) ne g\u{e8}re pas b == 0. Fix: lever ValueError.\n\n   Failure scenario: percent(5, 0) \u{2192} ZeroDivisionError.\n\nAucun autre d\u{e9}faut.";
+
+    #[test]
+    fn a_stuck_command_is_given_up() {
+        let run = |script: &str, ms| {
+            let mut command = Command::new("sh");
+            command.args(["-c", script]);
+            answer(command, Duration::from_millis(ms))
+        };
+        assert_eq!(run("echo done", 10_000).as_deref(), Some("done"));
+        assert_eq!(run("echo no; exit 1", 10_000), None);
+        let asked = Instant::now();
+        assert_eq!(run("exec sleep 20", 200), None);
+        assert!(asked.elapsed() < Duration::from_secs(10));
+    }
 
     #[test]
     fn the_low_layout_gives_file_line_severity_and_summary() {

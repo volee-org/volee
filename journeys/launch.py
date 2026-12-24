@@ -2,7 +2,7 @@
 
 The worker's repository is typed and completed with tab, its model is haiku and its
 effort low. The lead's workers are given haiku and low. What was run is read from the
-process table (the arguments of the `claude` processes), from the files volee wrote
+calls volee made to `claude` (their arguments), from the files volee wrote
 (the lead's instructions) and from git (the worker's worktree), never from what an
 agent says. The sessions are real (haiku) and asked to say a word and use no tool.
 
@@ -15,7 +15,7 @@ import subprocess
 import time
 
 import journey as J
-from common import new_lead, processes, session_id, to_field
+from common import arguments, launch, new_lead, to_field
 
 
 def run(j):
@@ -42,17 +42,11 @@ def run(j):
     ui.keys("Tab", "Right")
     j.check("the effort is low", ui.sees("effort       ‹ low ›"))
     j.check("the dialog shows the command it will run",
-            ui.sees("WILL RUN", "claude -w " + worker, "--model", "haiku"))
+            ui.sees("WILL RUN", "claude --bg -w " + worker, "haiku"))
     ui.show("the worker's dialog")
-    ui.keys("Enter")
-
-    found = j.wait(lambda: [p for p in processes("--name " + worker)
-                            if "/claude " in p and "--session-id" in p], 60)
-    j.require("a claude process runs under the worker's name", found)
-    line = found[0]
-    worker_id = session_id(line)
-    j.ids.append(worker_id)
-    j._write_allowed()
+    session = launch(j, ui, worker)
+    line = arguments(j, worker)
+    j.check("in Claude Code's background", " --bg " in line, line[:300])
     j.check("it was started with -w <name>", " -w " + worker + " " in line, line[:300])
     j.check("with the model haiku and the effort low",
             "--model haiku" in line and "--effort low" in line, line[:300])
@@ -61,16 +55,12 @@ def run(j):
             line[-200:])
     j.check("it runs in the repository typed, not in volee's directory",
             os.path.realpath(sandbox) in subprocess.run(
-                ["lsof", "-a", "-d", "cwd", "-Fn", "-p", line.split()[0]],
+                ["lsof", "-a", "-d", "cwd", "-Fn", "-p", str(session["pid"])],
                 capture_output=True, text=True, check=False).stdout)
-    names = [name for name, _ in j.windows()]
-    j.check("it opened in a new tmux window of the interface's server", len(names) >= 2,
-            names)
     wt = os.path.join(sandbox, ".claude", "worktrees", worker)
     j.check("claude made the worktree and the branch worktree-" + worker,
             j.wait(lambda: os.path.isdir(wt), 60)
             and "worktree-" + worker in j.sandbox.read_branches())
-    ui.keys("Escape")
     j.check("volee follows it as a worker, in its worktree",
             j.wait(lambda: any(a.get("name") == worker and a.get("place") == "worker"
                                for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))
@@ -84,14 +74,8 @@ def run(j):
     ui.show("the lead's dialog")
     j.check("workers' model is haiku", ui.sees("model        ‹ haiku ›", "its workers  ‹ haiku ›"))
     j.check("workers' effort is low", ui.sees("their effort ‹ low ›"))
-    ui.keys("Enter")
-    found = j.wait(lambda: [p for p in processes("--name " + lead)
-                            if "/claude " in p and "--session-id" in p], 60)
-    j.require("a claude process runs under the lead's name", found)
-    line = found[0]
-    lead_id = session_id(line)
-    j.ids.append(lead_id)
-    j._write_allowed()
+    launch(j, ui, lead)
+    line = arguments(j, lead)
     j.check("the lead is a plain session: no -w", " -w " not in line)
     j.check("it edits nothing: Edit, Write and NotebookEdit are refused",
             "--disallowedTools=Edit,Write,NotebookEdit" in line, line[:400])
@@ -104,7 +88,6 @@ def run(j):
     j.check("and the commands it types are this volee's",
             bool(text) and j.binary in text)
     j.check("model haiku for the lead itself", "--model haiku" in line)
-    ui.keys("Escape")
     j.check("volee follows it as a lead",
             j.wait(lambda: any(a.get("name") == lead and a.get("place") == "lead"
                                for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))

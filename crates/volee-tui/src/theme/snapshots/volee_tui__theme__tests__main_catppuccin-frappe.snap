@@ -3,7 +3,7 @@ source: crates/volee-tui/src/theme/tests.rs
 expression: colored(&buffer)
 ---
 {c6d0f5/303446}  {ca9ee6/303446}VOLEE   {babbf1/303446}[1 Tree]  {a5adce/303446}2 All   3 Messages   4 Journal   5 Worktrees                              tmux  
-{c6d0f5/303446} {e78284/303446}◉ 1 waits for you   {ca9ee6/303446}◇ 2 without a role  ·  L links them     {a5adce/303446}leads 1  ·  missions 2  ·  workers 3   
+{c6d0f5/303446} {e78284/303446}◉ 1 waits for you {a6d189/303446}· 1 to read   {ca9ee6/303446}◇ 2 without a role  ·  L links them     {a5adce/303446}leads 1  ·  missions 2     
 {626880/303446}────────────────────────────────────────────────────────────────────────────────────────────────────
 {626880/303446}╭─ {ca9ee6/303446}RAIL {626880/303446}─────────────────╮ {babbf1/303446}┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 {626880/303446}│ {ca9ee6/303446}▾ LEADS {626880/303446}────────────── │ {babbf1/303446}┃                                                                       ┃
@@ -25,10 +25,10 @@ expression: colored(&buffer)
 {e78284/303446}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {e78284/303446}│ {c6d0f5/303446}Bash  pytest tests/orders -q                                                                     {e78284/303446}│
 {e78284/303446}│       {a5adce/303446}Run the order tests                                                                        {e78284/303446}│
-{e78284/303446}│ {babbf1/303446}y allow once  a always  n deny  r reason  t terminal  o whole                                    {e78284/303446}│
+{e78284/303446}│ {babbf1/303446}y allow once  n deny  r reason  t terminal  o whole                                              {e78284/303446}│
 {e78284/303446}│                                                                                                  │
 {e78284/303446}│                                                                                                  │
 {e78284/303446}│ {a5adce/303446}shop-api · feat/orders · worker of checkout                                                      {e78284/303446}│
-{e78284/303446}│ {babbf1/303446}↵ View    L Link    o Open its card    / Filter                                                  {e78284/303446}│
+{e78284/303446}│ {babbf1/303446}↵ View    d Diff    L Link    o Open its card    / Filter                                        {e78284/303446}│
 {e78284/303446}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 {c6d0f5/303446} {c6d0f5/babbf1} {303446/babbf1}TREE {303446/303446}  {c6d0f5/303446}api-orders             {a5adce/303446}. 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

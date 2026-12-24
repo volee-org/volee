@@ -148,7 +148,7 @@ impl Actions {
             .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
             .filter_map(|record| {
                 let session = record.session_id?;
-                let first = store.first_hook_at(&session).ok()??;
+                let first = self.agents.digests().of(&store, &session).first_at?;
                 let branch = record.branch?;
                 Some(Made {
                     cwd: record.cwd,
@@ -305,8 +305,11 @@ impl Actions {
     }
 
     /// Merges what the rules allow by themselves, once per tip. Blocking.
-    pub(crate) fn merge_by_rules(&self, cards: &[AgentCard]) {
+    pub(crate) fn merge_by_rules(&self, cards: &[AgentCard], stop: &watch::Receiver<bool>) {
         for agent in cards.iter().filter(|agent| agent.finished_work) {
+            if *stop.borrow() {
+                return;
+            }
             if matches!(agent.state, AgentState::Working) {
                 continue;
             }
@@ -550,8 +553,9 @@ pub(crate) async fn watch_auto_merge(
             && view.agents.iter().any(|agent| agent.finished_work)
         {
             let actions = Arc::clone(&actions);
-            let cards = view.agents;
-            let _ = tokio::task::spawn_blocking(move || actions.merge_by_rules(&cards)).await;
+            let (cards, stopping) = (view.agents, stop.clone());
+            let _ = tokio::task::spawn_blocking(move || actions.merge_by_rules(&cards, &stopping))
+                .await;
         }
         tokio::select! {
             moved = revisions.changed() => if moved.is_err() { return },

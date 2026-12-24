@@ -59,7 +59,7 @@ pub struct Detection {
     pub ais: Vec<Ai>,
     /// The multiplexers volee knows.
     pub multiplexers: Vec<Multiplexer>,
-    /// `git`, `gh` and `delta`.
+    /// `git`, `gh` and `delta`, and `lazygit` when it is there.
     pub tools: Vec<Tool>,
     /// The editors found.
     pub editors: Vec<Tool>,

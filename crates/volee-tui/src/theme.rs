@@ -151,12 +151,15 @@ pub(crate) fn badge(color: impl Into<Color>) -> Style {
 
 /// Gives the theme's own background to every cell that has none, and its text
 /// color to text that has none. `except` holds another program's screen,
-/// which keeps its own colors.
-pub(crate) fn paint(buffer: &mut Buffer, palette: &Palette, except: Option<Rect>) {
+/// which keeps its own colors, but where `over` is a window of volee's on it.
+pub(crate) fn paint(buffer: &mut Buffer, palette: &Palette, except: &[Rect], over: Option<Rect>) {
     let area = buffer.area;
     for y in area.top()..area.bottom() {
         for x in area.left()..area.right() {
-            if except.is_some_and(|rect| rect.contains(Position::new(x, y))) {
+            let at = Position::new(x, y);
+            if except.iter().any(|rect| rect.contains(at))
+                && !over.is_some_and(|rect| rect.contains(at))
+            {
                 continue;
             }
             let cell = &mut buffer[(x, y)];

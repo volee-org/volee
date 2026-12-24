@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓1
+─┃    ○ worker   one task in one repository, on its own branch.               ┃─
+┏┃    ● mission  one goal over several repositories. A coordinator splits     ┃┓
+┃┃      it.                                                                   ┃┃
+┃┃    ○ lead     a session you talk to. It starts the others and edits        ┃┃
+┃┃      nothing.                                                              ┃┃
+┃┃                                                                            ┃┃
+┃┃    name                                                                    ┃┃
+┃┃    goal                                                                    ┃┃
+┃┃    under        ‹ nobody ›                                                 ┃┃
+┃┃    repositories +4  [ ] sandbox  [x] one  + a path                         ┃┃
+┃┃  ▸ path         ▏                                                          ┃┃
+┃┃    coordinator  ‹ sonnet ›                                                 ┃┃
+┃┃    effort       ‹ medium ›                                                 ┃┃
+┗┃    its workers  ‹ sonnet ›                                                 ┃┛
+╭┃    their effort ‹ medium ›                                                 ┃╮
+│┃    [x] remember the repositories added by their path                       ┃│
+│┃                                                                            ┃│
+│┃  WILL RUN  opens here, in volee: a Claude background session               ┃│
+│┃    '' --bg --name name --model sonnet --effort medium                      ┃│
+│┃  path of one more repository   ↵ launch   tab next field   esc cancel      ┃│
+╰┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╯
+  NEW   api-orders                                                   esc close

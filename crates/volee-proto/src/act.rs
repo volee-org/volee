@@ -148,7 +148,7 @@ method!(
 );
 
 /// How long past its delay a held question may be kept while the person
-/// types. `volee doctor` gives the hook that much more time than the delay.
+/// types. `volee agents setup` gives the hook that much more time than the delay.
 pub const QUESTION_EXTENSION_SECS: u64 = 600;
 
 /// How much one [`Extend`] gives, from now.
@@ -518,10 +518,17 @@ pub struct Settings {
     pub editors: Vec<EditorInfo>,
     /// `delta`, `lazygit`, `nvim` or a command line.
     pub diff: String,
+    /// Whether the person set `diff`, rather than this being the default.
+    #[serde(default)]
+    pub diff_set: bool,
     /// The key that leaves the live view, such as `ctrl+q`; empty for
     /// that default.
     #[serde(default)]
     pub back: String,
+    /// The key that opens the requests that wait from the live view, such as
+    /// `f2`; empty for that default.
+    #[serde(default)]
+    pub requests: String,
     /// Whether the terminal interface animates; `false` until the daemon says.
     #[serde(default = "on")]
     pub animations: bool,

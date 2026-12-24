@@ -3,7 +3,7 @@ source: crates/volee-tui/src/act/tests.rs
 expression: screen(&mut app)
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ ▸ finished · docs-api · docs/orders → main ━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃  SUMMARY                                                              ┃
@@ -20,7 +20,7 @@ expression: screen(&mut app)
 │                        │ ┃  ▸ A docs/orders.md  +40 −0                                           ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│                        │ ┃  d diff  r review  f fix  m merge  e/E edit  ↵ view  esc close        ┃
+│                        │ ┃  d diff  r review  f fix  m merge  R risk  ↵ view  esc close          ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
 │ +40 −0 ↑1 in 2 files · 1 commits                                                                 │

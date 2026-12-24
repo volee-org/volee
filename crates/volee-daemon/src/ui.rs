@@ -5,13 +5,12 @@
 //! One task keeps the last snapshot and publishes a new one only when it
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
-mod hooks;
 pub(crate) mod programs;
 mod records;
 mod registry;
 mod roles;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -28,11 +27,12 @@ use volee_proto::ui::{
     AgentPanes, Changes, DecisionCard, DescribedBy, Description, Drone, MissionCard, PaneInfo,
     PaneParams, Place, Snapshot, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
-use volee_store::{ClosedMission, HookFilter, Store};
+use volee_store::{ClosedMission, Store};
 
 use crate::agents_view::Agents;
 use crate::chime::{Chime, Heard};
 use crate::decisions::Decisions;
+use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
 use crate::notify::{Notifier, Told};
 use crate::server::{Shared, response, send};
@@ -125,6 +125,7 @@ impl Ui {
 struct Sources {
     files: UiFiles,
     store: Option<Mutex<Store>>,
+    digests: Arc<Digests>,
     /// Where each session's transcript is, and what it said when last read.
     transcripts: Mutex<HashMap<String, CachedMeta>>,
     /// The launched sessions this daemon saw listed: once one is not, it
@@ -195,6 +196,7 @@ pub(crate) fn start(
     let sources = Arc::new(Sources {
         files,
         store,
+        digests: Arc::clone(agents.digests()),
         transcripts: Mutex::default(),
         listed: Mutex::default(),
         processes: Mutex::default(),
@@ -318,6 +320,8 @@ async fn feed(
         match built {
             Ok(mut snapshot) => {
                 snapshot.lead_answers = shared.delegation.on();
+                snapshot.lead_first =
+                    crate::delegation::lead_first(&snapshot, shared.settings.reports);
                 // The time of the reading moves at every poll and is not a
                 // change.
                 let same = |a: &Snapshot, b: &Snapshot| {
@@ -327,6 +331,7 @@ async fn feed(
                         && a.missions == b.missions
                         && a.settled == b.settled
                         && a.lead_answers == b.lead_answers
+                        && a.lead_first == b.lead_first
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
@@ -457,11 +462,17 @@ pub(crate) async fn panes(
     })
 }
 
-/// `records.put`: remembers a launch and tells the interfaces.
+/// `records.put`: remembers a launch and tells the interfaces. An agent may
+/// launch, not give a role to a session that is there.
 pub(crate) async fn put_record(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     record: LaunchRecord,
 ) -> Result<Empty, DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    let known = known_launch(shared, &record.id).await;
+    crate::delegation::may_put(&snapshot, &caller, &record, known.as_ref())
+        .map_err(DaemonError::InvalidParams)?;
     let body = serde_json::to_string(&record)
         .map_err(|error| DaemonError::Unavailable(error.to_string()))?;
     write_records(shared, move |store, now| {
@@ -641,11 +652,29 @@ fn notify_role(
     )
 }
 
-/// `records.close`: the session of that launch is on its own again.
+/// The open launch of that id.
+async fn known_launch(shared: &Arc<Shared>, id: &str) -> Option<LaunchRecord> {
+    let sources = Arc::clone(&shared.ui.get()?.sources);
+    let bodies = tokio::task::spawn_blocking(move || sources.store()?.open_launches().ok())
+        .await
+        .ok()??;
+    crate::between::launches(&bodies)
+        .into_iter()
+        .find(|launch| launch.id == id)
+}
+
+/// `records.close`: the session of that launch is on its own again. By the
+/// rule of a mission, or by who launched what never started.
 pub(crate) async fn close_record(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: CloseParams,
 ) -> Result<Empty, DaemonError> {
+    if let Some(launch) = known_launch(shared, &params.id).await {
+        let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+        crate::delegation::may_forget(&snapshot, &caller, &launch)
+            .map_err(DaemonError::InvalidParams)?;
+    }
     write_records(shared, move |store, now| {
         store.close_launch(&params.id, now).map(|_| ())
     })
@@ -656,23 +685,27 @@ pub(crate) async fn close_record(
 /// as the interface's refuses it while an agent of it works or waits
 /// (`volee_proto::mission`). Its launches are taken back, but the workers the
 /// client kept move under the lead; no session, branch or worktree is
-/// touched here. The journal says who closed it.
+/// touched here. The journal says who closed it. Only the person closes one,
+/// or a lead when it is under no other.
 #[allow(clippy::too_many_lines)] // One story, told in order.
 pub(crate) async fn close_mission(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: CloseMissionParams,
 ) -> Result<Empty, DaemonError> {
     let unknown = format!("no open mission is called {}", params.name);
-    let snapshot = shared
-        .ui
-        .get()
-        .and_then(|ui| ui.latest.borrow().clone())
-        .unwrap_or_default();
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
+    crate::delegation::may_close(&snapshot, &caller, &params.name)
+        .map_err(DaemonError::InvalidParams)?;
     if let Some(lines) = volee_proto::mission::refusal(&snapshot, &params.name, params.frozen) {
         return Err(DaemonError::InvalidParams(lines.join("\n")));
     }
     // Whoever asks, for the journal and for what stays.
-    let who = params.by.as_ref().map(|session| {
+    let by = match caller {
+        crate::delegation::Caller::Agent(session) => Some(session),
+        _ => None,
+    };
+    let who = by.as_ref().map(|session| {
         snapshot
             .agents
             .iter()
@@ -795,14 +828,18 @@ fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
 }
 
 /// `records.ending`: what is ended on purpose is not started again for a
-/// report.
+/// report. Only the person says so, or a lead of what is under it: it holds
+/// the reports of a mission, and marks a session as ended by the person.
 pub(crate) async fn ending(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: EndingParams,
 ) -> Result<Empty, DaemonError> {
     let Some(path) = reports_file(shared) else {
         return Ok(Empty {});
     };
+    let (caller, seen) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
+    crate::delegation::may_end(&seen, &caller, &params).map_err(DaemonError::InvalidParams)?;
     let snapshot = shared
         .ui
         .get()
@@ -978,11 +1015,15 @@ impl Sources {
     }
 
     /// The pane variables of the session's last start.
-    fn pane_variables(&self, session: &str) -> std::collections::BTreeMap<String, String> {
-        let Some(store) = self.store() else {
-            return std::collections::BTreeMap::new();
-        };
-        hooks::pane_variables(&store, session)
+    fn pane_variables(&self, session: &str) -> BTreeMap<String, String> {
+        self.digest(session).pane.clone()
+    }
+
+    /// What the hook events of `session` say.
+    fn digest(&self, session: &str) -> Arc<Digest> {
+        self.store()
+            .map(|store| self.digests.of(&store, session))
+            .unwrap_or_default()
     }
 
     fn snapshot(
@@ -1063,6 +1104,7 @@ impl Sources {
             missions,
             settled,
             lead_answers: false,
+            lead_first: BTreeMap::new(),
         }
     }
 
@@ -1194,36 +1236,20 @@ impl Sources {
             if is_listed(session) || ended.iter().any(|a| a.session_id == session) {
                 continue;
             }
-            let last = self
-                .store()
-                .and_then(|store| {
-                    store
-                        .hook_events(&HookFilter {
-                            session_id: Some(session.to_owned()),
-                            limit: Some(1),
-                        })
-                        .ok()
-                })
-                .and_then(|mut events| events.pop());
+            let digest = self.digest(session);
+            let last = digest.last.as_ref();
             let known = listed.get(session);
             let over = known.is_some()
-                || last.as_ref().is_some_and(|event| {
-                    event.event == "SessionEnd" || now - event.received_at > SILENT_MS
-                });
+                || last.is_some_and(|last| last.event == "SessionEnd" || now - last.at > SILENT_MS);
             if !over {
                 continue;
             }
             let cwd = last
-                .as_ref()
                 .and_then(|event| event.cwd.as_ref())
                 .map_or_else(|| record.cwd.clone(), PathBuf::from);
-            let seen = self
-                .store()
-                .map(|store| hooks::read(&store, session))
-                .unwrap_or_default();
             let meta = self.meta(session, &cwd);
-            let at = last.as_ref().map(|event| event.received_at);
-            let mut drones = seen.drones;
+            let at = last.map(|last| last.at);
+            let mut drones = digest.drones();
             for drone in &mut drones {
                 drone.ended_at.get_or_insert(drone.started_at);
             }
@@ -1250,10 +1276,7 @@ impl Sources {
     }
 
     fn agent(&self, card: &AgentCard) -> UiAgent {
-        let seen = self
-            .store()
-            .map(|store| hooks::read(&store, &card.session_id))
-            .unwrap_or_default();
+        let seen = self.digest(&card.session_id);
         let meta = self.meta(&card.session_id, &card.cwd);
         let since = match &card.state {
             AgentState::NeedsInput { .. } => card.hooks.last_event_at,
@@ -1264,7 +1287,7 @@ impl Sources {
             card.state,
             AgentState::Working | AgentState::NeedsInput { .. }
         );
-        let mut drones = seen.drones;
+        let mut drones = seen.drones();
         // A session that ended took its drones with it.
         if !card.alive {
             for drone in &mut drones {
@@ -1275,6 +1298,7 @@ impl Sources {
         // says it stopped on an error.
         let failed = seen
             .failed
+            .clone()
             .filter(|_| card.alive && matches!(card.state, AgentState::Idle | AgentState::Done));
         let (state, waiting_for, since) = match failed {
             Some(failed) => (
@@ -1334,8 +1358,8 @@ impl Sources {
             context_percent: meta.map(|meta| meta.context_percent),
             drones,
             stopped_last: card.hooks.activity.stopped_last(),
-            doing: seen.doing.filter(|_| busy),
-            sent: seen.sent,
+            doing: seen.doing.clone().filter(|_| busy),
+            sent: seen.sent.clone(),
             hooks_lead,
             ..UiAgent::default()
         }

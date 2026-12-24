@@ -1,7 +1,7 @@
 //! `volee agents setup|status|remove`: the hooks of the agents found on the
 //! machine, at account level (ADR 0022), or in one project's settings with
 //! `--project`. The work is in `volee-setup`; this is what a person types and
-//! reads, and what `volee doctor` and the guided start call.
+//! reads, and what `volee doctor` (to look) and the guided start call.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -46,20 +46,29 @@ pub(crate) fn env() -> Env {
 }
 
 /// The hook port of this home and the hold of a permission or a question.
-fn port_and_hold(paths: &Paths) -> Result<(HookPort, u64)> {
+fn port_and_hold(paths: &Paths, asker: Asker) -> Result<(HookPort, u64)> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
     let hooks = volee_config::Config::load(&paths.config_file(), &home)
         .map(|config| config.hooks)
         .unwrap_or_default();
-    let port = volee_config::hook_port::resolve(&hooks, &paths.state_dir, Asker::Client)?;
+    let port = volee_config::hook_port::resolve(&hooks, &paths.state_dir, asker)?;
     Ok((port, hooks.permission_timeout))
 }
 
 /// What a hook entry of this home is made of.
 pub(crate) fn wiring(paths: &Paths) -> Result<Wiring> {
-    let (port, permission_timeout) = port_and_hold(paths)?;
+    wiring_for(paths, Asker::Client)
+}
+
+/// The same, to compare with what is there: the port is not remembered.
+pub(crate) fn look(paths: &Paths) -> Result<Wiring> {
+    wiring_for(paths, Asker::Look)
+}
+
+fn wiring_for(paths: &Paths, asker: Asker) -> Result<Wiring> {
+    let (port, permission_timeout) = port_and_hold(paths, asker)?;
     let program = std::env::current_exe().context("cannot find the volee binary")?;
     // A home that is not the default one is given to the command, which finds
     // its daemon from it: the hook runs in Claude Code's environment, not in
@@ -147,7 +156,7 @@ pub(crate) fn status(options: &Options) -> Result<()> {
     let paths = paths()?;
     let only = agent_of(options)?;
     let scope = scope(options.project.as_deref(), true)?;
-    let wiring = wiring(&paths)?;
+    let wiring = look(&paths)?;
     let reports = agents::status(&env(), &scope, &wiring, only);
     if options.json {
         println!("{}", serde_json::to_string_pretty(&reports)?);

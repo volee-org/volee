@@ -17,6 +17,8 @@
 //!   start and answer in milliseconds.
 
 pub mod act;
+pub mod anomaly;
+pub mod between;
 pub mod blocking;
 pub mod client;
 pub mod methods;

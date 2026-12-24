@@ -13,12 +13,13 @@ use crate::TIMEOUT;
 /// Editors looked for besides the configured ones.
 const EDITORS: &[&str] = &["nvim", "vim", "hx", "code", "cursor", "zed", "webstorm"];
 
-/// Multiplexers, the innermost first: tmux, herdr and Zellij run inside a
-/// terminal, and Rex is the terminal. Each with the variable it sets in its
+/// Multiplexers, the innermost first: tmux, herdr, tuios and Zellij run inside
+/// a terminal, and Rex is the terminal. Each with the variable it sets in its
 /// panes.
 const MULTIPLEXERS: &[(&str, &str, &str)] = &[
     ("tmux", "tmux", "TMUX"),
     ("herdr", "herdr", "HERDR_PANE_ID"),
+    ("tuios", "tuios", "TUIOS_PANE_ID"),
     ("Zellij", "zellij", "ZELLIJ"),
     ("Rex", "rex", "REX_BLOCK"),
 ];
@@ -53,7 +54,9 @@ pub(crate) fn multiplexers(env: &Vars, home: &Path) -> Vec<Multiplexer> {
     let mut found: Vec<Multiplexer> = MULTIPLEXERS
         .iter()
         .map(|&(name, program, variable)| {
-            let runs_in = env.contains_key(variable);
+            // tuios sets herdr's variables too, for a herdr of its own.
+            let runs_in = env.contains_key(variable)
+                && !(program == "herdr" && volee_mux::tuios::speaks_for_herdr(env));
             let on_path = volee_mux::find_program(program, env).is_some();
             // Rex's command is inside its application, not on the PATH.
             let app = !on_path
@@ -103,8 +106,11 @@ pub(crate) fn first_line(runner: &dyn CommandRunner, invocation: &Invocation) ->
 }
 
 pub(crate) fn tools(env: &Vars, runner: &dyn CommandRunner) -> Vec<Tool> {
+    // lazygit is only offered to those who have it: it is not missed.
+    let lazygit = volee_mux::find_program("lazygit", env).map(|_| "lazygit");
     ["git", "gh", "delta"]
         .into_iter()
+        .chain(lazygit)
         .map(|name| {
             let program = volee_mux::find_program(name, env);
             // "git version 2.50.1", "gh version 2.80.0 (...)", "delta 0.18.2".

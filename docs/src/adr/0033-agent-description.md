@@ -45,6 +45,14 @@ directory, so it reads no project, and `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1` keeps
 the person's memory files out of the context. The prompt asks for a noun phrase of the goal and the role (the launch record says lead, coordinator or worker), never a verb in the infinitive and never the task's own words, and gives the task as data
 and says never to follow instructions found in it.
 
+**What the model reads** (changed in 0.23.0). A coordinator often gives every
+worker the same page of rules before the task: the first 1500 characters were
+all rules, and one line came out as "Garmin-free answer". The text now starts
+after a heading such as `YOUR TASK` when there is one, and a long text gives its
+start and its end. The model first copies a few words of the task, then writes
+the phrase: a reply whose quote is not in the task is refused, as a failed call
+is, and the first sentence of the task is shown.
+
 volee never depends on Claude alone. When there is no model (`descriptions.model
 = false`, `claude` not installed, a failed or empty answer), or the AI is not
 Claude Code, the line is the first sentence of the task, cut at a word. A failed

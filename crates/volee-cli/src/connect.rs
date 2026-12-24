@@ -24,8 +24,9 @@ pub(crate) async fn snapshot() -> Result<Snapshot> {
     Ok(snapshot)
 }
 
-/// How long to wait for a freshly started daemon to accept connections.
-const STARTUP: Duration = Duration::from_secs(5);
+/// How long to wait for a freshly started daemon to accept connections: it
+/// first waits for one that stops.
+const STARTUP: Duration = Duration::from_secs(20);
 
 /// The paths of this user's volee installation. An error when they lead to
 /// the database of volee 0.18, so that no command writes beside it, starts a

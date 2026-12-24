@@ -1,0 +1,67 @@
+# 0041. A key typed for what was there never acts on what replaced it
+
+- Status: Accepted
+- Date: 2026-12-24
+- Amends: [0017](0017-live-view.md), [0040](0040-requests-over-the-live-view.md)
+
+## Context
+
+Some windows change with no key of the person: a request is answered elsewhere,
+the pane of a view closes, the merge confirmation comes with the daemon's
+answer, the agent selected ends. Whoever is typing at that moment goes on for a
+few letters, and every letter is a command somewhere. A `y` in the middle of a
+sentence allowed a command nobody had read; a `q` left volee.
+
+Half a dozen places had a delay of their own, and others had none.
+
+## Decision
+
+- **One rule for the whole interface.** When what the keys act on changes and no
+  key did it, a key that would act on what came, or a paste, is dropped for half
+  a second. An ordinary snapshot (another order, a counter, another agent that
+  ends) changes nothing the keys act on and holds none.
+- **What commits nothing passes.** In the views: the moves, `/` and the filter's
+  text, the change of view, the menu and `?`; `q` too when only the selected row
+  changed. The menu opens, but holds an action on the session selected. In a
+  window: up, down and `?`. Where a text was being typed, or where the keys go
+  to an agent, everything is held.
+- **A burst is held whole or not at all.** The keys that follow a dropped one go
+  with it until a quarter of a second without a key: dropping the `/` alone made
+  commands of the letters of a filter. For the same reason `/` is never refused,
+  even with no agent to filter yet.
+- In the middle of a sentence, each letter dropped starts the half second again,
+  for three seconds at most. That is only where text is written: an agent that
+  left, or one that opens by itself, which must not get the end of a sentence
+  without its beginning.
+- **The keys that leave always pass**: the back key, `ctrl+c`, and `esc` except
+  where it would interrupt an agent.
+- **It is said.** The bottom line tells that keys wait, then that one, or a
+  paste, was dropped.
+- It is applied in one place, around everything the main loop receives that is
+  not a key (`guard.rs`), so a new window has it without asking.
+- **A text being written is never dropped.** When the request it answers leaves,
+  or the mission it closes cannot be closed, the text stays in a window that
+  says so. More can be typed there, nothing is sent, and only `esc` closes. A
+  text sent and refused later (a decision, a fix request, a closing line, the
+  task of an agent that did not start) is given back in the same window.
+- A request, and what closing a mission does, must have been on screen for half
+  a second before a key answers.
+- A tool that ends in its popup by a key that quits, and the window over the live
+  view when it is answered, keep a shorter delay (0.3 s, then the rest of the
+  burst): the person closed them.
+  A tool that dies while it is typed in follows the rule above.
+- The first screen of the setup takes `Enter` at once: it writes nothing.
+- A chord with the command key is dropped. Terminals that tell the keys apart
+  send it, and it would otherwise act as its plain letter.
+
+## Consequences
+
+- Right after something opened by itself, a quick key is lost and must be typed
+  again, a `y` pressed the instant the merge confirmation comes included. This
+  is the price of never acting on the wrong thing.
+- Someone who types for more than three seconds without looking may still have
+  the end of the sentence taken as keys, or sent to an agent that just opened by
+  itself.
+- `ctrl+c` meant for an agent, pressed just after its view ended by itself and
+  was left, or gave way to a message, quits volee. The agents go on.
+- A script that drives volee must pause after what opens by itself.

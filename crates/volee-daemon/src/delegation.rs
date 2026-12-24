@@ -8,6 +8,7 @@
 //! (`CLAUDE_CODE_SESSION_ID`) only counts when no ancestor is an agent.
 //! Everything that decides is pure.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
@@ -15,6 +16,7 @@ use std::time::SystemTime;
 use volee_core::state::AgentState;
 use volee_proto::mission::display_name;
 use volee_proto::notice::NoticeState;
+use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
 /// What turns it on, as the person writes it.
@@ -159,6 +161,18 @@ fn rings_at(
     Some(card.created_at + LEAD_FIRST_MS.min(hold / 2))
 }
 
+/// The questions a lead has first, and until when.
+pub(crate) fn lead_first(
+    snapshot: &Snapshot,
+    reports: volee_config::Reports,
+) -> BTreeMap<String, i64> {
+    snapshot
+        .decisions
+        .iter()
+        .filter_map(|card| Some((card.id.clone(), rings_at(snapshot, card, reports)?)))
+        .collect()
+}
+
 /// `snapshot` with only the requests that call the person `now`, and when the
 /// next one will if its lead does not answer it. The person sees them all in
 /// For you: this is about what makes a noise.
@@ -259,6 +273,84 @@ pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> R
     }
 }
 
+/// The listed session a launch is of: by its id or, without one, by its name
+/// where it was launched. The name of one that ended is free again.
+fn session_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Option<&'a UiAgent> {
+    snapshot.agents.iter().find(|a| {
+        launch.session_id.as_ref().map_or_else(
+            || a.alive && a.name.as_ref() == Some(&launch.name) && a.cwd.starts_with(&launch.cwd),
+            |id| a.session_id == *id,
+        )
+    })
+}
+
+/// Whether `caller` may write this launch, `known` being what was written
+/// under its id. Launching is anyone's: the record comes before the session,
+/// then names it. Giving a role to a session that is there, or another role
+/// to a launch, is [`may_link`]'s.
+pub(crate) fn may_put(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    launch: &LaunchRecord,
+    known: Option<&LaunchRecord>,
+) -> Result<(), String> {
+    if *caller == Caller::Person {
+        return Ok(());
+    }
+    if let Some(known) = known {
+        let role = |l: &LaunchRecord| (l.kind, l.mission.clone(), l.parent.clone(), l.name.clone());
+        let same = known.session_id.is_none() || known.session_id == launch.session_id;
+        // The session it names is the new one: not who asks, nor one with a
+        // place of its own.
+        let new = snapshot
+            .agents
+            .iter()
+            .filter(|a| Some(&a.session_id) == launch.session_id.as_ref())
+            .all(|a| {
+                *caller != Caller::Agent(a.session_id.clone())
+                    && (a.place == launch.kind || a.place == Place::Own)
+            });
+        if same && new && role(known) == role(launch) {
+            return Ok(());
+        }
+    }
+    match (session_of(snapshot, launch), known) {
+        (Some(agent), _) => may_link(snapshot, caller, &agent.session_id).map_err(|why| {
+            if launch.session_id.is_some() {
+                return why;
+            }
+            format!(
+                "refused: a running session is already called {} there. Launch under another name",
+                launch.name
+            )
+        }),
+        (None, Some(_)) => Err("refused: only the person changes what was launched".to_owned()),
+        (None, None) => Ok(()),
+    }
+}
+
+/// Whether `caller` may forget this launch: who launched it, when its session
+/// never came, else by the rule of [`may_close`].
+pub(crate) fn may_forget(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    launch: &LaunchRecord,
+) -> Result<(), String> {
+    let session = session_of(snapshot, launch).map(|a| a.session_id.clone());
+    let launched = match caller {
+        Caller::Person => return Ok(()),
+        Caller::Agent(id) => launch.parent.as_ref() == Some(id),
+        // An agent that just started may launch already.
+        Caller::Unknown => true,
+    };
+    if session.is_none() && launched {
+        return Ok(());
+    }
+    let sessions: Vec<String> = session.into_iter().collect();
+    let mission = launch.mission.as_deref();
+    of_its_own(snapshot, caller, mission, &sessions, CLOSES)
+}
+
 /// Whether `caller` may decide for the person with the interface's own call:
 /// a permission, or a question without the check of its role that
 /// `decisions.answer` makes.
@@ -331,9 +423,226 @@ pub(crate) fn is_under(
     asked_by.is_some_and(|parent| parent == lead || is_lead(lead_above(snapshot, parent)))
 }
 
+/// Whether `caller` may say that these sessions, or the agents of this
+/// mission, are being ended on purpose (ADR 0030): by the rule of
+/// [`may_close`], so that a close never stops halfway.
+pub(crate) fn may_end(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    params: &EndingParams,
+) -> Result<(), String> {
+    let mission = params.mission.as_deref();
+    of_its_own(snapshot, caller, mission, &params.sessions, ENDS)
+}
+
+/// Whether `caller` may close this mission: the person, the lead it is under,
+/// or any lead when no running lead is above it (nobody, or one that ended).
+/// A coordinator never closes its own (ADR 0028).
+pub(crate) fn may_close(snapshot: &Snapshot, caller: &Caller, mission: &str) -> Result<(), String> {
+    of_its_own(snapshot, caller, Some(mission), &[], CLOSES)
+}
+
+fn of_its_own(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    mission: Option<&str>,
+    sessions: &[String],
+    what: &str,
+) -> Result<(), String> {
+    let Some(lead) = acting_lead(snapshot, caller, what)? else {
+        return Ok(());
+    };
+    // Those a first close left behind are taken up by a second one.
+    let of_it = |a: &UiAgent| {
+        mission.is_some() && (a.mission.as_deref() == mission || a.left_by.as_deref() == mission)
+    };
+    let concerned = |a: &&UiAgent| a.place != Place::Lead && of_it(a);
+    let members: Vec<&UiAgent> = snapshot.agents.iter().filter(concerned).collect();
+    if let Some(other) = members
+        .iter()
+        .filter_map(|a| lead_above(snapshot, &a.session_id))
+        .find(|above| above.alive && above.session_id != lead.session_id)
+    {
+        return Err(format!(
+            "refused: this mission is under the lead {}. Only that lead, or the person, {what}",
+            display_name(other)
+        ));
+    }
+    let own = |id: &String| {
+        members.iter().any(|a| a.session_id == *id)
+            || is_under(snapshot, &lead.session_id, id, None)
+    };
+    if sessions.iter().all(own) {
+        Ok(())
+    } else {
+        Err(format!(
+            "refused: these agents are not under the lead {}, nor in the mission it closes",
+            display_name(lead)
+        ))
+    }
+}
+
+const CLOSES: &str = "closes a mission, and no lead one that is under another";
+const ENDS: &str = "says that an agent is ended on purpose, and a lead only of those under it";
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_person_or_the_lead_above_says_what_is_ended() {
+        let mut tree = tree();
+        for agent in &mut tree.agents {
+            if ["coord", "api"].contains(&agent.session_id.as_str()) {
+                agent.mission = Some("refunds".to_owned());
+            }
+        }
+        let by = |id: &str| Caller::Agent(id.to_owned());
+        let one = EndingParams::ends("api");
+        let mission = EndingParams {
+            sessions: vec!["coord".to_owned()],
+            mission: Some("refunds".to_owned()),
+            ends: true,
+            by: None,
+        };
+        for asked in [&one, &mission] {
+            assert_eq!(may_end(&tree, &Caller::Person, asked), Ok(()));
+            assert_eq!(may_end(&tree, &by("boss"), asked), Ok(()));
+            for caller in [by("other"), by("coord"), by("api"), by("solo")] {
+                assert!(may_end(&tree, &caller, asked).is_err(), "{caller:?}");
+            }
+            assert!(may_end(&tree, &Caller::Unknown, asked).is_err());
+        }
+        assert_eq!(may_close(&tree, &Caller::Person, "refunds"), Ok(()));
+        assert_eq!(may_close(&tree, &by("boss"), "refunds"), Ok(()));
+        for caller in [by("other"), by("coord"), by("api"), Caller::Unknown] {
+            let refused = may_close(&tree, &caller, "refunds").unwrap_err();
+            assert!(refused.contains("refused"), "{refused}");
+        }
+        // Another agent slipped in with its own mission.
+        let mut mixed = mission.clone();
+        mixed.sessions.push("solo".to_owned());
+        assert!(may_end(&tree, &by("boss"), &mixed).is_err());
+        // One linked to the mission with no agent above it.
+        tree.agents[4].mission = Some("refunds".to_owned());
+        assert_eq!(may_end(&tree, &by("boss"), &mixed), Ok(()));
+    }
+
+    #[test]
+    fn an_agent_launches_but_gives_no_role_with_a_record() {
+        let tree = tree();
+        let by = |id: &str| Caller::Agent(id.to_owned());
+        let launch = |id: &str, kind: Place, session: Option<&str>| LaunchRecord {
+            id: id.to_owned(),
+            kind,
+            name: "new".to_owned(),
+            session_id: session.map(str::to_owned),
+            parent: Some("coord".to_owned()),
+            mission: Some("refunds".to_owned()),
+            cwd: "/shop".into(),
+            ..LaunchRecord::default()
+        };
+        let new = launch("l1", Place::Worker, None);
+        // `volee launch`: before the session, then with its id once listed.
+        for caller in [by("coord"), by("boss"), Caller::Unknown, Caller::Person] {
+            assert_eq!(may_put(&tree, &caller, &new, None), Ok(()));
+        }
+        let started = launch("l1", Place::Worker, Some("api"));
+        assert_eq!(may_put(&tree, &by("coord"), &started, Some(&new)), Ok(()));
+        // Itself, or another, made a lead.
+        for session in ["coord", "api"] {
+            let lead = launch("l2", Place::Lead, Some(session));
+            assert!(may_put(&tree, &by("coord"), &lead, None).is_err());
+            assert!(may_put(&tree, &Caller::Unknown, &lead, None).is_err());
+            assert_eq!(may_put(&tree, &Caller::Person, &lead, None), Ok(()));
+        }
+        // By its name, or over what was launched.
+        let mut named = launch("l3", Place::Lead, None);
+        named.name = "the-coord".to_owned();
+        named.cwd = tree.agents[1].cwd.clone();
+        assert!(may_put(&tree, &by("coord"), &named, None).is_err());
+        let lead = launch("l1", Place::Lead, None);
+        assert!(may_put(&tree, &by("coord"), &lead, Some(&new)).is_err());
+
+        // Or as the session of a lead it says it launches.
+        let named = launch("l4", Place::Lead, Some("coord"));
+        assert!(
+            may_put(
+                &tree,
+                &by("coord"),
+                &named,
+                Some(&launch("l4", Place::Lead, None))
+            )
+            .is_err()
+        );
+
+        // The name of one that ended is free again.
+        let mut ended = tree.clone();
+        ended.agents[2].alive = false;
+        ended.agents[2].cwd = "/shop/.claude/worktrees/api".into();
+        let mut again = launch("l5", Place::Worker, None);
+        again.name = "the-api".to_owned();
+        assert_eq!(may_put(&ended, &by("coord"), &again, None), Ok(()));
+        // That of a running session is not, even one started by hand: until
+        // the new one has its id, the record would be of that one.
+        ended.agents[4].cwd = "/shop".into();
+        again.name = "the-solo".to_owned();
+        let why = may_put(&ended, &by("coord"), &again, None).unwrap_err();
+        assert!(why.contains("already called the-solo"), "{why}");
+        assert_eq!(may_put(&ended, &Caller::Person, &again, None), Ok(()));
+
+        // Taking one back: a launch that failed, by who made it.
+        assert_eq!(may_forget(&tree, &by("coord"), &new), Ok(()));
+        assert!(may_forget(&tree, &by("solo"), &new).is_err());
+        assert!(may_forget(&tree, &by("coord"), &started).is_err());
+        assert!(may_forget(&tree, &by("other"), &started).is_err());
+        assert_eq!(may_forget(&tree, &by("boss"), &started), Ok(()));
+        assert_eq!(may_forget(&tree, &Caller::Person, &started), Ok(()));
+    }
+
+    /// Who may close `refunds`, and announce it: both answer the same.
+    fn closers(tree: &Snapshot) -> Vec<&'static str> {
+        let ending = EndingParams {
+            sessions: vec!["coord".to_owned(), "api".to_owned()],
+            mission: Some("refunds".to_owned()),
+            ends: true,
+            by: None,
+        };
+        ["boss", "other", "coord", "api", "solo"]
+            .into_iter()
+            .filter(|id| {
+                let caller = Caller::Agent((*id).to_owned());
+                let may = may_close(tree, &caller, "refunds").is_ok();
+                assert_eq!(may, may_end(tree, &caller, &ending).is_ok(), "{id}");
+                may
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_mission_no_running_lead_is_above_is_closed_by_any_lead() {
+        let mut tree = tree();
+        for agent in &mut tree.agents[1..3] {
+            agent.mission = Some("refunds".to_owned());
+        }
+        assert_eq!(closers(&tree), ["boss"]);
+        let why = may_close(&tree, &Caller::Agent("other".to_owned()), "refunds").unwrap_err();
+        assert!(why.contains("under the lead the-boss"), "{why}");
+        // Its lead ended.
+        tree.agents[0].alive = false;
+        assert_eq!(closers(&tree), ["boss", "other"]);
+        // Started under nobody.
+        tree.agents[0].alive = true;
+        tree.agents[1].parent = None;
+        assert_eq!(closers(&tree), ["boss", "other"]);
+        // Closed once: what it left moved under a lead.
+        for agent in &mut tree.agents[1..3] {
+            agent.mission = None;
+            agent.left_by = Some("refunds".to_owned());
+            agent.parent = Some("other".to_owned());
+        }
+        assert_eq!(closers(&tree), ["other"]);
+    }
 
     fn agent(id: &str, place: Place, parent: Option<&str>, pid: u32) -> UiAgent {
         UiAgent {
@@ -543,6 +852,9 @@ mod tests {
             calls_the_person(&tree, volee_config::Reports::default(), LEAD_FIRST_MS).1,
             None
         );
+        // The badge of the live view follows the same time.
+        let first = lead_first(&tree, volee_config::Reports::default());
+        assert_eq!(first.get("d1"), Some(&LEAD_FIRST_MS));
         // Held for less: it rings while volee can still answer it.
         tree.decisions[0].expires_at = 60_000;
         assert!(!calls(&tree, 29_999) && calls(&tree, 30_000));
@@ -559,6 +871,7 @@ mod tests {
         let mut permission = asked("d1");
         permission.decisions[0].kind = DecisionKind::Permission;
         assert!(calls(&permission, 0));
+        assert!(lead_first(&permission, volee_config::Reports::default()).is_empty());
     }
 
     #[test]

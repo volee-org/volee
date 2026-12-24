@@ -1,0 +1,17 @@
+HERDR_BIN_PATH=/tmp/vm/t/run/tuios/servers/volee-mux/herdr/bin/herdr
+HERDR_ENV=1
+HERDR_PANE_ID=w6c89baa0eae2:p9501671f109e
+HERDR_SOCKET_PATH=/tmp/vm/t/run/tuios/servers/volee-mux/tuios.sock.herdr
+HERDR_TAB_ID=w6c89baa0eae2:t1
+HERDR_WORKSPACE_ID=w6c89baa0eae2
+TUIOS_ENV=1
+TUIOS_HOST=host.local
+TUIOS_NO_DAEMON_APP=1
+TUIOS_PANE_GRANTS=admin
+TUIOS_PANE_ID=9501671f-109e-4940-8b31-b36319b8af7d
+TUIOS_PANE_TOKEN=...
+TUIOS_PANE_TTY=/dev/ttys031
+TUIOS_SERVER=volee-mux
+TUIOS_SESSION=probe
+TUIOS_SOCKET=/tmp/vm/t/run/tuios/servers/volee-mux/tuios.sock
+TUIOS_WINDOW_ID=9501671f-109e-4940-8b31-b36319b8af7d

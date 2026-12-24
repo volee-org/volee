@@ -159,6 +159,8 @@ impl App {
                 }
                 // The demo writes nothing: a theme tried here is not kept.
                 Effect::Relay(_)
+                | Effect::Tool(_)
+                | Effect::ToTool(_)
                 | Effect::Demo
                 | Effect::KeepLook(_)
                 | Effect::KeepSound(_)
@@ -311,6 +313,11 @@ impl App {
             Call::Journal => {
                 let journal = self.demo.as_ref()?.journal.clone();
                 self.reply(Reply::Journal(journal))
+            }
+            Call::Between(_) => {
+                let said = scene::between(self.now);
+                let shifts = Vec::new();
+                self.reply(Reply::Between(Ok(crate::talk::Page { said, shifts })))
             }
             Call::Worktrees => {
                 let rows = self.demo.as_ref()?.worktrees.clone();

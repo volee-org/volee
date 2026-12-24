@@ -187,6 +187,12 @@ impl SetupHost for Host {
             .map_err(|error| format!("cannot write {}: {error}", file.display()))
     }
 
+    fn write_lazygit(&self) -> Result<(), String> {
+        let file = super::theme::file(&self.paths);
+        settings::save_diff(&file, "lazygit")
+            .map_err(|error| format!("cannot write {}: {error}", file.display()))
+    }
+
     fn add_repository(&self, path: &Path) -> Result<String, String> {
         add_at(
             &self.paths.config_file(),

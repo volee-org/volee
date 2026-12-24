@@ -41,8 +41,17 @@ holds. Any doubt keeps it, and the account says why.
    had when the forge merged it (what the forge says, never a local branch of
    the same name); the pull request is merged, into the same base; its merge
    commit is in the copy of that base from `origin`. volee reads the 100 pull
-   requests merged last. When `gh` is missing or does not answer, or one point
+   requests merged last. And that head still holds the work: when undoing the
+   branch there would leave one of its files as it is, that file was taken back
+   before the merge, and the branch stays (0.23.0). When `gh` is missing or does not answer, or one point
    is uncertain, the worktree and its branch stay and the reason is said.
+   Since 0.23.0 the commits may also have been **replayed** in that head, by a
+   cherry-pick or a rebase: each commit of the branch the base does not have
+   must then make the same change, to the byte, as a commit of that head, each
+   one a commit of its own, merging the branch into that head must change
+   nothing (what was taken back there since, or changed again at the same place,
+   keeps the branch), and the other points hold as they are. `git cherry` is not used for this, since
+   it ignores spaces. A merge or an empty commit in the branch keeps it.
 4. No worktree has it checked out.
 5. It still points at the commit that was proven. `git update-ref -d
    refs/heads/<branch> <commit>` compares and deletes in one step, so a commit
@@ -99,10 +108,12 @@ the mission's. The service does not carry a session, and each program names the
 one that started it. A program with only one of the two is shown, never
 stopped; so are those of an AI that sets no session.
 
-One case is missed on the safe side. The background service also hands the
-launch of its first agent to the workers volee starts after it: when that first
-one belongs to another mission, what a later worker detached is shown, and left
-for the person to stop.
+So volee gives each background session it starts a settings file of its own,
+which sets its launch: otherwise it would carry the launch of the first agent
+the service ran, and what it detached would only be shown.
+When that file cannot be written, the session is not started and volee says why.
+Nothing else rests on that launch: who calls volee and who an agent reports to
+are read from its processes and its session.
 
 A program that only works inside a worktree about to be removed is not:
 it can be a person's shell.

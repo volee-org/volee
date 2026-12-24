@@ -85,18 +85,44 @@ def daemon_key(config_dir):
 
 REAL_DAEMON_KEY = daemon_key(CLAUDE_DIR)
 
-# What a journey can neither write to, call nor run while it is inside the fence.
-PROTECTED = fence.Protected(
-    files=[CLAUDE_DIR] + INSTALLED_FILES,
-    # `.claude.json`, its lock and its backups.
-    prefixes=[CLAUDE_DIR + ".json"],
-    sockets=[os.path.join(DAEMON_ROOT, REAL_DAEMON_KEY)],
-    # At each start the background daemon of Claude Code lists this folder and calls every other
-    # daemon in it (measured with 2.1.358: 10 starts out of 10). The run's must see only its own,
-    # whose path it knows without a list.
-    unlisted=[DAEMON_ROOT],
-    programs=[os.path.join(REAL_HOME, ".local", "bin", "volee"),
-              os.path.join(INSTALLED_BIN, "volee"), os.path.join(INSTALLED_BIN, "volee2")])
+
+def protected(home, sockets=(), unlisted=()):
+    """What a journey can neither write to, call nor run while it is inside the fence, for the
+    person whose home is `home`."""
+    def at(*path):
+        return os.path.join(home, *path)
+    return fence.Protected(
+        files=[at(".claude"), at(".local", "volee-v2"), at(".config", "volee"),
+               at(".local", "state", "volee"),
+               # The commands of the person, `claude` and `volee` among them, and the versions of
+               # Claude Code: it installs itself there and moves the link `claude`.
+               at(".local", "bin"), at(".local", "share", "claude")],
+        # `.claude.json`, its lock and its backups.
+        prefixes=[at(".claude.json")],
+        sockets=sockets, unlisted=unlisted,
+        programs=[at(".local", "bin", "volee"), at(".local", "volee-v2", "bin", "volee"),
+                  at(".local", "volee-v2", "bin", "volee2")])
+
+
+# At each start the background daemon of Claude Code lists DAEMON_ROOT and calls every other
+# daemon in it (measured with 2.1.358: 10 starts out of 10). The run's must see only its own,
+# whose path it knows without a list.
+PROTECTED = protected(REAL_HOME, sockets=[os.path.join(DAEMON_ROOT, REAL_DAEMON_KEY)],
+                      unlisted=[DAEMON_ROOT])
+
+
+def claude_install(home):
+    """What the command `claude` of the person is: where its link leads, when it was made, and the
+    installed versions. Read only."""
+    link = os.path.join(home, ".local", "bin", "claude")
+    versions = os.path.join(home, ".local", "share", "claude", "versions")
+    found = {}
+    for path in [link] + [os.path.join(versions, name) for name in
+                          (sorted(os.listdir(versions)) if os.path.isdir(versions) else [])]:
+        if os.path.lexists(path):
+            found[path] = (os.path.realpath(path), os.lstat(path).st_mtime_ns)
+    return found
+
 
 DROPPED = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_JOB_DIR", "CLAUDE_ENV_FILE",
            "CLAUDE_PROJECT_DIR", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_AGENT",
@@ -148,7 +174,10 @@ if not token:
 # folders a setup session looks in). Its account is not: that is CLAUDE_CONFIG_DIR, the run's,
 # which Claude Code uses for .claude.json, settings, transcripts and daemon (measured: with a
 # HOME of its own files and this variable set, none of them is read or written).
-env = dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN=token, HOME=HOME)
+# No XDG_* either: with an XDG_DATA_HOME of its own, Claude Code installs itself there and
+# points the person's ~/.local/bin/claude at it (seen with 2.1.358). And no update nor install.
+env = {{name: value for name, value in os.environ.items() if not name.startswith("XDG_")}}
+env.update(CLAUDE_CODE_OAUTH_TOKEN=token, HOME=HOME, DISABLE_UPDATES="1", DISABLE_AUTOUPDATER="1")
 args = sys.argv[1:]
 if args[:1] != ["agents"] or "--json" not in args or os.environ.get("VJ_UNFILTERED"):
     os.execve(REAL, [REAL] + args, env)
@@ -330,6 +359,7 @@ class Guard:
         self._keys = {}
         self.real_daemons = self.daemons_of_real_account()
         self.settings_digest = self.digest_settings()
+        self.claude = claude_install(REAL_HOME)
         self.tripped = False
         self.before = set(self.processes())
         self.started = {}
@@ -377,12 +407,22 @@ class Guard:
 
     @staticmethod
     def daemon_key_of(pid):
-        """The key of the socket directory entry a daemon holds, or None."""
+        """The key of the socket directory entry a daemon holds, or None: the socket is
+        `<DAEMON_ROOT>/<key>`, or lies below that folder (`<key>/control.sock`)."""
         done = subprocess.run(["lsof", "-a", "-p", str(pid), "-U", "-F", "n"],
                               capture_output=True, text=True, check=False)
         for line in done.stdout.splitlines():
-            if line.startswith("n" + DAEMON_ROOT + "/"):
-                return line.rsplit("/", 1)[1]
+            key = Guard.key_in(line[1:]) if line.startswith("n") else None
+            if key:
+                return key
+        return None
+
+    @staticmethod
+    def key_in(path):
+        """The key a socket path names: what comes right after the root folder."""
+        for root in (DAEMON_ROOT, os.path.realpath(DAEMON_ROOT)):
+            if path.startswith(root + "/"):
+                return path[len(root) + 1:].split("/", 1)[0] or None
         return None
 
     @staticmethod
@@ -468,6 +508,9 @@ class Guard:
     def check(self, journey):
         self.done.set()
         self.thread.join()
+        now = claude_install(REAL_HOME)
+        journey.check("the person's command `claude` and its installed versions did not change",
+                      now == self.claude, sorted(set(now.items()) ^ set(self.claude.items())) or "")
         if self.fenced:
             return  # `fence.run` says it, from the refusals.
         journey.check("the installed volee was never started", not self.started,
@@ -860,7 +903,7 @@ class Journey:
         environment it is typed in. Both names a person could type reach it."""
         kept = ["HOME", "CLAUDE_CONFIG_DIR", "VOLEE_CONFIG_DIR", "VOLEE_STATE_DIR",
                 "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_AGENT_REGISTRY", "VOLEE_SETUP_MODEL",
-                "VOLEE_LOG"]
+                "VOLEE_LOG", "XDG_RUNTIME_DIR"]
         lines = ["#!/bin/sh"]
         lines += ["export {}={}".format(key, shlex.quote(self.env[key])) for key in kept
                   if key in self.env]
@@ -882,6 +925,8 @@ class Journey:
                     CLAUDE_CONFIG_DIR=self.claude_config,
                     PATH=os.path.join(self.workdir, "bin") + os.pathsep + self.person["PATH"],
                     SHELL="/bin/sh",
+                    # Where tuios keeps its default server: volee asks it, and it must find none.
+                    XDG_RUNTIME_DIR=os.path.join(self.workdir, "run"),
                     VOLEE_CONFIG_DIR=self.config_dir,
                     VOLEE_STATE_DIR=self.state_dir,
                     VOLEE_SOCKET=self.socket,
@@ -1128,13 +1173,13 @@ class Journey:
 
     def hook_settings(self):
         """A settings file that makes a session report to the journey's daemon, as
-        `volee doctor` writes it, made in a throwaway repository: a session started
+        `volee agents setup --project` writes it, made in a throwaway repository: a session started
         with `--settings` needs nothing in the sandbox."""
         if self.hooks_json is None:
             path = self.scratch_repository("hooks")
-            done = self.volee("doctor", "--project", path)
+            done = self.volee("agents", "setup", "--agent", "claude", "--project", path)
             if done.returncode != 0:
-                raise RuntimeError("doctor: " + done.stdout + done.stderr)
+                raise RuntimeError("agents setup: " + done.stdout + done.stderr)
             self.hooks_json = os.path.join(path, ".claude", "settings.local.json")
         return self.hooks_json
 
@@ -1350,6 +1395,11 @@ def main(name, run, sandbox=None, description=None, rex=False):
             os.makedirs(proofs, exist_ok=True)
         sys.stdout.flush()
         sys.exit(fence.run([sys.executable] + sys.argv, PROTECTED, [proofs] if proofs else []))
+    elif os.environ.get("VOLEE_JOURNEY_UNFENCED") != "1":
+        raise SystemExit("not run: {}. Nothing would refuse what touches your own Claude Code; "
+                         "VOLEE_JOURNEY_UNFENCED=1 runs it all the same".format(
+                             "Rex starts its panes outside the fence" if rex
+                             else "this system has no fence"))
     else:
         print("no fence ({}): the person's files are compared before and after; do not use your "
               "own volee or change Claude Code's settings meanwhile".format(

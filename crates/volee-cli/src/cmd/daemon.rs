@@ -3,11 +3,12 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use volee_core::harness::HarnessKind;
 use volee_core::time::Elapsed;
-use volee_daemon::{Clock, Config, Daemon, EvidenceSources, SystemClock};
+use volee_daemon::{Clock, Config, Daemon, EvidenceSources, LockHolder, SystemClock, lock_holder};
 use volee_git::{GhCli, GitCli};
 use volee_harness::{ClaudeCode, Harness};
 use volee_proto::client::Client;
@@ -23,6 +24,10 @@ pub(crate) async fn run() -> Result<()> {
     let paths = paths()?;
     std::fs::create_dir_all(&paths.state_dir)
         .with_context(|| format!("cannot create {}", paths.state_dir.display()))?;
+    // First: what follows chooses and writes the port for the hooks.
+    let lock = Daemon::lock(&paths)
+        .await
+        .context("the daemon did not start")?;
     let (harness, status) = detect_claude_code().await;
     if harness.is_some() {
         tracing::info!(version = ?status.version, "using Claude Code");
@@ -44,7 +49,7 @@ pub(crate) async fn run() -> Result<()> {
         ..EvidenceSources::default()
     };
     let hook_server = hook_server(&paths)?;
-    let poll_interval = std::time::Duration::from_secs(settings(&paths).agents.poll_interval);
+    let poll_interval = Duration::from_secs(settings(&paths).agents.poll_interval);
     let database = paths.database();
     let config = Config {
         paths,
@@ -58,7 +63,7 @@ pub(crate) async fn run() -> Result<()> {
             database,
         }),
     };
-    Daemon::run(config)
+    Daemon::run(config, lock)
         .await
         .context("the daemon stopped with an error")
 }
@@ -118,7 +123,7 @@ fn hook_server(paths: &Paths) -> Result<volee_daemon::HookServerConfig> {
         token,
         database: paths.database(),
         hold: volee_daemon::HoldSettings {
-            permission_timeout: std::time::Duration::from_secs(hooks.permission_timeout),
+            permission_timeout: Duration::from_secs(hooks.permission_timeout),
         },
     })
 }
@@ -170,8 +175,7 @@ pub(crate) async fn start() -> Result<()> {
 /// Asks the running daemon to stop.
 pub(crate) async fn stop() -> Result<()> {
     let paths = paths()?;
-    let Ok(client) = Client::connect(&paths.socket).await else {
-        println!("The volee daemon is not running.");
+    let Some(client) = listening(&paths).await? else {
         return Ok(());
     };
     // The daemon of volee 0.18 speaks protocol 1 and takes the same request
@@ -190,8 +194,100 @@ pub(crate) async fn stop() -> Result<()> {
         );
     }
     client.call::<Shutdown>(Empty {}).await?;
+    gone(status.pid).await?;
     println!("Stopped the volee daemon.");
+    if followed(&paths).await {
+        println!("Another one runs already: a command of volee, such as an agent's, starts it.");
+    }
     Ok(())
+}
+
+/// How long `daemon stop` waits for the daemon to be gone.
+const GONE_WITHIN: Duration = Duration::from_secs(120);
+
+/// The daemon to stop. When none listens, one may still finish what it was
+/// doing after an earlier stop: this waits until it is gone and says so.
+async fn listening(paths: &Paths) -> Result<Option<Client>> {
+    let asked = tokio::time::Instant::now();
+    let mut said = false;
+    loop {
+        if let Ok(client) = Client::connect(&paths.socket).await {
+            return Ok(Some(client));
+        }
+        let LockHolder::Daemon(pid) = lock_holder(paths) else {
+            if said {
+                println!("Stopped the volee daemon.");
+            } else {
+                println!("The volee daemon is not running.");
+            }
+            return Ok(None);
+        };
+        let who = pid.map_or("pid unknown".to_owned(), |pid| format!("pid {pid}"));
+        if asked.elapsed() >= GONE_WITHIN {
+            bail!("the daemon takes no request, but still runs ({who}): {FINISHES}");
+        }
+        if !said {
+            said = true;
+            println!(
+                "The daemon takes no request any more and finishes what it was doing ({who})..."
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// Whether another daemon takes over: one that waited has the lock within
+/// moments.
+async fn followed(paths: &Paths) -> bool {
+    for _ in 0..10 {
+        if lock_holder(paths) != LockHolder::Nobody {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    false
+}
+
+const FINISHES: &str = "it finishes something, such as a merge. Do not install or copy anything \
+    before it is gone";
+
+/// Waits until the daemon that was told to stop is gone: it takes no request
+/// any more, but may still finish something, such as a merge.
+async fn gone(pid: u32) -> Result<()> {
+    let asked = tokio::time::Instant::now();
+    let mut said = false;
+    while alive(pid) {
+        if asked.elapsed() >= GONE_WITHIN {
+            bail!(
+                "the daemon was told to stop and takes no request any more, but pid {pid} still \
+                 runs after {} s: {FINISHES}",
+                GONE_WITHIN.as_secs()
+            );
+        }
+        if !said && asked.elapsed() >= Duration::from_secs(2) {
+            said = true;
+            println!("It finishes what it was doing (pid {pid})...");
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    Ok(())
+}
+
+/// Whether a process is still there: a dead one not yet waited for is not.
+/// When `ps` does not answer, nothing says that it is gone.
+fn alive(pid: u32) -> bool {
+    let asked = std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output();
+    asked.map_or(true, |out| {
+        let stat = String::from_utf8_lossy(&out.stdout);
+        let stat = stat.trim();
+        if stat.is_empty() {
+            out.status.code() != Some(1)
+        } else {
+            !stat.starts_with('Z')
+        }
+    })
 }
 
 /// Prints whether the daemon runs, without starting it.
@@ -223,6 +319,17 @@ pub(crate) async fn status() -> Result<()> {
     );
     println!("  socket   {}", paths.socket.display());
     println!("  database {}", paths.database().display());
+    if let Some(why) = &status.config_unread {
+        println!(
+            "  config   not used: {}",
+            crate::text::printable(&why.replace('\n', "\n           "))
+        );
+        println!(
+            "           The defaults apply, but no history is erased. Fix it (`{0} config \
+             check`), then `{0} daemon stop` and `{0} daemon start`.",
+            super::name()
+        );
+    }
     for harness in &status.harnesses {
         if harness.available {
             let version = harness.version.as_deref().unwrap_or("unknown version");
@@ -298,7 +405,8 @@ fn forge_line(forge: Option<&ForgeStatus>) -> String {
 
 /// The person's configuration (repository names and base branches), or the
 /// defaults when it cannot be read: the daemon must start even when the file
-/// has a mistake, which `volee config check` explains.
+/// has a mistake, which `volee config check` explains. It then erases no
+/// history, and `volee daemon status` says so.
 fn settings(paths: &Paths) -> volee_config::Config {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -308,7 +416,7 @@ fn settings(paths: &Paths) -> volee_config::Config {
     }
     volee_config::Config::load(&paths.config_file(), &home).unwrap_or_else(|error| {
         tracing::warn!(%error, "ignoring the configuration file");
-        volee_config::Config::default().with_added(&paths.config_file(), &home)
+        volee_config::Config::instead_of(&paths.config_file(), &home, &error)
     })
 }
 

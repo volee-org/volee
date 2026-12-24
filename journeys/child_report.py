@@ -166,15 +166,17 @@ def run(j):
     linked = j.volee("link", asker.session_id, "worker", "--mission", mission)
     j.require("the person links the session as a worker of the mission", linked.returncode == 0,
               linked.stderr[:300])
+    # The model writes the choice as it likes: blue, or Blue.
     j.check("the question reaches the coordinator with its choices", j.wait(
-        lambda: turns_with(coordinator, "Which color?") and turns_with(coordinator, "2. blue"),
+        lambda: turns_with(coordinator, "Which color?") and (
+            turns_with(coordinator, "2. blue") or turns_with(coordinator, "2. Blue")),
         240, 2))
 
     def answered():
         for entry in asker.transcript():
             for block in ((entry.get("message") or {}).get("content") or []):
                 if (isinstance(block, dict) and block.get("type") == "tool_result"
-                        and "blue" in json.dumps(block.get("content"))):
+                        and "blue" in json.dumps(block.get("content")).lower()):
                     return True
         return False
     done = j.volee("answer", asker.name, "blue")

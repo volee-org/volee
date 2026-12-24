@@ -13,7 +13,7 @@ requiring any multiplexer.
 
 - An adapter per multiplexer (`volee-mux`) finds the pane of a session, shows
   it, opens a tab for a launch and a floating pane for a proposed command, and
-  closes only the panes it opened. There are adapters for Rex, tmux and herdr.
+  closes only the panes it opened. There are adapters for Rex, tmux, tuios and herdr.
 - The client uses them, never the daemon: it knows where the person is. The
   daemon only says what it knows of an agent's terminal, from the variables
   the `SessionStart` hook sends and from the process id.

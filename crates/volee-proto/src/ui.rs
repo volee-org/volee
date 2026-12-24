@@ -57,6 +57,10 @@ pub const PANE_VARIABLES: &[&str] = &[
     "ZELLIJ_PANE_ID",
     "HERDR_PANE_ID",
     "HERDR_SOCKET_PATH",
+    "TUIOS_PANE_ID",
+    "TUIOS_SERVER",
+    "TUIOS_SESSION",
+    "TUIOS_SOCKET",
     "PPID",
 ];
 
@@ -110,6 +114,10 @@ pub struct Snapshot {
     /// (`lead.answers` in `config.lua`, ADR 0031).
     #[serde(default)]
     pub lead_answers: bool,
+    /// The held questions their lead has first (ADR 0031), by id, and until
+    /// when: before that they do not call the person.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lead_first: BTreeMap<String, i64>,
 }
 
 /// A held request that no longer waits.

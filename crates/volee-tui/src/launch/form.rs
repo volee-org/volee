@@ -274,13 +274,24 @@ impl Form {
         };
         self.ticked[at] = true;
         self.path.clear();
-        self.tick = at;
-        self.field = self
-            .fields()
-            .iter()
-            .position(|f| *f == Field::Repositories)
-            .unwrap_or(0);
+        self.ask_path();
+    }
+
+    /// Puts the cursor on the path of the next repository of a mission: one
+    /// typed there is added, and Enter on an empty one launches.
+    pub(crate) fn ask_path(&mut self) {
+        self.tick = self.repos.len();
+        let at = self.fields().iter().position(|f| *f == Field::Path);
+        self.field = at.unwrap_or(0);
         self.list();
+    }
+
+    /// Whether Enter adds the typed path rather than launches: a path typed
+    /// for a mission is never left out of it.
+    pub(crate) fn adds_path(&self) -> bool {
+        self.kind == Kind::Mission
+            && (!self.path.trim().is_empty()
+                || (self.current() == Field::Path && !self.ticked.contains(&true)))
     }
 
     /// Who a new agent can be under: missions for a worker, then leads.
@@ -354,9 +365,7 @@ impl Form {
         };
         match key {
             KeyCode::Esc => return FormKey::Cancel,
-            KeyCode::Enter if on == Field::Path && self.kind == Kind::Mission => {
-                return FormKey::AddPath;
-            }
+            KeyCode::Enter if self.adds_path() => return FormKey::AddPath,
             KeyCode::Enter => return FormKey::Launch,
             KeyCode::Tab if on == Field::Path => {
                 match paths::complete(self.typed(), &self.suggestions, self.suggestion, &self.home)
@@ -584,6 +593,28 @@ mod tests {
         assert_eq!(request.parent.as_deref(), Some("s-lead"));
         assert_eq!(request.mission, None);
         assert_eq!(request.worker_model.as_deref(), Some("sonnet"));
+    }
+
+    #[test]
+    fn paths_are_added_one_after_the_other_and_none_is_left_out() {
+        let mut form = form();
+        form.open_as(Kind::Mission);
+        form.ticked = vec![false, false];
+        form.ask_path();
+        assert_eq!(form.key(KeyCode::Enter), FormKey::AddPath, "nothing yet");
+        text(&mut form, "/code/one");
+        assert_eq!(form.key(KeyCode::Enter), FormKey::AddPath);
+        form.add_repository(Repo::at(Path::new("/code/one")));
+        // The cursor waits for the next one: no key in between.
+        assert_eq!(form.current(), Field::Path);
+        text(&mut form, "/code/two");
+        // From another field too, what was typed is added, not dropped.
+        form.key(KeyCode::BackTab);
+        assert_eq!(form.key(KeyCode::Enter), FormKey::AddPath);
+        form.add_repository(Repo::at(Path::new("/code/two")));
+        assert_eq!(form.key(KeyCode::Enter), FormKey::Launch);
+        let names: Vec<_> = form.request().repos.into_iter().map(|r| r.name).collect();
+        assert_eq!(names, ["one", "two"]);
     }
 
     #[test]

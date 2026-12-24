@@ -144,6 +144,33 @@ under an idle card in the tree. See
 | `enabled` | `true` | When a worker ends its turn, fails or asks, the agent above it (its coordinator or its lead) gets a short report, and a lead hears when a coordinator and all its workers rest ([ADR 0030](../adr/0030-reports-to-the-parent.md)). |
 | `wake` | `true` | A parent at rest is woken on its socket, or resumed when its session stopped, at most once a minute. `false`: the report waits for its next turn. |
 
+## history
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `days` | `14` | How long volee keeps the hook events Claude Code sends (what `volee events` prints). `0` keeps every one. The daemon reads it when it starts. When `config.lua` does not load, nothing is erased and `volee daemon status` says so. |
+
+Hook events are nearly all of the database: a tool call carries what it wrote
+or read. The daemon erases the old ones a minute after it starts, then every six
+hours, and gives the space back to the disk
+([ADR 0043](../adr/0043-old-events-are-erased.md)).
+
+The text of the messages between agents, which the interface shows, comes from
+these events and goes with them. So do the reports volee gave to agents, but the
+last one of each ([ADR 0044](../adr/0044-the-messages-between-agents.md)).
+
+What is **kept**, whatever their age: the journal (every decision, merge and
+closing made through volee), missions and what they left to say, launches and
+roles, questions asked with `ask_human` and their answers, reviews, comments and
+descriptions. An agent idle for longer still says what it said: its summary (its
+first request, its last words, what it launched, its last activity) is stored
+before its events go, and stays while its session is listed or a launch names
+it.
+
+What is **lost**: the raw events themselves, so the text of old prompts, tool
+calls and answers, and the trace of a permission answered in the terminal and
+not through volee. Claude Code's own transcripts are not touched.
+
 ## lead
 
 | Key | Default | Meaning |
@@ -216,8 +243,14 @@ return {
 ```
 
 `delta` falls back to `less` when it is not installed; `nvim` needs
-`diffview.nvim`; `lazygit` shows uncommitted changes only. A command line of
+`diffview.nvim`; `lazygit` shows what is not committed and the commits one by
+one, not the whole change against the base. A command line of
 your own receives `{base}`, `{branch}` and `{dir}`.
+
+Set or not, the diff opens in a popup over volee. Without `diff` in `config.lua`,
+`d` asks which one to open when `lazygit` is installed (volee's own or lazygit)
+and remembers the last in `tui.json`; with `diff` set, it opens that one with no
+question.
 
 An editor with `where = "pane"` is a terminal program, `"app"` opens its own
 window; `e` uses `open` on a file, `E` uses `open_dir` on a worktree. Commands
@@ -230,6 +263,7 @@ used, then `nvim`. A repository's rules file cannot define editors.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `view.back` | `"ctrl+q"` | The key that leaves the [live view](interface.md#the-live-view), a pane or a terminal of volee's own; every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`. |
+| `view.requests` | `"f2"` | The key that opens, over the live view, [what waits for you elsewhere](interface.md#what-waits-for-you-while-you-are-in-an-agent). It is taken only while the red badge shows; the rest of the time it goes to the agent. Same forms; not the same key as `view.back` (when that one is `f2`, the default here is `f3`). On a Mac whose function keys are media keys, `f2` is `fn+f2`. |
 
 ```lua
 return { view = { back = "f12" } }

@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
@@ -21,14 +21,14 @@ expression: "screen(&mut app, width, height)"
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━╭─ ␣ a · agents · applies to api-orders ─────────────────────╮┛
-╭─ ▸ worker · api-orders · permission│ l new lead       a session you talk to                     │╮
-│ Bash  pytest tests/orders -q       │ w new worker     one task, one repository                  ││
-│       Run the order tests          │ m new mission    one goal, several repositories            ││
-│ y allow once  a always  n deny  r r│ a link…          put the selected one under a lead         ││
-│                                    │ u unlink         back to: on its own                       ││
-│                                    │ t tell its role  now, on its socket (your turn)            ││
-│ shop-api · feat/orders · worker of │ c close mission  its coordinator is told (asks)            ││
-│ ↵ View    L Link    o Open its card│ k end agent      asks first, never by typing               ││
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q       ╭─ ␣ a · agents · applies to api-orders ─────────────────────╮│
+│       Run the order tests          │ l new lead       a session you talk to                     ││
+│ y allow once  n deny  r reason  t t│ w new worker     one task, one repository                  ││
+│                                    │ m new mission    one goal, several repositories            ││
+│                                    │ a link…          put the selected one under a lead         ││
+│ shop-api · feat/orders · worker of │ u unlink         back to: on its own                       ││
+│ ↵ View    d Diff    L Link    o Ope│ k end agent      asks first, never by typing               ││
 ╰────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯
   MENU   api-orders                                                             esc close   ⌫ back

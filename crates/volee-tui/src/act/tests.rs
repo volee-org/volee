@@ -9,7 +9,7 @@ use volee_proto::act::{
 };
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 
-use super::{Call, GUARD_MS, Mode, Open, Reply};
+use super::{Call, GUARD_MS, Mode, Open, Reply, WORK_PACE_MS};
 use crate::app::{App, Effect};
 use crate::draw::draw;
 use crate::end::Target as EndTarget;
@@ -308,7 +308,7 @@ fn a_question_of_no_listed_agent_waits_in_messages() {
     ));
 }
 
-fn work() -> WorkView {
+pub(crate) fn work() -> WorkView {
     WorkView {
         session_id: "docs-api".to_owned(),
         branch: Some("docs/orders".to_owned()),
@@ -588,8 +588,9 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     }));
     screen(&mut app);
     assert_eq!(keys(&mut app, "c"), None);
-    assert!(screen(&mut app).contains("Not removed: uncommitted changes."));
-    key(&mut app, KeyCode::Esc);
+    let shown = screen(&mut app);
+    assert!(shown.contains("Not removed: uncommitted changes."));
+    assert!(!shown.contains("c remove"), "not offered: {shown}");
     // Files git ignores: said, with what to do, and nothing is removed.
     let mut lab = row(
         "lab",
@@ -600,7 +601,9 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     keys(&mut app, "jj");
     assert_eq!(keys(&mut app, "c"), None);
     let shown = screen(&mut app);
-    assert!(shown.contains("lab/ (3 files, 6.1 KB)") && shown.contains("Move or delete them"));
+    // Too long for the bottom line: a window has it whole.
+    let words = shown.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(words.contains("lab/ (3 files, 6.1 KB)") && words.contains("press c again"));
     key(&mut app, KeyCode::Esc);
     app.act.worktrees.rows.pop();
     keys(&mut app, "kc");
@@ -677,7 +680,7 @@ fn a_line_that_leaves_while_nothing_is_open_hands_over_the_cursor_at_once() {
     assert_eq!(app.selected.as_ref(), app.messages().first());
 }
 
-fn worktree_row(name: &str) -> WorktreeRow {
+pub(crate) fn worktree_row(name: &str) -> WorktreeRow {
     WorktreeRow {
         repo: "/w/shop".into(),
         repo_name: "shop".to_owned(),
@@ -987,4 +990,35 @@ fn the_projects_window_says_an_ignored_folder_takes_the_projects_under_it() {
     );
     assert!(!window.contains("trial/ and every"), "{window}");
     insta::assert_snapshot!("projects_folder_100x30", window);
+}
+
+#[test]
+fn the_open_work_is_read_again_when_its_agent_moves_and_not_too_often() {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(snapshot());
+    app.act.mode = Mode::Work("docs-api".to_owned());
+    app.take(app.snapshot.clone());
+    assert_eq!(app.next_work(), None, "nothing moved");
+    let moves = |app: &mut App, session: &str| {
+        let mut next = app.snapshot.clone();
+        for agent in &mut next.agents {
+            if agent.session_id == session {
+                agent.finished = !agent.finished;
+            }
+        }
+        app.take(next);
+    };
+    moves(&mut app, "web-checkout");
+    assert_eq!(app.next_work(), None, "another agent");
+    let read = Some(Effect::Call(Call::Work("docs-api".to_owned())));
+    moves(&mut app, "docs-api");
+    assert_eq!(app.next_work(), read);
+    assert_eq!(app.next_work(), None);
+    app.now += WORK_PACE_MS - 1;
+    moves(&mut app, "docs-api");
+    assert_eq!(app.next_work(), None, "too soon");
+    assert_eq!(app.pace_ms(), Some(1000), "the screen wakes for it");
+    app.now += 1;
+    assert_eq!(app.next_work(), read);
 }

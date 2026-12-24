@@ -26,6 +26,10 @@ struct Fake {
 struct Shared(Arc<Fake>);
 
 impl HerdrRunner for Shared {
+    fn program(&self) -> Option<PathBuf> {
+        Some("/bin/herdr".into())
+    }
+
     fn run(&self, _socket: &str, args: &[String]) -> Result<String, String> {
         self.0.calls.lock().unwrap().push(args.to_vec());
         Ok(match (args[0].as_str(), args[1].as_str()) {
@@ -261,6 +265,32 @@ fn a_tab_opens_in_the_current_workspace_and_is_closed_if_nothing_starts() {
             .is_err()
     );
     assert_eq!(calls(&fake, "close"), [words(&["pane", "close", "w1:p2"])]);
+}
+
+#[test]
+fn the_herdr_tuios_answers_for_is_left_to_tuios() {
+    let env = vars(&[
+        ("HERDR_PANE_ID", "w6c89:p9501"),
+        ("HERDR_SOCKET_PATH", "/run/tuios/tuios.sock.herdr"),
+    ]);
+    let (herdr, fake) = herdr(Fake::default(), env.clone());
+    assert!(!herdr.current(&env));
+    let mut whereabouts = agent(Some(900), "/x", None);
+    whereabouts.env = env;
+    assert_eq!(herdr.locate(&whereabouts), Ok(None));
+    assert_eq!(*fake.calls.lock().unwrap(), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn a_view_is_the_command_that_attaches_to_the_terminal_of_the_pane() {
+    let (herdr, _) = herdr(Fake::default(), vars(&[]));
+    let Some(Endpoint::Viewer { argv, env, .. }) = herdr.endpoint(&pane("w1:p3")) else {
+        panic!("a view");
+    };
+    assert_eq!(argv[..3], words(&["/bin/herdr", "terminal", "attach"]));
+    assert!(argv[3].starts_with("term_"), "{argv:?}");
+    assert_eq!(env, [("HERDR_SOCKET_PATH".to_owned(), SOCKET.to_owned())]);
+    assert!(herdr.endpoint(&pane("w9:p9")).is_none());
 }
 
 #[test]

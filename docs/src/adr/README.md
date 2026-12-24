@@ -42,6 +42,14 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0034](0034-drones.md) | What an agent launched is shown under it, as drones |
 | [0035](0035-closing-deletes-proven-branches.md) | Closing a mission deletes the branches and stops the programs it left, by proof |
 | [0036](0036-the-lead-merges-and-tidies-on-request.md) | A lead merges and tidies when the person asks it to |
+| [0037](0037-an-agent-opens-inside-volee.md) | An agent opens inside volee, whatever runs it |
+| [0039](0039-a-popup-for-the-diff.md) | The diff opens in a popup over volee |
+| [0040](0040-requests-over-the-live-view.md) | What waits for you shows over the live view |
+| [0041](0041-keys-follow-what-is-seen.md) | A key typed for what was there never acts on what replaced it |
+| [0042](0042-one-summary-per-session.md) | The daemon keeps one summary of each session's events |
+| [0043](0043-old-events-are-erased.md) | Hook events are erased after 14 days, once what they said is stored |
+| [0044](0044-the-messages-between-agents.md) | The text of the messages between agents is shown, on demand |
+| [0045](0045-volee-lists-its-anomalies.md) | volee lists what is wrong by itself, when asked |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.
