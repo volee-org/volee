@@ -551,6 +551,47 @@ fn the_daemon_knows_a_mission_closes_before_an_agent_stops_and_when_it_failed() 
     assert!(stopped, "api was stopped");
 }
 
+#[test]
+fn a_close_the_daemon_refuses_stops_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = std::sync::Arc::clone(&calls);
+    let reach = reach_of(dir.path());
+    fake_daemon(&reach.socket, move |method, _| {
+        log.lock().unwrap().push(method.to_owned());
+        if method == "records.ending" {
+            return Some(Err("refused: m is a coordinator".to_owned()));
+        }
+        Some(at_rest(method))
+    });
+    let found = Plan {
+        mission: "m".to_owned(),
+        stop: vec![Stop {
+            name: "api".to_owned(),
+            session: "w1".to_owned(),
+            target: Target::Background {
+                id: "id1".to_owned(),
+                pid: None,
+            },
+            cwd: dir.path().to_owned(),
+        }],
+        ..Plan::default()
+    };
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    assert_eq!(
+        run(&found, &Closing::default(), &reach, &say).unwrap_err(),
+        "Not closed, nothing changed: refused: m is a coordinator"
+    );
+    assert!(said.into_inner().unwrap().is_empty());
+    assert!(
+        !calls
+            .lock()
+            .unwrap()
+            .contains(&"records.close_mission".to_owned())
+    );
+}
+
 /// A shell that plays the agent, with a program under it that outlives it.
 struct Outliving(std::process::Child);
 
@@ -986,7 +1027,8 @@ fn fake_daemon(
                 let reply = match answer(method, &asked["params"]) {
                     Some(Ok(result)) => json!({"jsonrpc": "2.0", "id": 1, "result": result}),
                     Some(Err(why)) => json!({"jsonrpc": "2.0", "id": 1,
-                        "error": {"code": -32000, "message": why}}),
+                        "error": {"code": if why.starts_with("refused") { -32602 } else { -32000 },
+                            "message": why}}),
                     // The caller gives up long before.
                     None => return thread::sleep(Duration::from_secs(60)),
                 };

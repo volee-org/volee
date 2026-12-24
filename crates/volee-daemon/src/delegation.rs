@@ -340,14 +340,38 @@ pub(crate) fn may_end(
     caller: &Caller,
     params: &EndingParams,
 ) -> Result<(), String> {
-    let Some(lead) = acting_lead(snapshot, caller, ENDS)? else {
+    of_its_own(
+        snapshot,
+        caller,
+        params.mission.as_deref(),
+        &params.sessions,
+        ENDS,
+    )
+}
+
+/// Whether `caller` may close this mission: the person, or the lead it is
+/// under. A coordinator never closes its own (ADR 0028).
+pub(crate) fn may_close(snapshot: &Snapshot, caller: &Caller, mission: &str) -> Result<(), String> {
+    of_its_own(snapshot, caller, Some(mission), &[], CLOSES)
+}
+
+fn of_its_own(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    mission: Option<&str>,
+    sessions: &[String],
+    what: &str,
+) -> Result<(), String> {
+    let Some(lead) = acting_lead(snapshot, caller, what)? else {
         return Ok(());
     };
     let lead = &lead.session_id;
     let members: Vec<&UiAgent> = snapshot
         .agents
         .iter()
-        .filter(|a| a.place != Place::Lead && a.mission.is_some() && a.mission == params.mission)
+        .filter(|a| {
+            a.place != Place::Lead && a.mission.is_some() && a.mission.as_deref() == mission
+        })
         .collect();
     // A worker linked without a lead counts with the others of its mission.
     let of = |a: &UiAgent| lead_above(snapshot, &a.session_id).map(|l| &l.session_id);
@@ -355,7 +379,7 @@ pub(crate) fn may_end(
         || (members.iter().any(|a| of(a) == Some(lead))
             && members.iter().all(|a| of(a).is_none_or(|id| id == lead)));
     let may = its_own
-        && params.sessions.iter().all(|id| {
+        && sessions.iter().all(|id| {
             members.iter().any(|a| a.session_id == *id) || is_under(snapshot, lead, id, None)
         });
     if may {
@@ -365,6 +389,7 @@ pub(crate) fn may_end(
     }
 }
 
+const CLOSES: &str = "closes a mission, and a lead only one under it";
 const ENDS: &str = "says that an agent is ended on purpose, and a lead only of those under it";
 
 #[cfg(test)]
@@ -394,6 +419,12 @@ mod tests {
                 assert!(may_end(&tree, &caller, asked).is_err(), "{caller:?}");
             }
             assert!(may_end(&tree, &Caller::Unknown, asked).is_err());
+        }
+        assert_eq!(may_close(&tree, &Caller::Person, "refunds"), Ok(()));
+        assert_eq!(may_close(&tree, &by("boss"), "refunds"), Ok(()));
+        for caller in [by("other"), by("coord"), by("api"), Caller::Unknown] {
+            let refused = may_close(&tree, &caller, "refunds").unwrap_err();
+            assert!(refused.contains("refused"), "{refused}");
         }
         // Another lead's agent slipped in with its own mission.
         let mut mixed = mission.clone();
