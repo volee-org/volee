@@ -53,11 +53,12 @@ cargo fmt --all
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo nextest run --workspace --all-features --locked   # or: cargo test --workspace
 cargo test --doc --workspace --locked
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 typos
 mdbook build docs                                        # when docs/ changed (needs mdbook-mermaid)
 ```
 
-`just check` runs the first three. The toolchain is pinned by
+`just check` runs the first five. The toolchain is pinned by
 `rust-toolchain.toml`; the MSRV (`rust-version` in `Cargo.toml`) is checked in
 CI, so do not use language or library features newer than it.
 

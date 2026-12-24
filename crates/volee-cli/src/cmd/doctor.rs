@@ -256,6 +256,9 @@ fn report_environment(paths: &Paths) {
 fn tool_version(program: &str) -> Option<String> {
     let output = std::process::Command::new(program)
         .arg("--version")
+        // The first `gh` command of an account writes an identifier for its
+        // telemetry, this one included; a diagnosis writes nothing.
+        .env("GH_TELEMETRY", "0")
         .output()
         .ok()?;
     if !output.status.success() {
