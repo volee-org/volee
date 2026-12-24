@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use volee_core::harness::HarnessKind;
@@ -44,7 +45,7 @@ pub(crate) async fn run() -> Result<()> {
         ..EvidenceSources::default()
     };
     let hook_server = hook_server(&paths)?;
-    let poll_interval = std::time::Duration::from_secs(settings(&paths).agents.poll_interval);
+    let poll_interval = Duration::from_secs(settings(&paths).agents.poll_interval);
     let database = paths.database();
     let config = Config {
         paths,
@@ -118,7 +119,7 @@ fn hook_server(paths: &Paths) -> Result<volee_daemon::HookServerConfig> {
         token,
         database: paths.database(),
         hold: volee_daemon::HoldSettings {
-            permission_timeout: std::time::Duration::from_secs(hooks.permission_timeout),
+            permission_timeout: Duration::from_secs(hooks.permission_timeout),
         },
     })
 }
@@ -190,8 +191,55 @@ pub(crate) async fn stop() -> Result<()> {
         );
     }
     client.call::<Shutdown>(Empty {}).await?;
+    gone(status.pid).await?;
     println!("Stopped the volee daemon.");
+    if Client::connect(&paths.socket).await.is_ok() {
+        println!("Another one runs already: a command of volee, such as an agent's, starts it.");
+    }
     Ok(())
+}
+
+/// How long `daemon stop` waits for the daemon to be gone.
+const GONE_WITHIN: Duration = Duration::from_secs(120);
+
+/// Waits until the daemon that was told to stop is gone: it takes no request
+/// any more, but may still finish something, such as a merge.
+async fn gone(pid: u32) -> Result<()> {
+    let asked = tokio::time::Instant::now();
+    let mut said = false;
+    while alive(pid) {
+        if asked.elapsed() >= GONE_WITHIN {
+            bail!(
+                "the daemon was told to stop and takes no request any more, but pid {pid} still \
+                 runs after {} s: it finishes something, such as a merge. Do not install or copy \
+                 anything before it is gone",
+                GONE_WITHIN.as_secs()
+            );
+        }
+        if !said && asked.elapsed() >= Duration::from_secs(2) {
+            said = true;
+            println!("It finishes what it was doing (pid {pid})...");
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    Ok(())
+}
+
+/// Whether a process is still there: a dead one not yet waited for is not.
+/// When `ps` does not answer, nothing says that it is gone.
+fn alive(pid: u32) -> bool {
+    let asked = std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output();
+    asked.map_or(true, |out| {
+        let stat = String::from_utf8_lossy(&out.stdout);
+        let stat = stat.trim();
+        if stat.is_empty() {
+            out.status.code() != Some(1)
+        } else {
+            !stat.starts_with('Z')
+        }
+    })
 }
 
 /// Prints whether the daemon runs, without starting it.

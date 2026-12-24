@@ -5,7 +5,7 @@ use std::fs::{self, OpenOptions};
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, OpenFlags};
 
@@ -13,7 +13,7 @@ use crate::error::StoreError;
 use crate::migrations;
 
 /// How long a connection waits for another one to release a lock.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// volee's database, in SQLite.
 #[derive(Debug)]
@@ -55,14 +55,32 @@ impl Store {
                 connection.pragma_update(None, "auto_vacuum", crate::history::INCREMENTAL)?;
             }
             // WAL lets the daemon write while a reader (a CLI command) reads.
-            connection.pragma_update_and_check(None, "journal_mode", "WAL", |row| {
-                row.get::<_, String>(0)
-            })?;
+            write_ahead(&connection)?;
             connection.pragma_update(None, "synchronous", "NORMAL")?;
         }
         connection.pragma_update(None, "foreign_keys", true)?;
         migrations::run(&mut connection)?;
         Ok(Self { connection })
+    }
+}
+
+/// Turns the write-ahead log on. SQLite does not wait for its busy timeout
+/// there: when several processes open a new database at once, it tells all
+/// but one, at once, that it is locked. So this asks again.
+fn write_ahead(connection: &Connection) -> rusqlite::Result<()> {
+    let asked = Instant::now();
+    loop {
+        let set = connection
+            .pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0));
+        match set {
+            Err(error)
+                if error.sqlite_error_code() == Some(rusqlite::ErrorCode::DatabaseBusy)
+                    && asked.elapsed() < BUSY_TIMEOUT =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            set => return set.map(drop),
+        }
     }
 }
 
@@ -243,7 +261,7 @@ mod tests {
                 .unwrap();
             migrations::run(&mut writer).unwrap();
             writer.execute_batch("BEGIN IMMEDIATE").unwrap();
-            let asked = std::time::Instant::now();
+            let asked = Instant::now();
             Store::open(&path).unwrap().hook_event_count().unwrap();
             assert!(
                 asked.elapsed() < BUSY_TIMEOUT / 2,

@@ -127,10 +127,13 @@ impl Daemon {
         // the one of a volee whose database this one does not touch.
         volee_store::refuse_earlier(&paths.database())?;
         create_private_dir(&paths.state_dir)?;
-        let _lock = acquire_lock(&paths.lock_file())?;
+        let lock = acquire_lock(&paths.lock_file(), &paths.socket, HANDOVER).await?;
         let listener = bind(&paths.socket).await?;
         let result = Self::serve(listener, config).await;
         let _ = fs::remove_file(&paths.socket);
+        // Work that cannot be cut, such as a merge, ends after this returns
+        // and may still write: the lock is the process's, until it is gone.
+        std::mem::forget(lock);
         result
     }
 
@@ -177,7 +180,7 @@ impl Daemon {
         let notifier = config.evidence.notifier.clone();
         let chime = config.evidence.chime.clone();
         let polling = crate::agents_view::spawn_poll(config.agents_view.as_ref(), agents, &stop);
-        let reviews = open_reviews(&shared, config.hook_server.as_ref(), &rules);
+        let reviews = open_reviews(&shared, config.hook_server.as_ref(), &rules, &stop);
         let watching_rules = tokio::spawn(Arc::clone(&rules).watch(stop.clone()));
         let reviewing = reviews
             .as_ref()
@@ -189,7 +192,7 @@ impl Daemon {
                     stop.clone(),
                 ))
             });
-        let descriptions = open_descriptions(&shared, config.hook_server.as_ref());
+        let descriptions = open_descriptions(&shared, config.hook_server.as_ref(), &stop);
         let described = descriptions.as_ref().map(|d| d.subscribe());
         let decisions = config
             .hook_server
@@ -265,6 +268,8 @@ impl Daemon {
             }
         }
         tracing::info!("volee daemon stopping");
+        // For the work on other threads, when a signal stopped the daemon.
+        shared.request_shutdown();
         connections.abort_all();
         for task in [
             feeding,
@@ -290,6 +295,7 @@ impl Daemon {
 fn open_descriptions(
     shared: &Shared,
     hook_server: Option<&crate::hook_server::HookServerConfig>,
+    stop: &watch::Receiver<bool>,
 ) -> Option<Arc<crate::describe::Descriptions>> {
     let settings = shared.settings.descriptions.clone();
     if !settings.enabled {
@@ -299,6 +305,7 @@ fn open_descriptions(
     let writer = Arc::new(crate::describe::ClaudeWriter::new(
         shared.settings.claude.command.clone(),
         Duration::from_secs(settings.timeout),
+        stop.clone(),
     ));
     let digests = shared
         .agents
@@ -326,6 +333,7 @@ fn open_reviews(
     shared: &Shared,
     hook_server: Option<&crate::hook_server::HookServerConfig>,
     rules: &Arc<crate::rules::RulesService>,
+    stop: &watch::Receiver<bool>,
 ) -> Option<Arc<crate::review::Reviews>> {
     let settings = shared.settings.review.clone();
     if !settings.enabled {
@@ -335,6 +343,7 @@ fn open_reviews(
     let reviewer = Arc::new(crate::review::ClaudeReviewer::new(
         shared.settings.claude.command.clone(),
         Duration::from_secs(settings.timeout),
+        stop.clone(),
     ));
     match crate::review::Reviews::open(settings, Arc::clone(rules), database, reviewer) {
         Ok(reviews) => Some(Arc::new(reviews.following(shared.settings.clone()))),
@@ -555,20 +564,36 @@ fn create_private_dir(dir: &Path) -> Result<(), DaemonError> {
     })
 }
 
-fn acquire_lock(path: &Path) -> Result<File, DaemonError> {
+/// How long a daemon that starts waits for the one that stops: more than what
+/// it finishes, but for a merge that hangs.
+const HANDOVER: Duration = Duration::from_secs(60);
+
+/// Takes the lock of the one daemon there is. One that stops still holds it
+/// and no longer listens on `socket`: it is waited for, `patience` at most.
+async fn acquire_lock(path: &Path, socket: &Path, patience: Duration) -> Result<File, DaemonError> {
     let file = File::create(path).map_err(|source| DaemonError::Setup {
         action: "cannot create the lock",
         path: path.to_owned(),
         source,
     })?;
-    match file.try_lock() {
-        Ok(()) => Ok(file),
-        Err(TryLockError::WouldBlock) => Err(DaemonError::AlreadyRunning(path.to_owned())),
-        Err(TryLockError::Error(source)) => Err(DaemonError::Setup {
-            action: "cannot lock",
-            path: path.to_owned(),
-            source,
-        }),
+    let asked = tokio::time::Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) => {
+                if asked.elapsed() >= patience || UnixStream::connect(socket).await.is_ok() {
+                    return Err(DaemonError::AlreadyRunning(path.to_owned()));
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Err(TryLockError::Error(source)) => {
+                return Err(DaemonError::Setup {
+                    action: "cannot lock",
+                    path: path.to_owned(),
+                    source,
+                });
+            }
+        }
     }
 }
 

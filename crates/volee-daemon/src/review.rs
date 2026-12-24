@@ -87,11 +87,17 @@ pub(crate) trait Reviewer: Send + Sync {
 pub(crate) struct ClaudeReviewer {
     command: String,
     timeout: Duration,
+    stop: watch::Receiver<bool>,
 }
 
 impl ClaudeReviewer {
-    pub(crate) fn new(command: String, timeout: Duration) -> Self {
-        Self { command, timeout }
+    /// A review does not keep the daemon there once `stop` says so.
+    pub(crate) fn new(command: String, timeout: Duration, stop: watch::Receiver<bool>) -> Self {
+        Self {
+            command,
+            timeout,
+            stop,
+        }
     }
 
     /// The arguments of one run. Read-only: `plan` mode and the edit tools
@@ -137,6 +143,11 @@ impl Reviewer for ClaudeReviewer {
         let status = loop {
             match child.try_wait() {
                 Ok(Some(status)) => break status,
+                Ok(None) if *self.stop.borrow() => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err("the daemon stopped before the review finished".to_owned());
+                }
                 Ok(None) if Instant::now() >= deadline => {
                     let _ = child.kill();
                     let _ = child.wait();

@@ -124,7 +124,10 @@ upgrade, so that new commands complete too.
 
 Run the installer again, or `cargo install` again, then `volee daemon stop`:
 a daemon keeps running the version that started it, and the next command
-starts the new one. A terminal window that was open during the update keeps
+starts the new one. `volee daemon stop` returns once the daemon is gone. (Up to
+0.22.0 it returns before: when agents work, follow
+[this order](https://github.com/volee-org/volee/blob/main/RELEASING.md#install-while-agents-work).)
+A terminal window that was open during the update keeps
 the old code and says so on its second line (`STALE`): press `q` and run
 `volee` again.
 

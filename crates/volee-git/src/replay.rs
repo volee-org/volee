@@ -2,7 +2,7 @@
 //! another (ADR 0035): a cherry-pick or a rebase leaves other commits with the
 //! same changes, and a squash of those hides them from history.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
@@ -82,6 +82,56 @@ impl Replay {
         let now = git(&self.repo, &["rev-parse", &format!("{head}^{{tree}}")]);
         merged.is_some() && merged == now
     }
+}
+
+/// Whether `head`, which has the commit `tip` in its history, no longer has
+/// what the branch of `tip` did to one of its files since it left `base`:
+/// undoing the branch there would leave that file as it is. A file changed
+/// again is not one taken back. `None` when git cannot say.
+#[must_use]
+pub fn taken_back(repo: &Path, base: &str, tip: &str, head: &str) -> Option<bool> {
+    let fork = String::from_utf8(git(repo, &["merge-base", base, tip])?).ok()?;
+    let fork = fork.trim();
+    let undo = format!("--merge-base={tip}");
+    let args = [
+        "merge-tree",
+        "--write-tree",
+        "--no-messages",
+        "--name-only",
+        "-z",
+        &undo,
+        head,
+        fork,
+    ];
+    let undone = Runner::git(PathBuf::from("git"), NonZeroUsize::MIN)
+        .request(repo, GitCli::DEFAULT_TIMEOUT)
+        .args(args)
+        .run()
+        .ok()
+        // 1 is a conflict: a file changed again.
+        .filter(|ended| matches!(ended.code, Some(0 | 1)))?;
+    // The tree, then the files in conflict, which may be left there as they
+    // were in `head`.
+    let mut said = undone.stdout.split(|b| *b == 0);
+    let tree = std::str::from_utf8(said.next()?).ok()?;
+    let files = |from: &str, to: &str| -> Option<HashSet<Vec<u8>>> {
+        let args = [
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--end-of-options",
+            from,
+            to,
+            "--",
+        ];
+        let names = git(repo, &args)?;
+        let names = names.split(|b| *b == 0).filter(|name| !name.is_empty());
+        Some(names.map(<[u8]>::to_vec).collect())
+    };
+    let mut undoing = files(head, tree)?;
+    undoing.extend(said.map(<[u8]>::to_vec));
+    Some(files(fork, tip)?.iter().any(|file| !undoing.contains(file)))
 }
 
 /// What a commit changes.

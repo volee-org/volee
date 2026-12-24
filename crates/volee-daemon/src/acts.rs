@@ -1370,6 +1370,20 @@ fn held_by_merged(
             },
         ));
     };
+    if how == "held by" {
+        // Its commits are in the history of the pull request: is its work?
+        let doubt = match volee_git::taken_back(repo, &remote, tip, &pr.head) {
+            Some(false) => None,
+            Some(true) => Some("a file they changed was put back, moved or removed there since"),
+            None => Some("git could not say whether it still has their changes"),
+        };
+        if let Some(doubt) = doubt {
+            return Err(format!(
+                "pull request #{} had its commits, but {doubt}",
+                pr.number
+            ));
+        }
+    }
     if part_of_base(repo, &remote, &pr.merge_commit) {
         Ok(format!(
             "{how} pull request #{}, merged into {base}",
@@ -2004,6 +2018,45 @@ mod delivery_tests {
             })
             .is_err()
         );
+    }
+
+    #[test]
+    fn a_pull_request_that_took_the_work_back_does_not_hold_it() {
+        let own = ["one\n", "one\ntwo\n"];
+        let merge = |root: &Path| {
+            git(root, &["merge", "-q", "--no-ff", "-m", "merge", "work"]);
+        };
+        let judged = |then: &dyn Fn(&Path)| replayed(own, &[], then);
+        assert_eq!(
+            judged(&merge).unwrap(),
+            "held by pull request #13, merged into main"
+        );
+        // Changed again there, at the same place: the work was taken further.
+        judged(&|root| {
+            merge(root);
+            std::fs::write(root.join("code"), "one\n2\n").unwrap();
+            git(root, &["commit", "-q", "-a", "-m", "better"]);
+        })
+        .unwrap();
+        // Taken back whole.
+        let why = judged(&|root| {
+            merge(root);
+            git(root, &["revert", "--no-edit", "-m", "1", "HEAD"]);
+        })
+        .unwrap_err();
+        assert!(why.contains("was put back, moved"), "{why}");
+        // One file of two.
+        judged(&|root| {
+            git(root, &["switch", "-q", "work"]);
+            std::fs::write(root.join("two"), "2\n").unwrap();
+            git(root, &["add", "."]);
+            git(root, &["commit", "-q", "-m", "two"]);
+            git(root, &["switch", "-q", "release"]);
+            merge(root);
+            git(root, &["rm", "-q", "two"]);
+            git(root, &["commit", "-q", "-m", "not yet"]);
+        })
+        .unwrap_err();
     }
 
     #[test]

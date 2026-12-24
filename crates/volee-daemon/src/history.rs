@@ -56,7 +56,9 @@ pub(crate) async fn keep_short(
         let living = living(&agents).await;
         let digests = Arc::clone(agents.digests());
         let database = database.clone();
-        let done = blocking(move || erase(&database, &digests, before, living.as_ref())).await;
+        let stopping = stop.clone();
+        let done =
+            blocking(move || erase(&database, &digests, before, living.as_ref(), &stopping)).await;
         match done {
             Ok(Ok(0)) => {}
             Ok(Ok(erased)) => tracing::info!(erased, "old hook events erased"),
@@ -92,10 +94,15 @@ fn erase(
     digests: &Digests,
     before: i64,
     living: Option<&HashSet<String>>,
+    stop: &watch::Receiver<bool>,
 ) -> Result<usize, StoreError> {
     let store = Store::open(database)?;
     let mut erased = 0;
     loop {
+        // The next daemon goes on.
+        if *stop.borrow() {
+            return Ok(erased);
+        }
         let old = store.old_hook_events(before, BATCH)?;
         if old.seqs.is_empty() {
             break;
@@ -133,10 +140,7 @@ fn erase(
             }
         }
     }
-    // A database made before 0.23 is written anew there: not for nothing.
-    if erased > 0 {
-        store.give_space_back()?;
-    }
+    store.give_space_back()?;
     Ok(erased)
 }
 
@@ -220,7 +224,17 @@ mod tests {
         let living: HashSet<String> = ["idle".to_owned()].into();
         // A daemon that has read neither yet.
         let fresh = Digests::default();
-        assert_eq!(erase(&path, &fresh, 15 * DAY, Some(&living)).unwrap(), 606);
+        assert_eq!(
+            erase(
+                &path,
+                &fresh,
+                15 * DAY,
+                Some(&living),
+                &watch::channel(false).1
+            )
+            .unwrap(),
+            606
+        );
         let left = store.hook_events(&HookFilter::default()).unwrap();
         assert_eq!(left.len(), 1);
         for read in [&digests, &fresh, &Digests::default()] {
@@ -235,7 +249,17 @@ mod tests {
             "PreToolUse",
             &json!({"tool_name": "Read"}),
         );
-        assert_eq!(erase(&path, &fresh, 15 * DAY, Some(&living)).unwrap(), 0);
+        assert_eq!(
+            erase(
+                &path,
+                &fresh,
+                15 * DAY,
+                Some(&living),
+                &watch::channel(false).1
+            )
+            .unwrap(),
+            0
+        );
         let after = Digests::default().of(&store, "idle");
         assert_eq!(after, fresh.of(&store, "idle"));
         assert_eq!(after.events, 7);
@@ -256,10 +280,17 @@ mod tests {
         let digests = Digests::default();
         let kept = |session| store.stored_digest(session).unwrap().is_some();
         // The sessions could not be listed: every summary stays.
-        erase(&path, &digests, 15 * DAY, None).unwrap();
+        erase(&path, &digests, 15 * DAY, None, &watch::channel(false).1).unwrap();
         assert!(kept("gone") && kept("living") && kept("launched"));
         let living: HashSet<String> = ["living".to_owned()].into();
-        erase(&path, &digests, 15 * DAY, Some(&living)).unwrap();
+        erase(
+            &path,
+            &digests,
+            15 * DAY,
+            Some(&living),
+            &watch::channel(false).1,
+        )
+        .unwrap();
         assert!(!kept("gone") && kept("living") && kept("launched"));
         assert_eq!(digests.of(&store, "gone").events, 0);
     }

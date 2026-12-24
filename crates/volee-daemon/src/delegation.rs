@@ -274,11 +274,11 @@ pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> R
 }
 
 /// The listed session a launch is of: by its id or, without one, by its name
-/// where it was launched.
+/// where it was launched. The name of one that ended is free again.
 fn session_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Option<&'a UiAgent> {
     snapshot.agents.iter().find(|a| {
         launch.session_id.as_ref().map_or_else(
-            || a.name.as_ref() == Some(&launch.name) && a.cwd.starts_with(&launch.cwd),
+            || a.alive && a.name.as_ref() == Some(&launch.name) && a.cwd.starts_with(&launch.cwd),
             |id| a.session_id == *id,
         )
     })
@@ -315,7 +315,15 @@ pub(crate) fn may_put(
         }
     }
     match (session_of(snapshot, launch), known) {
-        (Some(agent), _) => may_link(snapshot, caller, &agent.session_id),
+        (Some(agent), _) => may_link(snapshot, caller, &agent.session_id).map_err(|why| {
+            if launch.session_id.is_some() {
+                return why;
+            }
+            format!(
+                "refused: a running session is already called {} there. Launch under another name",
+                launch.name
+            )
+        }),
         (None, Some(_)) => Err("refused: only the person changes what was launched".to_owned()),
         (None, None) => Ok(()),
     }
@@ -567,6 +575,21 @@ mod tests {
             )
             .is_err()
         );
+
+        // The name of one that ended is free again.
+        let mut ended = tree.clone();
+        ended.agents[2].alive = false;
+        ended.agents[2].cwd = "/shop/.claude/worktrees/api".into();
+        let mut again = launch("l5", Place::Worker, None);
+        again.name = "the-api".to_owned();
+        assert_eq!(may_put(&ended, &by("coord"), &again, None), Ok(()));
+        // That of a running session is not, even one started by hand: until
+        // the new one has its id, the record would be of that one.
+        ended.agents[4].cwd = "/shop".into();
+        again.name = "the-solo".to_owned();
+        let why = may_put(&ended, &by("coord"), &again, None).unwrap_err();
+        assert!(why.contains("already called the-solo"), "{why}");
+        assert_eq!(may_put(&ended, &Caller::Person, &again, None), Ok(()));
 
         // Taking one back: a launch that failed, by who made it.
         assert_eq!(may_forget(&tree, &by("coord"), &new), Ok(()));

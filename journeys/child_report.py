@@ -176,7 +176,7 @@ def run(j):
         for entry in asker.transcript():
             for block in ((entry.get("message") or {}).get("content") or []):
                 if (isinstance(block, dict) and block.get("type") == "tool_result"
-                        and "blue" in json.dumps(block.get("content"))):
+                        and "blue" in json.dumps(block.get("content")).lower()):
                     return True
         return False
     done = j.volee("answer", asker.name, "blue")

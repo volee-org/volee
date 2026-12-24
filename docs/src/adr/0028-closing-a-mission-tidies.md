@@ -72,6 +72,8 @@ daemon does not have, so no other client could apply it.
   are refused, before anything is stopped. The records behind a mission follow the
   same rule one by one (`records.close`), and an agent that launches writes the record
   of a new session only (`records.put`): it gives no role to one that is there.
+  Before the session has its id, the record is matched by name: that of a
+  running session is refused, that of an ended one is free.
   Limit: an agent not listed yet, in its first seconds, can write any new record.
 
 ## Consequences

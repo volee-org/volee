@@ -29,6 +29,7 @@ use volee_proto::act::{
     AnswerAgent, AnswerParams, Decide, DecideParams, Decision, IgnoreProject, JournalList,
     JournalParams, ProjectsIgnore,
 };
+use volee_proto::anomaly::{Anomalies, Anomaly, AnomalyKind};
 use volee_proto::between::{Between, BetweenParams};
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
@@ -1107,6 +1108,19 @@ async fn the_reports_on_a_project_ignored_since_are_not_shown() {
         messages.iter().filter(|m| m.by_volee).count()
     };
     assert_eq!(told().await, 1);
+    // And one that failed, for `volee anomalies`.
+    let state = running.work.parent().unwrap().join("volee");
+    let file = files_named(&state, "child-reports.json").pop().unwrap();
+    let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    kept["reports"][0]["state"] = json!("not-delivered");
+    std::fs::write(&file, kept.to_string()).unwrap();
+    let wrong = async || {
+        let call = running.client.call::<Anomalies>(Empty {});
+        let found = call.await.unwrap().anomalies;
+        let failed = |a: &&Anomaly| a.kind == AnomalyKind::NotDelivered;
+        found.iter().filter(failed).count()
+    };
+    assert_eq!(wrong().await, 1);
     let ignored = IgnoreProject {
         path: running.work.clone(),
         reason: None,
@@ -1117,11 +1131,12 @@ async fn the_reports_on_a_project_ignored_since_are_not_shown() {
         .await
         .unwrap();
     assert_eq!(told().await, 0);
+    assert_eq!(wrong().await, 0);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_agent_makes_itself_no_lead_and_closes_no_launch_of_its_mission() {
-    let running = start(AgentState::Working, false).await;
+    let mut running = start(AgentState::Working, false).await;
     let launch = |id: &str, kind: Place, session: Option<&str>| LaunchRecord {
         id: id.to_owned(),
         kind,
@@ -1148,4 +1163,23 @@ async fn an_agent_makes_itself_no_lead_and_closes_no_launch_of_its_mission() {
     };
     // What it launched and never came is its to take back.
     close("l2").await.unwrap();
+    // Once the session is there, only the person or the lead closes it.
+    put(launch("l3", Place::Worker, None)).await.unwrap();
+    put(launch("l3", Place::Worker, Some("s-web")))
+        .await
+        .unwrap();
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Idle),
+        listed(&running.work, "s-coord", "refunds", AgentState::Working),
+        listed(&running.work, "s-web", "web", AgentState::Working),
+    ]);
+    until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| a.session_id == "s-web")
+    })
+    .await;
+    let refused = close("l3").await.unwrap_err();
+    assert!(
+        refused.to_string().contains("is a coordinator"),
+        "{refused}"
+    );
 }
