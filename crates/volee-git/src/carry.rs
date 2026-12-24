@@ -240,6 +240,24 @@ impl GitCli {
         Ok(names)
     }
 
+    /// Those of the files `names` that are in `dir` and that git does not track.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn untracked(&self, dir: &Path, names: &[&str]) -> Result<Vec<String>, GitError> {
+        let listed = self
+            .git(dir)
+            .args(["ls-files", "--others", "-z", "--"])
+            .args(names)
+            .stdout()?;
+        Ok(listed
+            .split(|byte| *byte == 0)
+            .filter(|name| !name.is_empty())
+            .map(|name| String::from_utf8_lossy(name).into_owned())
+            .collect())
+    }
+
     /// The `package.json` files of the project in `dir` that git tracks, and
     /// those it does not know yet: what an install may read the scripts of.
     ///

@@ -84,6 +84,9 @@ pub(crate) struct Shared {
     /// The snapshot the terminal interface reads, set before the first
     /// connection when there is an agents view.
     pub(crate) ui: std::sync::OnceLock<Arc<crate::ui::Ui>>,
+    /// What prepares the new worktrees (ADR 0053), set before the first
+    /// connection when there is a database.
+    pub(crate) preparations: std::sync::OnceLock<Arc<crate::prepare::Preparations>>,
     /// What the socket's actions use, set when the hook
     /// server starts.
     pub(crate) services: std::sync::OnceLock<crate::services::Services>,
@@ -185,6 +188,7 @@ impl Daemon {
             fix: config.evidence.fix.clone(),
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
+            preparations: std::sync::OnceLock::new(),
             services: std::sync::OnceLock::new(),
             forge: std::sync::Mutex::new(None),
             shutdown,
@@ -213,6 +217,13 @@ impl Daemon {
             .hook_server
             .as_ref()
             .map(|hooks| crate::decisions::Decisions::new(hooks.hold));
+        open_preparations(
+            &shared,
+            config
+                .agents_view
+                .as_ref()
+                .map(|view| view.database.as_path()),
+        );
         let ui = crate::ui::start(
             &shared,
             shared.agents.clone(),
@@ -285,6 +296,9 @@ impl Daemon {
         tracing::info!("volee daemon stopping");
         // For the work on other threads, when a signal stopped the daemon.
         shared.request_shutdown();
+        if let Some(all) = shared.preparations.get().cloned() {
+            let _ = tokio::task::spawn_blocking(move || all.shut_down()).await;
+        }
         connections.abort_all();
         for task in [
             feeding,
@@ -302,6 +316,19 @@ impl Daemon {
             task.abort();
         }
         Ok(())
+    }
+}
+
+/// Opens what prepares the new worktrees, in the database of the launches.
+fn open_preparations(shared: &Shared, database: Option<&Path>) {
+    let Some(database) = database else {
+        return;
+    };
+    match crate::prepare::Preparations::open(database, shared.settings.prepare.minutes) {
+        Ok(all) => {
+            let _ = shared.preparations.set(Arc::new(all));
+        }
+        Err(error) => tracing::warn!(%error, "no worktree is prepared"),
     }
 }
 

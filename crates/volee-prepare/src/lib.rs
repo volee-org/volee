@@ -12,6 +12,6 @@ mod run;
 mod space;
 
 pub use guess::{guess, shares_its_files};
-pub use recipe::{Recipe, Script, Seen, read};
-pub use run::{Ended, Limits, Stop, clean_environment, run};
+pub use recipe::{Recipe, SETTINGS, Script, Seen, digest, read};
+pub use run::{Ended, Limits, Stop, clean_environment, end_group, run};
 pub use space::{Space, Weight, space, weigh};

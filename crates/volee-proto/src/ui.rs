@@ -274,6 +274,10 @@ pub struct UiAgent {
     /// One short sentence on what the agent is for, when volee has one.
     #[serde(default)]
     pub description: Option<Description>,
+    /// Its worktree is being prepared, or could not be: it has not started yet
+    /// (ADR 0053).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preparation: Option<crate::prepare::Preparation>,
 }
 
 impl UiAgent {

@@ -78,6 +78,18 @@ return {
     -- wake = true,         -- false: the report waits for its next turn
   },
 
+  prepare = {
+    -- What prepares each new worktree before its agent (`bun install`, ...)
+    -- is not here: you agree to it project by project, in volee or with
+    -- `volee prepare`.
+    -- minutes = 15,        -- the commands of one worktree are stopped after
+  },
+
+  disk = {
+    -- Worktrees says it when less than this many GB are free. 0 = never.
+    -- warn_below = 20,
+  },
+
   lead = {
     -- true: the lead above an agent may answer, in your place, a question
     -- that agent asks you with its question tool, at any depth. Its yes then

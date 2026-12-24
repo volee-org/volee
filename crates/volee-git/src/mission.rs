@@ -347,14 +347,20 @@ impl GitCli {
 
     /// Copies into `worktree` the files of the main checkout that git ignores
     /// and `.worktreeinclude` names, as Claude Code does for the worktrees it
-    /// makes. Nothing that is there is replaced. How many were copied.
+    /// makes. Nothing that is there is replaced, and a file for production, a key
+    /// or a certificate is never copied (ADR 0053). How many were copied, and the
+    /// names of those that were refused.
     ///
     /// # Errors
     ///
     /// When git does not answer or a file cannot be copied.
-    pub fn copy_included(&self, checkout: &Path, worktree: &Path) -> Result<u32, GitError> {
+    pub fn copy_included(
+        &self,
+        checkout: &Path,
+        worktree: &Path,
+    ) -> Result<(u32, Vec<String>), GitError> {
         if !checkout.join(".worktreeinclude").is_file() {
-            return Ok(0);
+            return Ok((0, Vec::new()));
         }
         let left_out = |by: &str| {
             let listed = self
@@ -365,16 +371,20 @@ impl GitCli {
         };
         let wanted = left_out("--exclude-from=.worktreeinclude")?;
         if wanted.is_empty() {
-            return Ok(0);
+            return Ok((0, Vec::new()));
         }
         // Asked once for all of them: one git for each took 15 s for 1000.
         let ignored: HashSet<String> = left_out("--exclude-standard")?.into_iter().collect();
-        let mut copied = 0;
+        let (mut copied, mut refused) = (0, Vec::new());
         for name in wanted {
             let (from, to) = (checkout.join(&name), worktree.join(&name));
             // Never through a link, and never a file git would show as new.
             let plain = fs::symlink_metadata(&from).is_ok_and(|meta| meta.is_file());
             if !plain || to.exists() || !ignored.contains(&name) {
+                continue;
+            }
+            if crate::carry::refused(&name).is_some() {
+                refused.push(name);
                 continue;
             }
             let copy = || {
@@ -388,6 +398,6 @@ impl GitCli {
             })?;
             copied += 1;
         }
-        Ok(copied)
+        Ok((copied, refused))
     }
 }

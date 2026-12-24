@@ -103,7 +103,7 @@ pub fn run(
     .collect();
     let ended = wait(&mut child, limits, stop);
     // What it left in the background too, however it ended.
-    end_group(&mut child);
+    end_child(&mut child);
     // A program that left the group may hold the pipe: it is not waited for.
     let patience = Instant::now() + Duration::from_millis(500);
     while readers.iter().any(|reader| !reader.is_finished()) && Instant::now() < patience {
@@ -169,26 +169,38 @@ fn wait(child: &mut Child, limits: &Limits, stop: &Stop) -> Ended {
 }
 
 /// Ends the whole group of `child`, then forgets the child.
-fn end_group(child: &mut Child) {
-    let group = i32::try_from(child.id()).ok().and_then(Pid::from_raw);
-    if let Some(group) = group
-        && test_kill_process_group(group).is_ok()
-    {
-        let _ = kill_process_group(group, Signal::TERM);
-        let until = Instant::now() + GRACE;
-        while Instant::now() < until {
-            // A child that ended is only gone once it was waited for.
-            let _ = child.try_wait();
-            if test_kill_process_group(group).is_err() {
-                break;
-            }
-            thread::sleep(LOOK / 5);
-        }
-        if test_kill_process_group(group).is_ok() {
-            let _ = kill_process_group(group, Signal::KILL);
-        }
-    }
+fn end_child(child: &mut Child) {
+    let id = child.id();
+    // A child that ended is only gone once it was waited for.
+    end_with(id, &mut || {
+        let _ = child.try_wait();
+    });
     let _ = child.wait();
+}
+
+/// Ends the process group `pid` leads: `SIGTERM`, then `SIGKILL` for what is
+/// still there three seconds later.
+pub fn end_group(pid: u32) {
+    end_with(pid, &mut || {});
+}
+
+fn end_with(pid: u32, reap: &mut dyn FnMut()) {
+    let Some(group) = i32::try_from(pid).ok().and_then(Pid::from_raw) else {
+        return;
+    };
+    if test_kill_process_group(group).is_err() {
+        return;
+    }
+    let _ = kill_process_group(group, Signal::TERM);
+    let until = Instant::now() + GRACE;
+    while Instant::now() < until {
+        reap();
+        if test_kill_process_group(group).is_err() {
+            return;
+        }
+        thread::sleep(LOOK / 5);
+    }
+    let _ = kill_process_group(group, Signal::KILL);
 }
 
 /// Without the escape sequences and the other control characters; a line drawn

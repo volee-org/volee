@@ -37,7 +37,7 @@ const FIELDS: [&str; 6] = [
 ];
 
 /// The files beside the lock file that change what an install runs.
-const SETTINGS: [&str; 12] = [
+pub const SETTINGS: [&str; 12] = [
     "bunfig.toml",
     ".npmrc",
     ".yarnrc",
@@ -247,16 +247,21 @@ fn build_system(text: &str) -> String {
         .fold(String::new(), |all, (_, line)| all + line.trim() + "\n")
 }
 
-fn mark(file: &str, bytes: &[u8]) -> Mark {
-    let digest = Sha256::digest(bytes)
+/// The SHA-256 of `bytes`, in hexadecimal.
+#[must_use]
+pub fn digest(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
         .iter()
         .fold(String::new(), |mut hex, byte| {
             let _ = write!(hex, "{byte:02x}");
             hex
-        });
+        })
+}
+
+fn mark(file: &str, bytes: &[u8]) -> Mark {
     Mark {
         file: file.to_owned(),
-        digest,
+        digest: digest(bytes),
     }
 }
 

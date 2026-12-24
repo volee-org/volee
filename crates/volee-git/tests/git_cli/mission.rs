@@ -258,10 +258,10 @@ fn the_files_of_worktreeinclude_come_and_nothing_is_replaced() {
         ".git/info/exclude",
         ".env\n.worktreeinclude\n",
     );
-    assert_eq!(copy(), 0, "no list, nothing");
+    assert_eq!(copy().0, 0, "no list, nothing");
     write(&mission.repo, ".worktreeinclude", ".env\nnotes.txt\n");
     write(&mission.shared, "conf/.env", "mine");
-    assert_eq!(copy(), 1);
+    assert_eq!(copy(), (1, Vec::new()));
     let read = |name: &str| fs::read_to_string(mission.shared.join(name)).ok();
     assert_eq!(read(".env").as_deref(), Some("secret"));
     assert_eq!(read("conf/.env").as_deref(), Some("mine"));
@@ -308,7 +308,7 @@ fn a_thousand_files_are_copied_with_a_few_calls_to_git() {
     fs::write(&program, script).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
     let git = GitCli::with_program(&program);
-    assert_eq!(git.copy_included(repo, &mission.shared).unwrap(), 1000);
+    assert_eq!(git.copy_included(repo, &mission.shared).unwrap().0, 1000);
     assert!(mission.shared.join("modules/999.js").exists());
     assert!(!mission.shared.join("new.txt").exists());
     assert!(fs::read_to_string(&calls).unwrap().lines().count() <= 3);

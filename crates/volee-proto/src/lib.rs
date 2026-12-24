@@ -28,6 +28,7 @@ pub mod methods;
 pub mod mission;
 pub mod notice;
 pub mod paths;
+pub mod prepare;
 pub mod questions;
 pub mod records;
 pub mod report;

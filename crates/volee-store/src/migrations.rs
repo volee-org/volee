@@ -210,6 +210,25 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX letters_state ON letters (state);
     CREATE INDEX letters_session ON letters (session_id, id);
     ",
+    // 13: what prepares the worktrees of a project, as the person agreed, and
+    // what became of each preparation (ADR 0053).
+    "
+    CREATE TABLE prepare_choices (
+        repo TEXT    PRIMARY KEY,
+        body TEXT    NOT NULL,
+        at   INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    CREATE TABLE preparations (
+        launch TEXT    PRIMARY KEY,
+        body   TEXT    NOT NULL,
+        at     INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    CREATE TABLE prepared_folders (
+        folder   TEXT    PRIMARY KEY,
+        identity TEXT    NOT NULL,
+        at       INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    ",
 ];
 
 /// The newest schema version this build understands.

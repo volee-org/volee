@@ -128,6 +128,10 @@ pub struct Config {
     pub reports: Reports,
     /// How long hook events are kept (ADR 0043).
     pub history: History,
+    /// How a new worktree is prepared before its agent (ADR 0053).
+    pub prepare: Prepare,
+    /// When the interface says that a disk is nearly full.
+    pub disk: Disk,
     /// What the person lets their lead do for them (ADR 0031).
     pub lead: Lead,
     /// The person's editors, the first one first. When empty, the editors of
@@ -316,6 +320,35 @@ pub struct History {
 impl Default for History {
     fn default() -> Self {
         Self { days: 14 }
+    }
+}
+
+/// How a new worktree is prepared before its agent (ADR 0053). What runs is
+/// not here: the person agrees to it project by project, in volee.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Prepare {
+    /// Minutes the commands of one worktree may take, all together.
+    pub minutes: u64,
+}
+
+impl Default for Prepare {
+    fn default() -> Self {
+        Self { minutes: 15 }
+    }
+}
+
+/// The disk the worktrees are on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Disk {
+    /// volee warns when less than this many GB are free; 0 never warns.
+    pub warn_below: u64,
+}
+
+impl Default for Disk {
+    fn default() -> Self {
+        Self { warn_below: 20 }
     }
 }
 

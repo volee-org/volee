@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::notice::NoticeState;
+use volee_proto::prepare::Phase;
 use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::report::ReportView;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
@@ -488,6 +489,22 @@ pub(crate) fn events(
             text,
         };
         let who = role_of(child);
+        if let Some(view) = &child.preparation {
+            if view.phase.needs_the_person() && view.phase != Phase::Cancelled {
+                let said = crate::prepare::cards::words(view);
+                found.push(event(
+                    format!("prepare:{}:{}", view.launch, view.since),
+                    What::Failed,
+                    "did not start".to_owned(),
+                    format!(
+                        "{who} did not start: {said} Only the person can say what to do, in \
+                         volee: they see it in For you."
+                    ),
+                ));
+            }
+            // It has no turn yet: nothing else to say of it.
+            continue;
+        }
         let last_words = stops
             .get(&child.session_id)
             // Those of the turn before, when this one was cut.

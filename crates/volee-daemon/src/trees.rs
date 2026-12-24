@@ -429,13 +429,12 @@ async fn copy_into(shared: &Arc<Shared>, given: &LaunchRecord) -> Result<(), Dae
     let store = crate::ui::launch_store(shared)?;
     let open = blocking(move || {
         let git = GitCli::new();
-        let copied = git.repo_info(&cwd).and_then(|info| {
-            info.map_or(Ok(0), |info| {
-                git.copy_included(&info.main_checkout, &folder)
-            })
-        });
-        if let Err(error) = copied {
-            tracing::warn!(%error, "cannot copy what .worktreeinclude names");
+        match git.repo_info(&cwd) {
+            Ok(Some(info)) => {
+                crate::prepare::copy_included(&git, &info.main_checkout, &folder);
+            }
+            Ok(None) => {}
+            Err(error) => tracing::warn!(%error, "cannot copy what .worktreeinclude names"),
         }
         Ok::<_, String>(store.open()?.iter().any(|record| record.id == id))
     })

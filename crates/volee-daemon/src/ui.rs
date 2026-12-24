@@ -36,6 +36,7 @@ use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
 use crate::notify::{Notifier, Told};
+use crate::prepare::Preparations;
 use crate::server::{Shared, response, send};
 use crate::transcript::{self, Meta};
 
@@ -294,7 +295,7 @@ async fn current(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // One loop.
 async fn feed(
     shared: Arc<Shared>,
     agents: Arc<Agents>,
@@ -312,6 +313,8 @@ async fn feed(
     let mut readings = Some(agents.subscribe());
     let mut hooks = Some(agents.subscribe_hooks());
     let mut held = decisions.as_ref().map(|decisions| decisions.subscribe());
+    let preparations = shared.preparations.get().cloned();
+    let mut preparing = preparations.as_ref().map(|all| all.subscribe());
     let mut launched = Some(records);
     let mut asked = Some(shared.questions.subscribe());
     let mut described = described;
@@ -329,6 +332,7 @@ async fn feed(
             &mut hooks,
             &mut held,
             &mut launched,
+            &mut preparing,
             &mut asked,
             &mut described,
         ]
@@ -354,9 +358,11 @@ async fn feed(
             .unwrap_or_default();
         let reader = Arc::clone(&sources);
         let watched = open.any();
-        let built =
-            tokio::task::spawn_blocking(move || reader.snapshot(&view, cards, settled, watched))
-                .await;
+        let all = preparations.clone();
+        let built = tokio::task::spawn_blocking(move || {
+            reader.snapshot(&view, cards, settled, watched, all.as_deref())
+        })
+        .await;
         match built {
             Ok(mut snapshot) => {
                 snapshot.lead_answers = shared.delegation.on();
@@ -402,6 +408,7 @@ async fn feed(
             () = changed(&mut hooks) => {}
             () = changed(&mut held) => {}
             () = changed(&mut launched) => {}
+            () = changed(&mut preparing) => {}
             () = changed(&mut asked) => {}
             () = changed(&mut described) => {}
             () = until(rings_at) => {}
@@ -781,7 +788,7 @@ fn notify_role(
 }
 
 /// The open launch of that id.
-async fn known_launch(shared: &Arc<Shared>, id: &str) -> Option<LaunchRecord> {
+pub(crate) async fn known_launch(shared: &Arc<Shared>, id: &str) -> Option<LaunchRecord> {
     let sources = Arc::clone(&shared.ui.get()?.sources);
     let bodies = tokio::task::spawn_blocking(move || sources.store()?.open_launches().ok())
         .await
@@ -1155,6 +1162,28 @@ async fn write_records(
     Ok(Empty {})
 }
 
+/// Adds the agents that did not start yet, and gives what they ask the person.
+/// The preparations of the launches that are over, or whose agent runs, are
+/// forgotten.
+fn prepared(
+    all: &Preparations,
+    launches: &[LaunchRecord],
+    agents: &mut Vec<UiAgent>,
+) -> Vec<DecisionCard> {
+    let views = all.views();
+    let (cards, started) = crate::prepare::cards::agents(&views, launches, agents);
+    let over = |launch: &String| {
+        started.contains(launch) || !launches.iter().any(|record| record.id == *launch)
+    };
+    if views.iter().any(|view| over(&view.launch)) {
+        // Seen when this was read: what started since is kept.
+        all.forget(|view| views.contains(view) && over(&view.launch));
+    }
+    let asks = crate::prepare::cards::requests(&cards);
+    agents.extend(cards);
+    asks
+}
+
 impl Sources {
     fn store(&self) -> Option<std::sync::MutexGuard<'_, Store>> {
         self.store
@@ -1180,6 +1209,7 @@ impl Sources {
         decisions: Vec<DecisionCard>,
         settled: Vec<volee_proto::ui::Settled>,
         watched: bool,
+        preparations: Option<&Preparations>,
     ) -> Snapshot {
         let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
         if let Some(registry) = self.files.external_registry.as_deref()
@@ -1204,6 +1234,10 @@ impl Sources {
             .collect();
         let ended = self.ended(&launches, &agents);
         agents.extend(ended);
+        let mut decisions = decisions;
+        if let Some(all) = preparations {
+            decisions.extend(prepared(all, &launches, &mut agents));
+        }
         for session in records::link(&launches, &mut agents) {
             if let Some(agent) = agents.iter_mut().find(|a| a.session_id == session) {
                 agent.role_source = Some(RoleSource::Launched);

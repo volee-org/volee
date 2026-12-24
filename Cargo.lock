@@ -2270,6 +2270,7 @@ dependencies = [
  "volee-git",
  "volee-harness",
  "volee-mux",
+ "volee-prepare",
  "volee-proto",
  "volee-rules",
  "volee-sound",

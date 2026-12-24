@@ -11,6 +11,7 @@ use volee_proto::letters;
 use volee_proto::methods::{
     AgentsView, Empty, Method, Shutdown, Status, StatusInfo, StatusParams, ViewAgents, ViewParams,
 };
+use volee_proto::prepare;
 use volee_proto::questions::{Answers, Ask};
 use volee_proto::records::{RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut};
 use volee_proto::rpc::{self, RpcError};
@@ -150,6 +151,28 @@ pub(crate) async fn dispatch(
             shared,
             &parse::<act::ProjectsRestore>(params)?,
         )),
+        prepare::PrepareLook::NAME => {
+            respond(crate::prepare::look(shared, parse::<prepare::PrepareLook>(params)?).await)
+        }
+        prepare::PrepareChoose::NAME => respond(
+            crate::prepare::choose(shared, peer, parse::<prepare::PrepareChoose>(params)?).await,
+        ),
+        prepare::PrepareStart::NAME => {
+            respond(crate::prepare::start(shared, parse::<prepare::PrepareStart>(params)?).await)
+        }
+        prepare::PrepareState::NAME => respond(crate::prepare::state(
+            shared,
+            &parse::<prepare::PrepareState>(params)?,
+        )),
+        prepare::PrepareCancel::NAME => respond(
+            crate::prepare::cancel(shared, peer, parse::<prepare::PrepareCancel>(params)?).await,
+        ),
+        prepare::PrepareAbandon::NAME => respond(
+            crate::prepare::abandon(shared, peer, parse::<prepare::PrepareAbandon>(params)?).await,
+        ),
+        prepare::PrepareUnstarted::NAME => respond(
+            crate::prepare::unstarted(shared, parse::<prepare::PrepareUnstarted>(params)?).await,
+        ),
         act::WorktreesTidy::NAME => {
             respond(acts::tidy(shared, peer, parse::<act::WorktreesTidy>(params)?).await)
         }
