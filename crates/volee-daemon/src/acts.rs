@@ -432,7 +432,13 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
     let target = Target::of(agent);
     // The tip first, then everything at that tip: one consistent read.
     let tip = target.as_ref().and_then(Target::tip);
-    let work = crate::work::build(agent, services.projects.as_deref(), tip.as_deref());
+    let crew = services
+        .actions
+        .as_ref()
+        .map(|actions| actions.crew(&agent.session_id))
+        .unwrap_or_default();
+    let projects = services.projects.as_deref();
+    let work = crate::work::build(agent, &crew, projects, tip.as_deref());
     let risk = services
         .assessments
         .as_ref()

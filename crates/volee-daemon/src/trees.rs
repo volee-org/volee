@@ -131,6 +131,17 @@ impl Bases {
             .map(|(record, seat)| (record, seat))
     }
 
+    /// The sessions that worked on the branches led by `session`, the released
+    /// ones too: they ran the tests of the mission, not its coordinator.
+    pub(crate) fn crew(&self, session: &str) -> Vec<String> {
+        let led = self.led_by(session);
+        self.workers
+            .iter()
+            .filter(|(_, seat)| led.iter().any(|tree| tree.folder == seat.mission_folder))
+            .filter_map(|(record, _)| record.session_id.clone())
+            .collect()
+    }
+
     /// Whether `session` is a worker of a mission with one branch: its work is
     /// shown with the mission, not on it.
     pub(crate) fn has_seat(&self, session: &str) -> bool {

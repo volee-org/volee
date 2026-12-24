@@ -1186,3 +1186,44 @@ fn an_agent_that_went_back_to_work_since_the_plan_is_not_stopped() {
     assert!(why.contains("api is working"), "{why}");
     assert!(said.lock().unwrap().is_empty(), "nothing was touched");
 }
+
+/// The worktree of a mission with one branch, and its base.
+fn shared_row() -> WorktreeRow {
+    WorktreeRow {
+        mission: Some("m".to_owned()),
+        base: Some("main".to_owned()),
+        ..row("/r/.wt/m", "mission/m")
+    }
+}
+
+#[test]
+fn the_worktree_of_a_mission_goes_last_and_by_the_name_of_the_mission() {
+    let beside = WorktreeRow {
+        mission: Some("m".to_owned()),
+        base: Some("mission/m".to_owned()),
+        ..row("/r/.wt/web", "worktree-web")
+    };
+    let mut one = agent("w1", "api", Place::Worker, "/r/.wt/m");
+    one.alive = false;
+    let coordinator = agent("c", "m", Place::Mission, "/r");
+    let snap = snapshot(vec![coordinator, one]);
+    // The one beside was left by a worker nobody lists any more.
+    let rows = [main_row(), shared_row(), beside];
+    let found = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    let tidied: Vec<&str> = found.tidy.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(tidied, ["web", "m"], "{found:?}");
+    assert!(found.kept.is_empty() && found.under_lead.is_empty());
+}
+
+/// Every worker was released: without the coordinator, a second close would
+/// not find the mission.
+#[test]
+fn a_mission_whose_worktree_stays_is_found_again_by_its_coordinator() {
+    let mut dirty = shared_row();
+    dirty.delivered = None;
+    let snap = snapshot(vec![agent("c", "m", Place::Mission, "/r")]);
+    let rows = [main_row(), dirty];
+    let found = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    assert_eq!((found.kept.len(), found.kept[0].name.as_str()), (1, "m"));
+    assert_eq!(found.under_lead, ["c"]);
+}

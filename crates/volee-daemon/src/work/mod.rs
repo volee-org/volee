@@ -78,7 +78,15 @@ pub(crate) struct Work {
 /// `tip` is the commit the branch points at, read once by the caller: the
 /// commits and the diff are read at that commit, so that the screen and the
 /// tip a merge must find are one read, even while the agent commits.
-pub(crate) fn build(agent: &AgentCard, projects: Option<&Path>, tip: Option<&str>) -> Work {
+///
+/// `crew` are the workers of the mission `agent` coordinates: the tests are
+/// what they ran, and a last run that failed at one of them is said.
+pub(crate) fn build(
+    agent: &AgentCard,
+    crew: &[String],
+    projects: Option<&Path>,
+    tip: Option<&str>,
+) -> Work {
     let repo = agent.repo.as_ref();
     let cwd: PathBuf = repo
         .and_then(|repo| repo.worktree.clone())
@@ -115,7 +123,15 @@ pub(crate) fn build(agent: &AgentCard, projects: Option<&Path>, tip: Option<&str
     let read = read.unwrap_or_default();
 
     let summary = summary_of(&read, &commits_view(&commits));
-    let tests = tests_of(&read);
+    let tests = if crew.is_empty() {
+        tests_of(&read)
+    } else {
+        tests_of_all(crew.iter().filter_map(|session| {
+            let path = transcript::locate(projects?, &cwd, session)?;
+            // Whatever it did was for this mission.
+            Some(tests_of(&transcript::read(&path, Some(0)).ok()?))
+        }))
+    };
     let open_points = open_points(
         &read,
         &files,
@@ -233,6 +249,21 @@ fn tests_of(read: &Transcript) -> Tests {
     Tests {
         ran: runs.len(),
         last,
+    }
+}
+
+/// The tests of several workers as one: failed as soon as one ended on a
+/// failure, for nobody proved since that it is settled.
+fn tests_of_all(each: impl Iterator<Item = Tests>) -> Tests {
+    let each: Vec<Tests> = each.filter(|tests| tests.ran > 0).collect();
+    let any = |last: &str| each.iter().any(|tests| tests.last == last);
+    Tests {
+        ran: each.iter().map(|tests| tests.ran).sum(),
+        last: match (any("failed"), any("unknown") || each.is_empty()) {
+            (true, _) => "failed",
+            (false, true) => "unknown",
+            (false, false) => "passed",
+        },
     }
 }
 
@@ -452,7 +483,7 @@ mod tests {
     #[test]
     fn git_alone_gives_the_screen_when_there_is_no_transcript() {
         let dir = repo();
-        let work = build(&card(dir.path(), "no-such-session", false), None, None);
+        let work = build(&card(dir.path(), "no-such-session", false), &[], None, None);
         assert!(work.summary.text.is_none());
         assert_eq!(work.summary.line, "feat: add mul");
         assert!(work.plan.is_none());
@@ -497,6 +528,7 @@ mod tests {
 
         let work = build(
             &card(dir.path(), "sess-1", true),
+            &[],
             Some(projects.path()),
             None,
         );
@@ -520,12 +552,51 @@ mod tests {
         assert!(!summary.line.is_empty());
     }
 
+    /// The coordinator launched its workers with a command that says "test",
+    /// and that is no test: what the workers ran is.
+    #[test]
+    fn the_tests_of_a_mission_are_those_of_its_workers() {
+        let dir = repo();
+        let projects = tempfile::tempdir().unwrap();
+        let write = |session: &str, command: &str, failed: bool| {
+            let lines = [
+                serde_json::json!({"type":"user","timestamp":"2020-01-01T00:00:00Z","origin":{"kind":"human"},
+                    "message":{"content":"go"}}),
+                serde_json::json!({"type":"assistant","timestamp":"2020-01-01T00:00:01Z","message":{"content":[
+                    {"type":"tool_use","id":"b1","name":"Bash","input":{"command":command}}]}}),
+                serde_json::json!({"type":"user","timestamp":"2020-01-01T00:00:02Z","message":{"content":[
+                    {"type":"tool_result","tool_use_id":"b1","is_error":failed,"content":if failed {"Exit code 1"} else {"ok"}}]}}),
+            ];
+            let text: Vec<String> = lines.iter().map(ToString::to_string).collect();
+            let project = projects.path().join("-somewhere");
+            std::fs::create_dir_all(&project).unwrap();
+            std::fs::write(project.join(format!("{session}.jsonl")), text.join("\n")).unwrap();
+        };
+        write(
+            "boss",
+            "volee launch worker demo one 'then run the tests'",
+            false,
+        );
+        write("one", "cargo test", true);
+        write("two", "cargo test", false);
+        write("three", "ls", false);
+        let tests = |crew: &[&str]| {
+            let crew: Vec<String> = crew.iter().map(ToString::to_string).collect();
+            let agent = card(dir.path(), "boss", false);
+            let tests = build(&agent, &crew, Some(projects.path()), None).tests;
+            (tests.ran, tests.last)
+        };
+        assert_eq!(tests(&["one", "two"]), (2, "failed"));
+        assert_eq!(tests(&["two", "three"]), (1, "passed"));
+        assert_eq!(tests(&["three", "gone"]), (0, "unknown"));
+    }
+
     #[test]
     fn a_missing_base_is_said_not_fatal() {
         let dir = repo();
         let mut agent = card(dir.path(), "x", false);
         agent.repo.as_mut().unwrap().base = None;
-        let work = build(&agent, None, None);
+        let work = build(&agent, &[], None, None);
         assert!(work.diff.error.as_deref().unwrap().contains("base"));
         assert!(work.files.is_empty());
     }

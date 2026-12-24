@@ -317,6 +317,7 @@ pub fn plan(
         .filter(|row| !row.main)
         .map(|row| row.path.clone())
         .collect();
+    let branch = format!("mission/{mission}");
     // The worktrees already judged, and whether each stays.
     let mut seen: Vec<(&Path, bool)> = Vec::new();
     for agent in &agents {
@@ -341,7 +342,7 @@ pub fn plan(
             stays = *kept;
         } else {
             let names = names_in(&agents, row);
-            match judge(row, names, &stopping, machine, allow) {
+            match judge(row, names, &stopping, machine, allow).named_for(row, &branch) {
                 Judged::Kept(note) => {
                     plan.kept.push(note);
                     stays = true;
@@ -357,7 +358,6 @@ pub fn plan(
     // The branch of the mission goes last: the others are proven in it. Its
     // worktree may have no worker left, and that of a released worker may have
     // stayed (ADR 0050).
-    let branch = format!("mission/{mission}");
     for row in rows.iter().filter(|row| {
         row.mission.as_deref() == Some(mission)
             && (row.branch.as_ref() == Some(&branch) || row.base.as_ref() == Some(&branch))
@@ -370,6 +370,15 @@ pub fn plan(
         plan.places.push(row.path.clone());
     }
     plan.tidy.sort_by_key(|tidy| tidy.branch == branch);
+    // Its workers may all be released: the coordinator is what a second close
+    // finds the mission by.
+    if !plan.kept.is_empty() && plan.under_lead.is_empty() {
+        let coordinator = agents
+            .iter()
+            .find(|a| a.place == Place::Mission && caller != Some(a.session_id.as_str()));
+        plan.under_lead
+            .extend(coordinator.map(|a| a.session_id.clone()));
+    }
     // A coordinator that cannot be placed stays too, for a second close; the
     // one that asks is only itself.
     for agent in agents
@@ -396,6 +405,21 @@ fn place_of<'a>(agent: &UiAgent, rows: &'a [WorktreeRow]) -> Option<&'a Worktree
 enum Judged {
     Kept(Note),
     Tidy(Tidy),
+}
+
+impl Judged {
+    /// The worktree of the mission is nobody's: it goes by the name of the
+    /// mission, its folder, whoever works in it.
+    fn named_for(mut self, row: &WorktreeRow, branch: &str) -> Self {
+        if row.branch.as_deref() == Some(branch) {
+            match &mut self {
+                Self::Kept(Note { name, .. }) | Self::Tidy(Tidy { name, .. }) => {
+                    *name = consent_word(row);
+                }
+            }
+        }
+        self
+    }
 }
 
 /// Judges one worktree of the mission: the Worktrees rule, then what it holds

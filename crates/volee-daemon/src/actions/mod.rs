@@ -183,6 +183,11 @@ impl Actions {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The workers whose work is shown on `session` (ADR 0050).
+    pub(crate) fn crew(&self, session: &str) -> Vec<String> {
+        crate::trees::Bases::read(&self.lock()).crew(session)
+    }
+
     /// The branches the open launches made, each with the time it must have
     /// been created in: after volee saw that it did not exist, and before the
     /// first hook of the session, which already ran in its worktree.
@@ -339,9 +344,13 @@ impl Actions {
             if target.guessed {
                 return fail(merge::guessed_base_refusal(&target.repo_name, &target.base));
             }
-            let work = crate::work::build(agent, self.projects.as_deref(), Some(&tip));
+            let crew = self.crew(&agent.session_id);
+            let work = crate::work::build(agent, &crew, self.projects.as_deref(), Some(&tip));
             if work.tests.last == "failed" {
-                return fail("the last test run of this agent failed".to_owned());
+                return fail(
+                    "the last test run of this agent, or of a worker of its mission, failed"
+                        .to_owned(),
+                );
             }
         }
         let Some(git) = self.git.clone() else {
