@@ -21,7 +21,7 @@ expression: "screen(&mut app, width, height)"
 │    ┃                                                                                        ┃    ┃
 │    ┃                                                                                        ┃    ┃
 │    ┃                                                                                        ┃    ┃
-╰─ ? ┃                                                                                        ┃w ━━┛
+╰─ ? ┃                                                                                        ┃━━━━┛
 ╭─ ▸ ┃                                                                                        ┃in ─╮
 │ Bas┃                                                                                        ┃    │
 │    ┃                                                                                        ┃    │

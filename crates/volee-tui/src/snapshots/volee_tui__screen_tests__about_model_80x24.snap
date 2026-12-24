@@ -17,7 +17,7 @@ expression: by_model
 ┃    ┃  changes    +96 −4 ↑1                                              ┃n   ┃
 ┃    ┃  model      Opus 5.5                                               ┃8%  ┃
 ┃ ▸  ┃  ctx        22%                                                    ┃2%  ┃
-┗━━━━┃  directory  /work/shop-web                                         ┃w ━━┛
+┗━ + ┃  directory  /work/shop-web                                         ┃w ━━┛
 ╭─ ▸ ┃  process    48000                                                  ┃in ─╮
 │ Edi┃  session    web-checkout                                           ┃    │
 │    ┃                                                                    ┃    │

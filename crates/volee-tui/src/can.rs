@@ -74,6 +74,10 @@ pub(crate) enum Do {
     Hidden,
     /// `/`.
     Filter,
+    /// `+`, `-` and `0` in the Tree.
+    ZoomIn,
+    ZoomOut,
+    ZoomAuto,
 }
 
 impl Do {
@@ -116,7 +120,14 @@ impl App {
         // What only looks at what is already here works without the daemon.
         let local = matches!(
             what,
-            Do::Open | Do::Hidden | Do::Filter | Do::Setup | Do::Demo
+            Do::Open
+                | Do::Hidden
+                | Do::Filter
+                | Do::Setup
+                | Do::Demo
+                | Do::ZoomIn
+                | Do::ZoomOut
+                | Do::ZoomAuto
         );
         if offline && !local {
             return no(UNREACHABLE);
@@ -299,6 +310,9 @@ impl App {
                 }
                 Ok(())
             }
+            Do::ZoomIn => self.can_zoom(true),
+            Do::ZoomOut => self.can_zoom(false),
+            Do::ZoomAuto => self.can_zoom_auto(),
             Do::Filter => {
                 if self.snapshot.agents.is_empty() {
                     return no("There is no agent to filter yet.");
@@ -641,6 +655,9 @@ mod tests {
         ('.', &[". show"], Do::Hidden),
         ('/', &["/ Filter"], Do::Filter),
         ('Z', &["Z ignore"], Do::Ignore),
+        ('+', &["+ zoom", "+ cards"], Do::ZoomIn),
+        ('-', &["- overview"], Do::ZoomOut),
+        ('0', &["0 auto"], Do::ZoomAuto),
     ];
 
     /// Every session of the fixture, on every view, with and without the

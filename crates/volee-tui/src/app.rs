@@ -17,6 +17,7 @@ use crate::can::Do;
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
 use crate::motion::Motion;
 use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
+use crate::zoom::Level;
 
 /// One of the five views.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -383,8 +384,8 @@ pub struct App {
     pub(crate) setup: Option<Box<Wizard>>,
     /// The width of the last drawing.
     pub(crate) width: u16,
-    /// Whether the last drawing showed the Tree as an outline.
-    pub(crate) outline: bool,
+    /// The zoom of the Tree, and where it is drawn.
+    pub(crate) zoom: crate::zoom::Zoom,
     /// Where clicks select, as last drawn.
     pub(crate) hits: Hits,
     /// What is being decided, read or tidied.
@@ -460,6 +461,13 @@ impl App {
         let left = self.selected_agent().is_none_or(|a| !self.shown(a));
         if left && !asked && !on_closed {
             let listed = self.urgent();
+            // A zoom stays on what it shows.
+            let zoomed = self
+                .zoom
+                .on
+                .iter()
+                .rev()
+                .find(|id| self.agent(id).is_some_and(|a| self.shown(a)));
             // What waits for the person first, else the neighbour of the one
             // that left, else the most urgent.
             let waiting = listed
@@ -467,12 +475,15 @@ impl App {
                 .filter(|a| self.status(a).waits_for_you())
                 .or_else(|| stood.and_then(|at| listed.get(at.min(listed.len().saturating_sub(1)))))
                 .or_else(|| listed.first());
-            self.selected = waiting.map(|a| a.session_id.clone()).or_else(|| {
-                self.snapshot
-                    .decisions
-                    .first()
-                    .map(|d| d.session_id.clone())
-            });
+            let next = zoomed.cloned();
+            self.selected = next
+                .or_else(|| waiting.map(|a| a.session_id.clone()))
+                .or_else(|| {
+                    self.snapshot
+                        .decisions
+                        .first()
+                        .map(|d| d.session_id.clone())
+                });
         }
         // Opens once: on All until a lead or a mission exists.
         if !self.opened && !self.urgent().is_empty() {
@@ -483,6 +494,7 @@ impl App {
                 View::Tree
             };
         }
+        self.settle_zoom();
         self.observe();
         self.settle();
         self.watch_asks();
@@ -783,6 +795,7 @@ impl App {
                     .map(|item| item.id)
                     .collect(),
                 View::Messages => self.messages(),
+                View::Tree if self.level() == Level::Zoom => self.zoomed(),
                 View::Tree => crate::tree::rows(self)
                     .iter()
                     .filter_map(|row| row.id.clone())
@@ -841,9 +854,15 @@ impl App {
         let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
         let tree = self.view == View::Tree && self.zone == Zone::View && !on_rail;
         let all = self.view == View::All && self.zone == Zone::View && !on_rail;
-        if tree && !self.outline {
-            self.link_step(key);
-            return;
+        if tree {
+            match (self.level(), key) {
+                (Level::Cards, _) => return self.link_step(key),
+                (Level::Zoom, KeyCode::Up | KeyCode::Down) => {
+                    return self.zoom_step(key == KeyCode::Down);
+                }
+                (Level::Zoom, _) => return,
+                _ => {}
+            }
         }
         match key {
             KeyCode::Up => self.step(-1),
@@ -1331,6 +1350,7 @@ impl App {
             } else {
                 key
             });
+            self.settle_zoom();
             self.arm();
             self.played(effect)
         };
@@ -1511,6 +1531,18 @@ impl App {
             KeyCode::Down | KeyCode::Char('j') => self.arrow(KeyCode::Down),
             KeyCode::Left | KeyCode::Char('h') => self.arrow(KeyCode::Left),
             KeyCode::Right | KeyCode::Char('l') => self.arrow(KeyCode::Right),
+            KeyCode::Char('+' | '=') => match self.can_press(Do::ZoomIn) {
+                Ok(()) => self.zoom_in(),
+                Err(why) => self.say(why),
+            },
+            KeyCode::Char('-' | '_') => match self.can_press(Do::ZoomOut) {
+                Ok(()) => self.zoom_out(),
+                Err(why) => self.say(why),
+            },
+            KeyCode::Char('0') => match self.can_press(Do::ZoomAuto) {
+                Ok(()) => self.zoom_auto(),
+                Err(why) => self.say(why),
+            },
             KeyCode::Char('g') => self.jump(false),
             KeyCode::Char('G') => self.jump(true),
             // Under 100 columns the rail is a panel: `tab` opens it, as `esc`.
@@ -1529,6 +1561,8 @@ impl App {
             KeyCode::Esc => {
                 if !self.filter.is_empty() {
                     self.filter.clear();
+                } else if self.view == View::Tree && !self.zoom.on.is_empty() {
+                    self.zoom_out();
                 } else if self.width < crate::draw::NARROW {
                     self.overlay = Some(Overlay::Rail);
                 } else {
@@ -1580,10 +1614,18 @@ impl App {
             }
             MouseEventKind::ScrollUp if self.on_the_talk() => self.talk_step(-1),
             MouseEventKind::ScrollDown if self.on_the_talk() => self.talk_step(1),
-            MouseEventKind::ScrollUp => self.step(-1),
-            MouseEventKind::ScrollDown => self.step(1),
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                let down = mouse.kind == MouseEventKind::ScrollDown;
+                if self.view == View::Tree && self.zone == Zone::View && self.level() == Level::Zoom
+                {
+                    self.zoom_step(down);
+                } else {
+                    self.step(if down { 1 } else { -1 });
+                }
+            }
             _ => {}
         }
+        self.settle_zoom();
         self.arm();
         None
     }

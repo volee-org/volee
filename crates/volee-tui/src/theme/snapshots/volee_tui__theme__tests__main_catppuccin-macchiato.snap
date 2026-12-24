@@ -21,7 +21,7 @@ expression: colored(&buffer)
 {5b6078/24273a}│                        │ {b7bdf8/24273a}┃                                                                       ┃
 {5b6078/24273a}│                        │ {b7bdf8/24273a}┃                                                                       ┃
 {5b6078/24273a}│                        │ {b7bdf8/24273a}┃                                                                       ┃
-{5b6078/24273a}╰─ {a5adcb/24273a}? keys {5b6078/24273a}───────────────╯ {b7bdf8/24273a}┗━━━━━━━━━━━━━━━━━━━━ {a5adcb/24273a}1 ended session, 3 old launches hidden · . show {b7bdf8/24273a}━━┛
+{5b6078/24273a}╰─ {a5adcb/24273a}? keys {5b6078/24273a}───────────────╯ {b7bdf8/24273a}┗━ {a5adcb/24273a}+ zoom · - overview {b7bdf8/24273a}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 {ed8796/24273a}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {ed8796/24273a}│ {cad3f5/24273a}Bash  pytest tests/orders -q                                                                     {ed8796/24273a}│
 {ed8796/24273a}│       {a5adcb/24273a}Run the order tests                                                                        {ed8796/24273a}│

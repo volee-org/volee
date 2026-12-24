@@ -1211,7 +1211,7 @@ fn space_opens_the_menu_with_its_help_and_a_group_goes_down_and_backspace_up() {
 fn the_keys_that_moved_under_space_do_nothing_alone_and_a_letter_never_has_two_meanings() {
     let mut app = app();
     screen(&mut app, 100, 30);
-    for key in ['+', 'x', 'X', 'S', 'T'] {
+    for key in ['x', 'X', 'S', 'T'] {
         assert_eq!(press(&mut app, &[KeyCode::Char(key)]), None, "{key}");
         assert!(app.overlay.is_none(), "{key} opened {:?}", app.overlay);
     }

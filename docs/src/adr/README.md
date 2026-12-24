@@ -51,6 +51,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0044](0044-the-messages-between-agents.md) | The text of the messages between agents is shown, on demand |
 | [0045](0045-volee-lists-its-anomalies.md) | volee lists what is wrong by itself, when asked |
 | [0046](0046-all-is-a-tree-that-folds.md) | All is a tree that folds, and what is folded is remembered |
+| [0047](0047-the-tree-has-levels.md) | The Tree has levels, and what does not fit becomes an overview |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

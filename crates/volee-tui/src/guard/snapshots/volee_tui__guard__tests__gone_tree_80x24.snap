@@ -17,7 +17,7 @@ expression: "sized(&mut app, width, height)"
 ┃  ┃  │ first no, ask me before you quit or remove any of my files▏         ┃  ┃
 ┃  ┃                                                                        ┃  ┃
 ┃ ▸┃  esc close                                                             ┃  ┃
-┗━━┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
+┗━ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
 ╭─ ▸ worker · web-checkout · working ────────────────────────────────── 3 min ─╮
 │ Edit: src/cart/CartPage.tsx                                                  │
 │                                                                              │

@@ -50,6 +50,7 @@ mod teach;
 pub mod terminal;
 pub mod theme;
 mod tree;
+mod zoom;
 
 #[cfg(test)]
 mod fixture;

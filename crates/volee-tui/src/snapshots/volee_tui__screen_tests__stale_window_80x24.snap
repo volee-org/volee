@@ -17,7 +17,7 @@ expression: shown
 ┃      │  ├─ ▫ gate.sh                                               ● 30 min  ┃
 ┃      │  ╰─ ◇ run tests: pytest orders                              ✓ 3 min   ┃
 ┃      ├─ ● docs-api                          worker      ✓ finished      38%  ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+┗━ + zoom · - overview ━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                 │
 │       Run the order tests                                                    │

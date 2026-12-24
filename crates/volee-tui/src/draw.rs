@@ -2,10 +2,11 @@
 //! into a buffer, so that the loop can compare it with the one on the
 //! terminal and write nothing when they are equal.
 
-mod cards;
+pub(crate) mod cards;
 mod panel;
 mod table;
 pub(crate) mod windows;
+pub(crate) mod zoom;
 
 use std::fmt::Write as _;
 

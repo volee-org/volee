@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 │    ┃  model      Opus 5.5                                                                   ┃    ┃
 │    ┃  ctx        22%                                                                        ┃    ┃
 │    ┃  directory  /work/shop-web                                                             ┃    ┃
-╰─ ? ┃  process    48000                                                                      ┃w ━━┛
+╰─ ? ┃  process    48000                                                                      ┃━━━━┛
 ╭─ ▸ ┃  session    web-checkout                                                               ┃in ─╮
 │ Edi┃                                                                                        ┃    │
 │    ┃  Edit: src/cart/CartPage.tsx                                                           ┃    │

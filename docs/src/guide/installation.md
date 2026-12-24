@@ -76,7 +76,7 @@ Give that installation its own `hooks.port` in `config.lua`.
 | What | Default | Override |
 | --- | --- | --- |
 | Configuration: `config.lua`, `rules.lua`, `repos.json`, `tui.json`, `sound.json` | `~/.config/volee` | `VOLEE_CONFIG_DIR`, `XDG_CONFIG_HOME` |
-| State: database, hook token, logs, `view.json` (what is folded) | `~/.local/state/volee/daemon` | `VOLEE_STATE_DIR`, `XDG_STATE_HOME` |
+| State: database, hook token, logs, `view.json` (the level of the Tree, what is folded) | `~/.local/state/volee/daemon` | `VOLEE_STATE_DIR`, `XDG_STATE_HOME` |
 | Daemon socket | `<state>/volee.sock` | `VOLEE_SOCKET` |
 
 With its own directories, and its own `hooks.port` in `config.lua`, a second

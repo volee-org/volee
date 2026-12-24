@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/zoom/tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃      NAME                    STATE        SINCE   CHANGES        LAUNCHED    ┃
+┃                                                                              ┃
+┃▸   ◆ lead-shop               working      12 min                             ┃
+┃      ◆ mission-billing       idle         9 min                              ┃
+┃        ● invoices            working      2 min   +212 −18 ↑2    2 · 1 run   ┃
+┃        ● receipts            working      10 min  +132 −18 ↑2    6 · 3 run   ┃
+┃        ✓ taxes               finished     6 min   +172 −18 ↑2    4 · 2 run   ┃
+┃      ◆ mission-mobile        idle         9 min                              ┃
+┃        ● offline-cart        working      10 min  +132 −18 ↑2    6 · 3 run   ┃
+┃        ● onboarding          working      2 min   +212 −18 ↑2    2 · 1 run   ┃
+┃        ✓ push-notices        finished     6 min   +172 −18 ↑2    4 · 2 run   ┃
+┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ lead · lead-shop · working ────────────────────────────────────── 12 min ─╮
+│ working                                                                      │
+│                                                                              │
+│                                                                              │
+│ shop · main · lead                                                           │
+│ ↵ View    L Link    o Open its card    / Filter                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   lead-shop                  ↵ view   o open   ␣ menu   ? help   q quit

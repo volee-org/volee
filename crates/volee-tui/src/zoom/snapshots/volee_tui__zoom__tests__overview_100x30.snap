@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/zoom/tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃      NAME                     STATE        CHANGES        LAUNCHED    ┃
+│▸  ◆ lead-shop        ● │ ┃                                                                       ┃
+│                        │ ┃▸   ◆ lead-shop                working                                 ┃
+│ ▾ MISSIONS ─────────── │ ┃      ◆ mission-billing        idle                                    ┃
+│   ◆ mission-billing  ○ │ ┃        ● invoices             working      +212 −18 ↑2    2 · 1 run   ┃
+│   ◆ mission-mobile   ○ │ ┃        ● receipts             working      +132 −18 ↑2    6 · 3 run   ┃
+│   ◆ mission-search   ○ │ ┃        ✓ taxes                finished     +172 −18 ↑2    4 · 2 run   ┃
+│                        │ ┃      ◆ mission-mobile         idle                                    ┃
+│ ▾ ON THEIR OWN ─────── │ ┃        ● offline-cart         working      +132 −18 ↑2    6 · 3 run   ┃
+│   ○ nightly-deps     ○ │ ┃        ● onboarding           working      +212 −18 ↑2    2 · 1 run   ┃
+│   ○ try-ratatui      ○ │ ┃        ✓ push-notices         finished     +172 −18 ↑2    4 · 2 run   ┃
+│                        │ ┃      ◆ mission-search         idle                                    ┃
+│                        │ ┃        ● index                working      +212 −18 ↑2    2 · 1 run   ┃
+│                        │ ┃        ✓ results-page         finished     +172 −18 ↑2    4 · 2 run   ┃
+│                        │ ┃        ● typo-tolerance       working      +132 −18 ↑2    6 · 3 run   ┃
+╰─ ? keys ───────────────╯ ┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ lead · lead-shop · working ────────────────────────────────────────────────────────── 12 min ─╮
+│ working                                                                                          │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ shop · main · lead                                                                               │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   lead-shop                           ↵ view   o open   / filter   ␣ menu   ? help   q quit

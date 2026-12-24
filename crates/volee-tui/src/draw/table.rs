@@ -23,6 +23,7 @@ enum Column {
     Model,
     Context,
     Changes,
+    Launched,
     Where,
 }
 
@@ -37,6 +38,7 @@ impl Column {
             Self::Model => "MODEL",
             Self::Context => "CTX",
             Self::Changes => "CHANGES",
+            Self::Launched => "LAUNCHED",
             Self::Where => "WHERE",
         }
     }
@@ -54,9 +56,20 @@ impl Column {
             Self::Model => (agent.model.clone().unwrap_or_default(), dim),
             Self::Context => (percent(agent), dim),
             Self::Changes => (changes_within(agent, width), text),
+            Self::Launched => launched(agent),
             Self::Where if agent.background => ("background".to_owned(), dim),
             Self::Where => (agent.mission.clone().unwrap_or_default(), dim),
         }
+    }
+}
+
+/// How many programs, commands and subagents it launched, and how many run.
+fn launched(agent: &UiAgent) -> (String, Style) {
+    let running = agent.drones.iter().filter(|d| d.ended_at.is_none()).count();
+    match (agent.drones.len(), running) {
+        (0, _) => (String::new(), fg(theme::DIM)),
+        (all, 0) => (all.to_string(), fg(theme::DIM)),
+        (all, running) => (format!("{all} · {running} run"), fg(theme::BLUE)),
     }
 }
 
@@ -307,4 +320,23 @@ pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
             put(buffer, inside.x + 2, y, width, line, fg(theme::DIM));
         }
     }
+}
+
+/// The tree on screen, one line per agent and nothing sideways.
+pub(super) fn overview(app: &mut App, buffer: &mut Buffer, inside: Rect) {
+    let items = rows::tree(app);
+    let room = inside.width.saturating_sub(3);
+    let mut columns = vec![
+        (Column::State, 13),
+        (Column::Since, 8),
+        (Column::Changes, 15),
+        (Column::Launched, 11),
+    ];
+    let width = |columns: &[(Column, u16)]| columns.iter().map(|c| c.1).sum::<u16>();
+    let wanted = name_width(app, &items, fold_words).clamp(18, 56);
+    if width(&columns) + wanted > room {
+        columns.retain(|c| c.0 != Column::Since);
+    }
+    let name = room.saturating_sub(width(&columns)).min(wanted.max(32));
+    table(app, buffer, inside, &items, (name, &columns));
 }

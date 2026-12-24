@@ -115,6 +115,25 @@ pub(crate) fn folded(app: &App, agent: &UiAgent) -> usize {
     agent.drones.len() - drones(app, agent).len()
 }
 
+/// `agent` and every agent listed under it, in the order of the tree.
+pub(crate) fn subtree<'a>(app: &'a App, agent: &'a UiAgent) -> Vec<&'a UiAgent> {
+    let mut found = vec![agent];
+    let mut at = vec![agent];
+    // A loop in the records cannot hang the interface.
+    while let Some(next) = at.pop() {
+        let place = found.iter().position(|a| a.session_id == next.session_id);
+        let mut place = place.map_or(found.len(), |place| place + 1);
+        for child in children(app, next) {
+            if !found.iter().any(|a| a.session_id == child.session_id) {
+                found.insert(place, child);
+                at.push(child);
+                place += 1;
+            }
+        }
+    }
+    found
+}
+
 pub(crate) fn rows(app: &App) -> Vec<Row> {
     let mut rows = Vec::new();
     for root in roots(app) {

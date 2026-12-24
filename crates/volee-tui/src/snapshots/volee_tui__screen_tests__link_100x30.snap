@@ -21,7 +21,7 @@ expression: "screen(&mut app, width, height)"
 │   ┃                                                                                          ┃   ┃
 │   ┃  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ┃   ┃
 │   ┃  It stays where it is and is not typed in.                                               ┃   ┃
-╰─ ?┃                                                                                          ┃ ━━┛
+╰─ ?┃                                                                                          ┃━━━┛
 ╭─ ▸┃                                                                                          ┃n ─╮
 │ Wa┃  1-9 or ↑↓ choose   ↵ link   esc cancel                                                  ┃   │
 │   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │

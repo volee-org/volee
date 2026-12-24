@@ -58,7 +58,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 
 | Key | View | Holds |
 | --- | --- | --- |
-| `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen |
+| `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen: [closer or whole](#closer-or-the-whole-tree) with `+` and `-` |
 | `2` | **All** | [Every agent under the one that leads it](#all-as-a-tree), the most urgent first among its neighbours: state, since when, repository, model, context, changes |
 | `3` | **Messages** | Two tabs, `←` `→` go from one to the other: what waits for you, then the finished work to read; and [what the agents wrote to one another](#between-agents) |
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
@@ -112,6 +112,26 @@ line says so: none acts on what you have not seen. In the views, moving, `/`,
 and `esc` still work, but `esc` waits like the others where it would interrupt an
 agent. A text you were writing stays in a window that says why; `esc` closes it.
 The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
+
+## Closer, or the whole tree
+
+The Tree has three levels. The keys that can act are on its lower edge.
+
+| Level | What it shows |
+| --- | --- |
+| Overview | One line per agent: name, state, since when, changes, and how many things it launched (`5 · 2 run`: five, two of them running). It never goes sideways |
+| Cards | A card per agent with the last things it launched. Under 100 columns, an indented list |
+| Zoom | The selected mission or agent alone, over the whole area: its goal and its task, what it does, its branch, changes and context, and **all** it launched, running and ended. A mission shows its coordinator, then each worker the same way |
+
+- `+` goes closer: from the overview to the cards, then into the selected mission or
+  worker. In the zoom of a mission, `+` on one of its workers shows that worker alone.
+- `-` goes back out. `esc` leaves a zoom too.
+- When the cards do not fit in the width, volee shows the overview by itself. Once you press `+`
+  or `-` between the two, your choice holds, from one start to the next. `0` lets
+  volee choose again.
+- In a zoom, `↑` and `↓` go through what does not fit, then to the next agent.
+
+A lead is not zoomed on: the overview is its whole.
 
 ## All, as a tree
 
