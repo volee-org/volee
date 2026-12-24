@@ -248,6 +248,37 @@ mod tests {
     }
 
     #[test]
+    fn a_0_21_database_gets_the_new_table_and_keeps_what_it_held() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        // What volee 0.21 leaves: the first nine scripts, and its data.
+        for script in &MIGRATIONS[..9] {
+            connection.execute_batch(script).unwrap();
+        }
+        connection.pragma_update(None, "user_version", 9).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO hook_events (received_at, event, session_id, payload)
+                     VALUES (1, 'Stop', 's1', '{}');
+                 INSERT INTO launch_records (id, body, opened_at) VALUES ('l1', '{}', 2);
+                 INSERT INTO closed_missions (name, summary, closed_at) VALUES ('m', 'done', 3);",
+            )
+            .unwrap();
+
+        run(&mut connection).unwrap();
+
+        assert_eq!(version(&connection), latest());
+        let count = |table: &str| -> i64 {
+            connection
+                .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(count("hook_events"), 1);
+        assert_eq!(count("launch_records"), 1);
+        assert_eq!(count("closed_missions"), 1);
+        assert_eq!(count("agent_descriptions"), 0);
+    }
+
+    #[test]
     fn a_newer_database_is_refused() {
         let mut connection = Connection::open_in_memory().unwrap();
         connection.pragma_update(None, "user_version", 999).unwrap();
