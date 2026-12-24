@@ -32,6 +32,11 @@ def rows(ui):
     return found
 
 
+def row_of(ui, branch):
+    """The row of `branch` in the Worktrees list, or ''. A long branch is cut there."""
+    return next((row for row in rows(ui) if row.startswith(branch[:24])), "")
+
+
 def selected_line(ui):
     """The text of the row the cursor is on in the Worktrees list, or ''."""
     for line in ui.screen().splitlines():
