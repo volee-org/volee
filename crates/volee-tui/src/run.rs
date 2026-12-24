@@ -601,8 +601,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 call(&asked, &options.socket, &sender);
             }
         }
-        if let Some(Effect::Call(asked)) = app.next_read() {
-            call(&asked, &options.socket, &sender);
+        for next in [app.next_read(), app.next_work()] {
+            if let Some(Effect::Call(asked)) = next {
+                call(&asked, &options.socket, &sender);
+            }
         }
         let shown = front(&mut demo, &mut app);
         shown.now = now();

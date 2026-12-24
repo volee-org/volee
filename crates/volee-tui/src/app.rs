@@ -437,6 +437,7 @@ impl App {
             .selected
             .as_deref()
             .and_then(|id| self.urgent().iter().position(|a| a.session_id == id));
+        self.follow_work(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
         self.snapshot = snapshot;
         self.connection = Connection::Online;

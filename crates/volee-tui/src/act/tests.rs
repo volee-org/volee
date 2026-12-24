@@ -9,7 +9,7 @@ use volee_proto::act::{
 };
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 
-use super::{Call, GUARD_MS, Mode, Open, Reply};
+use super::{Call, GUARD_MS, Mode, Open, Reply, WORK_PACE_MS};
 use crate::app::{App, Effect};
 use crate::draw::draw;
 use crate::end::Target as EndTarget;
@@ -990,4 +990,35 @@ fn the_projects_window_says_an_ignored_folder_takes_the_projects_under_it() {
     );
     assert!(!window.contains("trial/ and every"), "{window}");
     insta::assert_snapshot!("projects_folder_100x30", window);
+}
+
+#[test]
+fn the_open_work_is_read_again_when_its_agent_moves_and_not_too_often() {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.take(snapshot());
+    app.act.mode = Mode::Work("docs-api".to_owned());
+    app.take(app.snapshot.clone());
+    assert_eq!(app.next_work(), None, "nothing moved");
+    let moves = |app: &mut App, session: &str| {
+        let mut next = app.snapshot.clone();
+        for agent in &mut next.agents {
+            if agent.session_id == session {
+                agent.finished = !agent.finished;
+            }
+        }
+        app.take(next);
+    };
+    moves(&mut app, "web-checkout");
+    assert_eq!(app.next_work(), None, "another agent");
+    let read = Some(Effect::Call(Call::Work("docs-api".to_owned())));
+    moves(&mut app, "docs-api");
+    assert_eq!(app.next_work(), read);
+    assert_eq!(app.next_work(), None);
+    app.now += WORK_PACE_MS - 1;
+    moves(&mut app, "docs-api");
+    assert_eq!(app.next_work(), None, "too soon");
+    assert_eq!(app.pace_ms(), Some(1000), "the screen wakes for it");
+    app.now += 1;
+    assert_eq!(app.next_work(), read);
 }

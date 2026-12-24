@@ -24,6 +24,9 @@ use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
 use crate::can::Do;
 use crate::end::Target;
 
+/// How often the open work is read again while its agent moves.
+const WORK_PACE_MS: i64 = 5_000;
+
 /// No key decides anything this long after a request appears or changes
 /// under the cursor: it was meant for what was there before.
 pub(crate) const GUARD_MS: i64 = 500;
@@ -222,6 +225,8 @@ impl Act {
 
 /// The state of stage 3.
 #[derive(Clone, Debug, Default)]
+// Independent facts of the screen.
+#[allow(clippy::struct_excessive_bools)]
 pub struct Act {
     pub(crate) mode: Mode,
     pub(crate) form: Option<Form>,
@@ -235,6 +240,10 @@ pub struct Act {
     pub(crate) shown: diff::Shown,
     /// The finished work on screen.
     pub(crate) work: Option<WorkView>,
+    /// Its agent moved since it was read.
+    pub(crate) work_moved: bool,
+    /// When it was last read again for that.
+    pub(crate) work_read_at: i64,
     pub(crate) journal: Vec<JournalLine>,
     pub(crate) worktrees: WorktreeList,
     pub(crate) worktrees_read: bool,
@@ -1590,6 +1599,45 @@ impl App {
         }
     }
 
+    /// Notes that the agent whose work is on screen moved. Called with the
+    /// snapshot that is about to be replaced.
+    pub(crate) fn follow_work(&mut self, next: &volee_proto::ui::Snapshot) {
+        let Mode::Work(session) = &self.act.mode else {
+            self.act.work_moved = false;
+            return;
+        };
+        let facts = |of: &volee_proto::ui::Snapshot| {
+            of.agents
+                .iter()
+                .find(|agent| agent.session_id == *session)
+                .map(|a| {
+                    (
+                        a.state.clone(),
+                        a.changes,
+                        a.finished,
+                        a.merged_commit.clone(),
+                    )
+                })
+        };
+        if facts(&self.snapshot) != facts(next) {
+            self.act.work_moved = true;
+        }
+    }
+
+    /// Reads the open work again when its agent moved, at most once in
+    /// [`WORK_PACE_MS`].
+    pub(crate) fn next_work(&mut self) -> Option<Effect> {
+        let Mode::Work(session) = &self.act.mode else {
+            return None;
+        };
+        if !self.act.work_moved || self.now - self.act.work_read_at < WORK_PACE_MS {
+            return None;
+        }
+        self.act.work_moved = false;
+        self.act.work_read_at = self.now;
+        Some(Effect::Call(Call::Work(session.clone())))
+    }
+
     /// What is read again while it is on screen, at each tick or snapshot.
     pub fn refresh(&self) -> Option<Effect> {
         match &self.act.mode {
@@ -1611,6 +1659,7 @@ impl App {
             .then_some(1000)
             .or_else(|| self.asks_move().then_some(1000))
             .or_else(|| self.read_waits().then_some(reading))
+            .or_else(|| self.act.work_moved.then_some(1000))
     }
 
     /// Whether the review of the work on screen is still running.
