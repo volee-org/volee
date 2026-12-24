@@ -25,10 +25,10 @@ expression: "screen(&mut app, width, height)"
 ╭─ ▸ worker · api-orders · permission╭─ ␣ leader · esc closes ────────────────────────────────────╮╮
 │ Bash  pytest tests/orders -q       │ a agents…        lead, worker, mission, link, end          ││
 │       Run the order tests          │ g git…           changes, review, fix, merge               ││
-│ y allow once  a always  n deny  r r│ o open           everything volee knows of it              ││
+│ y allow once  n deny  r reason  t t│ o open           everything volee knows of it              ││
 │                                    │ u interface…     theme, sound, setup, demo                 ││
 │                                    │ k keys           every key of this screen (also ?)         ││
 │ shop-api · feat/orders · worker of │ n messages       your messages, questions first            ││
-│ ↵ View    L Link    o Open its card│ q quit           the daemon keeps running                  ││
+│ ↵ View    d Diff    L Link    o Ope│ q quit           the daemon keeps running                  ││
 ╰────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯
   MENU   api-orders                                                             esc close   ⌫ back

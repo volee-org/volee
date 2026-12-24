@@ -9,6 +9,8 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
+use crate::app::App;
+use crate::can::Do;
 use crate::draw::{Frame, boxed, put};
 use crate::theme::{self, bold, fg};
 
@@ -35,6 +37,30 @@ pub(crate) enum Act {
     Quit,
 }
 
+impl Act {
+    /// The action [`App::can`] answers for; `None` for what can always be
+    /// done.
+    pub(crate) fn needs(self) -> Option<Do> {
+        Some(match self {
+            Self::NewWorker | Self::NewMission | Self::NewLead => Do::New,
+            Self::Link => Do::Link,
+            Self::Unlink => Do::Unlink,
+            Self::TellRole => Do::TellRole,
+            Self::CloseMission => Do::CloseMission,
+            Self::EndAgent => Do::EndAgent,
+            Self::Work('r') => Do::Review,
+            Self::Work('f') => Do::Fix,
+            Self::Work('m') => Do::Merge,
+            Self::Work('e' | 'E') => Do::Edit,
+            Self::Work(_) => Do::Diff,
+            Self::Card => Do::Open,
+            Self::Setup => Do::Setup,
+            Self::Demo => Do::Demo,
+            Self::Theme | Self::Sound | Self::Keys | Self::Messages | Self::Quit => return None,
+        })
+    }
+}
+
 /// What a key of the menu leads to.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum To {
@@ -49,6 +75,24 @@ pub(crate) struct Entry {
     pub(crate) word: &'static str,
     pub(crate) help: &'static str,
     pub(crate) to: To,
+}
+
+impl Entry {
+    /// Whether the line is in the menu now: its action can be done, or one of
+    /// its group can. `Err` is why not.
+    pub(crate) fn offered(&self, app: &App) -> Result<(), String> {
+        match self.to {
+            To::Do(act) => act.needs().map_or(Ok(()), |what| app.can(what)),
+            To::Group(entries) => {
+                let mut said = entries.iter().map(|entry| entry.offered(app));
+                let first = said.next().unwrap_or(Ok(()));
+                if first.is_ok() || said.any(|other| other.is_ok()) {
+                    return Ok(());
+                }
+                first
+            }
+        }
+    }
 }
 
 const fn go(key: char, word: &'static str, help: &'static str, act: Act) -> Entry {
@@ -198,10 +242,11 @@ fn title(path: &[char]) -> String {
 }
 
 /// Draws the menu at the end of `path` in the bottom right of `area`.
-pub(crate) fn draw(path: &[char], subject: &str, buffer: &mut Buffer, area: Rect) {
+pub(crate) fn draw(app: &App, path: &[char], buffer: &mut Buffer, area: Rect) {
     let Some(entries) = at(path) else {
         return;
     };
+    let entries: Vec<&Entry> = entries.iter().filter(|e| e.offered(app).is_ok()).collect();
     let height = u16::try_from(entries.len() + 2).unwrap_or(u16::MAX);
     let width = 62.min(area.width.saturating_sub(2));
     let at = Rect::new(
@@ -218,7 +263,10 @@ pub(crate) fn draw(path: &[char], subject: &str, buffer: &mut Buffer, area: Rect
     let heading = if path.is_empty() {
         title(path)
     } else {
-        format!("{} · applies to {subject}", title(path))
+        match app.selected_agent() {
+            Some(agent) => format!("{} · applies to {}", title(path), App::name(agent)),
+            None => title(path),
+        }
     };
     let inside = boxed(buffer, at, &heading, Frame::Plain);
     for (row, entry) in entries.iter().enumerate() {

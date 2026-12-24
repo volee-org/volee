@@ -14,6 +14,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind};
 
 use super::{Mode, asked};
 use crate::app::{App, Status, View, Zone};
+use crate::can::Do;
 use crate::draw::windows::{window, wrap};
 use crate::draw::{Frame, age, boxed, changes, place_of, put, role};
 use crate::end::Target;
@@ -200,15 +201,20 @@ fn permission(app: &mut App, buffer: &mut Buffer, area: Rect, card: &DecisionCar
         title_line(&mut lines, "IF YOU ALLOW ALWAYS");
         wrapped(&mut lines, &first.label, width, fg(theme::TEXT));
     }
+    let answers = app.offered(&[
+        ("y allow once", Do::Allow),
+        ("a allow always", Do::AllowAlways),
+        ("n deny", Do::Deny),
+        ("r deny with a reason", Do::Deny),
+    ]);
+    let mut others = app.offered(&[
+        ("t answer in its terminal", Do::Terminal),
+        ("↵ view the agent", Do::View),
+    ]);
+    others.push("esc later");
     let footer = [
-        (
-            "y allow once   a allow always   n deny   r deny with a reason".to_owned(),
-            fg(theme::LAVENDER),
-        ),
-        (
-            "t answer in its terminal   ↵ view the agent   esc later".to_owned(),
-            fg(theme::LAVENDER),
-        ),
+        (answers.join("   "), fg(theme::LAVENDER)),
+        (others.join("   "), fg(theme::LAVENDER)),
         (
             "The terminal shows its own dialog too: the first answer wins.".to_owned(),
             fg(theme::DIM),
@@ -535,7 +541,11 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 area,
                 "projects",
                 &lines,
-                "Z ignore   z take back   esc close",
+                &format!(
+                    "{}   esc close",
+                    app.offered(&[("Z ignore", Do::RowIgnore), ("z take back", Do::RowRestore)])
+                        .join("   ")
+                ),
             );
         }
         Mode::CloseMission { name, text, plan } => {
@@ -739,13 +749,7 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
 
 /// The keys of the finished-work card, the least useful ones dropped first
 /// when the card is narrow; `esc` always says what it does.
-fn work_keys(merged: bool, width: usize) -> String {
-    let mut keys = vec![
-        "d diff", "r review", "f fix", "m merge", "e/E edit", "R risk", "↵ view",
-    ];
-    if merged {
-        keys.retain(|key| !key.starts_with("m ") && !key.starts_with("f "));
-    }
+fn work_keys(mut keys: Vec<&str>, width: usize) -> String {
     let end = "esc close";
     while !keys.is_empty() && keys.join("  ").chars().count() + 2 + end.len() > width {
         // Edit and risk go first, then the review.
@@ -910,7 +914,21 @@ fn work(app: &mut App, buffer: &mut Buffer, area: Rect, session: &str) {
             fg(theme::DIM),
         );
     }
-    let keys = busy.map_or_else(|| work_keys(merged, width), str::to_owned);
+    let keys = busy.map_or_else(
+        || {
+            let keys = app.offered(&[
+                ("d diff", Do::Diff),
+                ("r review", Do::Review),
+                ("f fix", Do::Fix),
+                ("m merge", Do::Merge),
+                ("e/E edit", Do::Edit),
+                ("R risk", Do::Risk),
+                ("↵ view", Do::View),
+            ]);
+            work_keys(keys, width)
+        },
+        str::to_owned,
+    );
     let keys = keys.as_str();
     put(
         buffer,
@@ -1061,12 +1079,20 @@ fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
             }
         }
     }
+    let keys = app.key_line(
+        &[
+            ("o open: decide, or read the work", Do::Open),
+            ("↵ view the agent", Do::View),
+        ],
+        "   ",
+        width,
+    );
     put(
         buffer,
         inside.x + 2,
         inside.bottom() - 1,
         width,
-        "o open: decide, or read the work   ↵ view the agent",
+        &keys,
         fg(theme::LAVENDER),
     );
     app.hits.extend(hits);
@@ -1230,16 +1256,28 @@ fn worktrees(app: &App, buffer: &mut Buffer, area: Rect) {
             fg(theme::DIM),
         );
     }
-    let keys = app
-        .act
-        .busy
-        .unwrap_or("d diff   e editor   c remove (only with proof, the branch stays)");
+    let keys = if app.on_a_list() {
+        app.key_line(
+            &[
+                ("d diff", Do::RowDiff),
+                ("e editor", Do::RowEdit),
+                (
+                    "c remove (it has the proof, the branch stays)",
+                    Do::RowRemove,
+                ),
+            ],
+            "   ",
+            width,
+        )
+    } else {
+        "tab goes to this list".to_owned()
+    };
     put(
         buffer,
         inside.x + 2,
         inside.bottom() - 1,
         width,
-        keys,
+        app.act.busy.unwrap_or(&keys),
         fg(theme::LAVENDER),
     );
 }
@@ -1258,11 +1296,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
-        Mode::Projects => (
-            "PROJECTS",
-            theme::LAVENDER.into(),
-            "Z ignore   z back   esc close",
-        ),
+        Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
         Mode::Merge { .. } | Mode::Tidy { .. } | Mode::End { .. } | Mode::Ignore { .. } => {
             ("CONFIRM", theme::YELLOW.into(), "y yes   esc no")
         }
@@ -1275,16 +1309,15 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
 mod key_tests {
     use super::work_keys;
 
+    const ALL: [&str; 7] = [
+        "d diff", "r review", "f fix", "m merge", "e/E edit", "R risk", "↵ view",
+    ];
+
     #[test]
-    fn the_card_of_merged_work_has_no_merge_and_esc_always_has_its_verb() {
-        assert!(work_keys(false, 80).contains("m merge"));
-        let merged = work_keys(true, 80);
-        assert!(
-            !merged.contains("merge") && !merged.contains("fix"),
-            "{merged}"
-        );
+    fn a_narrow_card_keeps_the_merge_and_esc_always_has_its_verb() {
+        assert!(work_keys(ALL.to_vec(), 80).contains("m merge"));
         for width in [30, 40, 60, 90] {
-            let keys = work_keys(false, width);
+            let keys = work_keys(ALL.to_vec(), width);
             assert!(keys.ends_with("esc close"), "{keys}");
             assert!(keys.chars().count() <= width.max(9), "{keys}");
         }

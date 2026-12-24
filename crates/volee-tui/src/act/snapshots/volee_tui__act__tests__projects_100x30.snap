@@ -18,17 +18,17 @@ expression: screen(&mut app)
 ┃  ┃  ▸ trial              ignored · a trial   /w/trial                                         ┃  │
 ┃  ┃    shop               2 session(s)   /w/shop                                               ┃  │
 ┃  ┃                                                                                            ┃  │
-┃  ┃  Z ignore   z take back   esc close                                                        ┃  │
+┃  ┃  z take back   esc close                                                                   ┃  │
 ┃  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 ┃                        ┃ │                                                                       │
 ┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰──────────────────── 1 ended session, 3 old launches hidden · . show ──╯
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│ y allow once  n deny  r reason  t terminal  o whole                                              │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  PROJECTS   api-orders                                              Z ignore   z back   esc close
+  PROJECTS   api-orders                                                                  esc close

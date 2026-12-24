@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │   ┃                                                                                          ┃   │
 │   ┃  tab next field   shift+tab back to the kind   ↵ launch   esc cancel                     ┃   │
 │ sh┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   NEW   api-orders                                                                       esc close

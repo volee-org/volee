@@ -25,10 +25,10 @@ expression: "screen(&mut demo, width, height)"
 ╭─ ▸ worker · refunds-api · permission ──────────────────────────────────────────────── DEMO only ─╮
 │ Bash  make migrate                                                                               │
 │       Apply the refunds table to the local database                                              │
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│ y allow once  a always  n deny  r reason  o whole                                                │
 │                                                                                                  │
 │                                                                                                  │
 │ api · refunds-api · worker of refunds                                                            │
-│ ↵ View    L Link    o Open its card    / Filter    space a c Close mission                       │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   DEMO   refunds-api                                           y allow   n deny   ? help   q leave

@@ -20,7 +20,7 @@ expression: screen(&mut app)
 │  ┃                                                                                            ┃  ┃
 │  ┃  y remove   esc cancel                                                                     ┃  ┃
 │  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-│                        │ ┃  d diff   e editor   c remove (only with proof, the branch stays)     ┃
+│                        │ ┃  c remove (it has the proof, the branch stays)                        ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
@@ -29,6 +29,6 @@ expression: screen(&mut app)
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ L Link    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   api-orders                                                              y yes   esc no

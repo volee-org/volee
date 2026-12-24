@@ -20,7 +20,8 @@ use volee_proto::act::{
 };
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
-use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
+use crate::app::{App, Effect, Overlay, Report, Status, View};
+use crate::can::Do;
 use crate::end::Target;
 
 /// No key decides anything this long after a request appears or changes
@@ -437,6 +438,16 @@ impl App {
 
     /// `y`, `a`, `n`, `r`, `t` on a permission.
     fn permission_key(&mut self, c: char) -> Option<Effect> {
+        let what = match c {
+            'y' => Do::Allow,
+            'a' => Do::AllowAlways,
+            't' => Do::Terminal,
+            _ => Do::Deny,
+        };
+        if let Err(why) = self.can_press(what) {
+            self.say(why);
+            return None;
+        }
         let card = self.request()?.clone();
         if !self.armed(&card.id) {
             return None;
@@ -449,19 +460,10 @@ impl App {
         }
         match c {
             'y' => Some(self.decide(card.id, Decision::Allow { suggestion: None })),
-            'a' => match card.suggestions.first() {
-                Some(first) => {
-                    let suggestion = Some(first.index);
-                    Some(self.decide(card.id, Decision::Allow { suggestion }))
-                }
-                None => {
-                    self.told(
-                        "allow always",
-                        "Claude Code suggests no rule here: `y` allows once.",
-                    );
-                    None
-                }
-            },
+            'a' => {
+                let suggestion = Some(card.suggestions.first()?.index);
+                Some(self.decide(card.id, Decision::Allow { suggestion }))
+            }
             'n' => Some(self.decide(card.id, Decision::Deny { message: None })),
             'r' => {
                 self.close();
@@ -717,43 +719,29 @@ impl App {
     }
 
     fn worktree_key(&mut self, c: char) -> Option<Effect> {
+        let what = match c {
+            'd' => Do::RowDiff,
+            'c' => Do::RowRemove,
+            _ => Do::RowEdit,
+        };
+        if let Err(why) = self.can_press(what) {
+            self.say(why);
+            return None;
+        }
         let row = self.worktree()?.clone();
         match c {
-            'd' => {
-                let Some(base) = row.base else {
-                    self.told(
-                        "diff",
-                        "This repository has no base branch to compare with.",
-                    );
-                    return None;
-                };
-                Some(Effect::Open(Open::Diff {
-                    dir: row.path,
-                    base,
-                    branch: None,
-                }))
-            }
+            'd' => Some(Effect::Open(Open::Diff {
+                dir: row.path,
+                base: row.base?,
+                branch: None,
+            })),
             'e' | 'E' => self.edit(None, Some(row.path), None, 1),
-            // One removal at a time.
-            'c' if self.act.removing.is_some() => None,
             'c' => {
-                match row.kept_because {
-                    Some(why) if row.holds_ignored => self.told(
-                        "kept",
-                        &format!(
-                            "Not removed: {why}. Move or delete them yourself first, then press \
-                             c again."
-                        ),
-                    ),
-                    Some(why) => self.told("kept", &format!("Not removed: {why}.")),
-                    None => {
-                        self.act.mode = Mode::Tidy {
-                            repo: row.repo,
-                            path: row.path,
-                            branch: row.branch.unwrap_or_default(),
-                        };
-                    }
-                }
+                self.act.mode = Mode::Tidy {
+                    repo: row.repo,
+                    path: row.path,
+                    branch: row.branch.unwrap_or_default(),
+                };
                 None
             }
             _ => None,
@@ -789,23 +777,44 @@ impl App {
         true
     }
 
-    /// `x`: close the mission of the selection.
-    pub(crate) fn close_key(&mut self) -> Option<Effect> {
+    /// The mission of the selection, when it can be closed now. Otherwise the
+    /// lines that say why, with the mission when there is one.
+    pub(crate) fn closable(&self) -> Result<String, (Option<String>, Vec<String>)> {
         let Some(name) = self.selected_mission().map(str::to_owned) else {
             let elsewhere = self.selected_agent().is_some_and(|a| a.mission.is_some());
-            self.note = Some(if elsewhere {
+            let why = if elsewhere {
                 "volee did not launch this mission: close it where it was started.".to_owned()
             } else {
                 format!(
                     "{} closes a mission: select its coordinator or one of its workers.",
                     crate::leader::sequence(crate::leader::Act::CloseMission)
                 )
-            });
-            return None;
+            };
+            return Err((None, vec![why]));
         };
-        if self.refused_to_close(&name) {
-            return None;
+        match volee_proto::mission::refusal(&self.snapshot, &name, true) {
+            Some(lines) => Err((Some(name), lines)),
+            None => Ok(name),
         }
+    }
+
+    /// `space a c`: close the mission of the selection.
+    pub(crate) fn close_key(&mut self) -> Option<Effect> {
+        let name = match self.closable() {
+            Ok(name) => name,
+            // One line per agent in the way: a window holds them all.
+            Err((Some(mission), lines)) => {
+                self.overlay = Some(Overlay::Told(Report {
+                    title: format!("close mission {mission}"),
+                    lines,
+                }));
+                return None;
+            }
+            Err((None, lines)) => {
+                self.say(lines.join(" "));
+                return None;
+            }
+        };
         let text = self
             .snapshot
             .missions
@@ -854,18 +863,7 @@ impl App {
     /// `X`: end the selected agent. Where it runs is looked up first; the
     /// confirmation comes with the answer.
     pub(crate) fn end_key(&mut self) -> Option<Effect> {
-        let Some(agent) = self.selected_agent() else {
-            self.note = Some(format!(
-                "{} ends an agent: select one.",
-                crate::leader::sequence(crate::leader::Act::EndAgent)
-            ));
-            return None;
-        };
-        if !agent.alive {
-            self.note = Some(format!("{} has ended already.", Self::name(agent)));
-            return None;
-        }
-        let session = agent.session_id.clone();
+        let session = self.selected_agent()?.session_id.clone();
         self.act.busy = Some("looking for its terminal…");
         Some(Effect::CheckEnd(session))
     }
@@ -917,13 +915,7 @@ impl App {
             line,
         };
         match self.act.settings.editors.as_slice() {
-            [] => {
-                self.told(
-                    "editor",
-                    "No editor is known yet: the daemon did not answer.",
-                );
-                None
-            }
+            [] => None,
             [only] => {
                 params.editor.clone_from(&only.name);
                 Some(Effect::Open(Open::Editor(params)))
@@ -950,35 +942,19 @@ impl App {
         Some((file.path.clone(), line))
     }
 
-    /// `d`, `r`, `f`, `m`, `e`, `E`, `R` on an agent.
-    pub(crate) fn work_key(&mut self, c: char) -> Option<Option<Effect>> {
-        let agent = match &self.act.mode {
-            Mode::Work(session) => self.agent(session),
-            _ => self.selected_agent(),
-        }?
-        .clone();
+    /// `d`, `r`, `f`, `m`, `e`, `E`, `R` on an agent, once [`App::can`] said
+    /// that it can be done.
+    pub(crate) fn work_key(&mut self, c: char) -> Option<Effect> {
+        let agent = self.acted_on()?.clone();
         let finished = self.finished_selection().is_some();
         let session = agent.session_id.clone();
-        let effect = match c {
+        match c {
             // On the work screen, the base the work was read against.
-            'd' => match self
-                .act
-                .work
-                .as_ref()
-                .filter(|w| w.session_id == session && self.mode_work().is_some())
-                .and_then(|w| w.base.clone())
-                .or_else(|| agent.base.clone())
-            {
-                Some(base) => Some(Effect::Open(Open::Diff {
-                    dir: agent.cwd.clone(),
-                    base,
-                    branch: agent.branch.clone().filter(|_| finished),
-                })),
-                None => {
-                    self.told("diff", "No base branch is known for this agent.");
-                    None
-                }
-            },
+            'd' => Some(Effect::Open(Open::Diff {
+                dir: agent.cwd.clone(),
+                base: self.work_base().or(agent.base.as_deref())?.to_owned(),
+                branch: agent.branch.clone().filter(|_| finished),
+            })),
             'E' => self.edit(Some(session), None, None, 1),
             'e' => {
                 let file = self.mode_work().and_then(|_| self.work_file());
@@ -987,18 +963,18 @@ impl App {
                     None => self.edit(Some(session), None, None, 1),
                 }
             }
-            'r' if finished => {
+            'r' => {
                 self.act.busy = Some("asking for the review…");
                 Some(Effect::Call(Call::Review(session)))
             }
-            'f' if finished => {
+            'f' => {
                 self.act.mode = Mode::Fix {
                     session,
                     text: String::new(),
                 };
                 None
             }
-            'm' if finished => {
+            'm' => {
                 let work = self
                     .act
                     .work
@@ -1022,7 +998,7 @@ impl App {
                     }
                 }
             }
-            'R' if self.mode_work().is_some() => {
+            'R' => {
                 let risk = self.act.work.as_ref().and_then(|w| w.risk.clone())?;
                 // The next level up from what is shown, high to low; a level
                 // the rules already gave is no change, so it is never the one
@@ -1035,9 +1011,37 @@ impl App {
                 };
                 Some(Effect::Call(Call::Risk(session, next.map(str::to_owned))))
             }
+            _ => None,
+        }
+    }
+
+    /// A letter that acts on the agent in front: it does it, or says why it
+    /// cannot. `None` for any other key.
+    fn agent_key(&mut self, c: char) -> Option<Option<Effect>> {
+        // `r` denies with a reason where a permission waits, and reviews
+        // finished work elsewhere.
+        let permission = self
+            .request()
+            .is_some_and(|card| card.kind == DecisionKind::Permission)
+            && self.mode_work().is_none();
+        let what = match c {
+            'y' | 'a' | 'n' | 't' => return Some(self.permission_key(c)),
+            'r' if permission => return Some(self.permission_key(c)),
+            'd' => Do::Diff,
+            'r' => Do::Review,
+            'f' => Do::Fix,
+            'm' => Do::Merge,
+            'e' | 'E' => Do::Edit,
+            'R' => Do::Risk,
             _ => return None,
         };
-        Some(effect)
+        Some(match self.can_press(what) {
+            Ok(()) => self.work_key(c),
+            Err(why) => {
+                self.say(why);
+                None
+            }
+        })
     }
 
     /// A key of stage 3; `None` when it is not one, so that the rest of the
@@ -1054,6 +1058,14 @@ impl App {
         }
         let offline = matches!(self.connection, crate::app::Connection::Offline(_));
         let code = key.code;
+        let confirming = matches!(
+            self.act.mode,
+            Mode::Merge { .. } | Mode::Tidy { .. } | Mode::Ignore { .. } | Mode::End { .. }
+        );
+        if offline && confirming && code == KeyCode::Char('y') {
+            self.say(crate::can::UNREACHABLE.to_owned());
+            return Some(None);
+        }
         // Windows of this module take every key.
         match self.act.mode.clone() {
             Mode::Merge { session, tip, base } => {
@@ -1107,8 +1119,8 @@ impl App {
                     KeyCode::Down | KeyCode::Char('j') => {
                         self.act.project_row = (self.act.project_row + 1).min(last);
                     }
-                    KeyCode::Char('Z') if !offline => {
-                        if let Some(row) = row.filter(|row| !row.ignored) {
+                    KeyCode::Char('Z') => match (self.can(Do::RowIgnore), row) {
+                        (Ok(()), Some(row)) => {
                             self.act.mode = Mode::Ignore {
                                 path: row.path,
                                 name: row.name,
@@ -1116,12 +1128,14 @@ impl App {
                                 back: true,
                             };
                         }
-                    }
-                    KeyCode::Char('z') if !offline => {
-                        if let Some(row) = row.filter(|row| row.ignored) {
+                        (said, _) => self.say(said.err()?),
+                    },
+                    KeyCode::Char('z') => match (self.can(Do::RowRestore), row) {
+                        (Ok(()), Some(row)) => {
                             return Some(Some(Effect::Call(Call::Restore(row.path))));
                         }
-                    }
+                        (said, _) => self.say(said.err()?),
+                    },
                     _ => {}
                 }
                 return Some(None);
@@ -1167,6 +1181,7 @@ impl App {
                     .request()
                     .is_some_and(|c| c.kind == DecisionKind::Question);
                 if offline {
+                    self.say(crate::can::UNREACHABLE.to_owned());
                     return Some(None);
                 }
                 if question {
@@ -1220,8 +1235,12 @@ impl App {
                     return Some(None);
                 }
                 KeyCode::Enter => return Some(self.view_agent(session)),
-                KeyCode::Char(c) if !offline => {
-                    if let Some(effect) = self.work_key(c) {
+                KeyCode::Char(c) => {
+                    if matches!(c, 'y' | 'a' | 'n' | 't') {
+                        self.say("Nothing is decided here: esc goes back.".to_owned());
+                        return Some(None);
+                    }
+                    if let Some(effect) = self.agent_key(c) {
                         return Some(effect);
                     }
                     // Views, help and quit keep working from here.
@@ -1234,17 +1253,16 @@ impl App {
             },
             Mode::None | Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. } => {}
         }
-        if offline {
-            return None;
-        }
         if code == KeyCode::Char('P') {
+            if let Err(why) = self.can(Do::Projects) {
+                self.say(why);
+                return Some(None);
+            }
             self.act.mode = Mode::Projects;
             self.act.project_row = 0;
             return Some(Some(Effect::Call(Call::Projects)));
         }
-        let listed =
-            self.zone == Zone::View && matches!(self.view, View::Journal | View::Worktrees);
-        if listed {
+        if self.on_a_list() {
             let rows = match self.view {
                 View::Journal => self.act.journal.len(),
                 _ => self.act.worktrees.rows.len(),
@@ -1261,29 +1279,22 @@ impl App {
                 self.act.cursor = cursor.min(last);
                 return Some(None);
             }
-            if self.view == View::Worktrees {
-                return match code {
-                    KeyCode::Char(c @ ('d' | 'c' | 'e' | 'E')) => Some(self.worktree_key(c)),
-                    KeyCode::Enter => Some(None),
-                    _ => None,
-                };
+            if self.view == View::Worktrees
+                && let KeyCode::Char(c @ ('d' | 'c' | 'e' | 'E')) = code
+            {
+                return Some(self.worktree_key(c));
             }
-            return matches!(code, KeyCode::Enter).then_some(None);
         }
         match code {
-            KeyCode::Char('o') => self.open_selected(),
+            KeyCode::Char('o') if !offline && !self.on_a_list() => self.open_selected(),
             KeyCode::Char('Z') => {
-                self.ignore_key();
+                match self.can_press(Do::Ignore) {
+                    Ok(()) => self.ignore_key(),
+                    Err(why) => self.say(why),
+                }
                 Some(None)
             }
-            KeyCode::Char(c @ ('y' | 'a' | 'n' | 'r' | 't'))
-                if self
-                    .request()
-                    .is_some_and(|c| c.kind == DecisionKind::Permission) =>
-            {
-                Some(self.permission_key(c))
-            }
-            KeyCode::Char(c @ ('d' | 'r' | 'f' | 'm' | 'e' | 'E')) => self.work_key(c),
+            KeyCode::Char(c) => self.agent_key(c),
             _ => None,
         }
     }

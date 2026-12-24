@@ -21,8 +21,8 @@ expression: "screen(&mut app, 80, 24)"
 ┃                                ┃ion ──────────────────────────────── 12 min ─╮
 ┃                                ┃                                             │
 ┃                                ┃                                             │
-┃                                ┃r reason  t terminal  o whole                │
+┃                                ┃t terminal  o whole                          │
 ┃                                ┃of checkout                                  │
-┃                                ┃ard    / Filter                              │
+┃                                ┃Open its card    / Filter                    │
 ┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛─────────────────────────────────────────────╯
   TREE   api-orders                                                  esc close

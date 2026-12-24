@@ -94,6 +94,11 @@ and its card and `o` sheet say that the question can only be answered in the
 agent's terminal now. `↵` opens the agent there (`claude attach` for a session
 of the background, the live view for a pane).
 
+A key is on screen only when it can act now: no `d` on an agent that changed
+nothing, no `m` on work that is not finished, no *view in* without a pane to go
+to. The menu follows the same rule. Type the key anyway and the bottom line says
+why it did nothing. `?` always lists every key.
+
 ## The menu
 
 A letter alone moves, opens, answers or reads, and is undone at once. What

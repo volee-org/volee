@@ -25,10 +25,10 @@ expression: screen(&mut app)
 ╭─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ─╮
 │ Which format?                                                                                    │
 │   JSON  ·  CSV                                                                                   │
-│ o answer here, or ↵ and answer in its view                                                       │
+│ o answer here  ↵ answer in its view                                                              │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   ANSWER   api-orders                                                           esc later   ? help

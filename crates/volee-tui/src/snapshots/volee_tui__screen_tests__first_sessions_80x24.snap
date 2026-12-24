@@ -21,8 +21,8 @@ expression: "screen(&mut app, width, height)"
 ╭─ ▸ on its own · api-orders · permission ──────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                 │
 │       Run the order tests                                                    │
-│ y allow once  a always  n deny  r reason  t terminal  o whole                │
+│ y allow once  n deny  r reason  t terminal  o whole                          │
 │ shop-api · feat/orders · on its own                                          │
-│ ↵ View    L Link    o Open its card    / Filter                              │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   DECIDE   api-orders                       y allow   n deny   ↵ view   ? help

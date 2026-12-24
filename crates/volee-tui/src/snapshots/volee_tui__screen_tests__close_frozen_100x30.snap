@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop · main · mission                                                                            │
-│ ↵ View    L Link    o Open its card    / Filter    space a c Close mission                       │
+│ ↵ View    L Link    o Open its card    space a c Close mission    / Filter                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   checkout                                                          ↵ close   esc cancel
