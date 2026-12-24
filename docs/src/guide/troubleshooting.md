@@ -68,7 +68,8 @@ hooks on 127.0.0.1:...` means that port is taken: set another and run
 port at all could be bound on `127.0.0.1`.
 
 `another volee daemon is already running` with no daemon that answers means
-that the one before still finishes a merge: `volee daemon stop` waits for it.
+that the one before still finishes something, such as a merge: `volee daemon
+stop` waits for it, 2 minutes at most, and names its pid.
 
 ## `config.lua` is ignored
 

@@ -49,5 +49,5 @@ pub use error::DaemonError;
 pub use evidence::EvidenceSources;
 pub use hook_server::HookServerConfig;
 pub use notify::Notifier;
-pub use server::{Config, Daemon};
+pub use server::{Config, Daemon, DaemonLock, LockHolder, lock_holder};
 pub use ui::UiFiles;

@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 struct Home {
     root: tempfile::TempDir,
@@ -186,72 +187,139 @@ fn the_status_says_that_a_broken_configuration_is_not_used() {
     assert!(status.contains("no history is erased"), "{status}");
 }
 
-/// A daemon that waits for a slow `claude agents` when it is asked to stop.
-#[test]
-fn a_stopped_daemon_is_gone_and_the_next_one_waits_for_it() {
-    use std::os::unix::fs::PermissionsExt;
-    let home = Home::new();
-    let bin = home.root.path().join("bin");
-    std::fs::create_dir(&bin).unwrap();
-    let slow = home.root.path().join("slow");
-    let asked = home.root.path().join("asked");
-    std::fs::write(
-        bin.join("claude"),
-        format!(
+/// A home whose daemon can be kept from ending, by a `claude agents` that
+/// takes 10 s.
+struct Slow {
+    home: Home,
+    bin: PathBuf,
+}
+
+impl Slow {
+    fn new() -> Self {
+        use std::os::unix::fs::PermissionsExt;
+        let home = Home::new();
+        let bin = home.root.path().join("bin");
+        std::fs::create_dir(&bin).unwrap();
+        let program = format!(
             "#!/bin/sh\n[ \"$1\" = --version ] && echo '9.9.9 (Claude Code)' && exit\n\
-             [ -e '{slow}' ] || {{ echo '[]'; exit; }}\n: > '{asked}'\nexec sleep 10\n",
-            slow = slow.display(),
-            asked = asked.display()
-        ),
-    )
-    .unwrap();
-    let mode = std::fs::Permissions::from_mode(0o755);
-    std::fs::set_permissions(bin.join("claude"), mode).unwrap();
-    let said = |args: &[&str]| {
-        let path = format!("{}:/usr/bin:/bin", bin.display());
-        let out = home.volee(args).env("PATH", path).output().unwrap();
-        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+             [ -e '{at}/slow' ] || {{ echo '[]'; exit; }}\n: > '{at}/asked'\nexec sleep 10\n",
+            at = home.root.path().display(),
+        );
+        std::fs::write(bin.join("claude"), program).unwrap();
+        let mode = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(bin.join("claude"), mode).unwrap();
+        Self { home, bin }
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = self.home.volee(args);
+        command.env("PATH", format!("{}:/usr/bin:/bin", self.bin.display()));
+        command
+    }
+
+    fn said(&self, args: &[&str]) -> (bool, String) {
+        let out = self.command(args).output().unwrap();
+        let text = [out.stdout, out.stderr].concat();
         (
             out.status.success(),
-            text + &String::from_utf8_lossy(&out.stderr),
+            String::from_utf8_lossy(&text).into_owned(),
         )
-    };
-    let runs = |pid: &str| {
-        let ps = Command::new("ps").args(["-p", pid]).output().unwrap();
-        ps.status.success()
-    };
-    let pid = || {
-        let (_, status) = said(&["daemon", "status"]);
+    }
+
+    fn pid(&self) -> String {
+        let (_, status) = self.said(&["daemon", "status"]);
         let pid = status
             .split_once("(pid ")
             .and_then(|(_, rest)| rest.split_once(')'));
         pid.map(|(pid, _)| pid.to_owned()).expect("a pid")
-    };
-    said(&["daemon", "start"]);
-    let first = pid();
-    std::fs::write(&slow, "").unwrap();
-    while !asked.exists() {
-        std::thread::sleep(std::time::Duration::from_millis(20));
     }
+
+    /// Starts a daemon that will take 10 s to end; its pid.
+    fn held(&self) -> String {
+        self.said(&["daemon", "start"]);
+        let pid = self.pid();
+        let root = self.home.root.path();
+        std::fs::write(root.join("slow"), "").unwrap();
+        while !root.join("asked").exists() {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        pid
+    }
+}
+
+/// Waits until the daemon that was told to stop listens no more.
+fn deaf(slow: &Slow) {
+    while slow.home.root.path().join("state/volee.sock").exists() {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn runs(pid: &str) -> bool {
+    let ps = Command::new("ps").args(["-p", pid]).output().unwrap();
+    ps.status.success()
+}
+
+#[test]
+fn a_stopped_daemon_is_gone_and_the_next_one_waits_for_it() {
+    let slow = Slow::new();
+    let first = slow.held();
     std::thread::scope(|scope| {
         let stopped = scope.spawn(|| {
-            let (ok, text) = said(&["daemon", "stop"]);
+            let (ok, text) = slow.said(&["daemon", "stop"]);
             assert!(ok && text.contains("Stopped"), "{text}");
             assert!(!runs(&first), "it said so too early");
             assert!(text.contains("Another one runs"), "{text}");
         });
         // Meanwhile an agent runs a command: never two daemons at once.
-        std::thread::sleep(std::time::Duration::from_secs(1));
-        std::fs::remove_file(&slow).unwrap();
+        deaf(&slow);
+        std::fs::remove_file(slow.home.root.path().join("slow")).unwrap();
         assert!(runs(&first), "the test proves nothing");
-        let (ok, text) = said(&["repos", "ls"]);
+        let (ok, text) = slow.said(&["repos", "ls"]);
         assert!(ok, "{text}");
-        let (ok, text) = said(&["daemon", "start"]);
+        let (ok, text) = slow.said(&["daemon", "start"]);
         assert!(ok, "{text}");
-        assert!(!runs(&first), "two daemons on one database");
+        assert!(!runs(&first), "two daemons on one database: {text}");
         stopped.join().unwrap();
     });
-    assert_ne!(pid(), first);
+    assert_ne!(slow.pid(), first);
+}
+
+#[test]
+fn a_second_stop_waits_for_the_daemon_the_first_one_left() {
+    let slow = Slow::new();
+    let first = slow.held();
+    let mut gave_up = slow.command(&["daemon", "stop"]).spawn().unwrap();
+    deaf(&slow);
+    gave_up.kill().unwrap();
+    gave_up.wait().unwrap();
+    assert!(runs(&first), "the test proves nothing");
+    let (ok, text) = slow.said(&["daemon", "stop"]);
+    assert!(ok && text.contains(&format!("(pid {first})")), "{text}");
+    assert!(!runs(&first), "{text}");
+    let (ok, text) = slow.said(&["daemon", "stop"]);
+    assert!(ok && text.contains("not running"), "{text}");
+}
+
+/// The one that does not stay must not leave its own port behind: `volee hook`
+/// would call nobody.
+#[test]
+fn two_daemons_started_together_leave_the_port_of_the_one_that_stays() {
+    let home = Home::new();
+    let at = |name: &str| home.root.path().join(name);
+    std::fs::remove_file(at("config/config.lua")).unwrap();
+    std::fs::create_dir(at("state")).unwrap();
+    // A port remembered from before, never the default one of the machine.
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = free.local_addr().unwrap().port().to_string();
+    drop(free);
+    std::fs::write(at("state/hook-port"), format!("{port} free\n")).unwrap();
+    let said = |args: &[&str]| home.volee(args).output().unwrap();
+    assert!(said(&["daemon", "start"]).status.success());
+    assert!(!said(&["daemon", "run"]).status.success());
+    for file in ["state/hook-port", "state/hook-listening"] {
+        let kept = std::fs::read_to_string(at(file)).unwrap();
+        assert_eq!(kept.split_whitespace().next(), Some(&*port), "{file}");
+    }
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! The socket server: one task per connection, one task per request.
 
 use std::fs::{self, File, TryLockError};
-use std::io;
+use std::io::{self, Read as _, Write as _};
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::Path;
 use std::sync::Arc;
@@ -118,19 +118,25 @@ impl Shared {
 pub struct Daemon;
 
 impl Daemon {
-    /// Runs the daemon until a client asks it to stop or the process
-    /// receives SIGINT or SIGTERM. Takes the single-daemon lock, opens the
-    /// database, then listens on the socket with user-only permissions.
-    pub async fn run(config: Config) -> Result<(), DaemonError> {
-        let paths = config.paths.clone();
+    /// Takes the lock of the one daemon there is, waiting for one that stops.
+    /// Before anything of the state directory is chosen or written, the port
+    /// for the hooks included: a second daemon must leave the first one's.
+    pub async fn lock(paths: &Paths) -> Result<DaemonLock, DaemonError> {
         // Before anything is written, locked or removed: the directory may be
         // the one of a volee whose database this one does not touch.
         volee_store::refuse_earlier(&paths.database())?;
         create_private_dir(&paths.state_dir)?;
-        let lock = acquire_lock(&paths.lock_file(), &paths.socket, HANDOVER).await?;
-        let listener = bind(&paths.socket).await?;
+        acquire_lock(&paths.lock_file(), &paths.socket, HANDOVER).await
+    }
+
+    /// Runs the daemon until a client asks it to stop or the process
+    /// receives SIGINT or SIGTERM: opens the database, then listens on the
+    /// socket with user-only permissions.
+    pub async fn run(config: Config, lock: DaemonLock) -> Result<(), DaemonError> {
+        let socket = config.paths.socket.clone();
+        let listener = bind(&socket).await?;
         let result = Self::serve(listener, config).await;
-        let _ = fs::remove_file(&paths.socket);
+        let _ = fs::remove_file(&socket);
         // Work that cannot be cut, such as a merge, ends after this returns
         // and may still write: the lock is the process's, until it is gone.
         std::mem::forget(lock);
@@ -570,31 +576,75 @@ const HANDOVER: Duration = Duration::from_secs(60);
 
 /// Takes the lock of the one daemon there is. One that stops still holds it
 /// and no longer listens on `socket`: it is waited for, `patience` at most.
-async fn acquire_lock(path: &Path, socket: &Path, patience: Duration) -> Result<File, DaemonError> {
-    let file = File::create(path).map_err(|source| DaemonError::Setup {
-        action: "cannot create the lock",
-        path: path.to_owned(),
-        source,
-    })?;
+async fn acquire_lock(
+    path: &Path,
+    socket: &Path,
+    patience: Duration,
+) -> Result<DaemonLock, DaemonError> {
+    let failed = |action| {
+        move |source| DaemonError::Setup {
+            action,
+            path: path.to_owned(),
+            source,
+        }
+    };
+    let mut file = open_lock(path).map_err(failed("cannot create the lock"))?;
     let asked = tokio::time::Instant::now();
     loop {
         match file.try_lock() {
-            Ok(()) => return Ok(file),
+            Ok(()) => break,
             Err(TryLockError::WouldBlock) => {
                 if asked.elapsed() >= patience || UnixStream::connect(socket).await.is_ok() {
                     return Err(DaemonError::AlreadyRunning(path.to_owned()));
                 }
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
-            Err(TryLockError::Error(source)) => {
-                return Err(DaemonError::Setup {
-                    action: "cannot lock",
-                    path: path.to_owned(),
-                    source,
-                });
-            }
+            Err(TryLockError::Error(source)) => return Err(failed("cannot lock")(source)),
         }
     }
+    file.set_len(0)
+        .and_then(|()| writeln!(file, "{}", std::process::id()))
+        .map_err(failed("cannot write the lock"))?;
+    Ok(DaemonLock { _file: file })
+}
+
+/// The file of the lock, never emptied here: another daemon may hold it, and
+/// it names its process.
+fn open_lock(path: &Path) -> io::Result<File> {
+    fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path)
+}
+
+/// The lock of the one daemon there is, held until its process is gone.
+#[derive(Debug)]
+pub struct DaemonLock {
+    _file: File,
+}
+
+/// Who holds the lock of the daemon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LockHolder {
+    /// Nobody: no daemon runs, not even one that ends.
+    Nobody,
+    /// A daemon, with its pid when the file says it (0.23 and later).
+    Daemon(Option<u32>),
+}
+
+/// Who holds the lock of the daemon now, listening or not.
+pub fn lock_holder(paths: &Paths) -> LockHolder {
+    let Ok(mut file) = File::open(paths.lock_file()) else {
+        return LockHolder::Nobody;
+    };
+    if !matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)) {
+        return LockHolder::Nobody;
+    }
+    let mut pid = String::new();
+    let _ = file.read_to_string(&mut pid);
+    LockHolder::Daemon(pid.trim().parse().ok())
 }
 
 /// Binds the socket, replacing a stale socket file left by a crash, and
