@@ -385,6 +385,18 @@ async fn an_ended_agent_listed_in_the_main_checkout_keeps_the_work_of_its_worktr
             })
             .unwrap();
     }
+    // Resumed later from the main checkout, and nothing was asked there: a
+    // start is not work.
+    daemon
+        .store
+        .append_hook_event(&NewHookEvent {
+            received_at: 400,
+            event: "SessionStart".to_owned(),
+            session_id: Some(ID.to_owned()),
+            cwd: Some(daemon.repo.to_string_lossy().into_owned()),
+            payload: format!(r#"{{"hook_event_name":"SessionStart","session_id":"{ID}"}}"#),
+        })
+        .unwrap();
     let ended = ListedSession {
         alive: false,
         pid: None,

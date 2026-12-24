@@ -417,6 +417,9 @@ fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<Agent
         .collect()
 }
 
+/// How many of a session's last hooks are read to know where it worked.
+const RECENT: u32 = 10;
+
 /// An ended session with the directory it worked in. Claude Code (2.1.357)
 /// lists a background session that ended in the directory it was launched
 /// from, the main checkout, even when it worked in a worktree: read there,
@@ -436,10 +439,13 @@ fn where_it_worked<'a>(
         store
             .hook_events(&HookFilter {
                 session_id: Some(session.key.id.clone()),
-                limit: Some(1),
+                limit: Some(RECENT),
             })
             .ok()?
-            .pop()?
+            .into_iter()
+            // A session resumed from elsewhere starts there, and works where
+            // it worked before.
+            .rfind(|event| event.event != "SessionStart")?
             .cwd
             .map(PathBuf::from)
     });
