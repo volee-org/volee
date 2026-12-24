@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.23.1] - 2026-12-24
+
+See a whole team at once. The Tree zooms out to every agent under a lead and in to one agent with all it launched, and All shows who leads whom, with branches that fold. Work that was already released stops asking to be read.
+
+Nothing to do when you upgrade: the database does not change, and 0.23.0 can still open it.
+
+### Added
+
+- **tui**: Zoom the Tree: `-` shows a lead and all its agents, one line each, `+` shows one mission or one worker with everything it launched, `0` lets volee choose. When the cards do not fit the width, volee shows the overview by itself; your own choice wins and is remembered
+- **tui**: Show All as a tree, each agent under the one that leads it. `←` folds a branch and `→` opens it; a folded branch says how many agents it hides and turns red when one waits for you
+
+### Changed
+
+- **tui**: Sort All by urgency between neighbours, a branch where someone waits first, and show filtered agents with the ones above them
+- **daemon**: Stop listing as "to read" the work of an ended agent once it is proved to be in a merged pull request or in the base. `.` still shows these agents
+
+### Fixed
+
+- **daemon**: Launch a worker in the repository the mission names, even when another one has the same name
+- **daemon**: Give a coordinator the launch command with its repository filled in, so that its worker is less often sent to the main checkout
+- **daemon**: No longer ring again, at each restart, for work that was already finished or a question already asked
+- **daemon**: Ask GitHub again when it could not be reached at the start
+- **tui**: Hold the end of a sentence after `esc` on a view that ended by itself, and `ctrl+c` on an agent that just opened by itself
+- **tui**: Give back every refused text, each with its own refusal
+- **tui**: Keep the first letters typed to an agent after `f2` closes the requests
+- **tui**: Refuse to link a lead under a mission it leads
+
+### Known limits
+
+- An ended agent stays "to read" when nothing proves that its work was released: a file renamed since, or commits rewritten in the release.
+- When a worker leaves its worktree to start a program, closing its mission shows the program and how to stop it, but does not stop it.
+- Work that ends while no daemon runs does not ring; it is in the list.
+- The journeys in Rex were not run for this release.
+
 ## [0.23.0] - 2026-12-24
 
 You stay in volee. The diff opens in a window over it, every agent opens inside it, and what waits for you shows while you are with an agent: a red badge, and `f2` to answer without leaving. You can read what your agents write to one another, and tuios joins Rex, tmux and herdr. The daemon costs far less: on the same bench, 2.6 % of a processor core instead of 116 %.
@@ -846,6 +880,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.23.1]: https://github.com/volee-org/volee/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/volee-org/volee/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/volee-org/volee/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/volee-org/volee/compare/v0.20.1...v0.21.0
