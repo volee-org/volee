@@ -247,6 +247,7 @@ def leaves(j, rex, ui, shell):
         j.check("Enter went back to volee", ui.lacks(word))
     else:
         j.check("the pane is gone", not agent.pane.runs())
+        time.sleep(1)  # Keys are dropped for half a second after what opens or ends by itself.
         ui.keys("Enter")
         j.check("Enter goes back to volee", ui.lacks(word))
 

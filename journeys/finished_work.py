@@ -137,6 +137,7 @@ def run(j):
         ui.keys("m")
         j.require("the confirmation names the current tip",
                   ui.sees("merge " + branch + " into main?", "tip " + tip[:7]))
+    time.sleep(1)  # Keys are dropped for half a second after what opens or ends by itself.
     ui.keys("y")
     j.check("the card reads merged into main with the commit",
             ui.sees("merged → main", timeout=60))
