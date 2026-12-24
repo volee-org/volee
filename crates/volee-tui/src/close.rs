@@ -24,10 +24,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use volee_git::sensitive::{self, Sensitive};
 use volee_mux::Vars;
-use volee_proto::act::{TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy};
+use volee_proto::act::{Acted, TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy};
 use volee_proto::blocking;
 use volee_proto::methods::Empty;
-use volee_proto::mission::{display_name, frozen, frozen_line, refusal};
+use volee_proto::mission::{display_name, frozen, frozen_line, parts, refusal, resumed};
 use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
 use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent};
 
@@ -105,6 +105,8 @@ pub struct Plan {
     pub kept: Vec<Note>,
     /// The workers that stay, which move under the lead.
     pub under_lead: Vec<String>,
+    /// The mission is closed already: this takes up what that close left.
+    pub resumed: bool,
     /// Coordinators listed as working that seem frozen: closing past them
     /// needs the person's confirmation.
     pub frozen: Vec<String>,
@@ -123,6 +125,8 @@ pub struct Report {
     pub mission: String,
     /// Nothing was done: this is what would.
     pub dry_run: bool,
+    /// The mission was closed already: this is about what that close left.
+    pub resumed: bool,
     /// Agents stopped.
     pub stopped: Vec<String>,
     /// Agents left alone, with why.
@@ -211,14 +215,14 @@ pub fn plan(
     }
     let mut plan = Plan {
         mission: mission.to_owned(),
+        resumed: resumed(snapshot, mission),
         frozen: frozen(snapshot, mission),
         ..Plan::default()
     };
     // A lead is never part of what closing tidies.
-    let agents: Vec<&UiAgent> = snapshot
-        .agents
-        .iter()
-        .filter(|a| a.mission.as_deref() == Some(mission) && a.place != Place::Lead)
+    let agents: Vec<&UiAgent> = parts(snapshot, mission)
+        .into_iter()
+        .filter(|a| a.place != Place::Lead)
         .collect();
     let mut unplaced: Vec<&str> = Vec::new();
     for agent in agents.iter().filter(|a| a.alive) {
@@ -272,7 +276,8 @@ pub fn plan(
         let name = display_name(agent);
         let mut stays = unplaced.contains(&agent.session_id.as_str());
         if row.main {
-            if agent.place == Place::Worker {
+            // Taken up again, only what can still be tidied counts.
+            if agent.place == Place::Worker && !plan.resumed {
                 plan.kept.push(Note {
                     name,
                     branch: agent.branch.clone(),
@@ -299,9 +304,11 @@ pub fn plan(
             plan.under_lead.push(agent.session_id.clone());
         }
     }
+    // A coordinator that cannot be placed stays too, for a second close; the
+    // one that asks is only itself.
     for agent in agents
         .iter()
-        .filter(|a| a.place == Place::Worker && a.alive)
+        .filter(|a| a.alive && caller != Some(a.session_id.as_str()))
     {
         if unplaced.contains(&agent.session_id.as_str())
             && !plan.under_lead.contains(&agent.session_id)
@@ -394,12 +401,22 @@ impl Plan {
         self.tidy.iter().map(|t| t.path.clone()).collect()
     }
 
+    /// Whether there is nothing to stop, tidy or keep.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.stop.is_empty()
+            && self.tidy.is_empty()
+            && self.kept.is_empty()
+            && self.untouched.is_empty()
+    }
+
     /// What would happen, as a report.
     #[must_use]
     pub fn expected(&self) -> Report {
         Report {
             mission: self.mission.clone(),
             dry_run: true,
+            resumed: self.resumed,
             stopped: self.stop.iter().map(|s| s.name.clone()).collect(),
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),
@@ -419,7 +436,21 @@ impl Report {
         } else {
             ("Closed", "Stopped", "Removed the worktree of")
         };
-        let mut lines = vec![format!("{closed} the mission {}.", self.mission)];
+        let nothing = self.stopped.is_empty()
+            && self.tidied.is_empty()
+            && self.kept.is_empty()
+            && self.untouched.is_empty();
+        let mut lines = vec![match (self.resumed, nothing) {
+            (true, true) => format!(
+                "The mission {} is already closed, and it left nothing to tidy.",
+                self.mission
+            ),
+            (true, false) => format!(
+                "The mission {} is already closed: this takes up what it left.",
+                self.mission
+            ),
+            (false, _) => format!("{closed} the mission {}.", self.mission),
+        }];
         for name in &self.frozen {
             lines.push(if self.dry_run {
                 format!(
@@ -473,6 +504,14 @@ impl Report {
         for note in &self.untouched {
             lines.push(format!("Not touched: {}: {}", note.name, note.why));
         }
+        let stays = !self.kept.is_empty() || !self.untouched.is_empty();
+        if stays && !self.dry_run {
+            lines.push(format!(
+                "What stays can be taken up later, once its reason is gone: {} mission close {}",
+                volee_proto::command_name(),
+                self.mission
+            ));
+        }
         lines
     }
 
@@ -505,6 +544,7 @@ impl Report {
         json!({
             "mission": self.mission,
             "dry_run": self.dry_run,
+            "resumed": self.resumed,
             "stopped": self.stopped,
             "frozen": self.frozen,
             "left": self.left.iter().map(|p| json!({
@@ -603,6 +643,7 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
     }
     let mut report = Report {
         mission: plan.mission.clone(),
+        resumed: plan.resumed,
         frozen: plan.frozen.clone(),
         untouched: plan.untouched.clone(),
         kept: plan.kept.clone(),
@@ -664,8 +705,13 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
         }
         let mut said = None;
         for attempt in 0..SETTLE.0 {
+            // One that fails does not hold back the rest: it is kept, said,
+            // and a second close takes it up.
             let acted = blocking::call::<WorktreesTidy>(&reach.socket, params.clone(), SLOW)
-                .map_err(|error| error.to_string())?;
+                .unwrap_or_else(|error| Acted {
+                    ok: false,
+                    message: format!("the daemon did not remove it: {error}"),
+                });
             if acted.ok {
                 said = None;
                 report.tidied.push(tidy.clone());
@@ -705,8 +751,21 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
         report: report.line(),
         frozen: closing.frozen,
     };
-    blocking::call::<RecordsCloseMission>(&reach.socket, params, SLOW)
-        .map_err(|error| error.to_string())?;
+    // Nothing was left by the first close: there is no record to change.
+    if plan.resumed && plan.is_empty() {
+        return Ok(report);
+    }
+    blocking::call::<RecordsCloseMission>(&reach.socket, params, SLOW).map_err(|error| {
+        let done = report.line();
+        if done.is_empty() {
+            error.to_string()
+        } else {
+            format!(
+                "The close is not finished: {error}\nDone so far: {done}.\n\
+                 Close it again to take up the rest."
+            )
+        }
+    })?;
     Ok(report)
 }
 

@@ -150,6 +150,10 @@ pub struct UiAgent {
     pub mission: Option<String>,
     /// What its mission is for.
     pub objective: Option<String>,
+    /// The closed mission that left it behind, with its worktree: closing
+    /// that mission again takes it up.
+    #[serde(default)]
+    pub left_by: Option<String>,
     /// What it does now, as Claude Code reports it.
     pub state: Option<AgentState>,
     /// What it waits for, in words, when it waits.

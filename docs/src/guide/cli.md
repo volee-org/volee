@@ -99,6 +99,10 @@ A worktree that holds files git ignores and nothing else keeps (not build
 outputs) stays, and the report says what, how many and where; `--remove
 <worktree>` (its folder, branch or a worker's name; repeatable) is the
 person's consent to lose them, worktree by worktree.
+On a mission that is closed already, the command takes up what the first close
+left (a worktree that was kept, an agent that did not stop), by the same rules;
+`--json` then says `"resumed": true`. With nothing left it says so and exits
+with 0.
 Run by an agent (a lead you asked to close it), the journal names that agent;
 it never stops the session that runs it.
 

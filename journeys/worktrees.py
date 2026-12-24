@@ -3,7 +3,8 @@
 Two workers (haiku) are launched with `volee launch worker`, each in a worktree of the
 sandbox: `wa` does nothing (its branch is empty), `wb` commits one file under trials/.
 The Worktrees screen (`5`) shows both with their branch and the base. `c` on one whose
-agent still runs is refused with the reason. After `Space a k` ends the agents: the empty
+agent still runs is refused with the reason. A file git ignores in a worktree that could
+go keeps it: the row and `c` say what it holds, and the file stays. After `Space a k` ends the agents: the empty
 branch is a worktree that holds nothing and `c` removes it; the committed one is kept
 until its work has landed, which the journey does as a person would, with
 `git merge --no-ff`. Then `c`, `y` removes it, the branch stays, the row leaves and the
@@ -13,6 +14,7 @@ cursor stays on a row. Proved by git (worktree list, branches) and the disk.
 """
 import json
 import os
+import shutil
 import time
 
 import journey as J
@@ -170,6 +172,34 @@ def run(j):
             gone and "no proof" not in selected_row(ui, "worktree-" + empty),
             selected_row(ui, "worktree-" + empty))
     if gone:
+        # Files git ignores make no difference to git: c must say them, and keep them.
+        exclude = os.path.join(sandbox, ".git", "info", "exclude")
+        before = J.read_text(exclude)
+        lab = os.path.join(trees[empty], "vj-lab")
+        try:
+            J.write_text(exclude, (before or "") + "\nvj-lab/\n")
+            os.makedirs(lab)
+            J.write_text(os.path.join(lab, "results.db"), "12345")
+            ui.keys("4", "5")
+            j.check("its row now says which ignored files it holds",
+                    ui.sees("it holds files git ignores", timeout=30),
+                    selected_row(ui, "worktree-" + empty))
+            j.require("the cursor goes to the row", select(ui, "worktree-" + empty))
+            ui.keys("c")
+            j.check("c is refused and says what, how many and what to do",
+                    ui.sees("vj-lab/ (1 file, 5 B)", "Move or delete them"), ui.screen()[-900:])
+            ui.show("c on a worktree with ignored files")
+            j.check("the file is still there", os.path.exists(os.path.join(lab, "results.db")))
+            ui.keys("Escape")
+        finally:
+            if os.path.isdir(lab):
+                shutil.rmtree(lab)
+            if before is None:
+                os.remove(exclude)
+            else:
+                J.write_text(exclude, before)
+        ui.keys("4", "5")
+        j.require("without them it can go again", ui.sees("worktree-" + empty + "  ", "can go", timeout=30))
         remove(j, ui, empty, trees[empty])
 
     # ---- the work lands, as a person does it: then c removes the worktree -------------

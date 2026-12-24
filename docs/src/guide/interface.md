@@ -275,6 +275,11 @@ Closing tidies, and only by proof (ADR 0028):
   does not have keep it too, and the window counts them.
 - **Branches** always stay, and nothing is merged or pushed.
 
+What stayed can be taken up later, once its reason is gone (the work landed,
+the program ended, the files were moved): select an agent the mission left and
+press `space a c` again, or run `volee mission close <name>` again. Only what
+that mission left is looked at, by the same rules.
+
 Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, or
 `.`, lists them with their day and line. The same close can be asked of a lead,
 which runs `volee mission close` only when you ask it to.

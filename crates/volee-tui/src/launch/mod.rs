@@ -588,6 +588,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             parent: request.parent.clone(),
             task: (!task.is_empty()).then(|| task.to_owned()),
             cwd: first.path.clone(),
+            left_by: None,
         },
     })
 }

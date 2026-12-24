@@ -247,6 +247,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
         mission: "m".to_owned(),
         dry_run: true,
+        resumed: false,
         stopped: vec!["api".to_owned()],
         untouched: vec![Note {
             name: "web".to_owned(),
@@ -285,6 +286,61 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         "stopped api; tidied api; kept db; not touched web"
     );
     assert_eq!(report.json()["kept"][0]["branch"], "db");
+}
+
+#[test]
+fn closing_again_takes_up_what_the_first_close_left() {
+    let mut left = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    (left.mission, left.left_by) = (None, Some("m".to_owned()));
+    left.alive = false;
+    // Its worktree went since: nothing of it is left, and nothing is said.
+    let mut gone = agent("w2", "web", Place::Worker, "/r");
+    (gone.mission, gone.left_by) = (None, Some("m".to_owned()));
+    gone.alive = false;
+    let mut snap = snapshot(vec![left, gone]);
+    let rows = [main_row(), row("/r/.wt/api", "api")];
+    let find: Find = &|_| unreachable!("nobody is alive");
+    let found = plan(&snap, "m", None, &rows, find).unwrap();
+    assert!(found.resumed);
+    assert_eq!(found.tidy.len(), 1);
+    assert!(found.kept.is_empty() && found.under_lead.is_empty());
+    assert_eq!(
+        found.expected().lines()[0],
+        "The mission m is already closed: this takes up what it left."
+    );
+    // Still not landed: it stays for a third time.
+    let mut unmerged = row("/r/.wt/api", "api");
+    unmerged.delivered = None;
+    let still = plan(&snap, "m", None, &[main_row(), unmerged], find).unwrap();
+    assert_eq!(still.under_lead, ["w1"]);
+    // An open mission of the same name comes first.
+    snap.agents
+        .push(agent("w3", "db", Place::Worker, "/r/.wt/db"));
+    let open = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    assert!(!open.resumed && open.tidy.is_empty());
+    assert_eq!(open.stop.len(), 1);
+}
+
+#[test]
+fn a_closed_mission_that_left_nothing_says_so_and_asks_the_daemon_nothing() {
+    let mut snap = snapshot(vec![]);
+    snap.missions.push(volee_proto::ui::MissionCard {
+        name: "m".to_owned(),
+        closed_on: Some("2026-12-20".to_owned()),
+        ..Default::default()
+    });
+    let found = plan(&snap, "m", None, &[], &|_| Err(String::new())).unwrap();
+    let reach = Reach {
+        socket: PathBuf::from("/nonexistent.sock"),
+        home: PathBuf::from("/nonexistent"),
+        claude: "/nonexistent/claude".to_owned(),
+        env: std::collections::BTreeMap::default(),
+    };
+    let report = run(&found, &Closing::default(), &reach).unwrap();
+    assert_eq!(
+        report.lines(),
+        ["The mission m is already closed, and it left nothing to tidy."]
+    );
 }
 
 #[test]

@@ -901,20 +901,7 @@ fn worktree_rows(
                 main,
                 ..WorktreeRow::default()
             };
-            row.agents = facts
-                .live
-                .iter()
-                .filter(|(dir, _)| {
-                    inside_dir(dir, &worktree.path)
-                        // A linked worktree may live inside the main checkout.
-                        && !worktrees.iter().skip(1).any(|other| {
-                            !same(&other.path, &worktree.path)
-                                && other.path.starts_with(&worktree.path)
-                                && inside_dir(dir, &other.path)
-                        })
-                })
-                .map(|(_, name)| name.clone())
-                .collect();
+            row.agents = agents_in(worktree, &worktrees, facts);
             let mut tip = worktree.head.clone();
             if let (Some(branch), Some(base)) = (&worktree.branch, &compare) {
                 match git.delivery(
@@ -961,6 +948,28 @@ fn worktree_rows(
         }
     }
     list
+}
+
+/// The names of the live agents that work in `worktree`.
+fn agents_in(
+    worktree: &volee_git::WorktreeInfo,
+    worktrees: &[volee_git::WorktreeInfo],
+    facts: &Facts,
+) -> Vec<String> {
+    facts
+        .live
+        .iter()
+        .filter(|(dir, _)| {
+            inside_dir(dir, &worktree.path)
+                // A linked worktree may live inside the main checkout.
+                && !worktrees.iter().skip(1).any(|other| {
+                    !same(&other.path, &worktree.path)
+                        && other.path.starts_with(&worktree.path)
+                        && inside_dir(dir, &other.path)
+                })
+        })
+        .map(|(_, name)| name.clone())
+        .collect()
 }
 
 /// What git ignores in the worktree and nothing else keeps, in words: the

@@ -589,7 +589,8 @@ pub(crate) async fn close_mission(
         params.report.clone(),
     );
     let said = Arc::clone(&summary_line);
-    let found = Arc::new(Mutex::new(false));
+    // What the store held: an open mission, or what a closed one left.
+    let found = Arc::new(Mutex::new(None));
     let seen = Arc::clone(&found);
     write_records(shared, move |store, now| {
         let launches: Vec<LaunchRecord> = store
@@ -597,14 +598,27 @@ pub(crate) async fn close_mission(
             .iter()
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
+        let left: Vec<&LaunchRecord> = launches
+            .iter()
+            .filter(|record| record.left_by.as_deref() == Some(&params.name))
+            .collect();
         let launches: Vec<&LaunchRecord> = launches
             .iter()
             .filter(|record| record.mission.as_deref() == Some(&params.name))
             .collect();
         if launches.is_empty() {
+            if left.is_empty() {
+                return Ok(());
+            }
+            *seen.lock().unwrap_or_else(PoisonError::into_inner) = Some(true);
+            // Closed already: what is tidied now is taken back, the rest
+            // stays as the first close left it.
+            for record in left.iter().filter(|record| !names(&keep, record)) {
+                store.close_launch(&record.id, now)?;
+            }
             return Ok(());
         }
-        *seen.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        *seen.lock().unwrap_or_else(PoisonError::into_inner) = Some(false);
         let objective = launches.iter().rev().find_map(|r| r.objective.clone());
         let (taken, moved) = split_records(&launches, &keep);
         let mission = ClosedMission {
@@ -620,20 +634,35 @@ pub(crate) async fn close_mission(
         store.close_mission(&mission, &taken, &moved)
     })
     .await?;
-    if !*found.lock().unwrap_or_else(PoisonError::into_inner) {
+    let resumed = *found.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(resumed) = resumed else {
         return Err(DaemonError::NotFound(unknown));
-    }
+    };
     let line = summary_line
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clone();
-    journal_close(shared, &name, who.as_deref(), &line, &report);
+    let message = if resumed {
+        resume_message(who.as_deref(), &report)
+    } else {
+        close_message(who.as_deref(), &line, &report)
+    };
+    journal_close(shared, &name, who.is_some(), &message);
     Ok(Empty {})
+}
+
+/// Whether `keep` names the launch, by its session id or its name.
+fn names(keep: &[String], record: &LaunchRecord) -> bool {
+    keep.iter()
+        .any(|key| record.session_id.as_ref() == Some(key) || *key == record.name)
 }
 
 /// Which launches of a mission are taken back, and which stay, as `(id,
 /// body)`: the workers named by `keep` (a session id or a name) move under
-/// the lead, the one that asked for the mission, with no mission any more.
+/// the lead, the one that asked for the mission, with no mission any more
+/// but the name of the one that left them, so that a second close finds them.
+/// A coordinator stays only when its session is named: it could not be
+/// stopped, and it is then one more agent of the lead.
 fn split_records(
     launches: &[&LaunchRecord],
     keep: &[String],
@@ -645,18 +674,19 @@ fn split_records(
         .find(|r| r.kind == Place::Mission)
         .and_then(|r| r.parent.clone())
         .or_else(|| launches.iter().find_map(|r| r.parent.clone()));
-    let kept = |record: &LaunchRecord| {
-        record.kind == Place::Worker
-            && keep
-                .iter()
-                .any(|key| record.session_id.as_ref() == Some(key) || *key == record.name)
+    let kept = |record: &LaunchRecord| match record.kind {
+        Place::Worker => names(keep, record),
+        Place::Mission => record.session_id.as_ref().is_some_and(|s| keep.contains(s)),
+        _ => false,
     };
     let (mut taken, mut moved) = (Vec::new(), Vec::new());
     for record in launches {
         let body = kept(record)
             .then(|| LaunchRecord {
+                kind: Place::Worker,
                 mission: None,
                 objective: None,
+                left_by: record.mission.clone(),
                 parent: lead.clone().or_else(|| record.parent.clone()),
                 ..(**record).clone()
             })
@@ -680,9 +710,20 @@ fn close_message(by: Option<&str>, line: &str, report: &str) -> String {
     message
 }
 
+/// What the journal says when a close that left something is taken up again.
+fn resume_message(by: Option<&str>, report: &str) -> String {
+    let who = by.map_or_else(|| "you".to_owned(), |name| format!("agent {name}"));
+    let done = if report.is_empty() {
+        "nothing was left"
+    } else {
+        report
+    };
+    format!("taken up again by {who}: {done}")
+}
+
 /// The journal says that a mission was closed, and by whom: the person, or
 /// the agent that closed it for them.
-fn journal_close(shared: &Arc<Shared>, mission: &str, by: Option<&str>, line: &str, report: &str) {
+fn journal_close(shared: &Arc<Shared>, mission: &str, by_agent: bool, message: &str) {
     let Some(actions) = shared
         .services
         .get()
@@ -693,7 +734,6 @@ fn journal_close(shared: &Arc<Shared>, mission: &str, by: Option<&str>, line: &s
     let at = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
-    let message = close_message(by, line, report);
     actions.note(&volee_store::NewJournalEntry {
         at,
         repo: "",
@@ -702,8 +742,8 @@ fn journal_close(shared: &Arc<Shared>, mission: &str, by: Option<&str>, line: &s
         kind: "close",
         ok: true,
         // Not the person's own hand: an agent did it, when they asked.
-        automatic: by.is_some(),
-        message: &message,
+        automatic: by_agent,
+        message,
     });
 }
 
@@ -787,7 +827,10 @@ impl Sources {
                 agent.role_source = Some(RoleSource::Launched);
             }
         }
-        records::keep(&launches, &mut agents);
+        records::keep(&launches, &mut agents, &|agent| {
+            // A linked worktree has a `.git` file, the main checkout a folder.
+            crate::agents_view::git_root(&agent.cwd).is_some_and(|top| top.join(".git").is_file())
+        });
         self.describe(&mut agents);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
@@ -1105,11 +1148,20 @@ mod close_tests {
             assert_eq!(moved[0].0, "api");
             assert_eq!(body.parent.as_deref(), Some("s-lead"));
             assert_eq!((body.mission, body.objective), (None, None));
+            assert_eq!(body.left_by.as_deref(), Some("m"));
         }
-        // A coordinator is never kept, whoever names it.
+        // A name is a worktree's: it never keeps a coordinator.
         let (taken, moved) = split_records(&all, &["boss".to_owned()]);
         assert_eq!(taken.len(), 3);
         assert!(moved.is_empty());
+        // One that could not be stopped is named by its session.
+        let (taken, moved) = split_records(&all, &["s-boss".to_owned()]);
+        assert_eq!(taken, ["api", "web"]);
+        let body: LaunchRecord = serde_json::from_str(&moved[0].1).unwrap();
+        assert_eq!(
+            (body.kind, body.left_by.as_deref()),
+            (Place::Worker, Some("m"))
+        );
     }
 
     #[test]

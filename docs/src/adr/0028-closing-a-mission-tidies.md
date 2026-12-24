@@ -142,3 +142,30 @@ running now; the final account shows the survivors, with name, pid, since and
 directory. A worktree where one still runs is kept, and the reason names it.
 The caller's own line (this process and its ancestors) is never listed.
 Stopping programs is a later decision.
+
+## Closing again takes up what stayed (0.22.0)
+
+A close can end with something in place: an agent that did not stop, a
+worktree whose removal failed, whose work had not landed or that held ignored
+files. The mission was then closed for the daemon, and a second close, even
+with the `--remove` the report proposed, answered that no such mission was
+open.
+
+- The record of a worker that stays keeps the name of the mission that left it
+  (`LaunchRecord.left_by`), while it moves under the lead. A coordinator that
+  could not be stopped stays the same way, as one more agent of the lead.
+- `volee mission close <name>` on a closed mission, or `space a c` on an agent
+  it left, plans again for those agents only, with the same refusal, the same
+  rules and the same window. What is tidied is taken back; what still has a
+  reason to stay keeps its record. The mission keeps the day and the line of
+  its first close, and the journal gets a line of its own.
+- With nothing left, it says so and exits with 0: closing twice is not an
+  error. An open mission of the same name always comes first.
+- One removal that fails no longer stops the others. If the daemon cannot
+  record the close, the mission is still open, the error says what was done
+  already, and the same command goes on from there.
+
+Rejected: a "closing" state in the daemon. It would have to be left by hand
+when a worktree stays for a good reason, and every reader of missions would
+have to know a third state. What remains is read from the machine each time,
+so nothing can say that a step was done when it was not.

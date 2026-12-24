@@ -38,6 +38,10 @@ pub struct LaunchRecord {
     pub task: Option<String>,
     /// The directory it was launched in.
     pub cwd: PathBuf,
+    /// The closed mission that left it behind: closing that mission again
+    /// takes it up (ADR 0028).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_by: Option<String>,
 }
 
 /// Remembers a launch.

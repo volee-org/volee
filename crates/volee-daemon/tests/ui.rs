@@ -376,6 +376,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
                 parent: parent.map(str::to_owned),
                 task: None,
                 cwd: work.clone(),
+                left_by: None,
             })
             .await
             .unwrap();
@@ -505,9 +506,31 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
         name: "refunds".into(),
         summary: "  ".into(),
         by: None,
-        keep: vec![],
-        report: String::new(),
+        // The first close could not tidy the worker: it stays.
+        keep: vec!["s-worker".into()],
+        report: "kept cart".into(),
         frozen: false,
+    };
+    client
+        .call::<RecordsCloseMission>(close.clone())
+        .await
+        .unwrap();
+    let left = until(&mut updates, |s| {
+        s.missions.iter().any(|m| m.closed_on.is_some())
+            && s.agents.iter().any(|a| a.left_by.is_some())
+    })
+    .await;
+    let worker = left.agents.iter().find(|a| a.session_id == "s-worker");
+    let worker = worker.unwrap();
+    assert_eq!(worker.left_by.as_deref(), Some("refunds"));
+    assert_eq!(worker.mission, None);
+    assert_eq!(worker.parent.as_deref(), Some("s-lead"));
+    assert!(volee_proto::mission::resumed(&left, "refunds"));
+
+    // Closing it again takes the worker up, and closes no second mission.
+    let close = CloseMissionParams {
+        keep: vec![],
+        ..close
     };
     client
         .call::<RecordsCloseMission>(close.clone())
@@ -605,6 +628,7 @@ async fn finished_work_stays_listed_after_its_agent_ended() {
             parent: None,
             task: None,
             cwd: work.clone(),
+            left_by: None,
         })
         .await
         .unwrap();

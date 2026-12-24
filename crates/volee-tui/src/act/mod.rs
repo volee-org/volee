@@ -750,9 +750,16 @@ impl App {
         }
     }
 
-    /// The open mission volee launched that the selected agent is part of.
+    /// The open mission volee launched that the selected agent is part of, or
+    /// the closed one that left it.
     pub(crate) fn selected_mission(&self) -> Option<&str> {
-        let name = self.selected_agent()?.mission.as_deref()?;
+        let agent = self.selected_agent()?;
+        if let Some(left_by) = agent.left_by.as_deref()
+            && volee_proto::mission::resumed(&self.snapshot, left_by)
+        {
+            return Some(left_by);
+        }
+        let name = agent.mission.as_deref()?;
         self.snapshot
             .missions
             .iter()

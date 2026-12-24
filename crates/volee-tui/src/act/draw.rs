@@ -657,6 +657,16 @@ fn close_mission(
             fg(theme::TEXT),
         );
     }
+    if plan.resumed {
+        small(
+            buffer,
+            area,
+            &format!("tidy what {name} left?"),
+            &lines,
+            "↵ tidy   esc cancel",
+        );
+        return;
+    }
     blank(&mut lines);
     wrapped(
         &mut lines,

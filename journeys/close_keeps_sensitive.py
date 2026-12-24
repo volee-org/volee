@@ -6,7 +6,8 @@ rests. The journey then does what a person would: it merges three of the four br
 repository's `info/exclude`, put back at the end) in two worktrees, and starts a `sleep` whose directory is inside a third.
 Mission 1: `volee mission close --dry-run` announces `lab/ (3 files, ...)`; a plain close
 keeps that worktree with its files, and keeps the worktree of the worker whose work is not
-merged. Mission 2: the dry run announces the other `lab/` and the `sleep`, which "seems
+merged. Closing mission 1 again takes up what stayed: the unmerged work, once merged, goes,
+and the lab goes only with `--remove`; a last close says that nothing is left. Mission 2: the dry run announces the other `lab/` and the `sleep`, which "seems
 left"; `close --remove <worktree>` removes the worktree with the lab, and keeps the one the
 `sleep` runs in, naming the program. Branches always stay. The journey stops the `sleep`
 itself. Proved by the disk, git and the command's own report, never by an agent's words.
@@ -179,6 +180,32 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
             os.path.isdir(tree(w2)) and "Kept the worktree of " + w2 in done.stdout, done.stdout[:900])
     j.check("both branches stay", branch_of(w1) in branches() and branch_of(w2) in branches())
     closed_listed(j, m1)
+
+    # ---- mission 1 again: what stayed is taken up once its reason is gone ----------------
+    j.check("the report names the command that takes up what stays",
+            "taken up later" in done.stdout and "mission close " + m1 in done.stdout, done.stdout[-600:])
+    left = j.wait(lambda: all(listed(j).get(w, {}).get("left_by") == m1 for w in (w1, w2)), 20)
+    j.check("both workers are listed as left by the mission", bool(left),
+            {w: listed(j).get(w) for w in (w1, w2)})
+    merged = git("merge", "--no-ff", "-m", "chore: merge " + w2, branch_of(w2))
+    j.require("the person merges the fourth branch", merged.returncode == 0, merged.stderr)
+    again = j.volee("mission", "close", m1)
+    j.check("closing the closed mission again removes the worktree whose work landed since",
+            again.returncode == 0 and not os.path.isdir(tree(w2))
+            and "is already closed" in again.stdout and "Removed the worktree of: " + w2 in again.stdout,
+            again.stdout[:900] + again.stderr[:300])
+    j.check("and still keeps the lab nobody gave up",
+            os.path.isdir(labs[w1]) and "Kept the worktree of " + w1 in again.stdout, again.stdout[:900])
+    again = j.volee("mission", "close", m1, "--remove", w1)
+    j.check("`--remove` works after the close too: the lab's worktree goes",
+            again.returncode == 0 and not os.path.isdir(tree(w1)), again.stdout[:900] + again.stderr[:300])
+
+    def nothing_left():
+        last = j.volee("mission", "close", m1)
+        return last.returncode == 0 and "left nothing to tidy" in last.stdout
+    j.check("a last close says that nothing is left, and exits 0", j.wait(nothing_left, 30, 1))
+    j.check("the mission is listed once, closed once",
+            j.volee("mission", "ls", "--all").stdout.count(m1) == 1, j.volee("mission", "ls", "--all").stdout)
 
     # ---- mission 2: a lab given up by name, a program that seems left --------------------
     dry = j.volee("mission", "close", m2, "--dry-run")
