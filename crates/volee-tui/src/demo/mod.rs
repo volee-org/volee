@@ -34,6 +34,11 @@ pub(crate) struct Demo {
     worktrees: Vec<WorktreeRow>,
 }
 
+#[cfg(test)]
+pub(crate) fn night(now: i64) -> crate::aviary::Reel {
+    film::film(now)
+}
+
 /// The demo interface, opened at `now`.
 pub(crate) fn app(command: &str, now: i64) -> App {
     let mut app = App::new(command);

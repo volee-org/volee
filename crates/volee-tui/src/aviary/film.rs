@@ -249,6 +249,7 @@ impl Player {
                 self.told = Some((n, self.tick));
             }
         }
+        self.untell(n, &session_id, &what);
         if let What::Closed { mission, words } = &what {
             if let Some(scene) = scene {
                 scene.leave(mission, words);
@@ -288,6 +289,21 @@ impl Player {
                     part.launched.clear();
                 }
             }
+        }
+    }
+
+    /// The bottom line does not say an agent failed, waits or finished once it
+    /// does something else.
+    fn untell(&mut self, n: usize, session: &str, what: &What) {
+        let Some((old, _)) = self.told.filter(|(old, _)| *old != n) else {
+            return;
+        };
+        let told = &self.reel.film.moments[old];
+        if told.session_id == session
+            && state_of(&told.what).is_some()
+            && state_of(what).is_some_and(|state| Some(state) != state_of(&told.what))
+        {
+            self.told = Some((n, self.tick));
         }
     }
 
@@ -361,6 +377,9 @@ impl Player {
             What::Merged { .. } => format!("{name}: its work was merged"),
             What::Closed { mission, words } if words.is_empty() => format!("{mission} was closed"),
             What::Closed { mission, words } => format!("{mission} was closed: {words}"),
+            What::Working => format!("{name} went back to work"),
+            What::Resting if !self.eggs.contains(&n) => format!("{name} rests"),
+            What::Left => format!("{name} left"),
             _ => format!("{name} finished: to read"),
         })
     }
@@ -449,13 +468,24 @@ fn axis(film: &Film) -> (Vec<i32>, Vec<(f64, i64)>) {
     times.extend(film.moments.iter().map(|m| m.at.max(film.since)));
     times.push(film.until.max(times.last().copied().unwrap_or(0)));
     let gaps: Vec<f64> = times.windows(2).map(|w| (w[1] - w[0]) as f64).collect();
+    // A failure or a call lasts long enough on screen to be read, however soon it
+    // ended; together they take half of the film at most.
+    let read = |what: &What| matches!(what, What::Failed | What::Waiting { .. });
+    let calls = film.moments.iter().filter(|m| read(&m.what)).count();
+    let hold = (f64::from(LENGTH) / 2. / calls.max(1) as f64).min(f64::from(READ + 1));
+    let left = f64::from(LENGTH) - hold * calls as f64;
     let span: f64 = gaps.iter().sum();
     let most = span / PAUSE;
     let whole = gaps.iter().map(|g| g.min(most)).sum::<f64>().max(1.);
     let mut at = 0.;
     let mut clock = vec![(0., film.since)];
-    for (gap, time) in gaps.iter().zip(&times[1..]) {
-        at += gap.min(most) / whole * f64::from(LENGTH);
+    for (n, (gap, time)) in gaps.iter().zip(&times[1..]).enumerate() {
+        // The gap before a moment is the one after the moment before it.
+        let before = n.checked_sub(1).and_then(|n| film.moments.get(n));
+        if before.is_some_and(|m| read(&m.what)) {
+            at += hold;
+        }
+        at += gap.min(most) / whole * left;
         clock.push((at, *time));
     }
     let ticks = clock[1..clock.len() - 1]
@@ -599,6 +629,7 @@ mod tests {
             [
                 "api committed: feat: a",
                 "api waited for you: Which?",
+                "api went back to work",
                 "own finished: to read",
                 "api to chief: Done.",
                 "api: its work was merged",
@@ -635,10 +666,40 @@ mod tests {
     }
 
     #[test]
+    fn what_is_told_is_what_is_drawn_tick_by_tick() {
+        for reel in [crate::demo::night(START), reel()] {
+            let mut player = Player::new(reel, &BTreeSet::new()).expect("a film");
+            let mut scene = scene(player.flock()).expect("a scene");
+            let mut failed = 0;
+            while player.playing {
+                player.step(&mut scene);
+                let Some(moment) = player.moment() else {
+                    continue;
+                };
+                let Some(state) = state_of(&moment.what).flatten() else {
+                    continue;
+                };
+                failed += i32::from(state == State::Blocked);
+                let drawn = player.parts[&moment.session_id].state;
+                assert!(
+                    drawn == Some(state) || drawn == Some(State::Finished),
+                    "tick {}: {:?}, drawn {drawn:?}",
+                    player.tick,
+                    player.caption()
+                );
+            }
+            assert!(
+                failed == 0 || failed >= READ,
+                "{failed} ticks to read a failure"
+            );
+        }
+    }
+
+    #[test]
     fn a_quiet_night_does_not_eat_the_film() {
         let (ticks, _) = axis(&reel().film);
         // Two hours and fifty minutes of waiting, out of nine hours.
-        assert!(ticks[4] - ticks[3] < 60, "{ticks:?}");
+        assert!(ticks[4] - ticks[3] < 60 + READ, "{ticks:?}");
         assert!(ticks.is_sorted() && ticks[8] <= LENGTH);
     }
 
