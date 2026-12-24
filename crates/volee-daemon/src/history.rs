@@ -133,7 +133,10 @@ fn erase(
             }
         }
     }
-    store.give_space_back()?;
+    // A database made before 0.23 is written anew there: not for nothing.
+    if erased > 0 {
+        store.give_space_back()?;
+    }
     Ok(erased)
 }
 

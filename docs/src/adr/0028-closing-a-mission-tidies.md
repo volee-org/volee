@@ -69,7 +69,10 @@ daemon does not have, so no other client could apply it.
   person and for the lead it is under. When no running lead is above it (it was started
   under nobody, or that lead ended), any lead may, since a person asks the lead they
   have. A coordinator, a worker, and a lead while another one runs above the mission
-  are refused, before anything is stopped.
+  are refused, before anything is stopped. The records behind a mission follow the
+  same rule one by one (`records.close`), and an agent that launches writes the record
+  of a new session only (`records.put`): it gives no role to one that is there.
+  Limit: an agent not listed yet, in its first seconds, can write any new record.
 
 ## Consequences
 

@@ -2,7 +2,7 @@
 //! another (ADR 0035): a cherry-pick or a rebase leaves other commits with the
 //! same changes, and a squash of those hides them from history.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
@@ -40,8 +40,15 @@ impl Replay {
 
     /// Whether each of them is, to the byte, the change of a commit of `head`:
     /// the same files, the same lines around it, the same spaces. Only its
-    /// place in the file may differ. `git cherry` is not enough of a proof to
-    /// delete a branch: it ignores spaces, and says nothing of a merge.
+    /// place in the file may differ, so each of them needs a commit of its own
+    /// there: two that add the same line to two like blocks look the same.
+    /// `git cherry` is not enough of a proof to delete a branch: it ignores
+    /// spaces, and says nothing of a merge.
+    ///
+    /// And `head` still has all of it: merging the branch there changes
+    /// nothing. What was replayed then taken back, in whole or in part, is
+    /// not in it; what was changed again at the same place conflicts, and is
+    /// not sure.
     #[must_use]
     pub fn is_in(&self, head: &str) -> bool {
         let taken = || {
@@ -49,12 +56,31 @@ impl Replay {
             let fork = String::from_utf8(fork).ok()?;
             changes(&self.repo, &format!("{}..{head}", fork.trim()))
         };
-        let taken: HashSet<Vec<u8>> = taken()
-            .into_iter()
-            .flatten()
-            .filter_map(|change| change.diff)
-            .collect();
-        self.own.iter().all(|diff| taken.contains(diff))
+        let mut left: HashMap<Vec<u8>, usize> = HashMap::new();
+        for diff in taken().into_iter().flatten().filter_map(|c| c.diff) {
+            *left.entry(diff).or_default() += 1;
+        }
+        self.own.iter().all(|diff| {
+            let commits = left.get_mut(diff).filter(|commits| **commits > 0);
+            commits.map(|commits| *commits -= 1).is_some()
+        }) && self.adds_nothing_to(head)
+    }
+
+    /// Whether merging the branch into `head` would leave its files as they
+    /// are. No when they conflict, or when git cannot say.
+    fn adds_nothing_to(&self, head: &str) -> bool {
+        let merged = git(
+            &self.repo,
+            &[
+                "merge-tree",
+                "--write-tree",
+                "--no-messages",
+                head,
+                &self.tip,
+            ],
+        );
+        let now = git(&self.repo, &["rev-parse", &format!("{head}^{{tree}}")]);
+        merged.is_some() && merged == now
     }
 }
 

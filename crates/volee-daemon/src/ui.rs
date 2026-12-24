@@ -462,11 +462,17 @@ pub(crate) async fn panes(
     })
 }
 
-/// `records.put`: remembers a launch and tells the interfaces.
+/// `records.put`: remembers a launch and tells the interfaces. An agent may
+/// launch, not give a role to a session that is there.
 pub(crate) async fn put_record(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     record: LaunchRecord,
 ) -> Result<Empty, DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    let known = known_launch(shared, &record.id).await;
+    crate::delegation::may_put(&snapshot, &caller, &record, known.as_ref())
+        .map_err(DaemonError::InvalidParams)?;
     let body = serde_json::to_string(&record)
         .map_err(|error| DaemonError::Unavailable(error.to_string()))?;
     write_records(shared, move |store, now| {
@@ -646,11 +652,29 @@ fn notify_role(
     )
 }
 
-/// `records.close`: the session of that launch is on its own again.
+/// The open launch of that id.
+async fn known_launch(shared: &Arc<Shared>, id: &str) -> Option<LaunchRecord> {
+    let sources = Arc::clone(&shared.ui.get()?.sources);
+    let bodies = tokio::task::spawn_blocking(move || sources.store()?.open_launches().ok())
+        .await
+        .ok()??;
+    crate::between::launches(&bodies)
+        .into_iter()
+        .find(|launch| launch.id == id)
+}
+
+/// `records.close`: the session of that launch is on its own again. By the
+/// rule of a mission, or by who launched what never started.
 pub(crate) async fn close_record(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: CloseParams,
 ) -> Result<Empty, DaemonError> {
+    if let Some(launch) = known_launch(shared, &params.id).await {
+        let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+        crate::delegation::may_forget(&snapshot, &caller, &launch)
+            .map_err(DaemonError::InvalidParams)?;
+    }
     write_records(shared, move |store, now| {
         store.close_launch(&params.id, now).map(|_| ())
     })

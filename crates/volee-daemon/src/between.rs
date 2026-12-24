@@ -56,8 +56,10 @@ pub(crate) async fn between(
         };
         let store = Store::open(&database)?;
         let people = People::new(&snapshot, &store.all_launches()?);
-        let reports =
+        let mut reports =
             reports_file.map_or_else(Vec::new, |path| crate::reports::read(&path).reports);
+        let hidden = hidden(&shared, &store, &people.launches);
+        reports.retain(|r| !hidden(&r.child) && !hidden(&r.parent));
         let (messages, more) = gather(&store, &people, &reports, since, limit, &ignored)?;
         Ok::<_, StoreError>(AgentMessages {
             messages,
@@ -69,6 +71,39 @@ pub(crate) async fn between(
     .map_err(|error| DaemonError::Unavailable(format!("cannot read the messages: {error}")))
 }
 
+/// The launches, the oldest first.
+pub(crate) fn launches(stored: &[String]) -> Vec<LaunchRecord> {
+    stored
+        .iter()
+        .filter_map(|body| serde_json::from_str(body).ok())
+        .collect()
+}
+
+/// Tells whether a session, gone or not, works in a project the person
+/// ignores: by where its hooks came from, and where it was launched.
+pub(crate) fn hidden<'a>(
+    shared: &'a Shared,
+    store: &'a Store,
+    launches: &'a [LaunchRecord],
+) -> impl Fn(&str) -> bool + 'a {
+    let agents = shared
+        .agents
+        .as_ref()
+        .filter(|agents| !agents.ignored().list().is_empty());
+    move |session| {
+        agents.is_some_and(|agents| {
+            let covered = |cwd: &Path| agents.ignored().covers(cwd);
+            let digest = agents.digests().of(store, session);
+            let last = digest.last.as_ref().and_then(|last| last.cwd.as_ref());
+            let mut worked = digest.worked_in.iter().chain(last);
+            worked.any(|cwd| covered(Path::new(cwd)))
+                || launches
+                    .iter()
+                    .any(|l| l.session_id.as_deref() == Some(session) && covered(&l.cwd))
+        })
+    }
+}
+
 /// Who the sessions are, those that are gone included.
 struct People<'a> {
     agents: &'a [UiAgent],
@@ -77,13 +112,10 @@ struct People<'a> {
 }
 
 impl<'a> People<'a> {
-    fn new(snapshot: &'a Snapshot, launches: &[String]) -> Self {
+    fn new(snapshot: &'a Snapshot, stored: &[String]) -> Self {
         Self {
             agents: &snapshot.agents,
-            launches: launches
-                .iter()
-                .filter_map(|body| serde_json::from_str(body).ok())
-                .collect(),
+            launches: launches(stored),
         }
     }
 

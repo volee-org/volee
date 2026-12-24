@@ -1932,6 +1932,80 @@ mod delivery_tests {
         assert!(judged("merged", &head).is_err());
     }
 
+    /// A branch of two commits, replayed on `release`, on which `then` goes
+    /// on. What a merged pull request of it proves.
+    fn replayed(own: [&str; 2], picked: &[&str], then: impl Fn(&Path)) -> Result<String, String> {
+        let dir = repo();
+        let root = dir.path().canonicalize().unwrap();
+        let commit = |text: &str| {
+            std::fs::write(root.join("code"), text).unwrap();
+            git(&root, &["add", "."]);
+            git(&root, &["commit", "-q", "-m", "a commit"]);
+        };
+        commit(&"a\nb\nc\nd\ne\nf\ng\nh\n".repeat(3));
+        git(&root, &["switch", "-q", "-c", "work"]);
+        for text in own {
+            commit(text);
+        }
+        git(&root, &["switch", "-q", "-c", "release", "main"]);
+        // Else a commit picked there is the very same one.
+        git(&root, &["commit", "-q", "--allow-empty", "-m", "ahead"]);
+        for one in picked {
+            git(&root, &["cherry-pick", one]);
+        }
+        then(&root);
+        git(&root, &["switch", "-q", "main"]);
+        git(&root, &["merge", "-q", "--squash", "release"]);
+        git(&root, &["commit", "-q", "--allow-empty", "-m", "landed"]);
+        git(&root, &["update-ref", "refs/remotes/origin/main", "main"]);
+        let pull = MergedPullRequest {
+            number: 13,
+            state: PrState::Merged,
+            head: git(&root, &["rev-parse", "release"]),
+            base: "main".to_owned(),
+            merge_commit: git(&root, &["rev-parse", "main"]),
+        };
+        let tip = git(&root, &["rev-parse", "work"]);
+        held_by_merged(&root, Some("main"), &tip, &Ok(vec![pull]))
+    }
+
+    #[test]
+    fn two_like_commits_need_two_and_what_was_taken_back_is_not_there() {
+        // The same line, added to the first then to the second like block.
+        let block = "a\nb\nc\nd\ne\nf\ng\nh\n";
+        let more = "a\nb\nc\nd\nNEW\ne\nf\ng\nh\n";
+        let one = format!("{more}{block}{block}");
+        let two = format!("{more}{more}{block}");
+        let own = [one.as_str(), two.as_str()];
+        let nothing = |_: &Path| {};
+        assert!(replayed(own, &["work~1", "work"], nothing).is_ok());
+        assert!(replayed(own, &["work~1"], nothing).is_err());
+        assert!(
+            replayed(own, &["work~1"], |root| {
+                // Replayed twice at one place, never at the other.
+                git(root, &["revert", "--no-edit", "HEAD"]);
+                git(root, &["cherry-pick", "work~1"]);
+            })
+            .is_err()
+        );
+        // Taken back: whole, then in part with something else.
+        assert!(
+            replayed(own, &["work~1", "work"], |root| {
+                git(root, &["revert", "--no-edit", "HEAD"]);
+            })
+            .is_err()
+        );
+        assert!(
+            replayed(own, &["work~1", "work"], |root| {
+                std::fs::write(root.join("code"), &one).unwrap();
+                std::fs::write(root.join("version"), "2\n").unwrap();
+                git(root, &["add", "."]);
+                git(root, &["commit", "-q", "-m", "release"]);
+            })
+            .is_err()
+        );
+    }
+
     #[test]
     #[allow(clippy::too_many_lines)] // One history, then one doubt at a time.
     fn a_branch_a_merged_pull_request_held_goes_and_any_doubt_keeps_it() {

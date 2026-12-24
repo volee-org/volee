@@ -41,7 +41,7 @@ pub(crate) async fn dispatch(
         ViewAgents::NAME => respond(view_agents(shared, parse::<ViewAgents>(params)?).await),
         AgentPanes::NAME => respond(crate::ui::panes(shared, parse::<AgentPanes>(params)?).await),
         RecordsPut::NAME => {
-            respond(crate::ui::put_record(shared, parse::<RecordsPut>(params)?).await)
+            respond(crate::ui::put_record(shared, peer, parse::<RecordsPut>(params)?).await)
         }
         volee_proto::roles::RolesLink::NAME => respond(
             crate::ui::link_role(
@@ -61,7 +61,7 @@ pub(crate) async fn dispatch(
             respond(crate::ui::ending(shared, peer, parse::<RecordsEnding>(params)?).await)
         }
         RecordsClose::NAME => {
-            respond(crate::ui::close_record(shared, parse::<RecordsClose>(params)?).await)
+            respond(crate::ui::close_record(shared, peer, parse::<RecordsClose>(params)?).await)
         }
         act::Decide::NAME => {
             respond(acts::decide(shared, peer, parse::<act::Decide>(params)?).await)
@@ -163,6 +163,7 @@ fn status(shared: &Arc<Shared>, params: &StatusParams) -> Result<StatusInfo, Dae
         started_at: shared.started_at,
         harnesses: shared.harnesses.clone(),
         forge: shared.forge_status(),
+        config_unread: shared.settings.unread.clone(),
     })
 }
 

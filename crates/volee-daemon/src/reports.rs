@@ -234,6 +234,10 @@ pub(crate) struct File {
     /// started again to read a report.
     #[serde(default)]
     pub(crate) ended: BTreeMap<String, i64>,
+    /// When the newest report that was let go was made: of what was asked
+    /// before, nothing here says any more whether it was reported.
+    #[serde(default)]
+    pub(crate) let_go_at: Option<i64>,
 }
 
 /// What a parent is now, as far as waking goes.
@@ -1097,9 +1101,11 @@ impl File {
             let extra = self.reports.len() - KEPT_REPORTS;
             // The oldest that are settled go first; a waiting one stays.
             let mut dropped = 0;
+            let let_go_at = &mut self.let_go_at;
             self.reports.retain(|r| {
                 if dropped < extra && r.state != NoticeState::Waiting {
                     dropped += 1;
+                    *let_go_at = (*let_go_at).max(Some(r.created_at));
                     false
                 } else {
                     true
@@ -1281,6 +1287,20 @@ impl File {
         Some((text, waiting))
     }
 
+    /// Whether the report on what `child` was asked at `asked` is here, or
+    /// may have been let go. A volee before 0.23 let the oldest go once the
+    /// file was full, without a word.
+    pub(crate) fn may_have_told(&self, child: &str, asked: i64) -> bool {
+        let full = self.reports.len() >= KEPT_REPORTS;
+        let oldest = self.reports.iter().map(|r| r.created_at).min();
+        let gone = self.let_go_at.max(oldest.filter(|_| full));
+        gone.is_some_and(|at| asked <= at)
+            || self
+                .reports
+                .iter()
+                .any(|r| r.child == child && r.created_at >= asked)
+    }
+
     /// The interface's view of the reports made for `parent`.
     pub(crate) fn view(&self, parent: &str, now: i64) -> Option<ReportView> {
         let newest = self.reports.iter().rev().find(|r| r.parent == parent)?;
@@ -1360,10 +1380,15 @@ pub(crate) fn forget_old(path: &Path, before: i64) -> std::io::Result<usize> {
             *at = report.created_at.max(*at);
         }
         let had = file.reports.len();
+        let let_go_at = &mut file.let_go_at;
         file.reports.retain(|r| {
-            r.state == NoticeState::Waiting
+            let kept = r.state == NoticeState::Waiting
                 || r.created_at >= before
-                || newest.get(&r.parent) == Some(&r.created_at)
+                || newest.get(&r.parent) == Some(&r.created_at);
+            if !kept {
+                *let_go_at = (*let_go_at).max(Some(r.created_at));
+            }
+            kept
         });
         let gone = had - file.reports.len();
         (gone, gone > 0)
