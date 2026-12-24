@@ -366,6 +366,46 @@ async fn an_agent_that_stopped_after_committing_is_finished_work_with_its_diff_s
     assert!(card.finished_work);
 }
 
+/// Claude Code (2.1.357) lists an ended background session in the directory it
+/// was launched from, the main checkout, not in the worktree it worked in.
+/// Its finished work must stay readable and mergeable all the same.
+#[tokio::test]
+async fn an_ended_agent_listed_in_the_main_checkout_keeps_the_work_of_its_worktree() {
+    let daemon = start(true);
+    commit_in_worktree(&daemon);
+    for (name, at) in [("UserPromptSubmit", 200), ("Stop", 300)] {
+        daemon
+            .store
+            .append_hook_event(&NewHookEvent {
+                received_at: at,
+                event: name.to_owned(),
+                session_id: Some(ID.to_owned()),
+                cwd: Some(daemon.worktree.to_string_lossy().into_owned()),
+                payload: format!(r#"{{"hook_event_name":"{name}","session_id":"{ID}"}}"#),
+            })
+            .unwrap();
+    }
+    let ended = ListedSession {
+        alive: false,
+        pid: None,
+        ..session(ID, &daemon.repo, AgentState::Stopped)
+    };
+    daemon.harness.set(vec![ended]);
+    let card = only_card(&daemon).await;
+    assert_eq!(card.cwd, daemon.worktree);
+    assert_eq!(card.repo.unwrap().branch.as_deref(), Some("feat/invoices"));
+    assert!(card.finished_work);
+
+    // Once its worktree is gone, the listing's directory is all there is.
+    git(
+        &daemon.repo,
+        &["worktree", "remove", daemon.worktree.to_str().unwrap()],
+    );
+    let card = only_card(&daemon).await;
+    assert_eq!(card.cwd, daemon.repo);
+    assert!(!card.finished_work);
+}
+
 #[tokio::test]
 async fn an_agent_that_acted_again_after_its_stop_is_not_finished() {
     let daemon = start(true);

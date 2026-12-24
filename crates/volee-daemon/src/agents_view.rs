@@ -267,10 +267,9 @@ impl Agents {
             let mut cards = cards(&listing, &sources, &mut memory);
             let ended = ended_cards(&listing, &sources, &mut memory);
             // A directory no session is in any more costs nothing to forget.
-            memory.facts.retain(|cwd, _| {
-                listing.sessions.iter().any(|s| &s.cwd == cwd)
-                    || ended.iter().any(|c| &c.cwd == cwd)
-            });
+            memory
+                .facts
+                .retain(|cwd, _| cards.iter().chain(&ended).any(|card| &card.cwd == cwd));
             cards.extend(ended);
             cards.retain(|card| !sources.ignored.covers(&card.cwd));
             (cards, memory)
@@ -414,8 +413,48 @@ fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<Agent
             !crate::review::is_review_session(session.name.as_deref())
                 && !crate::describe::is_description_session(session.name.as_deref())
         })
-        .map(|session| card(session, sources, memory))
+        .map(|session| card(&where_it_worked(session, sources), sources, memory))
         .collect()
+}
+
+/// An ended session with the directory it worked in. Claude Code (2.1.357)
+/// lists a background session that ended in the directory it was launched
+/// from, the main checkout, even when it worked in a worktree: read there,
+/// its branch is the base and its finished work cannot be seen or merged. Its
+/// last hook names the right one, taken only while it exists and belongs to
+/// the same project.
+fn where_it_worked<'a>(
+    session: &'a ListedSession,
+    sources: &Sources,
+) -> std::borrow::Cow<'a, ListedSession> {
+    use std::borrow::Cow;
+    if session.alive {
+        return Cow::Borrowed(session);
+    }
+    let last = sources.store.as_deref().and_then(|store| {
+        let store = store.lock().unwrap_or_else(PoisonError::into_inner);
+        store
+            .hook_events(&HookFilter {
+                session_id: Some(session.key.id.clone()),
+                limit: Some(1),
+            })
+            .ok()?
+            .pop()?
+            .cwd
+            .map(PathBuf::from)
+    });
+    match last {
+        Some(cwd)
+            if cwd != session.cwd
+                && cwd.is_dir()
+                && crate::ignored::project_of(&cwd) == crate::ignored::project_of(&session.cwd) =>
+        {
+            let mut session = session.clone();
+            session.cwd = cwd;
+            Cow::Owned(session)
+        }
+        _ => Cow::Borrowed(session),
+    }
 }
 
 /// How long a launched session that is not listed and said nothing has
