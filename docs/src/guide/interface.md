@@ -104,11 +104,12 @@ to. The menu follows the same rule. Type the key anyway and the bottom line says
 why it did nothing. `?` always lists every key.
 
 When something changes by itself under your fingers (a request answered
-elsewhere, a view whose agent left, a confirmation that opens), the keys you were
-typing are dropped until you pause for half a second: none acts on what you have
-not seen. A text you were writing stays in a window that says why it was not
-sent; `esc` closes it. The decision is
-[ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
+elsewhere, a view whose agent left, a confirmation that opens), the keys that
+follow are dropped for half a second, longer in the middle of a sentence, and the
+bottom line says so: none acts on what you have not seen. The back key, `ctrl+c`
+and `esc` still work, but `esc` waits like the others where it would interrupt an
+agent. A text you were writing stays in a window that says why; `esc` closes it.
+The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
 
 ## The menu
 

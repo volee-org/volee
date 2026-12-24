@@ -635,6 +635,18 @@ impl Wizard {
     }
 
     /// The rows of the `Known` step: the projects listed, then the seen ones.
+    /// What the arrows are on, for the lists that change by themselves.
+    pub(crate) fn line(&self) -> Option<String> {
+        let path = |row: &&Repository| row.path.display().to_string();
+        match self.step {
+            Step::Ai => self.ais().get(self.cursor).map(|ai| ai.id.to_owned()),
+            Step::Projects => self.candidates().get(self.cursor).map(path),
+            Step::Known => self.rows().get(self.cursor).map(path),
+            Step::Sessions => self.sessions.as_ref()?.line_at(self.cursor),
+            _ => None,
+        }
+    }
+
     pub(crate) fn rows(&self) -> Vec<&Repository> {
         let mut rows = self.known();
         rows.extend(self.candidates());

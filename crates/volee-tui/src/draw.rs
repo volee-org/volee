@@ -41,6 +41,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     theme::activate(palette);
     screen(app, buffer);
     crate::popup::draw(app, buffer);
+    crate::guard::draw(app, buffer);
     if app.look.painted() {
         // Another program's screen keeps its own colors.
         let popup = app.popup.as_ref().map(crate::popup::Popup::pane);

@@ -340,6 +340,8 @@ pub struct App {
     pub(crate) asks: Option<crate::asks::Asks>,
     /// What the badge of the live view remembers.
     pub(crate) watch: crate::asks::Watch,
+    /// Texts refused late, given back once the hands are free.
+    pub(crate) unsent: std::collections::VecDeque<(String, Vec<String>, String)>,
     /// The keys dropped since something changed by itself.
     pub(crate) guard: crate::guard::Guard,
     /// The popup, over everything else.
@@ -1282,6 +1284,7 @@ impl App {
             return self.popup_key(key);
         }
         if self.late_for_the_popup() {
+            self.dropped("key");
             return None;
         }
         if self.asks.is_some() {
@@ -1290,6 +1293,7 @@ impl App {
             return self.played(effect);
         }
         if self.late_for_the_asks() {
+            self.dropped("key");
             return None;
         }
         let effect = if self.live.is_some() {

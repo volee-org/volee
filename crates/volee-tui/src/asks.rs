@@ -298,6 +298,10 @@ impl App {
     /// A key while the window is open. None of them reaches the agent.
     pub(crate) fn asks_key(&mut self, key: KeyEvent) -> Option<Effect> {
         if is(self.back_key(), key) || is(self.requests_key(), key) {
+            // Only `esc` closes a text that was kept.
+            if matches!(self.act.mode, Mode::Gone { .. }) {
+                return None;
+            }
             self.close_asks();
             return None;
         }
@@ -508,7 +512,7 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
 
 impl Act {
     /// Whether a line of text is being typed.
-    fn typing(&self) -> bool {
+    pub(crate) fn typing(&self) -> bool {
         matches!(self.mode, Mode::Reason { .. } | Mode::Gone { .. })
             || self.form.as_ref().is_some_and(|form| form.typing.is_some())
     }

@@ -680,7 +680,7 @@ fn a_line_that_leaves_while_nothing_is_open_hands_over_the_cursor_at_once() {
     assert_eq!(app.selected.as_ref(), app.messages().first());
 }
 
-fn worktree_row(name: &str) -> WorktreeRow {
+pub(crate) fn worktree_row(name: &str) -> WorktreeRow {
     WorktreeRow {
         repo: "/w/shop".into(),
         repo_name: "shop".to_owned(),

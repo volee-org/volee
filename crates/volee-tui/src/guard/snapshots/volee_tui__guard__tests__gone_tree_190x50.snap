@@ -26,7 +26,7 @@ expression: "sized(&mut app, width, height)"
 │ ctx      22%                 │ ┃             ┏━ gone ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━━┓  ┃│                                    │
 │ state    ● working 3 min     │ ┃             ┃  This request is gone: it was answered in the terminal, or its hold ran out and the          ┃     ┃  ┃│                                    │
 │ mission  checkout            │ ┃             ┃  terminal asks now.                                                                          ┃     ┃  ┃│                                    │
-│ role     worker              │ ┃             ┃  What you wrote stays here and is not sent.                                                  ┃     ┃  ┃│                                    │
+│ role     worker              │ ┃             ┃  What you wrote is kept here until you close it.                                             ┃     ┃  ┃│                                    │
 │ changes  +96 −4 ↑1           │ ┃             ┃  │ first no, ask me before you quit or remove any of my files▏                               ┃     ┃  ┃│                                    │
 │ where    a terminal          │ ┃             ┃                                                                                              ┃     ┃  ┃│                                    │
 │                              │ ┃             ┃  esc close                                                                                   ┃rtP… ┃  ┃│                                    │
@@ -51,4 +51,4 @@ expression: "sized(&mut app, width, height)"
 │ shop-web · feat/checkout · worker of checkout                                                                                                                                              │
 │ ↵ View    d Diff    L Link    o Open its card    / Filter                                                                                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  NOT SENT   web-checkout                                                                                                                                                          esc close
+  KEPT   web-checkout                                                                                                                                                              esc close

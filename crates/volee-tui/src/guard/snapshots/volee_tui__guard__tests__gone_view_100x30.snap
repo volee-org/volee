@@ -16,7 +16,7 @@ expression: "sized(&mut app, width, height)"
    ┏━ gone ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
    ┃  This request is gone: it was answered in the terminal, or its hold ran out and the        ┃
    ┃  terminal asks now.                                                                        ┃
-   ┃  What you wrote stays here and is not sent.                                                ┃
+   ┃  What you wrote is kept here until you close it.                                           ┃
    ┃  │ first no, ask me before you quit or remove any of my files▏                             ┃
    ┃                                                                                            ┃
    ┃  esc close                                                                                 ┃

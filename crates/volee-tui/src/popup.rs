@@ -87,6 +87,21 @@ pub struct Tool {
     pub(crate) quit: String,
 }
 
+#[cfg(test)]
+impl Tool {
+    pub(crate) fn for_tests() -> Self {
+        Self {
+            program: volee_live::Program {
+                argv: vec!["true".to_owned()],
+                ..volee_live::Program::default()
+            },
+            title: "diff".to_owned(),
+            name: "delta".to_owned(),
+            quit: "q quits".to_owned(),
+        }
+    }
+}
+
 /// The popup that is open.
 #[derive(Clone, Debug)]
 pub(crate) struct Popup {

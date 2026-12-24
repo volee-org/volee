@@ -44,13 +44,27 @@ impl App {
         }
     }
 
+    /// Gives back a text that was refused after it was sent: in a window that
+    /// only `esc` closes, now or as soon as nothing is in the way.
+    pub(crate) fn give_back(&mut self, title: String, lines: Vec<String>, text: String) {
+        if self.hands_full() {
+            let why = lines.first().map_or("", String::as_str);
+            self.mention(format!("{title}: {why}"));
+            self.unsent.push_back((title, lines, text));
+        } else {
+            self.keep_text(&title, lines, text);
+        }
+    }
+
     /// The window of what was said meanwhile, once the hands are free. Called
     /// after every key.
     pub(crate) fn catch_up(&mut self) {
-        if !self.unheard.is_empty()
-            && !self.hands_full()
-            && let Some(report) = self.unheard.pop_front()
-        {
+        if self.hands_full() {
+            return;
+        }
+        if let Some((title, lines, text)) = self.unsent.pop_front() {
+            self.keep_text(&title, lines, text);
+        } else if let Some(report) = self.unheard.pop_front() {
             self.overlay = Some(Overlay::Told(report));
         }
     }
@@ -65,11 +79,15 @@ impl App {
 
     /// What the launch of `name` said: in place of the window that announced
     /// it, else like anything that arrives by itself.
-    pub(crate) fn launch_said(&mut self, name: &str, report: Report) {
+    /// `unsent` is its task, when it did not start.
+    pub(crate) fn launch_said(&mut self, name: &str, report: Report, unsent: Option<String>) {
         if self.waits_for_launch(name) {
             self.overlay = None;
         }
-        self.hear(report);
+        match unsent {
+            Some(task) => self.give_back(report.title, report.lines, task),
+            None => self.hear(report),
+        }
     }
 
     /// An agent started in Claude Code's background. Its screen opens, and
@@ -241,7 +259,7 @@ mod tests {
     fn a_result_takes_the_place_of_the_window_that_announced_it() {
         let mut app = app();
         app.overlay = Some(Overlay::Told(Report::starting("worker", "first")));
-        app.launch_said("first", report());
+        app.launch_said("first", report(), None);
         assert!(matches!(&app.overlay, Some(Overlay::Told(r)) if *r == report()));
         // One not read yet is not replaced: the next comes after it.
         app.reply(Reply::Acted {
@@ -260,7 +278,7 @@ mod tests {
     fn two_launches_in_a_row_each_keep_their_own_window() {
         let mut app = app();
         app.overlay = Some(Overlay::Told(Report::starting("worker", "second")));
-        app.launch_said("first", report());
+        app.launch_said("first", report(), None);
         // The person waits for the second: it still opens by itself.
         let mut second = attach();
         second.name = "second".to_owned();

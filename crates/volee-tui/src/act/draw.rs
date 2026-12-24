@@ -416,7 +416,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             for line in &lines {
                 wrapped(&mut shown, line, width, fg(theme::YELLOW));
             }
-            let words = "What you wrote stays here and is not sent.";
+            let words = "What you wrote is kept here until you close it.";
             wrapped(&mut shown, words, width, fg(theme::DIM));
             typed_box(&mut shown, &text, width);
             small(buffer, area, &title, &shown, "esc close");
@@ -1513,7 +1513,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
-        Mode::Gone { .. } => ("NOT SENT", theme::YELLOW.into(), "esc close"),
+        Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
         Mode::Merge { .. } | Mode::Tidy { .. } | Mode::End { .. } | Mode::Ignore { .. } => {

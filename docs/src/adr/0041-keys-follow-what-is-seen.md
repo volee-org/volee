@@ -17,24 +17,36 @@ Half a dozen places had a delay of their own, and others had none.
 ## Decision
 
 - **One rule for the whole interface.** When what the keys act on changes and no
-  key did it, the keys and pastes that follow are dropped for half a second.
-  Someone who was typing (a key in the last second) is waited for: each key
-  dropped starts the half second again, until they pause.
+  key did it, the keys and pastes that follow are dropped for half a second. An
+  ordinary snapshot (another order, a counter, another agent that ends) changes
+  nothing the keys act on and holds none.
+- In the middle of a sentence, each letter dropped starts the half second again,
+  for three seconds at most. That is only where text is written: an agent that
+  left, or one that opens by itself, which must not get the end of a sentence
+  without its beginning.
+- **The keys that leave always pass**: the back key, `ctrl+c`, and `esc` except
+  where it would interrupt an agent.
+- **It is said.** The bottom line tells that keys wait, then that one, or a
+  paste, was dropped.
 - It is applied in one place, around everything the main loop receives that is
   not a key (`guard.rs`), so a new window has it without asking.
 - **A text being written is never dropped.** When the request it answers leaves,
   or the mission it closes cannot be closed, the text stays in a window that
   says so. More can be typed there, nothing is sent, and only `esc` closes. A
-  text sent and refused later is given back with the refusal.
+  text sent and refused later (a decision, a fix request, a closing line, the
+  task of an agent that did not start) is given back in the same window.
 - A request, and what closing a mission does, must have been on screen for half
   a second before a key answers.
-- A tool that ends in its popup, and the window over the live view when it is
+- A tool that ends in its popup by a key that quits, and the window over the live view when it is
   answered, keep a shorter delay (0.3 s, not renewed): the person closed them.
+  A tool that dies while it is typed in follows the rule above.
 - A chord with the command key is dropped. Terminals that tell the keys apart
   send it, and it would otherwise act as its plain letter.
 
 ## Consequences
 
 - Right after something opened by itself, a quick key is lost and must be typed
-  again. This is the price of never acting on the wrong thing.
+  again, a `y` pressed the instant the merge confirmation comes included. This is the price of never acting on the wrong thing.
+- Someone who types for more than three seconds without looking may still have
+  the end of the sentence taken as keys.
 - A script that drives volee must pause after what opens by itself.

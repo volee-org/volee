@@ -144,6 +144,8 @@ pub(crate) enum Mode {
         lines: Vec<String>,
         text: String,
         since: i64,
+        /// The finished work to go back to.
+        back: Option<String>,
     },
     /// The finished work of a session, in the view area.
     Work(String),
@@ -422,14 +424,12 @@ impl App {
         });
     }
 
-    /// The same, with the text it was about, so that it is not lost.
+    /// The same, or the window that gives back the text that was refused.
     fn told_with(&mut self, title: &str, line: &str, refused: Option<(&str, String)>) {
-        let mut lines = vec![line.to_owned()];
-        lines.extend(refused.map(|(_, text)| format!("You wrote: {text}")));
-        self.hear(Report {
-            title: title.to_owned(),
-            lines,
-        });
+        match refused {
+            Some((_, text)) => self.give_back(title.to_owned(), vec![line.to_owned()], text),
+            None => self.told(title, line),
+        }
     }
 
     fn close(&mut self) {
@@ -465,7 +465,7 @@ impl App {
                 .to_owned();
             let words = format!("This request is gone: it was {how}.");
             let over_a_view = self.ask_is_gone(&how);
-            if let Some(text) = written {
+            if let Some(text) = written.filter(|text| !text.is_empty()) {
                 self.keep_text("gone", vec![words], text);
             } else if !over_a_view {
                 self.told("gone", &words);
@@ -475,13 +475,20 @@ impl App {
     }
 
     /// Keeps what was being written, now that it can go nowhere.
-    fn keep_text(&mut self, title: &str, lines: Vec<String>, text: String) {
-        self.close();
+    pub(crate) fn keep_text(&mut self, title: &str, lines: Vec<String>, text: String) {
+        let back = match &self.act.mode {
+            Mode::Work(session) => Some(session.clone()),
+            _ => None,
+        };
+        if back.is_none() {
+            self.close();
+        }
         self.act.mode = Mode::Gone {
             title: title.to_owned(),
             lines,
             text,
             since: self.now,
+            back,
         };
     }
 
@@ -727,7 +734,10 @@ impl App {
             Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
             Mode::CloseMission { .. } => self.close(),
             // An `esc` meant for what was there does not throw the text away.
-            Mode::Gone { since, .. } if self.now - since >= GUARD_MS => self.close(),
+            Mode::Gone { since, back, .. } if self.now - since >= GUARD_MS => match back {
+                Some(session) => self.act.mode = Mode::Work(session),
+                None => self.close(),
+            },
             _ => {}
         }
     }
@@ -797,6 +807,7 @@ impl App {
     /// Text pasted: it goes where text is typed, and is never a key.
     pub fn paste(&mut self, pasted: &str) -> Option<Effect> {
         if self.guarded() || self.late_for_the_asks() {
+            self.dropped("paste");
             return None;
         }
         if self.popup.is_some() {
@@ -962,7 +973,13 @@ impl App {
             }
             Err(lines) => {
                 let text = std::mem::take(text);
-                self.keep_text(&format!("close mission {mission}"), lines, text);
+                let title = format!("close mission {mission}");
+                if text.is_empty() {
+                    self.act.mode = Mode::None;
+                    self.hear(Report { title, lines });
+                } else {
+                    self.keep_text(&title, lines, text);
+                }
             }
         }
     }
@@ -1613,8 +1630,7 @@ impl App {
                 self.act.removing = None;
                 self.act.reading = false;
                 self.act.again = false;
-                let refused = self.act.sent.take();
-                self.told_with("the daemon", &why, refused);
+                self.told("the daemon", &why);
             }
         }
         None
@@ -1697,8 +1713,10 @@ impl App {
                 .request()
                 .is_some_and(|c| c.kind == DecisionKind::Question && c.expires_at > 0);
         let reading = u64::try_from(crate::talk::PACE_MS).unwrap_or(2_000);
-        counting
-            .then_some(1000)
+        // What the bottom line says of a dropped key goes away in time.
+        self.dropped_words()
+            .map(|_| 250)
+            .or_else(|| counting.then_some(1000))
             .or_else(|| self.asks_move().then_some(1000))
             .or_else(|| self.read_waits().then_some(reading))
             .or_else(|| self.act.work_moved.then_some(1000))

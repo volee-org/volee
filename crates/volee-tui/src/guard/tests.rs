@@ -6,12 +6,12 @@ use ratatui::layout::Rect;
 use serde_json::json;
 use volee_core::state::AgentState;
 use volee_live::Update;
-use volee_proto::act::{Acted, Decision};
+use volee_proto::act::{Acted, Decision, WorktreeList};
 use volee_proto::ui::{DecisionCard, DecisionKind};
 
 use super::*;
 use crate::act::{Call, GUARD_MS, Mode, Reply};
-use crate::app::{Effect, Overlay, Report, View, Zone};
+use crate::app::{Effect, Report, View, Zone};
 use crate::fixture::{NOW, snapshot};
 use crate::live::Said;
 
@@ -203,7 +203,7 @@ fn letters_meant_for_a_request_that_left_do_not_reach_the_list_nor_the_agent() {
     screen(&mut app);
     app.now += GUARD_MS;
     leaves(&mut app, "p1");
-    typing_does_nothing(&mut app, "qoqyqoy");
+    typing_does_nothing(&mut app, "qoqy");
     assert!(app.asks.is_some(), "still open, on its list");
     assert!(matches!(app.act.mode, Mode::None));
     // After a pause the keys are the list's.
@@ -300,6 +300,7 @@ fn what_was_being_typed_to_an_agent_is_not_a_command_when_its_view_ends() {
         screen(&mut app);
         app.now += 120;
         assert_eq!(press(&mut app, KeyCode::Enter), None);
+        assert!(screen(&mut app).contains("keys wait: this just changed"));
         typing_does_nothing(&mut app, "yes quit, merge my work");
         assert_eq!(app.snapshot.decisions.len(), 1);
         assert!(matches!(app.act.mode, Mode::None));
@@ -307,15 +308,148 @@ fn what_was_being_typed_to_an_agent_is_not_a_command_when_its_view_ends() {
 }
 
 #[test]
-fn a_view_that_opens_by_itself_does_not_lose_what_is_typed_after_a_look() {
+fn an_agent_that_opens_by_itself_gets_no_end_of_a_sentence_without_its_beginning() {
     let mut app = app("lead-shop", Vec::new());
-    app.now += 5_000;
     app.by_itself(|app| app.view_agent("lead-shop".to_owned()));
-    // Nobody was typing: only what comes at once is dropped.
-    app.now += GUARD_MS - 1;
-    assert_eq!(press(&mut app, KeyCode::Char('h')), None);
-    app.now += 1;
-    assert!(press(&mut app, KeyCode::Char('i')).is_some());
+    // Nobody was typing before it: only what comes at once is dropped.
+    app.now += GUARD_MS;
+    assert!(press(&mut app, KeyCode::Char('h')).is_some());
+
+    let mut app = self::app("lead-shop", Vec::new());
+    press(&mut app, KeyCode::Null);
+    app.now += 100;
+    app.by_itself(|app| app.view_agent("lead-shop".to_owned()));
+    typing_does_nothing(&mut app, "please fix it");
+    assert!(screen(&mut app).contains("keys wait: this just changed"));
+    // An esc would interrupt it.
+    assert_eq!(press(&mut app, KeyCode::Esc), None);
+    assert!(app.live.is_some());
+    app.now += GUARD_MS;
+    assert!(press(&mut app, KeyCode::Char('p')).is_some());
+}
+
+/// `session`, whose view just ended while the person was typing.
+fn just_ended(session: &str) -> App {
+    let mut app = viewing(session, Vec::new());
+    press(&mut app, KeyCode::Char('a'));
+    app.now += 50;
+    app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
+    app
+}
+
+#[test]
+fn the_keys_that_leave_are_never_dropped() {
+    let mut app = just_ended("web-checkout");
+    assert_eq!(chord(&mut app, 'q', KeyModifiers::CONTROL), None);
+    assert!(app.live.is_none(), "the back key left");
+    assert_eq!(chord(&mut app, 'q', KeyModifiers::CONTROL), None);
+
+    let mut app = just_ended("web-checkout");
+    press(&mut app, KeyCode::Esc);
+    assert!(app.live.is_none(), "esc left");
+    assert_eq!(
+        chord(&mut app, 'c', KeyModifiers::CONTROL),
+        Some(Effect::Quit)
+    );
+}
+
+#[test]
+fn keys_are_not_dropped_for_ever() {
+    // A sentence is waited for, but not past three seconds.
+    let mut app = just_ended("web-checkout");
+    let since = app.now;
+    while app.guarded() {
+        assert!(app.now - since <= 3_000);
+        app.now += 100;
+        press(&mut app, KeyCode::Char('x'));
+    }
+    assert!(app.now - since >= 2_900);
+    // A key that writes nothing is not a sentence.
+    let mut app = just_ended("web-checkout");
+    app.now += 400;
+    press(&mut app, KeyCode::Down);
+    app.now += 100;
+    assert!(!app.guarded());
+    // Nor are the letters typed where nothing was being written.
+    let mut app = self::app("web-checkout", Vec::new());
+    press(&mut app, KeyCode::Char('j'));
+    let mut next = app.snapshot.clone();
+    let on = app.selected.clone().unwrap();
+    next.agents.retain(|agent| agent.session_id != on);
+    app.by_itself(|app| app.take(next));
+    app.now += 400;
+    press(&mut app, KeyCode::Char('j'));
+    app.now += 100;
+    assert!(!app.guarded());
+}
+
+#[test]
+fn a_dropped_paste_is_said() {
+    let mut app = just_ended("web-checkout");
+    assert_eq!(app.paste("a long text"), None);
+    app.now += GUARD_MS;
+    let shown = screen(&mut app);
+    assert!(shown.contains("that paste was dropped"), "{shown}");
+    assert!(app.pace_ms().is_some(), "drawn again, to take it away");
+    app.now += 1_500;
+    assert!(!screen(&mut app).contains("dropped"));
+}
+
+#[test]
+fn an_ordinary_snapshot_holds_no_key() {
+    let mut app = app("lead-shop", vec![permission("p1", "web-checkout")]);
+    press(&mut app, KeyCode::Null);
+    let mut next = app.snapshot.clone();
+    next.agents.reverse();
+    next.agents.retain(|agent| agent.session_id != "docs-api");
+    next.decisions.push(permission("p2", "api-orders"));
+    app.by_itself(|app| app.take(next.clone()));
+    assert!(!app.guarded());
+    // The same over a view.
+    let mut app = viewing("lead-shop", Vec::new());
+    press(&mut app, KeyCode::Char('a'));
+    app.by_itself(|app| app.take(next));
+    assert!(!app.guarded());
+}
+
+#[test]
+fn a_row_that_slides_under_the_cursor_does_not_take_the_key() {
+    let mut app = app("lead-shop", Vec::new());
+    let mut list = WorktreeList {
+        rows: vec![
+            crate::act::tests::worktree_row("busy"),
+            crate::act::tests::worktree_row("done"),
+            crate::act::tests::worktree_row("last"),
+        ],
+        ..WorktreeList::default()
+    };
+    app.view = View::Worktrees;
+    app.by_itself(|app| app.reply(Reply::Worktrees(list.clone())));
+    assert!(!app.guarded(), "read for the first time");
+    app.act.cursor = 1;
+    app.by_itself(|app| app.reply(Reply::Worktrees(list.clone())));
+    assert!(!app.guarded(), "the same rows");
+    list.rows.remove(1);
+    app.by_itself(|app| app.reply(Reply::Worktrees(list)));
+    assert!(app.guarded());
+}
+
+#[test]
+fn a_tool_that_dies_while_it_is_typed_in_leaves_no_letter_behind() {
+    let ended = |last: KeyCode| {
+        let mut app = app("web-checkout", Vec::new());
+        app.open_tool(crate::popup::Tool::for_tests());
+        press(&mut app, last);
+        app.now += 100;
+        let left = Said::Update(Update::Left("killed".to_owned()));
+        app.by_itself(|app| app.popup_said(left));
+        app
+    };
+    typing_does_nothing(&mut ended(KeyCode::Char('a')), "quit yes");
+    // The person's own q: only its short delay.
+    let mut app = ended(KeyCode::Char('q'));
+    app.now += 300;
+    assert!(!app.guarded());
 }
 
 #[test]
@@ -413,8 +547,30 @@ fn a_command_key_is_never_a_letter() {
     }
 }
 
+fn refusal(title: &'static str) -> Reply {
+    Reply::Acted {
+        title,
+        acted: Acted {
+            ok: false,
+            message: "busy".to_owned(),
+        },
+    }
+}
+
+/// The text is there, no letter closes it, and `esc` does.
+fn given_back(app: &mut App, text: &str) {
+    typing_does_nothing(app, " qy");
+    let shown = screen(app);
+    assert!(shown.contains(&format!("{text} qy")), "{shown}");
+    assert!(shown.contains("busy"), "{shown}");
+    app.now += GUARD_MS;
+    press(app, KeyCode::Esc);
+    assert!(!screen(app).contains(text));
+}
+
 #[test]
 fn a_text_that_was_refused_late_is_given_back() {
+    // A reason.
     let mut app = app("web-checkout", vec![permission("p1", "web-checkout")]);
     press(&mut app, KeyCode::Char('o'));
     screen(&mut app);
@@ -422,19 +578,62 @@ fn a_text_that_was_refused_late_is_given_back() {
     press(&mut app, KeyCode::Char('r'));
     typing_does_nothing(&mut app, "use the other folder");
     assert!(press(&mut app, KeyCode::Enter).is_some());
-    app.by_itself(|app| {
-        app.reply(Reply::Acted {
-            title: "decision",
-            acted: Acted {
-                ok: false,
-                message: "this request is gone".to_owned(),
-            },
-        })
-    });
-    let shown = screen(&mut app);
-    assert!(shown.contains("use the other folder"), "{shown}");
-    // Once only.
-    app.overlay = None;
-    app.reply(Reply::Failed("busy".to_owned()));
-    assert!(matches!(&app.overlay, Some(Overlay::Told(told)) if told.lines.len() == 1));
+    // Another refusal is not about it.
+    app.reply(Reply::Failed("no answer".to_owned()));
+    press(&mut app, KeyCode::Esc);
+    app.by_itself(|app| app.reply(refusal("decision")));
+    given_back(&mut app, "use the other folder");
+
+    // A fix request: back to the work it was about.
+    let mut app = self::app("docs-api", Vec::new());
+    app.act.mode = Mode::Fix {
+        session: "docs-api".to_owned(),
+        text: "name the test".to_owned(),
+    };
+    assert!(press(&mut app, KeyCode::Enter).is_some());
+    app.by_itself(|app| app.reply(refusal("fix request")));
+    given_back(&mut app, "name the test");
+    assert!(matches!(&app.act.mode, Mode::Work(session) if session == "docs-api"));
+
+    // The closing line of a mission.
+    let mut app = self::app("lead-shop", Vec::new());
+    app.act.sent = Some(("close", "all merged".to_owned()));
+    app.by_itself(|app| app.reply(refusal("close")));
+    given_back(&mut app, "all merged");
+
+    // The task of an agent that did not start, once the hands are free.
+    let mut app = self::app("lead-shop", Vec::new());
+    app.filtering = true;
+    let report = Report {
+        title: "new worker".to_owned(),
+        lines: vec!["busy".to_owned()],
+    };
+    let task = Some("write the page".to_owned());
+    app.by_itself(|app| app.launch_said("first", report, task));
+    assert!(screen(&mut app).contains("new worker: busy"));
+    press(&mut app, KeyCode::Esc);
+    given_back(&mut app, "write the page");
+}
+
+#[test]
+fn only_esc_closes_a_kept_text_over_a_view_and_an_empty_one_is_not_kept() {
+    for written in ["because", ""] {
+        let mut app = viewing("lead-shop", vec![permission("p1", "web-checkout")]);
+        press(&mut app, KeyCode::F(2));
+        screen(&mut app);
+        app.now += GUARD_MS;
+        press(&mut app, KeyCode::Char('r'));
+        typing_does_nothing(&mut app, written);
+        leaves(&mut app, "p1");
+        app.now += GUARD_MS;
+        if written.is_empty() {
+            assert!(matches!(app.act.mode, Mode::None));
+            continue;
+        }
+        press(&mut app, KeyCode::F(2));
+        chord(&mut app, 'q', KeyModifiers::CONTROL);
+        assert!(screen(&mut app).contains("because"));
+        press(&mut app, KeyCode::Esc);
+        assert!(app.asks.is_none() && app.live.is_some());
+    }
 }

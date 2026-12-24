@@ -231,7 +231,7 @@ def leaves(j, rex, ui, shell):
     word = "LEFT" if shell else "GONE"
     j.check("the view says " + word + " when the agent " + (
         "leaves a shell behind" if shell else "closes its pane"),
-            ui.sees(word, "nothing you type is sent", timeout=40))
+            ui.sees(word, "nothing you type is sent", timeout=40, every=0.05))
     if shell:
         marker = j.prefix + "-leak"
         line = "touch " + os.path.join(j.sandbox.trials, marker)
@@ -247,9 +247,11 @@ def leaves(j, rex, ui, shell):
         j.check("Enter went back to volee", ui.lacks(word))
     else:
         j.check("the pane is gone", not agent.pane.runs())
-        time.sleep(1)  # Keys are dropped for half a second after what opens or ends by itself.
-        ui.keys("Enter")
-        j.check("Enter goes back to volee", ui.lacks(word))
+        # Enter waits for half a second, the back key never does.
+        for _ in range(4):
+            ui.keys("ctrl+q", pause=0)
+        j.check("ctrl+q pressed quickly goes back to volee at once",
+                ui.lacks(word, timeout=0.5, every=0.1))
 
 
 def main():

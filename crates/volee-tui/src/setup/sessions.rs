@@ -136,6 +136,12 @@ impl SessionsStep {
         self.rows.get_mut(at)
     }
 
+    /// The session on that line; the lead's line has none.
+    pub(crate) fn line_at(&self, cursor: usize) -> Option<String> {
+        let at = cursor.checked_sub(usize::from(self.lead.is_some()))?;
+        self.rows.get(at).map(|row| row.line.session.clone())
+    }
+
     /// Whether `cursor` is on the lead's line.
     pub(crate) fn on_lead(&self, cursor: usize) -> bool {
         self.lead.is_some() && cursor == 0
