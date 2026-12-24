@@ -935,6 +935,26 @@ fn a_report_taken_back_while_its_event_stands_is_said_again() {
 }
 
 #[test]
+fn a_question_still_open_follows_its_agent_to_another_parent() {
+    let mut asking = rested("api", "coord", 0);
+    asking.state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    let mut tree = mission_tree(asking);
+    tree.decisions
+        .push(card("d1", "api", DecisionKind::Question));
+    let found = |tree: &Snapshot| events(tree, &no_stops(), &HashSet::new(), "volee", NOW);
+    let mut file = File::default();
+    file.record(found(&tree), true, NOW);
+    tree.agents[2].parent = Some("lead".to_owned());
+    tree.agents[2].mission = None;
+    assert_eq!(file.withdraw(&tree, NOW).len(), 1);
+    let again = file.record(found(&tree), true, NOW);
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0].parent, "lead");
+}
+
+#[test]
 fn a_turn_whose_stop_was_lost_is_reported_after_a_minute() {
     let tree = mission_tree(rested("api", "coord", 20_000));
     let lost = |ago: i64| {

@@ -779,11 +779,8 @@ impl File {
         self.reports.retain(|r| !taken.iter().any(|t| t.id == r.id));
         // Its child may only have moved, or been out of sight for a moment:
         // if the event still stands, it is said again, to who is above now.
-        self.said.retain(|(key, _)| {
-            !taken
-                .iter()
-                .any(|t| t.card.is_none() && !t.key.is_empty() && &t.key == key)
-        });
+        self.said
+            .retain(|(key, _)| !taken.iter().any(|t| &t.key == key));
         taken
     }
 
