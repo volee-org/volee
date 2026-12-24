@@ -9,6 +9,7 @@ or `$VOLEE_CONFIG_DIR`). Every file is optional.
 | `repos.json` | Repositories added without editing Lua | `volee repos add`, `rm`, the setup | When it changes |
 | `rules.lua` | Risk, review, merge and held questions | You | When it changes |
 | `tui.json` | The theme chosen in the interface | volee | When the interface starts |
+| `sound.json` | The sounds chosen in the interface or with `volee sound set` | volee | At each sound |
 
 Rules are covered in [Rules files](../reference/rules.md), since a repository
 can bring its own. The other files are described here.
@@ -20,9 +21,9 @@ volee config check                         # run it and show what it sets
 volee config path                          # where it is
 ```
 
-Restart the daemon after changing `config.lua`, except for
-[`lead`](#lead) (`volee daemon stop`; the next
-command starts it). A `config.lua` written while the daemon runs without one is
+Restart the daemon after changing `config.lua` (`volee daemon stop`; the next
+command starts it), except for [`lead`](#lead) and [`sound`](#sound), which are
+read again by themselves. A `config.lua` written while the daemon runs without one is
 picked up as it is.
 
 ## config.lua

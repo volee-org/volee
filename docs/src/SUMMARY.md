@@ -50,6 +50,7 @@
   - [0019. A mission is closed by the person](adr/0019-closing-a-mission.md)
   - [0020. The person ends an agent from the interface](adr/0020-ending-an-agent.md)
   - [0021. The guided start writes nothing the person did not agree to](adr/0021-guided-start.md)
+  - [0022. Agents' hooks at account level](adr/0022-agents-hooks-at-account-level.md)
   - [0023. The detection of AIs is neutral and may read the names of an AI's history folders](adr/0023-neutral-detection-of-ais.md)
   - [0024. A terminal inside volee, where there is no pane to show](adr/0024-terminal-inside-volee.md)
   - [0025. Roles you can link, and the menu space opens](adr/0025-roles-and-the-space-menu.md)

@@ -122,8 +122,9 @@ left), failed, or waits on a question or a permission makes a report for the
 session above it, and a coordinator that rests after all its workers makes one
 for its lead. Reports wait in `child-reports.json` of the state directory, with
 the key of each event already said. The hook server hands every waiting report
-to the parent's next `UserPromptSubmit`, `PreToolUse`, `PostToolUse` or
-`SessionStart`; a parent at rest is woken through the fix request's two paths
+to the parent's next `UserPromptSubmit`, `PreToolUse` or `PostToolUse` (not
+`SessionStart`: Claude Code restarts a resting session when it updates, and
+nothing reads it then); a parent at rest is woken through the fix request's two paths
 (its socket, or `claude --bg --resume`), at most once a minute, and the
 delivery is confirmed by its transcript. Each step is a `report` line of the
 journal.
@@ -151,8 +152,10 @@ agent you asked ([ADR 0019](../adr/0019-closing-a-mission.md),
 
 One SQLite database (`volee.db`, WAL) in the state directory: hook events (raw,
 appended), questions, launch records and closed missions, the journal, line
-comments, reviews and their findings, risk overrides, and caches (merged
-branches, pull requests). A database written by volee 0.18 is left untouched.
+comments, reviews and their findings, risk overrides, the one-line description
+of each agent ([ADR 0033](../adr/0033-agent-description.md)), and caches (merged
+branches, pull requests). A newer volee upgrades it the first time it opens it,
+and an older one then refuses it ([going back](../guide/installation.md#going-back-to-an-older-version)). A database written by volee 0.18 is left untouched.
 
 The hook token is in `hook-token` beside it, readable by you only, and the logs
 are in `logs/`.
