@@ -707,3 +707,20 @@ fn a_few_sessions_without_a_mission_have_their_whole_names_at_80x24() {
         assert!(screen.contains(&format!("agent-{n:02}")), "{n}");
     }
 }
+
+#[test]
+fn the_clock_of_the_film_never_leaves_the_bottom_line() {
+    let mut app = crate::demo::app("volee", NOW);
+    app.aviary.terminal = self::app(snapshot()).aviary.terminal;
+    draw_at(&mut app, (80, 24));
+    app.key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::NONE));
+    draw_at(&mut app, (80, 24));
+    app.key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::NONE));
+    for _ in 0..330 {
+        app.now += 100;
+        let screen = seen(&mut app, (80, 24));
+        let last = screen.lines().last().unwrap_or_default();
+        assert!(last.contains(" FILM "), "{last}");
+        assert!(last.contains('▶') || last.contains('‖'), "{last}");
+    }
+}

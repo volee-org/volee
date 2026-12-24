@@ -780,6 +780,8 @@ fn bottom(
             .iter()
             .min_by_key(|s| scene.birds[s.index].state != State::Waiting),
     };
+    // The line of a film is its clock's.
+    let told = told.filter(|_| line.head.is_none());
     let told = told.and_then(|s| {
         let b = bird(&s);
         let words = b.bubble.as_ref()?;
