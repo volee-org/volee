@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.21.0] - 2026-12-24
+
+### Added
+
+- **cli**: Close missions from the command line and tidy them, close past a frozen coordinator, warn about a stale window ([#214](https://github.com/volee-org/volee/pull/214))
+
+### Fixed
+
+- **tui**: Say back to volee when leaving an agent view ([#210](https://github.com/volee-org/volee/pull/210))
+
+### Documentation
+
+- Guided tour, README with GIFs and a polished guide for 0.20.0 ([#211](https://github.com/volee-org/volee/pull/211))
+
 ## [0.20.1] - 2026-12-18
 
 ### Fixed
@@ -743,6 +757,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.21.0]: https://github.com/volee-org/volee/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/volee-org/volee/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/volee-org/volee/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/volee-org/volee/compare/v0.19.0...v0.19.1
