@@ -41,11 +41,12 @@ use volee_store::{NewHookEvent, Store};
 
 const TOKEN: &str = "actions-test-token";
 const ID: &str = "11111111-2222-4333-8444-555555555555";
-/// The fake session's process id: this very process, so that the daemon's
-/// check that the process exists (it re-reads liveness when it sends a fix
-/// request) finds it.
+/// The fake session's process id: the first process of the machine, which
+/// always exists, so that the daemon's check that the process exists (it
+/// re-reads liveness when it sends a fix request) finds it. Not this process:
+/// its calls would be the agent's own, not the person's (ADR 0031).
 fn pid() -> u32 {
-    std::process::id()
+    1
 }
 
 struct Options<'a> {

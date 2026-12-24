@@ -174,6 +174,8 @@ pub(crate) fn snapshot() -> Snapshot {
     let mut ended = agent("old-fix", Place::Own, None, "shop", "fix/old", Stopped, 600);
     ended.alive = false;
     Snapshot {
+        settled: Vec::new(),
+        lead_answers: false,
         revision: 1,
         updated_at: Some(NOW),
         error: None,

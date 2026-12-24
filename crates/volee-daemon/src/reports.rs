@@ -37,6 +37,8 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::report::ReportView;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
+use crate::delegation;
+
 /// The name of the file, in the state directory.
 pub(crate) const FILE: &str = "child-reports.json";
 
@@ -88,6 +90,8 @@ pub(crate) enum What {
     Wrote,
     /// It asked a question.
     Question,
+    /// It asked a question its lead, not this parent, may answer.
+    QuestionToLead,
     /// It waits for the person's permission.
     Permission,
     /// A coordinator rests, and so do all its workers.
@@ -98,10 +102,11 @@ pub(crate) enum What {
 
 impl What {
     /// Whether this is worth waking a parent at rest. A permission is the
-    /// person's to give: the parent hears of it at its next turn, or with the
-    /// next report that wakes it.
+    /// person's to give, and a question its lead may answer is the lead's: the
+    /// parent hears of it at its next turn, or with the next report that wakes
+    /// it.
     pub(crate) const fn wakes(self) -> bool {
-        !matches!(self, Self::Permission)
+        !matches!(self, Self::Permission | Self::QuestionToLead)
     }
 }
 
@@ -190,6 +195,10 @@ pub(crate) struct File {
     /// volee just updated must not wake every parent for last week's work.
     #[serde(default)]
     pub(crate) started_at: Option<i64>,
+    /// Whether the lead could answer for the person, last time: the Journal
+    /// says when that changes, whoever changed the file.
+    #[serde(default)]
+    pub(crate) lead_answers: bool,
 }
 
 /// What a parent is now, as far as waking goes.
@@ -372,13 +381,15 @@ const fn busy(state: Option<&AgentState>) -> bool {
 
 /// What volee can say to a parent, given everything it sees. `stops` holds
 /// the last `Stop` of the sessions that rest; `launched` names the missions a
-/// worker was launched for, listed yet or not; `program` is the volee command a
+/// worker was launched for, listed yet or not; `lead_answers` is the person's
+/// setting (ADR 0031); `program` is the volee command a
 /// parent can run.
 #[allow(clippy::too_many_lines)] // One list of cases, read top to bottom.
 pub(crate) fn events(
     snapshot: &Snapshot,
     stops: &HashMap<String, StopFacts>,
     launched: &HashSet<String>,
+    lead_answers: bool,
     program: &str,
     now: i64,
 ) -> Vec<Event> {
@@ -453,18 +464,55 @@ pub(crate) fn events(
             .filter(|card| card.session_id == child.session_id)
         {
             match card.kind {
-                DecisionKind::Question => found.push(event(
-                    format!("q:{}", card.id),
-                    What::Question,
-                    format!("{name} asks a question"),
-                    format!(
-                        "The {who} asks a question, held in volee in the person's For you: {}. \
-                         If the answer is yours to give, answer it: {program} answer {called} \
-                         \"<answer>\" (one answer per question, in order); otherwise leave it to \
-                         the person, or ask them with ask_human.",
+                DecisionKind::Question => {
+                    let asked = format!(
+                        "The {who} asks a question, held in volee in the person's For you: {}.",
                         questions_of(card)
-                    ),
-                )),
+                    );
+                    let summary = format!("{name} asks a question");
+                    let lead = delegation::lead_above(snapshot, &child.session_id)
+                        .filter(|_| lead_answers);
+                    let Some(lead) = lead else {
+                        found.push(event(
+                            format!("q:{}", card.id),
+                            What::Question,
+                            summary,
+                            format!(
+                                "{asked} Only the person answers it, there or in the terminal of \
+                                 {name}: an answer from you is refused. If you know something they \
+                                 need for it, tell them with ask_human."
+                            ),
+                        ));
+                        continue;
+                    };
+                    found.push(Event {
+                        parent: lead.session_id.clone(),
+                        parent_name: lead.name.clone(),
+                        ..event(
+                            format!("ql:{}", card.id),
+                            What::Question,
+                            summary.clone(),
+                            format!(
+                                "{asked} The person lets you answer it for them, and your answer \
+                                 counts as theirs: {program} answer {called} \"<answer>\" (one \
+                                 answer per question, in order). They may answer first; volee \
+                                 tells you then."
+                            ),
+                        )
+                    });
+                    if lead.session_id != parent.session_id {
+                        found.push(event(
+                            format!("q:{}", card.id),
+                            What::QuestionToLead,
+                            summary,
+                            format!(
+                                "{asked} The lead \"{}\" or the person answers it; you have \
+                                 nothing to do for it.",
+                                name_of(lead)
+                            ),
+                        ));
+                    }
+                }
                 DecisionKind::Permission => found.push(event(
                     format!("p:{}", card.id),
                     What::Permission,
@@ -771,9 +819,11 @@ impl File {
                     .is_some_and(|card| !snapshot.decisions.iter().any(|d| &d.id == card))
                     || agent(&r.parent)
                         .is_some_and(|p| !matches!(p.place, Place::Lead | Place::Mission))
-                    || agent(&r.child).is_some_and(|c| {
-                        r.what != What::Unheard && c.parent.as_deref() != Some(r.parent.as_str())
-                    }))
+                    || (r.what != What::Unheard
+                        && agent(&r.child).is_some()
+                        && !delegation::above(snapshot, &r.child)
+                            .iter()
+                            .any(|a| a.session_id == r.parent)))
         };
         let taken: Vec<Report> = self.reports.iter().filter(|r| stale(r)).cloned().collect();
         self.reports.retain(|r| !taken.iter().any(|t| t.id == r.id));
@@ -857,7 +907,7 @@ impl File {
                 }
             }
             self.counter += 1;
-            let card = ["q:", "p:"]
+            let card = ["q:", "ql:", "p:"]
                 .iter()
                 .find_map(|kind| event.key.strip_prefix(kind))
                 .map(str::to_owned);
@@ -1212,6 +1262,7 @@ pub(crate) struct Watcher {
     pub(crate) path: PathBuf,
     pub(crate) database: PathBuf,
     pub(crate) settings: volee_config::Reports,
+    pub(crate) delegation: Arc<delegation::Setting>,
     pub(crate) actions: Arc<crate::actions::Actions>,
     pub(crate) agents: Arc<crate::agents_view::Agents>,
     pub(crate) snapshots: watch::Receiver<Option<Arc<Snapshot>>>,
@@ -1242,18 +1293,27 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
     loop {
         let snapshot = watcher.snapshots.borrow_and_update().clone();
         if let Some(snapshot) = snapshot {
-            let (path, store, actions, agents, program, wake) = (
+            let (path, store, actions, agents, program, wake, delegation) = (
                 watcher.path.clone(),
                 Arc::clone(&store),
                 Arc::clone(&watcher.actions),
                 Arc::clone(&watcher.agents),
                 program.clone(),
                 watcher.settings.wake,
+                Arc::clone(&watcher.delegation),
             );
             let handle = tokio::runtime::Handle::current();
             let _ = tokio::task::spawn_blocking(move || {
                 round(
-                    &path, &snapshot, &store, &actions, &agents, &handle, &program, wake,
+                    &path,
+                    &snapshot,
+                    &store,
+                    &actions,
+                    &agents,
+                    &handle,
+                    &program,
+                    wake,
+                    delegation.on(),
                 );
             })
             .await;
@@ -1276,8 +1336,29 @@ fn round(
     handle: &tokio::runtime::Handle,
     program: &str,
     wake: bool,
+    lead_answers: bool,
 ) {
     let now = now_ms();
+    if read(path).lead_answers != lead_answers {
+        update(path, |file| {
+            file.lead_answers = lead_answers;
+            ((), true)
+        });
+        actions.note(&volee_store::NewJournalEntry {
+            at: now,
+            repo: "",
+            branch: "config.lua",
+            tip: "",
+            kind: "setting",
+            ok: true,
+            automatic: false,
+            message: if lead_answers {
+                "The lead may answer the questions of its agents for you (lead.answers = true)"
+            } else {
+                "Only you answer the questions of the agents (lead.answers = false)"
+            },
+        });
+    }
     let (whole, stops, with_workers) = {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
         let launches: Vec<LaunchRecord> = store
@@ -1313,7 +1394,7 @@ fn round(
             .collect();
         (whole, stops, with_workers)
     };
-    let found = events(&whole, &stops, &with_workers, program, now);
+    let found = events(&whole, &stops, &with_workers, lead_answers, program, now);
     // A stopped parent that a wake resumed shows a turn, or its report goes
     // again; one that works will read it.
     let signs: HashMap<String, i64> = whole

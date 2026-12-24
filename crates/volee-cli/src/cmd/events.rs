@@ -93,6 +93,21 @@ fn detail(event: &HookEvent) -> String {
         "Notification" => field("message").unwrap_or("").to_owned(),
         "SessionStart" => field("source").unwrap_or("").to_owned(),
         "SessionEnd" => field("reason").unwrap_or("").to_owned(),
+        "Answered" => {
+            let who = field("by_name")
+                .map_or_else(|| "by you".to_owned(), |name| format!("by the lead {name}"));
+            let answers = payload
+                .get("answers")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .map(|(question, answer)| {
+                    format!("{question} {}", answer.as_str().unwrap_or_default())
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            format!("{who}: {answers}")
+        }
         "Stop" => field("last_assistant_message").unwrap_or("").to_owned(),
         "SubagentStart" | "SubagentStop" => field("agent_type").unwrap_or("").to_owned(),
         "TaskCreated" | "TaskCompleted" => field("task_subject").unwrap_or("").to_owned(),

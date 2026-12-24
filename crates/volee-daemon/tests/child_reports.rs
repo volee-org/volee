@@ -25,6 +25,9 @@ use volee_daemon::{
     ManualClock, UiFiles,
 };
 use volee_harness::Harness;
+use volee_proto::act::{
+    AnswerAgent, AnswerParams, Decide, DecideParams, Decision, JournalList, JournalParams,
+};
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::notice::NoticeState;
@@ -509,4 +512,132 @@ async fn a_worker_that_ends_with_its_coordinator_is_heard_up_to_a_stopped_lead()
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_worker_that_ends_just_after_its_coordinator_is_heard_up_to_a_stopped_lead() {
     both_end_at_once(["s-coord", "s-api"]).await;
+}
+
+/// The three agents, `caller` being this very process: what it calls is then
+/// that agent's.
+async fn called_by(running: &mut Running, caller: &str) {
+    let mut sessions = vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Idle),
+        listed(&running.work, "s-coord", "refunds", AgentState::Working),
+        listed(&running.work, "s-api", "api", AgentState::Working),
+    ];
+    for session in &mut sessions {
+        session.pid = (session.key.id == caller).then(std::process::id);
+    }
+    running.harness.set(sessions);
+    until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .all(|a| a.pid.is_some() == (a.session_id == caller))
+    })
+    .await;
+}
+
+/// `volee answer api blue`, from a command that says it is `says`.
+async fn answer(running: &Running, says: Option<&str>) -> volee_proto::act::Acted {
+    running
+        .client
+        .call::<AnswerAgent>(AnswerParams {
+            agent: "api".to_owned(),
+            answers: vec!["blue".to_owned()],
+            by: says.map(str::to_owned),
+        })
+        .await
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it() {
+    let mut running = start(AgentState::Working, false).await;
+    let config = Paths::rooted(running.work.parent().unwrap().join("volee")).config_file();
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    let let_it = |on: bool| {
+        std::fs::write(&config, format!("return {{ lead = {{ answers = {on} }} }}")).unwrap();
+    };
+    let question = json!({
+        "hook_event_name": "PermissionRequest",
+        "session_id": "s-api",
+        "cwd": running.work,
+        "tool_name": "AskUserQuestion",
+        "tool_input": {"questions": [{
+            "question": "Which color?",
+            "header": "Color",
+            "multiSelect": false,
+            "options": [{"label": "red", "description": ""}, {"label": "blue", "description": ""}],
+        }]},
+    });
+    let addr = running.addr;
+    let hook = tokio::spawn(async move { post(addr, "PermissionRequest", &question).await });
+    let held = until(&mut running.updates, |s| !s.decisions.is_empty()).await;
+    let card = held.decisions[0].id.clone();
+
+    // Off: its own lead is refused, and the person's card stays.
+    called_by(&mut running, "s-lead").await;
+    let off = answer(&running, Some("s-lead")).await;
+    assert!(
+        !off.ok && off.message.contains("lead = { answers = true }"),
+        "{off:?}"
+    );
+    // On: the coordinator is refused, even when it says it is the lead.
+    let_it(true);
+    called_by(&mut running, "s-coord").await;
+    let coordinator = answer(&running, Some("s-lead")).await;
+    assert!(
+        !coordinator.ok && coordinator.message.contains("refunds is a coordinator"),
+        "{coordinator:?}"
+    );
+    // Nor does it make itself a lead to get there.
+    let climb = running
+        .client
+        .call::<RolesLink>(LinkParams {
+            session: "s-coord".to_owned(),
+            role: Role::Lead,
+            source: RoleSource::Linked,
+        })
+        .await;
+    assert!(climb.is_err(), "{climb:?}");
+    // The interface's own way is closed to an agent too.
+    let around = DecideParams {
+        id: card.clone(),
+        decision: Decision::Terminal,
+    };
+    let around = running.client.call::<Decide>(around).await.unwrap();
+    assert!(
+        !around.ok && around.message.contains("refused"),
+        "{around:?}"
+    );
+    assert!(!hook.is_finished(), "the question still waits");
+
+    called_by(&mut running, "s-lead").await;
+    let done = answer(&running, None).await;
+    assert!(done.ok, "{done:?}");
+    assert_eq!(done.message, "answered by the lead boss");
+    let answered: Value = serde_json::from_str(&hook.await.unwrap()).unwrap();
+    assert!(answered.to_string().contains("blue"), "{answered}");
+    let settled = until(&mut running.updates, |s| s.decisions.is_empty()).await;
+    assert_eq!(settled.settled[0].id, card);
+    assert_eq!(settled.settled[0].how, "answered by the lead boss");
+
+    // Whoever comes second is told who was first.
+    called_by(&mut running, "nobody").await;
+    let late = answer(&running, None).await;
+    assert!(
+        !late.ok && late.message.contains("answered by the lead boss"),
+        "{late:?}"
+    );
+    let journal = running
+        .client
+        .call::<JournalList>(JournalParams {
+            before: None,
+            limit: 20,
+        })
+        .await
+        .unwrap();
+    let entry = journal.entries.iter().find(|e| e.kind == "answer").unwrap();
+    assert_eq!(
+        entry.message,
+        "Answered by the lead boss \"Which color?\": blue"
+    );
+    assert!(entry.automatic, "not the person's own hand");
 }

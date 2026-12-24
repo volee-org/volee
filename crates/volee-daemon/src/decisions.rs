@@ -23,6 +23,7 @@
 //! treats it like a failed hook and asks in the terminal. Nothing is lost,
 //! nothing is decided.
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -47,7 +48,10 @@ impl Default for HoldSettings {
 }
 
 pub(crate) use volee_proto::act::Decision;
-pub(crate) use volee_proto::ui::{DecisionCard, DecisionKind, Suggestion};
+pub(crate) use volee_proto::ui::{DecisionCard, DecisionKind, Settled, Suggestion};
+
+/// How many ended requests are remembered.
+const SETTLED: usize = 30;
 
 /// The hook a held request comes from, which says how it is answered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,6 +110,8 @@ struct Pending {
 /// The held requests, and who wants to know when they change.
 pub(crate) struct Decisions {
     pending: Mutex<Vec<Pending>>,
+    /// How the last ones ended, for whoever answers second.
+    settled: Mutex<VecDeque<Settled>>,
     changes: watch::Sender<u64>,
     settings: HoldSettings,
 }
@@ -141,6 +147,7 @@ impl Decisions {
     pub(crate) fn new(settings: HoldSettings) -> Arc<Self> {
         Arc::new(Self {
             pending: Mutex::new(Vec::new()),
+            settled: Mutex::new(VecDeque::new()),
             changes: watch::channel(0).0,
             settings,
         })
@@ -272,6 +279,38 @@ impl Decisions {
 
     /// Applies the person's decision to the card `id`.
     pub(crate) fn decide(&self, id: &str, decision: Decision) -> Result<(), DecideError> {
+        self.decide_as(id, decision, "answered by the person in volee")
+    }
+
+    /// How the last requests ended, the oldest first.
+    pub(crate) fn settled(&self) -> Vec<Settled> {
+        let settled = self.settled.lock().unwrap_or_else(PoisonError::into_inner);
+        settled.iter().cloned().collect()
+    }
+
+    /// Remembers how `card` ended. Called while the pending list is locked,
+    /// so that whoever comes second finds it.
+    fn remember(&self, card: &DecisionCard, how: &str) {
+        let mut settled = self.settled.lock().unwrap_or_else(PoisonError::into_inner);
+        if settled.len() >= SETTLED {
+            settled.pop_front();
+        }
+        settled.push_back(Settled {
+            id: card.id.clone(),
+            session_id: card.session_id.clone(),
+            kind: card.kind,
+            how: how.to_owned(),
+        });
+    }
+
+    /// Applies a decision to the card `id`; `how` says who made it. The first
+    /// one wins.
+    pub(crate) fn decide_as(
+        &self,
+        id: &str,
+        decision: Decision,
+        how: &str,
+    ) -> Result<(), DecideError> {
         let mut pending = self.lock();
         let position = pending
             .iter()
@@ -280,6 +319,7 @@ impl Decisions {
         // Checked before the card leaves: a wrong decision keeps it open.
         let outcome = outcome_of(&pending[position], decision)?;
         let taken = pending.remove(position);
+        self.remember(&taken.card, how);
         drop(pending);
         self.changed();
         taken.reply.send(outcome).map_err(|_| DecideError::Gone)
@@ -297,7 +337,9 @@ impl Decisions {
             let mut index = 0;
             while index < pending.len() {
                 if pending[index].card.session_id == session && settles(&pending[index], seen) {
-                    gone.push(pending.remove(index));
+                    let taken = pending.remove(index);
+                    self.remember(&taken.card, "answered in its terminal, or its turn went on");
+                    gone.push(taken);
                 } else {
                     index += 1;
                 }
@@ -316,9 +358,15 @@ impl Decisions {
     fn remove(&self, id: &str) {
         let removed = {
             let mut pending = self.lock();
-            let before = pending.len();
-            pending.retain(|p| p.card.id != id);
-            pending.len() != before
+            let found = pending.iter().position(|p| p.card.id == id);
+            if let Some(at) = found {
+                let gone = pending.remove(at);
+                self.remember(
+                    &gone.card,
+                    "answered in its terminal, or its hold ran out and its terminal asks now",
+                );
+            }
+            found.is_some()
         };
         if removed {
             self.changed();

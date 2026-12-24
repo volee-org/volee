@@ -61,9 +61,10 @@ enum Command {
         #[command(subcommand)]
         role: LinkRole,
     },
-    /// Answer the question an agent asked, held in volee, as the person would
-    /// in the interface: for the agent above it, told of it in a report. Never
-    /// a permission, which stays the person's.
+    /// Answer the question an agent asked with its question tool, held in
+    /// volee, as in the interface. An agent is refused, unless it is the lead
+    /// above the one that asks and you let it (`lead = { answers = true }` in
+    /// config.lua). Never a permission, which stays yours.
     Answer {
         /// The agent that asks: its name, or the start of its session id.
         agent: String,

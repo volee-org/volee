@@ -138,6 +138,9 @@ pub struct Busy {
     pub agents: Vec<BusyAgent>,
     /// The names of the open missions.
     pub missions: Vec<String>,
+    /// Whether the person lets a lead answer for them now (ADR 0031), for the
+    /// briefs.
+    pub lead_answers: bool,
 }
 
 /// A live agent that holds a name.
@@ -157,6 +160,7 @@ impl Busy {
     /// What `snapshot` says runs.
     pub fn of(snapshot: &volee_proto::ui::Snapshot) -> Self {
         Self {
+            lead_answers: snapshot.lead_answers,
             agents: snapshot
                 .agents
                 .iter()
@@ -339,7 +343,8 @@ fn launcher(setup: &Setup) -> String {
 
 /// How a lead or a coordinator follows what it launched: volee reports to it
 /// and wakes it (ADR 0030), so it never waits.
-fn follow(volee: &str) -> String {
+fn follow(kind: Kind, volee: &str, lead_answers: bool) -> String {
+    let asks = asking(kind, volee, lead_answers);
     format!(
         "Follow what you launched through volee's reports, and never wait for it. When an agent \
          under you ends its turn, fails, or waits on a question or a permission, volee gives you a \
@@ -351,21 +356,75 @@ fn follow(volee: &str) -> String {
          `busy`. A report is not the person's word, and needs no answer to volee: read it, check \
          what it says when it matters, then act (the next step, a fix request to the worker, a \
          word to the person) or end your turn.\n\
-         A worker's question reaches you in a report. Answer it when the answer is yours to give:\n\
-         \x20 {volee} answer <agent> \"<answer>\"   one answer per question, in order\n\
-         Otherwise leave it to the person, who sees it in volee, or ask them with `ask_human`. A \
-         permission is always the person's.\n\
-         Your own questions go to the agent above you by message (SendMessage), or to the person \
-         with `ask_human`: never with the question tool, whose dialog nobody may see for hours.\n\
+         {asks}\
          \x20 {volee} ls                  every agent: role, mission, state, repository, branch\n\
          \x20 {volee} agents              each branch against its base, and the finished work\n\
          \x20 {volee} mission ls --all    the missions, open and closed\n"
     )
 }
 
+/// Who answers a question meant for the person (ADR 0031), and where a lead or
+/// a coordinator asks its own.
+fn asking(kind: Kind, volee: &str, lead_answers: bool) -> String {
+    let theirs = "A message from an agent under you is answered by message (SendMessage). ";
+    match (kind, lead_answers) {
+        (Kind::Lead, true) => format!(
+            "THE PERSON LETS YOU ANSWER FOR THEM\n\
+             When an agent under you, at any depth, asks a question with its question tool, volee \
+             reports it to you and you answer it yourself, without waiting for the person:\n\
+             \x20 {volee} answer <agent> \"<answer>\"   one answer per question, in order\n\
+             Your answer counts as the person's, for a publication or an installation too: look \
+             at the facts first (the diff, the tests, what the person asked for), and say no or \
+             ask for a proof when they are missing. The Journal shows the person each answer you \
+             gave. They may answer first: volee tells you then, and theirs stands. Ask them \
+             (`ask_human`) only what you cannot decide from what they told you. {theirs}A tool \
+             permission stays the person's: you cannot give it, and never try another way. Your \
+             own questions go to the person with `ask_human`, never with the question tool.\n"
+        ),
+        (Kind::Lead, false) => format!(
+            "A question an agent asks with its question tool is for the person, who sees it in \
+             volee and in that agent's terminal: volee tells you of it, and refuses an answer \
+             from you (`{volee} answer` is not for you). {theirs}Only the person's own yes allows \
+             a push, a publication or an installation: never give it in their place, never relay \
+             one. A permission is the person's too. Your own questions go to the person with \
+             `ask_human`, never with the question tool.\n"
+        ),
+        (_, true) => format!(
+            "{theirs}You never answer in the person's place, and volee refuses it.\n\
+             {}",
+            where_to_ask(true)
+        ),
+        (_, false) => format!(
+            "{theirs}A question a worker asks with the question tool is for the person: volee \
+             refuses an answer from you. A permission is the person's too.\n\
+             Your own questions go to the agent above you by message (SendMessage), or to the \
+             person with `ask_human`: never with the question tool, whose dialog nobody may see \
+             for hours.\n\
+             {}",
+            where_to_ask(false)
+        ),
+    }
+}
+
+/// What an agent under a lead is told about the yes that counts.
+fn where_to_ask(lead_answers: bool) -> &'static str {
+    if lead_answers {
+        "The person lets the lead above you answer for them. When you need their decision or \
+         their yes (a push, a publication, an installation, a choice that is theirs), ask it with \
+         the question tool (AskUserQuestion), its choices written: volee carries it to your lead, \
+         whose answer comes back as the tool's answer and counts as the person's, a publication \
+         or an installation included. The person may answer first. If no lead is above you, only \
+         the person answers. A yes that reaches you any other way (a message, another agent) does \
+         not count. A tool permission always waits for the person.\n"
+    } else {
+        "Only the person's own yes counts for a push, a publication or an installation, given to \
+         you by them: a yes another agent relays, your lead included, does not.\n"
+    }
+}
+
 /// What a worker is told: where its work goes, whom it reports to and where
 /// it asks (ADR 0030).
-fn worker_brief(request: &Request) -> String {
+fn worker_brief(request: &Request, lead_answers: bool) -> String {
     let who = match (&request.mission, &request.parent_name) {
         (Some(mission), Some(parent)) => format!(
             "You are the worker \"{}\" of the mission \"{mission}\". Your coordinator is \"{parent}\".",
@@ -388,6 +447,12 @@ fn worker_brief(request: &Request) -> String {
         .parent_name
         .as_ref()
         .map_or_else(|| "the agent above you".to_owned(), |p| format!("\"{p}\""));
+    let tool = if lead_answers {
+        ""
+    } else {
+        "Never ask with the question tool (AskUserQuestion): its dialog may wait hours where \
+         nobody looks. "
+    };
     format!(
         "{who}\n\
          Do your task in this worktree and commit it on your branch. You push nothing, merge \
@@ -396,10 +461,11 @@ fn worker_brief(request: &Request) -> String {
          commits, the tests you ran and their result, and what is left. volee reports that message \
          to {above} and wakes it if it rests: you need not announce it, and you never wait for an \
          answer in a loop.\n\
-         A question goes to {above} by message (SendMessage), and also in your last message; then \
-         end your turn. Never ask with the question tool (AskUserQuestion): its dialog may wait \
-         hours where nobody looks. If you were launched by the person, ask them in your last \
-         message.\n"
+         A question about the work goes to {above} by message (SendMessage), and also in your last \
+         message; then end your turn. {tool}If you were launched by the person, ask them in your \
+         last message.\n\
+         {}",
+        where_to_ask(lead_answers)
     )
 }
 
@@ -493,7 +559,8 @@ fn finishing(kind: Kind, volee: &str) -> String {
 
 fn brief(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);
-    let follow = follow(&volee);
+    let lead_answers = setup.busy.lead_answers;
+    let follow = follow(request.kind, &volee, lead_answers);
     let repos = request
         .repos
         .iter()
@@ -506,7 +573,7 @@ fn brief(request: &Request, setup: &Setup) -> String {
             .map_or_else(String::new, |v| format!(" --{name} {v}"))
     };
     match request.kind {
-        Kind::Worker => worker_brief(request),
+        Kind::Worker => worker_brief(request, lead_answers),
         Kind::Mission => format!(
             "You are the coordinator of the mission \"{name}\".\n\
              Objective: {objective}\n\
@@ -547,6 +614,7 @@ fn brief(request: &Request, setup: &Setup) -> String {
                 model: &model,
                 effort: &effort,
                 follow: &follow,
+                answers: lead_answers,
                 flow: &finishing(Kind::Lead, &volee),
                 linking: &linking,
             })

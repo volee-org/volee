@@ -103,6 +103,26 @@ pub struct Snapshot {
     /// ones, the newest first.
     #[serde(default)]
     pub missions: Vec<MissionCard>,
+    /// The last requests that stopped waiting, and how, the oldest first.
+    #[serde(default)]
+    pub settled: Vec<Settled>,
+    /// Whether the person lets a lead answer their questions for them now
+    /// (`lead.answers` in `config.lua`, ADR 0031).
+    #[serde(default)]
+    pub lead_answers: bool,
+}
+
+/// A held request that no longer waits.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settled {
+    /// The id its card had.
+    pub id: String,
+    /// The session that asked.
+    pub session_id: String,
+    /// What it was: a permission or a question.
+    pub kind: DecisionKind,
+    /// How it ended, after "it was": `answered by the lead boss`.
+    pub how: String,
 }
 
 /// A mission volee launched.

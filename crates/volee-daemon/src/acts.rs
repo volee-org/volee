@@ -10,16 +10,18 @@ use serde_json::{Value, json};
 use volee_core::delivery::{PrState, PullRequest};
 use volee_git::MergedPullRequest;
 use volee_proto::act::{
-    Acted, AgentRef, BranchFate, ChangedFile, DecideParams, Decision, EditorInfo, EditorParams,
-    EditorRun, Extended, Finding, FixParams, IdParams, JournalLine, JournalPage, JournalParams,
-    MergeParams, ReviewView, Risk, RiskParams, RunIn, Settings, Tidied, TidyWorktree, WorkView,
-    WorktreeList, WorktreeRow,
+    Acted, AgentRef, AnswerParams, BranchFate, ChangedFile, DecideParams, Decision, EditorInfo,
+    EditorParams, EditorRun, Extended, Finding, FixParams, IdParams, JournalLine, JournalPage,
+    JournalParams, MergeParams, ReviewView, Risk, RiskParams, RunIn, Settings, Tidied,
+    TidyWorktree, WorkView, WorktreeList, WorktreeRow,
 };
 use volee_proto::methods::AgentCard;
-use volee_proto::ui::DecisionCard;
+use volee_proto::mission::display_name;
+use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_store::{JournalEntry, NewJournalEntry};
 
 use crate::actions::{Actions, Made};
+use crate::delegation::{self, Caller};
 use crate::error::DaemonError;
 use crate::questions::CARD_PREFIX;
 use crate::review::{Requested, Target};
@@ -62,8 +64,19 @@ fn acted(ok: bool, message: impl Into<String>) -> Acted {
 /// `decisions.decide`: a held hook, or a question asked with `ask_human`.
 pub(crate) async fn decide(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: DecideParams,
 ) -> Result<Acted, DaemonError> {
+    // An agent's own command never decides here: not a permission, and a
+    // question only through `decisions.answer`, which checks its role.
+    if let Caller::Agent(id) = caller_of(shared, peer, None).await.0 {
+        tracing::warn!(session = id, "an agent tried to decide for the person");
+        return Ok(acted(
+            false,
+            "refused: only the person decides here. A lead they let answer for them answers a \
+             question with `volee answer`",
+        ));
+    }
     if let Some(id) = params.id.strip_prefix(CARD_PREFIX) {
         return answer_question(shared, id, params.decision).await;
     }
@@ -79,20 +92,131 @@ pub(crate) async fn decide(
     match done {
         Ok(()) => {
             if let Some(card) = card {
-                record(shared, &card, &params.decision).await;
+                record(shared, &card, &params.decision, None).await;
             }
             Ok(acted(true, ""))
         }
         Err(crate::decisions::DecideError::Gone) => Ok(acted(
             false,
-            "this request is gone: it was answered in the terminal or it expired",
+            settled(&services, |s| s.id == params.id).map_or_else(
+                || "this request is gone: it was answered in the terminal or it expired".to_owned(),
+                |how| format!("this request is gone: it was {how}"),
+            ),
         )),
         Err(crate::decisions::DecideError::Invalid(why)) => Ok(acted(false, why)),
     }
 }
 
-/// Writes a decision in the journal, with the agent's branch when it has one.
-async fn record(shared: &Arc<Shared>, card: &DecisionCard, decision: &Decision) {
+/// How the newest request `which` picks ended.
+fn settled(
+    services: &Services,
+    which: impl Fn(&volee_proto::ui::Settled) -> bool,
+) -> Option<String> {
+    services
+        .decisions
+        .settled()
+        .into_iter()
+        .rev()
+        .find(|s| which(s))
+        .map(|s| s.how)
+}
+
+/// Who calls, and what volee sees now. The process table is only read when
+/// the process at the other end is known.
+pub(crate) async fn caller_of(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    says: Option<String>,
+) -> (Caller, Arc<Snapshot>) {
+    let snapshot = shared
+        .ui
+        .get()
+        .and_then(|ui| ui.newest())
+        .unwrap_or_default();
+    let line = match peer {
+        Some(pid) => blocking(move || {
+            use volee_mux::process::{Processes as _, Ps, lineage};
+            lineage(&Ps.parents(), &[pid])
+        })
+        .await
+        .unwrap_or_default(),
+        None => Vec::new(),
+    };
+    let caller = delegation::caller(&snapshot, &line, says.as_deref());
+    (caller, snapshot)
+}
+
+/// `decisions.answer`: the question an agent asked with its question tool,
+/// answered by the person from a shell, or by the lead above it (ADR 0031).
+pub(crate) async fn answer_agent(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: AnswerParams,
+) -> Result<Acted, DaemonError> {
+    let services = services(shared)?;
+    let (caller, snapshot) = caller_of(shared, peer, params.by).await;
+    let child = match crate::ui::session_named(&params.agent, &snapshot) {
+        Ok(session) => session,
+        Err(why) => return Ok(acted(false, why)),
+    };
+    let lead = match delegation::may_answer(&snapshot, &caller, &child, shared.delegation.on()) {
+        Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
+        Err(why) => return Ok(acted(false, why)),
+    };
+    let held = services
+        .decisions
+        .cards()
+        .into_iter()
+        .find(|c| c.session_id == child && c.kind == DecisionKind::Question);
+    let late = |services: &Services| {
+        settled(services, |s| {
+            s.session_id == child && s.kind == DecisionKind::Question
+        })
+        .map_or_else(
+            || {
+                format!(
+                    "no question of {} is held in volee now: it asks none, or its own terminal \
+                     asks it, where only the person answers",
+                    params.agent
+                )
+            },
+            |how| format!("too late: the question of {} was {how}", params.agent),
+        )
+    };
+    let Some(card) = held else {
+        return Ok(acted(false, late(&services)));
+    };
+    let answers = match volee_proto::act::answers_in_order(&card.questions, &params.answers) {
+        Ok(answers) => answers,
+        Err(why) => return Ok(acted(false, why)),
+    };
+    let decision = Decision::Answer { answers };
+    let how = lead.as_ref().map_or_else(
+        || "answered by the person in volee".to_owned(),
+        |(_, name)| format!("answered by the lead {name}"),
+    );
+    match services
+        .decisions
+        .decide_as(&card.id, decision.clone(), &how)
+    {
+        Ok(()) => {
+            record(shared, &card, &decision, lead.as_ref()).await;
+            Ok(acted(true, how))
+        }
+        Err(crate::decisions::DecideError::Gone) => Ok(acted(false, late(&services))),
+        Err(crate::decisions::DecideError::Invalid(why)) => Ok(acted(false, why)),
+    }
+}
+
+/// Writes a decision in the journal, with the agent's branch when it has one,
+/// and an answer among the events. `lead` is the session and the name of the
+/// lead that answered for the person.
+async fn record(
+    shared: &Arc<Shared>,
+    card: &DecisionCard,
+    decision: &Decision,
+    lead: Option<&(String, String)>,
+) {
     let Ok(actions) = actions(shared) else {
         return;
     };
@@ -117,14 +241,17 @@ async fn record(shared: &Arc<Shared>, card: &DecisionCard, decision: &Decision) 
                 None => format!("Denied: {}", card.summary),
             },
         ),
-        Decision::Answer { answers } => (
-            "answer",
-            answers
-                .iter()
-                .map(|(question, answer)| format!("Answered \"{question}\": {answer}"))
-                .collect::<Vec<_>>()
-                .join("; "),
-        ),
+        Decision::Answer { answers } => {
+            let who = lead.map_or_else(String::new, |(_, name)| format!(" by the lead {name}"));
+            (
+                "answer",
+                answers
+                    .iter()
+                    .map(|(question, answer)| format!("Answered{who} \"{question}\": {answer}"))
+                    .collect::<Vec<_>>()
+                    .join("; "),
+            )
+        }
         Decision::Terminal => (
             "terminal",
             format!("Left to the terminal: {}", card.summary),
@@ -136,6 +263,23 @@ async fn record(shared: &Arc<Shared>, card: &DecisionCard, decision: &Decision) 
         .and_then(|agent| Target::of(&agent));
     let name = card.asked_by.clone();
     let session = card.session_id.clone();
+    let automatic = lead.is_some();
+    let event = match decision {
+        Decision::Answer { answers } if name.is_none() => Some(volee_store::NewHookEvent {
+            received_at: now(),
+            event: ANSWERED.to_owned(),
+            session_id: Some(session.clone()),
+            cwd: None,
+            payload: json!({
+                "by": lead.map_or("person", |_| "lead"),
+                "by_session": lead.map(|(session, _)| session),
+                "by_name": lead.map(|(_, name)| name),
+                "answers": answers,
+            })
+            .to_string(),
+        }),
+        _ => None,
+    };
     let _ = blocking(move || {
         let (repo, branch, tip) = target.map_or_else(
             || (String::new(), name.unwrap_or(session), String::new()),
@@ -151,12 +295,19 @@ async fn record(shared: &Arc<Shared>, card: &DecisionCard, decision: &Decision) 
             tip: &tip,
             kind,
             ok: true,
-            automatic: false,
+            // Not the person's own hand when the lead answered for them.
+            automatic,
             message: &message,
         });
+        if let Some(event) = event {
+            actions.event(&event);
+        }
     })
     .await;
 }
+
+/// The event an answer given through volee leaves among the hooks.
+const ANSWERED: &str = "Answered";
 
 /// The person's answer to an `ask_human` question, which the agent reads
 /// when it next asks for its answers.
@@ -194,6 +345,7 @@ async fn answer_question(
         &Decision::Answer {
             answers: BTreeMap::from([(question.question.clone(), body)]),
         },
+        None,
     )
     .await;
     Ok(acted(true, ""))

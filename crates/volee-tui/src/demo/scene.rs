@@ -257,6 +257,8 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         now,
     );
     Snapshot {
+        settled: Vec::new(),
+        lead_answers: false,
         revision: 1,
         updated_at: Some(now),
         error: None,

@@ -40,7 +40,7 @@ and chose to have volee wake the parent.
   The report says who, what happened, the branch with its added and removed
   lines, commits and uncommitted changes, the child's last words (the
   `last_assistant_message` of its `Stop`), and for a question the question,
-  its choices and how to answer it. It is signed `From volee`, says nobody
+  its choices and who answers it. It is signed `From volee`, says nobody
   typed it, and asks for no answer to volee.
 - **No way of ending is silent.** A child whose process disappears in the
   middle of its turn (a crash, a kill) is reported as failed after a minute
@@ -89,9 +89,9 @@ and chose to have volee wake the parent.
   What ended before volee first made reports, or more than a day ago, is old
   news and is not reported: updating volee wakes nobody.
 - **A question never dies in a dialog nobody sees.** Its card stays in the
-  person's For you while volee holds it; its report reaches the parent, which
-  answers with `volee answer <agent> "<answer>"` when the answer is its own to
-  give, or asks the person. When the hold runs out the terminal asks; volee
+  person's For you while volee holds it, and its report reaches the parent.
+  Only the person answers it, or their lead when they let it
+  ([0031](0031-the-lead-answers-for-the-person.md)). When the hold runs out the terminal asks; volee
   keeps it under For you with "answer in its terminal", and the parent is told
   where to answer.
 - **Briefs.** A worker launched by volee gets one: commit on its branch, end

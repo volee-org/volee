@@ -8,6 +8,17 @@ use super::*;
 
 const NOW: i64 = 10_000_000;
 
+/// The events when the person lets no lead answer for them.
+fn events(
+    snapshot: &Snapshot,
+    stops: &HashMap<String, StopFacts>,
+    launched: &HashSet<String>,
+    program: &str,
+    now: i64,
+) -> Vec<Event> {
+    super::events(snapshot, stops, launched, false, program, now)
+}
+
 fn agent(id: &str, place: Place, parent: Option<&str>, state: AgentState) -> UiAgent {
     UiAgent {
         session_id: id.to_owned(),
@@ -208,7 +219,7 @@ fn a_question_reaches_the_parent_with_its_choices_and_how_to_answer() {
         text.contains("\"Which port?\" (choices: 1. 8080, 2. 9090)"),
         "{text}"
     );
-    assert!(text.contains("/opt/volee answer api"), "{text}");
+    assert!(!text.contains("/opt/volee answer"), "{text}");
     assert!(text.contains("For you"), "{text}");
     // Its hold runs out: the terminal asks the same question, said once.
     let mut file = File::default();
@@ -1009,4 +1020,27 @@ fn a_restart_between_a_report_and_its_delivery_loses_nothing_and_repeats_nothing
         panic!("one wake for both: {steps:?}");
     };
     assert_eq!(sent, &ids);
+}
+
+#[test]
+fn with_the_lead_answering_a_question_wakes_it_at_any_depth_and_only_tells_the_coordinator() {
+    let mut asking = rested("api", "coord", 0);
+    asking.state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    let mut tree = mission_tree(asking);
+    tree.decisions
+        .push(card("d1", "api", DecisionKind::Question));
+    let found = super::events(&tree, &no_stops(), &HashSet::new(), true, "volee", NOW);
+    assert_eq!(found.len(), 2, "{found:?}");
+    let to = |parent: &str| found.iter().find(|e| e.parent == parent).expect("told");
+    assert!(to("lead").text.contains("volee answer api \"<answer>\""));
+    assert!(to("lead").what.wakes() && !to("coord").what.wakes());
+    assert!(!to("coord").text.contains("volee answer"));
+    // Two levels up is still above: the report is not taken back.
+    let mut file = File::default();
+    file.record(found.clone(), true, NOW);
+    assert_eq!(file.withdraw(&tree, NOW), Vec::new());
+    tree.decisions.clear();
+    assert_eq!(file.withdraw(&tree, NOW).len(), 2);
 }

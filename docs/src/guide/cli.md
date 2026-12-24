@@ -79,6 +79,7 @@ volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
 
+An answer given through volee is an `Answered` event, by you or by the lead.
 `volee events` reads the database, so it works with the daemon stopped.
 
 `volee mission close` closes a mission exactly as `space a c` does, with the
@@ -136,9 +137,12 @@ volee answer <agent> "<answer>" ["<answer>" ...]
 ```
 
 answers the question an agent asked, held in volee, as you would in the
-interface: one answer per question, in order. It is for the agent above it,
-which hears of the question in a report; it never answers a permission, and a
-question that waits in its own terminal is answered there.
+interface: one answer per question, in order. Typed by an agent, it is
+refused, unless that agent is the lead above the one that asks and you let it
+([`lead.answers`](configuration.md#lead)). It never answers a permission, and a
+question that waits in its own terminal is answered there. While that setting
+is on, `volee link` typed by an agent is refused too, unless it is a lead and
+the session is under no other lead.
 
 ```sh
 volee propose -- git push -u origin my-branch

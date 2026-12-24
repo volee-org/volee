@@ -127,6 +127,15 @@ to the parent's next `UserPromptSubmit`, `PreToolUse`, `PostToolUse` or
 delivery is confirmed by its transcript. Each step is a `report` line of the
 journal.
 
+## Who answers
+
+`delegation.rs` ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md))
+says who may answer a held question: the caller is found from the process at
+the other end of the socket and its ancestors, against the processes of the
+listed agents. No agent is the person. The lead above the agent that asks
+passes when `lead.answers` is set, read again each time `config.lua` changes;
+any other agent is refused.
+
 ## Leads and missions
 
 What volee launches is recorded: who is a lead, a coordinator or a worker, for

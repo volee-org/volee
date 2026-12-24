@@ -1,0 +1,82 @@
+# 0031. The lead may answer for the person, when they let it
+
+- Status: Accepted
+- Date: 2026-12-24
+
+## Context
+
+A question asked with Claude Code's question tool is held by volee for the
+person ([0027](0027-question-through-its-dialog.md)). Away from the machine,
+nobody answers it, and the work stops: on 2026-12-20 a release waited two days
+on one such question ([0030](0030-reports-to-the-parent.md)).
+
+The person talks to one session, their lead, and already told it what they
+want. They asked that the lead can answer in their place, a publication or an
+installation included, and that it is a choice: nothing changes for who does
+not make it.
+
+Two things made this unsafe before. `volee answer` accepted any caller, so a
+worker could have answered its own question. And the agents were told
+different things about whose yes counts, so an agent under a lead rightly
+refused a yes it could not check.
+
+## Decision
+
+- **One setting, off by default:** `lead = { answers = true }` in
+  `config.lua`. The daemon reads it again whenever the file changes, without a
+  restart; a file that does not load means off. `volee config check` shows it,
+  and the Journal has a `setting` line each time it changes.
+- **Only the lead above.** On, a question asked with the question tool by any
+  agent under a lead, at any depth, may be answered by that lead with
+  `volee answer <agent> "<answer>"`. A worker, a coordinator, another lead and
+  a session on its own are refused, with who may answer. Off, every agent is
+  refused, and the person's card stays.
+- **The daemon checks who calls, from the machine.** The process at the other
+  end of the socket, and its ancestors, are compared with the processes of the
+  agents volee lists; the nearest agent is the caller. The session a command
+  says it is only counts when no ancestor is an agent, as for an agent whose
+  commands run elsewhere. The interface's own way to decide
+  (`decisions.decide`) is closed to agents altogether.
+- **A role cannot be taken to get the right.** While the setting is on, only
+  the person and a lead change a role (`volee link`), and a lead never takes a
+  session another lead has: a coordinator cannot make itself the lead of its
+  workers.
+- **The question reaches the lead.** On, the report of
+  [0030](0030-reports-to-the-parent.md) goes to the lead, waking it, whatever
+  the depth; a coordinator in between is only told, and is not woken.
+- **The first answer wins.** The person still sees the card and may answer in
+  volee or in the terminal. Whoever comes second is told how it ended:
+  "answered by the lead boss", "answered by the person in volee", "answered in
+  its terminal".
+- **It is written down.** The Journal says `Answered by the lead <name>`, with
+  the question and the answer, and shows `lead` as who did it. `volee events`
+  has an `Answered` event with who answered, the person or the lead.
+- **The briefs say whose yes counts.** On, a worker and a coordinator are told
+  to ask with the question tool, and that the lead's answer that comes back
+  through it counts as the person's; a yes that arrives in a message does not,
+  since nothing proves it. Off, only the person's own yes counts.
+- **A tool permission is not part of this.** It stays the person's: it is
+  Claude Code's own guard on what may run, and a lead that could lift it would
+  remove the last check on itself. So is a question asked with `ask_human`,
+  which is addressed to the person by name.
+
+## Consequences
+
+- With the setting on, work under a lead no longer stops on a question while
+  the person is away. The lead can say yes to something they would have
+  refused; the Journal is where they see it, after the fact.
+- An agent already running keeps the brief it started with: it may still ask
+  by message, or refuse a relayed yes. The rights themselves change at once.
+- This guards against an agent that oversteps, not against a hostile program:
+  anything that runs as the user can edit `config.lua`, and a process that
+  detaches from its agent no longer has it as an ancestor.
+- A question of an agent with no lead above it waits for the person, on or off.
+
+## Alternatives considered
+
+- **Let the parent answer** (what 0030 first did): a coordinator would then
+  give the person's yes, and off would mean nothing.
+- **Trust the session id the command gives:** simple, and any agent can write
+  another one.
+- **Tell it in the briefs only:** a text is not a guard.
+- **Let the lead answer permissions too:** see above.

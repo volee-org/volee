@@ -1101,6 +1101,8 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
         let by = match (entry.automatic, entry.kind.as_str()) {
             // A mission an agent closed because the person asked it to.
             (true, "close") => "agent",
+            // A question the lead answered for the person (ADR 0031).
+            (true, "answer") => "lead",
             (true, _) => "auto",
             (false, _) => "you",
         };

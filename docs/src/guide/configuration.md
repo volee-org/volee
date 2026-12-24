@@ -20,7 +20,8 @@ volee config check                         # run it and show what it sets
 volee config path                          # where it is
 ```
 
-Restart the daemon after changing `config.lua` (`volee daemon stop`; the next
+Restart the daemon after changing `config.lua`, except for
+[`lead`](#lead) (`volee daemon stop`; the next
 command starts it). A `config.lua` written while the daemon runs without one is
 picked up as it is.
 
@@ -141,6 +142,15 @@ under an idle card in the tree. See
 | --- | --- | --- |
 | `enabled` | `true` | When a worker ends its turn, fails or asks, the agent above it (its coordinator or its lead) gets a short report, and a lead hears when a coordinator and all its workers rest ([ADR 0030](../adr/0030-reports-to-the-parent.md)). |
 | `wake` | `true` | A parent at rest is woken on its socket, or resumed when its session stopped, at most once a minute. `false`: the report waits for its next turn. |
+
+## lead
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `answers` | `false` | `true`: the lead above an agent may answer, in your place, a question that agent asks with its question tool, at any depth ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md)). Its yes counts as yours, to publish or to install included. You may still answer first; the Journal says who did. Tool permissions and questions asked with `ask_human` stay yours. |
+
+This one is read as soon as the file changes, without restarting the daemon.
+Agents already running keep the instructions they started with.
 
 ## notifications
 

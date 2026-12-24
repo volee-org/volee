@@ -36,6 +36,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0028](0028-closing-a-mission-tidies.md) | Closing a mission tidies what is proven done, and a lead may close it when asked |
 | [0029](0029-stale-window-warning.md) | A window older than the installed volee says so |
 | [0030](0030-reports-to-the-parent.md) | The agent above another hears when it ends, fails or asks, and is woken |
+| [0031](0031-the-lead-answers-for-the-person.md) | The lead may answer for the person, when they let it |
 | [0032](0032-sound-when-an-agent-needs-you.md) | The daemon plays a sound when an agent needs you |
 | [0033](0033-agent-description.md) | Each agent has a one-line description, written once by a small model |
 | [0035](0035-closing-deletes-proven-branches.md) | Closing a mission deletes the branches and stops the programs it left, by proof |

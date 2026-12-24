@@ -106,10 +106,20 @@ struct CachedMeta {
 }
 
 impl Ui {
+    /// The newest snapshot.
+    pub(crate) fn newest(&self) -> Option<Arc<Snapshot>> {
+        self.latest.borrow().clone()
+    }
+
     /// The snapshots, as they are published.
     pub(crate) fn snapshots(&self) -> watch::Receiver<Option<Arc<Snapshot>>> {
         self.latest.clone()
     }
+}
+
+/// The one session `who` names, by name, id or the start of its id.
+pub(crate) fn session_named(who: &str, snapshot: &Snapshot) -> Result<String, String> {
+    roles::session_of(who, &snapshot.agents)
 }
 
 /// Starts the task that keeps the snapshot, when there is an agents view.
@@ -235,10 +245,16 @@ async fn feed(
             .map(|decisions| decisions.cards())
             .unwrap_or_default();
         cards.extend(shared.questions.cards());
+        let settled = decisions
+            .as_ref()
+            .map(|decisions| decisions.settled())
+            .unwrap_or_default();
         let reader = Arc::clone(&sources);
-        let built = tokio::task::spawn_blocking(move || reader.snapshot(&view, cards)).await;
+        let built =
+            tokio::task::spawn_blocking(move || reader.snapshot(&view, cards, settled)).await;
         match built {
             Ok(mut snapshot) => {
+                snapshot.lead_answers = shared.delegation.on();
                 // The time of the reading moves at every poll and is not a
                 // change.
                 let same = |a: &Snapshot, b: &Snapshot| {
@@ -246,6 +262,8 @@ async fn feed(
                         && a.decisions == b.decisions
                         && a.error == b.error
                         && a.missions == b.missions
+                        && a.settled == b.settled
+                        && a.lead_answers == b.lead_answers
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
@@ -371,6 +389,7 @@ pub(crate) async fn put_record(
 /// interfaces. Nothing is typed into the session and it is not moved.
 pub(crate) async fn link_role(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: LinkParams,
 ) -> Result<Linked, DaemonError> {
     let unavailable = || DaemonError::Unavailable("this daemon cannot keep roles".to_owned());
@@ -389,6 +408,10 @@ pub(crate) async fn link_role(
     let agents = &agents;
     let bad = |why: String| DaemonError::InvalidParams(why);
     let session = roles::session_of(&params.session, agents).map_err(bad)?;
+    if shared.delegation.on() {
+        let (caller, now) = crate::acts::caller_of(shared, peer, None).await;
+        crate::delegation::may_link(&now, &caller, &session).map_err(bad)?;
+    }
     match &params.role {
         Role::Coordinator {
             lead: Some(lead), ..
@@ -855,7 +878,12 @@ impl Sources {
         hooks::pane_variables(&store, session)
     }
 
-    fn snapshot(&self, view: &AgentsView, decisions: Vec<DecisionCard>) -> Snapshot {
+    fn snapshot(
+        &self,
+        view: &AgentsView,
+        decisions: Vec<DecisionCard>,
+        settled: Vec<volee_proto::ui::Settled>,
+    ) -> Snapshot {
         let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
         if let Some(registry) = self.files.external_registry.as_deref()
             && let Ok(text) = std::fs::read_to_string(registry)
@@ -924,6 +952,8 @@ impl Sources {
             agents,
             decisions,
             missions,
+            settled,
+            lead_answers: false,
         }
     }
 

@@ -31,6 +31,15 @@ method!(
     Acted
 );
 method!(
+    /// Answers the question an agent asked with its question tool: the person
+    /// from a shell, or the lead above that agent when they let it
+    /// (ADR 0031). The daemon checks who calls.
+    AnswerAgent,
+    "decisions.answer",
+    AnswerParams,
+    Acted
+);
+method!(
     /// Keeps a held question waiting while the person types.
     Extend,
     "decisions.extend",
@@ -175,6 +184,58 @@ pub struct DecideParams {
     pub id: String,
     /// What was chosen.
     pub decision: Decision,
+}
+
+/// The answers `given` in order, by the text of each of the card's
+/// `questions`.
+///
+/// # Errors
+///
+/// When there is not one answer per question; the error lists the questions.
+pub fn answers_in_order(
+    questions: &serde_json::Value,
+    given: &[String],
+) -> Result<BTreeMap<String, String>, String> {
+    let texts: Vec<&str> = questions
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|q| q.get("question").and_then(serde_json::Value::as_str))
+        .collect();
+    if texts.is_empty() {
+        return Err("the question has no text volee can answer".to_owned());
+    }
+    if given.len() != texts.len() {
+        let list: Vec<String> = texts
+            .iter()
+            .enumerate()
+            .map(|(i, text)| format!("  {}. {text}", i + 1))
+            .collect();
+        return Err(format!(
+            "it asks {} question(s), {} answer(s) given: one answer per question, in order:\n{}",
+            texts.len(),
+            given.len(),
+            list.join("\n")
+        ));
+    }
+    Ok(texts
+        .into_iter()
+        .map(str::to_owned)
+        .zip(given.iter().map(|a| a.trim().to_owned()))
+        .collect())
+}
+
+/// Parameters of [`AnswerAgent`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnswerParams {
+    /// The agent that asks: its name, its session id or the start of it.
+    pub agent: String,
+    /// One answer per question, in order.
+    pub answers: Vec<String>,
+    /// The session the caller says it is; the daemon believes its process
+    /// first.
+    #[serde(default)]
+    pub by: Option<String>,
 }
 
 /// A held request or question, by its id.
@@ -638,5 +699,20 @@ mod tests {
         );
         let terminal = serde_json::to_string(&Decision::Terminal).unwrap();
         assert_eq!(terminal, r#"{"action":"terminal"}"#);
+    }
+
+    #[test]
+    fn one_answer_per_question_in_order() {
+        let questions = serde_json::json!([
+            {"question": "Which port?", "options": [{"label": "8080"}]},
+            {"question": "Which host?"}
+        ]);
+        let given = vec!["8080".to_owned(), " local ".to_owned()];
+        let answers = answers_in_order(&questions, &given).expect("two for two");
+        assert_eq!(answers["Which port?"], "8080");
+        assert_eq!(answers["Which host?"], "local");
+        let error = answers_in_order(&questions, &given[..1]).expect_err("one is missing");
+        assert!(error.contains("2. Which host?"), "{error}");
+        assert!(answers_in_order(&serde_json::Value::Null, &given).is_err());
     }
 }

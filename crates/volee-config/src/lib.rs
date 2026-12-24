@@ -122,6 +122,8 @@ pub struct Config {
     /// What the agent above another hears when it finishes, fails or asks
     /// (ADR 0030).
     pub reports: Reports,
+    /// What the person lets their lead do for them (ADR 0031).
+    pub lead: Lead,
     /// The person's editors, the first one first. When empty, the editors of
     /// the personal `rules.lua` are used, then `nvim`.
     pub editors: Vec<EditorEntry>,
@@ -276,6 +278,17 @@ impl Default for Reports {
             wake: true,
         }
     }
+}
+
+/// What the person lets a lead do in their place (ADR 0031). Nothing, unless
+/// they say so.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Lead {
+    /// Whether the lead above an agent may answer, for the person, a question
+    /// that agent asks them. Its yes counts as theirs, a publication or an
+    /// installation included; a tool permission stays theirs.
+    pub answers: bool,
 }
 
 /// System notifications from the daemon, for a request that arrives while no
@@ -902,6 +915,19 @@ mod tests {
         let quiet = parse("return { reports = { wake = false } }").unwrap();
         assert!(quiet.reports.enabled && !quiet.reports.wake);
         assert!(parse("return { reports = { wakes = false } }").is_err());
+    }
+
+    #[test]
+    fn the_lead_answers_nothing_until_the_person_says_so() {
+        assert!(!Config::default().lead.answers);
+        assert!(
+            parse("return { lead = { answers = true } }")
+                .unwrap()
+                .lead
+                .answers
+        );
+        assert!(parse("return { lead = { answer = true } }").is_err());
+        assert!(parse("return { lead = { answers = 'yes' } }").is_err());
     }
 
     #[test]

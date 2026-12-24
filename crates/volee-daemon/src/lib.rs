@@ -14,6 +14,7 @@ mod assess;
 mod chime;
 mod clock;
 mod decisions;
+mod delegation;
 mod describe;
 mod error;
 mod evidence;

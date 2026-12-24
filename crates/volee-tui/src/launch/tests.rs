@@ -478,3 +478,50 @@ fn a_lead_closes_a_mission_only_when_the_person_asks_and_a_coordinator_never() {
     // Nothing in either brief lets an agent decide to close on its own.
     assert!(!lead.contains("a mission ends when they say so"));
 }
+
+/// The brief of `kind`, with the person's setting as given.
+fn told(kind: Kind, lead_answers: bool) -> String {
+    let mut setup = setup();
+    setup.busy.lead_answers = lead_answers;
+    let request = Request {
+        kind,
+        name: "chief".into(),
+        parent_name: Some("boss".into()),
+        ..worker()
+    };
+    let text = plan(&request, &setup, "id-9", Where::Background)
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(!text.contains('\u{2014}'));
+    text
+}
+
+#[test]
+fn the_briefs_say_whose_yes_counts() {
+    for kind in [Kind::Worker, Kind::Mission] {
+        let off = told(kind, false);
+        assert!(off.contains("Only the person's own yes counts"), "{off}");
+        assert!(off.contains("your lead included, does not"), "{off}");
+        assert!(!off.contains("counts as the person's"), "{off}");
+        let on = told(kind, true);
+        assert!(
+            on.contains("lets the lead above you answer for them"),
+            "{on}"
+        );
+        assert!(on.contains("counts as the person's, a publication"), "{on}");
+        assert!(on.contains("AskUserQuestion"), "{on}");
+        assert!(!on.contains("never with the question tool"), "{on}");
+        assert!(!on.contains("Never ask with the question tool"), "{on}");
+        assert!(!on.contains("Only the person's own yes"), "{on}");
+    }
+    let off = told(Kind::Lead, false);
+    assert!(off.contains("never give it in their place"), "{off}");
+    assert!(off.contains("Never answer in their place"), "{off}");
+    assert!(!off.contains("answer <agent>"), "{off}");
+    let on = told(Kind::Lead, true);
+    assert!(on.contains("THE PERSON LETS YOU ANSWER FOR THEM"), "{on}");
+    assert!(on.contains("answer <agent> \"<answer>\""), "{on}");
+    assert!(on.contains("permission stays the person's"), "{on}");
+}

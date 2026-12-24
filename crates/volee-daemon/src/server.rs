@@ -69,6 +69,8 @@ pub(crate) struct Shared {
     /// The forge client, for the pull request of a finished change.
     pub(crate) forge_client: Option<Arc<dyn volee_git::Forge>>,
     pub(crate) settings: volee_config::Config,
+    /// Whether the lead may answer for the person, read live.
+    pub(crate) delegation: Arc<crate::delegation::Setting>,
     /// Where fix requests are delivered and confirmed.
     pub(crate) fix: crate::actions::FixSources,
     /// The agents view, when configured and Claude Code is available.
@@ -161,6 +163,7 @@ impl Daemon {
             git: config.evidence.git.clone(),
             forge_client: config.evidence.forge.clone(),
             settings: config.evidence.settings.clone(),
+            delegation: Arc::new(crate::delegation::Setting::new(config.paths.config_file())),
             fix: config.evidence.fix.clone(),
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
@@ -456,6 +459,7 @@ fn spawn_reports(
             path,
             database: database.to_path_buf(),
             settings: shared.settings.reports,
+            delegation: Arc::clone(&shared.delegation),
             actions: Arc::clone(actions),
             agents: Arc::clone(&found.agents),
             snapshots: ui.snapshots(),
@@ -626,6 +630,11 @@ fn warn_if_others_can_enter(dir: &Path) {
 }
 
 async fn serve_connection(stream: UnixStream, shared: Arc<Shared>) {
+    // Which process is at the other end: an agent's command is known by it.
+    let peer = stream
+        .peer_cred()
+        .ok()
+        .and_then(|peer| u32::try_from(peer.pid()?).ok());
     let (read, mut write) = stream.into_split();
     let (outgoing, mut lines_out) = mpsc::unbounded_channel::<String>();
     let writer = tokio::spawn(async move {
@@ -666,7 +675,7 @@ async fn serve_connection(stream: UnixStream, shared: Arc<Shared>) {
         let shared = Arc::clone(&shared);
         let outgoing = outgoing.clone();
         tasks.spawn(async move {
-            let result = dispatch(&shared, &request.method, request.params).await;
+            let result = dispatch(&shared, peer, &request.method, request.params).await;
             if let Some(id) = request.id {
                 send(&outgoing, &response(Some(id), result));
             }

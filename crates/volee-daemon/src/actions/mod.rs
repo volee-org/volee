@@ -183,6 +183,13 @@ impl Actions {
         self.changed();
     }
 
+    /// Stores an event of volee's own beside the hooks, for `volee events`.
+    pub(crate) fn event(&self, event: &volee_store::NewHookEvent) {
+        if let Err(error) = self.lock().append_hook_event(event) {
+            tracing::warn!(%error, "cannot store an event");
+        }
+    }
+
     /// The latest entries of the journal, newest first.
     pub(crate) fn journal(&self, limit: u32) -> Vec<JournalEntry> {
         self.lock().journal(limit).unwrap_or_default()

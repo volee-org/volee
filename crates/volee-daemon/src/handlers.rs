@@ -21,6 +21,7 @@ use crate::server::Shared;
 /// Dispatches a request to its handler and returns the JSON result.
 pub(crate) async fn dispatch(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     method: &str,
     params: Value,
 ) -> Result<Value, RpcError> {
@@ -43,7 +44,12 @@ pub(crate) async fn dispatch(
             respond(crate::ui::put_record(shared, parse::<RecordsPut>(params)?).await)
         }
         volee_proto::roles::RolesLink::NAME => respond(
-            crate::ui::link_role(shared, parse::<volee_proto::roles::RolesLink>(params)?).await,
+            crate::ui::link_role(
+                shared,
+                peer,
+                parse::<volee_proto::roles::RolesLink>(params)?,
+            )
+            .await,
         ),
         volee_proto::notice::RolesTell::NAME => {
             respond(acts::tell_role(shared, parse::<volee_proto::notice::RolesTell>(params)?).await)
@@ -54,7 +60,12 @@ pub(crate) async fn dispatch(
         RecordsClose::NAME => {
             respond(crate::ui::close_record(shared, parse::<RecordsClose>(params)?).await)
         }
-        act::Decide::NAME => respond(acts::decide(shared, parse::<act::Decide>(params)?).await),
+        act::Decide::NAME => {
+            respond(acts::decide(shared, peer, parse::<act::Decide>(params)?).await)
+        }
+        act::AnswerAgent::NAME => {
+            respond(acts::answer_agent(shared, peer, parse::<act::AnswerAgent>(params)?).await)
+        }
         act::Extend::NAME => respond(acts::extend(shared, &parse::<act::Extend>(params)?)),
         act::WorkGet::NAME => respond(acts::work(shared, parse::<act::WorkGet>(params)?).await),
         act::SetRisk::NAME => respond(acts::set_risk(shared, parse::<act::SetRisk>(params)?).await),
