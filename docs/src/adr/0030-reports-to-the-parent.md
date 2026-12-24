@@ -33,16 +33,27 @@ and chose to have volee wake the parent.
 - **A report goes to the parent.** When a worker ends its turn and rests,
   fails, or waits on a question or a permission, volee makes a short report
   for the agent above it: its coordinator, or its lead when it has no mission.
-  When a coordinator rests after all its workers rested, its lead gets one.
+  When a coordinator rests after all its workers rested, its lead gets one,
+  but only once the coordinator has read what its workers' reports said: a lead
+  told before that would hear "all is at rest" of a mission about to go on. A
+  coordinator with no worker reports the end of its turn like a worker.
   The report says who, what happened, the branch with its added and removed
   lines, commits and uncommitted changes, the child's last words (the
   `last_assistant_message` of its `Stop`), and for a question the question,
   its choices and how to answer it. It is signed `From volee`, says nobody
   typed it, and asks for no answer to volee.
+- **No way of ending is silent.** A child whose process disappears in the
+  middle of its turn (a crash, a kill) is reported as failed after a minute
+  without a hook, even when Claude Code no longer lists it. One that ends its
+  turn with a background task still running is reported after 10 minutes, since
+  a server it left behind may never end. A message a child sends to a parent
+  whose session is stopped is only queued by Claude Code: volee quotes it in a
+  report that brings the parent back.
 - **It rides on the parent's next hook while it works**, as
   `additionalContext` of `UserPromptSubmit`, `PreToolUse`, `PostToolUse` or
   `SessionStart`, exactly like the notice of a role. Every report that waits
-  goes with that one hook.
+  goes with that one hook. A hook sent from within a subagent of the parent
+  carries nothing: its answer would reach the subagent only.
 - **A parent at rest is woken; a stopped one is resumed.** This replaces "volee
   never wakes a session" of [0025](0025-roles-and-the-space-menu.md), and the
   "volee does not wake you" said to a lead and a coordinator under
@@ -57,13 +68,18 @@ and chose to have volee wake the parent.
 - **Guards.** At most one wake a minute per parent; a report waits 5 seconds
   so that the ones that follow it go in the same wake. Each report is about
   one event of one child and is said once (its key: the end of a turn by its
-  time, a question by its card). A parent's own turn is never reported to it.
+  `Stop`, a question by its card). A parent's own turn is never reported to it.
   The end of a coordinator's turn reaches its lead only when one of its workers
   did something since the last time and the coordinator rested after it, so a
   turn a report caused cannot make another report. A permission is told but
   never wakes by itself: only the person gives it. A closed mission reports
   nothing. A report that waited 24 hours, or whose parent Claude Code no
-  longer lists, or that three wakes could not deliver, is *not delivered*.
+  longer lists, or that three wakes could not deliver, is *not delivered*; when
+  that parent is a coordinator, its lead is told instead. A report that no
+  longer holds is taken back before it leaves: its question was answered, or
+  its mission was closed (it must not resume a coordinator the close stopped).
+  What ended before volee first made reports, or more than a day ago, is old
+  news and is not reported: updating volee wakes nobody.
 - **A question never dies in a dialog nobody sees.** Its card stays in the
   person's For you while volee holds it; its report reaches the parent, which
   answers with `volee answer <agent> "<answer>"` when the answer is its own to

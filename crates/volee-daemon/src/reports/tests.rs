@@ -91,10 +91,10 @@ fn a_worker_that_ended_its_turn_is_reported_once_to_its_coordinator() {
         StopFacts {
             last_words: Some("All tests pass and the branch is committed.".to_owned()),
             background_tasks: 0,
-            turn: None,
+            ..StopFacts::default()
         },
     )]);
-    let found = events(&tree, &stops, "volee", NOW);
+    let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
     assert_eq!(found.len(), 1, "{found:?}");
     let event = &found[0];
     assert_eq!((event.parent.as_str(), event.what), ("coord", What::Ended));
@@ -114,28 +114,40 @@ fn a_worker_that_ended_its_turn_is_reported_once_to_its_coordinator() {
     );
     assert!(event.text.contains("All tests pass"), "{}", event.text);
     let mut file = File::default();
-    assert_eq!(file.record(found.clone(), NOW).len(), 1);
-    assert!(file.record(found, NOW + 5000).is_empty(), "said once");
+    assert_eq!(file.record(found.clone(), true, NOW).len(), 1);
+    assert!(file.record(found, true, NOW + 5000).is_empty(), "said once");
 }
 
 #[test]
 fn a_stop_that_may_be_followed_or_that_leaves_tasks_running_is_not_an_end() {
     let young = mission_tree(rested("api", "coord", SETTLE_MS - 1));
-    assert_eq!(events(&young, &no_stops(), "volee", NOW), Vec::new());
+    assert_eq!(
+        events(&young, &no_stops(), &HashSet::new(), "volee", NOW),
+        Vec::new()
+    );
     let tasks = HashMap::from([(
         "api".to_owned(),
         StopFacts {
             last_words: None,
             background_tasks: 1,
-            turn: None,
+            ..StopFacts::default()
         },
     )]);
     let busy_behind = mission_tree(rested("api", "coord", 60_000));
-    assert_eq!(events(&busy_behind, &tasks, "volee", NOW), Vec::new());
+    assert_eq!(
+        events(&busy_behind, &tasks, &HashSet::new(), "volee", NOW),
+        Vec::new()
+    );
     let mut working = rested("api", "coord", 60_000);
     working.state = Some(AgentState::Working);
     assert_eq!(
-        events(&mission_tree(working), &no_stops(), "volee", NOW),
+        events(
+            &mission_tree(working),
+            &no_stops(),
+            &HashSet::new(),
+            "volee",
+            NOW
+        ),
         Vec::new()
     );
 }
@@ -146,7 +158,7 @@ fn a_worker_straight_under_a_lead_reports_to_the_lead() {
         agent("lead", Place::Lead, None, AgentState::Idle),
         rested("docs", "lead", 20_000),
     ]);
-    let found = events(&tree, &no_stops(), "volee", NOW);
+    let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].parent, "lead");
 }
@@ -160,12 +172,18 @@ fn nothing_is_reported_in_a_closed_mission_nor_to_a_session_on_its_own() {
         closed_on: Some("2026-12-23".to_owned()),
         summary: None,
     });
-    assert_eq!(events(&tree, &no_stops(), "volee", NOW), Vec::new());
+    assert_eq!(
+        events(&tree, &no_stops(), &HashSet::new(), "volee", NOW),
+        Vec::new()
+    );
     let own = snapshot(vec![
         agent("solo", Place::Own, None, AgentState::Idle),
         rested("api", "solo", 20_000),
     ]);
-    assert_eq!(events(&own, &no_stops(), "volee", NOW), Vec::new());
+    assert_eq!(
+        events(&own, &no_stops(), &HashSet::new(), "volee", NOW),
+        Vec::new()
+    );
 }
 
 #[test]
@@ -182,7 +200,7 @@ fn a_question_reaches_the_parent_with_its_choices_and_how_to_answer() {
     let mut tree = mission_tree(asking);
     tree.decisions
         .push(card("d1", "api", DecisionKind::Question));
-    let found = events(&tree, &no_stops(), "/opt/volee", NOW);
+    let found = events(&tree, &no_stops(), &HashSet::new(), "/opt/volee", NOW);
     assert_eq!(found.len(), 1, "{found:?}");
     let text = &found[0].text;
     assert_eq!(found[0].what, What::Question);
@@ -194,12 +212,18 @@ fn a_question_reaches_the_parent_with_its_choices_and_how_to_answer() {
     assert!(text.contains("For you"), "{text}");
     // Its hold runs out: the terminal asks the same question, said once.
     let mut file = File::default();
-    file.record(found, NOW);
+    file.record(found, true, NOW);
     tree.decisions.clear();
-    let later = events(&tree, &no_stops(), "/opt/volee", NOW + 3_600_000);
+    let later = events(
+        &tree,
+        &no_stops(),
+        &HashSet::new(),
+        "/opt/volee",
+        NOW + 3_600_000,
+    );
     assert_eq!(later.len(), 1);
     assert!(later[0].key.starts_with("qt:"));
-    assert_eq!(file.record(later, NOW + 3_600_000), Vec::new());
+    assert_eq!(file.record(later, true, NOW + 3_600_000), Vec::new());
 }
 
 #[test]
@@ -213,7 +237,13 @@ fn a_question_volee_never_held_is_said_with_where_to_answer() {
         },
     );
     asking.since = Some(NOW - 2000);
-    let found = events(&mission_tree(asking), &no_stops(), "volee", NOW);
+    let found = events(
+        &mission_tree(asking),
+        &no_stops(),
+        &HashSet::new(),
+        "volee",
+        NOW,
+    );
     assert_eq!(found.len(), 1);
     assert!(
         found[0].text.contains("in its own terminal"),
@@ -221,7 +251,7 @@ fn a_question_volee_never_held_is_said_with_where_to_answer() {
         found[0].text
     );
     let mut file = File::default();
-    assert_eq!(file.record(found, NOW).len(), 1);
+    assert_eq!(file.record(found, true, NOW).len(), 1);
 }
 
 #[test]
@@ -238,11 +268,11 @@ fn a_permission_is_told_but_never_wakes_by_itself() {
     let mut tree = mission_tree(waiting);
     tree.decisions
         .push(card("d2", "api", DecisionKind::Permission));
-    let found = events(&tree, &no_stops(), "volee", NOW);
+    let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].what, What::Permission);
     let mut file = File::default();
-    file.record(found, NOW);
+    file.record(found, true, NOW);
     let parents = HashMap::from([("coord".to_owned(), Parent::Rests)]);
     assert_eq!(file.plan(&parents, true, "volee", NOW + 60_000), Vec::new());
 }
@@ -257,10 +287,10 @@ fn a_failure_is_reported_with_its_last_words() {
         StopFacts {
             last_words: Some("I could not finish.".to_owned()),
             background_tasks: 0,
-            turn: None,
+            ..StopFacts::default()
         },
     )]);
-    let found = events(&mission_tree(failed), &stops, "volee", NOW);
+    let found = events(&mission_tree(failed), &stops, &HashSet::new(), "volee", NOW);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].what, What::Failed);
     assert!(found[0].text.contains("error: rate_limit"));
@@ -289,12 +319,12 @@ fn the_lead_hears_when_a_coordinator_rests_after_its_workers_and_only_then() {
         found.into_iter().filter(|e| e.parent == "lead").collect()
     };
     assert_eq!(
-        to_lead(events(&before, &no_stops(), "volee", NOW)),
+        to_lead(events(&before, &no_stops(), &HashSet::new(), "volee", NOW)),
         Vec::new()
     );
     // It rested after: the lead is told, with each worker's changes.
     let after = coordinator_tree(10_000, 30_000);
-    let found = to_lead(events(&after, &no_stops(), "volee", NOW));
+    let found = to_lead(events(&after, &no_stops(), &HashSet::new(), "volee", NOW));
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].what, What::MissionRests);
     assert!(
@@ -308,30 +338,307 @@ fn the_lead_hears_when_a_coordinator_rests_after_its_workers_and_only_then() {
     let mut busy = coordinator_tree(10_000, 30_000);
     busy.agents[2].state = Some(AgentState::Working);
     assert_eq!(
-        to_lead(events(&busy, &no_stops(), "volee", NOW)),
+        to_lead(events(&busy, &no_stops(), &HashSet::new(), "volee", NOW)),
         Vec::new()
     );
 }
 
 #[test]
 fn a_turn_a_report_caused_makes_no_new_report() {
-    // The coordinator was woken by the worker's report, worked and rests
-    // again: its workers did nothing new, so the lead hears nothing new.
+    // The coordinator rests, but it has not read of its worker yet: the lead
+    // hears nothing.
     let mut file = File::default();
+    let none = HashSet::new();
     let first = coordinator_tree(10_000, 30_000);
-    let said = file.record(events(&first, &no_stops(), "volee", NOW), NOW);
+    let said = file.record(events(&first, &no_stops(), &none, "volee", NOW), true, NOW);
+    assert_eq!(said.len(), 1, "the worker to the coordinator only");
+    assert_eq!(said[0].parent, "coord");
+    // It is woken, reads it, and rests again: now the lead is told, once.
+    file.delivered(&[said[0].id.clone()], "socket", NOW + 5000);
+    let turn = |ended: i64| {
+        let mut tree = coordinator_tree(10_000, 30_000);
+        tree.agents[1].since = Some(ended);
+        events(&tree, &no_stops(), &none, "volee", ended + SETTLE_MS)
+    };
+    let before = turn(NOW + 4000);
+    assert_eq!(file.record(before, true, NOW + 10_000), Vec::new());
+    let told = file.record(turn(NOW + 20_000), true, NOW + 30_000);
+    assert_eq!(told.len(), 1);
     assert_eq!(
-        said.len(),
-        2,
-        "the worker to the coordinator, the coordinator to the lead"
+        (told[0].parent.as_str(), told[0].what),
+        ("lead", What::MissionRests)
     );
-    let later = NOW + 50_000;
-    let mut again = coordinator_tree(10_000, 30_000);
-    again.agents[1].since = Some(later - SETTLE_MS - 1000);
+    // The lead writes to it, it answers and rests: its workers did nothing new.
     assert_eq!(
-        file.record(events(&again, &no_stops(), "volee", later), later),
+        file.record(turn(NOW + 90_000), true, NOW + 99_000),
         Vec::new()
     );
+    // The worker that ended last leaves the list: still nothing new.
+    let mut fewer = coordinator_tree(10_000, 30_000);
+    fewer.agents.push({
+        let mut older = rested("old", "coord", 50_000);
+        older.mission = Some("refunds".to_owned());
+        older
+    });
+    fewer.agents.remove(2);
+    file.said.push(("e:old:at9950000".to_owned(), NOW));
+    let found = events(&fewer, &no_stops(), &none, "volee", NOW + 99_000);
+    assert!(found.iter().any(|e| e.what == What::MissionRests));
+    assert_eq!(file.record(found, true, NOW + 99_000), Vec::new());
+}
+
+#[test]
+fn with_the_wake_off_the_lead_does_not_wait_for_the_coordinator_to_read() {
+    let mut file = File::default();
+    let tree = coordinator_tree(10_000, 30_000);
+    let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+    assert_eq!(file.record(found, false, NOW).len(), 2);
+}
+
+#[test]
+fn a_coordinator_with_no_worker_reports_the_end_of_its_turn() {
+    let mut tree = coordinator_tree(10_000, 30_000);
+    tree.agents.truncate(2);
+    let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+    assert_eq!(found.len(), 1);
+    assert!(found[0].text.contains("no worker is under it"));
+    // One was launched and is not listed yet: not alone.
+    let launched = HashSet::from(["refunds".to_owned()]);
+    assert_eq!(
+        events(&tree, &no_stops(), &launched, "volee", NOW),
+        Vec::new()
+    );
+}
+
+#[test]
+fn a_child_whose_session_dies_in_its_turn_is_reported_as_failed() {
+    let mut dead = rested("api", "coord", 90_000);
+    dead.state = Some(AgentState::Stopped);
+    dead.stopped_last = false;
+    let open = |ago: i64| {
+        HashMap::from([(
+            "api".to_owned(),
+            StopFacts {
+                open: Some((7, NOW - ago)),
+                ..StopFacts::default()
+            },
+        )])
+    };
+    let none = HashSet::new();
+    let tree = mission_tree(dead.clone());
+    // Resumed a moment ago, perhaps.
+    assert_eq!(events(&tree, &open(5000), &none, "volee", NOW), Vec::new());
+    let found = events(&tree, &open(DEAD_MS), &none, "volee", NOW);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].what, What::Failed);
+    assert!(found[0].text.contains("ended before its turn did"));
+    // Alive, it is only at work.
+    dead.state = Some(AgentState::Working);
+    let tree = mission_tree(dead);
+    assert_eq!(
+        events(&tree, &open(DEAD_MS), &none, "volee", NOW),
+        Vec::new()
+    );
+}
+
+#[test]
+fn a_turn_that_failed_is_a_failure_even_once_its_process_is_gone() {
+    let mut dead = rested("api", "coord", 90_000);
+    dead.state = Some(AgentState::Stopped);
+    let stops = HashMap::from([(
+        "api".to_owned(),
+        StopFacts {
+            turn: Some(3),
+            at: Some(NOW - 90_000),
+            error: Some("rate_limit".to_owned()),
+            ..StopFacts::default()
+        },
+    )]);
+    let found = events(&mission_tree(dead), &stops, &HashSet::new(), "volee", NOW);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].what, What::Failed);
+    assert!(found[0].text.contains("rate_limit"));
+}
+
+#[test]
+fn a_task_left_running_delays_the_report_and_never_hides_it() {
+    let stops = HashMap::from([(
+        "api".to_owned(),
+        StopFacts {
+            background_tasks: 1,
+            ..StopFacts::default()
+        },
+    )]);
+    let tree = mission_tree(rested("api", "coord", TASKS_MS));
+    let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
+    assert_eq!(found.len(), 1);
+    assert!(found[0].text.contains("1 background task(s) running"));
+}
+
+#[test]
+fn a_message_to_a_stopped_parent_wakes_it_once() {
+    let mut tree = coordinator_tree(10_000, 30_000);
+    tree.agents[1].state = Some(AgentState::Working);
+    let stops = HashMap::from([(
+        "coord".to_owned(),
+        StopFacts {
+            wrote: Some(Wrote {
+                seq: 9,
+                to: "lead".to_owned(),
+                words: "Which base branch?".to_owned(),
+                at: NOW - 2000,
+            }),
+            ..StopFacts::default()
+        },
+    )]);
+    let wrote = |tree: &Snapshot| -> Vec<Event> {
+        events(tree, &stops, &HashSet::new(), "volee", NOW)
+            .into_iter()
+            .filter(|e| e.what == What::Wrote)
+            .collect()
+    };
+    // A lead that runs reads its messages itself.
+    assert_eq!(wrote(&tree), Vec::new());
+    tree.agents[0].state = Some(AgentState::Stopped);
+    tree.agents[0].since = Some(NOW - 60_000);
+    let found = wrote(&tree);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].parent, "lead");
+    assert!(found[0].text.contains("Which base branch?") && found[0].what.wakes());
+    // It ran a turn since: it has read it.
+    tree.agents[0].since = Some(NOW - 1000);
+    assert_eq!(wrote(&tree), Vec::new());
+}
+
+#[test]
+fn what_ended_before_volee_reported_here_or_a_day_ago_is_old_news() {
+    let tree = mission_tree(rested("api", "coord", 60_000));
+    let found = || events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+    let mut updated = File {
+        started_at: Some(NOW - 30_000),
+        ..File::default()
+    };
+    assert_eq!(updated.record(found(), true, NOW), Vec::new());
+    assert_eq!(updated.said.len(), 1, "settled for good");
+    let mut long_down = File::default();
+    let later = NOW + WAITS_MS;
+    assert_eq!(long_down.record(found(), true, later), Vec::new());
+}
+
+#[test]
+fn a_report_that_no_longer_holds_is_taken_back() {
+    let mut asking = rested("api", "coord", 0);
+    asking.state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    let mut tree = mission_tree(asking);
+    tree.decisions
+        .push(card("d1", "api", DecisionKind::Question));
+    let mut file = File::default();
+    file.record(
+        events(&tree, &no_stops(), &HashSet::new(), "volee", NOW),
+        true,
+        NOW,
+    );
+    assert_eq!(file.withdraw(&tree, NOW), Vec::new());
+    // Answered before the coordinator heard of it.
+    let asked = file.clone();
+    tree.decisions.clear();
+    assert_eq!(file.withdraw(&tree, NOW).len(), 1);
+    assert_eq!(file.reports, Vec::new());
+    // The mission closed: a report must not resume its stopped coordinator.
+    let mut file = asked;
+    file.reports[0].card = None;
+    tree.agents[1].place = Place::Own;
+    tree.agents[2].parent = None;
+    assert_eq!(file.withdraw(&tree, NOW).len(), 1);
+}
+
+#[test]
+fn a_mission_name_used_again_is_open() {
+    let mut tree = mission_tree(rested("api", "coord", 20_000));
+    let named = |closed: Option<&str>| MissionCard {
+        name: "refunds".to_owned(),
+        objective: None,
+        closed_on: closed.map(str::to_owned),
+        summary: None,
+    };
+    tree.missions = vec![named(None), named(Some("2026-12-01"))];
+    let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+    assert_eq!(found.len(), 1);
+}
+
+#[test]
+fn what_a_coordinator_cannot_hear_goes_to_its_lead() {
+    let tree = coordinator_tree(60_000, 30_000);
+    let mut file = File::default();
+    waiting(&mut file, "coord", NOW, What::Ended);
+    let mut lost = file.reports[0].clone();
+    lost.why = Some("no socket".to_owned());
+    let up = escalate(std::slice::from_ref(&lost), &tree, NOW);
+    assert_eq!(up.len(), 1);
+    assert_eq!((up[0].parent.as_str(), up[0].what), ("lead", What::Unheard));
+    assert!(up[0].text.contains("no socket") && up[0].text.contains("api"));
+    // The lead itself has nobody above it.
+    lost.parent = "lead".to_owned();
+    assert_eq!(escalate(&[lost], &tree, NOW), Vec::new());
+}
+
+fn stored(store: &volee_store::Store, event: &str, payload: &serde_json::Value) {
+    store
+        .append_hook_event(&volee_store::NewHookEvent {
+            received_at: 1,
+            event: event.to_owned(),
+            session_id: Some("api".to_owned()),
+            cwd: None,
+            payload: payload.to_string(),
+        })
+        .expect("stored");
+}
+
+#[test]
+fn the_hooks_of_a_subagent_say_nothing_of_the_turn() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let store = volee_store::Store::open(&dir.path().join("volee.db")).expect("a store");
+    stored(&store, "UserPromptSubmit", &serde_json::json!({}));
+    assert!(stop_facts(&store, "api").open.is_some());
+    stored(
+        &store,
+        "Stop",
+        &serde_json::json!({"last_assistant_message": "Done."}),
+    );
+    stored(&store, "PreToolUse", &serde_json::json!({"agent_id": "a"}));
+    stored(&store, "StopFailure", &serde_json::json!({"agent_id": "a"}));
+    let facts = stop_facts(&store, "api");
+    assert_eq!(facts.last_words.as_deref(), Some("Done."));
+    assert_eq!((facts.open, facts.error), (None, None));
+}
+
+#[test]
+fn a_worker_of_a_lead_that_left_the_list_is_still_followed() {
+    let mut tree = snapshot(vec![agent("lead", Place::Lead, None, AgentState::Idle)]);
+    let records = [LaunchRecord {
+        id: "docs".to_owned(),
+        kind: Place::Worker,
+        name: "docs".to_owned(),
+        session_id: Some("s-docs".to_owned()),
+        parent: Some("lead".to_owned()),
+        ..LaunchRecord::default()
+    }];
+    let last = |event: &'static str, ago: i64| move |_: &str| Some((event.to_owned(), NOW - ago));
+    // Nothing was listed yet: that proves nothing.
+    assert_eq!(
+        delisted(&records, &tree, last("Stop", DEAD_MS), NOW),
+        Vec::new()
+    );
+    tree.updated_at = Some(NOW);
+    assert_eq!(
+        delisted(&records, &tree, last("PreToolUse", 1000), NOW),
+        Vec::new()
+    );
+    let found = delisted(&records, &tree, last("SessionEnd", 1000), NOW);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].parent.as_deref(), Some("lead"));
 }
 
 fn waiting(file: &mut File, parent: &str, at: i64, what: What) -> String {
@@ -353,6 +660,7 @@ fn waiting(file: &mut File, parent: &str, at: i64, what: What) -> String {
         tries: 0,
         why: None,
         sending_until: None,
+        card: None,
     });
     id
 }
@@ -472,7 +780,7 @@ fn the_file_round_trips_and_keeps_waiting_reports_when_it_trims() {
         }
         let ids: Vec<String> = file.reports.iter().skip(5).map(|r| r.id.clone()).collect();
         file.delivered(&ids, "socket", 1);
-        file.record(Vec::new(), 2);
+        file.record(Vec::new(), true, 2);
         ((), true)
     });
     let file = read(&path);
@@ -523,26 +831,29 @@ fn the_same_turn_is_reported_once_even_when_its_state_moves() {
             last_words: None,
             background_tasks: 0,
             turn: Some(42),
+            ..StopFacts::default()
         },
     )]);
     let mut file = File::default();
     let first = events(
         &mission_tree(rested("api", "coord", 10_000)),
         &stops,
+        &HashSet::new(),
         "volee",
         NOW,
     );
-    assert_eq!(file.record(first, NOW).len(), 1);
+    assert_eq!(file.record(first, true, NOW).len(), 1);
     // Claude Code reads it again, or its process stops: `since` moves, the
     // turn does not.
     let later = NOW + 600_000;
     let moved = events(
         &mission_tree(rested("api", "coord", 20_000)),
         &stops,
+        &HashSet::new(),
         "volee",
         later,
     );
-    assert_eq!(file.record(moved, later), Vec::new());
+    assert_eq!(file.record(moved, true, later), Vec::new());
     // A new turn is a new report.
     let next = HashMap::from([(
         "api".to_owned(),
@@ -550,13 +861,15 @@ fn the_same_turn_is_reported_once_even_when_its_state_moves() {
             last_words: None,
             background_tasks: 0,
             turn: Some(57),
+            ..StopFacts::default()
         },
     )]);
     let again = events(
         &mission_tree(rested("api", "coord", 20_000)),
         &next,
+        &HashSet::new(),
         "volee",
         later,
     );
-    assert_eq!(file.record(again, later).len(), 1);
+    assert_eq!(file.record(again, true, later).len(), 1);
 }

@@ -15,14 +15,15 @@
 //! meanwhile go together; a report is about one event of one child and is
 //! said once (its key); a parent's own turn is never reported to it, and the
 //! end of a coordinator's turn reaches its lead only when one of its workers
-//! did something since the last time, so a turn a report caused cannot make
-//! another report; a closed mission reports nothing.
+//! ended a turn since the last time and the coordinator has read of it, so a
+//! turn a report caused cannot make another report; a closed mission reports
+//! nothing, and takes back what still waits.
 //!
 //! Everything that decides is pure and tested without IO: [`events`] reads a
 //! snapshot, [`File::record`] keeps what is new, [`File::plan`] says whom to
 //! wake.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -32,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::notice::NoticeState;
+use volee_proto::records::LaunchRecord;
 use volee_proto::report::ReportView;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
@@ -55,6 +57,15 @@ pub(crate) const WAITS_MS: i64 = 24 * 60 * 60 * 1000;
 pub(crate) const ATTEMPTS: u32 = 3;
 /// How many keys of reported events are remembered.
 const KEPT_KEYS: usize = 2000;
+/// A child that ended its turn but left a background task running (a server,
+/// a watch) is reported anyway after this long: the task may never end.
+pub(crate) const TASKS_MS: i64 = 10 * 60_000;
+/// A session with no process is taken for dead in the middle of its turn only
+/// after this long without a hook: a resume shows none for a moment.
+pub(crate) const DEAD_MS: i64 = 60_000;
+/// How many of the newest events of a kind are read for the ones of the
+/// session itself, passing over its subagents'.
+const WINDOW: u32 = 20;
 /// How many reports are kept, delivered or not, as history.
 const KEPT_REPORTS: usize = 400;
 /// The longest quote of a child's last words.
@@ -68,12 +79,17 @@ pub(crate) enum What {
     Ended,
     /// It stopped on an error.
     Failed,
+    /// It wrote to its parent, whose session is stopped: Claude Code only
+    /// queues that message.
+    Wrote,
     /// It asked a question.
     Question,
     /// It waits for the person's permission.
     Permission,
     /// A coordinator rests, and so do all its workers.
     MissionRests,
+    /// A report could not reach a coordinator: its lead hears of it instead.
+    Unheard,
 }
 
 impl What {
@@ -99,6 +115,11 @@ pub(crate) struct Event {
     pub(crate) summary: String,
     /// The line the parent reads.
     pub(crate) text: String,
+    /// When it happened.
+    pub(crate) at: i64,
+    /// The turn it closes, for [`What::MissionRests`]: when the last of the
+    /// workers ended its turn, and when the coordinator did.
+    pub(crate) rested: Option<(i64, i64)>,
 }
 
 impl Report {
@@ -139,6 +160,9 @@ pub(crate) struct Report {
     /// parent's hooks, which must not hand it over a second time.
     #[serde(default)]
     pub(crate) sending_until: Option<i64>,
+    /// The card of the question or the permission it is about.
+    #[serde(default)]
+    pub(crate) card: Option<String>,
 }
 
 /// The file.
@@ -155,6 +179,10 @@ pub(crate) struct File {
     /// Grows with each report, for their ids.
     #[serde(default)]
     pub(crate) counter: u64,
+    /// When reports were first made here. What ended before is old news: a
+    /// volee just updated must not wake every parent for last week's work.
+    #[serde(default)]
+    pub(crate) started_at: Option<i64>,
 }
 
 /// What a parent is now, as far as waking goes.
@@ -194,6 +222,25 @@ pub(crate) struct StopFacts {
     /// `since` also moves when nothing new happened (its process stops,
     /// Claude Code reads it again), so the end of a turn is keyed on this.
     pub(crate) turn: Option<i64>,
+    /// When that turn ended.
+    pub(crate) at: Option<i64>,
+    /// The turn ended in an error, and which.
+    pub(crate) error: Option<String>,
+    /// It did something after that `Stop`: the sequence number and the time
+    /// of the newest sign. A turn is open, or was cut.
+    pub(crate) open: Option<(i64, i64)>,
+    /// Its newest message to another agent: sequence number, to whom, the
+    /// words, when.
+    pub(crate) wrote: Option<Wrote>,
+}
+
+/// A message sent with `SendMessage`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Wrote {
+    pub(crate) seq: i64,
+    pub(crate) to: String,
+    pub(crate) words: String,
+    pub(crate) at: i64,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -294,13 +341,11 @@ fn questions_of(card: &DecisionCard) -> String {
     }
 }
 
-/// Whether the mission `name` was closed.
+/// Whether the mission `name` was closed. A name used again is open.
 fn closed(snapshot: &Snapshot, name: Option<&str>) -> bool {
     name.is_some_and(|name| {
-        snapshot
-            .missions
-            .iter()
-            .any(|m| m.name == name && m.closed_on.is_some())
+        let mut called = snapshot.missions.iter().filter(|m| m.name == name);
+        called.clone().any(|m| m.closed_on.is_some()) && called.all(|m| m.closed_on.is_some())
     })
 }
 
@@ -319,12 +364,14 @@ const fn busy(state: Option<&AgentState>) -> bool {
 }
 
 /// What volee can say to a parent, given everything it sees. `stops` holds
-/// the last `Stop` of the sessions that rest; `program` is the volee command
-/// a parent can run.
+/// the last `Stop` of the sessions that rest; `launched` names the missions a
+/// worker was launched for, listed yet or not; `program` is the volee command a
+/// parent can run.
 #[allow(clippy::too_many_lines)] // One list of cases, read top to bottom.
 pub(crate) fn events(
     snapshot: &Snapshot,
     stops: &HashMap<String, StopFacts>,
+    launched: &HashSet<String>,
     program: &str,
     now: i64,
 ) -> Vec<Event> {
@@ -350,7 +397,18 @@ pub(crate) fn events(
         {
             continue;
         }
+        let facts = stops.get(&child.session_id);
+        let at = facts
+            .and_then(|stop| stop.at)
+            .or(child.since)
+            .unwrap_or(now);
         let event = |key: String, what: What, summary: String, text: String| Event {
+            at: if matches!(what, What::Question | What::Permission) {
+                now
+            } else {
+                at
+            },
+            rested: None,
             key,
             parent: parent.session_id.clone(),
             parent_name: parent.name.clone(),
@@ -366,6 +424,7 @@ pub(crate) fn events(
             .and_then(|stop| stop.last_words.as_deref())
             .map(quote);
         let name = name_of(child);
+        let called = volee_mux::shell::quote(&name);
         // Which turn: its last Stop, else when its state last changed.
         let turn_of = |agent: &UiAgent| {
             stops
@@ -389,7 +448,7 @@ pub(crate) fn events(
                     format!("{name} asks a question"),
                     format!(
                         "The {who} asks a question, held in volee in the person's For you: {}. \
-                         If the answer is yours to give, answer it: {program} answer {name} \
+                         If the answer is yours to give, answer it: {program} answer {called} \
                          \"<answer>\" (one answer per question, in order); otherwise leave it to \
                          the person, or ask them with ask_human.",
                         questions_of(card)
@@ -447,15 +506,78 @@ pub(crate) fn events(
             }
             _ => {}
         }
+        // Its process is gone and its turn never ended: it crashed, or
+        // someone ended it.
+        if let Some((seq, last)) = facts.and_then(|stop| stop.open)
+            && matches!(child.state, Some(AgentState::Stopped | AgentState::Lost))
+            && now - last >= DEAD_MS
+        {
+            let mut text = format!(
+                "The session of the {who} ended before its turn did: it crashed, or someone \
+                 ended it"
+            );
+            match changes_of(child) {
+                Some(changes) => {
+                    let _ = write!(text, ". {changes}.");
+                }
+                None => text.push('.'),
+            }
+            found.push(Event {
+                at: last,
+                ..event(
+                    format!("x:{}:{seq}", child.session_id),
+                    What::Failed,
+                    format!("{name} ended in the middle of its turn"),
+                    text,
+                )
+            });
+        }
+        // A message to a parent whose session is stopped only waits in Claude
+        // Code's queue. One that runs reads it by itself.
+        if let Some(wrote) = facts.and_then(|stop| stop.wrote.as_ref())
+            && matches!(parent.state, Some(AgentState::Stopped | AgentState::Lost))
+            && (wrote.to == parent.session_id
+                || parent.name.as_deref() == Some(wrote.to.as_str()))
+            // It did nothing since: it has not read it.
+            && parent.since.is_none_or(|since| since < wrote.at)
+        {
+            found.push(Event {
+                at: wrote.at,
+                ..event(
+                    format!("w:{}:{}", child.session_id, wrote.seq),
+                    What::Wrote,
+                    format!("{name} wrote to its stopped parent"),
+                    format!(
+                        "The {who} wrote to you while your session was stopped: \"{}\"",
+                        quote(&wrote.words)
+                    ),
+                )
+            });
+        }
         // A worker that ended its turn.
         let settled = |agent: &UiAgent| {
+            let facts = stops.get(&agent.session_id);
+            let ended = facts.and_then(|stop| stop.at).or(agent.since);
+            let over = facts.map_or(agent.stopped_last, |stop| {
+                stop.open.is_none() && (stop.turn.is_some() || agent.stopped_last)
+            });
+            let tasks = facts.map_or(0, |stop| stop.background_tasks);
             at_rest(agent.state.as_ref())
-                && agent.stopped_last
-                && agent.since.is_some_and(|at| now - at >= SETTLE_MS)
-                && stops
-                    .get(&agent.session_id)
-                    .is_none_or(|stop| stop.background_tasks == 0)
+                && over
+                && ended.is_some_and(|at| now - at >= if tasks == 0 { SETTLE_MS } else { TASKS_MS })
         };
+        // A turn that ended in an error whose process is gone too.
+        if settled(child)
+            && let Some(error) = facts.and_then(|stop| stop.error.as_ref())
+        {
+            found.push(event(
+                format!("f:{}:{}", child.session_id, turn_of(child)),
+                What::Failed,
+                format!("{name} failed"),
+                format!("The {who} stopped on error: {error}, and its session ended."),
+            ));
+            continue;
+        }
         if child.place == Place::Worker && settled(child) {
             let mut text = format!("The {who} ended its turn and rests");
             match changes_of(child) {
@@ -463,6 +585,12 @@ pub(crate) fn events(
                     let _ = write!(text, ": {changes}.");
                 }
                 None => text.push('.'),
+            }
+            match facts.map_or(0, |stop| stop.background_tasks) {
+                0 => {}
+                tasks => {
+                    let _ = write!(text, " It left {tasks} background task(s) running.");
+                }
             }
             if let Some(words) = &last_words {
                 let _ = write!(text, " Its last words: \"{words}\"");
@@ -483,19 +611,39 @@ pub(crate) fn events(
                     a.place == Place::Worker && a.parent.as_deref() == Some(&child.session_id)
                 })
                 .collect();
-            let all_rest = !workers.is_empty() && workers.iter().all(|w| !busy(w.state.as_ref()));
-            let latest = workers
-                .iter()
-                .filter_map(|w| w.since)
-                .max()
-                .unwrap_or_default();
-            let coordinator_since = child.since.unwrap_or_default();
-            if all_rest && coordinator_since > latest {
-                let mut stamps: Vec<String> = workers
-                    .iter()
-                    .map(|w| format!("{}={}", w.session_id, turn_of(w)))
-                    .collect();
-                stamps.sort();
+            let ended = |agent: &UiAgent| {
+                stops
+                    .get(&agent.session_id)
+                    .and_then(|stop| stop.at)
+                    .or(agent.since)
+                    .unwrap_or_default()
+            };
+            let mine = ended(child);
+            if workers.is_empty() {
+                // A mission done without workers, or one that could launch
+                // none: only the lead or the person writes to it, so its turn
+                // is reported like a worker's.
+                if !child
+                    .mission
+                    .as_deref()
+                    .is_some_and(|name| launched.contains(name))
+                {
+                    let mut text = format!("The {who} ended its turn; no worker is under it.");
+                    if let Some(words) = &last_words {
+                        let _ = write!(text, " Its last words: \"{words}\"");
+                    }
+                    found.push(event(
+                        format!("e:{}:{}", child.session_id, turn_of(child)),
+                        What::MissionRests,
+                        format!("{name} ended its turn"),
+                        text,
+                    ));
+                }
+                continue;
+            }
+            let all_rest = workers.iter().all(|w| !busy(w.state.as_ref()));
+            let latest = workers.iter().map(|w| ended(w)).max().unwrap_or_default();
+            if all_rest && mine > latest {
                 let said: Vec<String> = workers
                     .iter()
                     .map(|w| match changes_of(w) {
@@ -510,12 +658,15 @@ pub(crate) fn events(
                 if let Some(words) = &last_words {
                     let _ = write!(text, " Its last words: \"{words}\"");
                 }
-                found.push(event(
-                    format!("m:{}:{}", child.session_id, stamps.join(",")),
-                    What::MissionRests,
-                    format!("{name} and its workers rest"),
-                    text,
-                ));
+                found.push(Event {
+                    rested: Some((latest, mine)),
+                    ..event(
+                        format!("m:{}:{latest}", child.session_id),
+                        What::MissionRests,
+                        format!("{name} and its workers rest"),
+                        text,
+                    )
+                });
             }
         }
     }
@@ -549,14 +700,80 @@ impl File {
         self.said.iter().any(|(k, _)| k == key)
     }
 
+    /// Whether the rest of `coordinator` was said for workers that ended at
+    /// `latest` or later.
+    fn mission_said(&self, coordinator: &str, latest: i64) -> bool {
+        let prefix = format!("m:{coordinator}:");
+        self.said
+            .iter()
+            .filter_map(|(key, _)| key.strip_prefix(&prefix)?.parse::<i64>().ok())
+            .any(|said| said >= latest)
+    }
+
+    /// Whether a report that wakes waits for `parent`, or reached it after
+    /// the turn it ended at `ended`.
+    fn unread(&self, parent: &str, ended: i64) -> bool {
+        self.reports
+            .iter()
+            .filter(|r| r.parent == parent && r.what.wakes())
+            .any(|r| match r.state {
+                NoticeState::Waiting => true,
+                NoticeState::Delivered => r.delivered_at.is_some_and(|at| at >= ended),
+                NoticeState::NotDelivered => false,
+            })
+    }
+
+    /// Takes back the waiting reports that no longer hold: the question or
+    /// the permission was answered, or the child is no longer under that
+    /// parent (its mission was closed). Returns them.
+    pub(crate) fn withdraw(&mut self, snapshot: &Snapshot, now: i64) -> Vec<Report> {
+        let agent = |id: &str| snapshot.agents.iter().find(|a| a.session_id == id);
+        let stale = |r: &Report| {
+            r.state == NoticeState::Waiting
+                && !r.in_flight(now)
+                && (r
+                    .card
+                    .as_ref()
+                    .is_some_and(|card| !snapshot.decisions.iter().any(|d| &d.id == card))
+                    || agent(&r.parent)
+                        .is_some_and(|p| !matches!(p.place, Place::Lead | Place::Mission))
+                    || agent(&r.child).is_some_and(|c| {
+                        r.what != What::Unheard && c.parent.as_deref() != Some(r.parent.as_str())
+                    }))
+        };
+        let taken: Vec<Report> = self.reports.iter().filter(|r| stale(r)).cloned().collect();
+        self.reports.retain(|r| !taken.iter().any(|t| t.id == r.id));
+        taken
+    }
+
     /// Keeps the events not said yet as waiting reports; returns the new
-    /// ones. A question its terminal asks is not said again when a card held
+    /// ones. `wake` is the person's setting. A question its terminal asks is not said again when a card held
     /// the same question moments before.
-    pub(crate) fn record(&mut self, events: Vec<Event>, now: i64) -> Vec<Report> {
+    pub(crate) fn record(&mut self, events: Vec<Event>, wake: bool, now: i64) -> Vec<Report> {
         let mut added = Vec::new();
-        for event in events {
+        // A coordinator's rest is judged once its workers' reports are in.
+        let (rests, first): (Vec<Event>, Vec<Event>) =
+            events.into_iter().partition(|e| e.rested.is_some());
+        for event in first.into_iter().chain(rests) {
             if self.said(&event.key) {
                 continue;
+            }
+            // Old news: from before volee reported here, or a day old.
+            if self.started_at.is_some_and(|start| event.at < start) || now - event.at >= WAITS_MS {
+                self.said.push((event.key, now));
+                continue;
+            }
+            if let Some((latest, mine)) = event.rested {
+                // Said already, even if the worker that ended last is no
+                // longer listed.
+                if self.mission_said(&event.child, latest) {
+                    continue;
+                }
+                // The coordinator has yet to read of its worker, or read of
+                // it after this turn: it is not done.
+                if wake && self.unread(&event.child, mine) {
+                    continue;
+                }
             }
             if event.key.starts_with("qt:") {
                 let card_before = self.reports.iter().any(|r| {
@@ -570,7 +787,12 @@ impl File {
                 }
             }
             self.counter += 1;
+            let card = ["q:", "p:"]
+                .iter()
+                .find_map(|kind| event.key.strip_prefix(kind))
+                .map(str::to_owned);
             let report = Report {
+                card,
                 id: format!("r{}", self.counter),
                 parent: event.parent,
                 parent_name: event.parent_name,
@@ -816,30 +1038,102 @@ pub(crate) fn program() -> String {
         })
 }
 
-/// What the last `Stop` of `session` said, from the stored hooks.
+/// What the hooks of `session` say of its last turn. A subagent's are passed
+/// over: they carry its `agent_id`.
 fn stop_facts(store: &volee_store::Store, session: &str) -> StopFacts {
-    let events = store
-        .hook_events_named(session, &["Stop", "StopFailure"], "", 1)
-        .unwrap_or_default();
-    let Some(stop) = events
-        .iter()
-        .rev()
-        .find(|e| e.event == "Stop" || e.event == "StopFailure")
-    else {
-        return StopFacts::default();
+    let newest = |events: &[&str], containing: &str| {
+        store
+            .hook_events_named(session, events, containing, WINDOW)
+            .unwrap_or_default()
+            .into_iter()
+            .rev()
+            .find_map(|event| {
+                let value: serde_json::Value =
+                    serde_json::from_str(&event.payload).unwrap_or_default();
+                value
+                    .get("agent_id")
+                    .is_none_or(serde_json::Value::is_null)
+                    .then_some((event, value))
+            })
     };
-    let value: serde_json::Value = serde_json::from_str(&stop.payload).unwrap_or_default();
-    StopFacts {
-        last_words: value
-            .get("last_assistant_message")
+    let stop = newest(&["Stop", "StopFailure"], "");
+    let active = newest(&["UserPromptSubmit", "PreToolUse", "PostToolUse"], "");
+    let wrote =
+        newest(&["PreToolUse"], "\"tool_name\":\"SendMessage\"").and_then(|(event, value)| {
+            let input = value.get("tool_input")?;
+            let text = |key: &str| input.get(key).and_then(serde_json::Value::as_str);
+            Some(Wrote {
+                seq: event.seq,
+                to: text("to")?.to_owned(),
+                words: text("message").or_else(|| text("summary"))?.to_owned(),
+                at: event.received_at,
+            })
+        });
+    let ended = stop.as_ref().map(|(event, _)| event.seq);
+    let open = active
+        .map(|(event, _)| (event.seq, event.received_at))
+        .filter(|(seq, _)| ended.is_none_or(|ended| *seq > ended));
+    let Some((stop, value)) = stop else {
+        return StopFacts {
+            open,
+            wrote,
+            ..StopFacts::default()
+        };
+    };
+    let text = |key: &str| {
+        value
+            .get(key)
             .and_then(serde_json::Value::as_str)
-            .map(str::to_owned),
+            .map(str::to_owned)
+    };
+    StopFacts {
+        last_words: text("last_assistant_message"),
         background_tasks: value
             .get("background_tasks")
             .and_then(serde_json::Value::as_array)
             .map_or(0, Vec::len),
         turn: Some(stop.seq),
+        at: Some(stop.received_at),
+        error: (stop.event == "StopFailure")
+            .then(|| text("error").unwrap_or_else(|| "unknown".to_owned())),
+        open,
+        wrote,
     }
+}
+
+/// The workers volee launched straight under a lead whose session Claude Code
+/// no longer lists: nothing else shows them, and their lead must still hear
+/// how they ended.
+fn delisted(
+    launches: &[LaunchRecord],
+    snapshot: &Snapshot,
+    last: impl Fn(&str) -> Option<(String, i64)>,
+    now: i64,
+) -> Vec<UiAgent> {
+    // A listing that failed proves nothing.
+    if snapshot.updated_at.is_none() || snapshot.error.is_some() {
+        return Vec::new();
+    }
+    let shown = |id: &str| snapshot.agents.iter().any(|a| a.session_id == id);
+    launches
+        .iter()
+        .filter(|r| r.kind == Place::Worker && r.mission.is_none())
+        .filter_map(|record| {
+            let session = record.session_id.as_deref().filter(|id| !shown(id))?;
+            let parent = record.parent.as_deref().filter(|id| shown(id))?;
+            let (event, at) = last(session)?;
+            (event == "SessionEnd" || now - at >= DEAD_MS).then(|| UiAgent {
+                session_id: session.to_owned(),
+                name: Some(record.name.clone()),
+                place: Place::Worker,
+                parent: Some(parent.to_owned()),
+                state: Some(AgentState::Stopped),
+                since: Some(at),
+                cwd: record.cwd.clone(),
+                ..UiAgent::default()
+            })
+        })
+        .collect()
 }
 
 /// What the watcher needs.
@@ -913,24 +1207,54 @@ fn round(
     wake: bool,
 ) {
     let now = now_ms();
-    let stops: HashMap<String, StopFacts> = {
+    let (whole, stops, with_workers) = {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
-        snapshot
+        let launches: Vec<LaunchRecord> = store
+            .open_launches()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|body| serde_json::from_str(body).ok())
+            .collect();
+        let last = |session: &str| {
+            store
+                .hook_events(&volee_store::HookFilter {
+                    session_id: Some(session.to_owned()),
+                    limit: Some(1),
+                })
+                .ok()?
+                .pop()
+                .map(|event| (event.event, event.received_at))
+        };
+        let mut whole = snapshot.clone();
+        whole
+            .agents
+            .extend(delisted(&launches, snapshot, last, now));
+        let stops: HashMap<String, StopFacts> = whole
             .agents
             .iter()
-            .filter(|a| {
-                a.parent.is_some()
-                    && (at_rest(a.state.as_ref()) || a.state == Some(AgentState::Failed))
-            })
+            .filter(|a| a.parent.is_some())
             .map(|a| (a.session_id.clone(), stop_facts(&store, &a.session_id)))
-            .collect()
+            .collect();
+        let with_workers: HashSet<String> = launches
+            .into_iter()
+            .filter(|r| r.kind == Place::Worker)
+            .filter_map(|r| r.mission)
+            .collect();
+        (whole, stops, with_workers)
     };
-    let found = events(snapshot, &stops, program, now);
-    let added = update(path, |file| {
-        let added = file.record(found, now);
-        let changed = !added.is_empty();
-        (added, changed)
+    let found = events(&whole, &stops, &with_workers, program, now);
+    let (added, taken) = update(path, |file| {
+        let first = file.started_at.is_none();
+        file.started_at.get_or_insert(now);
+        let taken = file.withdraw(&whole, now);
+        let said = file.said.len();
+        let added = file.record(found, wake, now);
+        let changed = first || !added.is_empty() || !taken.is_empty() || file.said.len() != said;
+        ((added, taken), changed)
     });
+    for report in &taken {
+        note(actions, report, now, true, "taken back: it no longer holds");
+    }
     for report in &added {
         note(actions, report, now, true, "waits for a turn of its parent");
     }
@@ -984,6 +1308,7 @@ fn round(
         })
         .collect();
     let todo = read(path).plan(&parents, wake, program, now);
+    let mut unheard: Vec<Report> = Vec::new();
     for step in todo {
         match step {
             Step::GiveUp { ids, why } => {
@@ -1006,6 +1331,7 @@ fn round(
                         &format!("not delivered: {why}"),
                     );
                 }
+                unheard.extend(gone);
             }
             Step::Wake { parent, ids, .. } => {
                 let Some((subject, _, working)) = subject_of(&parent) else {
@@ -1025,13 +1351,21 @@ fn round(
                     letter(&reports.iter().collect::<Vec<_>>(), Some(nonce), program)
                 });
                 let after = now_ms();
-                update(path, |file| {
+                unheard.extend(update(path, |file| {
                     match &done {
-                        Ok(via) => file.delivered(&ids, via, after),
+                        // The wake began at `now`: the turn it started may
+                        // already have ended.
+                        Ok(via) => file.delivered(&ids, via, now),
                         Err(why) => file.missed(&ids, why),
                     }
-                    ((), true)
-                });
+                    let lost: Vec<Report> = file
+                        .reports
+                        .iter()
+                        .filter(|r| ids.contains(&r.id) && r.state == NoticeState::NotDelivered)
+                        .cloned()
+                        .collect();
+                    (lost, true)
+                }));
                 for report in &reports {
                     let (ok, said) = match &done {
                         Ok(via) => (true, format!("delivered, its parent woken ({via})")),
@@ -1042,6 +1376,48 @@ fn round(
             }
         }
     }
+    let up = escalate(&unheard, &whole, now);
+    let added = update(path, |file| {
+        let added = file.record(up, wake, now);
+        let changed = !added.is_empty();
+        (added, changed)
+    });
+    for report in &added {
+        note(actions, report, now, true, "waits for a turn of its parent");
+    }
+}
+
+/// The reports a coordinator will never read, for the lead above it.
+fn escalate(unheard: &[Report], snapshot: &Snapshot, now: i64) -> Vec<Event> {
+    unheard
+        .iter()
+        .filter_map(|report| {
+            let agent = |id: &str| snapshot.agents.iter().find(|a| a.session_id == id);
+            let coordinator = agent(&report.parent).filter(|a| a.place == Place::Mission)?;
+            let lead = agent(coordinator.parent.as_deref()?).filter(|a| a.place == Place::Lead)?;
+            Some(Event {
+                key: format!("u:{}", report.id),
+                parent: lead.session_id.clone(),
+                parent_name: lead.name.clone(),
+                child: coordinator.session_id.clone(),
+                child_name: coordinator.name.clone(),
+                what: What::Unheard,
+                summary: format!(
+                    "{} could not be told: {}",
+                    name_of(coordinator),
+                    report.summary
+                ),
+                text: format!(
+                    "volee could not reach the {} ({}). It was to hear: {}",
+                    role_of(coordinator),
+                    report.why.as_deref().unwrap_or("no reason known"),
+                    report.text
+                ),
+                at: now,
+                rested: None,
+            })
+        })
+        .collect()
 }
 
 /// Writes the Journal line of a report.

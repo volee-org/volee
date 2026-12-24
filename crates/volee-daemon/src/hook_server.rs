@@ -193,9 +193,12 @@ async fn hook(
     }
     // A role the person gave, and the reports on the agents under this
     // session, wait for a turn of it: this hook answer carries them, once.
+    // A subagent's hooks have the session's id too, but their answers go to
+    // the subagent: the words wait for the session itself.
+    let own = session.as_deref().filter(|_| !of_a_subagent(payload));
     let context: Vec<String> = [
-        role_notice(&shared, session.as_deref(), &name),
-        child_reports(&shared, session.as_deref(), &name),
+        role_notice(&shared, own, &name),
+        child_reports(&shared, own, &name),
     ]
     .into_iter()
     .flatten()
@@ -266,6 +269,12 @@ async fn hook(
             .unwrap_or_default(),
     };
     answer(decisions.hold(held).await)
+}
+
+/// Whether a hook was sent from within a subagent.
+fn of_a_subagent(payload: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(payload)
+        .is_ok_and(|value| value.get("agent_id").is_some_and(|id| !id.is_null()))
 }
 
 /// The words of the notice that waits for `session`, when `event` may carry

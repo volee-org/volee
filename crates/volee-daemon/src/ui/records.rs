@@ -7,13 +7,10 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{MissionCard, Place, UiAgent};
 
 /// The open records that must still be shown once their session ended: those
-/// of a mission, those a closed one left, and those of who asked for one.
+/// of a mission, those a closed one left, and those of who asked for one or for
+/// a worker (its worker reports to it, and that brings it back).
 pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchRecord> {
-    let asked: BTreeSet<&str> = records
-        .iter()
-        .filter(|r| r.mission.is_some())
-        .filter_map(|r| r.parent.as_deref())
-        .collect();
+    let asked: BTreeSet<&str> = records.iter().filter_map(|r| r.parent.as_deref()).collect();
     records.iter().filter(move |record| {
         record.mission.is_some()
             || record.left_by.is_some()
@@ -191,15 +188,20 @@ mod tests {
         mission.parent = Some("l".into());
         let mut worker = record(Place::Worker, "cart", Some("w"));
         worker.mission = Some("refunds".into());
+        let solo_boss = record(Place::Lead, "solo-boss", Some("sb"));
+        let mut asked = record(Place::Worker, "asked", Some("a"));
+        asked.parent = Some("sb".into());
         let records = [
             record(Place::Lead, "boss", Some("l")),
             record(Place::Lead, "idle-boss", Some("i")),
             mission,
             worker,
             record(Place::Worker, "solo", Some("s")),
+            solo_boss,
+            asked,
         ];
         let kept: Vec<_> = lasting(&records).map(|r| r.name.as_str()).collect();
-        assert_eq!(kept, ["boss", "refunds", "cart"]);
+        assert_eq!(kept, ["boss", "refunds", "cart", "solo-boss"]);
         let mut agents = vec![agent("l", "boss", "/work"), agent("s", "solo", "/work")];
         keep(&records, &mut agents, &|_| false);
         assert!(agents[0].kept && !agents[1].kept);
