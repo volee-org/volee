@@ -10,6 +10,7 @@ import concurrent.futures
 import io
 import json
 import os
+import re
 import socket
 import stat
 import subprocess
@@ -411,6 +412,11 @@ def main():
           [J.Guard.key_in(J.DAEMON_ROOT + rest) for rest in
            ("/4802a9c6", "/4802a9c6/control.sock", "/4802a9c6/rv/1138df1e.sock")] == ["4802a9c6"] * 3
           and J.Guard.key_in("/tmp/other/control.sock") is None)
+    files = {name for name in os.listdir(R.HERE) if name.endswith(".py")
+             and re.search(r"^ *J\.main\(", J.read_text(os.path.join(R.HERE, name)), re.M)}
+    listed = [os.path.basename(R.path_of(name)) for name in R.JOURNEYS]
+    check("every journey is in JOURNEYS of run.py, once",
+          sorted(listed) == sorted(files), sorted(files ^ set(listed)))
     names, left = R.chosen(None, True, False)
     check("the short gate is in the list, with no journey of Rex",
           sorted(names) == sorted(R.SHORT) and len(names) + len(left) == len(R.JOURNEYS), names)
