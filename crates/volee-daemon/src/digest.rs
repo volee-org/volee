@@ -1,0 +1,609 @@
+//! What the hook events of a session say, kept as one summary per session.
+//!
+//! Every reader of the daemon (the agents view, the interface, the reports, the
+//! descriptions) asks the same summary, which takes each event once, in the
+//! order they were stored: reading a session costs what is new, not what is
+//! there. Its state is what a full reading of the events gives, whatever
+//! order they came in (a notification before the start it tells of, a stop
+//! before a tool call): the tests compare the two.
+//!
+//! A summary lives in memory and is made again from the events after a
+//! restart. When old events are erased ([`crate::history`]), it is stored
+//! first with the number of the last event it took, so that a session that
+//! has been idle for months still says what it said.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use volee_core::finished::{Activity, HookKind, classify_hook};
+use volee_proto::methods::HookFacts;
+use volee_proto::ui::{Drone, DroneEnd, DroneSource, Sent};
+use volee_store::{HookEvent, Store, StoreError};
+
+/// How many of the newest messages sent are kept.
+const SENDS: usize = 5;
+/// How many subagents, background tasks, notifications of tasks not started
+/// yet and calls not answered by a start are kept, the oldest forgotten first.
+const KEPT: usize = 100;
+/// The longest line kept of a tool call or a task.
+const LINE: usize = 160;
+/// How many of a session's first prompts are looked at for its first request.
+const FIRST_PROMPTS: u32 = 8;
+/// How much of a request is kept.
+const REQUEST: usize = 8_000;
+
+/// The newest event of a session.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Last {
+    pub(crate) event: String,
+    pub(crate) at: i64,
+    pub(crate) cwd: Option<String>,
+}
+
+/// A turn Claude Code ended with `StopFailure`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Failure {
+    /// What Claude Code calls the error, such as `overloaded`.
+    pub(crate) kind: Option<String>,
+    pub(crate) at: i64,
+}
+
+/// A message sent with `SendMessage`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Wrote {
+    pub(crate) seq: i64,
+    pub(crate) to: String,
+    pub(crate) words: String,
+    pub(crate) at: i64,
+}
+
+/// The end of a turn of the session itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Ended {
+    pub(crate) seq: i64,
+    pub(crate) at: i64,
+    /// `last_assistant_message`.
+    pub(crate) words: Option<String>,
+    /// How many background tasks still ran.
+    pub(crate) background: usize,
+    /// The turn ended in an error, and which.
+    pub(crate) error: Option<String>,
+}
+
+/// A subagent asked for and not started yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Call {
+    kind: Option<String>,
+    task: String,
+}
+
+/// A subagent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Subagent {
+    id: String,
+    kind: String,
+    task: Option<String>,
+    started_at: i64,
+    ended_at: Option<i64>,
+}
+
+/// A background command or a monitor.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Task {
+    id: String,
+    monitor: bool,
+    what: Option<String>,
+    command: Option<String>,
+    started_at: i64,
+}
+
+/// What the notifications said of a background task so far.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct Note {
+    id: String,
+    last: Option<String>,
+    ended_at: Option<i64>,
+    failed: bool,
+}
+
+/// The newest list of what still ran when a turn ended.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct StillRunning {
+    at: i64,
+    ids: Vec<String>,
+}
+
+/// The summary of one session. Its shape is stored: a field is only added,
+/// with a default.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Digest {
+    /// The number of the last event it took.
+    pub(crate) upto: i64,
+    /// How many events it took.
+    pub(crate) events: u64,
+    /// When the first event was received.
+    pub(crate) first_at: Option<i64>,
+    pub(crate) last: Option<Last>,
+    /// Where the session was at its last event other than a start: one that
+    /// is resumed from elsewhere starts there, and works where it worked.
+    pub(crate) worked_in: Option<String>,
+    pub(crate) activity: Activity,
+    /// The pane variables of the last start that sent some.
+    pub(crate) pane: BTreeMap<String, String>,
+    pub(crate) model: Option<String>,
+    pub(crate) prompted_at: Option<i64>,
+    /// The newest tool call of the main thread.
+    pub(crate) doing: Option<String>,
+    /// The turn that ended in an error, while nothing happened since.
+    pub(crate) failed: Option<Failure>,
+    pub(crate) sent: Vec<Sent>,
+    /// The last turn that ended.
+    pub(crate) ended: Option<Ended>,
+    /// The newest prompt or tool call: its number and time.
+    pub(crate) active: Option<(i64, i64)>,
+    /// The newest prompt of the session itself, not of a subagent.
+    pub(crate) prompted: Option<i64>,
+    /// Its newest message to another agent.
+    pub(crate) wrote: Option<Wrote>,
+    /// The first request among its first prompts.
+    pub(crate) first_request: Option<String>,
+    /// Its newest request long enough to be a brief.
+    pub(crate) brief: Option<String>,
+    prompts: u32,
+    calls: Vec<Call>,
+    subagents: Vec<Subagent>,
+    tasks: Vec<Task>,
+    notes: Vec<Note>,
+    running: Option<StillRunning>,
+}
+
+impl Digest {
+    /// Takes the next event of the session.
+    pub(crate) fn take(&mut self, event: &HookEvent) {
+        self.upto = event.seq;
+        self.events += 1;
+        let at = event.received_at;
+        self.first_at = Some(self.first_at.map_or(at, |first| first.min(at)));
+        self.last = Some(Last {
+            event: event.event.clone(),
+            at,
+            cwd: event.cwd.clone(),
+        });
+        if event.event != "SessionStart" {
+            self.worked_in.clone_from(&event.cwd);
+        }
+        let payload = if worth_reading(event) {
+            serde_json::from_str(&event.payload).unwrap_or(Value::Null)
+        } else {
+            Value::Null
+        };
+        let notification = text(&payload, "notification_type");
+        match classify_hook(&event.event, notification) {
+            HookKind::Activity => self.activity.last_activity_at = Some(at),
+            HookKind::Completion => self.activity.last_stop_at = Some(at),
+            HookKind::Other => {}
+        }
+        // A subagent's hooks carry the session's id and its own.
+        let main = payload.get("agent_id").is_none_or(Value::is_null);
+        match event.event.as_str() {
+            "SessionStart" => self.start(&payload),
+            "SessionEnd" => {
+                for subagent in &mut self.subagents {
+                    subagent.ended_at.get_or_insert(at);
+                }
+            }
+            "UserPromptSubmit" => self.prompt(&payload, main, at),
+            "PreToolUse" => self.tool(&payload, main, event.seq, at),
+            "PostToolUse" if main => self.background(&payload, at),
+            "SubagentStart" => self.subagent(&payload, at),
+            "SubagentStop" => {
+                // A stop without a start is one of Claude Code's own agents.
+                if let Some(id) = text(&payload, "agent_id")
+                    && let Some(subagent) = self.subagents.iter_mut().find(|s| s.id == id)
+                {
+                    subagent.ended_at = Some(at);
+                }
+            }
+            "Stop" | "StopFailure" => self.stop(&event.event, &payload, main, event.seq, at),
+            _ => {}
+        }
+        if !main {
+            return;
+        }
+        match event.event.as_str() {
+            "StopFailure" => {
+                self.failed = Some(Failure {
+                    kind: text(&payload, "error").map(line),
+                    at,
+                });
+            }
+            "SessionStart" | "SessionEnd" | "UserPromptSubmit" | "Stop" | "PreToolUse" => {
+                self.failed = None;
+            }
+            _ => {}
+        }
+        if matches!(
+            event.event.as_str(),
+            "UserPromptSubmit" | "PreToolUse" | "PostToolUse"
+        ) {
+            self.active = Some((event.seq, at));
+        }
+    }
+
+    fn start(&mut self, payload: &Value) {
+        if let Some(model) = text(payload, "model") {
+            self.model = Some(model.to_owned());
+        }
+        if let Some(pane) = payload.get("volee_pane") {
+            self.pane = serde_json::from_value(pane.clone()).unwrap_or_default();
+        }
+    }
+
+    fn prompt(&mut self, payload: &Value, main: bool, at: i64) {
+        self.prompted_at = Some(at);
+        if main {
+            self.prompted = Some(at);
+        }
+        self.prompts = self.prompts.saturating_add(1);
+        let Some(prompt) = payload.get("prompt").and_then(Value::as_str) else {
+            return;
+        };
+        if let Some(request) = crate::describe::request_text(prompt.trim()) {
+            let kept = || request.chars().take(REQUEST).collect::<String>();
+            if self.first_request.is_none() && self.prompts <= FIRST_PROMPTS {
+                self.first_request = Some(kept());
+            }
+            if crate::describe::is_brief(&request) {
+                self.brief = Some(kept());
+            }
+        }
+        if let Some(notice) = notice(prompt) {
+            self.note(&notice, at);
+        }
+    }
+
+    fn note(&mut self, notice: &Notice, at: i64) {
+        let index = self.notes.iter().position(|note| note.id == notice.id);
+        let index = index.unwrap_or_else(|| {
+            if self.notes.len() >= 2 * KEPT {
+                let tasks = &self.tasks;
+                let orphan = self
+                    .notes
+                    .iter()
+                    .position(|note| !tasks.iter().any(|task| task.id == note.id));
+                self.notes.remove(orphan.unwrap_or(0));
+            }
+            self.notes.push(Note {
+                id: notice.id.clone(),
+                ..Note::default()
+            });
+            self.notes.len() - 1
+        });
+        let note = &mut self.notes[index];
+        if let Some(said) = notice.event.as_deref() {
+            note.last = Some(line(said));
+        }
+        if let Some(status) = notice.status.as_deref() {
+            note.failed = status != "completed"
+                || notice
+                    .summary
+                    .as_deref()
+                    .and_then(exit_code)
+                    .is_some_and(|code| code != 0);
+            note.ended_at = Some(at);
+            if notice.event.is_none() && note.last.is_none() {
+                note.last = notice.summary.as_deref().map(line);
+            }
+        }
+    }
+
+    fn tool(&mut self, payload: &Value, main: bool, seq: i64, at: i64) {
+        let Some(tool) = text(payload, "tool_name") else {
+            return;
+        };
+        let input = payload.get("tool_input");
+        if main {
+            let what = input.and_then(|input| {
+                ["command", "file_path", "description", "pattern", "url"]
+                    .iter()
+                    .find_map(|key| text(input, key))
+            });
+            self.doing = Some(
+                what.map_or_else(|| tool.to_owned(), |what| format!("{tool}: {}", line(what))),
+            );
+        }
+        match (tool, input) {
+            ("Agent" | "Task", Some(input)) => {
+                if let Some(task) = text(input, "description") {
+                    make_room(&mut self.calls);
+                    self.calls.push(Call {
+                        kind: text(input, "subagent_type").map(str::to_owned),
+                        task: line(task),
+                    });
+                }
+            }
+            ("SendMessage", input) => {
+                let said = |key: &str| {
+                    input
+                        .and_then(|input| input.get(key))
+                        .and_then(Value::as_str)
+                };
+                if let Some(to) = said("to").filter(|to| !to.trim().is_empty()) {
+                    if self.sent.len() >= SENDS {
+                        self.sent.remove(0);
+                    }
+                    self.sent.push(Sent { to: line(to), at });
+                }
+                if main {
+                    self.wrote = said("to")
+                        .zip(said("message").or_else(|| said("summary")))
+                        .map(|(to, words)| Wrote {
+                            seq,
+                            to: to.to_owned(),
+                            words: words.to_owned(),
+                            at,
+                        });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A tool call that started a background command or a monitor.
+    fn background(&mut self, payload: &Value, at: i64) {
+        let (Some(input), Some(response)) =
+            (payload.get("tool_input"), payload.get("tool_response"))
+        else {
+            return;
+        };
+        let (id, monitor) = match text(payload, "tool_name") {
+            Some("Bash") => (text(response, "backgroundTaskId"), false),
+            Some("Monitor") => (text(response, "taskId"), true),
+            _ => return,
+        };
+        let Some(id) = id else { return };
+        self.tasks.retain(|task| task.id != id);
+        if self.tasks.len() >= KEPT {
+            let ended = self
+                .tasks
+                .iter()
+                .position(|task| self.end_of(task).is_some())
+                .unwrap_or(0);
+            let gone = self.tasks.remove(ended);
+            self.notes.retain(|note| note.id != gone.id);
+        }
+        self.tasks.push(Task {
+            id: id.to_owned(),
+            monitor,
+            what: text(input, "description")
+                .or_else(|| text(input, "command"))
+                .map(line),
+            command: text(input, "command").map(str::to_owned),
+            started_at: at,
+        });
+    }
+
+    fn subagent(&mut self, payload: &Value, at: i64) {
+        let Some(id) = text(payload, "agent_id") else {
+            return;
+        };
+        let kind = text(payload, "agent_type").unwrap_or("agent").to_owned();
+        // The oldest call before this start, of the same type when the call
+        // said one.
+        let call = self
+            .calls
+            .iter()
+            .position(|call| call.kind.as_ref().is_none_or(|wanted| *wanted == kind))
+            .map(|index| self.calls.remove(index).task);
+        self.subagents.retain(|subagent| subagent.id != id);
+        if self.subagents.len() >= KEPT {
+            let ended = self.subagents.iter().position(|s| s.ended_at.is_some());
+            self.subagents.remove(ended.unwrap_or(0));
+        }
+        self.subagents.push(Subagent {
+            id: id.to_owned(),
+            kind,
+            task: call,
+            started_at: at,
+            ended_at: None,
+        });
+    }
+
+    fn stop(&mut self, event: &str, payload: &Value, main: bool, seq: i64, at: i64) {
+        let tasks = payload.get("background_tasks");
+        if event == "Stop" && tasks.is_some() {
+            self.running = Some(StillRunning {
+                at,
+                ids: tasks
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|task| text(task, "id").map(str::to_owned))
+                    .collect(),
+            });
+        }
+        if !main {
+            return;
+        }
+        let said = |key: &str| payload.get(key).and_then(Value::as_str).map(str::to_owned);
+        self.ended = Some(Ended {
+            seq,
+            at,
+            words: said("last_assistant_message"),
+            background: tasks.and_then(Value::as_array).map_or(0, Vec::len),
+            error: (event == "StopFailure")
+                .then(|| said("error").unwrap_or_else(|| "unknown".to_owned())),
+        });
+    }
+
+    /// When a background task ended. A turn that ended lists what still
+    /// runs: a task it does not list and that began before is over, whatever
+    /// the notification says.
+    fn end_of(&self, task: &Task) -> Option<i64> {
+        let note = self.notes.iter().find(|note| note.id == task.id);
+        note.and_then(|note| note.ended_at).or_else(|| {
+            let running = self.running.as_ref()?;
+            (task.started_at < running.at && !running.ids.contains(&task.id)).then_some(running.at)
+        })
+    }
+
+    /// What the session launched, the oldest first.
+    pub(crate) fn drones(&self) -> Vec<Drone> {
+        let subagents = self.subagents.iter().map(|subagent| Drone {
+            id: subagent.id.clone(),
+            kind: subagent.kind.clone(),
+            task: subagent.task.clone(),
+            started_at: subagent.started_at,
+            ended_at: subagent.ended_at,
+            ..Drone::default()
+        });
+        let tasks = self.tasks.iter().map(|task| {
+            let note = self.notes.iter().find(|note| note.id == task.id);
+            Drone {
+                id: task.id.clone(),
+                kind: if task.monitor { "monitor" } else { "bash" }.to_owned(),
+                task: task.what.clone(),
+                source: if task.monitor {
+                    DroneSource::Monitor
+                } else {
+                    DroneSource::Command
+                },
+                command: task.command.clone(),
+                started_at: task.started_at,
+                ended_at: self.end_of(task),
+                end: if note.is_some_and(|note| note.failed) {
+                    DroneEnd::Failed
+                } else {
+                    DroneEnd::Done
+                },
+                last: note.and_then(|note| note.last.clone()),
+            }
+        });
+        let mut drones: Vec<Drone> = subagents.chain(tasks).collect();
+        drones.sort_by_key(|drone| drone.started_at);
+        drones
+    }
+
+    /// The facts of the session's card.
+    pub(crate) fn facts(&self) -> HookFacts {
+        HookFacts {
+            events: self.events,
+            last_event: self.last.as_ref().map(|last| last.event.clone()),
+            last_event_at: self.last.as_ref().map(|last| last.at),
+            activity: self.activity,
+        }
+    }
+}
+
+fn make_room<T>(kept: &mut Vec<T>) {
+    if kept.len() >= KEPT {
+        kept.remove(0);
+    }
+}
+
+/// Whether the payload says more than the name of the event does. The answer
+/// of a tool can be long and most say nothing the summary keeps.
+fn worth_reading(event: &HookEvent) -> bool {
+    event.event != "PostToolUse"
+        || ["\"backgroundTaskId\"", "\"taskId\"", "\"agent_id\""]
+            .iter()
+            .any(|key| event.payload.contains(key))
+}
+
+/// What a `<task-notification>` prompt says: the task, whether it ended, how
+/// and its last line.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Notice {
+    id: String,
+    /// The status Claude Code gives when the task ended.
+    status: Option<String>,
+    summary: Option<String>,
+    /// One line a monitor emitted.
+    event: Option<String>,
+}
+
+fn between(text: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}>");
+    let from = text.find(&open)? + open.len();
+    let to = text[from..].find(&format!("</{tag}>"))? + from;
+    Some(text[from..to].trim().to_owned()).filter(|found| !found.is_empty())
+}
+
+fn notice(prompt: &str) -> Option<Notice> {
+    let body = &prompt[prompt.find("<task-notification>")?..];
+    Some(Notice {
+        id: between(body, "task-id")?,
+        status: between(body, "status"),
+        summary: between(body, "summary"),
+        event: between(body, "event"),
+    })
+}
+
+/// The exit code a summary names, as in `completed (exit code 2)`.
+fn exit_code(summary: &str) -> Option<i64> {
+    let after = &summary[summary.rfind("exit code ")? + "exit code ".len()..];
+    let digits: String = after
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '-')
+        .collect();
+    digits.parse().ok()
+}
+
+fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|text| !text.trim().is_empty())
+}
+
+fn line(text: &str) -> String {
+    let line = text.lines().next().unwrap_or_default().trim();
+    line.chars()
+        .filter(|c| !c.is_control())
+        .take(LINE)
+        .collect()
+}
+
+/// The summaries of the sessions asked for, shared by every reader.
+#[derive(Debug, Default)]
+pub(crate) struct Digests {
+    held: Mutex<HashMap<String, Arc<Digest>>>,
+}
+
+impl Digests {
+    /// The summary of `session`, with every event stored so far. What cannot
+    /// be read is said in the log and leaves the summary as it was.
+    pub(crate) fn of(&self, store: &Store, session: &str) -> Arc<Digest> {
+        self.advance(store, session).unwrap_or_else(|error| {
+            tracing::warn!(%error, session, "cannot read the hook events of a session");
+            self.held
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(session)
+                .cloned()
+                .unwrap_or_default()
+        })
+    }
+
+    /// [`Digests::of`], for whoever must know that it could not be read.
+    pub(crate) fn advance(&self, store: &Store, session: &str) -> Result<Arc<Digest>, StoreError> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = held.get(session).cloned();
+        let mut digest = known.unwrap_or_default();
+        store.each_hook_event(session, digest.upto, |event| {
+            Arc::make_mut(&mut digest).take(&event);
+        })?;
+        held.insert(session.to_owned(), Arc::clone(&digest));
+        Ok(digest)
+    }
+}
+
+#[cfg(test)]
+mod reread;
+#[cfg(test)]
+mod tests;

@@ -66,8 +66,6 @@ const LINE_MAX: usize = 60;
 const LINE_WANTED: usize = 60;
 /// The length the model is asked for: under the limit, since it counts badly.
 const ASKED: usize = 50;
-/// How many of the oldest prompts are looked at for the first request.
-const FIRST_PROMPTS: u32 = 8;
 /// The prefix of a basis whose line is a name, not a task.
 const NAMED: &str = "n:";
 /// The suffix of a basis whose line is an excerpt because the call failed,
@@ -105,9 +103,9 @@ pub(crate) struct Source {
 pub(crate) struct Inputs {
     /// The task of its launch record.
     pub(crate) launch_task: Option<String>,
-    /// The raw payloads of its oldest prompts.
-    pub(crate) first_prompts: Vec<String>,
-    /// Its newest long request ([`brief_in`]), whatever was said since.
+    /// The first request among its first prompts.
+    pub(crate) first_request: Option<String>,
+    /// Its newest long request ([`is_brief`]), whatever was said since.
     pub(crate) last_brief: Option<String>,
     /// The name of the session.
     pub(crate) name: Option<String>,
@@ -125,23 +123,15 @@ fn role_of(place: Option<Place>) -> Option<&'static str> {
     }
 }
 
-/// The text of a prompt payload, when it is a request the person made.
-fn request_in(payload: &str) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_str(payload).ok()?;
-    let text = value.get("prompt")?.as_str()?.trim();
-    request_text(text)
-}
-
-/// The text of a prompt payload, when it is a request long enough to be a new
-/// brief.
-fn brief_in(payload: &str) -> Option<String> {
-    request_in(payload).filter(|text| text.chars().count() >= NEW_BRIEF)
+/// Whether a request is long enough to be a new brief.
+pub(crate) fn is_brief(request: &str) -> bool {
+    request.chars().count() >= NEW_BRIEF
 }
 
 /// `text` when it is a request: not a notification, a reminder, a report of
 /// volee's or a bare command, and long enough to say something. Of a request
 /// volee relayed, only what the person typed counts.
-fn request_text(text: &str) -> Option<String> {
+pub(crate) fn request_text(text: &str) -> Option<String> {
     let text = crate::actions::fix::typed_by_the_person(text).unwrap_or(text);
     if text.contains(crate::reports::LETTER) {
         return None;
@@ -176,8 +166,7 @@ pub(crate) fn source_of(inputs: &Inputs) -> Option<Source> {
     if let Some(launched) = inputs.launch_task.as_deref().and_then(request_text) {
         return Some(task(launched));
     }
-    let first = inputs.first_prompts.iter().find_map(|p| request_in(p));
-    if let Some(first) = first {
+    if let Some(first) = inputs.first_request.clone() {
         let latest = inputs
             .last_brief
             .as_ref()
@@ -478,8 +467,6 @@ impl Writer for ClaudeWriter {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Looked {
     events: u64,
-    /// The count stops at the newest events the daemon reads: past them only
-    /// the time says that something happened.
     last_event_at: Option<i64>,
     launch_task: Option<String>,
 }
@@ -488,6 +475,7 @@ struct Looked {
 pub(crate) struct Descriptions {
     settings: volee_config::Descriptions,
     store: Mutex<Store>,
+    digests: Arc<crate::digest::Digests>,
     writer: Arc<dyn Writer>,
     /// Claude Code's settings file, for its `language`.
     claude_settings: Option<PathBuf>,
@@ -517,12 +505,14 @@ impl Descriptions {
     pub(crate) fn open(
         settings: volee_config::Descriptions,
         database: &Path,
+        digests: Arc<crate::digest::Digests>,
         writer: Arc<dyn Writer>,
         claude_settings: Option<PathBuf>,
     ) -> Result<Self, volee_store::StoreError> {
         Ok(Self {
             settings,
             store: Mutex::new(Store::open(database)?),
+            digests,
             writer,
             claude_settings,
             changed: watch::channel(0).0,
@@ -563,16 +553,11 @@ impl Descriptions {
                     && record.name.as_str() == card.name.as_deref().unwrap_or_default()
                     && record.cwd == card.cwd)
         });
-        let store = self.lock();
+        let digest = self.digests.of(&self.lock(), &card.session_id);
         Inputs {
             launch_task: launch.and_then(|record| record.task.clone()),
-            first_prompts: store
-                .first_prompts(&card.session_id, FIRST_PROMPTS)
-                .unwrap_or_default(),
-            last_brief: store
-                .newest_prompt(&card.session_id, NEW_BRIEF, brief_in)
-                .ok()
-                .flatten(),
+            first_request: digest.first_request.clone(),
+            last_brief: digest.brief.clone(),
             name: card.name.clone(),
             place: launch.map(|record| record.kind),
         }
@@ -816,7 +801,7 @@ mod tests {
     fn the_launch_task_comes_first_then_the_first_request_then_the_name() {
         let mut inputs = Inputs {
             launch_task: Some("Fix the 15 small defects of the 0.19.1 trial".into()),
-            first_prompts: vec![prompt_payload("Something else entirely, please")],
+            first_request: Some("Something else entirely, please".into()),
             name: Some("worker-1".into()),
             ..Inputs::default()
         };
@@ -830,7 +815,7 @@ mod tests {
                 .text
                 .starts_with("Something else")
         );
-        inputs.first_prompts.clear();
+        inputs.first_request = None;
         assert_eq!(
             source_of(&inputs),
             Some(Source {
@@ -855,33 +840,20 @@ mod tests {
             assert_eq!(request_text(text), None, "{text}");
         }
         assert!(request_text("/review the diff of the last release").is_some());
-        let inputs = Inputs {
-            first_prompts: vec![
-                prompt_payload("<task-notification>done</task-notification>"),
-                prompt_payload("hi"),
-                prompt_payload("Write the migration guide for the new socket protocol"),
-            ],
-            ..Inputs::default()
-        };
-        assert!(
-            source_of(&inputs)
-                .unwrap()
-                .text
-                .starts_with("Write the migration")
-        );
     }
 
     #[test]
     fn a_new_long_request_joins_the_first_one_a_short_one_does_not() {
         let long = format!("Now also rewrite the whole {}", "documentation ".repeat(20));
         let mut inputs = Inputs {
-            first_prompts: vec![prompt_payload("Write the migration guide for the protocol")],
-            last_brief: brief_in(&prompt_payload(&long)),
+            first_request: Some("Write the migration guide for the protocol".into()),
+            last_brief: Some(long),
             ..Inputs::default()
         };
         let source = source_of(&inputs).unwrap();
         assert!(source.text.contains("Latest request"), "{}", source.text);
-        inputs.last_brief = brief_in(&prompt_payload("go on with the second part please"));
+        assert!(!is_brief("go on with the second part please"));
+        inputs.last_brief = None;
         assert!(!source_of(&inputs).unwrap().text.contains("Latest request"));
     }
 
@@ -1078,7 +1050,8 @@ mod tests {
     fn rig(settings: volee_config::Descriptions, writer: Arc<dyn Writer>) -> Rig {
         let directory = tempfile::tempdir().unwrap();
         let database = directory.path().join("volee.db");
-        let service = Descriptions::open(settings, &database, writer, None).unwrap();
+        let service =
+            Descriptions::open(settings, &database, Arc::default(), writer, None).unwrap();
         Rig {
             service,
             database,

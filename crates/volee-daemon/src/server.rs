@@ -284,9 +284,15 @@ fn open_descriptions(
         shared.settings.claude.command.clone(),
         Duration::from_secs(settings.timeout),
     ));
+    let digests = shared
+        .agents
+        .as_ref()
+        .map(|agents| Arc::clone(agents.digests()))
+        .unwrap_or_default();
     match crate::describe::Descriptions::open(
         settings,
         database,
+        digests,
         writer,
         crate::reach::account_settings(),
     ) {

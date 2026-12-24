@@ -5,7 +5,6 @@
 //! One task keeps the last snapshot and publishes a new one only when it
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
-mod hooks;
 pub(crate) mod programs;
 mod records;
 mod registry;
@@ -28,11 +27,12 @@ use volee_proto::ui::{
     AgentPanes, Changes, DecisionCard, DescribedBy, Description, Drone, MissionCard, PaneInfo,
     PaneParams, Place, Snapshot, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
-use volee_store::{ClosedMission, HookFilter, Store};
+use volee_store::{ClosedMission, Store};
 
 use crate::agents_view::Agents;
 use crate::chime::{Chime, Heard};
 use crate::decisions::Decisions;
+use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
 use crate::notify::{Notifier, Told};
 use crate::server::{Shared, response, send};
@@ -125,6 +125,7 @@ impl Ui {
 struct Sources {
     files: UiFiles,
     store: Option<Mutex<Store>>,
+    digests: Arc<Digests>,
     /// Where each session's transcript is, and what it said when last read.
     transcripts: Mutex<HashMap<String, CachedMeta>>,
     /// The launched sessions this daemon saw listed: once one is not, it
@@ -195,6 +196,7 @@ pub(crate) fn start(
     let sources = Arc::new(Sources {
         files,
         store,
+        digests: Arc::clone(agents.digests()),
         transcripts: Mutex::default(),
         listed: Mutex::default(),
         processes: Mutex::default(),
@@ -979,10 +981,14 @@ impl Sources {
 
     /// The pane variables of the session's last start.
     fn pane_variables(&self, session: &str) -> std::collections::BTreeMap<String, String> {
-        let Some(store) = self.store() else {
-            return std::collections::BTreeMap::new();
-        };
-        hooks::pane_variables(&store, session)
+        self.digest(session).pane.clone()
+    }
+
+    /// What the hook events of `session` say.
+    fn digest(&self, session: &str) -> Arc<Digest> {
+        self.store()
+            .map(|store| self.digests.of(&store, session))
+            .unwrap_or_default()
     }
 
     fn snapshot(
@@ -1194,36 +1200,20 @@ impl Sources {
             if is_listed(session) || ended.iter().any(|a| a.session_id == session) {
                 continue;
             }
-            let last = self
-                .store()
-                .and_then(|store| {
-                    store
-                        .hook_events(&HookFilter {
-                            session_id: Some(session.to_owned()),
-                            limit: Some(1),
-                        })
-                        .ok()
-                })
-                .and_then(|mut events| events.pop());
+            let digest = self.digest(session);
+            let last = digest.last.as_ref();
             let known = listed.get(session);
             let over = known.is_some()
-                || last.as_ref().is_some_and(|event| {
-                    event.event == "SessionEnd" || now - event.received_at > SILENT_MS
-                });
+                || last.is_some_and(|last| last.event == "SessionEnd" || now - last.at > SILENT_MS);
             if !over {
                 continue;
             }
             let cwd = last
-                .as_ref()
                 .and_then(|event| event.cwd.as_ref())
                 .map_or_else(|| record.cwd.clone(), PathBuf::from);
-            let seen = self
-                .store()
-                .map(|store| hooks::read(&store, session))
-                .unwrap_or_default();
             let meta = self.meta(session, &cwd);
-            let at = last.as_ref().map(|event| event.received_at);
-            let mut drones = seen.drones;
+            let at = last.map(|last| last.at);
+            let mut drones = digest.drones();
             for drone in &mut drones {
                 drone.ended_at.get_or_insert(drone.started_at);
             }
@@ -1250,10 +1240,7 @@ impl Sources {
     }
 
     fn agent(&self, card: &AgentCard) -> UiAgent {
-        let seen = self
-            .store()
-            .map(|store| hooks::read(&store, &card.session_id))
-            .unwrap_or_default();
+        let seen = self.digest(&card.session_id);
         let meta = self.meta(&card.session_id, &card.cwd);
         let since = match &card.state {
             AgentState::NeedsInput { .. } => card.hooks.last_event_at,
@@ -1264,7 +1251,7 @@ impl Sources {
             card.state,
             AgentState::Working | AgentState::NeedsInput { .. }
         );
-        let mut drones = seen.drones;
+        let mut drones = seen.drones();
         // A session that ended took its drones with it.
         if !card.alive {
             for drone in &mut drones {
@@ -1275,6 +1262,7 @@ impl Sources {
         // says it stopped on an error.
         let failed = seen
             .failed
+            .clone()
             .filter(|_| card.alive && matches!(card.state, AgentState::Idle | AgentState::Done));
         let (state, waiting_for, since) = match failed {
             Some(failed) => (
@@ -1334,8 +1322,8 @@ impl Sources {
             context_percent: meta.map(|meta| meta.context_percent),
             drones,
             stopped_last: card.hooks.activity.stopped_last(),
-            doing: seen.doing.filter(|_| busy),
-            sent: seen.sent,
+            doing: seen.doing.clone().filter(|_| busy),
+            sent: seen.sent.clone(),
             hooks_lead,
             ..UiAgent::default()
         }

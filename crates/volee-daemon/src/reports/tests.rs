@@ -629,7 +629,9 @@ fn the_hooks_of_a_subagent_say_nothing_of_the_turn() {
     let dir = tempfile::tempdir().expect("a directory");
     let store = volee_store::Store::open(&dir.path().join("volee.db")).expect("a store");
     stored(&store, "UserPromptSubmit", &serde_json::json!({}));
-    assert!(stop_facts(&store, "api").open.is_some());
+    let digests = crate::digest::Digests::default();
+    let read = |store: &volee_store::Store| stop_facts(&digests.of(store, "api"));
+    assert!(read(&store).open.is_some());
     stored(
         &store,
         "Stop",
@@ -637,7 +639,7 @@ fn the_hooks_of_a_subagent_say_nothing_of_the_turn() {
     );
     stored(&store, "PreToolUse", &serde_json::json!({"agent_id": "a"}));
     stored(&store, "StopFailure", &serde_json::json!({"agent_id": "a"}));
-    let facts = stop_facts(&store, "api");
+    let facts = read(&store);
     assert_eq!(facts.last_words.as_deref(), Some("Done."));
     assert_eq!((facts.open, facts.error), (None, None));
 }

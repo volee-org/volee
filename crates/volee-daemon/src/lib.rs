@@ -16,6 +16,7 @@ mod clock;
 mod decisions;
 mod delegation;
 mod describe;
+mod digest;
 mod error;
 mod evidence;
 mod handlers;
