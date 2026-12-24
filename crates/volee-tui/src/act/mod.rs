@@ -895,7 +895,13 @@ impl App {
         };
         if let Err(why) = self.can_press(what) {
             self.say(why);
-            return None;
+            // The reason may be gone since the list was read.
+            let kept = self
+                .worktree()
+                .is_some_and(|row| !row.main && row.kept_because.is_some());
+            return (what == Do::RowRemove && kept)
+                .then(|| self.read_worktrees())
+                .flatten();
         }
         let row = self.worktree()?.clone();
         match c {
