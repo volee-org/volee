@@ -353,6 +353,10 @@ impl App {
         match sight {
             Ok(sight) => {
                 self.seen(session, sight);
+                // Asked before what is being typed now: it does not leave.
+                if self.hands_full() {
+                    return None;
+                }
                 if sight.there {
                     return Some(Effect::See(session.to_owned()));
                 }
@@ -389,7 +393,7 @@ impl App {
             Said::Update(Update::Unreachable(why)) => view.phase = Phase::Unreachable(why),
             Said::Instead(report) => {
                 self.live = None;
-                self.overlay = Some(Overlay::Told(report));
+                self.hear(report);
             }
         }
     }

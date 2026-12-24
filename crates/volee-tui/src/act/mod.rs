@@ -353,10 +353,10 @@ impl App {
     }
 
     fn told(&mut self, title: &str, line: &str) {
-        self.overlay = Some(Overlay::Told(Report {
+        self.hear(Report {
             title: title.to_owned(),
             lines: vec![line.to_owned()],
-        }));
+        });
     }
 
     fn close(&mut self) {
@@ -852,10 +852,10 @@ impl App {
             }
             Err(lines) => {
                 self.act.mode = Mode::None;
-                self.overlay = Some(Overlay::Told(Report {
+                self.hear(Report {
                     title: format!("close mission {mission}"),
                     lines,
-                }));
+                });
             }
         }
     }
@@ -1412,7 +1412,7 @@ impl App {
                 }
                 if let Some(work) = self.act.work.as_mut().filter(|w| w.session_id == session) {
                     work.review = review;
-                } else if matches!(self.act.mode, Mode::None) {
+                } else if !self.hands_full() && matches!(self.act.mode, Mode::None) {
                     return Some(self.open_work(session));
                 }
             }

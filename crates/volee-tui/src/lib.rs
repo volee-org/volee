@@ -27,6 +27,7 @@ mod demo;
 pub mod draw;
 mod end;
 mod gestures;
+mod hear;
 mod leader;
 pub mod link;
 

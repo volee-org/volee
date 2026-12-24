@@ -226,6 +226,16 @@ pub struct Report {
     pub lines: Vec<String>,
 }
 
+impl Report {
+    /// What stays on screen while `name` starts.
+    pub(crate) fn starting(kind: &str, name: &str) -> Self {
+        Self {
+            title: format!("new {kind}"),
+            lines: vec![format!("Starting {name}…")],
+        }
+    }
+}
+
 /// What happens outside the state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
@@ -323,6 +333,10 @@ pub struct App {
     pub(crate) panes: BTreeMap<String, &'static str>,
     /// One line to say in the bottom bar, until the next key.
     pub(crate) note: Option<String>,
+    /// What was said while the person was typing, oldest first.
+    pub(crate) unheard: std::collections::VecDeque<Report>,
+    /// Until when `note` outlives the keys typed: it was said by itself.
+    pub(crate) note_until: i64,
     /// The multiplexer volee runs in, for the top bar.
     pub inside: Option<&'static str>,
     /// The invented machine of the demo, when this interface is one.
@@ -1049,7 +1063,7 @@ impl App {
     /// to update it. Nothing is asked over another window or the setup; the
     /// question comes back at the next start.
     pub(crate) fn offer_update(&mut self, file: PathBuf) {
-        if self.overlay.is_none() && self.setup.is_none() && self.live.is_none() {
+        if !self.hands_full() {
             self.overlay = Some(Overlay::Update(file));
         }
     }
@@ -1209,10 +1223,10 @@ impl App {
                     form.refuse(why);
                     return None;
                 }
-                self.overlay = Some(Overlay::Told(Report {
-                    title: format!("new {}", request.kind.word()),
-                    lines: vec![format!("Starting {}…", request.name)],
-                }));
+                self.overlay = Some(Overlay::Told(Report::starting(
+                    request.kind.word(),
+                    &request.name,
+                )));
                 Some(Effect::Launch(Box::new(request)))
             }
         }
@@ -1223,13 +1237,18 @@ impl App {
         if key.kind == KeyEventKind::Release {
             return None;
         }
-        if self.live.is_some() {
-            return self.live_key(key);
-        }
-        self.note = None;
-        let effect = self.press(key);
-        self.arm();
-        self.played(effect)
+        let effect = if self.live.is_some() {
+            self.live_key(key)
+        } else {
+            if self.now >= self.note_until {
+                self.note = None;
+            }
+            let effect = self.press(key);
+            self.arm();
+            self.played(effect)
+        };
+        self.catch_up();
+        effect
     }
 
     // One key per line, read from top to bottom.
