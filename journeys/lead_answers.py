@@ -14,6 +14,7 @@ what an agent says.
 """
 import json
 import os
+import time
 
 import journey as J
 from common import listed, state
@@ -38,7 +39,15 @@ def answers_run(agent):
 def run(j):
     sandbox = j.sandbox.path
     lead = j.prefix + "-boss"
-    j.config(ON)
+    # Never the machine's own player: this one writes a line for each sound.
+    played, player = os.path.join(j.workdir, "played.log"), os.path.join(j.workdir, "fake-player")
+    J.write_text(player, "#!/bin/sh\necho \"$(date +%s) $*\" >> '{}'\n".format(played))
+    os.chmod(player, 0o755)
+    sound = "  sound = {{ player = \"{}\" }},\n".format(player)
+
+    def sounds():
+        return J.read_text(played).splitlines() if os.path.exists(played) else []
+    j.config(ON + sound)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
@@ -94,11 +103,16 @@ def run(j):
                      and listed(j).get(mission, {}).get("parent") == boss.session_id, 30, 2))
     j.require("the worker asks with the question tool", j.wait(
         lambda: child.tool_calls("AskUserQuestion"), 240, 2))
+    asked = time.time()
     j.check("the lead hears of it, two levels up", j.wait(
         lambda: received(boss, 'worker "' + worker + '"'), 240, 2))
     j.require("the question tool comes back with blue, and the person did nothing",
               j.wait(lambda: came_back(child, "blue"), 300, 2),
               (child.tool_calls("AskUserQuestion"), answers_run(boss)))
+    took = time.time() - asked
+    # Two minutes without an answer, and it rightly rings for the person.
+    j.check("no sound was made for the person: the lead answered in {:.0f} s".format(took),
+            not sounds() if took < 115 else len(sounds()) <= 1, sounds())
     j.check("the lead answered it, with `volee answer`",
             any("answered by the lead " + lead in (c["result"] or "") for c in answers_run(boss)),
             answers_run(boss))
@@ -137,7 +151,8 @@ def run(j):
     j.check("once, and by the lead", [e["by"] for e in said] == ["lead"], said)
 
     # ---- 3. off, while the daemon runs: the lead is refused, the person's card stays ------------
-    j.config(OFF)
+    j.config(OFF + sound)
+    before = len(sounds())
     shown = j.volee("config", "check")
     j.check("`volee config check` says the lead answers nothing", "lead.answers = false" in shown.stdout,
             shown.stdout[:600])
@@ -152,6 +167,8 @@ def run(j):
     j.require("the worker is straight under that lead", j.wait(
         lambda: listed(j).get(worker, {}).get("parent") == refusing.session_id, 30, 2))
     j.require("the third worker asks", j.wait(lambda: child.tool_calls("AskUserQuestion"), 240, 2))
+    j.check("this one rings for the person at once", j.wait(
+        lambda: len(sounds()) == before + 1, 20, 0.5), sounds())
     J.write_text(go, "")
     refused = j.wait(lambda: [c for c in answers_run(refusing) if c["result"]], 240, 1)
     j.check("its own lead's `volee answer` is refused, naming the setting",
