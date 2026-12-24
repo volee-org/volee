@@ -10,6 +10,7 @@
 mod actions;
 mod acts;
 mod agents_view;
+mod anomalies;
 mod assess;
 mod between;
 mod chime;

@@ -90,6 +90,10 @@ pub(crate) async fn dispatch(
         act::JournalList::NAME => {
             respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)
         }
+        volee_proto::anomaly::Anomalies::NAME => {
+            parse::<volee_proto::anomaly::Anomalies>(params)?;
+            respond(crate::anomalies::list(shared).await)
+        }
         volee_proto::between::Between::NAME => respond(
             crate::between::between(shared, parse::<volee_proto::between::Between>(params)?).await,
         ),

@@ -75,11 +75,19 @@ terminal.
 
 ```sh
 volee ls [--json]                  # the agents, those that need you first
+volee anomalies [--json]           # what volee finds wrong by itself
 volee agents [--all] [--json]      # Claude Code's sessions: repository, branch, distance from the base
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
+
+`volee anomalies` lists an agent that stopped or rests without a report to the
+agent above it, a message or a report that did not arrive, a question or a
+permission that has waited ten minutes, and a state that the process or the hooks
+contradict, the oldest first. It only looks: nothing is repaired, and it exits
+with 0 whatever it finds. `--json` gives an agent that repairs the same, with the
+session and the mission ([ADR 0045](../adr/0045-volee-lists-its-anomalies.md)).
 
 An answer given through volee is an `Answered` event, by you or by the lead.
 `volee events` reads the database, so it works with the daemon stopped. It has the
