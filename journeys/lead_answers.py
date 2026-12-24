@@ -41,14 +41,23 @@ def answers_run(agent):
 def run(j):
     sandbox = j.sandbox.path
     lead = j.prefix + "-boss"
-    # Never the machine's own player: this one writes a line for each sound.
-    played, player = os.path.join(j.workdir, "played.log"), os.path.join(j.workdir, "fake-player")
-    J.write_text(player, "#!/bin/sh\necho \"$(date +%s) $*\" >> '{}'\n".format(played))
+    # Never the machine's own player: this one keeps what volee lists at each sound.
+    # Not `--json`: its state is the one Claude Code lists, late on the question that rings.
+    played, player = os.path.join(j.workdir, "played"), os.path.join(j.workdir, "fake-player")
+    os.makedirs(played)
+    J.write_text(player, "#!/bin/sh\n'{0}' ls > '{1}/'$$.part\nmv '{1}/'$$.part '{1}/'$$.txt\n"
+                 .format(j.command, played))
     os.chmod(player, 0o755)
     sound = "  sound = {{ player = \"{}\" }},\n".format(player)
 
-    def sounds():
-        return J.read_text(played).splitlines() if os.path.exists(played) else []
+    def sounds(worker):
+        """The sounds made while a question of `worker` waited, each as who asked then. Only
+        a question rings, and another agent of the run may ask one of its own."""
+        rung = []
+        for name in sorted(n for n in os.listdir(played) if n.endswith(".txt")):
+            lines = J.read_text(os.path.join(played, name)).splitlines()
+            rung.append([line.split()[0] for line in lines if " question " in line])
+        return [asking for asking in rung if worker in asking]
     j.config(ON + sound)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
@@ -114,7 +123,7 @@ def run(j):
     took = time.time() - asked
     # Two minutes without an answer, and it rightly rings for the person.
     j.check("no sound was made for the person: the lead answered in {:.0f} s".format(took),
-            not sounds() if took < 115 else len(sounds()) <= 1, sounds())
+            len(sounds(worker)) <= (took >= 115), sounds(worker))
     j.check("the lead answered it, with `volee answer`",
             any("answered by the lead " + lead in (c["result"] or "") for c in answers_run(boss)),
             answers_run(boss))
@@ -156,7 +165,6 @@ def run(j):
     # It is in the middle of a command, so it reads no report: only the clock makes this ring.
     go = os.path.join(j.workdir, "go-busy")
     other, worker = j.prefix + "-busy", j.prefix + "-busy-w"
-    before = len(sounds())
     launch(["lead", other, "Run exactly these two Bash commands, one after the other, each in the "
             "foreground with a timeout of 600000 ms, then end your turn. First: " + asker_of(worker)
             + " . Second: until [ -f " + go + " ]; do sleep 1; done . Do nothing else, then or "
@@ -171,10 +179,10 @@ def run(j):
     j.require("the worker is straight under that lead", j.wait(
         lambda: listed(j).get(worker, {}).get("parent") == busy.session_id, 30, 2))
     j.wait(lambda: False, max(0, 100 - (time.time() - asked)))
-    j.check("100 s later nothing rang", len(sounds()) == before, sounds())
-    rang = j.wait(lambda: len(sounds()) == before + 1, 60, 0.5)
+    j.check("100 s later nothing rang", not sounds(worker), sounds(worker))
+    rang = j.wait(lambda: len(sounds(worker)) == 1, 60, 0.5)
     j.check("nobody answered: it rang for the person after {:.0f} s".format(time.time() - asked),
-            rang, sounds())
+            rang, sounds(worker))
     done = j.volee("answer", worker, "red")
     j.check("the person answers it, with the setting on", done.returncode == 0,
             (done.stdout[:200], done.stderr[:300]))
@@ -184,7 +192,6 @@ def run(j):
 
     # ---- 3. off, while the daemon runs: the lead is refused, the person's card stays ------------
     j.config(OFF + sound)
-    before = len(sounds())
     shown = j.volee("config", "check")
     j.check("`volee config check` says the lead answers nothing", "lead.answers = false" in shown.stdout,
             shown.stdout[:600])
@@ -200,7 +207,7 @@ def run(j):
         lambda: listed(j).get(worker, {}).get("parent") == refusing.session_id, 30, 2))
     j.require("the third worker asks", j.wait(lambda: child.tool_calls("AskUserQuestion"), 240, 2))
     j.check("this one rings for the person at once", j.wait(
-        lambda: len(sounds()) == before + 1, 20, 0.5), sounds())
+        lambda: len(sounds(worker)) == 1, 20, 0.5), sounds(worker))
     J.write_text(go, "")
     refused = j.wait(lambda: [c for c in answers_run(refusing) if c["result"]], 240, 1)
     j.check("its own lead's `volee answer` is refused, naming the setting",
