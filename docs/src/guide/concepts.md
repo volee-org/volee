@@ -49,8 +49,9 @@ delivered (`m`, then `y`, see [Decisions and finished work](decisions.md)).
   mission's branch, and types `volee deliver`. One delivery at a time, and never
   a merge commit: who delivers second settles the conflict.
 - When two workers change the same file, volee tells both, once, at their next
-  step, before the conflict. Nobody is woken for it. **Its limit**: a file written by
-  a shell command (`sed -i`, a formatter) is seen only when the turn ends.
+  step, before the conflict. Nobody is woken for it. **Its limit**: what a
+  shell command writes is seen when that command ends, and what you write there
+  yourself at the next step of an agent.
 - A worker that is done is released: its session ends, and its own worktree and
   branch go, once volee proved that everything is in the mission's branch
   ([`volee release`](cli.md#launching)). The coordinator does it; a worker that delivered and

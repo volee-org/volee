@@ -15,9 +15,9 @@ use crate::asides::{self, Aside};
 /// What was said already, beside the database.
 const FILE: &str = "mission-overlaps.json";
 
-/// The tools that write a file. What a shell command writes is seen at the end
-/// of the turn.
-const WRITERS: [&str; 4] = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
+/// The tools that may write a file. A shell command often does (`sed -i`, a
+/// formatter): git says what changed once it ends.
+const WRITERS: [&str; 5] = ["Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"];
 
 /// The most files named in one message.
 const NAMED: usize = 8;
@@ -434,6 +434,8 @@ mod tests {
         assert!(may_have_written("PostToolUse", Some("Edit")));
         assert!(may_have_written("Stop", None));
         assert!(!may_have_written("PreToolUse", Some("Edit")));
-        assert!(!may_have_written("PostToolUse", Some("Bash")));
+        // Seen in a journey: a worker that edits with `sed -i`, then delivers.
+        assert!(may_have_written("PostToolUse", Some("Bash")));
+        assert!(!may_have_written("PostToolUse", Some("Read")));
     }
 }
