@@ -111,6 +111,12 @@ fn beside(
     })
 }
 
+/// How a session opened by hand in a terminal comes into volee.
+pub(crate) const MOVE_TO_BACKGROUND: [&str; 2] = [
+    "To open it in volee: press ← at its empty prompt, in its terminal.",
+    "Claude Code moves it to the background, and ↵ here opens it in volee.",
+];
+
 /// Where an agent is when no adapter can show it.
 fn whereabouts_in_words(
     session: &str,
@@ -166,8 +172,7 @@ fn whereabouts_in_words(
     lines.push(directory);
     lines.extend(info.pid.map(|pid| format!("process    {pid}")));
     lines.push(String::new());
-    lines.push("To open it in volee: press ← at its empty prompt, in its terminal.".to_owned());
-    lines.push("Claude Code moves it to the background, and ↵ here opens it in volee.".to_owned());
+    lines.extend(MOVE_TO_BACKGROUND.map(str::to_owned));
     lines
 }
 

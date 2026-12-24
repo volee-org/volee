@@ -23,6 +23,10 @@ are on, and the bar at the bottom shows those that work right now.
 
 The mouse selects with a click and scrolls with the wheel.
 
+The first line says how many agents wait for you and how many finished ones are
+to read; it says that nothing waits only when both are at zero. An agent at rest
+whose work was merged says `merged` instead of `idle`.
+
 ### When nothing waits for you
 
 With no agent, the Tree says so: what will show up there (a permission to
@@ -248,7 +252,9 @@ name, the task or objective, **under** (the mission or lead it works for, or
 `nobody`), the model and the effort, and for a
 mission or a lead the model and effort of the workers it starts (`its choice`
 lets a lead pick for each). `tab` moves to the next field, `←` `→` change a
-choice, `space` ticks the repositories of a mission. The dialog shows the
+choice, `space` ticks the repositories of a mission. In its `path`, `↵` adds
+what is typed and waits for the next one; on an empty path it launches. A typed
+path is never left out: `↵` adds it first, from any field. The dialog shows the
 command before `↵` runs it; `esc` cancels.
 
 The model cycles through `sonnet` (the one it starts on), `opus`, `haiku` and

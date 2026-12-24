@@ -230,6 +230,33 @@ mod tests {
     }
 
     #[test]
+    fn a_mission_launched_under_a_lead_linked_by_hand_is_under_it() {
+        let agent = |id: &str| UiAgent {
+            session_id: id.to_owned(),
+            name: Some(id.to_owned()),
+            cwd: "/work".into(),
+            ..UiAgent::default()
+        };
+        let mut agents = vec![agent("hand"), agent("coord")];
+        let launched = LaunchRecord {
+            id: "l1".to_owned(),
+            kind: Place::Mission,
+            name: "coord".to_owned(),
+            mission: Some("m2".to_owned()),
+            parent: Some("hand".to_owned()),
+            cwd: "/work".into(),
+            ..LaunchRecord::default()
+        };
+        crate::ui::records::link(&[launched], &mut agents);
+        let mut file = RolesFile::default();
+        file.roles.push(record("hand", Role::Lead));
+        apply(&file, &mut agents, &mut Vec::new());
+        assert_eq!(agents[0].place, Place::Lead);
+        assert_eq!(agents[1].place, Place::Mission);
+        assert_eq!(agents[1].parent.as_deref(), Some("hand"));
+    }
+
+    #[test]
     fn a_link_wins_over_what_the_registry_said_and_unlinking_clears_it() {
         let mut agents = vec![
             agent("lead1", "boss", Place::Lead),

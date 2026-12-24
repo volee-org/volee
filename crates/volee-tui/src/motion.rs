@@ -272,7 +272,7 @@ impl App {
                 } else if status != was {
                     match status {
                         Status::Finished => say(session, parent, Said::Finished),
-                        Status::Idle if was == Status::Working => {
+                        Status::Idle | Status::Merged if was == Status::Working => {
                             say(session, parent, Said::Rested);
                         }
                         _ => {}

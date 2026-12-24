@@ -18,7 +18,7 @@ use crate::fixture::{NOW, snapshot};
 use crate::launch::Repo;
 use crate::theme::settings::Settings;
 
-const HOME: &str = "/home/ada";
+pub(crate) const HOME: &str = "/home/ada";
 
 /// A machine as the tests want it, and what was asked to be written.
 #[derive(Debug, Default)]

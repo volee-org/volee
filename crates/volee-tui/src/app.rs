@@ -124,6 +124,8 @@ pub enum Status {
     Idle,
     /// Ended with an error.
     Failed,
+    /// At rest, its work merged.
+    Merged,
     /// Its process ended.
     Gone,
 }
@@ -146,6 +148,7 @@ impl Status {
             Self::Working => "working".to_owned(),
             Self::Waits(1) => "1 waits".to_owned(),
             Self::Waits(n) => format!("{n} wait"),
+            Self::Merged => "merged".to_owned(),
             Self::Idle => "idle".to_owned(),
             Self::Failed => "failed".to_owned(),
             Self::Gone => "ended".to_owned(),
@@ -155,7 +158,7 @@ impl Status {
     pub(crate) fn glyph(self) -> &'static str {
         match self {
             Self::Permission | Self::Question | Self::Waiting | Self::Waits(_) => "◉",
-            Self::Finished => "✓",
+            Self::Finished | Self::Merged => "✓",
             Self::Working => "●",
             Self::Idle => "○",
             Self::Failed => "✗",
@@ -173,8 +176,9 @@ impl Status {
             Self::Finished => 4,
             Self::Working => 5,
             Self::Waits(_) => 6,
-            Self::Idle => 7,
-            Self::Gone => 8,
+            Self::Merged => 7,
+            Self::Idle => 8,
+            Self::Gone => 9,
         }
     }
 }
@@ -520,6 +524,13 @@ impl App {
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
             _ if agent.finished => Status::Finished,
+            // At rest with its work in the base; the commit tells it from a
+            // branch with nothing on it yet.
+            _ if agent.changes.is_some_and(|c| c.merged && !c.dirty)
+                && agent.merged_commit.is_some() =>
+            {
+                Status::Merged
+            }
             _ => Status::Idle,
         }
     }
@@ -543,7 +554,7 @@ impl App {
 
     pub(crate) fn status(&self, agent: &UiAgent) -> Status {
         let own = self.own_status(agent);
-        if matches!(own, Status::Idle | Status::Finished) {
+        if matches!(own, Status::Idle | Status::Merged | Status::Finished) {
             let waiting = self
                 .under(&agent.session_id)
                 .iter()
@@ -1209,7 +1220,10 @@ impl App {
             FormKey::AddPath => {
                 match main {
                     Some(Ok(repo)) => form.add_repository(repo),
-                    Some(Err(why)) => form.refuse(why),
+                    Some(Err(why)) => {
+                        form.ask_path();
+                        form.refuse(why);
+                    }
                     None => form.refuse("type the path of a repository".to_owned()),
                 }
                 None

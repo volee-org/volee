@@ -23,6 +23,9 @@ const SMALL: (u16, u16) = (100, 30);
 /// How long after a tool ended by itself the keys still meant for it are
 /// dropped: a second `q` must not leave volee.
 const LATE_MS: i64 = 300;
+/// A tool that ends by itself this soon was not read: what it wrote is told.
+/// Later, it was on screen and just closes, like one the person quit.
+const UNREAD_MS: i64 = 2_000;
 
 /// The room of a popup on `screen`: about nine tenths of it, or all of it when
 /// it is small.
@@ -101,6 +104,7 @@ pub(crate) struct Popup {
     typed: bool,
     /// The key that leaves was just pressed: again closes the popup.
     leaving: bool,
+    opened: i64,
 }
 
 impl Popup {
@@ -149,6 +153,7 @@ impl App {
             sized: None,
             typed: false,
             leaving: false,
+            opened: self.now,
         });
         Effect::Tool(Box::new(tool))
     }
@@ -199,9 +204,10 @@ impl App {
         match said {
             Said::Update(Update::Frame(frame)) => popup.frame = Some(frame),
             Said::Update(Update::Gone(why) | Update::Left(why) | Update::Unreachable(why)) => {
-                // One that ended before anything was typed did not open: what
-                // it wrote says why.
-                let failed = (!popup.typed).then(|| {
+                // One that ended at once did not open, or wrote and left: what
+                // it wrote is told.
+                let unread = !popup.typed && self.now - popup.opened < UNREAD_MS;
+                let failed = unread.then(|| {
                     let mut lines = popup.last_words();
                     if lines.is_empty() {
                         lines.push(why);
@@ -475,5 +481,18 @@ mod tests {
             panic!("the failure is told");
         };
         assert_eq!(report.lines, ["fatal: bad revision 'main'"]);
+    }
+
+    #[test]
+    fn a_tool_read_for_a_while_that_ends_by_itself_just_closes() {
+        let mut app = app();
+        started(app.diff_asked(compared(), Installed::default()));
+        app.popup_said(printed(100, 30, &["+first"]));
+        app.now += UNREAD_MS;
+        app.popup_said(Said::Update(Update::Gone("closed".to_owned())));
+        assert!(app.popup.is_none());
+        assert!(app.overlay.is_none(), "volee is back as it was");
+        app.now += LATE_MS;
+        assert_eq!(key(&mut app, KeyCode::Char('q')), Some(Effect::Quit));
     }
 }

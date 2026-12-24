@@ -3,7 +3,7 @@ source: crates/volee-tui/src/popup.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ◉ 1 ┏━ diff · web-checkout · against main ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ 3
+ ◉ 1 ┏━ diff · web-checkout · against main ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ─────┃src/cart.rs                                                                             ┃─────
 ╭─ RA┃+ let total = 3;                                                                        ┃━━━━┓
 │ ▾ L┃                                                                                        ┃    ┃

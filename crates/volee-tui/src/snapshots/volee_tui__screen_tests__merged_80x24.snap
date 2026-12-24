@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                                                                              ┃
+┃   ◆ lead-shop                               lead        ○ idle          38%  ┃
+┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
+┃   ╰─ ◆ checkout                             mission     ○ idle          38%  ┃
+┃      ├─ ● api-orders                        worker      ○ idle          38%  ┃
+┃      │  ├─ ◇ Explore: cart totals                                  ● 2 min   ┃
+┃      │  ├─ ◎ monitor: watch the build                              ● 4 min   ┃
+┃      │  ├─ ▷ bash: cargo test --workspace                          ● 5 min   ┃
+┃      │  ├─ ▫ gate.sh                                               ● 30 min  ┃
+┃      │  ╰─ ◇ run tests: pytest orders                              ✓ 3 min   ┃
+┃ ▸    ├─ ● docs-api                          worker      ✓ merged        38%  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+╭─ ▸ worker · docs-api · merged ────────────────────────────────────── 26 min ─╮
+│ merged → main 7f1939b                                                        │
+│ Waits for its next instruction.                                              │
+│                                                                              │
+│ shop-docs · docs/orders · worker of checkout                                 │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   docs-api      . 4 hidden   ↵ view   o open   ␣ menu   ? help   q quit

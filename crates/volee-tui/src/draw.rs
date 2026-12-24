@@ -372,14 +372,32 @@ fn banner(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
     false
 }
 
-fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
-    let agents: Vec<&UiAgent> = app.snapshot.agents.iter().filter(|a| a.alive).collect();
-    let waiting = agents
+/// What waits for the person and what is finished and unread, first in the
+/// header; returns where it ends.
+fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
+    let waiting = app
+        .snapshot
+        .agents
         .iter()
-        .filter(|a| app.status(a).waits_for_you())
+        .filter(|a| a.alive && app.status(a).waits_for_you())
+        .count();
+    let to_read = app
+        .snapshot
+        .agents
+        .iter()
+        .filter(|a| app.own_status(a) == Status::Finished)
         .count();
     let mut x = area.x + 1;
-    x = if waiting == 0 {
+    x = if waiting == 0 && to_read > 0 {
+        put(
+            buffer,
+            x,
+            area.y,
+            area.width,
+            &format!("✓ {to_read} to read"),
+            bold(theme::GREEN),
+        )
+    } else if waiting == 0 {
         put(
             buffer,
             x,
@@ -399,6 +417,16 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
             bold(app.pulse(theme::RED.into(), 1_400)),
         )
     };
+    if waiting > 0 && to_read > 0 {
+        let words = format!(" · {to_read} to read");
+        x = put(buffer, x, area.y, area.width, &words, fg(theme::GREEN));
+    }
+    x
+}
+
+fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
+    let agents: Vec<&UiAgent> = app.snapshot.agents.iter().filter(|a| a.alive).collect();
+    let mut x = for_you(app, buffer, area);
     if app.snapshot.agents.is_empty() {
         put(
             buffer,
@@ -508,7 +536,7 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         | Status::Failed => theme::RED.into(),
         Status::Finished => theme::GREEN.into(),
         Status::Working => theme::BLUE.into(),
-        Status::Idle | Status::Gone => theme::DIM.into(),
+        Status::Idle | Status::Merged | Status::Gone => theme::DIM.into(),
     }
 }
 

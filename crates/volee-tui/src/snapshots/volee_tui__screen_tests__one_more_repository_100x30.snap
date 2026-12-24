@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ R┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━┓
+│ ▾ ┃    ○ worker   one task in one repository, on its own branch. Say it in one sentence.     ┃   ┃
+│   ┃    ● mission  one goal over several repositories. A coordinator splits it.               ┃%  ┃
+│   ┃    ○ lead     a session you talk to. It starts the others and edits nothing.             ┃%  ┃
+│ ▾ ┃                                                                                          ┃%  ┃
+│   ┃    name                                                                                  ┃%  ┃
+│   ┃    goal                                                                                  ┃   ┃
+│   ┃    under        ‹ nobody ›                                                               ┃   ┃
+│ ▾ ┃    repositories +4  [ ] sandbox  [x] one  + a path                                       ┃   ┃
+│   ┃  ▸ path         ▏                                                                        ┃n  ┃
+│   ┃    coordinator  ‹ sonnet ›                                                               ┃   ┃
+│   ┃    effort       ‹ medium ›                                                               ┃%  ┃
+│   ┃    its workers  ‹ sonnet ›                                                               ┃%  ┃
+│   ┃    their effort ‹ medium ›                                                               ┃   ┃
+│   ┃    [x] remember the repositories added by their path                                     ┃   ┃
+│   ┃                                                                                          ┃   ┃
+╰─ ?┃  WILL RUN  in a new Rex tab                                                              ┃ ━━┛
+╭─ ▸┃    '' --name name --session-id '…' --model sonnet --effort medium                        ┃n ─╮
+│ Ba┃    --append-system-prompt-file 'name-….md' --add-dir=/home/ada/code/one                  ┃   │
+│   ┃    --disallowedTools=Edit,Write,NotebookEdit -- '…'                                      ┃   │
+│ y ┃                                                                                          ┃   │
+│   ┃                                                                                          ┃   │
+│   ┃  path of one more repository   ↵ launch   tab next field   esc cancel                    ┃   │
+│ sh┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NEW   api-orders                                                                       esc close

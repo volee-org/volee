@@ -129,8 +129,10 @@ fn target(
     };
     if found.how == How::Directory {
         return Err(instead(vec![
-            format!("volee only guesses the {multiplexer} pane of {name}: the one in its"),
-            "directory. It neither reads nor types in a pane it is not sure of.".to_owned(),
+            format!("{name} was opened by hand, in a terminal of its own."),
+            String::new(),
+            see::MOVE_TO_BACKGROUND[0].to_owned(),
+            see::MOVE_TO_BACKGROUND[1].to_owned(),
         ]));
     }
     let Some(agent_pid) = info.pid else {

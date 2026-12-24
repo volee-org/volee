@@ -162,7 +162,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 ));
             }
         }
-        Status::Idle => {
+        Status::Idle | Status::Merged => {
             if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {
                 lines.push((changes(agent), theme::GREEN.into()));
             }

@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead-shop              ○ │ ┃                                    │ ○ idle · 41 min                          │                                     ┃│                                    │
+│                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│ ✓ TO READ · 0                      │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│                                    │
+│   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│                                    │
+│   ◆ checkout               ○ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
+│                              │ ┃                                                          ┊                                                          ┃│                                    │
+│ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
+│   ● nightly-deps           ● │ ┃                  ┊                                                        ┊                                         ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                          ┃│                                    │
+│                              │ ┃  │ ● working · 7 min            │                         │ ○ idle · 12 min              │                          ┃│                                    │
+│                              │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ┃│                                    │
+╭─ worker · docs-api ──────────╮ ┃  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ┃│                                    │
+│ repo     shop-docs           │ ┃                                                                           ┊                                         ┃│                                    │
+│ branch   docs/orders         │ ┃                                                •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•              ┃│                                    │
+│ model    Haiku 4.5           │ ┃                                                ┊                          ┊                          ┊              ┃│                                    │
+│ ctx      38%                 │ ┃                                    ╭─ api-orders ──────────╮  ┏━ docs-api ━━━━━━━━━━━━┓  ╭─ web-checkout ────────╮  ┃│                                    │
+│ state    ✓ merged 26 min     │ ┃                                    │ ○ idle · 12 min       │  ┃ ✓ merged · 26 min     ┃  │ ● working · 3 min     │  ┃│                                    │
+│ mission  checkout            │ ┃                                    │ feat/orders           │  ┃ docs/orders           ┃  │ feat/checkout         │  ┃│                                    │
+│ role     worker              │ ┃                                    │ Opus 5.5              │  ┃ Haiku 4.5             ┃  │ Opus 5.5              │  ┃│                                    │
+│ changes  merged → main       │ ┃                                    │ ctx ▰▰▰▱▱▱▱▱ 38%      │  ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
+│ where    a terminal          │ ┃                                    │ +212 −18 ↑3           │  ┃ merged → main 7f1939b ┃  │ +96 −4 ↑1             │  ┃│                                    │
+│                              │ ┃                                    │ Builds the orders AP… │  ┃ Documents the orders… ┃  │ Edit: src/cart/CartP… │  ┃│                                    │
+│                              │ ┃                                    │                       │  ┃                       ┃  │                       │  ┃│                                    │
+│                              │ ┃                                    ╰───────────────────────╯  ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ┃│                                    │
+│                              │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─◎ watch the… ● 4 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▷ cargo tes… ● 5 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▫ gate.sh    ● 30 min                                                        ┃│                                    │
+│                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛╰────────────────────────────────────╯
+╭─ ▸ worker · docs-api · merged ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 26 min ─╮
+│ merged → main 7f1939b                                                                                                                                                                      │
+│ Waits for its next instruction.                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│ shop-docs · docs/orders · worker of checkout                                                                                                                                               │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                                                                                                                  │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   docs-api                                                                                                         . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

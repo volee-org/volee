@@ -35,10 +35,14 @@ pub(crate) fn draw(form: &Form, setup: &Setup, place: Where, buffer: &mut Buffer
     }
     lines.truncate(tall);
     let keys = match form.current() {
-        Field::Repositories => "tab next field   ←→ move   space tick   ↵ launch   esc cancel",
+        Field::Path if form.kind == Kind::Mission && !form.adds_path() => {
+            "path of one more repository   ↵ launch   tab next field   esc cancel"
+        }
         Field::Path if form.kind == Kind::Mission => {
             "tab complete, then add   ↑↓ suggestion   ↵ add   esc cancel"
         }
+        _ if form.adds_path() => "tab next field   ↵ add the typed path   esc cancel",
+        Field::Repositories => "tab next field   ←→ move   space tick   ↵ launch   esc cancel",
         Field::Path => "tab complete, then next field   ↑↓ suggestion   ↵ launch   esc cancel",
         Field::Remember => "tab next field   space tick   ↵ launch   esc cancel",
         Field::Name => "tab next field   shift+tab back to the kind   ↵ launch   esc cancel",
@@ -277,6 +281,9 @@ fn body(
                     })
                     .collect();
                 ticks.push(format!("{}+ a path", here(form.repos.len())));
+                if from > 0 {
+                    ticks.insert(0, format!("+{from}"));
+                }
                 lines.push(line(field, "repositories", ticks.join("  ")));
             }
             Field::Model => lines.push(line(

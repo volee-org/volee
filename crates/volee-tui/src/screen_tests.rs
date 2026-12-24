@@ -1537,3 +1537,74 @@ fn a_lost_daemon_is_said_before_an_old_window() {
     assert!(shown.contains("daemon unreachable since"), "{shown}");
     assert!(!shown.contains("STALE"));
 }
+
+/// The header counts finished work: it never says that nothing waits while
+/// something is to be read. What was merged since says so, not "idle".
+#[test]
+fn finished_work_is_in_the_header_and_merged_work_says_so() {
+    let header = |app: &mut App| screen(app, 190, 50).lines().nth(1).unwrap().to_owned();
+    let mut snapshot = snapshot();
+    snapshot.decisions.clear();
+    for agent in &mut snapshot.agents {
+        if !matches!(agent.state, Some(AgentState::Working)) {
+            agent.state = Some(AgentState::Idle);
+        }
+    }
+    let mut app = app();
+    app.take(snapshot.clone());
+    let all = app.snapshot.agents.iter().filter(|a| a.finished).count();
+    let said = header(&mut app);
+    assert!(said.contains(&format!("✓ {all} to read")), "{said}");
+    assert!(!said.contains("nothing waits"), "{said}");
+
+    // Its reading done and its work merged: at rest, and it says why.
+    let session = snapshot.agents.iter().find(|a| a.finished).unwrap();
+    let session = session.session_id.clone();
+    for agent in &mut snapshot.agents {
+        agent.finished = false;
+        if agent.session_id == session {
+            agent.merged_commit = Some("7f1939b".to_owned());
+            agent.changes = agent.changes.map(|mut changes| {
+                (changes.merged, changes.dirty) = (true, false);
+                changes
+            });
+        }
+    }
+    app.take(snapshot);
+    app.selected = Some(session);
+    assert!(header(&mut app).contains("✓ nothing waits for you"));
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("merged"), "{shown}");
+        insta::assert_snapshot!(format!("merged_{width}x{height}"), shown);
+    }
+}
+
+#[test]
+fn a_second_repository_is_typed_right_after_the_first() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        screen(&mut app, width, height);
+        press(&mut app, &[KeyCode::Char(' ')]);
+        press(&mut app, &[KeyCode::Char('a'), KeyCode::Char('m')]);
+        let Some(Overlay::New(form)) = &mut app.overlay else {
+            panic!("the dialog is open");
+        };
+        form.ask_path();
+        press(
+            &mut app,
+            &format!("{}/code/one", crate::setup::tests::HOME)
+                .chars()
+                .map(KeyCode::Char)
+                .collect::<Vec<_>>(),
+        );
+        assert!(screen(&mut app, width, height).contains("↵ add"));
+        assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+        let shown = screen(&mut app, width, height);
+        assert!(
+            shown.contains("[x] one") && shown.contains("path of one more"),
+            "{shown}"
+        );
+        insta::assert_snapshot!(format!("one_more_repository_{width}x{height}"), shown);
+    }
+}
