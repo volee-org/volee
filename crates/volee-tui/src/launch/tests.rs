@@ -548,3 +548,46 @@ fn a_typed_launch_opens_a_tab_in_a_multiplexer_and_nowhere_else() {
     assert_eq!(Where::typed_in(Some("tuios")), Where::Tab("tuios"));
     assert_eq!(Where::typed_in(None), Where::Background);
 }
+
+#[test]
+fn a_coordinator_is_told_only_names_that_launch_in_that_very_repository() {
+    let told = |path: &str| {
+        let request = Request {
+            kind: Kind::Mission,
+            repos: vec![Repo::at(Path::new(path))],
+            mission: None,
+            ..worker()
+        };
+        plan(&request, &setup(), "id", Where::Background)
+            .unwrap()
+            .brief
+            .unwrap()
+            .1
+    };
+    // The list has another `api`, in /code: its name would launch there.
+    let brief = told("/elsewhere/api");
+    assert!(
+        brief.contains("Repositories:\n- /elsewhere/api\n"),
+        "{brief}"
+    );
+    assert!(!brief.contains("- api"), "{brief}");
+    // Out of the list, its name would be refused.
+    let brief = told("/elsewhere/alpha");
+    assert!(
+        brief.contains("Repositories:\n- /elsewhere/alpha\n"),
+        "{brief}"
+    );
+    let brief = told("/code/api");
+    assert!(
+        brief.contains("Repositories:\n- api: /code/api\n"),
+        "{brief}"
+    );
+
+    // Under the name of the list, whatever its folder is called.
+    let mut setup = setup();
+    setup.repos[0].name = "shop".into();
+    let listed = Repo::at(Path::new("/code/api"));
+    assert_eq!(as_told(&listed, &setup), "- shop: /code/api");
+    let found = repo_named(&setup, "shop", Path::new("/")).unwrap();
+    assert_eq!(found.path, listed.path);
+}

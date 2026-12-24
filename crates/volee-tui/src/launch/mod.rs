@@ -597,6 +597,22 @@ fn finishing(kind: Kind, volee: &str) -> String {
     )
 }
 
+/// `repo` as a coordinator is told of it: with a name only when
+/// [`repo_named`] takes that name to this very repository. Another one of the
+/// person's list may have the name of its folder, and a repository out of the
+/// list has no name to launch in.
+fn as_told(repo: &Repo, setup: &Setup) -> String {
+    let path = repo.path.display();
+    setup
+        .repos
+        .iter()
+        .find(|known| known.path == repo.path)
+        .map_or_else(
+            || format!("- {path}"),
+            |known| format!("- {}: {path}", known.name),
+        )
+}
+
 fn brief(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);
     let lead_answers = setup.busy.lead_answers;
@@ -604,7 +620,7 @@ fn brief(request: &Request, setup: &Setup) -> String {
     let repos = request
         .repos
         .iter()
-        .map(|r| format!("- {}: {}", r.name, r.path.display()))
+        .map(|r| as_told(r, setup))
         .collect::<Vec<_>>()
         .join("\n");
     let flag = |name: &str, value: &Option<String>| {
