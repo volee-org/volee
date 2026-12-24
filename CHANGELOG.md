@@ -25,6 +25,7 @@ Nothing to do when you upgrade: the database does not change, and 0.23.0 can sti
 
 ### Fixed
 
+- **tui**: Name the program that still runs in a worktree, and refuse to remove it, from Worktrees and with `volee tidy`
 - **daemon**: Launch a worker in the repository the mission names, even when another one has the same name
 - **daemon**: Give a coordinator the launch command with its repository filled in, so that its worker is less often sent to the main checkout
 - **daemon**: No longer ring again, at each restart, for work that was already finished or a question already asked
