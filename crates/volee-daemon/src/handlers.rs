@@ -6,6 +6,7 @@ use std::time::Duration;
 use serde_json::Value;
 use volee_proto::PROTOCOL_VERSION;
 use volee_proto::act;
+use volee_proto::letters;
 use volee_proto::methods::{
     AgentsView, Empty, Method, Shutdown, Status, StatusInfo, StatusParams, ViewAgents, ViewParams,
 };
@@ -19,6 +20,7 @@ use crate::error::DaemonError;
 use crate::server::Shared;
 
 /// Dispatches a request to its handler and returns the JSON result.
+#[allow(clippy::too_many_lines)] // One line per method.
 pub(crate) async fn dispatch(
     shared: &Arc<Shared>,
     peer: Option<u32>,
@@ -79,7 +81,17 @@ pub(crate) async fn dispatch(
             respond(acts::review_request(shared, parse::<act::ReviewRequest>(params)?).await)
         }
         act::Merge::NAME => respond(acts::merge(shared, peer, parse::<act::Merge>(params)?).await),
-        act::Fix::NAME => respond(acts::fix(shared, parse::<act::Fix>(params)?).await),
+        act::Fix::NAME => respond(acts::fix(shared, peer, parse::<act::Fix>(params)?).await),
+        letters::LettersSend::NAME => respond(
+            crate::letters::send(shared, peer, parse::<letters::LettersSend>(params)?).await,
+        ),
+        letters::LettersList::NAME => {
+            respond(crate::letters::list(shared, parse::<letters::LettersList>(params)?).await)
+        }
+        letters::LettersTakeBack::NAME => respond(
+            crate::letters::take_back(shared, peer, parse::<letters::LettersTakeBack>(params)?)
+                .await,
+        ),
         act::EditorCommand::NAME => {
             respond(acts::editor_command(shared, parse::<act::EditorCommand>(params)?).await)
         }

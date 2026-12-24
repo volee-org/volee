@@ -168,6 +168,52 @@ pub(crate) fn locate(projects: &Path, cwd: &Path, session: &str) -> Option<PathB
         .find(|path| path.is_file())
 }
 
+/// How much of the end of a transcript is searched for a message.
+const TOOK_TAIL: u64 = 16 * 1024 * 1024;
+
+/// Whether the transcript shows that the agent took the text that carries
+/// `nonce`: as a turn of its own, or in the turn it was in. That the text is
+/// queued (`queue-operation`, `enqueue`) proves nothing: a session that ends
+/// then never reads it.
+pub(crate) fn took(path: &Path, nonce: &str) -> bool {
+    let read = || -> std::io::Result<Vec<u8>> {
+        let mut file = std::fs::File::open(path)?;
+        let size = file.metadata()?.len();
+        file.seek(SeekFrom::Start(size.saturating_sub(TOOK_TAIL)))?;
+        let mut bytes = Vec::new();
+        file.take(TOOK_TAIL).read_to_end(&mut bytes)?;
+        Ok(bytes)
+    };
+    let Ok(bytes) = read() else {
+        return false;
+    };
+    String::from_utf8_lossy(&bytes)
+        .lines()
+        .filter(|line| line.contains(nonce))
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .any(|entry| {
+            let says = |text: Option<&Value>| {
+                text.and_then(Value::as_str)
+                    .is_some_and(|text| text.contains(nonce))
+            };
+            let kind = |value: Option<&Value>, wanted: &str| {
+                value.and_then(|v| v.get("type")).and_then(Value::as_str) == Some(wanted)
+            };
+            let attachment = entry.get("attachment");
+            if kind(attachment, "queued_command") {
+                return says(attachment.and_then(|a| a.get("prompt")));
+            }
+            let content = entry.pointer("/message/content");
+            kind(Some(&entry), "user")
+                && (says(content)
+                    || content.and_then(Value::as_array).is_some_and(|blocks| {
+                        blocks
+                            .iter()
+                            .any(|b| kind(Some(b), "text") && says(b.get("text")))
+                    }))
+        })
+}
+
 /// The model and the used context of a session, from its last reply.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Meta {
@@ -1203,5 +1249,34 @@ mod tests {
         let from_file = read(&path, Some(0)).unwrap();
         assert_eq!(from_file.prompts, read_str(REAL, Some(0)).prompts);
         assert_eq!(from_file.lines, REAL.lines().count());
+    }
+
+    #[test]
+    fn a_message_only_queued_was_not_taken() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.jsonl");
+        let took_with = |line: &str| {
+            std::fs::write(&path, format!("{{\"type\":\"system\"}}\n{line}\n")).unwrap();
+            took(&path, "n1")
+        };
+        assert!(!took_with(
+            r#"{"type":"queue-operation","operation":"enqueue","content":"Do it. n1"}"#
+        ));
+        assert!(!took_with(
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","content":"n1"}]}}"#
+        ));
+        assert!(!took_with(
+            r#"{"type":"assistant","message":{"content":"n1"}}"#
+        ));
+        assert!(took_with(
+            r#"{"type":"user","message":{"content":"Another session: Do it. n1"}}"#
+        ));
+        assert!(took_with(
+            r#"{"type":"user","message":{"content":[{"type":"text","text":"Do it. n1"}]}}"#
+        ));
+        assert!(took_with(
+            r#"{"type":"attachment","attachment":{"type":"queued_command","prompt":"Do it. n1"}}"#
+        ));
+        assert!(!took(&dir.path().join("none"), "n1"));
     }
 }

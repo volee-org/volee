@@ -255,6 +255,10 @@ pub struct UiAgent {
     /// whether it arrived (ADR 0030).
     #[serde(default)]
     pub report: Option<crate::report::ReportView>,
+    /// The newest message written to it in volee, and how far it got
+    /// (ADR 0051).
+    #[serde(default)]
+    pub letter: Option<crate::letters::Letter>,
     /// It waits and volee has received no hook from it: why, when the
     /// settings of its project say, with the command that fixes it.
     #[serde(default)]

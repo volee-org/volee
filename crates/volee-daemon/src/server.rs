@@ -468,6 +468,7 @@ async fn start_hook_server(
                     stop.clone(),
                 )));
                 spawn_reports(shared, found, &actions, &hook_config.database, stop);
+                found.post = spawn_post(shared, &actions, &hook_config.database, stop);
                 found.actions = Some(actions);
             }
             Err(error) => tracing::warn!(%error, "the actions on finished changes are unavailable"),
@@ -512,6 +513,27 @@ fn spawn_reports(
         },
         stop.clone(),
     ));
+}
+
+/// Starts what carries the messages written for agents (ADR 0051).
+fn spawn_post(
+    shared: &Arc<Shared>,
+    actions: &Arc<crate::actions::Actions>,
+    database: &Path,
+    stop: &watch::Receiver<bool>,
+) -> Option<Arc<crate::letters::Post>> {
+    let ui = Arc::clone(shared.ui.get()?);
+    match crate::letters::Post::open(database, Arc::clone(actions), ui) {
+        Ok(post) => {
+            let post = Arc::new(post);
+            tokio::spawn(crate::letters::watch(Arc::clone(&post), stop.clone()));
+            Some(post)
+        }
+        Err(error) => {
+            tracing::warn!(%error, "messages to agents are unavailable");
+            None
+        }
+    }
 }
 
 /// Asks the forge client whether it can be used, for `daemon status`. It may

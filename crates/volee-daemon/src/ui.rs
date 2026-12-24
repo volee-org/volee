@@ -145,6 +145,11 @@ struct CachedMeta {
 }
 
 impl Ui {
+    /// A message to an agent moved (ADR 0051): the snapshot shows it.
+    pub(crate) fn letters_moved(&self) {
+        self.launched.send_modify(|count| *count += 1);
+    }
+
     /// The newest snapshot.
     pub(crate) fn newest(&self) -> Option<Arc<Snapshot>> {
         self.latest.borrow().clone()
@@ -1119,6 +1124,9 @@ impl Sources {
                     .find(|n| n.session_id == agent.session_id)
                     .map(|n| n.view(now));
             }
+        }
+        if let Some(store) = self.store() {
+            crate::letters::show(&store, &mut agents, crate::acts::now_ms());
         }
         // A held request says since when better than the last hook does.
         for agent in &mut agents {

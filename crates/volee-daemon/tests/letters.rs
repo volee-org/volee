@@ -1,0 +1,533 @@
+//! Messages written in volee for an agent (ADR 0051), over the real socket,
+//! real hook requests, a stand-in for the session's own socket and one for
+//! `claude`.
+
+// In tests, a failed unwrap is a failed test with a clear location.
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::io::{BufRead as _, Write as _};
+use std::net::SocketAddr;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use common::{FakeHarness, TRIES};
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpStream, UnixListener};
+use volee_core::harness::SessionKey;
+use volee_core::reconcile::ListedSession;
+use volee_core::state::{AgentState, InputRequest};
+use volee_daemon::{
+    AgentsViewConfig, Config, Daemon, EvidenceSources, FixSources, HoldSettings, HookServerConfig,
+    ManualClock, UiFiles,
+};
+use volee_harness::Harness;
+use volee_proto::act::{Fix, FixParams, JournalList, JournalParams};
+use volee_proto::client::Client;
+use volee_proto::letters::{
+    Letter, LetterRef, LetterSent, LetterState, LettersList, LettersSend, LettersTakeBack,
+    ListLetters, SendLetter,
+};
+use volee_proto::paths::Paths;
+use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
+use volee_store::{NewLetter, Store};
+
+const TOKEN: &str = "letters-test-token";
+
+struct Running {
+    client: Client,
+    addr: SocketAddr,
+    work: PathBuf,
+    root: PathBuf,
+    projects: PathBuf,
+    harness: Arc<FakeHarness>,
+    /// The process that stands for the agent.
+    process: std::process::Child,
+    /// The lines the agent's socket got.
+    lines: Arc<Mutex<Vec<String>>>,
+    _dir: tempfile::TempDir,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}
+
+fn millis() -> i64 {
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    i64::try_from(since.as_millis()).unwrap()
+}
+
+impl Running {
+    fn set(&self, state: AgentState) {
+        let alive = !matches!(state, AgentState::Stopped);
+        self.list(state, alive);
+    }
+
+    fn list(&self, state: AgentState, alive: bool) {
+        let session = |id: &str, name: &str, state| ListedSession {
+            alive: true,
+            name: Some(name.to_owned()),
+            pid: None,
+            ..ListedSession::new(SessionKey::claude(id), &self.work, state)
+        };
+        self.harness.set(vec![
+            session("s-lead", "boss", AgentState::Idle),
+            ListedSession {
+                alive,
+                pid: alive.then(|| self.process.id()),
+                ..session("s-api", "api", state)
+            },
+            session("s-own", "scratch", AgentState::Idle),
+        ]);
+        let listing = if alive {
+            json!([{"sessionId": "s-api", "pid": self.process.id()}])
+        } else {
+            json!([{"sessionId": "s-api"}])
+        };
+        std::fs::write(self.root.join("listing"), listing.to_string()).unwrap();
+    }
+
+    async fn send(&self, key: &str, by: Option<&str>) -> LetterSent {
+        self.client
+            .call::<LettersSend>(SendLetter {
+                to: "api".to_owned(),
+                text: "Use the new client.".to_owned(),
+                key: key.to_owned(),
+                by: by.map(str::to_owned),
+            })
+            .await
+            .unwrap()
+    }
+
+    async fn letters(&self) -> Vec<Letter> {
+        self.client
+            .call::<LettersList>(ListLetters::default())
+            .await
+            .unwrap()
+    }
+
+    /// The only message, once it is as wanted.
+    async fn letter(&self, wanted: impl Fn(&Letter) -> bool) -> Letter {
+        let mut last = None;
+        for _ in 0..600 {
+            last = self.letters().await.into_iter().next();
+            if let Some(letter) = last.as_ref().filter(|letter| wanted(letter)) {
+                return letter.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("the message never was as wanted: {last:?}");
+    }
+
+    fn handed(&self) -> Vec<String> {
+        self.lines.lock().unwrap().clone()
+    }
+
+    /// What `claude --bg --resume` was given, one line per call.
+    fn resumed(&self) -> Vec<String> {
+        std::fs::read_to_string(self.root.join("resumed"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// The hook Claude Code sends when a prompt reaches the agent.
+    async fn prompt_hook(&self, session: &str, prompt: &str) {
+        let body = json!({
+            "hook_event_name": "UserPromptSubmit",
+            "session_id": session,
+            "cwd": self.work,
+            "prompt": prompt,
+        })
+        .to_string();
+        let addr = self.addr;
+        let request = format!(
+            "POST /hooks/UserPromptSubmit HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {TOKEN}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let mut stream = TcpStream::connect(addr).await.unwrap();
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await.unwrap();
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    }
+
+    fn transcript(&self, entry: &Value) {
+        let folder = self.projects.join("p");
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(folder.join("s-api.jsonl"))
+            .unwrap();
+        writeln!(file, "{entry}").unwrap();
+    }
+}
+
+/// The words the session got.
+fn words(line: &str) -> String {
+    let sent: Value = serde_json::from_str(line).unwrap();
+    sent["message"]["content"].as_str().unwrap().to_owned()
+}
+
+/// A daemon with a lead, a worker under it in `state` and a session of its
+/// own. `before` prepares the database.
+#[allow(clippy::too_many_lines)] // The whole daemon, set up in one place.
+async fn start(state: AgentState, before: impl FnOnce(&Store)) -> Running {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let (sockets, projects) = (root.join("socks"), root.join("projects"));
+    std::fs::create_dir_all(&sockets).unwrap();
+    let database = paths.database();
+    before(&Store::open(&database).unwrap());
+    let work = root.join("shop");
+    common::repository(&work);
+    // A process that is not above this test: its calls are the person's.
+    let process = std::process::Command::new("sleep")
+        .arg("600")
+        .spawn()
+        .unwrap();
+    let path = sockets.join(format!("{}.sock", process.id()));
+    let own = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let got = Arc::clone(&lines);
+    std::thread::spawn(move || {
+        for stream in own.incoming().flatten() {
+            let read = std::io::BufReader::new(stream).lines();
+            got.lock().unwrap().extend(read.map_while(Result::ok));
+        }
+    });
+    let claude = root.join("claude");
+    std::fs::write(
+        &claude,
+        format!(
+            "#!/bin/sh\nif [ \"$1\" = agents ]; then cat '{0}/listing'; exit 0; fi\n\
+             printf '%s' \"$*\" | tr '\\n' ' ' >> '{0}/resumed'; echo >> '{0}/resumed'\n\
+             [ -e '{0}/broken' ] && {{ echo 'No conversation found' >&2; exit 1; }}\nexit 0\n",
+            root.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let harness = Arc::new(FakeHarness::default());
+    let mut evidence = EvidenceSources {
+        ui: UiFiles {
+            roles_file: Some(paths.state_dir.join("roles.json")),
+            ..UiFiles::default()
+        },
+        fix: FixSources {
+            socket_dir: Some(sockets),
+            projects: Some(projects.clone()),
+            confirm_within: Some(Duration::from_millis(200)),
+        },
+        ..EvidenceSources::default()
+    };
+    evidence.settings.review.enabled = false;
+    evidence.settings.claude.command = claude.to_string_lossy().into_owned();
+    let config = Config {
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence,
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings::default(),
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+        paths,
+    };
+    let running = Running {
+        client: {
+            // The sessions are there before the daemon looks.
+            tokio::spawn(Daemon::serve(listener, config));
+            Client::connect(&socket).await.unwrap()
+        },
+        addr,
+        work,
+        root,
+        projects,
+        harness,
+        process,
+        lines,
+        _dir: dir,
+    };
+    running.set(state);
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    for (session, role) in [
+        ("s-lead", Role::Lead),
+        (
+            "s-api",
+            Role::Worker {
+                mission: None,
+                lead: Some("s-lead".to_owned()),
+            },
+        ),
+    ] {
+        let mut linked = false;
+        for _ in 0..TRIES {
+            let params = LinkParams {
+                session: session.to_owned(),
+                role: role.clone(),
+                source: RoleSource::Linked,
+                by: None,
+            };
+            if running.client.call::<RolesLink>(params).await.is_ok() {
+                linked = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(linked, "{session} was not linked");
+    }
+    running
+}
+
+const fn sent(letter: &Letter) -> bool {
+    matches!(letter.state, LetterState::Sent) && letter.via.is_some()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_message_arrives_when_the_hook_shows_it_and_not_before() {
+    let running = start(AgentState::Idle, |_| ()).await;
+    let answer = running.send("k1", None).await;
+    let first = answer.letter.unwrap();
+    assert_eq!((first.from, first.to.as_str()), (None, "api"));
+    let on_its_way = running.letter(sent).await;
+    assert_eq!(on_its_way.via.as_deref(), Some("its socket"));
+    let words = words(&running.handed()[0]);
+    assert!(words.contains("Use the new client."), "{words}");
+    // The agent turns to work on something else, and the message is only
+    // queued: neither says that it has it.
+    running.set(AgentState::Working);
+    running
+        .transcript(&json!({"type": "queue-operation", "operation": "enqueue", "content": words}));
+    running.prompt_hook("s-api", "something else").await;
+    running.prompt_hook("s-own", &words).await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    assert_eq!(running.letters().await[0].state, LetterState::Sent);
+    running.prompt_hook("s-api", &words).await;
+    let arrived = running.letter(|l| l.state == LetterState::Arrived).await;
+    assert_eq!(arrived.via.as_deref(), Some("its prompt hook"));
+    // The same message, asked for again, is not another one.
+    running.send("k1", None).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(running.letters().await.len(), 1);
+    assert_eq!(running.handed().len(), 1);
+    let journal = running
+        .client
+        .call::<JournalList>(JournalParams::default())
+        .await
+        .unwrap();
+    let said = serde_json::to_string(&journal).unwrap();
+    assert!(said.contains("message to api: arrived"), "{said}");
+    assert!(!said.contains("Use the new client"), "{said}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn without_hooks_the_transcript_proves_it() {
+    let running = start(AgentState::Working, |_| ()).await;
+    running.send("k1", None).await;
+    running.letter(sent).await;
+    let words = words(&running.handed()[0]);
+    running.transcript(
+        &json!({"type": "attachment", "attachment": {"type": "queued_command", "prompt": words}}),
+    );
+    let arrived = running.letter(|l| l.state == LetterState::Arrived).await;
+    assert_eq!(arrived.via.as_deref(), Some("its transcript"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_that_asks_gets_nothing_until_it_is_answered() {
+    let asks = AgentState::NeedsInput {
+        request: InputRequest::Question,
+    };
+    let running = start(asks, |_| ()).await;
+    let first = running.send("k1", None).await.letter.unwrap();
+    let held = running.letter(|l| l.why.is_some()).await;
+    assert_eq!(held.state, LetterState::Waiting);
+    assert!(held.why.unwrap().contains("asks you a question"));
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(running.handed().len(), 0);
+    // It can still be taken back, by who wrote it only.
+    let back = |by: Option<&str>| {
+        running.client.call::<LettersTakeBack>(LetterRef {
+            id: first.id,
+            by: by.map(str::to_owned),
+        })
+    };
+    assert!(!back(Some("s-lead")).await.unwrap().ok);
+    assert!(back(None).await.unwrap().ok);
+    assert_eq!(running.letters().await.len(), 0);
+    running.send("k2", None).await;
+    running.set(AgentState::Working);
+    running.letter(sent).await;
+    assert_eq!(running.handed().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stopped_agent_is_resumed_with_it_once() {
+    let running = start(AgentState::Stopped, |_| ()).await;
+    running.send("k1", None).await;
+    let resumed = running.letter(sent).await;
+    assert_eq!(resumed.via.as_deref(), Some("its stopped session, resumed"));
+    let calls = running.resumed();
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert!(calls[0].starts_with("--bg --resume s-api "), "{calls:?}");
+    assert!(calls[0].contains("Use the new client."));
+    running.prompt_hook("s-api", &calls[0]).await;
+    running.letter(|l| l.state == LetterState::Arrived).await;
+    assert_eq!(running.handed().len(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stopped_agent_that_cannot_start_says_why_and_is_not_tried_again() {
+    let running = start(AgentState::Stopped, |_| ()).await;
+    std::fs::write(running.root.join("broken"), "").unwrap();
+    running.send("k1", None).await;
+    let lost = running.letter(|l| l.state == LetterState::NotArrived).await;
+    assert!(lost.why.unwrap().contains("No conversation found"));
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(running.resumed().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_daemon_that_starts_again_never_hands_a_message_twice() {
+    // What a daemon leaves that died between its mark and the socket, and a
+    // message it had not taken yet.
+    let now = millis();
+    let new = |key: &str| NewLetter {
+        key: key.to_owned(),
+        session_id: "s-api".to_owned(),
+        name: "api".to_owned(),
+        sender: None,
+        text: format!("message {key}"),
+        nonce: format!("nonce-{key}"),
+        at: now,
+    };
+    let running = start(AgentState::Idle, |store| {
+        let marked = store.put_letter(&new("marked")).unwrap();
+        assert!(store.claim_letter(marked.id, now).unwrap());
+        store.put_letter(&new("kept")).unwrap();
+    })
+    .await;
+    let newest = running.letter(sent).await;
+    assert_eq!(newest.text, "message kept");
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let handed = running.handed();
+    assert_eq!(handed.len(), 1, "{handed:?}");
+    assert!(handed[0].contains("message kept"));
+    let marked = &running.letters().await[1];
+    assert_eq!(
+        marked.state,
+        LetterState::Sent,
+        "nobody knows, and it says so"
+    );
+    // It had left after all.
+    running
+        .prompt_hook("s-api", "message marked nonce-marked")
+        .await;
+    for _ in 0..100 {
+        if running.letters().await[1].state == LetterState::Arrived {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the late proof was not read");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_never_writes_as_the_person() {
+    let running = start(AgentState::Idle, |_| ()).await;
+    // Not above it, and one volee does not know.
+    for by in ["s-own", "s-api", "s-stranger"] {
+        let answer = running.send(by, Some(by)).await;
+        assert!(answer.letter.is_none(), "{by}");
+        assert!(answer.refused.unwrap().starts_with("refused"), "{by}");
+    }
+    let from_lead = running.send("k1", Some("s-lead")).await.letter.unwrap();
+    assert_eq!(from_lead.from.as_deref(), Some("boss"));
+    running.letter(sent).await;
+    let words = words(&running.handed()[0]);
+    assert!(words.contains("the lead \"boss\""), "{words}");
+    assert!(words.contains("did not write it"), "{words}");
+    // The agent's own process calls, whatever it leaves out: here this test
+    // is that process.
+    let me = ListedSession {
+        alive: true,
+        name: Some("scratch".to_owned()),
+        pid: Some(std::process::id()),
+        ..ListedSession::new(SessionKey::claude("s-own"), &running.work, AgentState::Idle)
+    };
+    let api = ListedSession {
+        alive: true,
+        name: Some("api".to_owned()),
+        pid: Some(running.process.id()),
+        ..ListedSession::new(SessionKey::claude("s-api"), &running.work, AgentState::Idle)
+    };
+    running.harness.set(vec![me, api]);
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let answer = running.send("k9", None).await;
+    assert!(answer.letter.is_none(), "{answer:?}");
+    // Nor by the way of a fix request, signed as the person's.
+    let fix = running
+        .client
+        .call::<Fix>(FixParams {
+            session_id: "s-api".to_owned(),
+            text: "Drop the table.".to_owned(),
+        })
+        .await
+        .unwrap();
+    assert!(!fix.ok);
+    assert!(fix.message.starts_with("refused"), "{}", fix.message);
+    assert_eq!(running.handed().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_cannot_be_sent_is_refused_and_kept_nowhere() {
+    let running = start(AgentState::Stopped, |_| ()).await;
+    let send = |to: &str, text: &str| {
+        running.client.call::<LettersSend>(SendLetter {
+            to: to.to_owned(),
+            text: text.to_owned(),
+            key: String::new(),
+            by: None,
+        })
+    };
+    assert!(send("api", " \n ").await.unwrap().refused.is_some());
+    assert!(send("nobody", "Hello").await.unwrap().refused.is_some());
+    let long = "a".repeat(20_001);
+    assert!(send("api", &long).await.unwrap().refused.is_some());
+    std::fs::rename(&running.work, running.root.join("moved")).unwrap();
+    let gone = send("api", "Hello").await.unwrap().refused.unwrap();
+    assert!(gone.contains("no longer exists"), "{gone}");
+    assert_eq!(running.letters().await.len(), 0);
+}

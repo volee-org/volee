@@ -702,7 +702,21 @@ pub(crate) async fn merge(
 }
 
 /// `work.fix`.
-pub(crate) async fn fix(shared: &Arc<Shared>, params: FixParams) -> Result<Acted, DaemonError> {
+pub(crate) async fn fix(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: FixParams,
+) -> Result<Acted, DaemonError> {
+    // It is signed as the person's own request: an agent never sends one.
+    let caller = caller_of(shared, peer, None).await.0;
+    if caller != Caller::Person {
+        tracing::warn!(?caller, "not the person, as far as volee can tell");
+        return Ok(acted(
+            false,
+            "refused: a fix request goes out in the person's name, and only they send one"
+                .to_owned(),
+        ));
+    }
     let agent = agent(shared, &params.session_id).await?;
     let actions = actions(shared)?;
     let handle = tokio::runtime::Handle::current();

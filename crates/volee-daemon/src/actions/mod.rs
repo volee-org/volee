@@ -5,10 +5,11 @@ pub(crate) mod editor;
 pub(crate) mod fix;
 pub(crate) mod merge;
 
+use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::sync::watch;
@@ -102,7 +103,43 @@ pub(crate) struct Actions {
     projects: Option<PathBuf>,
     /// One merge at a time: two merges of one repository must not race.
     merging: Mutex<()>,
+    /// The sessions a text is being handed to: two resumes of one session at
+    /// the same time would start a copy of it.
+    handing: Handing,
     counter: AtomicU64,
+}
+
+/// One hand at a time on each session.
+#[derive(Debug, Default)]
+struct Handing {
+    held: Mutex<HashSet<String>>,
+    freed: Condvar,
+}
+
+/// The session is this caller's until this is dropped.
+struct Held<'a>(&'a Handing, String);
+
+impl Handing {
+    /// Waits until nobody hands anything to `session`. Blocking.
+    fn take(&self, session: &str) -> Held<'_> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        while held.contains(session) {
+            held = self
+                .freed
+                .wait(held)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        held.insert(session.to_owned());
+        Held(self, session.to_owned())
+    }
+}
+
+impl Drop for Held<'_> {
+    fn drop(&mut self) {
+        let mut held = self.0.held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.remove(&self.1);
+        self.0.freed.notify_all();
+    }
 }
 
 impl std::fmt::Debug for Actions {
@@ -137,6 +174,7 @@ impl Actions {
             agents: parts.agents,
             projects: parts.projects,
             merging: Mutex::new(()),
+            handing: Handing::default(),
             counter: AtomicU64::new(0),
         })
     }
@@ -439,11 +477,7 @@ impl Actions {
                 "the session is not running: volee does not wake it, the notice waits for its next turn",
             );
         };
-        let nonce = format!(
-            "{:x}{:x}",
-            now() & 0xffff_ffff,
-            self.counter.fetch_add(1, Ordering::Relaxed)
-        );
+        let nonce = self.nonce();
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let line = format!("{text}\n\n(volee message {nonce})");
         match fix::tell(pid, &line, &self.timing, &mut confirmed) {
@@ -453,6 +487,37 @@ impl Actions {
                 message: format!("{why}; the notice waits for its next turn"),
             },
         }
+    }
+
+    /// A mark no other text carries.
+    pub(crate) fn nonce(&self) -> String {
+        format!(
+            "{:x}{:x}",
+            now() & 0xffff_ffff,
+            self.counter.fetch_add(1, Ordering::Relaxed)
+        )
+    }
+
+    /// Hands `text` to a session, once (ADR 0051). `claim` is asked right
+    /// before, when nobody else hands it anything: `false` hands nothing
+    /// over. Blocking.
+    pub(crate) fn hand(
+        &self,
+        subject: &fix::Subject,
+        text: &str,
+        claim: impl FnOnce() -> bool,
+    ) -> Option<fix::Handed> {
+        let _held = self.handing.take(&subject.session_id);
+        claim().then(|| fix::hand(subject, text, &self.timing, self.resumer.as_ref()))
+    }
+
+    /// Whether the transcript of `session` shows that the agent took the text
+    /// that carries `nonce`.
+    pub(crate) fn transcript_took(&self, cwd: &Path, session: &str, nonce: &str) -> bool {
+        self.projects
+            .as_deref()
+            .and_then(|projects| crate::transcript::locate(projects, cwd, session))
+            .is_some_and(|path| crate::transcript::took(&path, nonce))
     }
 
     /// Gives `parent` a report on the agents under it, waking it: on its
@@ -467,12 +532,9 @@ impl Actions {
         working: bool,
         text: impl FnOnce(&str) -> String,
     ) -> Result<String, String> {
-        let nonce = format!(
-            "{:x}{:x}",
-            now() & 0xffff_ffff,
-            self.counter.fetch_add(1, Ordering::Relaxed)
-        );
+        let nonce = self.nonce();
         let words = text(&nonce);
+        let _held = self.handing.take(&subject.session_id);
         let mut confirmed =
             self.confirmation_of(handle, &subject.cwd, &subject.session_id, working, nonce);
         match fix::deliver_text(
@@ -516,17 +578,14 @@ impl Actions {
                 message: "there is nothing to send".to_owned(),
             };
         }
-        let nonce = format!(
-            "{:x}{:x}",
-            now() & 0xffff_ffff,
-            self.counter.fetch_add(1, Ordering::Relaxed)
-        );
+        let nonce = self.nonce();
         let subject = fix::Subject {
             session_id: agent.session_id.clone(),
             cwd: agent.cwd.clone(),
             pid: agent.pid,
             alive: agent.alive,
         };
+        let _held = self.handing.take(&agent.session_id);
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let outcome = fix::deliver(
             &subject,
