@@ -30,9 +30,10 @@ holds. Any doubt keeps it, and the account says why.
    time and the first hook of the session, which already runs in the
    worktree. In eight launches of December 2026 the creation always fell in
    that window, which was at most three seconds wide.
-3. Its content is proven in the base, by the rule of 0006: part of it, a merged
-   pull request, a merge by volee, or a squash or cherry-pick that leaves
-   nothing to add. A base volee only guessed proves nothing.
+3. Its content is proven in the base, by the rule of 0006: part of it, a pull
+   request merged into that base, or a squash or cherry-pick that leaves
+   nothing to add. A base volee only guessed proves nothing, unless volee
+   merged that very commit into it and git still shows it there.
    For a branch volee created, one more proof counts: a merged pull request
    **held** it. That is the branch of a worker whose commits went into an
    integration branch, which was then changed and squashed. All of this must
