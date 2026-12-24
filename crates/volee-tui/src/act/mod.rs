@@ -633,7 +633,13 @@ impl App {
             Mode::CloseMission { name, text, plan } => {
                 // Not before the machine was looked at: the window says what
                 // closing does, and the person confirms that.
-                let plan = (*plan?).clone();
+                let Some(plan) = plan else {
+                    self.note = Some(
+                        "Still looking at what closing does: press ↵ again in a moment.".to_owned(),
+                    );
+                    return None;
+                };
+                let plan = (*plan).clone();
                 self.close();
                 // An agent may have started again while the line was typed.
                 if !self.refused_to_close(&name) {
@@ -806,7 +812,11 @@ impl App {
             return;
         }
         match found {
-            Ok(found) => *plan = Some(Box::new(found)),
+            Ok(found) => {
+                *plan = Some(Box::new(found));
+                // The wait note, if a ↵ came too early, has done its job.
+                self.note = None;
+            }
             Err(lines) => {
                 self.act.mode = Mode::None;
                 self.overlay = Some(Overlay::Told(Report {

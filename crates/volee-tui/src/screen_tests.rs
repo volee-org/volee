@@ -467,6 +467,14 @@ fn x_asks_before_it_closes_a_mission() {
     );
     assert!(screen(&mut app, 100, 30).contains("Looking at what closing it would do"));
     assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    // The ↵ that came too early is not lost silently: a note says to wait.
+    assert!(
+        app.note
+            .as_deref()
+            .is_some_and(|n| n.contains("Still looking at what closing does")),
+        "{:?}",
+        app.note
+    );
     let plan = {
         let find = |_: &volee_proto::ui::UiAgent| {
             Ok(crate::end::Target::Pane {

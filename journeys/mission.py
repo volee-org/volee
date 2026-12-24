@@ -151,6 +151,8 @@ def run(j):
     ui.keys("Escape")
     ui.keys("Space", "a", "c")
     j.check("x opens the close window", ui.sees("close mission " + mission))
+    j.check("the window says what closing does, once the machine was looked at",
+            ui.sees("The mission is marked closed", timeout=20))
     ui.show("close window")
     ui.keys("Enter")
     j.check("the mission is closed: `volee mission ls` no longer lists it",
