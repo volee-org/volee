@@ -5,8 +5,10 @@
 # whose Conventional Commits title is the first line of the message. The
 # changelog is regenerated in each release pull request (see RELEASING.md):
 #
-#   git cliff --tag vX.Y.Z -o CHANGELOG.md   # release: unreleased commits become vX.Y.Z
-#   git cliff -o CHANGELOG.md                # refresh: only [Unreleased] changes
+#   git cliff --unreleased --tag vX.Y.Z --strip all   # the new section, to put in CHANGELOG.md
+#
+# Never regenerate the whole file: a version that shipped as one pull request
+# has one commit here, left out below, and its section would come out empty.
 #
 # The squash commit bodies hold whole pull request descriptions, so every rule
 # below reads the first line only.
