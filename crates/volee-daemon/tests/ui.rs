@@ -386,6 +386,105 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
     assert_eq!(open.missions.len(), 1);
     assert_eq!(open.missions[0].closed_on, None);
 
+    // A worker at work refuses the close, with the reason, and nothing changes.
+    harness.set(vec![
+        listed("s-lead", "boss"),
+        listed("s-mission", "refunds"),
+        ListedSession {
+            state: AgentState::Working,
+            ..listed("s-worker", "cart")
+        },
+    ]);
+    until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-worker" && a.state == Some(AgentState::Working))
+    })
+    .await;
+    let refused = client
+        .call::<RecordsCloseMission>(CloseMissionParams {
+            name: "refunds".into(),
+            summary: String::new(),
+            by: Some("s-lead".into()),
+            keep: vec![],
+            report: String::new(),
+            frozen: false,
+        })
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        refused.contains("Not closed, nothing changed:") && refused.contains("cart is working."),
+        "{refused}"
+    );
+
+    // The coordinator is listed as working, but its last hook is a stop and
+    // the worker rests: it seems frozen. The daemon refuses without the
+    // person's confirmation, and names the option.
+    harness.set(vec![
+        listed("s-lead", "boss"),
+        ListedSession {
+            state: AgentState::Working,
+            ..listed("s-mission", "refunds")
+        },
+        listed("s-worker", "cart"),
+    ]);
+    post(
+        addr,
+        "Stop",
+        "",
+        &json!({"hook_event_name": "Stop", "session_id": "s-mission"}),
+    )
+    .await;
+    until(&mut updates, |s| {
+        s.agents.iter().any(|a| {
+            a.session_id == "s-mission" && a.state == Some(AgentState::Working) && a.stopped_last
+        })
+    })
+    .await;
+    let params = |frozen| CloseMissionParams {
+        name: "refunds".into(),
+        summary: String::new(),
+        by: None,
+        keep: vec![],
+        report: String::new(),
+        frozen,
+    };
+    let refused = client
+        .call::<RecordsCloseMission>(params(false))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        refused.contains("refunds is listed as working") && refused.contains("--frozen"),
+        "{refused}"
+    );
+    // Work a hook proves is never closed past: a prompt after the stop.
+    post(
+        addr,
+        "UserPromptSubmit",
+        "",
+        &json!({"hook_event_name": "UserPromptSubmit", "session_id": "s-mission"}),
+    )
+    .await;
+    until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-mission" && !a.stopped_last)
+    })
+    .await;
+    let refused = client
+        .call::<RecordsCloseMission>(params(true))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("refunds is working."), "{refused}");
+    harness.set(vec![
+        listed("s-lead", "boss"),
+        listed("s-mission", "refunds"),
+        listed("s-worker", "cart"),
+    ]);
+
     // Every session ends and leaves the listing.
     harness.set(vec![]);
     let ended = until(&mut updates, |s| {
@@ -404,6 +503,10 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
     let close = CloseMissionParams {
         name: "refunds".into(),
         summary: "  ".into(),
+        by: None,
+        keep: vec![],
+        report: String::new(),
+        frozen: false,
     };
     client
         .call::<RecordsCloseMission>(close.clone())

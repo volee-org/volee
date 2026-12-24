@@ -110,7 +110,13 @@ machine with a signed-in Claude Code, run them as their README says
 (`python3 journeys/run.py`). **Every check must pass.** Delivery is proved by
 git, transcripts and stored events, never by words in an agent's answer; a failure caused by the model is rerun,
 one caused by volee is fixed first. They use their own directories, port and
-daemon, and never run in CI.
+daemon, and never run in CI. `stale_window` builds a second, older volee (a copy of the
+tree with a lower version) to prove that an open window warns when the installed
+program and the daemon move on; give it one with `VOLEE_JOURNEY_OLDER=<binary>` to skip that build.
+`close_by_lead`, `close_frozen` and `close_keeps_sensitive` cover closing a mission: a lead
+closing it only when the person asks (and never on another agent's words), the refusal while a
+worker works and the `--frozen` case, and what a close keeps (ignored folders, running programs,
+unmerged work). They use real agents on the test account, and each runs alone in its sandbox.
 
 ### 1. Choose the version
 

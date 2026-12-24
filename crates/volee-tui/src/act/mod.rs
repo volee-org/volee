@@ -55,8 +55,6 @@ pub enum Call {
     Worktrees,
     /// Remove a delivered worktree.
     Tidy(PathBuf, PathBuf),
-    /// Close a mission, keeping this line.
-    CloseMission(String, String),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
@@ -152,8 +150,13 @@ pub(crate) enum Mode {
     Projects,
     /// Which editor.
     Editors(EditorParams),
-    /// `↵` closes the mission, with the line being typed.
-    CloseMission { name: String, text: String },
+    /// `↵` closes the mission, with the line being typed. `plan` is what
+    /// closing will do, once the machine was looked at (ADR 0028).
+    CloseMission {
+        name: String,
+        text: String,
+        plan: Option<Box<crate::close::Plan>>,
+    },
     /// `y` ends the session. The window comes when the look answers, so a
     /// key already on its way must not answer it: see [`GUARD_MS`].
     End {
@@ -627,12 +630,21 @@ impl App {
                 self.act.busy = Some("sending the fix request…");
                 Some(Effect::Call(Call::Fix(session, text)))
             }
-            Mode::CloseMission { name, text } => {
+            Mode::CloseMission { name, text, plan } => {
+                // Not before the machine was looked at: the window says what
+                // closing does, and the person confirms that.
+                let Some(plan) = plan else {
+                    self.note = Some(
+                        "Still looking at what closing does: press ↵ again in a moment.".to_owned(),
+                    );
+                    return None;
+                };
+                let plan = (*plan).clone();
                 self.close();
                 // An agent may have started again while the line was typed.
                 if !self.refused_to_close(&name) {
-                    self.act.busy = Some("closing the mission…");
-                    return Some(Effect::Call(Call::CloseMission(name, text)));
+                    self.act.busy = Some("closing the mission, tidying what is done…");
+                    return Some(Effect::Close(Box::new(plan), text));
                 }
                 None
             }
@@ -741,38 +753,11 @@ impl App {
             .then_some(name)
     }
 
-    /// Why a mission cannot be closed yet, one line per agent in the way.
-    pub(crate) fn holds_open(&self, mission: &str) -> Vec<String> {
-        self.snapshot
-            .agents
-            .iter()
-            .filter(|a| a.mission.as_deref() == Some(mission))
-            .filter_map(|agent| {
-                let running = agent.alive && agent.subagents.iter().any(|s| s.ended_at.is_none());
-                let why = match self.own_status(agent) {
-                    Status::Permission => "waits for your permission",
-                    Status::Question => "asks you a question",
-                    Status::Waiting => "waits for you in its terminal",
-                    Status::Failed => "stopped on an error",
-                    Status::Working => "is working",
-                    _ if running => "has a subagent working",
-                    Status::Finished if !self.was_read(&agent.session_id) => {
-                        "finished work you have not read"
-                    }
-                    _ => return None,
-                };
-                Some(format!("{} {why}.", Self::name(agent)))
-            })
-            .collect()
-    }
-
     /// Says why, when the mission cannot be closed.
     fn refused_to_close(&mut self, mission: &str) -> bool {
-        let mut lines = self.holds_open(mission);
-        if lines.is_empty() {
+        let Some(lines) = volee_proto::mission::refusal(&self.snapshot, mission, true) else {
             return false;
-        }
-        lines.insert(0, "Not closed, nothing changed:".to_owned());
+        };
         self.overlay = Some(Overlay::Told(Report {
             title: format!("close mission {mission}"),
             lines,
@@ -781,7 +766,7 @@ impl App {
     }
 
     /// `x`: close the mission of the selection.
-    pub(crate) fn close_key(&mut self) {
+    pub(crate) fn close_key(&mut self) -> Option<Effect> {
         let Some(name) = self.selected_mission().map(str::to_owned) else {
             let elsewhere = self.selected_agent().is_some_and(|a| a.mission.is_some());
             self.note = Some(if elsewhere {
@@ -792,10 +777,10 @@ impl App {
                     crate::leader::sequence(crate::leader::Act::CloseMission)
                 )
             });
-            return;
+            return None;
         };
         if self.refused_to_close(&name) {
-            return;
+            return None;
         }
         let text = self
             .snapshot
@@ -806,7 +791,40 @@ impl App {
             .unwrap_or_default()
             .to_owned();
         self.close();
-        self.act.mode = Mode::CloseMission { name, text };
+        self.act.mode = Mode::CloseMission {
+            name: name.clone(),
+            text,
+            plan: None,
+        };
+        Some(Effect::PlanClose(name))
+    }
+
+    /// What closing `mission` would do, looked at: the window can say it.
+    pub(crate) fn can_close(
+        &mut self,
+        mission: &str,
+        found: Result<crate::close::Plan, Vec<String>>,
+    ) {
+        let Mode::CloseMission { name, plan, .. } = &mut self.act.mode else {
+            return;
+        };
+        if name != mission {
+            return;
+        }
+        match found {
+            Ok(found) => {
+                *plan = Some(Box::new(found));
+                // The wait note, if a ↵ came too early, has done its job.
+                self.note = None;
+            }
+            Err(lines) => {
+                self.act.mode = Mode::None;
+                self.overlay = Some(Overlay::Told(Report {
+                    title: format!("close mission {mission}"),
+                    lines,
+                }));
+            }
+        }
     }
 
     /// `X`: end the selected agent. Where it runs is looked up first; the

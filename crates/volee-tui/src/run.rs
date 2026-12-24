@@ -27,7 +27,6 @@ use volee_proto::act::{
 };
 use volee_proto::blocking;
 use volee_proto::methods::{Empty, Method};
-use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
@@ -45,6 +44,10 @@ use crate::{act, draw, end, live, see};
 const TICK: Duration = Duration::from_secs(30);
 /// How long between two tries to reach a daemon that went away.
 const RECONNECT: Duration = Duration::from_millis(500);
+/// How long between two looks at the versions: a window can stay open for days.
+const VERSIONS: Duration = Duration::from_secs(30);
+/// How long `--version` of the installed program may take.
+const PROGRAM: Duration = Duration::from_secs(5);
 /// How long the setup waits between two looks at the AI's session.
 const FOLLOW: Duration = Duration::from_secs(3);
 
@@ -95,12 +98,16 @@ enum Message {
     There(String, live::Sight),
     /// Whether this session can be ended, and how.
     CanEnd(String, Result<end::Target, String>),
+    /// What closing a mission would do, or why it cannot be closed.
+    CanClose(String, Result<crate::close::Plan, Vec<String>>),
     /// What the setup asked for.
     Setup(Box<SetupReply>),
     /// The repositories after a change of the list.
     Repositories(Vec<Repo>),
     /// The connection to this settings file is outdated.
     Outdated(PathBuf),
+    /// What a look at the versions found: `None` when they all agree.
+    Versions(Option<crate::stale::Stale>),
 }
 
 /// A program that takes this terminal: the interface steps aside for it.
@@ -214,6 +221,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             offer_update(host, &sender);
         }
         fetch_settings(&options.socket, &sender);
+        watch_versions(&options.socket, &options.command, &env, &sender);
     }
 
     // The view that is open, numbered so that a closed one is not heard.
@@ -288,6 +296,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     app.offer_update(file);
                     None
                 }
+                Message::Versions(stale) => {
+                    app.stale = stale;
+                    None
+                }
                 Message::Repositories(repos) => {
                     app.launching.repos = repos;
                     None
@@ -299,6 +311,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Message::Answered(session, sight) => app.located(&session, sight),
                 Message::CanEnd(session, found) => {
                     app.can_end(session, found);
+                    None
+                }
+                Message::CanClose(mission, found) => {
+                    app.can_close(&mission, found);
                     None
                 }
                 Message::Saw(report) => {
@@ -391,6 +407,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     check_end(&app, session, &options.socket, &home, &sender);
                 }
                 Some(Effect::End(session, target)) => finish(&app, &session, target, &sender),
+                Some(Effect::PlanClose(mission)) => {
+                    plan_close(&app, mission, &options.socket, &home, &sender);
+                }
+                Some(Effect::Close(plan, text)) => {
+                    close_mission(&app, *plan, text, &options.socket, &home, &sender);
+                }
                 Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
                 Some(Effect::KeepLook(chosen)) => {
                     if let Err(error) = theme::settings::save(&options.settings, &chosen) {
@@ -647,16 +669,6 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::Worktrees => {
                 blocking::call::<WorktreesList>(&socket, Empty {}, slow).map(Reply::Worktrees)
             }
-            Call::CloseMission(name, summary) => {
-                let message = format!("Mission {name} is closed.");
-                let params = CloseMissionParams { name, summary };
-                blocking::call::<RecordsCloseMission>(&socket, params, quick).map(|_| {
-                    Reply::Acted {
-                        title: "close",
-                        acted: Acted { ok: true, message },
-                    }
-                })
-            }
             Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
                 &socket,
                 volee_proto::roles::LinkParams {
@@ -884,6 +896,64 @@ fn look_to_end(
     end::find(session, &end::listing(claude)?, &info, &adapters)
 }
 
+/// What the client needs to reach the machine for a mission's close.
+fn reach(app: &App, socket: &Path, home: &Path) -> crate::close::Reach {
+    crate::close::Reach {
+        socket: socket.to_owned(),
+        home: home.to_owned(),
+        claude: app.launching.claude.clone(),
+        env: volee_mux::process_env(),
+    }
+}
+
+/// Looks at what closing a mission does, off the loop.
+fn plan_close(app: &App, mission: String, socket: &Path, home: &Path, sender: &Sender<Message>) {
+    let (snapshot, reach, sender) = (
+        app.snapshot.clone(),
+        reach(app, socket, home),
+        sender.clone(),
+    );
+    thread::spawn(move || {
+        let found = crate::close::plan_for(&snapshot, &mission, None, &[], &reach);
+        let _ = sender.send(Message::CanClose(mission, found));
+    });
+}
+
+/// Closes a mission as confirmed, off the loop: stops what is done, tidies
+/// what landed, then records the close.
+fn close_mission(
+    app: &App,
+    plan: crate::close::Plan,
+    text: String,
+    socket: &Path,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
+    let (reach, sender) = (reach(app, socket, home), sender.clone());
+    thread::spawn(move || {
+        let closing = crate::close::Closing {
+            summary: text,
+            by: None,
+            // The window said it, and Enter confirmed.
+            frozen: true,
+        };
+        let acted = match crate::close::run(&plan, &closing, &reach) {
+            Ok(report) => Acted {
+                ok: true,
+                message: report.lines().join("\n"),
+            },
+            Err(why) => Acted {
+                ok: false,
+                message: why,
+            },
+        };
+        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+            title: "close",
+            acted,
+        })));
+    });
+}
+
 /// Ends what was confirmed, off the loop.
 fn finish(app: &App, session: &str, target: end::Target, sender: &Sender<Message>) {
     let agent = app.agent(session);
@@ -1106,4 +1176,79 @@ fn read(stream: UnixStream, sender: &Sender<Message>) -> Result<(), ()> {
                 .map_err(drop)?,
         }
     }
+}
+
+/// What a look at the versions asks: the daemon over the socket, the installed
+/// program with `--version`. It starts and changes nothing.
+struct Real {
+    socket: PathBuf,
+    program: Option<PathBuf>,
+}
+
+impl crate::stale::Versions for Real {
+    fn daemon(&self) -> Option<String> {
+        blocking::call::<volee_proto::methods::Status>(
+            &self.socket,
+            volee_proto::methods::StatusParams { protocol: 0 },
+            Duration::from_secs(5),
+        )
+        .ok()
+        .map(|info| info.version)
+    }
+
+    fn installed(&self) -> Option<String> {
+        let mut child = Command::new(self.program.as_ref()?)
+            .arg("--version")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
+        // A program that hangs is not waited for.
+        let started = std::time::Instant::now();
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) if status.success() => break,
+                Ok(Some(_)) | Err(_) => return None,
+                Ok(None) if started.elapsed() > PROGRAM => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+                Ok(None) => thread::sleep(Duration::from_millis(20)),
+            }
+        }
+        let mut text = String::new();
+        io::Read::read_to_string(&mut child.stdout.take()?, &mut text).ok()?;
+        crate::stale::parse_version(&text)
+    }
+}
+
+/// Looks at the versions now and every [`VERSIONS`] after, for as long as the
+/// interface runs, and says what it finds. The window never closes itself.
+fn watch_versions(
+    socket: &Path,
+    command: &str,
+    env: &std::collections::BTreeMap<String, String>,
+    sender: &Sender<Message>,
+) {
+    let program = crate::stale::installed_program(
+        command,
+        env.get("PATH").map_or("", String::as_str),
+        std::env::current_exe().ok(),
+    );
+    let real = Real {
+        socket: socket.to_owned(),
+        program,
+    };
+    let feed = sender.clone();
+    thread::spawn(move || {
+        loop {
+            let stale = crate::stale::look(volee_core::LONG_VERSION, &real);
+            if feed.send(Message::Versions(stale)).is_err() {
+                return;
+            }
+            thread::sleep(VERSIONS);
+        }
+    });
 }

@@ -74,7 +74,12 @@ memory in its database. Some consequences are worth knowing:
   until they are.
 - A branch that was merged and then deleted still counts as merged.
 - A squash-merged branch is never in its base's history: its evidence is the
-  merged pull request, which comes from the forge.
+  merged pull request, which comes from the forge. For removing a worktree
+  there is a second proof that needs no forge: the branch does change
+  something, and merging it into the base would change nothing (`git
+  merge-tree --write-tree` gives the base's own tree; it needs git 2.38). A
+  merge that conflicts, or a branch with nothing but empty commits, proves
+  nothing.
 
 ## When the daemon reads git
 

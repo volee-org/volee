@@ -471,6 +471,38 @@ pub struct WorktreeRow {
     pub kept_because: Option<String>,
 }
 
+impl WorktreeRow {
+    /// Why this worktree stays: nothing is removed without evidence (ADR
+    /// 0006). `locked` is the reason of a `git worktree lock`. `leaving` are
+    /// agents of `agents` that are about to be gone (closing a mission stops
+    /// them first), so that the answer is the one the Worktrees view will
+    /// give once they are.
+    #[must_use]
+    pub fn why_kept(&self, locked: Option<&str>, leaving: &[&str]) -> Option<String> {
+        let inside: Vec<&str> = self
+            .agents
+            .iter()
+            .map(String::as_str)
+            .filter(|name| !leaving.contains(name))
+            .collect();
+        if self.main {
+            Some("the main checkout".to_owned())
+        } else if !inside.is_empty() {
+            Some(format!("{} is in it", inside.join(", ")))
+        } else if self.dirty {
+            Some("uncommitted changes".to_owned())
+        } else if let Some(reason) = locked {
+            Some(format!("locked {reason}").trim().to_owned())
+        } else if self.branch.is_none() {
+            Some("no branch: nothing would keep its commits".to_owned())
+        } else if self.delivered.is_none() {
+            Some("no proof that its work landed".to_owned())
+        } else {
+            None
+        }
+    }
+}
+
 /// The result of [`WorktreesList`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorktreeList {

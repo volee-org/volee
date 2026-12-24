@@ -459,39 +459,99 @@ fn on_mission(session: &str) -> App {
 fn x_asks_before_it_closes_a_mission() {
     let mut app = on_mission("checkout");
     app.act.cursor = 0;
-    // The finished work of `docs-api` was opened.
-    app.mark_read("docs-api");
+    let keys = [KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')];
+    // The machine is looked at first: until it answers, nothing is sent.
     assert_eq!(
-        press(
-            &mut app,
-            &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')]
-        ),
-        None
+        press(&mut app, &keys),
+        Some(Effect::PlanClose("checkout".to_owned()))
     );
+    assert!(screen(&mut app, 100, 30).contains("Looking at what closing it would do"));
+    assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
+    // The ↵ that came too early is not lost silently: a note says to wait.
+    assert!(
+        app.note
+            .as_deref()
+            .is_some_and(|n| n.contains("Still looking at what closing does")),
+        "{:?}",
+        app.note
+    );
+    let plan = {
+        let find = |_: &volee_proto::ui::UiAgent| {
+            Ok(crate::end::Target::Pane {
+                multiplexer: "tmux",
+                pid: 7,
+            })
+        };
+        let inspect =
+            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &[],
+            find: &find,
+            inspect: &inspect,
+        };
+        crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
+    };
+    app.can_close("checkout", Ok(plan.clone()));
     insta::assert_snapshot!("close_100x30", screen(&mut app, 100, 30));
     assert_eq!(press(&mut app, &[KeyCode::Esc]), None);
     assert!(!screen(&mut app, 100, 30).contains("close mission checkout?"));
-    let sent = press(
-        &mut app,
-        &[
-            KeyCode::Char(' '),
-            KeyCode::Char('a'),
-            KeyCode::Char('c'),
-            KeyCode::Enter,
-        ],
-    );
+    press(&mut app, &keys);
+    app.can_close("checkout", Ok(plan.clone()));
     assert_eq!(
-        sent,
-        Some(Effect::Call(Call::CloseMission(
-            "checkout".to_owned(),
+        press(&mut app, &[KeyCode::Enter]),
+        Some(Effect::Close(
+            Box::new(plan),
             "Sell more than one thing per cart".to_owned()
-        )))
+        ))
     );
 }
 
 #[test]
-fn a_mission_with_work_going_on_or_unread_is_not_closed() {
+fn a_coordinator_that_seems_frozen_is_closed_past_only_on_the_windows_confirmation() {
+    let mut app = on_mission("checkout");
+    let mut frozen = resting();
+    for agent in &mut frozen.agents {
+        if agent.session_id == "checkout" {
+            agent.state = Some(AgentState::Working);
+            agent.stopped_last = true;
+        }
+    }
+    app.take(frozen);
+    let keys = [KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')];
+    assert_eq!(
+        press(&mut app, &keys),
+        Some(Effect::PlanClose("checkout".to_owned()))
+    );
+    let plan = {
+        let find = |_: &volee_proto::ui::UiAgent| Err("not here".to_owned());
+        let inspect =
+            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &[],
+            find: &find,
+            inspect: &inspect,
+        };
+        crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
+    };
+    assert_eq!(plan.frozen.len(), 1);
+    app.can_close("checkout", Ok(plan.clone()));
+    insta::assert_snapshot!("close_frozen_100x30", screen(&mut app, 100, 30));
+    assert!(matches!(
+        press(&mut app, &[KeyCode::Enter]),
+        Some(Effect::Close(..))
+    ));
+}
+
+#[test]
+fn a_mission_with_work_going_on_is_not_closed() {
     let mut app = on_mission("docs-api");
+    let mut working = resting();
+    for agent in &mut working.agents {
+        if agent.session_id == "api-orders" {
+            agent.state = Some(AgentState::Working);
+        }
+    }
+    app.take(working);
     assert_eq!(
         press(
             &mut app,
@@ -515,11 +575,10 @@ fn a_mission_with_work_going_on_or_unread_is_not_closed() {
     app.take(busy);
     app.selected = Some("web-checkout".to_owned());
     assert_eq!(
-        app.holds_open("checkout"),
+        volee_proto::mission::holds_open(&app.snapshot, "checkout"),
         [
             "api-orders waits for your permission.",
             "web-checkout is working.",
-            "docs-api finished work you have not read.",
         ]
     );
     press(
@@ -532,11 +591,22 @@ fn a_mission_with_work_going_on_or_unread_is_not_closed() {
 #[test]
 fn work_that_starts_while_the_line_is_typed_stops_the_close() {
     let mut app = on_mission("checkout");
-    app.mark_read("docs-api");
     press(
         &mut app,
         &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')],
     );
+    let plan = {
+        let find = |_: &volee_proto::ui::UiAgent| Err("not here".to_owned());
+        let inspect =
+            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &[],
+            find: &find,
+            inspect: &inspect,
+        };
+        crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
+    };
+    app.can_close("checkout", Ok(plan));
     let mut again = resting();
     for agent in &mut again.agents {
         if agent.session_id == "api-orders" {
@@ -1283,4 +1353,59 @@ fn an_expired_question_stays_in_for_you_and_says_where_to_answer() {
             "{width}x{height}\n{sheet}"
         );
     }
+}
+
+fn stale_app() -> App {
+    let mut app = app();
+    app.stale = crate::stale::compare(
+        "0.20.1 (3527ec2)",
+        Some("0.21.0 (abcdef0)"),
+        Some("0.21.0 (abcdef0)"),
+    );
+    assert!(app.stale.is_some());
+    app
+}
+
+#[test]
+fn an_old_window_says_so_at_the_three_sizes() {
+    for (width, height) in SIZES {
+        let mut app = stale_app();
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("STALE"), "{width}x{height}");
+        assert!(
+            shown.contains("0.20.1") && shown.contains("0.21.0"),
+            "{width}x{height}"
+        );
+        insta::assert_snapshot!(format!("stale_window_{width}x{height}"), shown);
+    }
+}
+
+#[test]
+fn an_old_window_never_closes_or_restarts_itself() {
+    let mut app = stale_app();
+    // Time passes and screens are drawn: the window is still there.
+    for _ in 0..3 {
+        app.now += 3_600_000;
+        screen(&mut app, 100, 30);
+    }
+    assert!(app.stale.is_some());
+    // Only `q` quits, and it is the person's key; other keys do not.
+    assert_eq!(press(&mut app, &[KeyCode::Char('2')]), None);
+    assert_eq!(press(&mut app, &[KeyCode::Char('q')]), Some(Effect::Quit));
+}
+
+#[test]
+fn the_warning_leaves_when_the_versions_agree_again() {
+    let mut app = stale_app();
+    app.stale = None;
+    assert!(!screen(&mut app, 100, 30).contains("STALE"));
+}
+
+#[test]
+fn a_lost_daemon_is_said_before_an_old_window() {
+    let mut app = stale_app();
+    app.lost();
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("daemon unreachable since"), "{shown}");
+    assert!(!shown.contains("STALE"));
 }

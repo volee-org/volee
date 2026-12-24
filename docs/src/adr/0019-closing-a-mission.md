@@ -1,6 +1,7 @@
 # 0019. A mission is closed by the person
 
-- Status: Accepted
+- Status: Accepted. Partly superseded by [0028](0028-closing-a-mission-tidies.md):
+  what closing does to sessions and worktrees, and who may run it.
 - Date: 2026-12-15
 
 ## Context

@@ -7,7 +7,9 @@ are on, and the bar at the bottom shows those that work right now.
 ## The screen
 
 - **The top line**: the five views, and whether the daemon answers.
-- **The second line**: what waits for you, and how many agents there are.
+- **The second line**: what waits for you, and how many agents there are. When
+  this window is older than what is installed, it says so instead
+  ([an old window](#an-old-window)).
 - **The rail**, on the left: **Leads**, **Missions**, **On their own** and
   **Background**, one line per agent with its state (a worker with nobody
   above it is on its own; one under a mission is reached through the mission's
@@ -29,6 +31,25 @@ one (`claude` in a repository, or `space a w` here). The keys it names are read 
 the same list as the guided start's last screen, so they cannot disagree with
 what the interface does.
 
+### An old window
+
+A window can stay open for days while volee is updated under it, and it keeps
+the code of the day it started: a bug fixed since is still in it. About every
+30 seconds the window compares its own version with the running daemon's and
+with the installed program's (what `volee --version` prints, found as your
+shell would find the command). When either differs, the second line becomes a
+yellow `STALE` line naming both, such as
+
+```text
+ STALE  old window 0.20.1, installed 0.21.0, daemon 0.21.0. Quit (q) and run volee again.
+```
+
+Nothing else changes: the window keeps working, and it never closes or
+restarts itself. Press `q`, then run `volee` again. A version that cannot be
+read (no daemon, a program that does not answer) is never taken for a
+difference. A lost daemon is said first (`daemon unreachable since ...`).
+See [the decision](../adr/0029-stale-window-warning.md).
+
 ## Views
 
 | Key | View | Holds |
@@ -36,7 +57,7 @@ what the interface does.
 | `1` | **Tree** | Leads, missions, workers and subagents, as cards on a wide screen |
 | `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
 | `3` | **Messages** | What waits for you, then the finished work to read |
-| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals (not yet ending an agent or closing a mission). A column says who did it: `auto` for volee by itself, `you` for what you asked |
+| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
 With no agent yet, the Tree shows how volee fits together, and `space u d` opens the
@@ -216,16 +237,47 @@ other key drops the offer.
 
 A mission stays on screen until you close it: its coordinator, its workers and
 who asked for it are still listed after their sessions ended, as `ended`.
-Select one of them and press `space a c`. A window names the agents and offers a line
-saying how it ended (the objective's first line unless you change it); `↵`
-closes, `esc` cancels.
+Select one of them and press `space a c`. volee looks at the machine, then a
+window says what closing will do, before you confirm: which agents it stops,
+which worktrees it removes, which it keeps and why, and what it will not touch.
+It also offers a line saying how the mission ended (the objective's first line
+unless you change it); `↵` closes, `esc` cancels. `volee mission close <name>
+--dry-run` prints the same account.
 
-It is refused, with the reason, while one of its agents, or a subagent of one,
-is working or waits for you, including finished work you have not opened.
+It is refused, with the reason, while an agent of the mission, or a subagent of
+one, is working or waits for you. Finished work does not hold it open: closing
+does not ask you to have read it, because nothing that landed nowhere is lost.
 
-Closing stops no session, deletes no branch, merges nothing and removes no
-worktree. Closed missions fold into a `closed (N)` line under **Missions**:
-`↵` on it, or `.`, lists them with their day and line.
+Closing tidies, and only by proof (ADR 0028):
+
+- **Agents that finished** are stopped, coordinator included, the way
+  `space a k` stops one. An agent volee cannot find for sure is not touched,
+  and the window says so.
+- **A worker's worktree** is removed only by the rule of **Worktrees**: its work
+  proven in the base, a clean tree, nobody inside. Otherwise it stays and the
+  reason is said. A worker that stays moves under the lead.
+- **A coordinator that seems frozen**: listed as working, yet its latest
+  hook is a stop and everything else of the mission rests. The window says so
+  in yellow ("Needs your confirmation") and Enter is that confirmation. An
+  agent really at work, or waiting for you, still refuses the close.
+- **Programs that seem left**: the window lists what still runs and
+  seems left by the mission, with name, pid, since when and where: what
+  descends from its agents, and what runs in a worktree about to be removed.
+  It says "seems", never "belongs", and stops none of them; only the agents are
+  stopped. A worktree where one still runs once the agents are gone is kept,
+  and the reason names it.
+- **What git does not show** also keeps a worktree: files it ignores that
+  nothing else holds (a lab, a database, notes: not `target`, `node_modules` or
+  other build outputs). The window says what, how many and where
+  (`lab/ (1204 files, 19.0 GB)`). Only you can give them up, one worktree at a
+  time, with `volee mission close <name> --remove <worktree>`: your yes to
+  closing the mission is not that. Uncommitted changes and commits the base
+  does not have keep it too, and the window counts them.
+- **Branches** always stay, and nothing is merged or pushed.
+
+Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, or
+`.`, lists them with their day and line. The same close can be asked of a lead,
+which runs `volee mission close` only when you ask it to.
 
 ## Ending an agent
 

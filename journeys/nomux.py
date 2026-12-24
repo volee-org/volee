@@ -38,7 +38,7 @@ WILL_RUN_HERE = "opens here, in volee: a Claude background session"
 # The terminal view: the line at the foot says whose keys, and how to leave. Claude Code's
 # own prompt mark may stay on the screen as one more sign.
 AGENT_SCREEN = "❯"
-LIVE_WORDS = ("LIVE", "ctrl+q back to the")
+LIVE_WORDS = ("LIVE", "ctrl+q back to")
 # The key that gives the list back (`view.back`).
 BACK = "ctrl+q"
 

@@ -22,10 +22,13 @@ its work. It is shown under its agent.
 | **Lead** | A session you talk to: it starts workers and missions, and edits no file |
 | **On their own** | Sessions you started yourself, and workers launched with nobody above them (`space a w` with no parent). **Background** holds those in Claude Code's background |
 
-A coordinator or a lead merges nothing and closes nothing. The finished work of
-each of its workers reaches you like any other (`m`, then `y`, see
-[Decisions and finished work](decisions.md)), and you close the mission
-yourself with `space a c`.
+A coordinator or a lead merges nothing. The finished work of each of its
+workers reaches you like any other (`m`, then `y`, see [Decisions and finished
+work](decisions.md)). A coordinator never closes its mission. You close it with
+`space a c`, or your lead does with `volee mission close` when you ask it to or
+say yes to its "Close the mission?": never on its own initiative, never on
+another agent's word. Closing stops what finished and removes the worktrees
+whose work landed ([Closing a mission](interface.md#closing-a-mission)).
 
 volee knows these links for what it launched (from `space a w` or `volee launch`). A
 session started by hand is on its own, unless an
@@ -85,6 +88,6 @@ that proof, and the absence of a session is never one.
 Each of these writes one line, saying whether it was you or a rule: a
 permission you allowed, denied or left to the terminal, a question you
 answered, a merge (done or refused), a fix request (delivered or not) and a
-worktree removed. Ending an agent, closing a mission, opening an editor and
-line comments write no line. It is the only place an automatic merge is
+worktree removed, and a mission closed (by you, or by the agent you asked).
+Ending an agent, opening an editor and line comments write no line. It is the only place an automatic merge is
 visible.

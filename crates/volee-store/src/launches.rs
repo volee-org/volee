@@ -43,11 +43,14 @@ impl Store {
     }
 
     /// Records that a mission was closed and takes its launches back, all or
-    /// nothing. `launches` are the ids of the records that made it.
+    /// nothing. `launches` are the ids of the records that made it;
+    /// `rewritten` are records that stay open with a new body, as `(id,
+    /// body)`: the workers that move under the lead.
     pub fn close_mission(
         &self,
         mission: &ClosedMission,
         launches: &[String],
+        rewritten: &[(String, String)],
     ) -> Result<(), StoreError> {
         let transaction = self.connection.unchecked_transaction()?;
         transaction.execute(
@@ -64,6 +67,12 @@ impl Store {
             transaction.execute(
                 "UPDATE launch_records SET closed_at = ?2 WHERE id = ?1 AND closed_at IS NULL",
                 params![id, mission.closed_at],
+            )?;
+        }
+        for (id, body) in rewritten {
+            transaction.execute(
+                "UPDATE launch_records SET body = ?2 WHERE id = ?1 AND closed_at IS NULL",
+                params![id, body],
             )?;
         }
         transaction.commit()?;
@@ -132,11 +141,16 @@ mod tests {
             closed_at,
             closed_on: String::new(),
         };
-        store.close_mission(&mission("old", 5), &[]).unwrap();
+        store.close_mission(&mission("old", 5), &[], &[]).unwrap();
         store
-            .close_mission(&mission("new", 9), &["coordinator".into(), "worker".into()])
+            .close_mission(
+                &mission("new", 9),
+                &["coordinator".into()],
+                &[("worker".into(), "moved".into())],
+            )
             .unwrap();
-        assert_eq!(store.open_launches().unwrap(), ["other"]);
+        // The coordinator is taken back; the worker stays, with its new body.
+        assert_eq!(store.open_launches().unwrap(), ["moved", "other"]);
         // The day depends on the machine's time zone, near the epoch too.
         let read = |limit| {
             let mut missions = store.closed_missions(limit).unwrap();

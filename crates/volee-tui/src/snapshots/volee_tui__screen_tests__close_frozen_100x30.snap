@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: "screen(&mut app, 100, 30)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                        lead        ○ idle          38%  ┃
+│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
+│ ▾ MISSIONS ─────────── │ ┃ ▸ ╰─ ◆ checkout                      mission     ● working       38%  ┃
+│  ┏━ close mission checkout? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
+│▸ ┃  Needs your confirmation: checkout is listed as working, but it ended its turn and every   ┃  ┃
+│  ┃  worker has finished: it seems frozen. It is closed past only with `--frozen`, or Enter    ┃  ┃
+│  ┃  in the window.                                                                            ┃  ┃
+│ ▾┃  Not touched: checkout: not here                                                           ┃  ┃
+│  ┃  Not touched: api-orders: not here                                                         ┃  ┃
+│  ┃  Not touched: docs-api: not here                                                           ┃  ┃
+│  ┃                                                                                            ┃  ┃
+│  ┃  The mission is marked closed, with today's date and this line:                            ┃  ┃
+│  ┃  │ Sell more than one thing per cart▏                                                      ┃  ┃
+│  ┃  Branches stay. A worker that stays moves under the lead.                                  ┃  ┃
+╰─ ┃                                                                                            ┃━━┛
+╭─ ┃  ↵ close   ^u clear   esc cancel                                                           ┃ ─╮
+│ w┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│ Mission: Sell more than one thing per cart                                                       │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ shop · main · mission                                                                            │
+│ ↵ View    L Link    o Open its card    / Filter    space a c Close mission                       │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  CONFIRM   checkout                                                          ↵ close   esc cancel

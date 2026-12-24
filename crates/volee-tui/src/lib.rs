@@ -20,6 +20,7 @@
 #[allow(clippy::option_option, clippy::single_match_else)]
 pub mod act;
 pub mod app;
+pub mod close;
 mod demo;
 pub mod draw;
 mod end;
@@ -36,6 +37,7 @@ mod picker;
 mod run;
 pub mod see;
 pub mod setup;
+pub mod stale;
 mod teach;
 pub mod terminal;
 pub mod theme;
