@@ -15,7 +15,7 @@ use std::time::SystemTime;
 use volee_core::state::AgentState;
 use volee_proto::mission::display_name;
 use volee_proto::notice::NoticeState;
-use volee_proto::records::EndingParams;
+use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
 /// What turns it on, as the person writes it.
@@ -260,6 +260,76 @@ pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> R
     }
 }
 
+/// The listed session a launch is of: by its id or, without one, by its name
+/// where it was launched.
+fn session_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Option<&'a UiAgent> {
+    snapshot.agents.iter().find(|a| {
+        launch.session_id.as_ref().map_or_else(
+            || a.name.as_ref() == Some(&launch.name) && a.cwd.starts_with(&launch.cwd),
+            |id| a.session_id == *id,
+        )
+    })
+}
+
+/// Whether `caller` may write this launch, `known` being what was written
+/// under its id. Launching is anyone's: the record comes before the session,
+/// then names it. Giving a role to a session that is there, or another role
+/// to a launch, is [`may_link`]'s.
+pub(crate) fn may_put(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    launch: &LaunchRecord,
+    known: Option<&LaunchRecord>,
+) -> Result<(), String> {
+    if *caller == Caller::Person {
+        return Ok(());
+    }
+    if let Some(known) = known {
+        let role = |l: &LaunchRecord| (l.kind, l.mission.clone(), l.parent.clone(), l.name.clone());
+        let same = known.session_id.is_none() || known.session_id == launch.session_id;
+        // The session it names is the new one: not who asks, nor one with a
+        // place of its own.
+        let new = snapshot
+            .agents
+            .iter()
+            .filter(|a| Some(&a.session_id) == launch.session_id.as_ref())
+            .all(|a| {
+                *caller != Caller::Agent(a.session_id.clone())
+                    && (a.place == launch.kind || a.place == Place::Own)
+            });
+        if same && new && role(known) == role(launch) {
+            return Ok(());
+        }
+    }
+    match (session_of(snapshot, launch), known) {
+        (Some(agent), _) => may_link(snapshot, caller, &agent.session_id),
+        (None, Some(_)) => Err("refused: only the person changes what was launched".to_owned()),
+        (None, None) => Ok(()),
+    }
+}
+
+/// Whether `caller` may forget this launch: who launched it, when its session
+/// never came, else by the rule of [`may_close`].
+pub(crate) fn may_forget(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    launch: &LaunchRecord,
+) -> Result<(), String> {
+    let session = session_of(snapshot, launch).map(|a| a.session_id.clone());
+    let launched = match caller {
+        Caller::Person => return Ok(()),
+        Caller::Agent(id) => launch.parent.as_ref() == Some(id),
+        // An agent that just started may launch already.
+        Caller::Unknown => true,
+    };
+    if session.is_none() && launched {
+        return Ok(());
+    }
+    let sessions: Vec<String> = session.into_iter().collect();
+    let mission = launch.mission.as_deref();
+    of_its_own(snapshot, caller, mission, &sessions, CLOSES)
+}
+
 /// Whether `caller` may decide for the person with the interface's own call:
 /// a permission, or a question without the check of its role that
 /// `decisions.answer` makes.
@@ -435,6 +505,63 @@ mod tests {
         // One linked to the mission with no agent above it.
         tree.agents[4].mission = Some("refunds".to_owned());
         assert_eq!(may_end(&tree, &by("boss"), &mixed), Ok(()));
+    }
+
+    #[test]
+    fn an_agent_launches_but_gives_no_role_with_a_record() {
+        let tree = tree();
+        let by = |id: &str| Caller::Agent(id.to_owned());
+        let launch = |id: &str, kind: Place, session: Option<&str>| LaunchRecord {
+            id: id.to_owned(),
+            kind,
+            name: "new".to_owned(),
+            session_id: session.map(str::to_owned),
+            parent: Some("coord".to_owned()),
+            mission: Some("refunds".to_owned()),
+            cwd: "/shop".into(),
+            ..LaunchRecord::default()
+        };
+        let new = launch("l1", Place::Worker, None);
+        // `volee launch`: before the session, then with its id once listed.
+        for caller in [by("coord"), by("boss"), Caller::Unknown, Caller::Person] {
+            assert_eq!(may_put(&tree, &caller, &new, None), Ok(()));
+        }
+        let started = launch("l1", Place::Worker, Some("api"));
+        assert_eq!(may_put(&tree, &by("coord"), &started, Some(&new)), Ok(()));
+        // Itself, or another, made a lead.
+        for session in ["coord", "api"] {
+            let lead = launch("l2", Place::Lead, Some(session));
+            assert!(may_put(&tree, &by("coord"), &lead, None).is_err());
+            assert!(may_put(&tree, &Caller::Unknown, &lead, None).is_err());
+            assert_eq!(may_put(&tree, &Caller::Person, &lead, None), Ok(()));
+        }
+        // By its name, or over what was launched.
+        let mut named = launch("l3", Place::Lead, None);
+        named.name = "the-coord".to_owned();
+        named.cwd = tree.agents[1].cwd.clone();
+        assert!(may_put(&tree, &by("coord"), &named, None).is_err());
+        let lead = launch("l1", Place::Lead, None);
+        assert!(may_put(&tree, &by("coord"), &lead, Some(&new)).is_err());
+
+        // Or as the session of a lead it says it launches.
+        let named = launch("l4", Place::Lead, Some("coord"));
+        assert!(
+            may_put(
+                &tree,
+                &by("coord"),
+                &named,
+                Some(&launch("l4", Place::Lead, None))
+            )
+            .is_err()
+        );
+
+        // Taking one back: a launch that failed, by who made it.
+        assert_eq!(may_forget(&tree, &by("coord"), &new), Ok(()));
+        assert!(may_forget(&tree, &by("solo"), &new).is_err());
+        assert!(may_forget(&tree, &by("coord"), &started).is_err());
+        assert!(may_forget(&tree, &by("other"), &started).is_err());
+        assert_eq!(may_forget(&tree, &by("boss"), &started), Ok(()));
+        assert_eq!(may_forget(&tree, &Caller::Person, &started), Ok(()));
     }
 
     /// Who may close `refunds`, and announce it: both answer the same.

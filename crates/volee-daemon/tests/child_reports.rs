@@ -26,17 +26,20 @@ use volee_daemon::{
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    AnswerAgent, AnswerParams, Decide, DecideParams, Decision, JournalList, JournalParams,
+    AnswerAgent, AnswerParams, Decide, DecideParams, Decision, IgnoreProject, JournalList,
+    JournalParams, ProjectsIgnore,
 };
 use volee_proto::between::{Between, BetweenParams};
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::notice::NoticeState;
 use volee_proto::paths::Paths;
-use volee_proto::records::{EndingParams, RecordsEnding};
+use volee_proto::records::{
+    CloseParams, EndingParams, LaunchRecord, RecordsClose, RecordsEnding, RecordsPut,
+};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::rpc::Notification;
-use volee_proto::ui::{Snapshot, UiSubscribe};
+use volee_proto::ui::{Place, Snapshot, UiSubscribe};
 
 const TOKEN: &str = "reports-test-token";
 
@@ -1080,4 +1083,69 @@ fn files_named(dir: &std::path::Path, name: &str) -> Vec<std::path::PathBuf> {
         }
     }
     found
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_reports_on_a_project_ignored_since_are_not_shown() {
+    let mut running = start(AgentState::Working, true).await;
+    the_worker_ends(&mut running, AgentState::Working).await;
+    until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-coord" && a.report.is_some())
+    })
+    .await;
+    post(
+        running.addr,
+        "PreToolUse",
+        &hook(&running, "s-coord", "PreToolUse"),
+    )
+    .await;
+    let told = async || {
+        let call = running.client.call::<Between>(BetweenParams::default());
+        let messages = call.await.unwrap().messages;
+        messages.iter().filter(|m| m.by_volee).count()
+    };
+    assert_eq!(told().await, 1);
+    let ignored = IgnoreProject {
+        path: running.work.clone(),
+        reason: None,
+    };
+    running
+        .client
+        .call::<ProjectsIgnore>(ignored)
+        .await
+        .unwrap();
+    assert_eq!(told().await, 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_makes_itself_no_lead_and_closes_no_launch_of_its_mission() {
+    let running = start(AgentState::Working, false).await;
+    let launch = |id: &str, kind: Place, session: Option<&str>| LaunchRecord {
+        id: id.to_owned(),
+        kind,
+        name: "web".to_owned(),
+        session_id: session.map(str::to_owned),
+        mission: Some("refunds".to_owned()),
+        parent: Some("s-coord".to_owned()),
+        cwd: running.work.clone(),
+        ..LaunchRecord::default()
+    };
+    let put = async |record: LaunchRecord| running.client.call::<RecordsPut>(record).await;
+    // This process is the coordinator's.
+    let refused = put(launch("l1", Place::Lead, Some("s-coord")))
+        .await
+        .unwrap_err();
+    assert!(refused.to_string().contains("changes a role"), "{refused}");
+    put(launch("l2", Place::Worker, None)).await.unwrap();
+    put(launch("l2", Place::Worker, Some("s-web")))
+        .await
+        .unwrap();
+    let close = async |id: &str| {
+        let params = CloseParams { id: id.to_owned() };
+        running.client.call::<RecordsClose>(params).await
+    };
+    // What it launched and never came is its to take back.
+    close("l2").await.unwrap();
 }
