@@ -12,12 +12,12 @@ expression: "screen(&mut app, width, height)"
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
 │   ◆ check┏━ Claude Code connection ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓● 2 min   ┃
-│          ┃                                                                            ┃✓ 3 min   ┃
-│ ▾ ON THEI┃  Update the Claude Code connection?                                        ┃     38%  ┃
-│   ● night┃                                                                            ┃     22%  ┃
-│   ○ try-r┃  volee changed how it hears a question: Claude Code now shows its dialog   ┃          ┃
-│          ┃  while volee holds the card, and whichever you answer first wins. That     ┃          ┃
-│          ┃  needs a new set of hooks in /home/me/.claude/settings.json. Only volee's  ┃          ┃
+│          ┃                                                                            ┃● 4 min   ┃
+│ ▾ ON THEI┃  Update the Claude Code connection?                                        ┃● 5 min   ┃
+│   ● night┃                                                                            ┃● 30 min  ┃
+│   ○ try-r┃  volee changed how it hears a question: Claude Code now shows its dialog   ┃✓ 3 min   ┃
+│          ┃  while volee holds the card, and whichever you answer first wins. That     ┃     38%  ┃
+│          ┃  needs a new set of hooks in /home/me/.claude/settings.json. Only volee's  ┃     22%  ┃
 │          ┃  own entries change.                                                       ┃          ┃
 │          ┃                                                                            ┃          ┃
 │          ┃  [Enter] yes   [n] no, do not ask again   [esc] later                      ┃          ┃

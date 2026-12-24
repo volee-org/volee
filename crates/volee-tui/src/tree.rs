@@ -75,14 +75,14 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
     own
 }
 
-/// How many ended subagents stay listed under one agent.
+/// How many ended drones stay listed under one agent.
 const ENDED: usize = 3;
 
-/// The subagents listed under `agent`: those running, the newest first, then
+/// The drones listed under `agent`: those running, the newest first, then
 /// the last few that just ended. `.` lists them all.
-pub(crate) fn subagents(app: &App, agent: &UiAgent) -> Vec<usize> {
+pub(crate) fn drones(app: &App, agent: &UiAgent) -> Vec<usize> {
     let mut listed: Vec<usize> = agent
-        .subagents
+        .drones
         .iter()
         .enumerate()
         .filter(|(_, s)| {
@@ -93,7 +93,7 @@ pub(crate) fn subagents(app: &App, agent: &UiAgent) -> Vec<usize> {
         .map(|(index, _)| index)
         .collect();
     listed.sort_by_key(|index| {
-        let subagent = &agent.subagents[*index];
+        let subagent = &agent.drones[*index];
         (
             subagent.ended_at.is_some(),
             -subagent.ended_at.unwrap_or(subagent.started_at),
@@ -102,11 +102,17 @@ pub(crate) fn subagents(app: &App, agent: &UiAgent) -> Vec<usize> {
     if !app.show_hidden {
         let running = listed
             .iter()
-            .filter(|index| agent.subagents[**index].ended_at.is_none())
+            .filter(|index| agent.drones[**index].ended_at.is_none())
             .count();
         listed.truncate(running + ENDED);
     }
     listed
+}
+
+/// How many ended drones of `agent` are folded away: older than the lingering
+/// ones or past the last few. `.` lists them.
+pub(crate) fn folded(app: &App, agent: &UiAgent) -> usize {
+    agent.drones.len() - drones(app, agent).len()
 }
 
 pub(crate) fn rows(app: &App) -> Vec<Row> {
@@ -128,7 +134,7 @@ fn walk(app: &App, agent: &UiAgent, depth: usize, own: &str, under: &str, rows: 
         depth,
         links: own.to_owned(),
     });
-    let subagents = subagents(app, agent);
+    let subagents = drones(app, agent);
     let children = children(app, agent);
     let total = subagents.len() + children.len();
     let links = |index: usize| {

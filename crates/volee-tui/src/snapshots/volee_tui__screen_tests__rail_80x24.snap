@@ -12,12 +12,12 @@ expression: "screen(&mut app, 80, 24)"
 ┃ ▾ MISSIONS ─────────────────── ┃            mission     ◉ 1 waits       38%  ┃
 ┃   ◆ auth-refactor            ● ┃            worker      ◉ permission    38%  ┃
 ┃   ◆ checkout                 ◉ ┃s                                  ● 2 min   ┃
-┃                                ┃rders                              ✓ 3 min   ┃
-┃ ▾ ON THEIR OWN ─────────────── ┃            worker      ✓ finished      38%  ┃
-┃   ● nightly-deps             ● ┃            worker      ● working       22%  ┃
-┃   ○ try-ratatui              ○ ┃                                             ┃
-┃                                ┃                                             ┃
-┃                                ┃ed session, 1 old subagent hidden · . show ━━┛
+┃                                ┃build                              ● 4 min   ┃
+┃ ▾ ON THEIR OWN ─────────────── ┃workspace                          ● 5 min   ┃
+┃   ● nightly-deps             ● ┃                                   ● 30 min  ┃
+┃   ○ try-ratatui              ○ ┃rders                              ✓ 3 min   ┃
+┃                                ┃            worker      ✓ finished      38%  ┃
+┃                                ┃ed session, 3 old launches hidden · . show ━━┛
 ┃                                ┃ion ──────────────────────────────── 12 min ─╮
 ┃                                ┃                                             │
 ┃                                ┃                                             │

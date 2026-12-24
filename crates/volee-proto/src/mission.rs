@@ -63,9 +63,7 @@ fn standing(snapshot: &Snapshot, agent: &UiAgent) -> Standing {
 /// `status: idle`), but nothing proves it. Any hook after the stop, a running
 /// subagent, or an agent that is not a coordinator is not this.
 fn frozen_looking(agent: &UiAgent) -> bool {
-    agent.place == Place::Mission
-        && agent.stopped_last
-        && agent.subagents.iter().all(|s| s.ended_at.is_some())
+    agent.place == Place::Mission && agent.stopped_last && !agent.runs_a_subagent()
 }
 
 /// The name of an agent as people read it.
@@ -118,7 +116,7 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
     parts(snapshot, mission)
         .into_iter()
         .filter_map(|agent| {
-            let running = agent.alive && agent.subagents.iter().any(|s| s.ended_at.is_none());
+            let running = agent.alive && agent.runs_a_subagent();
             let why = match standing(snapshot, agent) {
                 Standing::Permission => "waits for your permission",
                 Standing::Question => "asks you a question",
@@ -183,7 +181,7 @@ pub fn refusal(snapshot: &Snapshot, mission: &str, confirmed: bool) -> Option<Ve
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::{DecisionCard, Subagent};
+    use crate::ui::{DecisionCard, Drone, DroneSource};
 
     fn agent(session: &str, name: &str) -> UiAgent {
         UiAgent {
@@ -250,11 +248,32 @@ mod tests {
         let mut failed = agent("s1", "f");
         failed.state = Some(AgentState::Failed);
         let mut parent = agent("s2", "p");
-        parent.subagents.push(Subagent::default());
+        parent.drones.push(Drone::default());
         let lines = holds_open(&snapshot(vec![failed, parent]), "m");
         assert_eq!(
             lines,
             ["f stopped on an error.", "p has a subagent working."]
+        );
+    }
+
+    #[test]
+    fn a_command_or_a_program_still_running_does_not_hold_it_open() {
+        // A development server would hold it open for ever: closing says what
+        // still runs instead.
+        let mut parent = agent("s2", "p");
+        for source in [
+            DroneSource::Command,
+            DroneSource::Monitor,
+            DroneSource::Program,
+        ] {
+            parent.drones.push(Drone {
+                source,
+                ..Drone::default()
+            });
+        }
+        assert_eq!(
+            holds_open(&snapshot(vec![parent]), "m"),
+            Vec::<String>::new()
         );
     }
 
@@ -301,10 +320,10 @@ mod tests {
     fn a_hook_after_the_stop_or_a_running_subagent_proves_the_work() {
         for snap in [snapshot(vec![coordinator(false)]), {
             let mut c = coordinator(true);
-            c.subagents.push(Subagent {
+            c.drones.push(Drone {
                 started_at: 1,
                 ended_at: None,
-                ..Subagent::default()
+                ..Drone::default()
             });
             snapshot(vec![c])
         }] {

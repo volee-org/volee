@@ -575,13 +575,14 @@ fn end(app: &App, buffer: &mut Buffer, area: Rect, session: &str, target: &Targe
         }
     };
     wrapped(&mut lines, &how, width, fg(theme::TEXT));
-    let running = agent.subagents.iter().any(|s| s.ended_at.is_none());
+    let running = agent.drones.iter().any(|d| d.ended_at.is_none());
     let lost = match app.own_status(agent) {
         Status::Working => Some("It is working: its turn stops here."),
         Status::Permission | Status::Question | Status::Waiting => {
             Some("It waits for you: what it asks is dropped.")
         }
-        _ if running => Some("A subagent of it is working: it stops too."),
+        _ if agent.runs_a_subagent() => Some("A subagent of it is working: it stops too."),
+        _ if running => Some("What it launched and still runs may stop with it."),
         _ => None,
     };
     if let Some(lost) = lost {

@@ -39,6 +39,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0031](0031-the-lead-answers-for-the-person.md) | The lead may answer for the person, when they let it |
 | [0032](0032-sound-when-an-agent-needs-you.md) | The daemon plays a sound when an agent needs you |
 | [0033](0033-agent-description.md) | Each agent has a one-line description, written once by a small model |
+| [0034](0034-drones.md) | What an agent launched is shown under it, as drones |
 | [0035](0035-closing-deletes-proven-branches.md) | Closing a mission deletes the branches and stops the programs it left, by proof |
 
 To propose a new decision, copy [the template](template.md), number it, and

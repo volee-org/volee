@@ -12,16 +12,16 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
 │   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 2 min   ┃
-│                        │ ┃      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   ┃
-│ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
-│   ● loose-worker     ● │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
-│   ● nightly-deps     ● │ ┃                                                                       ┃
-│   ○ try-ratatui      ○ │ ┃                                                                       ┃
+│                        │ ┃      │  ├─ ◎ monitor: watch the build                       ● 4 min   ┃
+│ ▾ ON THEIR OWN ─────── │ ┃      │  ├─ ▷ bash: cargo test --workspace                   ● 5 min   ┃
+│   ● loose-worker     ● │ ┃      │  ├─ ▫ gate.sh                                        ● 30 min  ┃
+│   ● nightly-deps     ● │ ┃      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   ┃
+│   ○ try-ratatui      ○ │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
+│                        │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old subagent hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
 │ shop-api · feat/orders · worker of checkout                                                      │
 │ ↵ View    L Link    o Open its card    / Filter                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   api-orders             . 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+  TREE   api-orders             . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

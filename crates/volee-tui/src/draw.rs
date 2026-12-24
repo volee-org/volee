@@ -420,7 +420,7 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
     let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
     let subagents = agents
         .iter()
-        .flat_map(|a| &a.subagents)
+        .flat_map(|a| &a.drones)
         .filter(|s| s.ended_at.is_none())
         .count();
     let own = agents.iter().filter(|a| a.place == Place::Own).count();
@@ -432,7 +432,7 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         ("leads", place(Place::Lead)),
         ("missions", place(Place::Mission)),
         ("workers", place(Place::Worker)),
-        ("subagents", subagents),
+        ("launched", subagents),
         ("on their own", own),
         ("PR", pull_requests),
     ]

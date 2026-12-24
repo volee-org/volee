@@ -10,7 +10,14 @@ its id, not by the terminal or the process it is in. A `claude -p` run is not an
 agent: Claude Code does not list it.
 
 A **subagent** is what an agent starts inside its own session, to do part of
-its work. It is shown under its agent.
+its work. It is shown under its agent, with everything else it launched that
+runs or has just ended: a command run in the background, a monitor, a program
+it started and left running (a script detached from it too, when volee
+launched the agent). These are the agent's **drones**: each says what it is
+(`◇` subagent, `▷` command, `◎` monitor, `▫` program), how long it has run, how
+it ended (`✓` or `✗`) and, for a monitor, its last line. The last few that
+ended stay listed for five minutes, then fold into `N finished`. Drones are
+listed in the tree (`1`) and in the agent's sheet (`o`).
 
 ## Who works for whom
 

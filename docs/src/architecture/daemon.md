@@ -25,7 +25,8 @@ shortly after a hook event. Each session is joined to two other sources
 | Source | Gives | Joined by |
 | --- | --- | --- |
 | `claude agents --json` | Name, state, what it waits for, process, directory | |
-| Hook events | The newest event, when it last acted and last stopped, subagents | session id |
+| Hook events | The newest event, when it last acted and last stopped, subagents, background commands and monitors | session id |
+| Process table | The programs an agent launched that still run (any AI), by descent or by `VOLEE_LAUNCH` ([ADR 0034](../adr/0034-drones.md)) | process id, launch id |
 | git, in the session's directory | Repository, worktree, branch, base, commits ahead and behind, uncommitted changes, merged or not, diff summary | directory |
 
 A session outside a repository is never given a git command. For one inside,

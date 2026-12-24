@@ -1,0 +1,286 @@
+//! The table is written by hand, except where a real program is started.
+
+use std::process::Command;
+use std::time::Duration;
+
+use super::*;
+
+fn proc(number: u32, parent: u32, age_s: u64, command: &str, launch: Option<&str>) -> Proc {
+    Proc {
+        pid: number,
+        ppid: parent,
+        age_s,
+        command: command.to_owned(),
+        launch: launch.map(str::to_owned),
+    }
+}
+
+/// What the agent of process 100 launched.
+fn found(procs: &[Proc], launch: Option<&str>, kept: &[(u32, i64)]) -> Vec<Drone> {
+    let agent = Launcher {
+        pid: Some(100),
+        launch,
+        told: &[],
+    };
+    Machine::new(procs, [100]).launched_by(agent, kept, 1_000_000)
+}
+
+fn kinds(drones: &[Drone]) -> Vec<&str> {
+    drones.iter().map(|d| d.kind.as_str()).collect()
+}
+
+#[test]
+fn a_program_of_the_agent_is_listed_but_its_wrappers_and_helpers_are_not() {
+    let shell = "/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval 'cargo test'";
+    let procs = [
+        proc(1, 0, 5000, "launchd", None),
+        proc(100, 1, 600, "claude", None),
+        // Started with the session: a server of the agent.
+        proc(101, 100, 600, "node mcp-server.js", None),
+        proc(102, 100, 598, "caffeinate -i -t 300", None),
+        // A tool call: a wrapper shell, then the command it runs.
+        proc(110, 100, 40, shell, None),
+        proc(111, 110, 39, "cargo test --workspace", None),
+        proc(112, 111, 30, "rustc --crate-name a", None),
+        // Too young.
+        proc(113, 100, 1, "git status", None),
+    ];
+    let found = found(&procs, None, &[]);
+    assert_eq!(kinds(&found), ["cargo"]);
+    assert_eq!(found[0].task.as_deref(), Some("test --workspace"));
+    assert_eq!(found[0].source, DroneSource::Program);
+    assert_eq!(found[0].started_at, 1_000_000 - 39_000);
+}
+
+#[test]
+fn a_command_the_hooks_told_of_is_not_listed_twice() {
+    let shell = "/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval \
+                 'cd web\\012npm run '\"'\"'dev'\"'\"'' \\< /dev/null && pwd -P";
+    let procs = [
+        proc(100, 1, 600, "claude", None),
+        proc(110, 100, 40, shell, None),
+        proc(111, 110, 39, "node dev.js", None),
+    ];
+    let of = |told: &[&str]| {
+        let agent = Launcher {
+            pid: Some(100),
+            launch: None,
+            told,
+        };
+        Machine::new(&procs, [100]).launched_by(agent, &[], 0).len()
+    };
+    assert_eq!(of(&["cargo test"]), 1);
+    assert_eq!(of(&["cd web\nnpm run 'dev'"]), 0);
+}
+
+#[test]
+fn a_detached_script_is_found_by_the_launch_tag_and_by_nothing_else() {
+    let procs = [
+        proc(100, 1, 600, "claude", None),
+        proc(200, 1, 120, "/bin/bash /w/gate.sh --all", Some("rec-1")),
+        proc(201, 200, 100, "cargo test", Some("rec-1")),
+        // Another agent's detached script.
+        proc(300, 1, 120, "/bin/bash /w/other.sh", Some("rec-2")),
+    ];
+    assert_eq!(kinds(&found(&procs, Some("rec-1"), &[])), ["gate.sh"]);
+    assert_eq!(found(&procs, None, &[]), []);
+}
+
+#[test]
+fn a_detached_script_whose_shell_hides_its_environment_is_found_by_a_tagged_child() {
+    let procs = [
+        proc(100, 1, 600, "claude", None),
+        // /bin/bash hides its environment: no tag on the script itself.
+        proc(200, 1, 120, "/bin/bash /w/gate.sh", None),
+        proc(201, 200, 100, "python3 journeys/run.py", Some("rec-1")),
+        proc(202, 201, 90, "tmux new-session", Some("rec-1")),
+    ];
+    assert_eq!(kinds(&found(&procs, Some("rec-1"), &[])), ["gate.sh"]);
+}
+
+#[test]
+fn what_ran_before_the_agent_is_never_its_doing() {
+    // The agent asked a multiplexer that was already there for a pane.
+    let procs = [
+        proc(50, 1, 9000, "tmux new-session", None),
+        proc(100, 1, 600, "claude", None),
+        proc(200, 50, 120, "cargo watch", Some("rec-1")),
+    ];
+    assert_eq!(kinds(&found(&procs, Some("rec-1"), &[])), ["cargo"]);
+}
+
+#[test]
+fn a_script_found_once_stays_listed_when_its_tagged_child_is_gone() {
+    // The loop's `sleep 1` is not there now: only having seen it says it is ours.
+    let procs = [
+        proc(100, 1, 600, "claude", None),
+        proc(200, 1, 120, "/bin/bash /w/wait.sh", None),
+    ];
+    assert_eq!(found(&procs, Some("rec-1"), &[]), []);
+    assert_eq!(found(&procs, Some("rec-1"), &[(200, 881_000)]).len(), 1);
+    // Another program that got the same process id is not the script.
+    assert_eq!(found(&procs, Some("rec-1"), &[(200, 500_000)]), []);
+}
+
+#[test]
+fn a_script_detached_right_after_the_agent_started_is_listed() {
+    let procs = [
+        proc(100, 1, 60, "claude", None),
+        // Detached 4 s after the agent started: inside the helpers' margin.
+        proc(200, 1, 56, "/bin/bash /w/wait.sh", None),
+        proc(201, 200, 55, "/tmp/copy 1", Some("rec-1")),
+        // A server of the agent: born with it, still its child.
+        proc(300, 100, 59, "node mcp-server.js", Some("rec-1")),
+    ];
+    assert_eq!(kinds(&found(&procs, Some("rec-1"), &[])), ["wait.sh"]);
+}
+
+#[test]
+fn a_script_outlives_the_agent_that_detached_it() {
+    let procs = [
+        proc(200, 1, 120, "/bin/bash /w/gate.sh", None),
+        proc(201, 200, 100, "cargo test", Some("rec-1")),
+    ];
+    let gone = Launcher {
+        pid: None,
+        launch: Some("rec-1"),
+        told: &[],
+    };
+    let found = Machine::new(&procs, []).launched_by(gone, &[], 0);
+    assert_eq!(kinds(&found), ["gate.sh"]);
+}
+
+#[test]
+fn a_program_is_shown_under_the_nearest_agent_only() {
+    let procs = [
+        proc(100, 1, 600, "claude", None),
+        // An agent the first one started, with what it runs.
+        proc(150, 100, 300, "claude", Some("rec-1")),
+        proc(151, 150, 100, "cargo test", Some("rec-1")),
+    ];
+    let machine = Machine::new(&procs, [100, 150]);
+    let of = |pid, launch| {
+        let agent = Launcher {
+            pid: Some(pid),
+            launch,
+            told: &[],
+        };
+        machine.launched_by(agent, &[], 0)
+    };
+    assert_eq!(of(100, Some("rec-1")), []);
+    assert_eq!(kinds(&of(150, None)), ["cargo"]);
+}
+
+#[test]
+fn a_launch_record_another_session_carries_proves_nothing() {
+    // The person's own session got the record from the background service.
+    let mut procs = vec![
+        proc(90, 1, 700, "claude daemon", Some("rec-1")),
+        proc(100, 90, 600, "claude", Some("rec-1")),
+        proc(150, 90, 300, "claude", Some("rec-1")),
+        proc(200, 1, 100, "node server.js", Some("rec-1")),
+    ];
+    let agent = Launcher {
+        pid: Some(100),
+        launch: Some("rec-1"),
+        told: &[],
+    };
+    let found = |procs: &[Proc]| Machine::new(procs, [100, 150]).launched_by(agent, &[], 0);
+    assert_eq!(found(&procs), []);
+    // With a record of its own, or one the agent itself started, no doubt.
+    procs[2].launch = None;
+    assert_eq!(kinds(&found(&procs)), ["node"]);
+    procs[2] = proc(150, 100, 300, "claude", Some("rec-1"));
+    assert_eq!(kinds(&found(&procs)), ["node"]);
+}
+
+#[test]
+fn a_shared_launch_record_still_proves_nothing_once_the_other_session_ended() {
+    let mut procs = vec![
+        proc(100, 1, 600, "claude", Some("rec-1")),
+        proc(150, 1, 300, "claude", Some("rec-1")),
+        proc(200, 1, 100, "node server.js", Some("rec-1")),
+    ];
+    let agent = Launcher {
+        pid: Some(100),
+        launch: Some("rec-1"),
+        told: &[],
+    };
+    let mut shared = HashSet::new();
+    let mut found = |procs: &[Proc], agents: &[u32]| {
+        let machine = Machine::new(procs, agents.iter().copied());
+        let agent = machine.proven(agent, &mut shared);
+        machine.launched_by(agent, &[], 0)
+    };
+    assert_eq!(found(&procs, &[100, 150]), []);
+    // The other session ends; what it detached still runs, with the record.
+    procs.remove(1);
+    assert_eq!(found(&procs, &[100]), []);
+}
+
+#[test]
+fn a_shell_that_runs_text_is_called_by_that_text() {
+    let procs = [
+        proc(100, 1, 600, "claude", None),
+        proc(200, 1, 50, "sh -c sleep 15; echo done", Some("r")),
+    ];
+    let found = found(&procs, Some("r"), &[]);
+    assert_eq!(found[0].kind, "sh");
+    assert_eq!(found[0].task.as_deref(), Some("sleep 15; echo done"));
+}
+
+#[test]
+fn a_program_that_stops_running_ends_and_is_forgotten_later() {
+    let mut seen = Vec::new();
+    let one = Drone {
+        id: "7".into(),
+        kind: "sleep".into(),
+        source: DroneSource::Program,
+        ..Drone::default()
+    };
+    follow(&mut seen, vec![one], 1000);
+    assert_eq!(seen[0].ended_at, None);
+    follow(&mut seen, Vec::new(), 2000);
+    assert_eq!(seen[0].ended_at, Some(2000));
+    follow(&mut seen, Vec::new(), 2000 + REMEMBERED_MS);
+    assert_eq!(seen.len(), 0);
+}
+
+/// Against the real process table: a program detached from this process that
+/// carries the launch variable is found by it alone. It is a copy of `sleep`:
+/// macOS hides the environment of the system's own programs. It ends by itself
+/// within seconds, whatever happens to this test.
+#[test]
+fn a_really_detached_program_is_found_by_its_tag() {
+    let folder = tempfile::tempdir().unwrap();
+    let tag = format!("test-{}", std::process::id());
+    let sleeper = folder.path().join("drone-sleeper");
+    std::fs::copy("/bin/sleep", &sleeper).unwrap();
+    let line = format!("nohup {} 12 >/dev/null 2>&1 &", sleeper.display());
+    let started = Command::new("sh")
+        .args(["-c", &line])
+        .env(LAUNCH_VARIABLE, &tag)
+        .status()
+        .unwrap();
+    assert!(started.success());
+    std::thread::sleep(Duration::from_secs(MIN_AGE_S + 1));
+    let mut table = Table::default();
+    let agent = Launcher {
+        pid: None,
+        launch: Some(&tag),
+        told: &[],
+    };
+    // Read twice: the second reading uses what the first one kept.
+    let scans: Vec<Vec<Drone>> = (0..2)
+        .map(|_| {
+            table.refresh();
+            Machine::new(&table.procs, []).launched_by(agent, &[], 0)
+        })
+        .collect();
+    for drone in &scans[0] {
+        Command::new("kill").arg(&drone.id).status().ok();
+    }
+    for found in &scans {
+        assert_eq!(kinds(found), ["drone-sleeper"], "{found:?}");
+    }
+}

@@ -457,7 +457,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         );
     }
     let mut y = inside.y + u16::try_from(lines.len()).unwrap_or(0) + 1;
-    for subagent in &agent.subagents {
+    for subagent in &agent.drones {
         if y >= inside.bottom() || subagent.ended_at.is_some() {
             continue;
         }
@@ -465,7 +465,14 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
             .task
             .clone()
             .unwrap_or_else(|| subagent.kind.clone());
-        put(buffer, inside.x + 1, y, 1, "◇", fg(theme::BLUE));
+        put(
+            buffer,
+            inside.x + 1,
+            y,
+            1,
+            super::windows::mark(subagent),
+            fg(theme::BLUE),
+        );
         put(
             buffer,
             inside.x + 3,

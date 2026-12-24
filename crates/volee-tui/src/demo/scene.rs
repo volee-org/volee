@@ -8,8 +8,8 @@ use volee_proto::act::{
     WorktreeRow,
 };
 use volee_proto::ui::{
-    Changes, DecisionCard, DecisionKind, DescribedBy, Description, MissionCard, Place, Snapshot,
-    Subagent, Suggestion, UiAgent,
+    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
+    MissionCard, Place, Snapshot, Suggestion, UiAgent,
 };
 
 use std::collections::BTreeMap;
@@ -185,13 +185,50 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
     );
     api.doing = Some("Bash: make migrate".to_owned());
     api.changes = Some(changes(6, 184, 12, 2));
-    api.subagents = vec![Subagent {
-        id: "s1".to_owned(),
-        kind: "Explore".to_owned(),
-        task: Some("how orders are paid".to_owned()),
-        started_at: now - 3 * 60_000,
-        ended_at: None,
-    }];
+    api.drones = vec![
+        Drone {
+            id: "s1".to_owned(),
+            kind: "Explore".to_owned(),
+            task: Some("how orders are paid".to_owned()),
+            started_at: now - 3 * 60_000,
+            ..Drone::default()
+        },
+        Drone {
+            id: "c1".to_owned(),
+            kind: "bash".to_owned(),
+            task: Some("cargo test --workspace".to_owned()),
+            source: DroneSource::Command,
+            started_at: now - 2 * 60_000,
+            ..Drone::default()
+        },
+        Drone {
+            id: "m1".to_owned(),
+            kind: "monitor".to_owned(),
+            task: Some("watch the migration".to_owned()),
+            source: DroneSource::Monitor,
+            started_at: now - 90_000,
+            last: Some("applied 0042_refunds".to_owned()),
+            ..Drone::default()
+        },
+        Drone {
+            id: "4242".to_owned(),
+            kind: "gate.sh".to_owned(),
+            source: DroneSource::Program,
+            started_at: now - 40 * 60_000,
+            ..Drone::default()
+        },
+        Drone {
+            id: "c2".to_owned(),
+            kind: "bash".to_owned(),
+            task: Some("npm run lint".to_owned()),
+            source: DroneSource::Command,
+            started_at: now - 6 * 60_000,
+            ended_at: Some(now - 60_000),
+            end: DroneEnd::Failed,
+            last: Some("Background command \"npm run lint\" completed (exit code 2)".to_owned()),
+            command: None,
+        },
+    ];
     let mut web = agent(
         Sketch {
             id: "refunds-web",

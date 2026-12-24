@@ -13,11 +13,11 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆┃  about      Rebuilds the checkout page                                                 ┃8%  ┃
 │   ◆┃  role       worker                                                                     ┃n   ┃
 │    ┃  state      ● working 3 min                                                            ┃n   ┃
-│ ▾ O┃  mission    checkout                                                                   ┃8%  ┃
-│   ●┃  repo       shop-web                                                                   ┃2%  ┃
-│   ○┃  branch     feat/checkout                                                              ┃    ┃
-│    ┃  base       main                                                                       ┃    ┃
-│    ┃  changes    +96 −4 ↑1                                                                  ┃    ┃
+│ ▾ O┃  mission    checkout                                                                   ┃n   ┃
+│   ●┃  repo       shop-web                                                                   ┃in  ┃
+│   ○┃  branch     feat/checkout                                                              ┃n   ┃
+│    ┃  base       main                                                                       ┃8%  ┃
+│    ┃  changes    +96 −4 ↑1                                                                  ┃2%  ┃
 │    ┃  model      Opus 5.5                                                                   ┃    ┃
 │    ┃  ctx        22%                                                                        ┃    ┃
 │    ┃  directory  /work/shop-web                                                             ┃    ┃

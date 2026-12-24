@@ -12,16 +12,16 @@ expression: colored(&buffer)
 {414868/1a1b26}│ {bb9af7/1a1b26}▾ MISSIONS {414868/1a1b26}─────────── │ {7dcfff/1a1b26}┃   {414868/1a1b26}╰─ {bb9af7/1a1b26}◆ {c0caf5/1a1b26}checkout                      {787c99/1a1b26}mission     {f7768e/1a1b26}◉ 1 waits       {787c99/1a1b26}38%  {7dcfff/1a1b26}┃
 {414868/1a1b26}│   {bb9af7/1a1b26}◆ {c0caf5/1a1b26}auth-refactor    {7aa2f7/1a1b26}● {414868/1a1b26}│ {7dcfff/1a1b26}┃ ▸    {414868/1a1b26}├─ {f7768e/1a1b26}● {7dcfff/1a1b26}api-orders                 {787c99/1a1b26}worker      {f7768e/1a1b26}◉ permission    {787c99/1a1b26}38%  {7dcfff/1a1b26}┃
 {414868/1a1b26}│   {bb9af7/1a1b26}◆ {c0caf5/1a1b26}checkout         {f7768e/1a1b26}◉ {414868/1a1b26}│ {7dcfff/1a1b26}┃      {414868/1a1b26}│  ├─ {7aa2f7/1a1b26}◇ {787c99/1a1b26}Explore: cart totals                           {7aa2f7/1a1b26}● 2 min   {7dcfff/1a1b26}┃
-{414868/1a1b26}│                        │ {7dcfff/1a1b26}┃      {414868/1a1b26}│  ╰─ {9ece6a/1a1b26}◇ {787c99/1a1b26}run tests: pytest orders                       {9ece6a/1a1b26}✓ 3 min   {7dcfff/1a1b26}┃
-{414868/1a1b26}│ {bb9af7/1a1b26}▾ ON THEIR OWN {414868/1a1b26}─────── │ {7dcfff/1a1b26}┃      {414868/1a1b26}├─ {9ece6a/1a1b26}● {c0caf5/1a1b26}docs-api                   {787c99/1a1b26}worker      {9ece6a/1a1b26}✓ finished      {787c99/1a1b26}38%  {7dcfff/1a1b26}┃
-{414868/1a1b26}│   {7aa2f7/1a1b26}● {c0caf5/1a1b26}nightly-deps     {7aa2f7/1a1b26}● {414868/1a1b26}│ {7dcfff/1a1b26}┃      {414868/1a1b26}╰─ {7aa2f7/1a1b26}● {c0caf5/1a1b26}web-checkout               {787c99/1a1b26}worker      {7aa2f7/1a1b26}● working       {787c99/1a1b26}22%  {7dcfff/1a1b26}┃
-{414868/1a1b26}│   {787c99/1a1b26}○ {c0caf5/1a1b26}try-ratatui      {787c99/1a1b26}○ {414868/1a1b26}│ {7dcfff/1a1b26}┃                                                                       ┃
+{414868/1a1b26}│                        │ {7dcfff/1a1b26}┃      {414868/1a1b26}│  ├─ {7aa2f7/1a1b26}◎ {787c99/1a1b26}monitor: watch the build                       {7aa2f7/1a1b26}● 4 min   {7dcfff/1a1b26}┃
+{414868/1a1b26}│ {bb9af7/1a1b26}▾ ON THEIR OWN {414868/1a1b26}─────── │ {7dcfff/1a1b26}┃      {414868/1a1b26}│  ├─ {7aa2f7/1a1b26}▷ {787c99/1a1b26}bash: cargo test --workspace                   {7aa2f7/1a1b26}● 5 min   {7dcfff/1a1b26}┃
+{414868/1a1b26}│   {7aa2f7/1a1b26}● {c0caf5/1a1b26}nightly-deps     {7aa2f7/1a1b26}● {414868/1a1b26}│ {7dcfff/1a1b26}┃      {414868/1a1b26}│  ├─ {7aa2f7/1a1b26}▫ {787c99/1a1b26}gate.sh                                        {7aa2f7/1a1b26}● 30 min  {7dcfff/1a1b26}┃
+{414868/1a1b26}│   {787c99/1a1b26}○ {c0caf5/1a1b26}try-ratatui      {787c99/1a1b26}○ {414868/1a1b26}│ {7dcfff/1a1b26}┃      {414868/1a1b26}│  ╰─ {9ece6a/1a1b26}◇ {787c99/1a1b26}run tests: pytest orders                       {9ece6a/1a1b26}✓ 3 min   {7dcfff/1a1b26}┃
+{414868/1a1b26}│                        │ {7dcfff/1a1b26}┃      {414868/1a1b26}├─ {9ece6a/1a1b26}● {c0caf5/1a1b26}docs-api                   {787c99/1a1b26}worker      {9ece6a/1a1b26}✓ finished      {787c99/1a1b26}38%  {7dcfff/1a1b26}┃
+{414868/1a1b26}│                        │ {7dcfff/1a1b26}┃      {414868/1a1b26}╰─ {7aa2f7/1a1b26}● {c0caf5/1a1b26}web-checkout               {787c99/1a1b26}worker      {7aa2f7/1a1b26}● working       {787c99/1a1b26}22%  {7dcfff/1a1b26}┃
 {414868/1a1b26}│                        │ {7dcfff/1a1b26}┃                                                                       ┃
 {414868/1a1b26}│                        │ {7dcfff/1a1b26}┃                                                                       ┃
 {414868/1a1b26}│                        │ {7dcfff/1a1b26}┃                                                                       ┃
-{414868/1a1b26}│                        │ {7dcfff/1a1b26}┃                                                                       ┃
-{414868/1a1b26}│                        │ {7dcfff/1a1b26}┃                                                                       ┃
-{414868/1a1b26}╰─ {787c99/1a1b26}? keys {414868/1a1b26}───────────────╯ {7dcfff/1a1b26}┗━━━━━━━━━━━━━━━━━━━━ {787c99/1a1b26}1 ended session, 1 old subagent hidden · . show {7dcfff/1a1b26}━━┛
+{414868/1a1b26}╰─ {787c99/1a1b26}? keys {414868/1a1b26}───────────────╯ {7dcfff/1a1b26}┗━━━━━━━━━━━━━━━━━━━━ {787c99/1a1b26}1 ended session, 3 old launches hidden · . show {7dcfff/1a1b26}━━┛
 {f7768e/1a1b26}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {f7768e/1a1b26}│ {c0caf5/1a1b26}Bash  pytest tests/orders -q                                                                     {f7768e/1a1b26}│
 {f7768e/1a1b26}│       {787c99/1a1b26}Run the order tests                                                                        {f7768e/1a1b26}│
@@ -31,4 +31,4 @@ expression: colored(&buffer)
 {f7768e/1a1b26}│ {787c99/1a1b26}shop-api · feat/orders · worker of checkout                                                      {f7768e/1a1b26}│
 {f7768e/1a1b26}│ {7dcfff/1a1b26}↵ View    L Link    o Open its card    / Filter                                                  {f7768e/1a1b26}│
 {f7768e/1a1b26}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-{c0caf5/1a1b26} {c0caf5/7dcfff} {1a1b26/7dcfff}TREE {1a1b26/1a1b26}  {c0caf5/1a1b26}api-orders             {787c99/1a1b26}. 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+{c0caf5/1a1b26} {c0caf5/7dcfff} {1a1b26/7dcfff}TREE {1a1b26/1a1b26}  {c0caf5/1a1b26}api-orders             {787c99/1a1b26}. 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

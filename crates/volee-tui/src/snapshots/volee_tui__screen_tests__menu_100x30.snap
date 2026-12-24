@@ -12,16 +12,16 @@ expression: "screen(&mut app, width, height)"
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
 │   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 2 min   ┃
-│                        │ ┃      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   ┃
-│ ▾ ON THEIR OWN ─────── │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
-│   ● nightly-deps     ● │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
-│   ○ try-ratatui      ○ │ ┃                                                                       ┃
+│                        │ ┃      │  ├─ ◎ monitor: watch the build                       ● 4 min   ┃
+│ ▾ ON THEIR OWN ─────── │ ┃      │  ├─ ▷ bash: cargo test --workspace                   ● 5 min   ┃
+│   ● nightly-deps     ● │ ┃      │  ├─ ▫ gate.sh                                        ● 30 min  ┃
+│   ○ try-ratatui      ○ │ ┃      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   ┃
+│                        │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
+│                        │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old subagent hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
 ╭─ ▸ worker · api-orders · permission╭─ ␣ leader · esc closes ────────────────────────────────────╮╮
 │ Bash  pytest tests/orders -q       │ a agents…        lead, worker, mission, link, end          ││
 │       Run the order tests          │ g git…           changes, review, fix, merge               ││

@@ -592,7 +592,7 @@ impl App {
             .fold((0, 0), |(ended, old), agent| {
                 (
                     ended + usize::from(self.own_status(agent) == Status::Gone && !agent.kept),
-                    old + agent.subagents.len() - crate::tree::subagents(self, agent).len(),
+                    old + agent.drones.len() - crate::tree::drones(self, agent).len(),
                 )
             })
     }
@@ -615,8 +615,8 @@ impl App {
         }
         if old > 0 {
             parts.push(format!(
-                "{old} old subagent{}",
-                if old == 1 { "" } else { "s" }
+                "{old} old launch{}",
+                if old == 1 { "" } else { "es" }
             ));
         }
         parts.join(", ")

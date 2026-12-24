@@ -815,7 +815,7 @@ fn work_proved_by_a_hook_blocks_even_with_the_confirmation() {
         let coordinator = &mut snap.agents[0];
         coordinator.stopped_last = !hook_after_stop;
         if subagent {
-            coordinator.subagents.push(volee_proto::ui::Subagent {
+            coordinator.drones.push(volee_proto::ui::Drone {
                 started_at: 1,
                 ended_at: None,
                 ..Default::default()

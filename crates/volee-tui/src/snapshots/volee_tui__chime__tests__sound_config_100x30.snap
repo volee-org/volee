@@ -12,12 +12,12 @@ expression: screen(&mut app)
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
 │   ◆ checkout     ┏━ sound ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓        ● 2 min   ┃
-│                  ┃                                                            ┃        ✓ 3 min   ┃
-│ ▾ ON THEIR OWN ──┃ ▸ sound       on                                           ┃inished      38%  ┃
-│   ● nightly-deps ┃   volume      30%  ▮▮▮▯▯▯▯▯▯▯  (config.lua)                ┃orking       22%  ┃
-│   ○ try-ratatui  ┃   question    on   Ping  (config.lua)                      ┃                  ┃
-│                  ┃   permission  off  Ping                                    ┃                  ┃
-│                  ┃   finished    off  Hero                                    ┃                  ┃
+│                  ┃                                                            ┃        ● 4 min   ┃
+│ ▾ ON THEIR OWN ──┃ ▸ sound       on                                           ┃        ● 5 min   ┃
+│   ● nightly-deps ┃   volume      30%  ▮▮▮▯▯▯▯▯▯▯  (config.lua)                ┃        ● 30 min  ┃
+│   ○ try-ratatui  ┃   question    on   Ping  (config.lua)                      ┃        ✓ 3 min   ┃
+│                  ┃   permission  off  Ping                                    ┃inished      38%  ┃
+│                  ┃   finished    off  Hero                                    ┃orking       22%  ┃
 │                  ┃                                                            ┃                  ┃
 │                  ┃ The daemon plays it, whether or not this window is open.   ┃                  ┃
 │                  ┃ ↑↓ line   ←→ change   ␣ on/off   p hear it                 ┃                  ┃

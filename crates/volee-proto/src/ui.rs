@@ -215,8 +215,11 @@ pub struct UiAgent {
     pub model: Option<String>,
     /// How much of the context window the last reply used, estimated.
     pub context_percent: Option<u8>,
-    /// The subagents it started, oldest first.
-    pub subagents: Vec<Subagent>,
+    /// What it launched and that runs or just ended, oldest first: its
+    /// subagents, background commands, monitors and programs. The name on the
+    /// socket is the older one: a window older than the daemon reads it too.
+    #[serde(rename = "subagents")]
+    pub drones: Vec<Drone>,
     /// The newest hook volee received from it is a stop: it ended its turn
     /// and nothing it did came after.
     #[serde(default)]
@@ -248,6 +251,17 @@ pub struct UiAgent {
     /// One short sentence on what the agent is for, when volee has one.
     #[serde(default)]
     pub description: Option<Description>,
+}
+
+impl UiAgent {
+    /// Whether a subagent of it is at work. What else it launched (a command,
+    /// a program) may run for ever and says nothing of its own work.
+    #[must_use]
+    pub fn runs_a_subagent(&self) -> bool {
+        self.drones
+            .iter()
+            .any(|d| d.source == DroneSource::Subagent && d.ended_at.is_none())
+    }
 }
 
 /// What an agent is for, in a line, and where that line comes from.
@@ -297,19 +311,62 @@ pub struct Changes {
     pub pull_request: Option<u64>,
 }
 
-/// A subagent of a session.
+/// What a drone is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DroneSource {
+    /// A subagent, which Claude Code ran inside the session.
+    #[default]
+    Subagent,
+    /// A command the agent ran in the background.
+    Command,
+    /// A monitor the agent started: a command whose lines wake it.
+    Monitor,
+    /// A program the agent launched that still runs, found in the process
+    /// tree (or by the launch tag), for any agent.
+    Program,
+}
+
+/// How a drone ended.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DroneEnd {
+    /// It ended well, or volee cannot say it did not.
+    #[default]
+    Done,
+    /// It ended in error, was killed or was stopped.
+    Failed,
+}
+
+/// Something an agent launched, below it in the tree: a subagent, a command
+/// in the background, a monitor or a program that still runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Subagent {
-    /// Claude Code's id for it.
+pub struct Drone {
+    /// Claude Code's id for it, or the process id of a program.
     pub id: String,
-    /// Its type, such as `Explore`.
+    /// What it is called: a subagent's type such as `Explore`, `bash`,
+    /// `monitor` or the program's name.
     pub kind: String,
-    /// What it was asked to do, when known.
+    /// What it was asked to do, or its command shortened, when known.
     pub task: Option<String>,
+    /// What it is.
+    #[serde(default)]
+    pub source: DroneSource,
     /// When it started, in milliseconds since the Unix epoch.
     pub started_at: i64,
     /// When it ended; `None` while it runs.
     pub ended_at: Option<i64>,
+    /// How it ended, once it has.
+    #[serde(default)]
+    pub end: DroneEnd,
+    /// Its last line, when volee can know it without reading a file Claude
+    /// Code keeps for itself.
+    #[serde(default)]
+    pub last: Option<String>,
+    /// The whole command of a command or a monitor, for the daemon itself: it
+    /// tells its process apart from what else runs. Never sent.
+    #[serde(skip)]
+    pub command: Option<String>,
 }
 
 /// What a held request asks.

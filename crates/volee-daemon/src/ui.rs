@@ -6,6 +6,7 @@
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
 mod hooks;
+pub(crate) mod programs;
 mod records;
 mod registry;
 mod roles;
@@ -16,15 +17,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{Notify, mpsc, watch};
 use volee_core::state::AgentState;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
-    AgentPanes, Changes, DecisionCard, DescribedBy, Description, MissionCard, PaneInfo, PaneParams,
-    Place, Snapshot, UI_SNAPSHOT, UiAgent, UiSubscribe,
+    AgentPanes, Changes, DecisionCard, DescribedBy, Description, Drone, MissionCard, PaneInfo,
+    PaneParams, Place, Snapshot, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
 use volee_store::{ClosedMission, HookFilter, Store};
 
@@ -36,6 +37,9 @@ use crate::notify::{Notifier, Told};
 use crate::server::{Shared, response, send};
 use crate::transcript::{self, Meta};
 
+/// How often the programs of the agents are looked at while an interface is
+/// open.
+const PROGRAMS_EVERY: Duration = Duration::from_secs(5);
 /// How long after a change the snapshot is built, so that a burst of hook
 /// events is told once.
 const SETTLE: Duration = Duration::from_millis(100);
@@ -77,6 +81,8 @@ pub(crate) struct Ui {
     sources: Arc<Sources>,
     /// Grows when a launch record changes.
     launched: watch::Sender<u64>,
+    /// Told when an interface opens: only then are the programs looked at.
+    opened: Arc<Notify>,
 }
 
 impl Ui {
@@ -96,6 +102,10 @@ struct Sources {
     /// The launched sessions this daemon saw listed: once one is not, it
     /// ended, and keeps the repository and the branch it was last seen on.
     listed: Mutex<HashMap<String, Seen>>,
+    /// The process table and when it was last read.
+    processes: Mutex<(Option<std::time::Instant>, programs::Table)>,
+    /// The programs each session's agent launched, running and ended.
+    programs: Mutex<HashMap<String, Vec<Drone>>>,
 }
 
 #[derive(Clone)]
@@ -148,9 +158,12 @@ pub(crate) fn start(
         store,
         transcripts: Mutex::default(),
         listed: Mutex::default(),
+        processes: Mutex::default(),
+        programs: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
     let (launched, seen_launches) = watch::channel(0);
+    let opened = Arc::new(Notify::new());
     let task = tokio::spawn(feed(
         Arc::clone(shared),
         agents,
@@ -161,6 +174,7 @@ pub(crate) fn start(
         described,
         notifier,
         chime,
+        Arc::clone(&opened),
         stop.clone(),
     ));
     Some((
@@ -168,6 +182,7 @@ pub(crate) fn start(
             latest,
             sources,
             launched,
+            opened,
         }),
         task,
     ))
@@ -212,6 +227,7 @@ async fn feed(
     described: Option<watch::Receiver<u64>>,
     notifier: Option<Notifier>,
     chime: Option<Chime>,
+    opened: Arc<Notify>,
     mut stop: watch::Receiver<bool>,
 ) {
     let mut readings = Some(agents.subscribe());
@@ -252,8 +268,11 @@ async fn feed(
             .map(|decisions| decisions.settled())
             .unwrap_or_default();
         let reader = Arc::clone(&sources);
+        // One receiver is the daemon's own; the others are interfaces.
+        let watched = sender.receiver_count() > 1;
         let built =
-            tokio::task::spawn_blocking(move || reader.snapshot(&view, cards, settled)).await;
+            tokio::task::spawn_blocking(move || reader.snapshot(&view, cards, settled, watched))
+                .await;
         match built {
             Ok(mut snapshot) => {
                 snapshot.lead_answers = shared.delegation.on();
@@ -279,9 +298,7 @@ async fn feed(
                     crate::delegation::calls_the_person(&published, crate::acts::now_ms());
                 rings_at = next;
                 if let Some(notifier) = &notifier {
-                    // One receiver is the daemon's own; the others are
-                    // interfaces.
-                    told.tell(notifier, &calls, sender.receiver_count() > 1);
+                    told.tell(notifier, &calls, watched);
                 }
                 if let Some(chime) = &chime {
                     heard.hear(chime, &calls, std::time::Instant::now());
@@ -297,6 +314,10 @@ async fn feed(
             () = changed(&mut asked) => {}
             () = changed(&mut described) => {}
             () = until(rings_at) => {}
+            () = opened.notified() => {}
+            // Nothing tells that a program started or ended: while someone
+            // looks, the process table is read again now and then.
+            () = tokio::time::sleep(PROGRAMS_EVERY), if watched => {}
             _ = stop.changed() => return,
         }
         tokio::time::sleep(SETTLE).await;
@@ -335,6 +356,7 @@ pub(crate) async fn subscribe(
         return;
     };
     let mut latest = ui.latest.clone();
+    ui.opened.notify_one();
     let Ok(first) = latest.wait_for(Option::is_some).await.map(|v| v.clone()) else {
         return;
     };
@@ -900,6 +922,7 @@ impl Sources {
         view: &AgentsView,
         decisions: Vec<DecisionCard>,
         settled: Vec<volee_proto::ui::Settled>,
+        watched: bool,
     ) -> Snapshot {
         let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
         if let Some(registry) = self.files.external_registry.as_deref()
@@ -934,6 +957,7 @@ impl Sources {
             crate::agents_view::git_root(&agent.cwd).is_some_and(|top| top.join(".git").is_file())
         });
         self.describe(&mut agents);
+        self.add_programs(&mut agents, watched);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
         if let Some(path) = self.files.roles_file.as_deref() {
@@ -993,6 +1017,65 @@ impl Sources {
                     DescribedBy::Excerpt
                 },
             });
+        }
+    }
+
+    /// The programs each agent launched. The process table is read again only
+    /// while an interface is `watched`: nothing else uses them, and what was
+    /// last seen is kept meanwhile.
+    fn add_programs(&self, agents: &mut [UiAgent], watched: bool) {
+        let now = i64::try_from(
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis()),
+        )
+        .unwrap_or(i64::MAX);
+        let mut known = self.programs.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut processes = self
+            .processes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let (read, table) = &mut *processes;
+        // Two wakes in a row read it once.
+        if watched
+            && !agents.is_empty()
+            && read.is_none_or(|at| at.elapsed() >= PROGRAMS_EVERY)
+            && table.refresh()
+        {
+            *read = Some(std::time::Instant::now());
+            let pid = |agent: &UiAgent| agent.pid.filter(|_| agent.alive);
+            let programs::Table { procs, shared, .. } = table;
+            let machine = programs::Machine::new(procs, agents.iter().filter_map(pid));
+            for agent in agents.iter() {
+                let before = known.entry(agent.session_id.clone()).or_default();
+                // A script found once stays the agent's while it runs, even
+                // when the child that showed its tag is not there this time.
+                let kept: Vec<(u32, i64)> = before
+                    .iter()
+                    .filter(|d| d.ended_at.is_none())
+                    .filter_map(|d| Some((d.id.parse().ok()?, d.started_at)))
+                    .collect();
+                let told: Vec<&str> = agent
+                    .drones
+                    .iter()
+                    .filter(|d| d.ended_at.is_none())
+                    .filter_map(|d| d.command.as_deref())
+                    .collect();
+                let from = programs::Launcher {
+                    told: &told,
+                    pid: pid(agent),
+                    launch: agent.launch.as_deref(),
+                };
+                let from = machine.proven(from, shared);
+                programs::follow(before, machine.launched_by(from, &kept, now), now);
+            }
+            known.retain(|session, _| agents.iter().any(|a| a.session_id == *session));
+        }
+        for agent in agents {
+            if let Some(programs) = known.get(&agent.session_id) {
+                agent.drones.extend(programs.iter().cloned());
+                agent.drones.sort_by_key(|drone| drone.started_at);
+            }
         }
     }
 
@@ -1071,9 +1154,9 @@ impl Sources {
                 .unwrap_or_default();
             let meta = self.meta(session, &cwd);
             let at = last.as_ref().map(|event| event.received_at);
-            let mut subagents = seen.subagents;
-            for subagent in &mut subagents {
-                subagent.ended_at.get_or_insert(subagent.started_at);
+            let mut drones = seen.drones;
+            for drone in &mut drones {
+                drone.ended_at.get_or_insert(drone.started_at);
             }
             ended.push(UiAgent {
                 session_id: session.to_owned(),
@@ -1090,7 +1173,7 @@ impl Sources {
                 cwd,
                 model: meta.as_ref().map(|m| m.model.clone()),
                 context_percent: meta.map(|m| m.context_percent),
-                subagents,
+                drones,
                 ..UiAgent::default()
             });
         }
@@ -1112,11 +1195,11 @@ impl Sources {
             card.state,
             AgentState::Working | AgentState::NeedsInput { .. }
         );
-        let mut subagents = seen.subagents;
-        // A session that ended took its subagents with it.
+        let mut drones = seen.drones;
+        // A session that ended took its drones with it.
         if !card.alive {
-            for subagent in &mut subagents {
-                subagent.ended_at.get_or_insert(subagent.started_at);
+            for drone in &mut drones {
+                drone.ended_at.get_or_insert(drone.started_at);
             }
         }
         // Claude Code lists a session whose turn failed as idle: only the hook
@@ -1180,7 +1263,7 @@ impl Sources {
                 .map(|meta| meta.model.clone())
                 .or_else(|| seen.model.as_deref().map(transcript::model_label)),
             context_percent: meta.map(|meta| meta.context_percent),
-            subagents,
+            drones,
             stopped_last: card.hooks.activity.stopped_last(),
             doing: seen.doing.filter(|_| busy),
             sent: seen.sent,

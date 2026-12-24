@@ -3,7 +3,7 @@ source: crates/volee-tui/src/motion/tests.rs
 expression: text(&buffer)
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 2
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
@@ -31,18 +31,18 @@ expression: text(&buffer)
 │ where    a terminal          │ ┃                                    ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
 │                              │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
 │ ◇ cart totals                │ ┃                                    ┃ Bash: pytest tests/o… ┃  │ Documents the orders… │  │ Edit: src/cart/CartP… │  ┃│                                    │
-│                              │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
-│                              │ ┃                                      ╰─◆ cart tota… ⠙ 2 min                                                         ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
+│ ◎ watch the build            │ ┃                                      ╰─◆ cart tota… ⠙ 2 min                                                         ┃│                                    │
+│ ▫ gate.sh                    │ ┃                                      ╰─◎ watch the… ⠙ 4 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▶ cargo tes… ⠙ 5 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▫ gate.sh    ⠙ 30 min                                                        ┃│                                    │
 │                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old subagent hidden · . show ━━┛╰────────────────────────────────────╯
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛╰────────────────────────────────────╯
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                                                                                                               │
 │       Run the order tests                                                                                                                                                                  │
@@ -51,4 +51,4 @@ expression: text(&buffer)
 │ shop-api · feat/orders · worker of checkout                                                                                                                                                │
 │ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   api-orders                                                                                                       . 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+  TREE   api-orders                                                                                                       . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

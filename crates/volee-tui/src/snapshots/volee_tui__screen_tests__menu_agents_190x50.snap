@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 2
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
@@ -31,18 +31,18 @@ expression: "screen(&mut app, width, height)"
 │ where    a terminal          │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
 │                              │ ┃                                    ┃ Bash: pytest tests/o… ┃  │ Documents the orders… │  │ Edit: src/cart/CartP… │  ┃│                                    │
 │ ◇ cart totals                │ ┃                                    ┃                       ┃  │                       │  │                       │  ┃│                                    │
-│                              │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
-│                              │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
+│ ◎ watch the build            │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
+│ ▫ gate.sh                    │ ┃                                      ╰─◎ watch the… ● 4 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▷ cargo tes… ● 5 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▫ gate.sh    ● 30 min                                                        ┃│                                    │
 │                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                             ╭─ ␣ a · agents · applies to api-orders ─────────────────────╮│
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old sub│ l new lead       a session you talk to                     │╯
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old lau│ l new lead       a session you talk to                     │╯
 ╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ w new worker     one task, one repository                  │╮
 │ Bash  pytest tests/orders -q                                                                                                 │ m new mission    one goal, several repositories            ││
 │       Run the order tests                                                                                                    │ a link…          put the selected one under a lead         ││

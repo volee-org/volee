@@ -3,8 +3,8 @@
 
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::{
-    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Place, Snapshot, Subagent,
-    UiAgent,
+    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
+    Place, Snapshot, UiAgent,
 };
 
 pub(crate) const NOW: i64 = 1_800_000_000_000;
@@ -60,13 +60,35 @@ fn described(agent: &mut UiAgent, text: &str, by: DescribedBy) {
     });
 }
 
-fn subagent(id: &str, kind: &str, task: &str, started: i64, ended: Option<i64>) -> Subagent {
-    Subagent {
+fn subagent(id: &str, kind: &str, task: &str, started: i64, ended: Option<i64>) -> Drone {
+    Drone {
         id: id.to_owned(),
         kind: kind.to_owned(),
         task: Some(task.to_owned()),
         started_at: minutes(started),
         ended_at: ended.map(minutes),
+        ..Drone::default()
+    }
+}
+
+fn launched(
+    id: &str,
+    source: DroneSource,
+    kind: &str,
+    task: &str,
+    started: i64,
+    ended: Option<i64>,
+    last: Option<&str>,
+) -> Drone {
+    Drone {
+        id: id.to_owned(),
+        kind: kind.to_owned(),
+        task: Some(task.to_owned()).filter(|task| !task.is_empty()),
+        source,
+        started_at: minutes(started),
+        ended_at: ended.map(minutes),
+        last: last.map(str::to_owned),
+        ..Drone::default()
     }
 }
 
@@ -106,10 +128,51 @@ pub(crate) fn snapshot() -> Snapshot {
         DescribedBy::Model,
     );
     api.changes = Some(changes(7, 212, 18, 3));
-    api.subagents = vec![
+    api.drones = vec![
         subagent("a1", "Explore", "cart totals", 2, None),
         subagent("a2", "run tests", "pytest orders", 9, Some(3)),
         subagent("a3", "Explore", "old search", 90, Some(60)),
+        launched(
+            "c1",
+            DroneSource::Command,
+            "bash",
+            "cargo test --workspace",
+            5,
+            None,
+            None,
+        ),
+        launched(
+            "m1",
+            DroneSource::Monitor,
+            "monitor",
+            "watch the build",
+            4,
+            None,
+            Some("compiling volee-daemon"),
+        ),
+        launched("p1", DroneSource::Program, "gate.sh", "", 30, None, None),
+        launched(
+            "c2",
+            DroneSource::Command,
+            "bash",
+            "make migrate",
+            40,
+            Some(38),
+            None,
+        ),
+        {
+            let mut failed = launched(
+                "c3",
+                DroneSource::Command,
+                "bash",
+                "npm run lint",
+                20,
+                Some(19),
+                Some("exit code 2"),
+            );
+            failed.end = DroneEnd::Failed;
+            failed
+        },
     ];
     let mut web = agent(
         "web-checkout",

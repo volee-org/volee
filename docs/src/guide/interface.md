@@ -54,7 +54,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 
 | Key | View | Holds |
 | --- | --- | --- |
-| `1` | **Tree** | Leads, missions, workers and subagents, as cards on a wide screen |
+| `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen |
 | `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
 | `3` | **Messages** | What waits for you, then the finished work to read |
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |

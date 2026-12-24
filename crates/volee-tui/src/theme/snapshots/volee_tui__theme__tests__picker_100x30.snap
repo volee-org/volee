@@ -12,16 +12,16 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ ▾ MISSIONS ──────────┃ ▸ Follow the terminal ✓                            ┃ ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ┃   Classic                                          ┃ ◉ permission    38%  ┃
 │   ◆ checkout         ┃   Catppuccin Latte                                 ┃            ● 2 min   ┃
-│                      ┃   Catppuccin Frappé                                ┃            ✓ 3 min   ┃
-│ ▾ ON THEIR OWN ──────┃   Catppuccin Macchiato                             ┃ ✓ finished      38%  ┃
-│   ● nightly-deps     ┃   Catppuccin Mocha                                 ┃ ● working       22%  ┃
-│   ○ try-ratatui      ┃   Tokyo Night                                      ┃                      ┃
-│                      ┃   Tokyo Night Light                                ┃                      ┃
-│                      ┃   Gruvbox Dark                                     ┃                      ┃
+│                      ┃   Catppuccin Frappé                                ┃            ● 4 min   ┃
+│ ▾ ON THEIR OWN ──────┃   Catppuccin Macchiato                             ┃            ● 5 min   ┃
+│   ● nightly-deps     ┃   Catppuccin Mocha                                 ┃            ● 30 min  ┃
+│   ○ try-ratatui      ┃   Tokyo Night                                      ┃            ✓ 3 min   ┃
+│                      ┃   Tokyo Night Light                                ┃ ✓ finished      38%  ┃
+│                      ┃   Gruvbox Dark                                     ┃ ● working       22%  ┃
 │                      ┃   Gruvbox Light                                    ┃                      ┃
 │                      ┃   Nord                                             ┃                      ┃
 │                      ┃   Dracula                                          ┃                      ┃
-╰─ ? keys ─────────────┃                                                    ┃ent hidden · . show ━━┛
+╰─ ? keys ─────────────┃                                                    ┃hes hidden · . show ━━┛
 ╭─ ▸ worker · api-order┃ b  background: the terminal's · b if the text is   ┃───────────── 12 min ─╮
 │ Bash  pytest tests/or┃ hard to read                                       ┃                      │
 │       Run the order t┃ ↑↓ look   ↵ keep   esc back                        ┃                      │

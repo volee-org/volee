@@ -30,13 +30,13 @@ expression: "screen(&mut demo, width, height)"
 │ where    a terminal          │ ┃                   ┃ ctx ▰▰▰▰▱▱▱▱ 48%      ┃  │ ctx ▰▰▱▱▱▱▱▱ 27%      │                                              ┃│                                    │
 │                              │ ┃                   ┃ +184 −12 ↑2           ┃  │ +71 −5 ↑1             │                                              ┃│                                    │
 │ ◇ how orders are paid        │ ┃                   ┃ Bash: make migrate    ┃  │ Edit: src/orders/Ref… │                                              ┃│                                    │
-│                              │ ┃                   ┃                       ┃  │                       │                                              ┃│                                    │
-│                              │ ┃                   ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                              ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃                   ┃                       ┃  │                       │                                              ┃│                                    │
+│ ◎ watch the migration        │ ┃                   ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                              ┃│                                    │
+│ ▫ gate.sh                    │ ┃                     ╰─◎ watch the… ● 1 min                                                                          ┃│                                    │
+│                              │ ┃                     ╰─▷ cargo tes… ● 2 min                                                                          ┃│                                    │
 │                              │ ┃                     ╰─◇ how order… ● 3 min                                                                          ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                     ╰─▫ gate.sh    ● 40 min                                                                         ┃│                                    │
+│                              │ ┃                     ╰─✗ npm run l… ✗ 1 min                                                                          ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃  A worker under a mission is launched by its coordinator.                                                           ┃│                                    │

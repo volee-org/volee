@@ -82,7 +82,7 @@ fn quiet() -> Snapshot {
     for agent in &mut quiet.agents {
         agent.state = Some(AgentState::Idle);
         agent.finished = false;
-        agent.subagents.clear();
+        agent.drones.clear();
         agent.alive = true;
     }
     quiet

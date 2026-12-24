@@ -31,18 +31,18 @@ expression: shown
 │ where    a terminal          │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
 │                              │ ┃                                    ┃ Bash: pytest tests/o… ┃  │ Documents the orders… │  │ Edit: src/cart/CartP… │  ┃│                                    │
 │ ◇ cart totals                │ ┃                                    ┃                       ┃  │                       │  │                       │  ┃│                                    │
-│                              │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
-│                              │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
+│ ◎ watch the build            │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
+│ ▫ gate.sh                    │ ┃                                      ╰─◎ watch the… ● 4 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▷ cargo tes… ● 5 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▫ gate.sh    ● 30 min                                                        ┃│                                    │
 │                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old subagent hidden · . show ━━┛╰────────────────────────────────────╯
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛╰────────────────────────────────────╯
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                                                                                                               │
 │       Run the order tests                                                                                                                                                                  │
@@ -51,4 +51,4 @@ expression: shown
 │ shop-api · feat/orders · worker of checkout                                                                                                                                                │
 │ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  TREE   api-orders                                                                                                       . 2 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+  TREE   api-orders                                                                                                       . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

@@ -10,13 +10,13 @@ expression: "screen(&mut demo, width, height)"
 │   ◆ lead             ◉ │ ┃   ◆ lead                             lead        ● working       31%  ┃
 │                        │ ┃   ├─ ◆ refunds                       mission     ● working       22%  ┃
 │ ▾ MISSIONS ─────────── │ ┃ ▸ │  ├─ ● refunds-api                worker      ◉ permission    48%  ┃
-│   ◆ refunds          ◉ │ ┃   │  │  ╰─ ◇ Explore: how orders are paid                   ● 3 min   ┃
+│   ◆ refunds          ◉ │ ┃   │  │  ├─ ◎ monitor: watch the migration                   ● 1 min   ┃
+│                        │ ┃   │  │  ├─ ▷ bash: cargo test --workspace                   ● 2 min   ┃
+│ ▾ ON THEIR OWN ─────── │ ┃   │  │  ├─ ◇ Explore: how orders are paid                   ● 3 min   ┃
+│   ○ notes            ○ │ ┃   │  │  ├─ ▫ gate.sh                                        ● 40 min  ┃
+│   ◉ search-spike     ◉ │ ┃   │  │  ╰─ ✗ bash: npm run lint                             ✗ 1 min   ┃
 │                        │ ┃   │  ╰─ ● refunds-web                worker      ● working       27%  ┃
-│ ▾ ON THEIR OWN ─────── │ ┃   ╰─ ● docs-fix                      worker      ✓ finished      9%   ┃
-│   ○ notes            ○ │ ┃                                                                       ┃
-│   ◉ search-spike     ◉ │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
+│                        │ ┃   ╰─ ● docs-fix                      worker      ✓ finished      9%   ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃  A worker under a mission is launched by its coordinator.             ┃
 │                        │ ┃  docs-fix is finished: select it and press o to read it.              ┃

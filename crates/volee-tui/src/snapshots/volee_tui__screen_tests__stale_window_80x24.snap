@@ -12,12 +12,12 @@ expression: shown
 ┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
 ┃ ▸    ├─ ● api-orders                        worker      ◉ permission    38%  ┃
 ┃      │  ├─ ◇ Explore: cart totals                                  ● 2 min   ┃
+┃      │  ├─ ◎ monitor: watch the build                              ● 4 min   ┃
+┃      │  ├─ ▷ bash: cargo test --workspace                          ● 5 min   ┃
+┃      │  ├─ ▫ gate.sh                                               ● 30 min  ┃
 ┃      │  ╰─ ◇ run tests: pytest orders                              ✓ 3 min   ┃
 ┃      ├─ ● docs-api                          worker      ✓ finished      38%  ┃
-┃      ╰─ ● web-checkout                      worker      ● working       22%  ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old subagent hidden · . show ━━┛
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                 │
 │       Run the order tests                                                    │
@@ -25,4 +25,4 @@ expression: shown
 │ shop-api · feat/orders · worker of checkout                                  │
 │ ↵ View    L Link    o Open its card    / Filter                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  TREE   api-orders    . 2 hidden   ↵ view   o open   ␣ menu   ? help   q quit
+  TREE   api-orders    . 4 hidden   ↵ view   o open   ␣ menu   ? help   q quit

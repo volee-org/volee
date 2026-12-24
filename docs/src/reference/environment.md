@@ -27,8 +27,9 @@ volee sets `VOLEE_REVIEW=1` in the Claude Code sessions of its own reviews.
 
 It sets `VOLEE_LAUNCH` to the id of its launch record in every agent it
 launches. What the agent starts inherits it, even a script detached from the
-agent, so it says which agent a running program comes from. Do not set it
-yourself. The daemon never carries it.
+agent. It is a hint, not a proof of which agent a running program comes from:
+Claude Code's background service can hand it to a session you start yourself.
+Do not set it yourself. The daemon never carries it.
 
 ## Read from Claude Code, the terminal and the multiplexer
 

@@ -316,12 +316,12 @@ fn a_card_shows_the_running_subagents_before_the_ended_ones() {
         .iter_mut()
         .find(|a| a.session_id == "api-orders")
         .expect("in the fixture");
-    let ended = api.subagents[1].clone();
-    api.subagents = vec![ended; 8];
-    let mut running = api.subagents[0].clone();
+    let ended = api.drones[1].clone();
+    api.drones = vec![ended; 8];
+    let mut running = api.drones[0].clone();
     running.ended_at = None;
     running.task = Some("newest".to_owned());
-    api.subagents.push(running);
+    api.drones.push(running);
     let mut app = app();
     app.take(snapshot);
     let drawn = screen(&mut app, 190, 50);
@@ -401,7 +401,11 @@ fn a_mission_on_a_small_screen() {
 fn filter_hidden_and_quit() {
     let mut app = app();
     screen(&mut app, 190, 50);
-    assert_eq!(app.hidden(), 2, "an ended session and an old subagent");
+    assert_eq!(
+        app.hidden(),
+        4,
+        "an ended session and three old launches (a subagent and two commands)"
+    );
     press(&mut app, &[KeyCode::Char('.')]);
     assert_eq!(app.hidden(), 0);
     press(
@@ -451,7 +455,7 @@ fn resting() -> Snapshot {
     for agent in &mut snapshot.agents {
         let part = agent.mission.as_deref() == Some("checkout");
         agent.kept = part || agent.session_id == "lead-shop";
-        agent.subagents.clear();
+        agent.drones.clear();
         if part && !agent.finished {
             agent.state = Some(AgentState::Idle);
         }
