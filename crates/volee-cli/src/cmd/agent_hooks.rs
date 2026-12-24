@@ -432,9 +432,41 @@ pub(crate) fn tidy(paths: &Paths, outcome: &Outcome) -> Result<()> {
 pub(crate) fn launch_settings(paths: &Paths) -> Result<PathBuf> {
     let wiring = wiring(paths)?;
     let target = paths.state_dir.join("launch-settings.json");
-    fs::create_dir_all(&paths.state_dir)?;
     let mut text = serde_json::to_string_pretty(&claude_launch_settings(&wiring))?;
     text.push('\n');
-    fs::write(&target, text).with_context(|| format!("cannot write {}", target.display()))?;
+    write_changed(&target, &text)?;
     Ok(target)
+}
+
+/// Writes `text` to `target` only when it holds something else: a file that
+/// is right is left alone, its date included.
+fn write_changed(target: &Path, text: &str) -> Result<()> {
+    if fs::read_to_string(target).is_ok_and(|held| held == text) {
+        return Ok(());
+    }
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(target, text).with_context(|| format!("cannot write {}", target.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_that_already_holds_the_text_is_not_written_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("state/launch-settings.json");
+        write_changed(&target, "one\n").unwrap();
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000);
+        let file = fs::File::options().write(true).open(&target).unwrap();
+        file.set_modified(old).unwrap();
+        let modified = || fs::metadata(&target).unwrap().modified().unwrap();
+        write_changed(&target, "one\n").unwrap();
+        assert_eq!(modified(), old);
+        write_changed(&target, "two\n").unwrap();
+        assert_ne!(modified(), old);
+        assert_eq!(fs::read_to_string(&target).unwrap(), "two\n");
+    }
 }

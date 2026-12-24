@@ -19,9 +19,7 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
     let env = volee_mux::process_env();
     let home = PathBuf::from(env.get("HOME").cloned().unwrap_or_default());
     let config = load(paths, &home);
-    let claude = &config.claude.command;
-    let claude = volee_mux::find_program(claude, &env)
-        .map_or_else(|| claude.clone(), |path| path.display().to_string());
+    let claude = claude_program(&config, &env);
     Ok(Setup {
         program: std::env::current_exe()
             .context("cannot find this program")?
@@ -36,6 +34,25 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         env,
         busy: launch::Busy::default(),
     })
+}
+
+fn claude_program(config: &volee_config::Config, env: &volee_mux::Vars) -> String {
+    let claude = &config.claude.command;
+    volee_mux::find_program(claude, env)
+        .map_or_else(|| claude.clone(), |path| path.display().to_string())
+}
+
+/// What closing a mission needs to reach the sessions. It starts none, so
+/// unlike [`setup`] it writes nothing: `--dry-run` rests on that.
+pub(crate) fn reach(paths: &Paths) -> volee_tui::close::Reach {
+    let env = volee_mux::process_env();
+    let home = PathBuf::from(env.get("HOME").cloned().unwrap_or_default());
+    volee_tui::close::Reach {
+        socket: paths.socket.clone(),
+        claude: claude_program(&load(paths, &home), &env),
+        home,
+        env,
+    }
 }
 
 /// volee's configuration; a file that does not load leaves the defaults.
@@ -431,5 +448,14 @@ mod tests {
         assert!(proposal_of(&words(&["--project", "relative"])).is_err());
         assert!(proposal_of(&words(&["--because", "x"])).is_err());
         assert!(proposal_of(&words(&["--wat"])).is_err());
+    }
+
+    #[test]
+    fn what_a_dry_run_of_a_close_needs_writes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::rooted(dir.path().join("volee"));
+        let reach = reach(&paths);
+        assert_eq!(reach.socket, paths.socket);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
 }
