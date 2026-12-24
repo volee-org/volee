@@ -49,7 +49,11 @@ impl Store {
             // Lets the file shrink when old events are erased. SQLite takes it
             // only before the first table, so a file made before stays as it
             // is until `give_space_back`.
-            connection.pragma_update(None, "auto_vacuum", crate::history::INCREMENTAL)?;
+            // Only then: it takes the write lock, even to change nothing.
+            let pages: i64 = connection.pragma_query_value(None, "page_count", |row| row.get(0))?;
+            if pages == 0 {
+                connection.pragma_update(None, "auto_vacuum", crate::history::INCREMENTAL)?;
+            }
             // WAL lets the daemon write while a reader (a CLI command) reads.
             connection.pragma_update_and_check(None, "journal_mode", "WAL", |row| {
                 row.get::<_, String>(0)
@@ -223,6 +227,31 @@ mod tests {
             )
             .unwrap();
         connection
+    }
+
+    #[test]
+    fn a_database_someone_writes_to_still_opens() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("volee.db");
+        // One made before 0.23, then one of now.
+        for incremental in [0, crate::history::INCREMENTAL] {
+            let mut writer = Connection::open(&path).unwrap();
+            writer
+                .execute_batch(&format!(
+                    "PRAGMA auto_vacuum = {incremental}; PRAGMA journal_mode = WAL;"
+                ))
+                .unwrap();
+            migrations::run(&mut writer).unwrap();
+            writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+            let asked = std::time::Instant::now();
+            Store::open(&path).unwrap().hook_event_count().unwrap();
+            assert!(
+                asked.elapsed() < BUSY_TIMEOUT / 2,
+                "it waited for the writer"
+            );
+            drop(writer);
+            fs::remove_file(&path).unwrap();
+        }
     }
 
     #[test]

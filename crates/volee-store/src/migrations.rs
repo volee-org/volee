@@ -195,7 +195,7 @@ pub(crate) fn latest() -> u32 {
 }
 
 /// A database at version 1 is the event log of volee 0.18 and earlier (this
-/// volee applies all its scripts in one open, so it never leaves one there).
+/// volee applies all its scripts in one transaction, so it never leaves one there).
 /// Those refuse a database that a newer volee changed, so it is not touched.
 pub(crate) fn refuse(connection: &Connection, version: u32) -> Result<(), StoreError> {
     if version == 1 {
@@ -207,8 +207,33 @@ pub(crate) fn refuse(connection: &Connection, version: u32) -> Result<(), StoreE
     Ok(())
 }
 
-/// Brings the database to [`latest`]. Safe to call on every open.
+/// Brings the database to [`latest`]. Safe to call on every open, by several
+/// processes at once: a database that is up to date is only read, and the
+/// steps are one transaction, which takes the write lock before it reads
+/// where to start. Nobody ever sees a version in between: version 1 would be
+/// taken for the database of volee 0.18.
 pub(crate) fn run(connection: &mut Connection) -> Result<(), StoreError> {
+    if checked(connection)? == latest() {
+        return Ok(());
+    }
+    let transaction =
+        connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    // Another process may have done it meanwhile.
+    let current = checked(&transaction)?;
+    for script in MIGRATIONS.iter().skip(current as usize) {
+        transaction.execute_batch(script)?;
+    }
+    if current != latest() {
+        // `PRAGMA` cannot take bound parameters; this is our own integer.
+        transaction.pragma_update(None, "user_version", latest())?;
+        transaction.commit()?;
+        tracing::debug!(from = current, to = latest(), "migrated the schema");
+    }
+    Ok(())
+}
+
+/// The version of the database, when this build can bring it to its own.
+fn checked(connection: &Connection) -> Result<u32, StoreError> {
     let current: u32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if current > latest() {
         return Err(StoreError::SchemaTooNew {
@@ -217,16 +242,7 @@ pub(crate) fn run(connection: &mut Connection) -> Result<(), StoreError> {
         });
     }
     refuse(connection, current)?;
-    for (index, script) in MIGRATIONS.iter().enumerate().skip(current as usize) {
-        let version = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let transaction = connection.transaction()?;
-        transaction.execute_batch(script)?;
-        // `PRAGMA` cannot take bound parameters; `version` is a local integer.
-        transaction.pragma_update(None, "user_version", version)?;
-        transaction.commit()?;
-        tracing::debug!(version, "applied schema migration");
-    }
-    Ok(())
+    Ok(current)
 }
 
 #[cfg(test)]
@@ -244,6 +260,33 @@ mod tests {
         let mut connection = Connection::open_in_memory().unwrap();
         run(&mut connection).unwrap();
         assert_eq!(version(&connection), latest());
+    }
+
+    #[test]
+    fn many_can_open_a_database_to_migrate_at_once() {
+        for from in [0_u32, 9] {
+            for _ in 0..10 {
+                let dir = tempfile::tempdir().unwrap();
+                let path = dir.path().join("v.db");
+                if from > 0 {
+                    let old = Connection::open(&path).unwrap();
+                    old.execute_batch("PRAGMA journal_mode = WAL").unwrap();
+                    for script in &MIGRATIONS[..from as usize] {
+                        old.execute_batch(script).unwrap();
+                    }
+                    old.pragma_update(None, "user_version", from).unwrap();
+                }
+                let together = std::sync::Barrier::new(6);
+                std::thread::scope(|scope| {
+                    for _ in 0..6 {
+                        scope.spawn(|| {
+                            together.wait();
+                            crate::Store::open(&path).unwrap();
+                        });
+                    }
+                });
+            }
+        }
     }
 
     #[test]
