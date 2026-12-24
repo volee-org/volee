@@ -1438,3 +1438,37 @@ async fn work_finished_before_the_daemon_started_does_not_ring_once_git_is_read(
         assert_eq!(daemon.rung.load(Ordering::SeqCst), 1, "fails: {fails}");
     }
 }
+
+/// The hooks of a session follow its `cd`: one of the main checkout that ended
+/// in a worktree, tidied since, still left its commits in the main checkout.
+#[tokio::test]
+async fn a_session_of_the_main_checkout_keeps_its_work_when_a_worktree_it_visited_is_gone() {
+    let daemon = start(true);
+    git(&daemon.repo, &["switch", "--quiet", "-c", "draft"]);
+    commit_in_repo(&daemon, "draft.rs", "pub fn draft() {}\n");
+    let gone = daemon.repo.join(".claude/worktrees/billing");
+    for (event, at, cwd) in [
+        ("UserPromptSubmit", 200, &daemon.repo),
+        ("PostToolUse", 250, &gone),
+        ("Stop", 300, &gone),
+    ] {
+        daemon
+            .store
+            .append_hook_event(&NewHookEvent {
+                received_at: at,
+                event: event.to_owned(),
+                session_id: Some(ID.to_owned()),
+                cwd: Some(cwd.to_string_lossy().into_owned()),
+                payload: format!(r#"{{"hook_event_name":"{event}","session_id":"{ID}"}}"#),
+            })
+            .unwrap();
+    }
+    daemon.harness.set(vec![ListedSession {
+        alive: false,
+        pid: None,
+        ..session(ID, &daemon.repo, AgentState::Stopped)
+    }]);
+    let card = only_card(&daemon).await;
+    assert!(card.finished_work, "{card:?}");
+    assert_eq!(card.repo.unwrap().branch.as_deref(), Some("draft"));
+}

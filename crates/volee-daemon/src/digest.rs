@@ -12,7 +12,7 @@
 //! first with the number of the last event it took, so that a session that
 //! has been idle for months still says what it said.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -58,6 +58,9 @@ pub(crate) struct Wrote {
     pub(crate) words: String,
     pub(crate) at: i64,
 }
+
+/// More directories than this are not noted.
+const PLACES_MAX: usize = 50;
 
 /// The end of a turn of the session itself.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,6 +135,9 @@ pub(crate) struct Digest {
     /// Where the session was at its last event other than a start: one that
     /// is resumed from elsewhere starts there, and works where it worked.
     pub(crate) worked_in: Option<String>,
+    /// Every directory it was at then. `None` when that is not known: a
+    /// summary stored before this was noted, or too many of them.
+    pub(crate) worked_at: Option<BTreeSet<String>>,
     pub(crate) activity: Activity,
     /// The pane variables of the last start that sent some.
     pub(crate) pane: BTreeMap<String, String>,
@@ -163,8 +169,21 @@ pub(crate) struct Digest {
 }
 
 impl Digest {
+    fn note_place(&mut self, cwd: Option<&str>) {
+        let known = self.worked_at.take().zip(cwd);
+        self.worked_at = known.and_then(|(mut places, cwd)| {
+            if !places.contains(cwd) {
+                places.insert(cwd.to_owned());
+            }
+            (places.len() <= PLACES_MAX).then_some(places)
+        });
+    }
+
     /// Takes the next event of the session.
     pub(crate) fn take(&mut self, event: &HookEvent) {
+        if self.events == 0 {
+            self.worked_at = Some(BTreeSet::new());
+        }
         self.upto = event.seq;
         self.events += 1;
         let at = event.received_at;
@@ -176,6 +195,7 @@ impl Digest {
         });
         if event.event != "SessionStart" {
             self.worked_in.clone_from(&event.cwd);
+            self.note_place(event.cwd.as_deref());
         }
         let payload = if worth_reading(event) {
             serde_json::from_str(&event.payload).unwrap_or(Value::Null)

@@ -510,14 +510,24 @@ fn worktree_of(worked: &Path, launched: &Path) -> Option<PathBuf> {
         })
 }
 
-/// Whether the worktree of an ended session is gone: git then says nothing of
-/// its work, and what it says of the directory the session was launched from
-/// is about something else.
+/// Whether the worktree of an ended session is gone, and the session worked
+/// nowhere else: git then says nothing of its work, and what it says of the
+/// directory the session was launched from is about something else. One that
+/// was elsewhere too, or may have been, can have left commits there.
 fn worktree_is_gone(session: &ListedSession, sources: &Sources) -> bool {
-    !session.alive
-        && worked_in(session, sources)
-            .and_then(|worked| worktree_of(&worked, &session.cwd))
-            .is_some_and(|worktree| !worktree.is_dir())
+    if session.alive {
+        return false;
+    }
+    let digest = sources.digest(&session.key.id);
+    let Some(places) = digest.as_ref().and_then(|digest| digest.worked_at.as_ref()) else {
+        return false;
+    };
+    let mut worktrees = places
+        .iter()
+        .map(|place| worktree_of(Path::new(place), &session.cwd));
+    worktrees.next().flatten().is_some_and(|worktree| {
+        !worktree.is_dir() && worktrees.all(|other| other.as_ref() == Some(&worktree))
+    })
 }
 
 /// How long a launched session that is not listed and said nothing has
