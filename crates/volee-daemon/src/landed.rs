@@ -17,7 +17,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::{Deserialize, Serialize};
 use volee_git::{Forge, MergedPullRequest};
 
-use crate::acts::{self, Merged, Within};
+use crate::acts::{self, Merged};
 use crate::agents_view::base_refs_modified;
 use crate::forge_ready::ForgeReady;
 
@@ -36,9 +36,11 @@ const ASK_AGAIN: Duration = Duration::from_secs(5 * 60);
 /// but for a git that failed or commits fetched since.
 const SAME_ANSWER: Duration = Duration::from_secs(60 * 60);
 
-/// How long one search may look at pull requests, and at how many of them for
-/// replayed commits: the daemon runs all day on the person's machine.
+/// How long one search compares pull requests, and how many at once: the next
+/// search goes on where it stopped. And how many are searched for replayed
+/// commits, the newest first. The daemon runs all day on the person's machine.
 const SEARCH: Duration = Duration::from_secs(5);
+const AT_ONCE: usize = 5;
 const REPLAYS: usize = 30;
 
 /// How long a search waits for the forge client to say whether it works.
@@ -79,11 +81,24 @@ struct Judged {
     stamps: Option<Stamps>,
     /// Where the base was when it was compared.
     base: Commits,
-    /// The merged pull requests it was compared with, when it was.
+    /// The merged pull requests it was compared with, when it was, and how
+    /// many of them.
     merged: Option<Arc<Merged>>,
+    done: usize,
     /// When it was compared, and when that was last known to still hold.
     compared: Instant,
     at: Instant,
+}
+
+impl Judged {
+    /// Whether the search was cut before the last pull request.
+    fn is_cut(&self) -> bool {
+        let list = self
+            .merged
+            .as_ref()
+            .and_then(|list| list.as_ref().as_ref().ok());
+        self.proof.is_none() && list.is_some_and(|list| self.done < list.len())
+    }
 }
 
 /// What was found so far.
@@ -133,6 +148,7 @@ impl Landed {
                 stamps: None,
                 base: Commits::default(),
                 merged: None,
+                done: 0,
                 compared: now,
                 at: now,
             };
@@ -169,7 +185,8 @@ impl Landed {
                     return Some(proof.clone());
                 }
                 judged.proof = None;
-            } else if judged.at.elapsed() < ASK_AGAIN
+            } else if !judged.is_cut()
+                && judged.at.elapsed() < ASK_AGAIN
                 && judged.stamps == Some(base_refs_modified(&work.repo, Some(&work.base)))
             {
                 return None;
@@ -242,6 +259,7 @@ impl Search {
             return;
         }
         let mut merged = None;
+        let mut done = 0;
         let known = acts::delivery_proof(repo, Some(base), tip, None);
         let mut proof = known.map(|why| Proof {
             why,
@@ -249,8 +267,8 @@ impl Search {
             commits: commits.clone(),
         });
         if proof.is_none() {
-            let list = self.merged();
-            proof = self.compare(&list, &commits);
+            let (list, from) = self.to_compare(&commits);
+            (proof, done) = self.compare(&list, from, &commits);
             merged = Some(list);
         }
         // These are the base's: another branch is looked at in the next reading.
@@ -262,6 +280,7 @@ impl Search {
             stamps: (!elsewhere).then_some(stamps),
             base: commits,
             merged,
+            done,
             compared: now,
             at: now,
         };
@@ -271,32 +290,62 @@ impl Search {
         }
     }
 
-    /// Looks among the pull requests of `list`, until one proves the work or
-    /// the time is over.
-    fn compare(&self, list: &Merged, commits: &Commits) -> Option<Proof> {
+    /// Looks among the pull requests of `list` from the one at `from`, until
+    /// one proves the work or the time is over. Returns how many were looked at.
+    fn compare(&self, list: &Merged, from: usize, commits: &Commits) -> (Option<Proof>, usize) {
         let Work { repo, base, tip } = &self.work;
         let pulls = match list {
             Ok(pulls) => pulls,
             Err(why) => {
                 tracing::debug!(tip, %why, "nothing says whether this work landed");
-                return None;
+                return (None, 0);
             }
         };
-        if let Some(released) = released_alone(repo, tip, pulls) {
-            return Some(released);
+        if from == 0
+            && let Some(released) = released_alone(repo, tip, pulls)
+        {
+            return (Some(released), pulls.len());
         }
-        let within = Within {
-            until: Instant::now() + self.time,
-            replays: REPLAYS,
-        };
-        acts::held_by_merged_within(repo, Some(base), tip, list, Some(within))
-            .map_err(|why| tracing::debug!(tip, %why, "nothing proves this work landed"))
-            .ok()
-            .map(|why| Proof {
-                why,
-                into: base.clone(),
-                commits: commits.clone(),
-            })
+        let started = Instant::now();
+        let mut done = from;
+        for some in pulls[from.min(pulls.len())..].chunks(AT_ONCE) {
+            if done > from && started.elapsed() >= self.time {
+                break;
+            }
+            let searched = pulls[..done].iter().filter(|pr| &pr.base == base).count();
+            let replays = REPLAYS.saturating_sub(searched);
+            done += some.len();
+            let some = Ok(some.to_vec());
+            if let Ok(why) = acts::held_by_merged_within(repo, Some(base), tip, &some, replays) {
+                let proof = Proof {
+                    why,
+                    into: base.clone(),
+                    commits: commits.clone(),
+                };
+                return (Some(proof), done);
+            }
+        }
+        tracing::debug!(
+            tip,
+            done,
+            of = pulls.len(),
+            "nothing proves this work landed"
+        );
+        (None, done)
+    }
+
+    /// The pull requests to compare, and from which on: where the last search
+    /// was cut, when the base is still the same.
+    fn to_compare(&self, commits: &Commits) -> (Arc<Merged>, usize) {
+        let cut = lock(&self.found).judged.get(&self.work).and_then(|judged| {
+            let same = judged.is_cut() && judged.base == *commits;
+            judged
+                .merged
+                .clone()
+                .filter(|_| same)
+                .map(|list| (list, judged.done))
+        });
+        cut.unwrap_or_else(|| (self.merged(), 0))
     }
 
     /// Whether nothing changed since no proof was found. Then it is noted, and
@@ -304,7 +353,7 @@ impl Search {
     fn says_the_same(&self, commits: &Commits, stamps: &Stamps) -> bool {
         let known = lock(&self.found).judged.get(&self.work).and_then(|judged| {
             let recent = judged.compared.elapsed() < SAME_ANSWER;
-            let same = judged.proof.is_none() && judged.base == *commits;
+            let same = judged.proof.is_none() && !judged.is_cut() && judged.base == *commits;
             judged
                 .merged
                 .clone()
@@ -614,5 +663,74 @@ mod tests {
         // No forge is there to say it again.
         bench.git(&["commit", "-q", "--allow-empty", "-m", "more"]);
         assert!(bench.restarted().is_some());
+    }
+
+    #[test]
+    fn a_search_cut_by_its_time_goes_on_where_it_stopped() {
+        let mut bench = Bench::new();
+        bench.git(&["merge", "-q", "--squash", "work"]);
+        // Its file changed since: only the last pull request proves it.
+        bench.git(&["commit", "-q", "-m", "Take it (#1)"]);
+        let merge_commit = bench.git(&["rev-parse", "HEAD"]);
+        std::fs::write(bench.work.repo.join("a"), "b\n").unwrap();
+        bench.git(&["commit", "-q", "-a", "-m", "more"]);
+        bench.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+        let mut pulls: Vec<_> = (2..=13).rev().map(elsewhere).collect();
+        pulls.push(MergedPullRequest {
+            head: bench.work.tip.clone(),
+            merge_commit,
+            ..elsewhere(1)
+        });
+        bench.knows(Ok(pulls));
+        bench.time = Duration::ZERO;
+        let landed = Landed {
+            found: Arc::clone(&bench.found),
+            file: None,
+        };
+        for done in [5, 10] {
+            assert_eq!(bench.search().1, None);
+            let found = lock(&bench.found);
+            assert_eq!(found.judged[&bench.work].done, done);
+            assert!(found.judged[&bench.work].is_cut());
+        }
+        // A reading does not wait five minutes for the rest of it.
+        assert_eq!(landed.proof(&bench.work, None, &Arc::default()), None);
+        for _ in 0..500 {
+            if !lock(&bench.found).looking {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let found = lock(&bench.found);
+        assert!(found.judged[&bench.work].proof.is_some());
+    }
+
+    /// Reading the commits of a pull request is slow: only the newest are.
+    #[test]
+    fn replayed_commits_are_searched_in_the_newest_pull_requests_only() {
+        for (newer, proven) in [(29, true), (30, false)] {
+            let bench = Bench::new();
+            bench.git(&["switch", "-q", "-c", "release", "main"]);
+            std::fs::write(bench.work.repo.join("b"), "b\n").unwrap();
+            bench.git(&["add", "."]);
+            bench.git(&["commit", "-q", "-m", "version"]);
+            bench.git(&["cherry-pick", "work"]);
+            let head = bench.git(&["rev-parse", "HEAD"]);
+            bench.git(&["switch", "-q", "main"]);
+            bench.git(&["merge", "-q", "--squash", "release"]);
+            bench.git(&["commit", "-q", "-m", "Release (#1)"]);
+            let merge_commit = bench.git(&["rev-parse", "HEAD"]);
+            std::fs::write(bench.work.repo.join("a"), "c\n").unwrap();
+            bench.git(&["commit", "-q", "-a", "-m", "more"]);
+            bench.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+            let mut pulls: Vec<_> = (0..newer).map(elsewhere).collect();
+            pulls.push(MergedPullRequest {
+                head,
+                merge_commit,
+                ..elsewhere(99)
+            });
+            bench.knows(Ok(pulls));
+            assert_eq!(bench.search().1.is_some(), proven, "{newer} newer");
+        }
     }
 }

@@ -1339,33 +1339,23 @@ pub(crate) fn held_by_merged(
     tip: &str,
     merged: &Merged,
 ) -> Result<String, String> {
-    held_by_merged_within(repo, base, tip, merged, None)
+    held_by_merged_within(repo, base, tip, merged, usize::MAX)
 }
 
-/// How far to look for a merged pull request that took a work in.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Within {
-    /// No other pull request is looked at after this.
-    pub(crate) until: std::time::Instant,
-    /// How many may be searched for replayed commits, the newest first.
-    pub(crate) replays: usize,
-}
-
-/// [`held_by_merged`], which may give up early: it then proves nothing.
+/// [`held_by_merged`], which searches only `replays` pull requests for
+/// replayed commits, the newest first.
 pub(crate) fn held_by_merged_within(
     repo: &Path,
     base: Option<&str>,
     tip: &str,
     merged: &Merged,
-    within: Option<Within>,
+    replays: usize,
 ) -> Result<String, String> {
-    let in_time = || within.is_none_or(|within| std::time::Instant::now() < within.until);
     let base = base.ok_or("its base is only a guess")?;
     let remote = format!("refs/remotes/origin/{base}");
     let pulls = || {
         let pulls = merged.as_ref().map_err(Clone::clone)?.iter();
-        let merged = pulls.filter(|pr| pr.state == PrState::Merged);
-        Ok::<_, String>(merged.take_while(|_| in_time()))
+        Ok::<_, String>(pulls.filter(|pr| pr.state == PrState::Merged))
     };
     let mut how = "held by";
     let mut holding: Vec<&MergedPullRequest> = pulls()?
@@ -1378,7 +1368,7 @@ pub(crate) fn held_by_merged_within(
         how = "its commits are in";
         holding = pulls()?
             .filter(|pr| pr.base == base)
-            .take(within.map_or(usize::MAX, |within| within.replays))
+            .take(replays)
             .find(|pr| own.is_in(&pr.head))
             .into_iter()
             .collect();
@@ -1944,8 +1934,8 @@ mod delivery_tests {
             judged(&tip, &head).unwrap(),
             "its commits are in pull request #13, merged into main"
         );
-        // A search that must stop early proves nothing.
-        let within = |replays, seconds| {
+        // A search that stops before it proves nothing.
+        let within = |replays| {
             let pull = MergedPullRequest {
                 number: 13,
                 state: PrState::Merged,
@@ -1953,13 +1943,10 @@ mod delivery_tests {
                 base: "main".to_owned(),
                 merge_commit: landed.clone(),
             };
-            let until = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
-            let within = Some(Within { until, replays });
-            held_by_merged_within(&root, Some("main"), &tip, &Ok(vec![pull]), within).is_ok()
+            held_by_merged_within(&root, Some("main"), &tip, &Ok(vec![pull]), replays).is_ok()
         };
-        assert!(within(1, 60));
-        assert!(!within(0, 60));
-        assert!(!within(1, 0));
+        assert!(within(1));
+        assert!(!within(0));
         // Without the pull request's own commit here, nothing can be compared.
         assert!(judged(&tip, &"a".repeat(40)).is_err());
         // One of them is not there.

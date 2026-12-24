@@ -44,7 +44,7 @@ between versions.
   time, beside the reading of the agents, which never waits for them; the lack
   of one is kept five minutes, and an hour while neither the base nor the merged
   pull requests changed. One search looks at pull requests for five seconds at
-  most, and for replayed commits in the thirty newest.
+  most, the next one goes on where it stopped, and for replayed commits in the thirty newest.
 - **An ended agent whose worktree is gone has no work to read**: what git says
   of the directory it was launched from is not about it. Only when its hooks
   never came from anywhere else: a session of the main checkout that went into
