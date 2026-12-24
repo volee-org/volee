@@ -188,6 +188,16 @@ impl Actions {
     /// first hook of the session, which already ran in its worktree.
     pub(crate) fn made_branches(&self) -> Vec<Made> {
         let store = self.lock();
+        let bases = crate::trees::Bases::read(&store);
+        let missions = bases.trees().map(|(record, tree)| Made {
+            cwd: tree.repo.clone(),
+            worker: record.name.clone(),
+            session: record.session_id.clone().unwrap_or_default(),
+            asked_by: record.parent.clone(),
+            branch: tree.branch.clone(),
+            within: (tree.absent_at / 1000)..=(tree.made_at / 1000),
+        });
+        let missions: Vec<Made> = missions.collect();
         store
             .open_launches()
             .unwrap_or_default()
@@ -206,13 +216,32 @@ impl Actions {
                     within: (branch.absent_at / 1000)..=(first / 1000),
                 })
             })
+            .chain(missions)
             .collect()
     }
 
-    /// The workers of the missions that are open, as they were launched. One
-    /// that a closed mission left is of no mission any more.
+    /// The branches of the missions, and what each started from.
+    pub(crate) fn bases(&self) -> crate::trees::Bases {
+        crate::trees::Bases::read(&self.lock())
+    }
+
+    /// The workers of the missions that are open, as they were launched, and
+    /// the worktree each has in a repository. One that a closed mission left
+    /// is of no mission any more.
     pub(crate) fn mission_workers(&self) -> Vec<MissionWorker> {
         let launches = self.lock().open_launches().unwrap_or_default();
+        let trees = launches
+            .iter()
+            .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
+            .flat_map(|record| {
+                let name = record.name;
+                let trees = record.trees.unwrap_or_default().into_iter();
+                trees.map(move |tree| MissionWorker {
+                    cwd: tree.repo,
+                    name: name.clone(),
+                    mission: name.clone(),
+                })
+            });
         launches
             .iter()
             .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
@@ -224,6 +253,7 @@ impl Actions {
                     mission: record.mission?,
                 })
             })
+            .chain(trees)
             .collect()
     }
 

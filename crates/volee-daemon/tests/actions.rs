@@ -34,9 +34,11 @@ use volee_proto::act::{
     TidyWorktree, UiSettings, WorkGet, WorkView, WorktreeList, WorktreeRow, WorktreesList,
     WorktreesTidy,
 };
-use volee_proto::methods::Empty;
+use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
-use volee_proto::records::{LaunchRecord, NewBranch, RecordsPut};
+use volee_proto::records::{
+    CloseMissionParams, LaunchRecord, NewBranch, RecordsCloseMission, RecordsPut,
+};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::trees::{DeliverParams, MissionDeliver, MissionSeat};
 use volee_proto::ui::Place;
@@ -1745,6 +1747,115 @@ async fn two_workers_share_the_branch_of_their_mission() {
         "{said}"
     );
     assert!(!hook("PreToolUse").await.contains("delivered"), "said once");
+    // The work is the mission's: one card, once everybody rests.
+    for (id, dir) in [("s-coord", &daemon.repo), ("s-two", &second.folder)] {
+        for name in ["UserPromptSubmit", "Stop"] {
+            let body = json!({"hook_event_name": name, "session_id": id, "cwd": dir});
+            request(daemon.addr, "POST", &format!("/hooks/{name}"), Some(&body)).await;
+        }
+    }
+    daemon.harness.set(vec![
+        session("s-coord", &daemon.repo),
+        session("s-one", &first.folder),
+        session("s-two", &second.folder),
+    ]);
+    let cards = async |want: &[(&str, bool)]| {
+        for _ in 0..TRIES {
+            let view = client
+                .call::<ViewAgents>(ViewParams::default())
+                .await
+                .unwrap();
+            let is = |(id, finished): &(&str, bool)| {
+                let card = view.agents.iter().find(|a| a.session_id == *id);
+                card.is_some_and(|card| card.finished_work == *finished)
+            };
+            if want.iter().all(is) {
+                return view;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("never {want:?}");
+    };
+    let view = cards(&[("s-coord", true), ("s-one", false), ("s-two", false)]).await;
+    let card = view
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-coord")
+        .unwrap();
+    let repo = card.repo.clone().unwrap();
+    assert_eq!(repo.branch.as_deref(), Some("mission/refunds"));
+    assert_eq!(repo.base.as_deref(), Some("main"));
+    // Not while something is not delivered.
+    git(
+        &second.folder,
+        &["commit", "-q", "--allow-empty", "-m", "more"],
+    );
+    cards(&[("s-coord", false)]).await;
+    git(
+        &second.folder,
+        &["reset", "-q", "--keep", "mission/refunds"],
+    );
+    cards(&[("s-coord", true)]).await;
+
+    let work = client
+        .call::<WorkGet>(AgentRef {
+            session_id: "s-coord".to_owned(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(work.files.len(), 1, "{work:?}");
+    let merged = client
+        .call::<Merge>(MergeParams {
+            session_id: "s-coord".to_owned(),
+            tip: work.tip.unwrap(),
+            base: work.base,
+            by: None,
+            dry_run: false,
+        })
+        .await
+        .unwrap();
+    assert!(merged.ok, "{merged:?}");
+    cards(&[("s-coord", false)]).await;
+    // Each worktree is judged by what it delivers into, and goes with its
+    // branch.
+    daemon.harness.set(vec![session("s-coord", &daemon.repo)]);
+    let mut left = Vec::new();
+    for _ in 0..TRIES {
+        let rows = listed_now(&client, true).await.rows;
+        left = rows.into_iter().filter(|row| !row.main).collect();
+        left.retain(|row: &WorktreeRow| row.path != daemon.worktree);
+        if left.len() == 2 && left.iter().all(|row| row.kept_because.is_none()) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    left.sort_by(|a, b| a.path.cmp(&b.path));
+    let said: Vec<_> = left
+        .iter()
+        .map(|row| {
+            (
+                row.branch.as_deref(),
+                row.base.as_deref(),
+                row.mission.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (Some("mission/refunds"), Some("main"), Some("refunds")),
+            (
+                Some("worktree-two"),
+                Some("mission/refunds"),
+                Some("refunds")
+            ),
+        ]
+    );
+    for row in &left {
+        assert_eq!(row.kept_because, None, "{row:?}");
+        assert!(row.branches.iter().all(|b| b.goes), "{row:?}");
+    }
+
     let line = journal(&daemon)
         .await
         .into_iter()
@@ -1754,4 +1865,61 @@ async fn two_workers_share_the_branch_of_their_mission() {
         line.automatic && line.message.starts_with("two: Delivered"),
         "{line:?}"
     );
+}
+
+/// The launches exactly as 0.23.1 wrote them, with none of the fields of ADR
+/// 0050: the workers keep a branch each, a new one gets one too, and each work
+/// is read and merged on its worker until the mission is closed.
+#[tokio::test]
+async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let cwd = daemon.repo.display();
+    let bodies = [
+        (
+            "s-coord",
+            format!(
+                r#"{{"id":"s-coord","kind":"mission","name":"refunds","session_id":"s-coord","mission":"refunds","objective":"Refunds","parent":null,"task":"Refunds","cwd":"{cwd}"}}"#
+            ),
+        ),
+        (
+            ID,
+            format!(
+                r#"{{"id":"{ID}","kind":"worker","name":"billing","session_id":"{ID}","mission":"refunds","objective":null,"parent":"s-coord","task":"Bill","cwd":"{cwd}","branch":{{"name":"worktree-billing","absent_at":100}}}}"#
+            ),
+        ),
+    ];
+    let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
+    for (id, body) in &bodies {
+        store.put_launch(id, body, 100).unwrap();
+    }
+    let client = client(&daemon.socket).await;
+    let more = LaunchRecord {
+        trees: None,
+        ..of_mission(&daemon, Place::Worker, "more", "s-more")
+    };
+    let given = client.call::<MissionSeat>(more.clone()).await.unwrap();
+    assert_eq!(given, more, "launched as before");
+    assert!(!daemon.repo.join(".claude/worktrees").exists());
+    // The work is still on its worker, and the person merges it there.
+    assert!(finished_work(&daemon).await.tip.is_some());
+    let merged = merge(&daemon).await;
+    assert!(merged.ok, "{merged:?}");
+    let shown = snapshot(&daemon.socket).await;
+    assert!(shown.missions.iter().any(|m| m.name == "refunds"));
+    client
+        .call::<RecordsCloseMission>(CloseMissionParams {
+            name: "refunds".to_owned(),
+            summary: String::new(),
+            by: None,
+            keep: Vec::new(),
+            report: String::new(),
+            frozen: false,
+        })
+        .await
+        .unwrap();
+    assert_eq!(store.open_launches().unwrap(), Vec::<String>::new());
 }

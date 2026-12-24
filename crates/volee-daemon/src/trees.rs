@@ -10,7 +10,7 @@ use volee_git::{AdvanceRefusal, Advanced, Git, GitCli};
 use volee_proto::records::{LaunchRecord, MissionTree, NewBranch, Seat};
 use volee_proto::trees::{DeliverParams, Delivered};
 use volee_proto::ui::{Place, Snapshot};
-use volee_store::NewJournalEntry;
+use volee_store::{NewJournalEntry, Store};
 
 use crate::asides::{self, Aside};
 use crate::delegation::Caller;
@@ -51,6 +51,93 @@ pub(crate) fn occupant<'a>(
                 .as_ref()
                 .is_some_and(|seat| !seat.own && seat.folder == mission_folder)
     })
+}
+
+/// The branches of the missions and the places on them, as the launches say:
+/// what a branch started from is known, never guessed.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Bases {
+    /// The branches of the missions, those of the closed ones too: what a close
+    /// kept is judged by the same base.
+    trees: Vec<(LaunchRecord, MissionTree)>,
+    /// The open launches of the workers that have a place.
+    workers: Vec<(LaunchRecord, Seat)>,
+}
+
+impl Bases {
+    pub(crate) fn read(store: &Store) -> Self {
+        let parsed = |bodies: Vec<String>, with: &str| -> Vec<LaunchRecord> {
+            bodies
+                .iter()
+                .filter(|body| body.contains(with))
+                .filter_map(|body| serde_json::from_str(body).ok())
+                .collect()
+        };
+        let open = store.open_launches().unwrap_or_default();
+        Self {
+            trees: parsed(store.all_launches().unwrap_or_default(), "\"trees\":[{")
+                .into_iter()
+                .flat_map(|record| {
+                    let trees = record.trees.clone().unwrap_or_default();
+                    trees.into_iter().map(move |tree| (record.clone(), tree))
+                })
+                .collect(),
+            workers: parsed(open, "\"seat\":")
+                .into_iter()
+                .filter_map(|record| record.seat.clone().map(|seat| (record, seat)))
+                .collect(),
+        }
+    }
+
+    /// What `branch` of `repo` is compared with: the base of a mission, or the
+    /// branch of the mission for a worker that delivers into it.
+    pub(crate) fn base_of(&self, repo: &Path, branch: Option<&str>) -> Option<&str> {
+        let branch = branch?;
+        if let Some((_, tree)) = self
+            .trees
+            .iter()
+            .rev()
+            .find(|(_, tree)| tree.branch == branch && tree.repo == repo)
+        {
+            return Some(&tree.base);
+        }
+        let delivers = |(record, seat): &&(LaunchRecord, Seat)| {
+            seat.own
+                && seat.mission_folder.starts_with(repo)
+                && branch.strip_prefix("worktree-") == Some(record.name.as_str())
+        };
+        let own = self.workers.iter().rev().find(delivers);
+        own.map(|(_, seat)| seat.branch.as_str())
+    }
+
+    /// The branches of the missions, with the launch that has each.
+    pub(crate) fn trees(&self) -> impl Iterator<Item = (&LaunchRecord, &MissionTree)> {
+        self.trees.iter().map(|(record, tree)| (record, tree))
+    }
+
+    /// The trees of the open mission led by `session`.
+    pub(crate) fn led_by(&self, session: &str) -> Vec<&MissionTree> {
+        self.trees()
+            .filter(|(record, _)| record.session_id.as_deref() == Some(session))
+            .map(|(_, tree)| tree)
+            .collect()
+    }
+
+    /// The workers that work, or may, on the branch of `tree`.
+    pub(crate) fn on(&self, tree: &MissionTree) -> impl Iterator<Item = (&LaunchRecord, &Seat)> {
+        self.workers
+            .iter()
+            .filter(|(record, seat)| record.done_at.is_none() && seat.mission_folder == tree.folder)
+            .map(|(record, seat)| (record, seat))
+    }
+
+    /// Whether `session` is a worker of a mission with one branch: its work is
+    /// shown with the mission, not on it.
+    pub(crate) fn has_seat(&self, session: &str) -> bool {
+        self.workers
+            .iter()
+            .any(|(record, _)| record.session_id.as_deref() == Some(session))
+    }
 }
 
 /// What [`seat`] needs besides the launches.

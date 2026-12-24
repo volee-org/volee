@@ -54,6 +54,7 @@ fn facts(root: &Path) -> Facts {
         merged: BTreeSet::new(),
         made: Vec::new(),
         missions: Vec::new(),
+        bases: crate::trees::Bases::default(),
     }
 }
 

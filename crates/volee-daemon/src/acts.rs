@@ -982,6 +982,8 @@ pub(crate) struct Facts {
     pub(crate) made: Vec<Made>,
     /// The workers of the open missions.
     pub(crate) missions: Vec<MissionWorker>,
+    /// The branches of the missions, and what each started from.
+    pub(crate) bases: crate::trees::Bases,
 }
 
 pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
@@ -1001,6 +1003,9 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
                 .repo
                 .as_ref()
                 .and_then(|repo| repo.worktree.clone())
+                // That of its mission is where a coordinator's work is, not
+                // where it lives.
+                .filter(|worktree| inside_dir(&agent.cwd, worktree))
                 .unwrap_or_else(|| agent.cwd.clone());
             live.push((
                 dir,
@@ -1015,14 +1020,19 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         repos.insert(repo.path, repo.base);
     }
     let actions = actions(shared)?;
-    let (merged, made, missions) = blocking(move || {
+    let (merged, made, missions, bases) = blocking(move || {
         let merged = actions
             .journal(2000)
             .into_iter()
             .filter(|entry| entry.ok && entry.kind == "merge")
             .map(|entry| entry.tip)
             .collect();
-        (merged, actions.made_branches(), actions.mission_workers())
+        (
+            merged,
+            actions.made_branches(),
+            actions.mission_workers(),
+            actions.bases(),
+        )
     })
     .await?;
     Ok(Facts {
@@ -1031,6 +1041,7 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         merged,
         made,
         missions,
+        bases,
     })
 }
 
@@ -1350,7 +1361,14 @@ pub(crate) fn branch_fates(
             .map_err(str::to_owned)
             .and_then(|()| {
                 let base = git
-                    .base_of(&row.repo, Some(&made.branch), configured)
+                    .base_of(
+                        &row.repo,
+                        Some(&made.branch),
+                        facts
+                            .bases
+                            .base_of(&row.repo, Some(&made.branch))
+                            .or(configured),
+                    )
                     .ok()
                     .flatten();
                 let guessed = base
@@ -1716,6 +1734,7 @@ mod delivery_tests {
             merged: BTreeSet::default(),
             made: Vec::default(),
             missions: Vec::new(),
+            bases: crate::trees::Bases::default(),
         }
     }
 

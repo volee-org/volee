@@ -559,7 +559,9 @@ impl Reading<'_> {
         };
         let worktree = &repo.worktrees()[n];
         let branch = worktree.branch.as_deref();
-        let compared = volee_git::base_and_comparison(self.git, repo.root, branch, repo.configured);
+        let base = self.facts.bases.base_of(repo.root, branch);
+        let base = base.or(repo.configured);
+        let compared = volee_git::base_and_comparison(self.git, repo.root, branch, base);
         let (found, compare) = match compared {
             Err(error @ GitError::TimedOut { .. }) => return Err(failed(&error)),
             other => other.unwrap_or_default(),

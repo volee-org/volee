@@ -498,7 +498,8 @@ impl Target {
         Some(Self {
             repo_name: repo.name.clone(),
             repo_root: repo.root.clone(),
-            cwd: card.cwd.clone(),
+            // The work of a mission is not where its coordinator is.
+            cwd: repo.worktree.clone().unwrap_or_else(|| card.cwd.clone()),
             branch: repo.branch.clone()?,
             base: repo.base.clone()?,
             guessed: repo.base_source.as_deref() == Some(volee_git::BaseSource::Guess.label()),

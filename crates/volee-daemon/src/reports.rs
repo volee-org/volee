@@ -318,6 +318,24 @@ fn role_of(agent: &UiAgent) -> String {
 /// `branch x: +184 −12, 2 commits ahead of main, uncommitted changes`.
 fn changes_of(agent: &UiAgent) -> Option<String> {
     let changes = agent.changes?;
+    // A worker beside the mission's worktree: only what is not delivered.
+    if let Some(branch) = agent
+        .branch
+        .as_ref()
+        .filter(|b| agent.base.as_ref() == Some(b))
+    {
+        let commits = match changes.ahead {
+            0 => format!("everything committed is delivered into {branch}"),
+            1 => format!("1 commit is not delivered into {branch}"),
+            n => format!("{n} commits are not delivered into {branch}"),
+        };
+        let dirty = if changes.dirty {
+            ", uncommitted changes"
+        } else {
+            ""
+        };
+        return Some(format!("{commits}{dirty}"));
+    }
     let branch = agent.branch.as_deref().unwrap_or("(detached)");
     let mut said = format!(
         "branch {branch}: +{} \u{2212}{} in {} files, {} commit{}",

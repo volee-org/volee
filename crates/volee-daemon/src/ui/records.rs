@@ -90,6 +90,12 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
             agent.objective.clone_from(&record.objective);
             agent.left_by.clone_from(&record.left_by);
             agent.launch = Some(record.id.clone());
+            // The branch of its own is only how it delivers: the work is on the
+            // mission's.
+            if let Some(seat) = record.seat.as_ref().filter(|seat| seat.own) {
+                agent.branch = Some(seat.branch.clone());
+                agent.base = Some(seat.branch.clone());
+            }
             agent.parent = None;
         }
     }

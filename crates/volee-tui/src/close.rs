@@ -354,6 +354,21 @@ pub fn plan(
             plan.under_lead.push(agent.session_id.clone());
         }
     }
+    // The branch of the mission goes last: the others are proven in it. Its
+    // worktree may have no worker left (ADR 0050).
+    let branch = format!("mission/{mission}");
+    for row in rows.iter().filter(|row| {
+        row.mission.as_deref() == Some(mission)
+            && row.branch.as_ref() == Some(&branch)
+            && !seen.iter().any(|(path, _)| *path == row.path.as_path())
+    }) {
+        match judge(row, mission.to_owned(), &stopping, machine, allow) {
+            Judged::Kept(note) => plan.kept.push(note),
+            Judged::Tidy(tidy) => plan.tidy.push(tidy),
+        }
+        plan.places.push(row.path.clone());
+    }
+    plan.tidy.sort_by_key(|tidy| tidy.branch == branch);
     // A coordinator that cannot be placed stays too, for a second close; the
     // one that asks is only itself.
     for agent in agents
