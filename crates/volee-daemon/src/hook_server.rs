@@ -207,6 +207,7 @@ async fn hook(
     let context: Vec<String> = [
         role_notice(&shared, own, &name),
         child_reports(&shared, own, &name),
+        aside(&shared, own, &name),
     ]
     .into_iter()
     .flatten()
@@ -339,6 +340,13 @@ fn role_notice(shared: &Shared, session: Option<&str>, event: &str) -> Option<St
         });
     }
     text
+}
+
+/// What the mission has to say to `session` (ADR 0050).
+fn aside(shared: &Shared, session: Option<&str>, event: &str) -> Option<String> {
+    let file = shared.notices.as_ref()?;
+    let file = file.with_file_name(crate::asides::FILE);
+    crate::asides::take(&file, session?, event, now_millis())
 }
 
 /// The reports that wait for `session`, as a parent, when `event` may carry

@@ -239,8 +239,22 @@ impl GitCli {
         Ok(names(&out))
     }
 
-    /// The files with changes nobody committed, and the untracked ones.
-    fn uncommitted(&self, worktree: &Path) -> Result<BTreeSet<String>, GitError> {
+    /// The commit `worktree` is at. `None` before the first one.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn head(&self, worktree: &Path) -> Result<Option<String>, GitError> {
+        self.commit_of(worktree, "HEAD")
+    }
+
+    /// The files with changes nobody committed, and the untracked ones that
+    /// are not ignored.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn uncommitted(&self, worktree: &Path) -> Result<BTreeSet<String>, GitError> {
         self.changed_since(worktree, "HEAD")
     }
 

@@ -32,6 +32,7 @@ pub mod records;
 pub mod report;
 pub mod roles;
 pub mod rpc;
+pub mod trees;
 pub mod ui;
 
 pub use paths::command_name;

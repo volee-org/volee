@@ -10,6 +10,7 @@ mod form;
 mod lead;
 pub(crate) mod paths;
 mod run;
+mod seat;
 mod setup;
 mod view;
 
@@ -22,6 +23,7 @@ use volee_proto::ui::Place;
 pub use form::{Form, FormKey, Parents};
 pub use run::{Done, launch, new_session_id, propose};
 pub(crate) use run::{SETTLE, about_a_session};
+use seat::seat_words;
 pub use setup::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
 pub(crate) use view::draw;
 
@@ -238,13 +240,36 @@ fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
             .missions
             .iter()
             .any(|m| m == name)
-            .then(|| format!("mission {name} is already open")),
+            .then(|| format!("mission {name} is already open"))
+            .or_else(|| {
+                request
+                    .repos
+                    .iter()
+                    .find_map(|repo| branch_there(repo, name))
+            }),
         Kind::Lead => busy
             .agents
             .iter()
             .any(|a| a.place == Place::Lead && a.name == name)
             .then(|| format!("lead {name} is already running")),
     }
+}
+
+/// Why `repo` has no room for the branch of a mission of this name (ADR 0050):
+/// what a closed mission left is somebody's work, never taken over.
+fn branch_there(repo: &Repo, mission: &str) -> Option<String> {
+    use volee_git::Git as _;
+    let branch = format!("mission/{mission}");
+    let tip = volee_git::GitCli::new().branch_tip(&repo.path, &branch);
+    if matches!(tip, Ok(Some(_))) {
+        return Some(format!(
+            "the branch {branch} already exists in {}",
+            repo.name
+        ));
+    }
+    let folder = repo.path.join(".claude/worktrees").join(mission);
+    let there = folder.exists();
+    there.then(|| format!("worktree {mission} already exists in {}", repo.name))
 }
 
 /// Where the new session runs.
@@ -484,7 +509,9 @@ fn worker_brief(request: &Request, lead_answers: bool) -> String {
     format!(
         "{who}\n\
          Do your task in this worktree and commit it on your branch. You push nothing, merge \
-         nothing and delete no branch: the person does.\n\
+         nothing and delete no branch: the person does. Your folder is the one you start in: a \
+         path your task gives in another checkout of this repository means the same file in \
+         yours.\n\
          When you are done, or stuck, end your turn with a short last message: what you did, the \
          commits, the tests you ran and their result, and what is left. volee reports that message \
          to {above} and wakes it if it rests: you need not announce it, and you never wait for an \
@@ -636,6 +663,15 @@ fn brief(request: &Request, setup: &Setup) -> String {
              Repositories:\n{repos}\n\n\
              You do not edit code. You give each repository's part to a worker:\n\
              \x20 {volee} launch worker {repository} <name> \"<task>\" --mission {name}{model}{effort}\n\
+             A mission is one branch per repository, `mission/{name}`: volee makes it with the \
+             first worker, who works right on it; each other worker of the same repository gets a \
+             folder of its own and delivers into that branch. So:\n\
+             - Say in each task which files or parts are that worker's, and which are another's. \
+             Write paths relative to the repository, never the path of its main folder.\n\
+             - A worker that rests keeps its folder and what it knows: give it the next task by \
+             message rather than launch another one.\n\
+             - When two workers want the same file, or a conflict lasts, you decide, never the \
+             person.\n\
              {follow}\
              A command to be run by the person (a push, a deploy) is proposed, never run:\n\
              \x20 {volee} propose -- <command>\n\
@@ -778,8 +814,9 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             parent: request.parent.clone(),
             task: (!task.is_empty()).then(|| task.to_owned()),
             cwd: first.path.clone(),
-            left_by: None,
-            branch: None,
+            // Its branches are made with the first worker of each repository.
+            trees: (request.kind == Kind::Mission).then(Vec::new),
+            ..LaunchRecord::default()
         },
     })
 }

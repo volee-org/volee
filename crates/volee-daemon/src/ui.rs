@@ -483,18 +483,76 @@ pub(crate) async fn panes(
 pub(crate) async fn put_record(
     shared: &Arc<Shared>,
     peer: Option<u32>,
-    record: LaunchRecord,
+    mut record: LaunchRecord,
 ) -> Result<Empty, DaemonError> {
-    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
-    let known = known_launch(shared, &record.id).await;
-    crate::delegation::may_put(&snapshot, &caller, &record, known.as_ref())
-        .map_err(DaemonError::InvalidParams)?;
+    // What the daemon decided stays, whatever the client still knows of it.
+    if let Some(known) = may_put_record(shared, peer, &record).await? {
+        record.trees = known.trees.or(record.trees);
+        record.seat = known.seat;
+        record.done_at = known.done_at;
+    }
     let body = serde_json::to_string(&record)
         .map_err(|error| DaemonError::Unavailable(error.to_string()))?;
     write_records(shared, move |store, now| {
         store.put_launch(&record.id, &body, now)
     })
     .await
+}
+
+/// Refuses the launch `record` to whoever may not make it. The one of the
+/// same id that is there already.
+pub(crate) async fn may_put_record(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    record: &LaunchRecord,
+) -> Result<Option<LaunchRecord>, DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    let known = known_launch(shared, &record.id).await;
+    crate::delegation::may_put(&snapshot, &caller, record, known.as_ref())
+        .map_err(DaemonError::InvalidParams)?;
+    Ok(known)
+}
+
+/// The launches in the database, for work that must not hold it meanwhile.
+pub(crate) struct LaunchStore(Arc<Sources>);
+
+impl LaunchStore {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Store) -> Result<T, volee_store::StoreError>,
+    ) -> Result<T, String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        work(&store).map_err(|error| error.to_string())
+    }
+
+    /// The open launches, the oldest first.
+    pub(crate) fn open(&self) -> Result<Vec<LaunchRecord>, String> {
+        let bodies = self.with(Store::open_launches)?;
+        Ok(bodies
+            .iter()
+            .filter_map(|body| serde_json::from_str(body).ok())
+            .collect())
+    }
+
+    pub(crate) fn put(&self, record: &LaunchRecord) -> Result<(), String> {
+        let body = serde_json::to_string(record).map_err(|error| error.to_string())?;
+        self.with(|store| store.put_launch(&record.id, &body, crate::acts::now_ms()))
+    }
+}
+
+const NO_RECORDS: &str = "this daemon keeps no record of launches";
+
+pub(crate) fn launch_store(shared: &Shared) -> Result<LaunchStore, DaemonError> {
+    let ui = shared.ui.get();
+    ui.map(|ui| LaunchStore(Arc::clone(&ui.sources)))
+        .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))
+}
+
+/// The interfaces read the launches again.
+pub(crate) fn launches_changed(shared: &Shared) {
+    if let Some(ui) = shared.ui.get() {
+        ui.launched.send_modify(|count| *count += 1);
+    }
 }
 
 /// `roles.link`: records the role of a session in `roles.json` and tells the
@@ -1026,8 +1084,7 @@ async fn write_records(
     shared: &Arc<Shared>,
     write: impl FnOnce(&Store, i64) -> Result<(), volee_store::StoreError> + Send + 'static,
 ) -> Result<Empty, DaemonError> {
-    let unavailable =
-        || DaemonError::Unavailable("this daemon keeps no record of launches".to_owned());
+    let unavailable = || DaemonError::Unavailable(NO_RECORDS.to_owned());
     let ui = shared.ui.get().ok_or_else(unavailable)?;
     let sources = Arc::clone(&ui.sources);
     let now = SystemTime::now()

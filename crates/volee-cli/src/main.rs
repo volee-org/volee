@@ -102,6 +102,11 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Move the branch of your mission to your last commit. For a worker that
+    /// has a worktree beside the mission's, typed from its own session: nobody
+    /// else delivers, and never into another branch. Refused, with what to
+    /// do, when somebody delivered before you or is changing the same file.
+    Deliver,
     /// Answer the question an agent asked with its question tool, held in
     /// volee, as in the interface. An agent is refused, unless it is the lead
     /// above the one that asks and you let it (`lead = { answers = true }` in
@@ -701,6 +706,7 @@ fn async_main(command: Command) -> ExitCode {
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
             Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
+            Command::Deliver => cmd::lead_acts::deliver().await,
             Command::Answer {
                 agent,
                 question,

@@ -45,6 +45,14 @@ pub(crate) async fn dispatch(
         RecordsPut::NAME => {
             respond(crate::ui::put_record(shared, peer, parse::<RecordsPut>(params)?).await)
         }
+        volee_proto::trees::MissionSeat::NAME => {
+            let record = parse::<volee_proto::trees::MissionSeat>(params)?;
+            respond(crate::trees::give_seat(shared, peer, record).await)
+        }
+        volee_proto::trees::MissionDeliver::NAME => {
+            let params = parse::<volee_proto::trees::MissionDeliver>(params)?;
+            respond(crate::trees::deliver(shared, peer, params).await)
+        }
         volee_proto::roles::RolesLink::NAME => respond(
             crate::ui::link_role(
                 shared,

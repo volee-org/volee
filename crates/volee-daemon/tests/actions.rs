@@ -36,8 +36,9 @@ use volee_proto::act::{
 };
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
-use volee_proto::records::{LaunchRecord, NewBranch};
+use volee_proto::records::{LaunchRecord, NewBranch, RecordsPut};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
+use volee_proto::trees::{DeliverParams, MissionDeliver, MissionSeat};
 use volee_proto::ui::Place;
 use volee_store::{NewHookEvent, Store};
 
@@ -1628,4 +1629,129 @@ async fn a_worktree_volee_did_not_note_goes_only_when_the_person_agrees() {
     assert!(!worktree.exists());
     let kept = git(&repo, &["branch", "--list", "feat/invoices"]);
     assert!(kept.contains("feat/invoices"), "the branch stays");
+}
+
+/// The launch of the coordinator of a mission, or of a worker of it.
+fn of_mission(daemon: &Running, kind: Place, name: &str, session: &str) -> LaunchRecord {
+    LaunchRecord {
+        id: session.to_owned(),
+        kind,
+        name: name.to_owned(),
+        session_id: Some(session.to_owned()),
+        mission: Some("refunds".to_owned()),
+        cwd: daemon.repo.clone(),
+        trees: (kind == Place::Mission).then(Vec::new),
+        ..LaunchRecord::default()
+    }
+}
+
+/// Two workers of a mission on one branch, over the socket and the hooks: the
+/// second delivers, and the first reads it at its next hook, once.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn two_workers_share_the_branch_of_their_mission() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let session = |id: &str, dir: &Path| ListedSession {
+        alive: true,
+        pid: Some(pid()),
+        name: Some(id.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), dir, AgentState::Idle)
+    };
+    daemon.harness.set(vec![
+        session("s-coord", &daemon.repo),
+        session("s-one", &daemon.repo),
+        session("s-two", &daemon.repo),
+    ]);
+    let client = client(&daemon.socket).await;
+    let coordinator = of_mission(&daemon, Place::Mission, "refunds", "s-coord");
+    client
+        .call::<RecordsPut>(coordinator.clone())
+        .await
+        .unwrap();
+    let one = of_mission(&daemon, Place::Worker, "one", "s-one");
+    let one = client.call::<MissionSeat>(one).await.unwrap();
+    let two = of_mission(&daemon, Place::Worker, "two", "s-two");
+    let two = client.call::<MissionSeat>(two).await.unwrap();
+    let (first, second) = (one.seat.clone().unwrap(), two.seat.clone().unwrap());
+    assert!(!first.own && second.own);
+    assert_eq!(second.branch, "mission/refunds");
+    // A client that puts its own copy again takes nothing back.
+    for old in [
+        coordinator,
+        LaunchRecord {
+            seat: None,
+            ..two.clone()
+        },
+    ] {
+        client.call::<RecordsPut>(old).await.unwrap();
+    }
+    git(
+        &daemon.repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "worktree-two",
+            second.folder.to_str().unwrap(),
+            "mission/refunds",
+        ],
+    );
+    std::fs::write(second.folder.join("two.rs"), "2\n").unwrap();
+    git(&second.folder, &["add", "."]);
+    git(&second.folder, &["commit", "-qm", "two"]);
+
+    let deliver = async |by: Option<&str>| {
+        let by = by.map(str::to_owned);
+        client
+            .call::<MissionDeliver>(DeliverParams { by })
+            .await
+            .unwrap()
+    };
+    for other in [None, Some("s-coord"), Some("nobody")] {
+        let said = deliver(other).await;
+        assert!(!said.ok && said.message.starts_with("refused"), "{said:?}");
+    }
+    let mut done = deliver(Some("s-two")).await;
+    for _ in 0..TRIES {
+        // Not listed yet: volee does not know who calls.
+        if done.ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        done = deliver(Some("s-two")).await;
+    }
+    assert_eq!(
+        done.message,
+        "Delivered into mission/refunds: 1 commit, 1 file"
+    );
+    assert!(first.folder.join("two.rs").exists());
+
+    let hook = async |name: &str| {
+        let body = json!({"hook_event_name": name, "session_id": "s-one", "cwd": first.folder});
+        let path = format!("/hooks/{name}");
+        let (status, said) = request(daemon.addr, "POST", &path, Some(&body)).await;
+        assert_eq!(status, 200);
+        said.to_string()
+    };
+    assert!(!hook("Stop").await.contains("two delivered"));
+    let said = hook("UserPromptSubmit").await;
+    assert!(
+        said.contains("two delivered into mission/refunds") && said.contains("two.rs"),
+        "{said}"
+    );
+    assert!(!hook("PreToolUse").await.contains("delivered"), "said once");
+    let line = journal(&daemon)
+        .await
+        .into_iter()
+        .find(|l| l.kind == "deliver");
+    let line = line.unwrap();
+    assert!(
+        line.automatic && line.message.starts_with("two: Delivered"),
+        "{line:?}"
+    );
 }

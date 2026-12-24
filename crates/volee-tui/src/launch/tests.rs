@@ -612,3 +612,42 @@ fn a_coordinator_of_one_repository_gets_its_path_in_the_launch_command() {
     // Of several, it chooses.
     assert!(told(&["/code/api", "/code/web"]).contains(" launch worker <repository> <name> "));
 }
+
+#[test]
+fn a_mission_whose_branch_is_there_already_takes_another_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir.path())
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "root"]);
+    git(&["branch", "mission/refunds"]);
+    std::fs::create_dir_all(dir.path().join(".claude/worktrees/refunds-2")).unwrap();
+    let request = Request {
+        kind: Kind::Mission,
+        name: "refunds".into(),
+        task: "Refunds".into(),
+        repos: vec![
+            setup().repos[1].clone(),
+            Repo {
+                name: "api".into(),
+                path: dir.path().into(),
+            },
+        ],
+        ..Request::default()
+    };
+    let refused = taken(&request, &setup()).unwrap();
+    assert_eq!(
+        refused.why,
+        "the branch mission/refunds already exists in api"
+    );
+    assert_eq!(refused.instead, "refunds-3");
+}

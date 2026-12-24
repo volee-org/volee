@@ -46,6 +46,49 @@ pub struct LaunchRecord {
     /// branch had that name (ADR 0035).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<NewBranch>,
+    /// On the launch of a coordinator: the branch its mission has in each
+    /// repository, made with the first worker there (ADR 0050). `None`: a
+    /// mission opened before volee gave it one, whose workers each have a
+    /// branch of their own until it is closed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trees: Option<Vec<MissionTree>>,
+    /// On the launch of a worker of such a mission: where it works.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seat: Option<Seat>,
+    /// When the worker was ended on purpose, in milliseconds since the Unix
+    /// epoch: its place is free.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done_at: Option<i64>,
+}
+
+/// The branch of a mission in one repository, and its worktree.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MissionTree {
+    /// The main checkout of the repository.
+    pub repo: PathBuf,
+    /// `mission/<name>`.
+    pub branch: String,
+    /// The worktree it is checked out in.
+    pub folder: PathBuf,
+    /// The branch it started from, and is merged into.
+    pub base: String,
+    /// Right before it was made, in milliseconds since the Unix epoch.
+    pub absent_at: i64,
+    /// Right after.
+    pub made_at: i64,
+}
+
+/// Where a worker of a mission works.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Seat {
+    /// The branch of the mission.
+    pub branch: String,
+    /// The worktree of that branch.
+    pub mission_folder: PathBuf,
+    /// The worktree the worker works in: the mission's, or its own.
+    pub folder: PathBuf,
+    /// Whether it is its own: it then delivers with `volee deliver`.
+    pub own: bool,
 }
 
 /// A branch a launch makes.

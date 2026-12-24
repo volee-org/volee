@@ -12,6 +12,7 @@ use volee_proto::act::{
     WorktreesTidy,
 };
 use volee_proto::methods::Empty;
+use volee_proto::trees::{DeliverParams, MissionDeliver};
 use volee_proto::ui::{UiAgent, UiSubscribe};
 use volee_tui::close::programs;
 
@@ -77,6 +78,15 @@ pub(crate) async fn tidy(worktree: String, dry_run: bool) -> Result<()> {
             dry_run,
             ..TidyWorktree::default()
         })
+        .await?;
+    said(done.ok, &done.message)
+}
+
+/// `volee deliver`, typed by a worker of a mission (ADR 0050).
+pub(crate) async fn deliver() -> Result<()> {
+    let client = connect_or_start().await?;
+    let done = client
+        .call::<MissionDeliver>(DeliverParams { by: by() })
         .await?;
     said(done.ok, &done.message)
 }
