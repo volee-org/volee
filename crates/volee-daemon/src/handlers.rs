@@ -90,6 +90,9 @@ pub(crate) async fn dispatch(
         act::JournalList::NAME => {
             respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)
         }
+        volee_proto::between::Between::NAME => respond(
+            crate::between::between(shared, parse::<volee_proto::between::Between>(params)?).await,
+        ),
         act::WorktreesList::NAME => {
             parse::<act::WorktreesList>(params)?;
             respond(acts::worktrees(shared).await)

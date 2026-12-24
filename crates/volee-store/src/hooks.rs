@@ -102,6 +102,29 @@ impl Store {
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
+    /// Gives `take` the events that may be about a message between agents, the
+    /// newest first, until it answers `false`. They only name `SendMessage` or
+    /// a message that arrived: the caller reads what each is.
+    pub fn each_message_event(
+        &self,
+        mut take: impl FnMut(HookEvent) -> bool,
+    ) -> Result<(), StoreError> {
+        // The condition of the index `hook_events_messages`, word for word:
+        // without it every event is read.
+        let mut statement = self.connection.prepare_cached(
+            "SELECT seq, received_at, event, session_id, cwd, payload FROM hook_events \
+             WHERE instr(payload, 'SendMessage') OR instr(payload, 'cross-session-message') \
+             ORDER BY seq DESC",
+        )?;
+        let mut rows = statement.query([])?;
+        while let Some(row) = rows.next()? {
+            if !take(read(row)?) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
     /// Gives `take` each event of `session_id` stored after the one numbered
     /// `after`, oldest first, without holding them all in memory.
     pub fn each_hook_event(
@@ -166,6 +189,43 @@ mod tests {
         assert_eq!(after(0), ["A", "C", "D"]);
         assert_eq!(after(3), ["D"]);
         assert_eq!(after(4), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_events_about_messages_are_found_by_their_index_newest_first() {
+        let store = Store::open_in_memory().unwrap();
+        for text in ["ls", "SendMessage", "cat", "<cross-session-message>"] {
+            let mut event = event("PreToolUse", Some("s1"), 1);
+            event.payload = format!("{{\"x\":\"{text}\"}}");
+            store.append_hook_event(&event).unwrap();
+        }
+        let mut seen = Vec::new();
+        store
+            .each_message_event(|event| {
+                seen.push(event.seq);
+                true
+            })
+            .unwrap();
+        assert_eq!(seen, [4, 2]);
+        seen.clear();
+        store
+            .each_message_event(|event| {
+                seen.push(event.seq);
+                false
+            })
+            .unwrap();
+        assert_eq!(seen, [4]);
+        let plan: String = store
+            .connection
+            .query_row(
+                "EXPLAIN QUERY PLAN SELECT * FROM hook_events WHERE \
+                 instr(payload, 'SendMessage') OR instr(payload, 'cross-session-message') \
+                 ORDER BY seq DESC",
+                [],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(plan.contains("hook_events_messages"), "{plan}");
     }
 
     #[test]

@@ -174,8 +174,9 @@ const MIGRATIONS: &[&str] = &[
         written_at INTEGER NOT NULL
     );
     ",
-    // 11: what the erased hook events of a session said (ADR 0043), and what
-    // finds the old ones.
+    // 11: what the erased hook events of a session said (ADR 0043), what
+    // finds the old ones, and the few that carry a message between agents
+    // (ADR 0044).
     "
     CREATE TABLE session_digests (
         session_id TEXT    PRIMARY KEY,
@@ -183,6 +184,8 @@ const MIGRATIONS: &[&str] = &[
         body       TEXT    NOT NULL
     ) WITHOUT ROWID;
     CREATE INDEX hook_events_received ON hook_events (received_at);
+    CREATE INDEX hook_events_messages ON hook_events (seq)
+        WHERE instr(payload, 'SendMessage') OR instr(payload, 'cross-session-message');
     ",
 ];
 

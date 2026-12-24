@@ -129,6 +129,13 @@ nothing reads it then); a parent at rest is woken through the fix request's two 
 delivery is confirmed by its transcript. Each step is a `report` line of the
 journal.
 
+## Messages between agents
+
+`between.rs` ([ADR 0044](../adr/0044-the-messages-between-agents.md)) answers
+`messages.between`: the text of each `SendMessage`, read from the stored events
+only when it is asked for, with the reports above. A partial index
+finds them.
+
 ## Who answers
 
 `delegation.rs` ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md))

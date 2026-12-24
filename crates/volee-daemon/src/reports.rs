@@ -1323,6 +1323,30 @@ pub(crate) fn update<T>(
     Ok(out)
 }
 
+/// Forgets the settled reports made before `before`, but the newest of each
+/// parent: the interface shows it. What a report quotes is kept no longer than
+/// the events it was made from (ADR 0044).
+pub(crate) fn forget_old(path: &Path, before: i64) -> std::io::Result<usize> {
+    if !path.exists() {
+        return Ok(0);
+    }
+    update(path, |file| {
+        let mut newest: BTreeMap<String, i64> = BTreeMap::new();
+        for report in &file.reports {
+            let at = newest.entry(report.parent.clone()).or_default();
+            *at = report.created_at.max(*at);
+        }
+        let had = file.reports.len();
+        file.reports.retain(|r| {
+            r.state == NoticeState::Waiting
+                || r.created_at >= before
+                || newest.get(&r.parent) == Some(&r.created_at)
+        });
+        let gone = had - file.reports.len();
+        (gone, gone > 0)
+    })
+}
+
 /// The file, read under the lock.
 pub(crate) fn read(path: &Path) -> File {
     let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
