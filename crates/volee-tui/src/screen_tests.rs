@@ -1038,6 +1038,35 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
     assert_eq!(app.status(pay).words(), "ended");
 }
 
+/// The header, the rail, Messages and the count of `.` say the same of an
+/// ended agent, before and after its work landed.
+#[test]
+fn an_ended_agent_whose_work_landed_leaves_every_count() {
+    let mut app = with_ended_finished_worker();
+    let header = |app: &mut App| screen(app, 190, 50).lines().nth(1).unwrap().to_owned();
+    assert!(header(&mut app).contains("2 to read"));
+    assert_eq!(app.hidden_words(), "1 ended session, 3 old launches");
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == "pay-worker" {
+            agent.finished = false;
+            agent.merged_commit = Some("7f1939b".to_owned());
+            agent.changes = agent.changes.map(|mut changes| {
+                changes.merged = true;
+                changes.dirty = false;
+                changes
+            });
+        }
+    }
+    assert!(header(&mut app).contains("1 to read"));
+    assert!(!screen(&mut app, 190, 50).contains("pay-worker"));
+    assert_eq!(app.hidden_words(), "2 ended sessions, 3 old launches");
+    press(&mut app, &[KeyCode::Char('3')]);
+    let messages = screen(&mut app, 190, 50);
+    assert!(messages.contains("TO READ · 1"), "{messages}");
+    press(&mut app, &[KeyCode::Char('.')]);
+    assert!(app.urgent().iter().any(|a| a.session_id == "pay-worker"));
+}
+
 #[test]
 fn help_scrolls_in_a_terminal_of_24_rows() {
     let mut app = app();

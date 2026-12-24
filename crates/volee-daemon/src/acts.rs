@@ -1029,7 +1029,7 @@ fn inside_dir(path: &Path, dir: &Path) -> bool {
 
 /// What `git` says in `repo`: its exit code and its output. `None` when it did
 /// not answer in time (a network mount that is gone), which proves nothing.
-fn ask_git(repo: &Path, args: &[&str]) -> Option<(Option<i32>, String)> {
+pub(crate) fn ask_git(repo: &Path, args: &[&str]) -> Option<(Option<i32>, String)> {
     let mut command = std::process::Command::new("git");
     command.arg("-C").arg(repo).args(args);
     let said = volee_mux::exec::answer(command, "", volee_git::GitCli::DEFAULT_TIMEOUT).ok()?;
@@ -1039,7 +1039,7 @@ fn ask_git(repo: &Path, args: &[&str]) -> Option<(Option<i32>, String)> {
 /// Whether `tip` is already part of `base`: an empty branch, a fast-forward
 /// merge or a merged branch all leave the tip in the history of the base, so
 /// nothing would be lost (ADR 0006).
-fn part_of_base(repo: &Path, base: &str, tip: &str) -> bool {
+pub(crate) fn part_of_base(repo: &Path, base: &str, tip: &str) -> bool {
     ask_git(repo, &["merge-base", "--is-ancestor", tip, base])
         .is_some_and(|(code, _)| code == Some(0))
 }
@@ -1320,10 +1320,10 @@ fn still_ours(git: &dyn volee_git::Git, repo: &Path, made: &Made) -> Result<(), 
 }
 
 /// The merged pull requests of a repository, or why they are not known.
-type Merged = Result<Vec<MergedPullRequest>, String>;
+pub(crate) type Merged = Result<Vec<MergedPullRequest>, String>;
 
 /// Asks the forge for the merged pull requests of `repo`.
-fn merged_pull_requests(forge: Option<&dyn volee_git::Forge>, repo: &Path) -> Merged {
+pub(crate) fn merged_pull_requests(forge: Option<&dyn volee_git::Forge>, repo: &Path) -> Merged {
     let forge = forge.ok_or("no gh to look for a merged pull request that holds it")?;
     forge
         .merged(repo)
@@ -1331,19 +1331,41 @@ fn merged_pull_requests(forge: Option<&dyn volee_git::Forge>, repo: &Path) -> Me
 }
 
 /// The proof that a merged pull request took `tip` in, among the commits it
-/// had when the forge merged it, or why there is none. Only for a branch or a
-/// worktree volee created (ADR 0035).
-fn held_by_merged(
+/// had when the forge merged it, or why there is none. To delete something, only
+/// for a branch or a worktree volee created (ADR 0035).
+pub(crate) fn held_by_merged(
     repo: &Path,
     base: Option<&str>,
     tip: &str,
     merged: &Merged,
 ) -> Result<String, String> {
+    held_by_merged_within(repo, base, tip, merged, None)
+}
+
+/// How far to look for a merged pull request that took a work in.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Within {
+    /// No other pull request is looked at after this.
+    pub(crate) until: std::time::Instant,
+    /// How many may be searched for replayed commits, the newest first.
+    pub(crate) replays: usize,
+}
+
+/// [`held_by_merged`], which may give up early: it then proves nothing.
+pub(crate) fn held_by_merged_within(
+    repo: &Path,
+    base: Option<&str>,
+    tip: &str,
+    merged: &Merged,
+    within: Option<Within>,
+) -> Result<String, String> {
+    let in_time = || within.is_none_or(|within| std::time::Instant::now() < within.until);
     let base = base.ok_or("its base is only a guess")?;
     let remote = format!("refs/remotes/origin/{base}");
     let pulls = || {
         let pulls = merged.as_ref().map_err(Clone::clone)?.iter();
-        Ok::<_, String>(pulls.filter(|pr| pr.state == PrState::Merged))
+        let merged = pulls.filter(|pr| pr.state == PrState::Merged);
+        Ok::<_, String>(merged.take_while(|_| in_time()))
     };
     let mut how = "held by";
     let mut holding: Vec<&MergedPullRequest> = pulls()?
@@ -1355,7 +1377,9 @@ fn held_by_merged(
         // Its commits may have been cherry-picked there instead.
         how = "its commits are in";
         holding = pulls()?
-            .find(|pr| pr.base == base && own.is_in(&pr.head))
+            .filter(|pr| pr.base == base)
+            .take(within.map_or(usize::MAX, |within| within.replays))
+            .find(|pr| own.is_in(&pr.head))
             .into_iter()
             .collect();
     }
@@ -1497,7 +1521,7 @@ fn proving<'a>(base: Option<&'a str>, guessed: bool, tip: &str, facts: &Facts) -
 }
 
 /// Why the work at `tip` counts as delivered, when it does.
-fn delivery_proof(
+pub(crate) fn delivery_proof(
     root: &Path,
     base: Option<&str>,
     tip: &str,
@@ -1920,6 +1944,22 @@ mod delivery_tests {
             judged(&tip, &head).unwrap(),
             "its commits are in pull request #13, merged into main"
         );
+        // A search that must stop early proves nothing.
+        let within = |replays, seconds| {
+            let pull = MergedPullRequest {
+                number: 13,
+                state: PrState::Merged,
+                head: head.clone(),
+                base: "main".to_owned(),
+                merge_commit: landed.clone(),
+            };
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+            let within = Some(Within { until, replays });
+            held_by_merged_within(&root, Some("main"), &tip, &Ok(vec![pull]), within).is_ok()
+        };
+        assert!(within(1, 60));
+        assert!(!within(0, 60));
+        assert!(!within(1, 0));
         // Without the pull request's own commit here, nothing can be compared.
         assert!(judged(&tip, &"a".repeat(40)).is_err());
         // One of them is not there.

@@ -214,8 +214,9 @@ pub struct GitFacts {
     /// Whether the branch reached its remote.
     pub push: volee_core::delivery::PushState,
     /// How the merge is known when `merged`: `history` (the branch's last
-    /// tip is part of the base) or `pull-request` (the forge says its pull
-    /// request was merged, which is the only way to see a squash).
+    /// tip is part of the base), `pull-request` (the forge says its pull
+    /// request was merged) or `proof` (for an ended agent: the base has its
+    /// work, which went in through another branch).
     #[serde(default)]
     pub merge_source: Option<String>,
     /// Why a squash merge cannot be told from here, when the branch has

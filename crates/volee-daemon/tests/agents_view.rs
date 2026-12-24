@@ -20,7 +20,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_daemon::{AgentsViewConfig, Config, Daemon, EvidenceSources, ManualClock};
 use volee_git::{
     BaseGuess, BranchHead, DeliveryQuery, DeliveryReport, Fingerprint, Forge, ForgeStatus, Git,
-    GitCli, GitError, MergeMethod, RepoInfo, RepoSlug, WorktreeInfo,
+    GitCli, GitError, MergeMethod, MergedPullRequest, RepoInfo, RepoSlug, WorktreeInfo,
 };
 use volee_harness::Harness;
 use volee_proto::client::{Client, ClientError};
@@ -96,6 +96,9 @@ struct FakeForge {
     answer: Mutex<Answer>,
     /// The repository directory of each question.
     calls: Mutex<Vec<PathBuf>>,
+    /// The pull requests merged from any branch; `None` when it fails.
+    merged: Mutex<Option<Vec<MergedPullRequest>>>,
+    asked_merged: AtomicUsize,
 }
 
 #[derive(Clone, Copy)]
@@ -112,6 +115,8 @@ impl FakeForge {
             usable,
             answer: Mutex::new(answer),
             calls: Mutex::new(Vec::new()),
+            merged: Mutex::new(Some(Vec::new())),
+            asked_merged: AtomicUsize::new(0),
         })
     }
 
@@ -170,8 +175,17 @@ impl Forge for FakeForge {
         }
     }
 
-    fn merged(&self, _repo: &Path) -> Result<Vec<volee_git::MergedPullRequest>, GitError> {
-        Ok(Vec::new())
+    fn merged(&self, _repo: &Path) -> Result<Vec<MergedPullRequest>, GitError> {
+        self.asked_merged.fetch_add(1, Ordering::SeqCst);
+        self.merged
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| GitError::Failed {
+                command: "gh pr list".into(),
+                code: Some(1),
+                stderr: "boom".into(),
+            })
     }
 
     fn merge(
@@ -1042,4 +1056,319 @@ async fn an_ignored_project_has_no_card_in_its_worktrees_either_until_it_is_rest
         .unwrap();
     assert!(done.ok, "{}", done.message);
     assert_eq!(view(&daemon).await.agents.len(), 1);
+}
+
+/// The session, ended, still listed where it worked.
+fn ended(daemon: &Running) -> ListedSession {
+    ListedSession {
+        alive: false,
+        pid: None,
+        ..session(ID, &daemon.worktree, AgentState::Stopped)
+    }
+}
+
+/// Commits `text` as `file` in the main checkout, and returns the commit.
+fn commit_in_repo(daemon: &Running, file: &str, text: &str) -> String {
+    std::fs::write(daemon.repo.join(file), text).unwrap();
+    git(&daemon.repo, &["add", file]);
+    git(&daemon.repo, &["commit", "--quiet", "-m", file]);
+    git(&daemon.repo, &["rev-parse", "HEAD"])
+}
+
+/// An ended worker of two commits, and a `release` branch that took it in as
+/// `take` does, squashed into `main` on the forge as pull request 13. `main`
+/// then changed the same file, so that its files alone prove nothing.
+fn released(take: impl Fn(&Running)) -> (Running, Arc<FakeForge>) {
+    let (daemon, forge) = forge_ready(Answer::NoPullRequest);
+    std::fs::write(daemon.worktree.join("taxes.rs"), "pub fn taxes() {}\n").unwrap();
+    git(&daemon.worktree, &["add", "taxes.rs"]);
+    git(&daemon.worktree, &["commit", "--quiet", "-m", "Add taxes"]);
+    git(&daemon.repo, &["switch", "--quiet", "-c", "release"]);
+    commit_in_repo(&daemon, "version", "2\n");
+    take(&daemon);
+    let head = git(&daemon.repo, &["rev-parse", "HEAD"]);
+    git(&daemon.repo, &["switch", "--quiet", "main"]);
+    git(&daemon.repo, &["merge", "--quiet", "--squash", "release"]);
+    let merge_commit = commit_in_repo(&daemon, "changelog", "2\n");
+    commit_in_repo(&daemon, "invoices.rs", "pub fn grand_total() {}\n");
+    git(
+        &daemon.repo,
+        &["update-ref", "refs/remotes/origin/main", "main"],
+    );
+    *forge.merged.lock().unwrap() = Some(vec![MergedPullRequest {
+        number: 13,
+        state: PrState::Merged,
+        head,
+        base: "main".into(),
+        merge_commit,
+    }]);
+    daemon.harness.set(vec![ended(&daemon)]);
+    (daemon, forge)
+}
+
+/// The card once a proof was found: it is looked for beside the readings.
+async fn landed_card(daemon: &Running) -> AgentCard {
+    for _ in 0..common::TRIES {
+        let card = only_card(daemon).await;
+        if card.git.as_ref().is_some_and(|git| git.merged) {
+            return card;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("no proof was found");
+}
+
+/// The card once the search for a proof had the time to end.
+async fn unproven_card(daemon: &Running, forge: &FakeForge) -> AgentCard {
+    for _ in 0..common::TRIES {
+        only_card(daemon).await;
+        // The last thing asked before the pull requests are compared.
+        if forge.asked_merged.load(Ordering::SeqCst) > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(forge.asked_merged.load(Ordering::SeqCst) > 0);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    only_card(daemon).await
+}
+
+/// The card once a search that must not start would have found its proof.
+async fn settled_card(daemon: &Running) -> AgentCard {
+    only_card(daemon).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    only_card(daemon).await
+}
+
+fn pick(daemon: &Running, commit: &str) {
+    git(&daemon.repo, &["cherry-pick", commit]);
+}
+
+fn pick_both(daemon: &Running) {
+    pick(daemon, "feat/invoices~1");
+    pick(daemon, "feat/invoices");
+}
+
+/// Seen on the person's machine: a dozen workers of released missions stayed
+/// "finished" for weeks, since their commits went in through a release branch.
+#[tokio::test]
+async fn an_ended_agent_whose_commits_were_released_by_another_branch_is_not_to_read() {
+    let merge = |daemon: &Running| {
+        git(
+            &daemon.repo,
+            &[
+                "merge",
+                "--quiet",
+                "--no-ff",
+                "-m",
+                "Take it",
+                "feat/invoices",
+            ],
+        );
+    };
+    for take in [&pick_both as &dyn Fn(&Running), &merge] {
+        let (daemon, _forge) = released(take);
+        let tip = branch_tip(&daemon);
+        let card = landed_card(&daemon).await;
+        let facts = card.git.unwrap();
+        assert_eq!(facts.merged_commit.as_deref(), Some(&tip[..7]));
+        assert_eq!(facts.merge_source.as_deref(), Some("proof"));
+        assert!(!card.finished_work);
+    }
+}
+
+#[tokio::test]
+async fn an_ended_agent_keeps_its_work_to_read_unless_all_of_it_is_released() {
+    let nothing = |_: &Running| {};
+    let one = |daemon: &Running| pick(daemon, "feat/invoices~1");
+    let taken_back = |daemon: &Running| {
+        pick_both(daemon);
+        git(&daemon.repo, &["revert", "--no-edit", "HEAD"]);
+    };
+    for take in [&nothing as &dyn Fn(&Running), &one, &taken_back] {
+        let (daemon, forge) = released(take);
+        let card = unproven_card(&daemon, &forge).await;
+        assert!(card.finished_work, "{card:?}");
+        assert!(!card.git.unwrap().merged);
+    }
+}
+
+#[tokio::test]
+async fn an_ended_agent_with_uncommitted_changes_stays_to_read() {
+    let (daemon, _forge) = released(pick_both);
+    std::fs::write(daemon.worktree.join("draft.rs"), "// not said\n").unwrap();
+    assert!(settled_card(&daemon).await.finished_work);
+}
+
+#[tokio::test]
+async fn an_unknown_release_leaves_the_work_to_read() {
+    // The forge fails.
+    let (daemon, forge) = released(pick_both);
+    *forge.merged.lock().unwrap() = None;
+    assert!(unproven_card(&daemon, &forge).await.finished_work);
+
+    // The base is a guess: nothing says what the branch was made from.
+    let (daemon, _forge) = released(pick_both);
+    std::fs::remove_file(daemon.repo.join(".git/logs/refs/heads/feat/invoices")).unwrap();
+    git(&daemon.repo, &["switch", "--quiet", "--detach"]);
+    let card = settled_card(&daemon).await;
+    let source = card.repo.as_ref().unwrap().base_source.as_deref();
+    assert_eq!(source, Some("guess"), "{card:?}");
+    assert!(card.finished_work);
+}
+
+/// It would come back to read, and ring, each time the network is away.
+#[tokio::test]
+async fn a_proof_outlives_the_forge_and_a_base_that_goes_on_but_not_a_new_commit() {
+    let (daemon, forge) = released(pick_both);
+    assert!(!landed_card(&daemon).await.finished_work);
+    *forge.merged.lock().unwrap() = None;
+    // The base goes on, and even undoes it: it landed all the same.
+    commit_in_repo(&daemon, "taxes.rs", "// none\n");
+    git(
+        &daemon.repo,
+        &["update-ref", "refs/remotes/origin/main", "main"],
+    );
+    assert!(!only_card(&daemon).await.finished_work);
+
+    std::fs::write(daemon.worktree.join("more.rs"), "pub fn more() {}\n").unwrap();
+    git(&daemon.worktree, &["add", "more.rs"]);
+    git(&daemon.worktree, &["commit", "--quiet", "-m", "Add more"]);
+    let card = only_card(&daemon).await;
+    assert!(card.finished_work, "{card:?}");
+}
+
+/// A base written again without the work no longer has it.
+#[tokio::test]
+async fn a_proof_does_not_outlive_a_base_that_goes_back() {
+    let (daemon, forge) = forge_ready(Answer::NoPullRequest);
+    git(
+        &daemon.repo,
+        &["update-ref", "refs/remotes/origin/main", "main"],
+    );
+    daemon.harness.set(vec![ended(&daemon)]);
+    merge_into_main(&daemon);
+    assert!(!landed_card(&daemon).await.finished_work);
+    *forge.merged.lock().unwrap() = None;
+    git(&daemon.repo, &["update-ref", "refs/heads/main", "main~1"]);
+    let card = only_card(&daemon).await;
+    assert!(card.finished_work, "{card:?}");
+}
+
+/// Its branch is the main checkout's there, and the commits somebody else's.
+#[tokio::test]
+async fn an_ended_agent_whose_worktree_is_gone_takes_no_work_of_the_main_checkout() {
+    let daemon = start(true);
+    git(&daemon.repo, &["switch", "--quiet", "-c", "draft"]);
+    commit_in_repo(&daemon, "draft.rs", "pub fn draft() {}\n");
+    let gone = daemon.repo.join(".claude/worktrees/billing/src");
+    for (name, at) in [("UserPromptSubmit", 200), ("Stop", 300)] {
+        daemon
+            .store
+            .append_hook_event(&NewHookEvent {
+                received_at: at,
+                event: name.to_owned(),
+                session_id: Some(ID.to_owned()),
+                cwd: Some(gone.to_string_lossy().into_owned()),
+                payload: format!(r#"{{"hook_event_name":"{name}","session_id":"{ID}"}}"#),
+            })
+            .unwrap();
+    }
+    let ended = ListedSession {
+        alive: false,
+        pid: None,
+        ..session(ID, &daemon.repo, AgentState::Stopped)
+    };
+    daemon.harness.set(vec![ended]);
+    let card = only_card(&daemon).await;
+    assert!(!card.finished_work && card.git.is_none(), "{card:?}");
+    let repo = card.repo.unwrap();
+    assert_eq!((repo.name.as_str(), repo.branch), ("alpha", None));
+
+    // Only a directory inside its worktree is gone: its work is still there.
+    let worktree = daemon.repo.join(".claude/worktrees/billing");
+    git(
+        &daemon.repo,
+        &[
+            "worktree",
+            "add",
+            "--quiet",
+            "-b",
+            "worktree-billing",
+            worktree.to_str().unwrap(),
+            "main",
+        ],
+    );
+    std::fs::write(worktree.join("billing.rs"), "pub fn bill() {}\n").unwrap();
+    git(&worktree, &["add", "billing.rs"]);
+    git(&worktree, &["commit", "--quiet", "-m", "Add billing"]);
+    let card = only_card(&daemon).await;
+    assert!(card.finished_work, "{card:?}");
+    assert_eq!(card.cwd, worktree);
+}
+
+/// An ended agent whose branch was made from `old-release`, and a pull request
+/// that ends at `head` of its worktree, squashed into the default branch.
+fn released_alone(head: impl Fn(&Running) -> String) -> Running {
+    let forge = FakeForge::new(true, Answer::NoPullRequest);
+    let daemon = start_configured(true, Some(Arc::clone(&forge)), true, Some("old-release"));
+    git(&daemon.repo, &["branch", "old-release"]);
+    commit_in_worktree(&daemon);
+    let events = [("UserPromptSubmit", 200), ("Stop", 300)];
+    hooks(&daemon.store, ID, &events);
+    let head = head(&daemon);
+    commit_in_repo(&daemon, "other", "x\n");
+    git(&daemon.repo, &["merge", "--quiet", "--squash", &head]);
+    let merge_commit = commit_in_repo(&daemon, "changelog", "2\n");
+    git(
+        &daemon.repo,
+        &["update-ref", "refs/remotes/origin/main", "main"],
+    );
+    git(
+        &daemon.repo,
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ],
+    );
+    *forge.merged.lock().unwrap() = Some(vec![MergedPullRequest {
+        number: 13,
+        state: PrState::Merged,
+        head,
+        base: "main".into(),
+        merge_commit,
+    }]);
+    daemon.harness.set(vec![ended(&daemon)]);
+    daemon
+}
+
+fn commit_more(daemon: &Running) {
+    std::fs::write(daemon.worktree.join("more.rs"), "pub fn more() {}\n").unwrap();
+    git(&daemon.worktree, &["add", "more.rs"]);
+    git(&daemon.worktree, &["commit", "--quiet", "-m", "Add more"]);
+}
+
+/// Seen on the person's machine: a branch made from an old release branch, and
+/// merged into main by a pull request of its own.
+#[tokio::test]
+async fn work_released_by_its_own_pull_request_is_not_to_read_whatever_its_base() {
+    let daemon = released_alone(branch_tip);
+    let card = landed_card(&daemon).await;
+    assert_eq!(card.repo.unwrap().base.as_deref(), Some("old-release"));
+    assert!(!card.finished_work);
+    // One more commit: that one was not released.
+    commit_more(&daemon);
+    assert!(settled_card(&daemon).await.finished_work);
+
+    // A pull request that went on after these commits is not theirs alone, and
+    // their base does not have them.
+    let daemon = released_alone(|daemon| {
+        git(&daemon.worktree, &["switch", "--quiet", "-c", "further"]);
+        commit_more(daemon);
+        let head = git(&daemon.worktree, &["rev-parse", "HEAD"]);
+        git(&daemon.worktree, &["switch", "--quiet", "feat/invoices"]);
+        head
+    });
+    assert!(settled_card(&daemon).await.finished_work);
 }

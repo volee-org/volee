@@ -25,6 +25,7 @@ mod handlers;
 mod history;
 pub mod hook_server;
 mod ignored;
+mod landed;
 mod notices;
 mod notify;
 mod project_acts;

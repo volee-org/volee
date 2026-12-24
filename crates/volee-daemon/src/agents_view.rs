@@ -20,11 +20,14 @@ use volee_core::finished::{BranchWork, is_finished_work};
 use volee_rules::FinishedFacts;
 
 use crate::digest::{Digest, Digests};
+use crate::landed::{Landed, Work};
 use crate::rules::RulesService;
 use volee_core::reconcile::{ListedSession, Listing};
 use volee_core::state::{AgentState, InputRequest, StateCategory};
 use volee_core::time::Timestamp;
-use volee_git::{BranchHead, DeliveryQuery, Fingerprint, Forge, Git, base_and_comparison};
+use volee_git::{
+    BaseSource, BranchHead, DeliveryQuery, Fingerprint, Forge, Git, base_and_comparison,
+};
 use volee_harness::Harness;
 use volee_proto::methods::{
     AgentCard, AgentsView, GitFacts, HookFacts, PullRequestFacts, RepoFacts,
@@ -70,6 +73,8 @@ struct Memory {
     /// The sessions seen listed since the daemon started: once one is not
     /// listed any more, it ended.
     listed: HashSet<String>,
+    /// Which ended agents left work that is in its base.
+    landed: Landed,
 }
 
 /// The git facts of a directory, and what they were read under.
@@ -458,10 +463,11 @@ fn where_it_worked<'a>(
     if session.alive {
         return Cow::Borrowed(session);
     }
-    let worked = sources
-        .digest(&session.key.id)
-        .and_then(|digest| digest.worked_in.clone())
-        .map(PathBuf::from);
+    let worked = worked_in(session, sources).map(|worked| {
+        // The directory it was in last may be gone, and not its worktree.
+        let worktree = (!worked.is_dir()).then(|| worktree_of(&worked, &session.cwd));
+        worktree.flatten().unwrap_or(worked)
+    });
     match worked {
         Some(cwd)
             if cwd != session.cwd
@@ -474,6 +480,36 @@ fn where_it_worked<'a>(
         }
         _ => Cow::Borrowed(session),
     }
+}
+
+/// Where the session worked, by its hooks.
+fn worked_in(session: &ListedSession, sources: &Sources) -> Option<PathBuf> {
+    let digest = sources.digest(&session.key.id)?;
+    digest.worked_in.clone().map(PathBuf::from)
+}
+
+/// The worktree Claude Code made that holds `worked`, by its path alone: it
+/// may be gone. `launched` is a directory of the same project.
+fn worktree_of(worked: &Path, launched: &Path) -> Option<PathBuf> {
+    let project = crate::ignored::project_of(launched);
+    [git_root(launched), Some(project)]
+        .into_iter()
+        .flatten()
+        .find_map(|root| {
+            let worktrees = root.join(".claude/worktrees");
+            let name = worked.strip_prefix(&worktrees).ok()?.components().next()?;
+            Some(worktrees.join(name))
+        })
+}
+
+/// Whether the worktree of an ended session is gone: git then says nothing of
+/// its work, and what it says of the directory the session was launched from
+/// is about something else.
+fn worktree_is_gone(session: &ListedSession, sources: &Sources) -> bool {
+    !session.alive
+        && worked_in(session, sources)
+            .and_then(|worked| worktree_of(&worked, &session.cwd))
+            .is_some_and(|worktree| !worktree.is_dir())
 }
 
 /// How long a launched session that is not listed and said nothing has
@@ -559,8 +595,20 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         hooks,
         finished_work: false,
     };
+    if worktree_is_gone(session, sources) {
+        let root = crate::ignored::project_of(&session.cwd);
+        card.repo = Some(RepoFacts {
+            name: root
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+            root,
+            worktree: None,
+            branch: None,
+            base: None,
+            base_source: None,
+        });
     // Only a directory inside a git repository is worth a git command.
-    if let Some(git) = sources.git.as_deref()
+    } else if let Some(git) = sources.git.as_deref()
         && let Some(top) = git_root(&session.cwd)
     {
         match cached_git_facts(sources, git, &top, &session.cwd, memory) {
@@ -571,6 +619,9 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
             Ok(None) => {}
             Err(error) => card.git_error = Some(error),
         }
+    }
+    if !card.alive {
+        note_landed(&mut card, sources, memory);
     }
     if let Some(facts) = &card.git {
         let work = BranchWork {
@@ -596,6 +647,46 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         };
     }
     card
+}
+
+/// Says that the work an ended agent left is merged when a proof says so. With
+/// uncommitted changes there is still something to look at, and a guessed base
+/// proves nothing.
+fn note_landed(card: &mut AgentCard, sources: &Sources, memory: &mut Memory) {
+    let (Some(repo), Some(facts)) = (&card.repo, &mut card.git) else {
+        return;
+    };
+    if facts.merged || facts.dirty || facts.ahead == 0 {
+        return;
+    }
+    let guessed = repo.base_source.as_deref() == Some(BaseSource::Guess.label());
+    let Some(base) = repo.base.as_deref().filter(|_| !guessed) else {
+        return;
+    };
+    let Some(tip) = memory
+        .facts
+        .get(&card.cwd)
+        .and_then(|cached| cached.key.fingerprint.head.clone())
+    else {
+        return;
+    };
+    let forge = sources.forge.as_ref().filter(|forge| {
+        *sources
+            .forge_usable
+            .get_or_init(|| forge.status().available)
+    });
+    let work = Work {
+        repo: repo.root.clone(),
+        base: base.to_owned(),
+        tip: tip.clone(),
+    };
+    let stamps = base_refs_modified(&repo.root, Some(base));
+    if memory.landed.proof(&work, stamps, forge).is_some() {
+        facts.merged = true;
+        facts.merged_commit = Some(tip.chars().take(7).collect());
+        facts.merge_source = Some("proof".to_owned());
+        facts.merge_unknown = None;
+    }
 }
 
 /// What a session waits for, in words.

@@ -32,8 +32,23 @@ limit.
 
 Finished work stays to read (Messages, **To read**) until you merge it or tidy
 its worktree, whether its agent still runs or not: ending the agent (`space a k`) does
-not make it disappear. An agent that ended with nothing to read is hidden, and
+not make it disappear. Work of an ended agent that reached its base through
+another branch, such as a release, leaves the list within a few minutes, once
+volee can prove it. An agent that ended with nothing to read is hidden, and
 `.` lists it as `ended`.
+
+Some released work cannot be proven, for example when a file it added was
+renamed before the release. Its line stays. Once you have checked it, remove its
+worktree yourself, from the main checkout:
+
+```sh
+git -C <worktree> status --ignored   # ignored files would be lost: look at them
+git worktree remove <worktree>       # the branch and its commits stay
+```
+
+`git worktree remove` refuses while something is not committed, but it deletes
+the files git ignores without a word: build output, and also local settings or a
+`.env`. Look at them first.
 
 `o` on a finished agent opens the work:
 
