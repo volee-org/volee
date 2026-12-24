@@ -4,7 +4,9 @@
 //!
 //! The pane stays where it is: nothing is stopped or moved. A Rex pane is
 //! made as big as the view while the view is open, and gets its size back
-//! when it closes (ADR 0026); a tmux pane is not resized. A view
+//! when it closes (ADR 0026); a tmux pane is not resized; tuios and herdr
+//! show a pane with a command of their own, which volee runs on a terminal of
+//! its own and which sizes the pane by itself (ADR 0037). A view
 //! is one thread ([`run`]) that holds a connection to the multiplexer, reads
 //! the screen when the multiplexer says it changed, and passes keys on while
 //! the agent is the program in front of the pane's terminal.
@@ -159,17 +161,41 @@ pub fn channel() -> (Handle, Inbox) {
     (Handle(sender.clone()), Inbox { sender, receiver })
 }
 
-/// Views `target` until the handle is dropped or the pane is lost. Blocks:
-/// give it a thread.
-pub fn run(inbox: Inbox, target: &Target, emit: &mut dyn FnMut(Update)) {
+/// Views `target` until the handle is dropped or the pane is lost, in a view of
+/// `size`. Blocks: give it a thread.
+pub fn run(inbox: Inbox, target: &Target, size: Size, emit: &mut dyn FnMut(Update)) {
     let Inbox { sender, receiver } = inbox;
+    let presence = presence::Ps::new(target.agent_pid);
     let connected = match &target.endpoint {
         Endpoint::Rex { socket } => rex::connect(socket, &target.pane, sender),
         Endpoint::Tmux { program, socket } => tmux::connect(program, socket, &target.pane, sender),
+        Endpoint::Viewer {
+            argv,
+            env,
+            unset,
+            process,
+        } => {
+            // Held, or the end of the interface's handle would not be heard.
+            drop(sender);
+            let Some(tty) = presence::Processes::tty_of(&presence, *process) else {
+                emit(Update::Left(
+                    "volee cannot tell which terminal this pane is.".to_owned(),
+                ));
+                return;
+            };
+            let program = Program {
+                argv: argv.clone(),
+                cwd: std::env::temp_dir(),
+                env: env.clone(),
+                unset: unset.clone(),
+            };
+            let watch = presence::Watch::new(&presence, tty);
+            pty::serve(&program, size, Some(watch), &receiver, emit);
+            return;
+        }
     };
     match connected {
         Ok(mut backend) => {
-            let presence = presence::Ps::new(target.agent_pid);
             worker::serve(backend.as_mut(), &presence, &receiver, emit);
         }
         Err(fault) => emit(fault.into()),
@@ -177,10 +203,10 @@ pub fn run(inbox: Inbox, target: &Target, emit: &mut dyn FnMut(Update)) {
 }
 
 /// Runs `program` on a terminal of volee's own, `size` big, and views it until
-/// the handle is dropped or the program ends (ADR 0036). Blocks: give it a
+/// the handle is dropped or the program ends (ADR 0024). Blocks: give it a
 /// thread. Dropping the handle closes the terminal, and the program gets a
 /// hangup.
 pub fn run_program(inbox: Inbox, program: &Program, size: Size, emit: &mut dyn FnMut(Update)) {
     let Inbox { receiver, .. } = inbox;
-    pty::serve(program, size, &receiver, emit);
+    pty::serve(program, size, None, &receiver, emit);
 }

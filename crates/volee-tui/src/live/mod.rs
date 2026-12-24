@@ -66,7 +66,7 @@ pub(crate) struct LiveView {
     /// `Rex` or `tmux`, once the pane is found.
     pub(crate) multiplexer: &'static str,
     pub(crate) phase: Phase,
-    /// Whether the terminal is volee's own (ADR 0036): it is as big as the
+    /// Whether the terminal is volee's own (ADR 0024): it is as big as the
     /// view, and closing the view closes it.
     pub(crate) own: bool,
     /// The size last told to volee's own terminal.
@@ -104,9 +104,10 @@ impl LiveView {
     }
 
     /// Whether the pane is made as big as the view: a terminal of volee's
-    /// own, or a Rex pane (ADR 0026). tmux is not resized.
+    /// own, a Rex pane (ADR 0026), or one that tuios or herdr shows by a
+    /// command of its own (ADR 0037). tmux is not resized.
     pub(crate) fn takes_the_size(&self) -> bool {
-        self.own || self.multiplexer == "Rex"
+        self.own || matches!(self.multiplexer, "Rex" | "tuios" | "herdr")
     }
 
     /// Whether keys go to the pane.
@@ -146,6 +147,7 @@ pub(crate) fn label(name: &str) -> Option<&'static str> {
         "rex" => Some("Rex"),
         "tmux" => Some("tmux"),
         "herdr" => Some("herdr"),
+        "tuios" => Some("tuios"),
         _ => None,
     }
 }
@@ -155,12 +157,7 @@ fn why_not(command: &str, inside: Option<&str>, sight: &Sight) -> String {
     let here = inside.and_then(label);
     match sight.found {
         Some((there, true)) => {
-            // herdr has no view: `↵` goes to the pane.
-            let enter = if there == "herdr" {
-                "↵ goes to its pane."
-            } else {
-                "↵ views it here."
-            };
+            let enter = "↵ views it here.";
             match here {
                 Some(here) if here == there => format!(
                     "Not in your multiplexer: the agent is on another {there} server. {enter}"

@@ -176,7 +176,9 @@ pub(crate) fn open(
             }
             Ok((target, multiplexer)) => {
                 said(Said::Found(multiplexer));
-                volee_live::run(inbox, &target, &mut |update| said(Said::Update(update)));
+                volee_live::run(inbox, &target, opening.size, &mut |update| {
+                    said(Said::Update(update));
+                });
             }
             Err(Not::Unreachable(why)) => said(Said::Update(Update::Unreachable(why))),
             Err(Not::Instead(report)) => said(Said::Instead(report)),

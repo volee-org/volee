@@ -253,7 +253,7 @@ pub enum Where {
     /// A new tab of the multiplexer volee runs in.
     Tab(&'static str),
     /// Claude Code's background: the session lives there, and volee opens it
-    /// in a terminal of its own (ADR 0036).
+    /// in a terminal of its own (ADR 0024).
     Background,
 }
 

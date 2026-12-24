@@ -1,4 +1,4 @@
-//! How a terminal is opened (ADR 0036), in one place.
+//! How a terminal is opened (ADR 0024), in one place.
 //!
 //! A session volee starts, or one that lives in Claude Code's background,
 //! needs a terminal to be seen and typed in. There are two ways to give it

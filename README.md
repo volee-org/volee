@@ -20,7 +20,7 @@ You run several Claude Code agents at once, across repositories. The scarce
 resource is no longer typing, it is attention: every agent produces work to
 read, questions to answer and permissions to grant, at moments you do not
 choose. volee watches them all, shows who works for whom, and puts what needs
-you one key away. It works in a plain terminal: Rex, tmux and herdr are
+you one key away. It works in a plain terminal: Rex, tmux, tuios and herdr are
 optional adapters.
 
 <p align="center">
@@ -111,7 +111,7 @@ and `gh`. The daemon never starts an agent and never holds a terminal. Rules
 | `1` to `5` | Tree, All, Messages, Journal, Worktrees |
 | `↑↓←→` or `hjkl` | move |
 | `↵` | open the agent's screen inside volee (`ctrl+q` goes back to volee) |
-| `p` | go to its pane in Rex, tmux or herdr, when you use one |
+| `p` | go to its pane in Rex, tmux, tuios or herdr, when you use one |
 | `o` | open: the whole request, or the finished work |
 | `y` `a` `n` | allow once, always, deny |
 | `space a w` `a m` `a l` | new worker, mission or lead |

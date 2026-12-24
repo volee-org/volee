@@ -290,7 +290,7 @@ fn session(input: Input, found: &Detection, model: String, exit: Exit) -> Result
 /// The setup session, asked for from the interface, which holds the terminal:
 /// in a new tab of the multiplexer, and without one in Claude Code's
 /// background, with the same arguments, for the interface to open in a
-/// terminal of its own (ADR 0036).
+/// terminal of its own (ADR 0024).
 pub(crate) fn start() -> Result<volee_tui::Launched> {
     let (input, found) = look()?;
     supported(&found)?;

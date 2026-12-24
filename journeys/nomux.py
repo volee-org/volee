@@ -44,7 +44,7 @@ BACK = "ctrl+q"
 
 # The names of the variables that say "a multiplexer is here".
 MUX_EXACT = ("TMUX", "TMUX_PANE")
-MUX_PREFIXES = ("REX_", "HERDR_", "ZELLIJ")
+MUX_PREFIXES = ("REX_", "HERDR_", "TUIOS_", "ZELLIJ")
 
 
 def live_words(name):

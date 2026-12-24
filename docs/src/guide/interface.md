@@ -186,6 +186,7 @@ from depends on where the agent runs:
 | --- | --- |
 | A Rex pane | Its pane, read and typed into. While the view is open volee makes the pane as big as the view (even if a Rex tab shows it, which is deformed meanwhile) and gives it back its size on `ctrl+q` ([ADR 0026](../adr/0026-live-view-resizes-the-pane.md)). |
 | A tmux pane | Its pane, read and typed into. The pane stays as it is: volee neither moves nor resizes it, and frames a smaller one. |
+| A tuios or herdr pane | Its pane, through the multiplexer's own command to show one pane (`tuios pane-view`, `herdr terminal attach`), run on a terminal of volee's own. The pane takes the size of the view and gets its own back on `ctrl+q` ([ADR 0037](../adr/0037-an-agent-opens-inside-volee.md)). |
 | Claude Code's background (no pane), **with or without a multiplexer** | A terminal of volee's own running `claude attach <id>`, exactly the size of the view and following it when the window changes. The session lives in Claude Code: `ctrl+q` ends the client and the session keeps running. |
 | A bare terminal tab | Nothing to open: the view says to press `←` on its empty prompt, in its terminal. Claude Code then moves it to the background, and `↵` opens it here. |
 

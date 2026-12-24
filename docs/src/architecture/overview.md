@@ -48,7 +48,7 @@ flowchart LR
   TUI[terminal interface]
   CLI[command line]
   MCP[MCP server]
-  MUX[multiplexer<br/>Rex, tmux, herdr]
+  MUX[multiplexer<br/>Rex, tmux, tuios, herdr]
   A1 -- http hooks --> H
   A2 -- http hooks --> H
   H --> DB

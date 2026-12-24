@@ -1,4 +1,4 @@
-//! The third backend of the live view (ADR 0036): a terminal of our own.
+//! The third backend of the live view (ADR 0024): a terminal of our own.
 //!
 //! There is no pane to read here. volee starts a program on a pseudo-terminal
 //! that the interface's process holds, **only while the view is open**: the
@@ -6,6 +6,10 @@
 //! directory, an environment), the screen is the same emulator as the other
 //! backends, and the terminal is exactly the size of the view. Closing the
 //! view closes the master side of the terminal, and the program gets a hangup.
+//!
+//! The program may also be the viewer of a pane: the command of a multiplexer
+//! that shows one of its panes in a terminal (ADR 0037). The pane has an agent,
+//! then, and keys go to it only while it is in front ([`Watch`]).
 //!
 //! Nothing here knows Claude Code. A program that lives somewhere else, and
 //! that the one started only attaches to, survives the hangup.
@@ -15,6 +19,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use crate::Update;
+use crate::presence::Watch;
 use crate::worker::Message;
 
 /// A program to run on a terminal of ours.
@@ -67,11 +72,12 @@ fn command(program: &Program) -> Vec<String> {
 pub(crate) fn serve(
     program: &Program,
     size: Size,
+    watch: Option<Watch<'_>>,
     receiver: &Receiver<Message>,
     emit: &mut dyn FnMut(Update),
 ) {
-    if let Err(why) = unix::serve(program, size, receiver, emit) {
-        emit(Update::Gone(why));
+    if let Err(end) = unix::serve(program, size, watch, receiver, emit) {
+        emit(end);
     }
 }
 
@@ -79,6 +85,7 @@ pub(crate) fn serve(
 pub(crate) fn serve(
     _program: &Program,
     _size: Size,
+    _watch: Option<Watch<'_>>,
     _receiver: &Receiver<Message>,
     emit: &mut dyn FnMut(Update),
 ) {
@@ -100,10 +107,13 @@ mod unix {
     };
     use alacritty_terminal::vte::ansi::{Processor, Rgb, StdSyncHandler};
 
+    use super::Watch;
     use super::{BUSY, GAP, Instant, Message, Program, QUIET, Receiver, RecvTimeoutError, Size};
     use super::{Sender, Update, command, mpsc};
     use crate::encode;
+    use crate::presence;
     use crate::screen::{self, Cursor};
+    use crate::worker::{CLOSING, FRESH_FOR_A_FRAME, FRESH_FOR_A_KEY};
 
     /// What the emulator asks of the terminal it sits in, handed over to the
     /// loop, which owns the pseudo-terminal.
@@ -265,18 +275,87 @@ mod unix {
         }
     }
 
+    /// The agent of the pane that is viewed, if there is a pane.
+    struct Guard<'a> {
+        watch: Option<Watch<'a>>,
+        /// When to make sure it is still there after a frame.
+        confirm: Option<Instant>,
+    }
+
+    impl Guard<'_> {
+        /// Before a frame is said: one said on an earlier look is confirmed.
+        fn frame(&mut self, now: Instant) -> Result<(), &'static str> {
+            if let Some(watch) = &mut self.watch
+                && !watch.check(FRESH_FOR_A_FRAME)?
+            {
+                self.confirm = Some(now + FRESH_FOR_A_FRAME);
+            }
+            Ok(())
+        }
+
+        /// Before a key is passed on.
+        fn key(&mut self) -> Result<(), &'static str> {
+            self.watch
+                .as_mut()
+                .map_or(Ok(()), |watch| watch.check(FRESH_FOR_A_KEY).map(|_| ()))
+        }
+
+        /// Confirms the last frame, once its time has come.
+        fn confirm(&mut self, now: Instant) -> Result<(), &'static str> {
+            if self.confirm.is_none_or(|at| at > now) {
+                return Ok(());
+            }
+            self.confirm = None;
+            self.watch.as_mut().map_or(Ok(()), |watch| {
+                watch.check(std::time::Duration::ZERO).map(|_| ())
+            })
+        }
+    }
+
+    fn gone(why: impl Into<String>) -> Update {
+        Update::Gone(why.into())
+    }
+
+    fn left(why: &str) -> Update {
+        Update::Left(why.to_owned())
+    }
+
+    /// What ends the view of a pane whose agent is not in front any more. A
+    /// pane that was the agent's own command closes a moment after it, and its
+    /// viewer ends with it: that is a pane that is gone, not one it left.
+    fn settled(why: &'static str, pty: &mut Pty) -> Update {
+        let until = Instant::now() + CLOSING;
+        while why == presence::ENDED && Instant::now() < until {
+            // What the viewer still prints would block it.
+            let mut rest = [0u8; 4096];
+            while matches!(pty.reader().read(&mut rest), Ok(n) if n > 0) {}
+            if matches!(pty.next_child_event(), Some(ChildEvent::Exited(_))) {
+                return gone("the pane closed");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        left(why)
+    }
+
     const CLOSED: &str = "the program closed its terminal";
 
     pub(super) fn serve(
         program: &Program,
         size: Size,
+        watch: Option<Watch<'_>>,
         receiver: &Receiver<Message>,
         emit: &mut dyn FnMut(Update),
-    ) -> Result<(), String> {
+    ) -> Result<(), Update> {
         if program.argv.is_empty() || size.columns == 0 || size.rows == 0 {
-            return Err("there is nothing to run".to_owned());
+            return Err(gone("there is nothing to run"));
         }
-        let mut pty = Held(Some(spawn(program, size)?));
+        // Nothing of a pane is read before the agent is seen in it.
+        let mut guard = Guard {
+            watch,
+            confirm: None,
+        };
+        guard.frame(Instant::now()).map_err(left)?;
+        let mut pty = Held(Some(spawn(program, size).map_err(gone)?));
 
         let (questions, asked) = mpsc::channel();
         let grid = screen::Size(usize::from(size.columns), usize::from(size.rows));
@@ -309,7 +388,7 @@ mod unix {
                     Event::TextAreaSizeRequest(format) => format(window(size_now(&term))),
                     _ => continue,
                 };
-                write(&mut pty, answer.as_bytes())?;
+                write(&mut pty, answer.as_bytes()).map_err(gone)?;
             }
             if let Some(ChildEvent::Exited(status)) = pty.next_child_event() {
                 // What it printed last is read once more, then it is over.
@@ -322,11 +401,21 @@ mod unix {
                 }
             }
             let now = Instant::now();
+            if ended.is_none()
+                && let Err(why) = guard.confirm(now)
+            {
+                return Err(settled(why, &mut pty));
+            }
             if (dirty && next_frame <= now) || ended.is_some() {
                 dirty = false;
                 next_frame = now + GAP;
                 let frame = screen::frame_of(&term, cursor_of(&term));
                 if shown.as_ref() != Some(&frame) {
+                    if ended.is_none()
+                        && let Err(why) = guard.frame(now)
+                    {
+                        return Err(settled(why, &mut pty));
+                    }
                     emit(Update::Frame(Box::new(frame.clone())));
                     shown = Some(frame);
                 }
@@ -344,23 +433,32 @@ mod unix {
             };
             match receiver.recv_timeout(wait) {
                 Ok(Message::Input(input)) => {
+                    if let Err(why) = guard.key() {
+                        return Err(settled(why, &mut pty));
+                    }
                     let bytes = encode::bytes(&input, *term.mode());
-                    write(&mut pty, &bytes)?;
+                    write(&mut pty, &bytes).map_err(gone)?;
                 }
                 Ok(Message::Resize(size)) => {
-                    if size.columns > 0 && size.rows > 0 {
-                        term.resize(screen::Size(
-                            usize::from(size.columns),
-                            usize::from(size.rows),
-                        ));
-                        pty.on_resize(window(size));
-                        dirty = true;
-                    }
+                    dirty |= resized(&mut term, &mut pty, size);
                 }
                 Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
                 Ok(Message::Changed | Message::Lost(_)) | Err(RecvTimeoutError::Timeout) => {}
             }
         }
+    }
+
+    /// Gives the program's terminal the size of the view.
+    fn resized<L: EventListener>(term: &mut Term<L>, pty: &mut Pty, size: Size) -> bool {
+        if size.columns == 0 || size.rows == 0 {
+            return false;
+        }
+        term.resize(screen::Size(
+            usize::from(size.columns),
+            usize::from(size.rows),
+        ));
+        pty.on_resize(window(size));
+        true
     }
 
     fn size_now<L: EventListener>(term: &Term<L>) -> Size {
@@ -593,6 +691,61 @@ mod tests {
             screens.last().is_some_and(|s| s.contains("bye")),
             "{screens:?}"
         );
+    }
+
+    /// An agent that is in front of `ttys001`, until it is told otherwise.
+    struct Agent(std::sync::atomic::AtomicBool);
+
+    impl crate::presence::Processes for Agent {
+        fn agent(&self) -> Option<crate::presence::Process> {
+            let front = self.0.load(std::sync::atomic::Ordering::SeqCst);
+            Some(crate::presence::Process {
+                group: 1,
+                foreground: if front { 1 } else { 2 },
+                tty: "ttys001".into(),
+            })
+        }
+        fn tty_of(&self, _: u32) -> Option<String> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_viewer_takes_no_key_once_the_agent_is_not_in_front() {
+        let agent = Agent(std::sync::atomic::AtomicBool::new(true));
+        let (handle, crate::Inbox { receiver, .. }) = crate::channel();
+        let (said, heard) = mpsc::channel();
+        let program = Program {
+            argv: vec!["/bin/cat".into()],
+            cwd: std::env::temp_dir(),
+            ..Program::default()
+        };
+        let press = |c| {
+            handle.send(Input::Key(Key {
+                code: Code::Char(c),
+                shift: false,
+                ctrl: false,
+                alt: false,
+            }));
+        };
+        std::thread::scope(|scope| {
+            let (agent, program) = (&agent, &program);
+            scope.spawn(move || {
+                let watch = Watch::new(agent, "/dev/ttys001".into());
+                serve(program, SMALL, Some(watch), &receiver, &mut |update| {
+                    let _ = said.send(update);
+                });
+            });
+            press('a');
+            until(&heard, "a").unwrap();
+            agent.0.store(false, std::sync::atomic::Ordering::SeqCst);
+            // Past the time an earlier look is trusted for.
+            std::thread::sleep(Duration::from_millis(150));
+            press('b');
+            let end = until(&heard, "b").unwrap_err();
+            assert!(end.starts_with("Left("), "{end}");
+            assert!(!end.contains("ab"), "{end}");
+        });
     }
 
     #[test]

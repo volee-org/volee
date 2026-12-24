@@ -7,7 +7,9 @@
 //!   `pane.focus` does it;
 //! - pane ids come back after a restart: a variable is believed only when the
 //!   pane's shell is an ancestor of the agent;
-//! - attached clients cannot be listed.
+//! - attached clients cannot be listed;
+//! - tuios answers for herdr in its own panes, with the same variables: that
+//!   socket is not a herdr, and the tuios adapter has those panes.
 
 use std::fmt::Debug;
 use std::io::{BufRead, BufReader, Write};
@@ -21,7 +23,10 @@ use crate::exec::{self, TIMEOUT};
 use crate::owned::Owned;
 use crate::process::{Processes, Ps, lineage};
 use crate::shell;
-use crate::{Found, How, Multiplexer, MuxError, Pane, Run, Shown, Vars, Whereabouts, find_program};
+use crate::tuios::speaks_for_herdr;
+use crate::{
+    Endpoint, Found, How, Multiplexer, MuxError, Pane, Run, Shown, Vars, Whereabouts, find_program,
+};
 
 /// Talks to one herdr server. A trait so that tests need no herdr.
 pub trait HerdrRunner: Send + Sync + Debug {
@@ -29,12 +34,20 @@ pub trait HerdrRunner: Send + Sync + Debug {
     fn run(&self, socket: &str, args: &[String]) -> Result<String, String>;
     /// Sends one request line on the socket and returns the answer line.
     fn request(&self, socket: &str, line: &str) -> Result<String, String>;
+    /// The program it runs, when it runs one.
+    fn program(&self) -> Option<PathBuf> {
+        None
+    }
 }
 
 #[derive(Debug)]
 struct HerdrCli(PathBuf);
 
 impl HerdrRunner for HerdrCli {
+    fn program(&self) -> Option<PathBuf> {
+        Some(self.0.clone())
+    }
+
     fn run(&self, socket: &str, args: &[String]) -> Result<String, String> {
         let mut command = Command::new(&self.0);
         // Only the socket says which server: nothing inherited may.
@@ -81,6 +94,8 @@ struct Row {
     tab: String,
     workspace: String,
     cwd: String,
+    /// The name of its terminal, which `terminal attach` takes.
+    terminal: String,
 }
 
 fn text(value: &Value, pointer: &str) -> Option<String> {
@@ -98,7 +113,16 @@ fn row(pane: &Value) -> Option<Row> {
         cwd: text(pane, "/foreground_cwd")
             .or_else(|| text(pane, "/cwd"))
             .unwrap_or_default(),
+        terminal: text(pane, "/terminal_id").unwrap_or_default(),
     })
+}
+
+/// The herdr socket a pane with these variables is on.
+fn socket_of(env: &Vars) -> Option<&str> {
+    if speaks_for_herdr(env) {
+        return None;
+    }
+    env.get("HERDR_SOCKET_PATH").map(String::as_str)
 }
 
 /// The name of the herdr session a socket belongs to, `None` for the default.
@@ -187,7 +211,7 @@ impl Herdr {
     }
 
     fn own_socket(&self) -> Option<&str> {
-        self.env.get("HERDR_SOCKET_PATH").map(String::as_str)
+        socket_of(&self.env)
     }
 
     /// The pane in the answer to a command that opened one, remembered as
@@ -229,11 +253,37 @@ impl Multiplexer for Herdr {
     }
 
     fn current(&self, env: &Vars) -> bool {
-        env.contains_key("HERDR_PANE_ID")
+        env.contains_key("HERDR_PANE_ID") && !speaks_for_herdr(env)
+    }
+
+    fn serves(&self, pane: &Pane, env: &Vars) -> bool {
+        self.current(env) && socket_of(env).is_some_and(|ours| same_socket(ours, &pane.server))
+    }
+
+    fn endpoint(&self, pane: &Pane) -> Option<Endpoint> {
+        let program = self.runner.program()?.to_string_lossy().into_owned();
+        let row = self
+            .rows(&pane.server)
+            .ok()?
+            .into_iter()
+            .find(|row| row.id == pane.id && !row.terminal.is_empty())?;
+        Some(Endpoint::Viewer {
+            argv: vec![
+                program,
+                "terminal".to_owned(),
+                "attach".to_owned(),
+                row.terminal,
+            ],
+            env: vec![("HERDR_SOCKET_PATH".to_owned(), pane.server.clone())],
+            unset: ["HERDR_SESSION", "HERDR_PANE_ID", "HERDR_ENV"]
+                .map(str::to_owned)
+                .to_vec(),
+            process: self.shell_of(&pane.server, &pane.id)?,
+        })
     }
 
     fn locate(&self, whereabouts: &Whereabouts) -> Result<Option<Found>, MuxError> {
-        let named = whereabouts.env.get("HERDR_SOCKET_PATH").map(String::as_str);
+        let named = socket_of(&whereabouts.env);
         let default = self
             .default_socket
             .exists()

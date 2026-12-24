@@ -5,7 +5,7 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use crate::presence::{self, Processes};
+use crate::presence::{self, Processes, Watch};
 use crate::screen::Frame;
 use crate::{Input, Update};
 
@@ -15,17 +15,17 @@ const GAP: Duration = Duration::from_millis(33);
 /// is this many times its duration.
 const BUSY: u32 = 4;
 /// A presence check this recent is trusted for a key.
-const FRESH_FOR_A_KEY: Duration = Duration::from_millis(100);
+pub(crate) const FRESH_FOR_A_KEY: Duration = Duration::from_millis(100);
 /// And this recent for a frame. An older one is renewed, and a frame shown on
 /// a trusted check is confirmed once this time has passed.
-const FRESH_FOR_A_FRAME: Duration = Duration::from_millis(300);
+pub(crate) const FRESH_FOR_A_FRAME: Duration = Duration::from_millis(300);
 /// How long a pane may take to close after its agent's process ended. A pane
 /// that was the agent's own command closes a moment after it ends: until then
 /// the view cannot tell a pane that closes (GONE) from one that stays (LEFT).
 #[cfg(not(test))]
-const CLOSING: Duration = Duration::from_millis(1500);
+pub(crate) const CLOSING: Duration = Duration::from_millis(1500);
 #[cfg(test)]
-const CLOSING: Duration = Duration::from_millis(300);
+pub(crate) const CLOSING: Duration = Duration::from_millis(300);
 /// How often the pane is asked meanwhile.
 const CLOSING_GAP: Duration = Duration::from_millis(50);
 /// How often a silent view answers what its server asks (pings).
@@ -115,19 +115,10 @@ fn view(
     let tty = backend
         .tty(processes)?
         .ok_or_else(|| Update::Left("volee cannot tell which terminal this pane is.".to_owned()))?;
-    let check = |checked: &mut Option<Instant>, fresh: Duration| {
-        if checked.is_some_and(|at| at.elapsed() < fresh) {
-            return Ok(false);
-        }
-        if let Some(why) = presence::absence(processes.agent().as_ref(), &tty) {
-            return Err(Update::Left(why.to_owned()));
-        }
-        *checked = Some(Instant::now());
-        Ok(true)
-    };
+    let mut watch = Watch::new(processes, tty);
+    let left = |why: &str| Update::Left(why.to_owned());
     // Nothing of a pane is read before the agent is seen in it.
-    let mut checked = None;
-    check(&mut checked, FRESH_FOR_A_FRAME)?;
+    watch.check(FRESH_FOR_A_FRAME).map_err(left)?;
     let mut shown: Option<Frame> = None;
     let mut changed = true;
     let mut next_read = Instant::now();
@@ -137,7 +128,7 @@ fn view(
         let now = Instant::now();
         if confirm.is_some_and(|at| at <= now) {
             confirm = None;
-            check(&mut checked, Duration::ZERO)?;
+            watch.check(Duration::ZERO).map_err(left)?;
         }
         if changed && next_read <= now {
             changed = false;
@@ -145,7 +136,7 @@ fn view(
             let took = now.elapsed();
             next_read = now + GAP.max(took * BUSY);
             if shown.as_ref() != Some(&frame) {
-                if !check(&mut checked, FRESH_FOR_A_FRAME)? {
+                if !watch.check(FRESH_FOR_A_FRAME).map_err(left)? {
                     confirm = Some(Instant::now() + FRESH_FOR_A_FRAME);
                 }
                 emit(Update::Frame(Box::new(frame.clone())));
@@ -163,7 +154,7 @@ fn view(
         .unwrap_or(IDLE);
         match receiver.recv_timeout(wait) {
             Ok(Message::Input(input)) => {
-                check(&mut checked, FRESH_FOR_A_KEY)?;
+                watch.check(FRESH_FOR_A_KEY).map_err(left)?;
                 backend.send(&input)?;
             }
             Ok(Message::Changed) => changed = true,

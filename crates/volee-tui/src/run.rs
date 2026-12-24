@@ -241,7 +241,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let mut views = 0u64;
     let mut apart = false;
     // "view in Rex/tmux" is asked about the selection, only where it can apply.
-    let locator = matches!(app.inside, Some("rex" | "tmux")).then(|| {
+    let locator = app.inside.is_some().then(|| {
         let feed = sender.clone();
         live::io::locator(&options.socket, &home, move |session, sight| {
             let _ = feed.send(Message::There(session, sight));
