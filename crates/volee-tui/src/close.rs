@@ -237,6 +237,8 @@ pub fn plan(
         .filter(|a| a.place != Place::Lead)
         .collect();
     let mut unplaced: Vec<&str> = Vec::new();
+    // Ended, though the snapshot and the worktrees still show them.
+    let mut ended: Vec<&UiAgent> = Vec::new();
     for agent in agents.iter().filter(|a| a.alive) {
         let name = display_name(agent);
         if caller == Some(agent.session_id.as_str()) {
@@ -257,7 +259,7 @@ pub fn plan(
                 target,
             }),
             // It ended since the snapshot.
-            Err(why) if why.starts_with(ENDED) => {}
+            Err(why) if why.starts_with(ENDED) => ended.push(agent),
             Err(why) => {
                 plan.untouched.push(Note {
                     name,
@@ -276,11 +278,21 @@ pub fn plan(
         .collect();
     let gone: Vec<&&UiAgent> = agents
         .iter()
-        .filter(|a| !a.alive || plan.stop.iter().any(|s| s.session == a.session_id))
+        .filter(|a| {
+            !a.alive
+                || plan.stop.iter().any(|s| s.session == a.session_id)
+                || ended.iter().any(|e| e.session_id == a.session_id)
+        })
         .collect();
     plan.launches = gone.iter().filter_map(|a| a.launch.clone()).collect();
     plan.sessions = gone.iter().map(|a| a.session_id.clone()).collect();
-    let stopping: Vec<&str> = plan.stop.iter().map(|s| s.name.as_str()).collect();
+    let ended: Vec<String> = ended.into_iter().map(display_name).collect();
+    let stopping: Vec<&str> = plan
+        .stop
+        .iter()
+        .map(|s| s.name.as_str())
+        .chain(ended.iter().map(String::as_str))
+        .collect();
     // The worktrees already judged, and whether each stays.
     let mut seen: Vec<(&Path, bool)> = Vec::new();
     for agent in &agents {

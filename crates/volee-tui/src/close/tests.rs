@@ -207,11 +207,22 @@ fn an_agent_volee_cannot_place_is_not_touched_and_its_worktree_stays() {
 #[test]
 fn a_session_that_ended_since_the_snapshot_is_simply_gone() {
     let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
-    let found = plan(&snapshot(vec![worker]), "m", None, &[], &|_| {
-        Err("Claude Code no longer lists it: it has ended.".to_owned())
-    })
+    // The daemon still says so for a moment, right after a first close.
+    let mut inside = row("/r/.wt/api", "api");
+    inside.agents = vec!["api".to_owned()];
+    inside.kept_because = Some("api is in it".to_owned());
+    let found = plan(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &[main_row(), inside],
+        &|_| Err("Claude Code no longer lists it: it has ended.".to_owned()),
+    )
     .unwrap();
     assert!(found.stop.is_empty() && found.untouched.is_empty());
+    assert!(found.kept.is_empty(), "{:?}", found.kept);
+    assert_eq!(found.tidy.len(), 1);
+    assert_eq!(found.sessions, ["w1"]);
 }
 
 #[test]
