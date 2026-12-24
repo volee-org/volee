@@ -1,0 +1,310 @@
+//! The indented list of agents: only the name moves with the depth, the
+//! columns stay. All and the overview of the Tree are this same table.
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Style};
+use unicode_width::UnicodeWidthStr;
+use volee_proto::ui::{Place, UiAgent};
+
+use super::{Frame, boxed, changes_within, color, fit, glyph, percent, place_of, put, role, since};
+use crate::app::{App, Section, Status, Zone};
+use crate::rows::{self, Item};
+use crate::theme::{self, bold, fg};
+
+/// What a column says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Column {
+    Role,
+    State,
+    Since,
+    Repository,
+    Branch,
+    Model,
+    Context,
+    Changes,
+    Where,
+}
+
+impl Column {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Role => "ROLE",
+            Self::State => "STATE",
+            Self::Since => "SINCE",
+            Self::Repository => "REPOSITORY",
+            Self::Branch => "BRANCH",
+            Self::Model => "MODEL",
+            Self::Context => "CTX",
+            Self::Changes => "CHANGES",
+            Self::Where => "WHERE",
+        }
+    }
+
+    fn text(self, app: &App, agent: &UiAgent, width: u16) -> (String, Style) {
+        let dim = fg(theme::DIM);
+        let text = fg(theme::TEXT);
+        let status = app.status(agent);
+        match self {
+            Self::Role => (role(agent).to_owned(), dim),
+            Self::State => (status.words(), fg(color(status))),
+            Self::Since => (since(app, agent), dim),
+            Self::Repository => (place_of(agent), text),
+            Self::Branch => (agent.branch.clone().unwrap_or_default(), text),
+            Self::Model => (agent.model.clone().unwrap_or_default(), dim),
+            Self::Context => (percent(agent), dim),
+            Self::Changes => (changes_within(agent, width), text),
+            Self::Where if agent.background => ("background".to_owned(), dim),
+            Self::Where => (agent.mission.clone().unwrap_or_default(), dim),
+        }
+    }
+}
+
+/// The columns of All in `room` columns, and the width of the name.
+fn columns(app: &App, items: &[Item], room: u16) -> (u16, Vec<(Column, u16)>) {
+    let mut columns = vec![
+        (Column::Role, 11),
+        (Column::State, 13),
+        (Column::Since, 8),
+        (Column::Repository, 16),
+        (Column::Branch, 20),
+        (Column::Model, 11),
+        (Column::Context, 6),
+        (Column::Changes, 15),
+        (Column::Where, 20),
+    ];
+    let wanted = name_width(app, items, fold_short).clamp(18, 40);
+    let in_words = name_width(app, items, fold_words).clamp(32, 56);
+    let width = |columns: &[(Column, u16)]| columns.iter().map(|c| c.1).sum::<u16>();
+    // The mission is above the row, already: its column goes first, for words.
+    if width(&columns) + in_words > room {
+        columns.retain(|c| c.0 != Column::Where);
+    }
+    // The optional ones are dropped next, then the others get tighter.
+    for optional in [Column::Role, Column::Branch, Column::Model] {
+        if width(&columns) + wanted <= room {
+            break;
+        }
+        columns.retain(|c| c.0 != optional);
+    }
+    for (column, tight) in [
+        (Column::Repository, 11),
+        (Column::Context, 5),
+        (Column::Since, 7),
+        (Column::Repository, 9),
+        (Column::State, 11),
+    ] {
+        if width(&columns) + wanted <= room {
+            break;
+        }
+        for found in columns.iter_mut().filter(|c| c.0 == column) {
+            found.1 = tight;
+        }
+    }
+    (room.saturating_sub(width(&columns)).min(in_words), columns)
+}
+
+/// The width of the longest name with its indent, its marks and one space.
+fn name_width(app: &App, items: &[Item], fold: fn(&Item) -> String) -> u16 {
+    let widest = items.iter().map(|item| {
+        let name = app.agent(&item.id).map(App::name).unwrap_or_default();
+        2 * item.depth + 4 + name.width() + fold(item).width() + 1
+    });
+    u16::try_from(widest.max().unwrap_or(0)).unwrap_or(u16::MAX)
+}
+
+/// What a folded row says of what it hides.
+fn fold_words(item: &Item) -> String {
+    let agents = |n: usize| if n == 1 { "agent" } else { "agents" };
+    match (item.hidden, item.waiting) {
+        (0, _) => String::new(),
+        (hidden, 0) => format!(" · {hidden} {}", agents(hidden)),
+        (hidden, waiting) => {
+            let verb = if waiting == 1 { "waits" } else { "wait" };
+            format!(" · {hidden} {}, {waiting} {verb}", agents(hidden))
+        }
+    }
+}
+
+/// The same, where the name leaves no room for words.
+fn fold_short(item: &Item) -> String {
+    match item.hidden {
+        0 => String::new(),
+        hidden => format!(" +{hidden}"),
+    }
+}
+
+/// Draws the name of a row: its indent, its fold, its state, what it hides.
+fn name(app: &App, buffer: &mut Buffer, x: u16, y: u16, width: u16, item: &Item) {
+    let selected = Some(&item.id) == app.selected.as_ref();
+    let indent = u16::try_from(2 * item.depth).unwrap_or(0).min(width);
+    let x = x + indent;
+    let room = width.saturating_sub(indent);
+    let fold = match item.fold {
+        Some(true) => "▸",
+        Some(false) => "▾",
+        None => " ",
+    };
+    put(buffer, x, y, room.min(1), fold, fg(theme::MAUVE));
+    let words_style = if item.waiting > 0 {
+        bold(app.pulse(theme::RED.into(), 1_000))
+    } else {
+        fg(theme::DIM)
+    };
+    let (label, label_style, at) = if let Some(agent) = app.agent(&item.id) {
+        let status = app.status(agent);
+        let lead = matches!(agent.place, Place::Lead | Place::Mission);
+        let (mark, mark_color): (&str, Color) = if item.waiting > 0 {
+            ("◉", app.pulse(theme::RED.into(), 1_000))
+        } else if lead && !status.waits_for_you() {
+            ("◆", theme::MAUVE.into())
+        } else if status == Status::Working {
+            (app.spinner("●"), color(status))
+        } else {
+            (
+                glyph(app, status),
+                app.call_of(agent, status).unwrap_or_else(|| color(status)),
+            )
+        };
+        put(
+            buffer,
+            x + 2,
+            y,
+            room.saturating_sub(2).min(1),
+            mark,
+            fg(mark_color),
+        );
+        let style = if selected {
+            bold(theme::LAVENDER)
+        } else if item.context {
+            fg(theme::DIM)
+        } else {
+            fg(theme::TEXT)
+        };
+        (App::name(agent), style, 4)
+    } else {
+        let style = if selected {
+            bold(theme::LAVENDER)
+        } else {
+            bold(theme::MAUVE)
+        };
+        (Section::Own.title().to_owned(), style, 2)
+    };
+    // What is hidden is said in words if they fit, and the name is cut first.
+    let room = room.saturating_sub(at + 1);
+    let mut words = fold_words(item);
+    if label.width() + words.width() > usize::from(room) {
+        words = fold_short(item);
+    }
+    let said = u16::try_from(words.width()).unwrap_or(0).min(room);
+    let label = fit(&label, usize::from(room - said));
+    let after = put(buffer, x + at, y, room - said, &label, label_style);
+    put(buffer, after, y, said, &words, words_style);
+}
+
+/// Draws the rows of `items` that fit, the selection among them, under a line
+/// of titles; returns how many are drawn.
+fn table(
+    app: &mut App,
+    buffer: &mut Buffer,
+    inside: Rect,
+    items: &[Item],
+    (name_width, columns): (u16, &[(Column, u16)]),
+) -> u16 {
+    let left = inside.x + 2;
+    let mut x = left + name_width;
+    put(
+        buffer,
+        left + 4,
+        inside.y,
+        name_width.saturating_sub(5),
+        "NAME",
+        bold(theme::MAUVE),
+    );
+    for (column, width) in columns {
+        let room = width.saturating_sub(1);
+        let title = match column.title() {
+            "REPOSITORY" if room < 10 => "REPO",
+            title => title,
+        };
+        put(buffer, x, inside.y, room, title, bold(theme::MAUVE));
+        x += width;
+    }
+    let top = inside.y + 2;
+    let visible = usize::from(inside.bottom().saturating_sub(top));
+    let at = items
+        .iter()
+        .position(|i| Some(&i.id) == app.selected.as_ref())
+        .unwrap_or(0);
+    let skip = (at + 1).saturating_sub(visible);
+    let mut hits = Vec::new();
+    let mut y = top;
+    for item in items.iter().skip(skip).take(visible) {
+        if Some(&item.id) == app.selected.as_ref() {
+            put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
+        }
+        name(app, buffer, left, y, name_width, item);
+        if let Some(agent) = app.agent(&item.id) {
+            let mut x = left + name_width;
+            for (column, width) in columns {
+                let room = width.saturating_sub(1);
+                let (text, style) = column.text(app, agent, room);
+                let style = if item.context { fg(theme::DIM) } else { style };
+                put(buffer, x, y, room, &text, style);
+                x += width;
+            }
+        }
+        // A parent shown for the filter is not one of its matches.
+        if !item.context {
+            hits.push((Rect::new(inside.x, y, inside.width, 1), item.id.clone()));
+        }
+        y += 1;
+    }
+    app.hits.extend(hits);
+    y - top
+}
+
+/// Every agent, under the one that leads it.
+pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    let frame = if app.zone == Zone::View {
+        Frame::Focused
+    } else {
+        Frame::Plain
+    };
+    let count = app.urgent().len();
+    let inside = boxed(buffer, area, &format!("ALL · {count}"), frame);
+    if area.width > 40 {
+        put(
+            buffer,
+            area.right() - 22,
+            area.y,
+            20,
+            " most urgent first ",
+            fg(theme::DIM),
+        );
+    }
+    if inside.height < 3 {
+        return;
+    }
+    let taught = if app.newcomer() && count > 0 {
+        crate::teach::first_sessions(usize::from(inside.width.saturating_sub(4).min(90)))
+    } else {
+        Vec::new()
+    };
+    // The list keeps three rows at least; the lines take what is left.
+    let under = u16::try_from(taught.len() + 1).unwrap_or(0);
+    let teaches = !taught.is_empty() && inside.height >= under + 5;
+    let list = Rect {
+        height: inside.height - if teaches { under } else { 0 },
+        ..inside
+    };
+    let items = rows::all(app);
+    let (width, columns) = columns(app, &items, inside.width.saturating_sub(3));
+    let drawn = table(app, buffer, list, &items, (width, &columns));
+    if teaches {
+        let width = inside.width.saturating_sub(2);
+        for (y, line) in (inside.y + 3 + drawn..).zip(&taught) {
+            put(buffer, inside.x + 2, y, width, line, fg(theme::DIM));
+        }
+    }
+}

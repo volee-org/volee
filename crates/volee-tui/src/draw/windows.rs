@@ -190,7 +190,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  tab esc      next zone, rail    ← →  fold its section",
+            "  tab esc      next zone, rail    ← →  fold (rail, All)",
             text,
         ),
         ("  . /          show what ended, filter", text),

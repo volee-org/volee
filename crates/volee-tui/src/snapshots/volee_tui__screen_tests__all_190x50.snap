@@ -6,17 +6,17 @@ expression: "screen(&mut app, width, height)"
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ LEADS ──────────────────── │ ┃    NAME                           ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE               ┃
+│ ▾ LEADS ──────────────────── │ ┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE                ┃
 │   ◆ lead-shop              ◉ │ ┃                                                                                                                                                           ┃
-│                              │ ┃▸ ◉ api-orders                     worker     permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3    checkout            ┃
-│ ▾ MISSIONS ───────────────── │ ┃  ✓ docs-api                       worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1      checkout            ┃
-│   ◆ auth-refactor          ● │ ┃  ● web-checkout                   worker     working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1      checkout            ┃
-│   ◆ checkout               ◉ │ ┃  ● auth-refactor                  mission    working      7 min   shop-api        main                Opus 5.5   38%                                      ┃
-│                              │ ┃  ● nightly-deps                   on its own working      1 h     shop            deps                Opus 5.5   38%                  background          ┃
-│ ▾ ON THEIR OWN ───────────── │ ┃  ◉ checkout                       mission    1 waits      12 min  shop            main                Opus 5.5   38%                  checkout            ┃
-│   ● nightly-deps           ● │ ┃  ◉ lead-shop                      lead       1 waits      41 min  shop            main                Opus 5.5   38%                                      ┃
-│   ○ try-ratatui            ○ │ ┃  ○ try-ratatui                    on its own idle         52 min  sandbox         main                           ?                                        ┃
-│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃  ▾ ◆ lead-shop                   lead       1 waits      41 min  shop            main                Opus 5.5   38%                                       ┃
+│ ▾ MISSIONS ───────────────── │ ┃    ▾ ◆ checkout                  mission    1 waits      12 min  shop            main                Opus 5.5   38%                  checkout             ┃
+│   ◆ auth-refactor          ● │ ┃▸       ◉ api-orders              worker     permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3    checkout             ┃
+│   ◆ checkout               ◉ │ ┃        ✓ docs-api                worker     finished     26 min  shop-docs       docs/orders         Haiku 4.5  38%   +40 −0 ↑1      checkout             ┃
+│                              │ ┃        ● web-checkout            worker     working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1      checkout             ┃
+│ ▾ ON THEIR OWN ───────────── │ ┃      ◆ auth-refactor             mission    working      7 min   shop-api        main                Opus 5.5   38%                                       ┃
+│   ● nightly-deps           ● │ ┃  ▾ ON THEIR OWN                                                                                                                                           ┃
+│   ○ try-ratatui            ○ │ ┃      ● nightly-deps              on its own working      1 h     shop            deps                Opus 5.5   38%                  background           ┃
+│                              │ ┃      ○ try-ratatui               on its own idle         52 min  sandbox         main                           ?                                         ┃
 │                              │ ┃                                                                                                                                                           ┃
 ╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
 ╭─ worker · api-orders ────────╮ ┃                                                                                                                                                           ┃

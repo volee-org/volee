@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/rows/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees
+ ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ ALL · 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ────────────── │ ┃      NAME             STATE      SINCE  REPO     CTX  CHANGES         ┃
+│   ◆ lead-shop        ● │ ┃                                                                       ┃
+│                        │ ┃  ▾ ◆ lead-shop        working    12 min shop     38%                  ┃
+│ ▾ MISSIONS ─────────── │ ┃    ▸ ◆ mission-bi… +3 idle       9 min  shop     38%                  ┃
+│   ◆ mission-billing  ○ │ ┃    ▾ ◆ mission-mobile idle       9 min  shop     38%                  ┃
+│   ◆ mission-mobile   ○ │ ┃        ✓ push-notices finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
+│▸  ◆ mission-search   ○ │ ┃        ● onboarding   working    2 min  shop-ios 38%  +212 −18 ↑2     ┃
+│                        │ ┃        ● offline-cart working    10 min shop-ios 38%  +132 −18 ↑2     ┃
+│ ▾ ON THEIR OWN ─────── │ ┃▸   ▸ ◆ mission-se… +3 idle       9 min  shop     38%                  ┃
+│   ○ nightly-deps     ○ │ ┃  ▾ ON THEIR OWN                                                       ┃
+│   ○ try-ratatui      ○ │ ┃      ○ nightly-deps   idle       52 min sandbox  38%                  ┃
+│                        │ ┃      ○ try-ratatui    idle       52 min sandbox  38%                  ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ mission · mission-search · idle ────────────────────────────────────────────────────── 9 min ─╮
+│ Waits for its next instruction.                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ shop · main · mission                                                                            │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL   mission-search                       ↵ view   o open   / filter   ␣ menu   ? help   q quit

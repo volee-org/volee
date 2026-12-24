@@ -263,3 +263,97 @@ pub(crate) fn snapshot() -> Snapshot {
         missions: Vec::new(),
     }
 }
+
+/// A lead with three missions of three to four workers, twelve agents under
+/// it, more than any screen shows as cards, and sessions on their own.
+pub(crate) fn big() -> Snapshot {
+    use AgentState::{Done, Idle, Working};
+    let mut machine = Snapshot {
+        agents: vec![agent(
+            "lead-shop",
+            Place::Lead,
+            None,
+            "shop",
+            "main",
+            Working,
+            12,
+        )],
+        updated_at: Some(NOW),
+        ..Snapshot::default()
+    };
+    let teams: [(&str, &[(&str, &str)]); 3] = [
+        (
+            "billing",
+            &[
+                ("invoices", "shop-api"),
+                ("taxes", "shop-api"),
+                ("receipts", "shop-web"),
+            ],
+        ),
+        (
+            "search",
+            &[
+                ("index", "shop-search"),
+                ("results-page", "shop-web"),
+                ("typo-tolerance", "shop-search"),
+            ],
+        ),
+        (
+            "mobile",
+            &[
+                ("onboarding", "shop-ios"),
+                ("push-notices", "shop-api"),
+                ("offline-cart", "shop-ios"),
+            ],
+        ),
+    ];
+    for (mission, workers) in teams {
+        let id = format!("mission-{mission}");
+        let mut above = agent(
+            &id,
+            Place::Mission,
+            Some("lead-shop"),
+            "shop",
+            "main",
+            Idle,
+            9,
+        );
+        above.mission = Some(mission.to_owned());
+        described(
+            &mut above,
+            &format!("Coordinates {mission}"),
+            DescribedBy::Model,
+        );
+        machine.agents.push(above);
+        for (at, (name, repo)) in workers.iter().enumerate() {
+            let state = if at == 1 { Done } else { Working };
+            let since = i64::try_from(at).unwrap_or(0) * 4 + 2;
+            let branch = format!("feat/{name}");
+            let mut worker = agent(name, Place::Worker, Some(&id), repo, &branch, state, since);
+            worker.mission = Some(mission.to_owned());
+            worker.finished = at == 1;
+            worker.changes = Some(changes(4, 212 - 40 * u32::try_from(at).unwrap_or(0), 18, 2));
+            described(
+                &mut worker,
+                &format!("Builds the {name} of {mission}"),
+                DescribedBy::Model,
+            );
+            for n in 0..(at + 1) * 2 {
+                let n = i64::try_from(n).unwrap_or(0);
+                worker.drones.push(subagent(
+                    &format!("{name}-{n}"),
+                    "Explore",
+                    &format!("reads part {n} of {name}"),
+                    n + 2,
+                    (n % 2 == 1).then_some(n),
+                ));
+            }
+            machine.agents.push(worker);
+        }
+    }
+    for name in ["nightly-deps", "try-ratatui"] {
+        let own = agent(name, Place::Own, None, "sandbox", "main", Idle, 52);
+        machine.agents.push(own);
+    }
+    machine
+}

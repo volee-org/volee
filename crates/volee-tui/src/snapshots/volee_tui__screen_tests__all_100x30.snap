@@ -6,17 +6,17 @@ expression: "screen(&mut app, width, height)"
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ LEADS ────────────── │ ┃    NAME              STATE        SINCE   REPOSITORY      CTX   CHANGES
+│ ▾ LEADS ────────────── │ ┃      NAME             STATE      SINCE  REPO     CTX  CHANGES         ┃
 │   ◆ lead-shop        ◉ │ ┃                                                                       ┃
-│                        │ ┃▸ ◉ api-orders        permission   12 min  shop-api        38%   +212 …┃
-│ ▾ MISSIONS ─────────── │ ┃  ✓ docs-api          finished     26 min  shop-docs       38%   +40 −…┃
-│   ◆ auth-refactor    ● │ ┃  ● web-checkout      working      3 min   shop-web        22%   +96 −…┃
-│   ◆ checkout         ◉ │ ┃  ● auth-refactor     working      7 min   shop-api        38%         ┃
-│                        │ ┃  ● nightly-deps      working      1 h     shop            38%         ┃
-│ ▾ ON THEIR OWN ─────── │ ┃  ◉ checkout          1 waits      12 min  shop            38%         ┃
-│   ● nightly-deps     ● │ ┃  ◉ lead-shop         1 waits      41 min  shop            38%         ┃
-│   ○ try-ratatui      ○ │ ┃  ○ try-ratatui       idle         52 min  sandbox         ?           ┃
-│                        │ ┃                                                                       ┃
+│                        │ ┃  ▾ ◆ lead-shop        1 waits    41 min shop     38%                  ┃
+│ ▾ MISSIONS ─────────── │ ┃    ▾ ◆ checkout       1 waits    12 min shop     38%                  ┃
+│   ◆ auth-refactor    ● │ ┃▸       ◉ api-orders   permission 12 min shop-api 38%  +212 −18 ↑3     ┃
+│   ◆ checkout         ◉ │ ┃        ✓ docs-api     finished   26 min shop-do… 38%  +40 −0 ↑1       ┃
+│                        │ ┃        ● web-checkout working    3 min  shop-web 22%  +96 −4 ↑1       ┃
+│ ▾ ON THEIR OWN ─────── │ ┃      ◆ auth-refactor  working    7 min  shop-api 38%                  ┃
+│   ● nightly-deps     ● │ ┃  ▾ ON THEIR OWN                                                       ┃
+│   ○ try-ratatui      ○ │ ┃      ● nightly-deps   working    1 h    shop     38%                  ┃
+│                        │ ┃      ○ try-ratatui    idle       52 min sandbox  ?                    ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃

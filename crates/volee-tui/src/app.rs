@@ -321,6 +321,8 @@ pub struct App {
     pub selected: Option<String>,
     /// Whether ended sessions and old subagents are shown.
     pub show_hidden: bool,
+    /// How the person arranged the views, kept from one start to the next.
+    pub(crate) kept: crate::kept::Kept,
     /// Whether the closed missions are unfolded.
     pub closed_open: bool,
     /// The filter typed after `/`.
@@ -452,8 +454,8 @@ impl App {
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
-        let on_closed =
-            self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
+        let on_closed = self.on_the_heading()
+            || self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
         // An agent that ended and left the list is not a selection to keep.
         let left = self.selected_agent().is_none_or(|a| !self.shown(a));
         if left && !asked && !on_closed {
@@ -613,8 +615,12 @@ impl App {
 
     /// Whether the agent is listed now.
     pub(crate) fn shown(&self, agent: &UiAgent) -> bool {
-        (self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone)
-            && self.matches(agent)
+        self.listed(agent) && self.matches(agent)
+    }
+
+    /// Whether the agent would be listed without the filter.
+    pub(crate) fn listed(&self, agent: &UiAgent) -> bool {
+        self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone
     }
 
     /// The closed missions that match the filter, the newest first.
@@ -682,22 +688,25 @@ impl App {
             .iter()
             .filter(|a| self.shown(a))
             .collect();
-        agents.sort_by_key(|agent| {
-            let status = self.status(agent);
-            let since = agent.since.unwrap_or(0);
-            let order = if status.waits_for_you() {
-                since
-            } else {
-                -since
-            };
-            (
-                status.rank(),
-                order,
-                Self::name(agent),
-                agent.session_id.clone(),
-            )
-        });
+        agents.sort_by_cached_key(|agent| self.urgency(agent));
         agents
+    }
+
+    /// The place of an agent among others: the smallest is the most urgent.
+    pub(crate) fn urgency(&self, agent: &UiAgent) -> impl Ord + use<> {
+        let status = self.status(agent);
+        let since = agent.since.unwrap_or(0);
+        let order = if status.waits_for_you() {
+            since
+        } else {
+            -since
+        };
+        (
+            status.rank(),
+            order,
+            Self::name(agent),
+            agent.session_id.clone(),
+        )
     }
 
     /// The section of the rail an agent is in, if it has a line there.
@@ -768,7 +777,11 @@ impl App {
                 ids(waiting.into_iter().chain(finished).collect())
             }
             _ => match self.view {
-                View::All => ids(self.urgent()),
+                View::All => crate::rows::all(self)
+                    .into_iter()
+                    .filter(|item| !item.context)
+                    .map(|item| item.id)
+                    .collect(),
                 View::Messages => self.messages(),
                 View::Tree => crate::tree::rows(self)
                     .iter()
@@ -827,6 +840,7 @@ impl App {
     fn arrow(&mut self, key: KeyCode) {
         let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
         let tree = self.view == View::Tree && self.zone == Zone::View && !on_rail;
+        let all = self.view == View::All && self.zone == Zone::View && !on_rail;
         if tree && !self.outline {
             self.link_step(key);
             return;
@@ -847,6 +861,8 @@ impl App {
                     self.folded.remove(&section);
                 }
             }
+            KeyCode::Left if all => self.fold(),
+            KeyCode::Right if all => self.unfold(),
             KeyCode::Left if tree => {
                 if let Some(parent) = self.selected_agent().and_then(|a| a.parent.clone()) {
                     self.selected = Some(parent);
@@ -1476,6 +1492,14 @@ impl App {
                 Err(why) => self.say(why),
             },
             KeyCode::Char(c @ '1'..='5') => {
+                // Only All has the heading: elsewhere, what it heads.
+                if self.selected.as_deref() == Some(crate::rows::OWN) {
+                    let first = self
+                        .section(Section::Own)
+                        .first()
+                        .map(|a| a.session_id.clone());
+                    self.selected = first;
+                }
                 self.view = View::ALL[usize::from(c as u8 - b'1')];
                 self.opened = true;
                 if self.zone == Zone::Column || matches!(c, '3'..='5') {
@@ -1510,6 +1534,9 @@ impl App {
                 } else {
                     self.zone = Zone::Rail;
                 }
+            }
+            KeyCode::Enter if self.view == View::All && self.on_the_heading() => {
+                self.toggle_own();
             }
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
                 self.closed_open = !self.closed_open;

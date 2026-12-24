@@ -59,7 +59,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | Key | View | Holds |
 | --- | --- | --- |
 | `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen |
-| `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
+| `2` | **All** | [Every agent under the one that leads it](#all-as-a-tree), the most urgent first among its neighbours: state, since when, repository, model, context, changes |
 | `3` | **Messages** | Two tabs, `←` `→` go from one to the other: what waits for you, then the finished work to read; and [what the agents wrote to one another](#between-agents) |
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
 | `5` | **Worktrees** | The worktrees of your repositories |
@@ -112,6 +112,24 @@ line says so: none acts on what you have not seen. In the views, moving, `/`,
 and `esc` still work, but `esc` waits like the others where it would interrupt an
 agent. A text you were writing stays in a window that says why; `esc` closes it.
 The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
+
+## All, as a tree
+
+`2` lists the leads with their missions and workers under them, then the
+sessions ON THEIR OWN. Only the name moves with the depth: the columns stay.
+
+- `←` folds a row, `→` unfolds it. On a row with nothing under it, `←` goes to
+  the one above. The heading ON THEIR OWN folds too.
+- A folded row says how many agents it hides (`· 3 agents`, or `+3` without
+  room). When one of them waits for you, the row turns red and says it.
+- Among neighbours the most urgent comes first, and a branch where someone waits
+  before the others.
+- The selected agent is never hidden: a fold that holds it is shown open while it
+  is selected.
+- `/` shows each match with what is above it, greyed, even inside a fold.
+
+What is folded is kept in `view.json`, in volee's
+[state directory](installation.md), from one start to the next.
 
 ## The menu
 

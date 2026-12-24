@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/rows/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
+ ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9  ·  launched 18  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ ALL · 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ──────────────────── │ ┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE                ┃
+│▸  ◆ lead-shop              ● │ ┃                                                                                                                                                           ┃
+│                              │ ┃▸ ▾ ◆ lead-shop                   lead       working      12 min  shop            main                Opus 5.5   38%                                       ┃
+│ ▾ MISSIONS ───────────────── │ ┃    ▾ ◆ mission-billing           mission    idle         9 min   shop            main                Opus 5.5   38%                  billing              ┃
+│   ◆ mission-billing        ○ │ ┃        ✓ taxes                   worker     finished     6 min   shop-api        feat/taxes          Opus 5.5   38%   +172 −18 ↑2    billing              ┃
+│   ◆ mission-mobile         ○ │ ┃        ● invoices                worker     working      2 min   shop-api        feat/invoices       Opus 5.5   38%   +212 −18 ↑2    billing              ┃
+│   ◆ mission-search         ○ │ ┃        ● receipts                worker     working      10 min  shop-web        feat/receipts       Opus 5.5   38%   +132 −18 ↑2    billing              ┃
+│                              │ ┃    ▾ ◆ mission-mobile            mission    idle         9 min   shop            main                Opus 5.5   38%                  mobile               ┃
+│ ▾ ON THEIR OWN ───────────── │ ┃        ✓ push-notices            worker     finished     6 min   shop-api        feat/push-notices   Opus 5.5   38%   +172 −18 ↑2    mobile               ┃
+│   ○ nightly-deps           ○ │ ┃        ● onboarding              worker     working      2 min   shop-ios        feat/onboarding     Opus 5.5   38%   +212 −18 ↑2    mobile               ┃
+│   ○ try-ratatui            ○ │ ┃        ● offline-cart            worker     working      10 min  shop-ios        feat/offline-cart   Opus 5.5   38%   +132 −18 ↑2    mobile               ┃
+│                              │ ┃    ▾ ◆ mission-search            mission    idle         9 min   shop            main                Opus 5.5   38%                  search               ┃
+│                              │ ┃        ✓ results-page            worker     finished     6 min   shop-web        feat/results-page   Opus 5.5   38%   +172 −18 ↑2    search               ┃
+╰─ ? keys ─────────────────────╯ ┃        ● index                   worker     working      2 min   shop-search     feat/index          Opus 5.5   38%   +212 −18 ↑2    search               ┃
+╭─ lead · lead-shop ───────────╮ ┃        ● typo-tolerance          worker     working      10 min  shop-search     feat/typo-tolerance Opus 5.5   38%   +132 −18 ↑2    search               ┃
+│ repo     shop                │ ┃  ▾ ON THEIR OWN                                                                                                                                           ┃
+│ branch   main                │ ┃      ○ nightly-deps              on its own idle         52 min  sandbox         main                Opus 5.5   38%                                       ┃
+│ model    Opus 5.5            │ ┃      ○ try-ratatui               on its own idle         52 min  sandbox         main                Opus 5.5   38%                                       ┃
+│ ctx      38%                 │ ┃                                                                                                                                                           ┃
+│ state    ● working 12 min    │ ┃                                                                                                                                                           ┃
+│ role     lead                │ ┃                                                                                                                                                           ┃
+│ where    a terminal          │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ lead · lead-shop · working ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
+│ working                                                                                                                                                                                    │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│ shop · main · lead                                                                                                                                                                         │
+│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL   lead-shop                                                                                                                      ↵ view   o open   / filter   ␣ menu   ? help   q quit

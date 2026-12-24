@@ -12,7 +12,7 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ MISSIONS ──┃    f2           in the view: what waits for you, while its badge…  ┃ts       38%  ┃
 │   ◆ auth-refa┃    o            open: everything volee knows of the agent          ┃ssion    38%  ┃
 │   ◆ checkout ┃    1-5          Tree, All, Messages (← → its tabs), Journal, Wor…  ┃    ● 2 min   ┃
-│              ┃    tab esc      next zone, rail    ← →  fold its section           ┃    ● 4 min   ┃
+│              ┃    tab esc      next zone, rail    ← →  fold (rail, All)           ┃    ● 4 min   ┃
 │ ▾ ON THEIR OW┃    . /          show what ended, filter                            ┃    ● 5 min   ┃
 │   ● nightly-d┃    L            link a session to a lead or a mission              ┃    ● 30 min  ┃
 │   ○ try-ratat┃    Z  P  z      ignore a project, list projects, take back         ┃    ✓ 3 min   ┃
