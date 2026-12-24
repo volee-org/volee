@@ -225,6 +225,37 @@ pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
 or `shift+enter` shows the agent in the multiplexer volee runs in instead: its
 pane, else a new tab.
 
+### What waits for you while you are in an agent
+
+While another agent waits for you, a red badge shows in the bottom line:
+
+```text
+ LIVE   keys go to boss    ● 2 FOR YOU  f2 opens  drones: question        ctrl+q back to volee
+```
+
+It counts the permissions and the questions that need you. It does not count
+finished work, a question its lead has first, nor what the agent in front of you
+asks. The name of who just asked stays for a few seconds. With nothing waiting,
+there is no badge. On a narrow screen the badge stays and the other words go.
+
+`f2` ([`view.requests`](configuration.md#view) changes the key), or a click on
+the badge, opens them in a window over the conversation: a list, or the request
+itself when there is only one. The keys are those of any
+request (see [Keys](#keys)). Once you answered, the window closes and
+you are where you were, typing to your agent.
+
+- While the window is open, nothing you type reaches the agent. It never opens
+  and never closes by itself: a request answered elsewhere leaves it open, and
+  it says so.
+- A key typed within 0.3 s of the closing is dropped, so that a second `↵` is
+  not sent to the agent.
+- A request volee does not hold is asked in the agent's own terminal: `↵` opens
+  that agent.
+- While the badge shows, `f2` is volee's. The rest of the time it goes to the
+  agent.
+
+The decision is [ADR 0040](../adr/0040-requests-over-the-live-view.md).
+
 ## The diff
 
 `d` opens the diff in a popup over volee, with or without a multiplexer: about

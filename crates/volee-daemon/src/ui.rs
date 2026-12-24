@@ -10,7 +10,7 @@ mod records;
 mod registry;
 mod roles;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -320,6 +320,8 @@ async fn feed(
         match built {
             Ok(mut snapshot) => {
                 snapshot.lead_answers = shared.delegation.on();
+                snapshot.lead_first =
+                    crate::delegation::lead_first(&snapshot, shared.settings.reports);
                 // The time of the reading moves at every poll and is not a
                 // change.
                 let same = |a: &Snapshot, b: &Snapshot| {
@@ -329,6 +331,7 @@ async fn feed(
                         && a.missions == b.missions
                         && a.settled == b.settled
                         && a.lead_answers == b.lead_answers
+                        && a.lead_first == b.lead_first
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
@@ -984,7 +987,7 @@ impl Sources {
     }
 
     /// The pane variables of the session's last start.
-    fn pane_variables(&self, session: &str) -> std::collections::BTreeMap<String, String> {
+    fn pane_variables(&self, session: &str) -> BTreeMap<String, String> {
         self.digest(session).pane.clone()
     }
 
@@ -1073,6 +1076,7 @@ impl Sources {
             missions,
             settled,
             lead_answers: false,
+            lead_first: BTreeMap::new(),
         }
     }
 

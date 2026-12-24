@@ -525,6 +525,10 @@ pub struct Settings {
     /// that default.
     #[serde(default)]
     pub back: String,
+    /// The key that opens the requests that wait from the live view, such as
+    /// `f2`; empty for that default.
+    #[serde(default)]
+    pub requests: String,
     /// Whether the terminal interface animates; `false` until the daemon says.
     #[serde(default = "on")]
     pub animations: bool,

@@ -191,6 +191,35 @@ pub(crate) struct Form {
     extended_at: i64,
 }
 
+/// What the keys acted on, put aside while something else takes them.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Kept {
+    mode: Mode,
+    form: Option<Form>,
+    scroll: u16,
+    cursor: usize,
+}
+
+impl Act {
+    /// Puts aside what the keys act on.
+    pub(crate) fn put_aside(&mut self) -> Kept {
+        Kept {
+            mode: std::mem::take(&mut self.mode),
+            form: self.form.take(),
+            scroll: std::mem::take(&mut self.scroll),
+            cursor: std::mem::take(&mut self.cursor),
+        }
+    }
+
+    /// Gives it back.
+    pub(crate) fn take_back(&mut self, kept: Kept) {
+        self.mode = kept.mode;
+        self.form = kept.form;
+        self.scroll = kept.scroll;
+        self.cursor = kept.cursor;
+    }
+}
+
 /// The state of stage 3.
 #[derive(Clone, Debug, Default)]
 pub struct Act {
@@ -400,9 +429,12 @@ impl App {
                 .map_or(
                     "answered in the terminal, or its hold ran out and the terminal asks now",
                     |settled| settled.how.as_str(),
-                );
-            let words = format!("This request is gone: it was {how}.");
-            self.told("gone", &words);
+                )
+                .to_owned();
+            if !self.ask_is_gone(&how) {
+                let words = format!("This request is gone: it was {how}.");
+                self.told("gone", &words);
+            }
         }
         self.arm();
     }
@@ -411,15 +443,8 @@ impl App {
     /// nothing to decide or read.
     pub(crate) fn open_selected(&mut self) -> Option<Option<Effect>> {
         let selected = self.selected.clone()?;
-        if let Some((id, kind)) = self.decision(&selected).map(|c| (c.id.clone(), c.kind)) {
-            self.close();
-            if kind == DecisionKind::Question {
-                self.act.form = Some(Form {
-                    id: id.clone(),
-                    ..Form::default()
-                });
-            }
-            self.act.mode = Mode::Request(id);
+        if let Some(id) = self.decision(&selected).map(|card| card.id.clone()) {
+            self.open_card(&id);
             return Some(None);
         }
         let agent = self.agent(&selected)?;
@@ -427,6 +452,22 @@ impl App {
             return None;
         }
         Some(Some(self.open_work(selected)))
+    }
+
+    /// Opens the held request `id`, whole.
+    pub(crate) fn open_card(&mut self, id: &str) {
+        let cards = &self.snapshot.decisions;
+        let Some(kind) = cards.iter().find(|c| c.id == id).map(|c| c.kind) else {
+            return;
+        };
+        self.close();
+        if kind == DecisionKind::Question {
+            self.act.form = Some(Form {
+                id: id.to_owned(),
+                ..Form::default()
+            });
+        }
+        self.act.mode = Mode::Request(id.to_owned());
     }
 
     fn open_work(&mut self, session: String) -> Effect {
@@ -701,7 +742,10 @@ impl App {
         if self.popup.is_some() {
             return self.popup_paste(pasted);
         }
-        if self.live.is_some() {
+        if self.asks.is_none() && self.live.is_some() {
+            if self.late_for_the_asks() {
+                return None;
+            }
             return self.live_paste(pasted);
         }
         let clean: String = pasted.replace("\r\n", "\n").replace('\r', "\n");
@@ -1565,6 +1609,7 @@ impl App {
         let reading = u64::try_from(crate::talk::PACE_MS).unwrap_or(2_000);
         counting
             .then_some(1000)
+            .or_else(|| self.asks_move().then_some(1000))
             .or_else(|| self.read_waits().then_some(reading))
     }
 

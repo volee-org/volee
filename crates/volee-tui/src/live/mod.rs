@@ -9,7 +9,10 @@ pub(crate) mod io;
 #[cfg(test)]
 mod tests;
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::Position;
 use volee_core::chord::{Chord, ChordKey};
 use volee_live::{Code, Frame, Input, Key, Update};
 
@@ -303,11 +306,15 @@ impl App {
     /// to the agent.
     pub(crate) fn live_key(&mut self, key: KeyEvent) -> Option<Effect> {
         let back = self.back_key();
-        let view = self.live.as_mut()?;
         if is(back, key) {
             self.live = None;
             return None;
         }
+        if self.opens_asks(key) {
+            self.open_asks();
+            return None;
+        }
+        let view = self.live.as_mut()?;
         if view.typing() {
             return relayed(key).map(|key| Effect::Relay(Input::Key(key)));
         }
@@ -328,6 +335,13 @@ impl App {
     }
 
     pub(crate) fn live_mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
+        let at = Position::new(mouse.column, mouse.row);
+        if mouse.kind == MouseEventKind::Down(MouseButton::Left)
+            && self.watch.at.is_some_and(|badge| badge.contains(at))
+        {
+            self.open_asks();
+            return None;
+        }
         let view = self.live.as_ref().filter(|v| v.typing())?;
         wheel(&view.placed, mouse).map(Effect::Relay)
     }

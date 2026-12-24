@@ -142,13 +142,16 @@ pub struct Config {
     pub theme: Option<String>,
 }
 
-/// The live view of an agent (`view = { back = "ctrl+q" }`).
+/// The live view of an agent (`view = { back = "ctrl+q", requests = "f2" }`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct LiveViewSettings {
     /// The key that leaves the view: `ctrl+<key>`, `alt+<key>` or `f1` to
     /// `f12`. `ctrl+q` when unset.
     pub back: Option<String>,
+    /// The key that opens, over the view, what waits for the person. `f2`
+    /// when unset (`f3` when `back` is `f2`). It is taken only while something waits.
+    pub requests: Option<String>,
 }
 
 /// Where an editor runs.
@@ -689,6 +692,17 @@ impl Config {
             back.parse::<volee_core::chord::Chord>()
                 .map_err(|error| invalid(format!("view.back: {error}")))?;
         }
+        if let Some(requests) = &self.view.requests {
+            let requests = requests
+                .parse::<volee_core::chord::Chord>()
+                .map_err(|error| invalid(format!("view.requests: {error}")))?;
+            let back = self.view.back.as_deref().unwrap_or("ctrl+q").parse();
+            if back.is_ok_and(|back: volee_core::chord::Chord| back == requests) {
+                return Err(invalid(format!(
+                    "view.requests and view.back are both {requests}: give one another key"
+                )));
+            }
+        }
         if self.sound.volume.is_some_and(|volume| volume > 100) {
             return Err(invalid("sound.volume must be between 0 and 100".to_owned()));
         }
@@ -1022,6 +1036,15 @@ mod tests {
         assert_eq!(tuned.descriptions.language.as_deref(), Some("french"));
         assert!(parse("return { descriptions = { timeout = 0 } }").is_err());
         assert!(parse("return { descriptions = { colour = 1 } }").is_err());
+    }
+
+    #[test]
+    fn the_two_keys_of_the_live_view_are_not_the_same() {
+        assert!(parse("return { view = { requests = \"alt+a\" } }").is_ok());
+        assert!(parse("return { view = { requests = \"a\" } }").is_err());
+        assert!(parse("return { view = { requests = \"ctrl+q\" } }").is_err());
+        // Written before `requests` existed: still valid.
+        assert!(parse("return { view = { back = \"f2\" } }").is_ok());
     }
 
     #[test]

@@ -92,6 +92,9 @@ return {
   -- view = {
   --   back = "ctrl+q",       -- the key that leaves it: ctrl+<key>, alt+<key>
   --                          -- or f1 to f12
+  --   requests = "f2",       -- the key that opens, over the view, what waits
+  --                          -- for you elsewhere; taken only while the red
+  --                          -- badge shows
   -- },
 
   -- Animations of the terminal interface (cards that unfold, messages that

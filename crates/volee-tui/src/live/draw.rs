@@ -256,55 +256,109 @@ fn back_to(app: &App) -> &'static str {
     }
 }
 
-fn bottom(app: &App, view: &LiveView, buffer: &mut Buffer) {
+fn wide(text: &str) -> u16 {
+    u16::try_from(text.width()).unwrap_or(u16::MAX)
+}
+
+/// The bottom line: where the keys go, the badge of what waits elsewhere, the
+/// way back. On a narrow screen the badge stays and the words go.
+fn bottom(app: &mut App, buffer: &mut Buffer) {
+    let Some(view) = &app.live else {
+        return;
+    };
     let area = buffer.area;
     let y = area.bottom() - 1;
     let back = app.back_key();
     let to = back_to(app);
+    let way = format!("{back} back to {to}");
+    let sent = "nothing you type is sent".to_owned();
     let (mode, tint, says, keys) = match view.phase {
+        _ if app.asks.is_some() => (
+            "FOR YOU",
+            theme::RED,
+            "keys answer here, none goes to the agent".to_owned(),
+            format!("{back} back to {}", view.name),
+        ),
         Phase::Opening => (
             "OPENING",
             theme::YELLOW,
             format!("keys wait for {}", view.name),
-            format!("{back} back to {to}"),
+            way,
         ),
         Phase::Live => (
             "LIVE",
             theme::GREEN,
             format!("keys go to {}", view.name),
-            format!("{back} back to {to}"),
+            way,
         ),
-        Phase::Left(_) | Phase::Gone(_) => (
-            if matches!(view.phase, Phase::Left(_)) {
-                "LEFT"
-            } else {
-                "GONE"
-            },
-            theme::RED,
-            "nothing you type is sent".to_owned(),
-            format!("esc or {back} back to {to}"),
-        ),
-        Phase::Unreachable(_) => (
-            "VIEW",
-            theme::RED,
-            "nothing you type is sent".to_owned(),
-            format!("{back} back to {to}"),
-        ),
+        Phase::Left(_) => ("LEFT", theme::RED, sent, format!("esc or {way}")),
+        Phase::Gone(_) => ("GONE", theme::RED, sent, format!("esc or {way}")),
+        Phase::Unreachable(_) => ("VIEW", theme::RED, sent, way),
+    };
+    // What was said by itself is read here: no window covers the agent.
+    let says = match &app.note {
+        Some(note) if app.now < app.note_until => note.clone(),
+        _ => says,
     };
     let x = put(buffer, 1, y, 12, &format!(" {mode} "), badge(tint)) + 2;
-    let wide = u16::try_from(keys.width()).unwrap_or(0);
-    let at = area.right().saturating_sub(wide + 2);
-    put(
-        buffer,
-        x,
-        y,
-        at.saturating_sub(x + 1),
-        &says,
-        fg(theme::TEXT),
-    );
-    if at > x {
-        put(buffer, at, y, wide, &keys, fg(theme::DIM));
+    let room = area.right().saturating_sub(x + 2);
+    let waiting = if app.asks.is_some() {
+        0
+    } else {
+        app.asks_waiting().len()
+    };
+    if waiting == 0 {
+        app.watch.at = None;
+        let at = area.right().saturating_sub(wide(&keys) + 2);
+        let left = at.saturating_sub(x + 1);
+        put(buffer, x, y, left, &says, fg(theme::TEXT));
+        if at > x {
+            put(buffer, at, y, wide(&keys), &keys, fg(theme::DIM));
+        }
+        return;
     }
+    let mark = format!(" ● {waiting} FOR YOU ");
+    let opens = format!(" {} opens", app.requests_key());
+    let news = app
+        .asks_news()
+        .map_or_else(String::new, |news| format!("  {news}"));
+    let short = format!("{back} back");
+    // What is given up, in order, until the line holds: the end of who just
+    // asked, where the keys go, the words of the way back, who just asked.
+    let cut: String = news.chars().take(26).collect();
+    let tries: [(&str, &str, &str); 6] = [
+        (&says, &news, &keys),
+        ("", &news, &keys),
+        ("", &news, &short),
+        ("", &cut, &short),
+        ("", "", &short),
+        ("", "", ""),
+    ];
+    let opens = if wide(&mark) + wide(&opens) <= room {
+        opens
+    } else {
+        String::new()
+    };
+    let badge_wide = wide(&mark) + wide(&opens);
+    let (says, news, keys) = tries
+        .into_iter()
+        .find(|(says, news, keys)| {
+            let gaps = u16::from(!says.is_empty()) * 3 + u16::from(!keys.is_empty()) * 3;
+            wide(says) + badge_wide + wide(news) + wide(keys) + gaps <= room
+        })
+        .unwrap_or(("", "", ""));
+    let mut x = put(buffer, x, y, room, says, fg(theme::TEXT));
+    if !says.is_empty() {
+        x += 3;
+    }
+    let left = |x: u16| area.right().saturating_sub(x);
+    let from = x;
+    x = put(buffer, x, y, left(x), &mark, badge(theme::RED));
+    x = put(buffer, x, y, left(x), &opens, fg(theme::RED));
+    app.watch.at = Some(Rect::new(from, y, x.saturating_sub(from), 1));
+    put(buffer, x, y, left(x), news, bold(theme::RED));
+    let at = area.right().saturating_sub(wide(keys) + 2);
+    put(buffer, at, y, wide(keys), keys, fg(theme::DIM));
 }
 
 /// A window over the last screen, saying why nothing moves any more.
@@ -387,6 +441,7 @@ pub(crate) fn exact(
 
 /// Draws the view over the whole screen, and notes where the pane went.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
+    app.watch_asks();
     let Some(mut view) = app.live.take() else {
         return;
     };
@@ -394,11 +449,8 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     let body = Rect::new(0, 1, area.width, area.height - 2);
     view.placed = Placed::default();
     view.cursor = None;
-    let mut info = if view.phase == Phase::Opening {
-        "opening…".to_owned()
-    } else {
-        String::new()
-    };
+    let opening = view.phase == Phase::Opening;
+    let mut info = if opening { "opening…" } else { "" }.to_owned();
     if let Some(frame) = &view.frame {
         let (columns, rows) = (frame.columns, frame.rows);
         let framed = columns + 2 <= body.width && rows + 2 <= body.height;
@@ -415,10 +467,8 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
                 let note = if view.multiplexer == "Rex" {
                     format!("the pane is {columns}x{rows}: Rex has not given volee its size")
                 } else {
-                    format!(
-                        "the pane is {columns}x{rows}: volee does not resize a {} pane",
-                        view.multiplexer
-                    )
+                    let whose = view.multiplexer;
+                    format!("the pane is {columns}x{rows}: volee does not resize a {whose} pane")
                 };
                 put(
                     buffer,
@@ -484,9 +534,13 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         }
     }
     header(app, &view, buffer, &info);
-    bottom(app, &view, buffer);
     ended(app, &view, buffer, body);
+    if app.asks.is_some() {
+        view.cursor = None;
+    }
     app.live = Some(view);
+    bottom(app, buffer);
+    crate::asks::draw(app, buffer, body);
 }
 
 #[cfg(test)]

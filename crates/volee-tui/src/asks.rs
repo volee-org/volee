@@ -1,0 +1,498 @@
+//! What waits for the person while they are in an agent's view: the red badge
+//! of the bottom line, and the window its key opens over the conversation.
+//!
+//! The window never opens by itself and never closes by itself: only the
+//! person's own keys do, so a key meant for the agent never answers a
+//! request, and one meant for a request never reaches the agent. The keys that
+//! follow the closing at once are dropped: they were meant for the window.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use ratatui::buffer::{Buffer, Cell};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use ratatui::layout::Rect;
+use volee_core::chord::{Chord, ChordKey};
+use volee_proto::ui::DecisionKind;
+
+use crate::act::{Act, GUARD_MS, Kept, Mode};
+use crate::app::{App, Effect, Overlay, Status};
+use crate::draw::{age, put};
+use crate::live::is;
+use crate::theme::{self, bold, fg};
+
+/// How long the name of who just asked stays beside the badge.
+const NEWS_MS: i64 = 6_000;
+/// How long after the window closed a key is still taken for one of its own.
+const LATE_MS: i64 = 300;
+/// How long after the last request left its key still opens the window, which
+/// says so: what is typed next was meant for it.
+const LINGER_MS: i64 = 2_000;
+
+/// How long an agent whose request was just answered may still be said to ask:
+/// what Claude Code lists of it is older than the answer.
+const ANSWERED_MS: i64 = 5_000;
+
+/// One request that waits for the person.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Ask {
+    /// The held request, or who asks when volee does not hold it.
+    id: String,
+    session: String,
+    name: String,
+    /// `question` or `permission`.
+    what: &'static str,
+    summary: String,
+    since: Option<i64>,
+    /// Whether it can be answered here.
+    held: bool,
+}
+
+/// The window, while it is open.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Asks {
+    /// The line the arrows are on.
+    on: Option<String>,
+    /// It opened on the only request, with no list before it.
+    direct: bool,
+    /// What the keys acted on before, given back at the end.
+    kept: Kept,
+    /// Why a request left, or why a key did nothing.
+    said: Option<String>,
+    /// When the list last changed under the person's fingers.
+    changed: Option<i64>,
+}
+
+/// What the badge remembers from one snapshot to the next.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Watch {
+    /// The requests already seen in this view.
+    known: Option<BTreeSet<String>>,
+    /// Who has a held request, and whose has just left, until when.
+    held: BTreeSet<String>,
+    answered: BTreeMap<String, i64>,
+    /// Who asked last, and until when it is said.
+    news: Option<(String, i64)>,
+    /// When something last waited.
+    waited: Option<i64>,
+    /// When the window closed.
+    closed: Option<i64>,
+    /// Where the badge is, for a click.
+    pub(crate) at: Option<Rect>,
+    /// Where the window is: a theme colors it, not the screen under it.
+    pub(crate) over: Option<Rect>,
+}
+
+impl App {
+    /// The key that opens the window.
+    pub(crate) fn requests_key(&self) -> Chord {
+        self.act.settings.requests.parse().unwrap_or_else(|_| {
+            let f = |n| Chord {
+                ctrl: false,
+                alt: false,
+                key: ChordKey::F(n),
+            };
+            // `f2`, unless it already leaves the view.
+            if self.back_key() == f(2) { f(3) } else { f(2) }
+        })
+    }
+
+    /// The questions and permissions that wait for the person while they are
+    /// in a view, the oldest first: not those of the agent in front of them,
+    /// nor a question its lead has first (ADR 0031).
+    pub(crate) fn asks_waiting(&self) -> Vec<Ask> {
+        let Some(view) = &self.live else {
+            return Vec::new();
+        };
+        if self.setup.is_some() {
+            return Vec::new();
+        }
+        let lead_has = |id: &str| {
+            let until = self.snapshot.lead_first.get(id);
+            until.is_some_and(|until| *until > self.now)
+        };
+        let held = self
+            .snapshot
+            .decisions
+            .iter()
+            .filter(|card| card.session_id != view.session && !lead_has(&card.id))
+            .map(|card| Ask {
+                id: card.id.clone(),
+                session: card.session_id.clone(),
+                name: self.agent(&card.session_id).map_or_else(
+                    || {
+                        let short = || card.session_id.chars().take(8).collect();
+                        card.asked_by.clone().unwrap_or_else(short)
+                    },
+                    Self::name,
+                ),
+                what: match card.kind {
+                    DecisionKind::Question => "question",
+                    DecisionKind::Permission => "permission",
+                },
+                summary: card.summary.clone(),
+                since: Some(card.created_at),
+                held: true,
+            });
+        // Those volee does not hold are asked in the agent's own terminal.
+        let elsewhere = self.snapshot.agents.iter().filter_map(|agent| {
+            if !agent.alive
+                || agent.session_id == view.session
+                || self.decision(&agent.session_id).is_some()
+                || self.just_answered(&agent.session_id)
+            {
+                return None;
+            }
+            let what = match self.own_status(agent) {
+                Status::Question => "question",
+                Status::Permission => "permission",
+                _ => return None,
+            };
+            Some(Ask {
+                id: agent.session_id.clone(),
+                session: agent.session_id.clone(),
+                name: Self::name(agent),
+                what,
+                summary: "asked in its own terminal: ↵ opens it".to_owned(),
+                since: agent.since,
+                held: false,
+            })
+        });
+        held.chain(elsewhere).collect()
+    }
+
+    fn just_answered(&self, session: &str) -> bool {
+        let until = self.watch.answered.get(session);
+        until.is_some_and(|until| *until > self.now)
+    }
+
+    /// Notes what arrived and what left since the last look. Called at each
+    /// snapshot and each drawing.
+    pub(crate) fn watch_asks(&mut self) {
+        if self.live.is_none() {
+            let closed = self.watch.closed;
+            self.watch = Watch {
+                closed,
+                ..Watch::default()
+            };
+            return;
+        }
+        let cards = &self.snapshot.decisions;
+        let held: BTreeSet<String> = cards.iter().map(|c| c.session_id.clone()).collect();
+        let until = self.now + ANSWERED_MS;
+        let left = self.watch.held.difference(&held);
+        let left: Vec<_> = left.map(|session| (session.clone(), until)).collect();
+        self.watch.answered.extend(left);
+        self.watch.answered.retain(|_, until| *until > self.now);
+        self.watch.held = held;
+        let waiting = self.asks_waiting();
+        if !waiting.is_empty() {
+            self.watch.waited = Some(self.now);
+        }
+        if let Some(known) = &self.watch.known
+            && let Some(ask) = waiting.iter().rev().find(|ask| !known.contains(&ask.id))
+        {
+            let words = format!("{}: {}", ask.name, ask.what);
+            self.watch.news = Some((words, self.now + NEWS_MS));
+        }
+        if waiting.is_empty() || self.watch.news.as_ref().is_some_and(|n| n.1 <= self.now) {
+            self.watch.news = None;
+        }
+        self.watch.known = Some(waiting.iter().map(|ask| ask.id.clone()).collect());
+        // The line under the cursor left: another took its place, and a key on
+        // its way was not meant for it.
+        if let Some(asks) = &mut self.asks
+            && !waiting.iter().any(|ask| Some(&ask.id) == asks.on.as_ref())
+        {
+            asks.on = waiting.first().map(|ask| ask.id.clone());
+            asks.changed = Some(self.now);
+        }
+    }
+
+    /// Who just asked, for a few seconds.
+    pub(crate) fn asks_news(&self) -> Option<&str> {
+        self.watch.news.as_ref().map(|news| news.0.as_str())
+    }
+
+    /// Whether the badge changes with time alone.
+    pub(crate) fn asks_move(&self) -> bool {
+        self.live.is_some()
+            && (self.watch.news.is_some()
+                || !self.watch.answered.is_empty()
+                || self
+                    .snapshot
+                    .lead_first
+                    .values()
+                    .any(|until| *until > self.now))
+    }
+
+    /// Whether `key` opens the window now: only while the badge is shown, or
+    /// just was.
+    pub(crate) fn opens_asks(&self, key: KeyEvent) -> bool {
+        is(self.requests_key(), key)
+            && (!self.asks_waiting().is_empty()
+                || self
+                    .watch
+                    .waited
+                    .is_some_and(|at| self.now - at < LINGER_MS))
+    }
+
+    pub(crate) fn open_asks(&mut self) {
+        let waiting = self.asks_waiting();
+        let kept = self.act.put_aside();
+        self.asks = Some(Asks {
+            on: waiting.first().map(|ask| ask.id.clone()),
+            direct: waiting.len() == 1,
+            kept,
+            ..Asks::default()
+        });
+        if let [only] = waiting.as_slice()
+            && only.held
+        {
+            self.open_card(&only.id.clone());
+        }
+        self.arm();
+    }
+
+    /// Back to the agent: its keys are its own again in a moment.
+    fn close_asks(&mut self) {
+        if let Some(asks) = self.asks.take() {
+            self.act.take_back(asks.kept);
+        }
+        self.watch.closed = Some(self.now);
+    }
+
+    /// Whether a key still belongs to the window that just closed.
+    pub(crate) fn late_for_the_asks(&self) -> bool {
+        self.watch
+            .closed
+            .is_some_and(|closed| (0..LATE_MS).contains(&(self.now - closed)))
+    }
+
+    /// The open request left without an answer of this window: the window
+    /// stays, says how, and no key reaches the agent.
+    pub(crate) fn ask_is_gone(&mut self, how: &str) -> bool {
+        let Some(asks) = &mut self.asks else {
+            return false;
+        };
+        asks.said = Some(format!("That request is gone: it was {how}."));
+        asks.direct = false;
+        asks.changed = Some(self.now);
+        true
+    }
+
+    /// A key while the window is open. None of them reaches the agent.
+    pub(crate) fn asks_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        if is(self.back_key(), key) || is(self.requests_key(), key) {
+            self.close_asks();
+            return None;
+        }
+        self.asks.as_mut()?.said = None;
+        if matches!(self.act.mode, Mode::None) {
+            return self.asks_list_key(key);
+        }
+        let typing = self.act.typing();
+        // `p` and `?` would leave for another place.
+        if !typing && matches!(key.code, KeyCode::Char('p' | '?')) {
+            return None;
+        }
+        let back = !typing && matches!(key.code, KeyCode::Esc | KeyCode::Char('q'));
+        let viewed = self.live.as_ref().map(|view| view.session.clone());
+        let effect = self.act_key(key).flatten();
+        // What it says is said in this window.
+        let said = match self.overlay.take() {
+            Some(Overlay::Told(report)) => Some(report.lines.join(" ")),
+            other => {
+                self.overlay = other;
+                self.note.take()
+            }
+        };
+        if let Some(asks) = &mut self.asks {
+            asks.said = said;
+        }
+        let moved = self.live.as_ref().map(|view| view.session.clone()) != viewed;
+        let listed = back && self.asks.as_ref().is_some_and(|asks| !asks.direct);
+        if moved || (matches!(self.act.mode, Mode::None) && !listed) {
+            self.close_asks();
+        }
+        effect
+    }
+
+    fn asks_list_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        if !(key.modifiers - KeyModifiers::SHIFT).is_empty() {
+            return None;
+        }
+        let waiting = self.asks_waiting();
+        let now = self.now;
+        let asks = self.asks.as_mut()?;
+        let at = waiting
+            .iter()
+            .position(|ask| Some(&ask.id) == asks.on.as_ref())
+            .unwrap_or(0);
+        let last = waiting.len().saturating_sub(1);
+        match key.code {
+            KeyCode::Up | KeyCode::Char('k') => {
+                asks.on = waiting.get(at.saturating_sub(1)).map(|a| a.id.clone());
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                asks.on = waiting.get((at + 1).min(last)).map(|a| a.id.clone());
+            }
+            KeyCode::Esc | KeyCode::Char('q') => self.close_asks(),
+            KeyCode::Enter | KeyCode::Char('o') => {
+                if asks.changed.is_some_and(|at| now - at < GUARD_MS) {
+                    return None;
+                }
+                let ask = waiting.get(at)?;
+                if ask.held {
+                    self.open_card(&ask.id);
+                } else {
+                    let session = ask.session.clone();
+                    self.close_asks();
+                    return self.view_agent(session);
+                }
+            }
+            _ => {}
+        }
+        None
+    }
+
+    /// The wheel moves the window's list or text, and nothing under it.
+    pub(crate) fn asks_mouse(&mut self, mouse: MouseEvent) {
+        let code = match mouse.kind {
+            MouseEventKind::ScrollUp => KeyCode::Up,
+            MouseEventKind::ScrollDown => KeyCode::Down,
+            _ => return,
+        };
+        if !self.act.typing() {
+            self.asks_key(KeyEvent::new(code, KeyModifiers::NONE));
+        }
+    }
+}
+
+/// Draws the window over `body`, and notes where it is.
+pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, body: Rect) {
+    app.watch.over = None;
+    if app.asks.is_none() {
+        return;
+    }
+    // Drawn apart, to know which cells are the window's.
+    let mut over = Buffer::empty(buffer.area);
+    if matches!(app.act.mode, Mode::None) {
+        list(app, &mut over, body);
+    } else {
+        crate::act::draw::overlay(app, &mut over, body);
+    }
+    let Some(at) = extent(&over) else {
+        return;
+    };
+    for y in at.y..at.bottom() {
+        for x in at.x..at.right() {
+            buffer[(x, y)] = over[(x, y)].clone();
+        }
+    }
+    app.watch.over = Some(at);
+}
+
+/// The smallest rectangle that holds every cell written.
+fn extent(buffer: &Buffer) -> Option<Rect> {
+    let blank = Cell::default();
+    let mut found: Option<Rect> = None;
+    for y in buffer.area.top()..buffer.area.bottom() {
+        for x in buffer.area.left()..buffer.area.right() {
+            if buffer[(x, y)] != blank {
+                let cell = Rect::new(x, y, 1, 1);
+                found = Some(found.map_or(cell, |at| at.union(cell)));
+            }
+        }
+    }
+    found
+}
+
+fn list(app: &App, buffer: &mut Buffer, body: Rect) {
+    let Some(asks) = &app.asks else {
+        return;
+    };
+    let waiting = app.asks_waiting();
+    let rows = u16::try_from(waiting.len().max(1) * 2).unwrap_or(u16::MAX);
+    let said = u16::from(asks.said.is_some()) * 2;
+    let width = body.width.saturating_sub(4).min(96);
+    let height = rows.saturating_add(4 + said).min(body.height);
+    let at = Rect::new(
+        body.x + (body.width - width) / 2,
+        body.y + (body.height - height) / 2,
+        width,
+        height,
+    );
+    let to = app.live.as_ref().map_or("", |view| view.name.as_str());
+    let foot = if waiting.is_empty() {
+        format!("esc back to {to}")
+    } else {
+        format!("↑↓ choose   ↵ open   esc back to {to}")
+    };
+    let title = format!("FOR YOU · {}", waiting.len());
+    let inside = crate::popup::frame(buffer, at, &title, &foot, fg(theme::LAVENDER));
+    let wide = inside.width.saturating_sub(4);
+    let mut y = inside.y + 1;
+    if let Some(said) = &asks.said {
+        put(buffer, inside.x + 2, y, wide, said, fg(theme::YELLOW));
+        y += 2;
+    }
+    if waiting.is_empty() {
+        let words = "Nothing waits for you any more.";
+        put(buffer, inside.x + 2, y, wide, words, fg(theme::TEXT));
+        return;
+    }
+    let shown = usize::from(inside.bottom().saturating_sub(y + 1) / 2).max(1);
+    let on = waiting
+        .iter()
+        .position(|ask| Some(&ask.id) == asks.on.as_ref())
+        .unwrap_or(0);
+    for (index, ask) in waiting
+        .iter()
+        .enumerate()
+        .skip((on + 1).saturating_sub(shown))
+        .take(shown)
+    {
+        let (mark, style) = if index == on {
+            ("▸", bold(theme::LAVENDER))
+        } else {
+            (" ", fg(theme::TEXT))
+        };
+        let x = put(
+            buffer,
+            inside.x + 2,
+            y,
+            wide,
+            &format!("{mark} {}", ask.name),
+            style,
+        );
+        let since = ask.since.map(|at| age(app.now - at)).unwrap_or_default();
+        put(
+            buffer,
+            x,
+            y,
+            (inside.right() - 2).saturating_sub(x),
+            &format!("   {}   {since}", ask.what),
+            fg(theme::RED),
+        );
+        put(
+            buffer,
+            inside.x + 4,
+            y + 1,
+            wide.saturating_sub(2),
+            &ask.summary,
+            fg(theme::DIM),
+        );
+        y += 2;
+    }
+}
+
+impl Act {
+    /// Whether a line of text is being typed.
+    fn typing(&self) -> bool {
+        matches!(self.mode, Mode::Reason { .. })
+            || self.form.as_ref().is_some_and(|form| form.typing.is_some())
+    }
+}
+
+#[cfg(test)]
+mod tests;

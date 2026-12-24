@@ -9,26 +9,26 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ LEADS ─────┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃              ┃
 │   ◆ lead-shop┃    ↵  p  ⇧↵     view the agent here; p ⇧↵: in your multiplexer     ┃ts       38%  ┃
 │              ┃    ctrl+q       in the view: back to volee                         ┃ng       38%  ┃
-│ ▾ MISSIONS ──┃    o            open: everything volee knows of the agent          ┃ts       38%  ┃
-│   ◆ auth-refa┃    1-5          Tree, All, Messages (← → its tabs), Journal, Wor…  ┃ssion    38%  ┃
-│   ◆ checkout ┃    tab esc      next zone, rail    ← →  fold its section           ┃    ● 2 min   ┃
-│              ┃    . /          show what ended, filter                            ┃    ● 4 min   ┃
-│ ▾ ON THEIR OW┃    L            link a session to a lead or a mission              ┃    ● 5 min   ┃
-│   ● nightly-d┃    Z  P  z      ignore a project, list projects, take back         ┃    ● 30 min  ┃
-│   ○ try-ratat┃    space        the menu: agents, git, interface, search           ┃    ✓ 3 min   ┃
-│              ┃    ␣ a w        new worker (a m mission, a l lead)                 ┃hed      38%  ┃
-│              ┃    ␣ a c        close the mission of the agent selected            ┃ng       22%  ┃
+│ ▾ MISSIONS ──┃    f2           in the view: what waits for you, while its badge…  ┃ts       38%  ┃
+│   ◆ auth-refa┃    o            open: everything volee knows of the agent          ┃ssion    38%  ┃
+│   ◆ checkout ┃    1-5          Tree, All, Messages (← → its tabs), Journal, Wor…  ┃    ● 2 min   ┃
+│              ┃    tab esc      next zone, rail    ← →  fold its section           ┃    ● 4 min   ┃
+│ ▾ ON THEIR OW┃    . /          show what ended, filter                            ┃    ● 5 min   ┃
+│   ● nightly-d┃    L            link a session to a lead or a mission              ┃    ● 30 min  ┃
+│   ○ try-ratat┃    Z  P  z      ignore a project, list projects, take back         ┃    ✓ 3 min   ┃
+│              ┃    space        the menu: agents, git, interface, search           ┃hed      38%  ┃
+│              ┃    ␣ a w        new worker (a m mission, a l lead)                 ┃ng       22%  ┃
+│              ┃    ␣ a c        close the mission of the agent selected            ┃              ┃
 │              ┃    ␣ a k        end the agent selected (asks first)                ┃              ┃
 │              ┃    ␣ u t        theme; u s: setup                                  ┃              ┃
-│              ┃    q  ctrl+c    quit (the daemon keeps running)                    ┃              ┃
-╰─ ? keys ─────┃  A PERMISSION OR A QUESTION                                        ┃en · . show ━━┛
-╭─ ▸ worker · a┃    o            read the whole of it, answer it                    ┃───── 12 min ─╮
-│ Bash  pytest ┃    y a n        allow once, always, deny                           ┃              │
-│       Run the┃    r t          deny with a reason, leave it to the terminal       ┃              │
-│ y allow once ┃  FINISHED WORK                                                     ┃              │
+╰─ ? keys ─────┃    q  ctrl+c    quit (the daemon keeps running)                    ┃en · . show ━━┛
+╭─ ▸ worker · a┃  A PERMISSION OR A QUESTION                                        ┃───── 12 min ─╮
+│ Bash  pytest ┃    o            read the whole of it, answer it                    ┃              │
+│       Run the┃    y a n        allow once, always, deny                           ┃              │
+│ y allow once ┃    r t          deny with a reason, leave it to the terminal       ┃              │
+│              ┃  FINISHED WORK                                                     ┃              │
 │              ┃    o d r        read it, open the diff, ask for a review           ┃              │
-│              ┃    f m R        ask for a fix, merge, set the risk                 ┃              │
-│ shop-api · fe┃    e E          editor: the file, the worktree                     ┃              │
-│ ↵ View    d D┃  No key decides in the first half second.         esc closes       ┃              │
+│ shop-api · fe┃    f m R        ask for a fix, merge, set the risk                 ┃              │
+│ ↵ View    d D┃  ↑↓ jk   more keys   esc closes                                    ┃              │
 ╰──────────────┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛──────────────╯
   TREE   api-orders                                                                      esc close

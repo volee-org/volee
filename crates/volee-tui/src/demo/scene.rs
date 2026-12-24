@@ -49,6 +49,7 @@ pub(super) fn settings() -> Settings {
         diff: "delta".to_owned(),
         diff_set: false,
         back: String::new(),
+        requests: String::new(),
         animations: true,
     }
 }
@@ -298,6 +299,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
     Snapshot {
         settled: Vec::new(),
         lead_answers: false,
+        lead_first: BTreeMap::new(),
         revision: 1,
         updated_at: Some(now),
         error: None,

@@ -67,6 +67,7 @@
   - [0036. A lead merges and tidies when the person asks it to](adr/0036-the-lead-merges-and-tidies-on-request.md)
   - [0037. An agent opens inside volee, whatever runs it](adr/0037-an-agent-opens-inside-volee.md)
   - [0039. The diff opens in a popup over volee](adr/0039-a-popup-for-the-diff.md)
+  - [0040. What waits for you shows over the live view](adr/0040-requests-over-the-live-view.md)
   - [Template](adr/template.md)
 
 # Project

@@ -8,6 +8,7 @@
 //! (`CLAUDE_CODE_SESSION_ID`) only counts when no ancestor is an agent.
 //! Everything that decides is pure.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
@@ -158,6 +159,18 @@ fn rings_at(
     }
     let hold = card.expires_at.saturating_sub(card.created_at).max(0);
     Some(card.created_at + LEAD_FIRST_MS.min(hold / 2))
+}
+
+/// The questions a lead has first, and until when.
+pub(crate) fn lead_first(
+    snapshot: &Snapshot,
+    reports: volee_config::Reports,
+) -> BTreeMap<String, i64> {
+    snapshot
+        .decisions
+        .iter()
+        .filter_map(|card| Some((card.id.clone(), rings_at(snapshot, card, reports)?)))
+        .collect()
 }
 
 /// `snapshot` with only the requests that call the person `now`, and when the
@@ -612,6 +625,9 @@ mod tests {
             calls_the_person(&tree, volee_config::Reports::default(), LEAD_FIRST_MS).1,
             None
         );
+        // The badge of the live view follows the same time.
+        let first = lead_first(&tree, volee_config::Reports::default());
+        assert_eq!(first.get("d1"), Some(&LEAD_FIRST_MS));
         // Held for less: it rings while volee can still answer it.
         tree.decisions[0].expires_at = 60_000;
         assert!(!calls(&tree, 29_999) && calls(&tree, 30_000));
@@ -628,6 +644,7 @@ mod tests {
         let mut permission = asked("d1");
         permission.decisions[0].kind = DecisionKind::Permission;
         assert!(calls(&permission, 0));
+        assert!(lead_first(&permission, volee_config::Reports::default()).is_empty());
     }
 
     #[test]

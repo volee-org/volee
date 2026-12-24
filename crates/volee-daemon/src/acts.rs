@@ -825,6 +825,7 @@ pub(crate) async fn settings(shared: &Arc<Shared>) -> Result<Settings, DaemonErr
             .clone()
             .unwrap_or_else(|| "delta".to_owned()),
         back: shared.settings.view.back.clone().unwrap_or_default(),
+        requests: shared.settings.view.requests.clone().unwrap_or_default(),
         animations: shared.settings.animations.unwrap_or(true),
     })
     .await

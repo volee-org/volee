@@ -336,6 +336,10 @@ pub struct App {
     pub help_scroll: usize,
     /// The live view of an agent, over everything.
     pub(crate) live: Option<crate::live::LiveView>,
+    /// The requests of the other agents, over the live view.
+    pub(crate) asks: Option<crate::asks::Asks>,
+    /// What the badge of the live view remembers.
+    pub(crate) watch: crate::asks::Watch,
     /// The popup, over everything else.
     pub(crate) popup: Option<crate::popup::Popup>,
     /// When the tool of the last popup ended by itself.
@@ -474,6 +478,7 @@ impl App {
         }
         self.observe();
         self.settle();
+        self.watch_asks();
         (moved && self.view == View::Worktrees)
             .then(|| self.read_worktrees())
             .flatten()
@@ -1273,6 +1278,14 @@ impl App {
         if self.late_for_the_popup() {
             return None;
         }
+        if self.asks.is_some() {
+            let effect = self.asks_key(key);
+            self.arm();
+            return self.played(effect);
+        }
+        if self.late_for_the_asks() {
+            return None;
+        }
         let effect = if self.live.is_some() {
             self.live_key(key)
         } else {
@@ -1506,6 +1519,10 @@ impl App {
     pub fn mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
         if self.popup.is_some() {
             return self.popup_mouse(mouse);
+        }
+        if self.asks.is_some() {
+            self.asks_mouse(mouse);
+            return None;
         }
         if self.live.is_some() {
             return self.live_mouse(mouse);

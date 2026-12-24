@@ -259,6 +259,7 @@ used, then `nvim`. A repository's rules file cannot define editors.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `view.back` | `"ctrl+q"` | The key that leaves the [live view](interface.md#the-live-view), a pane or a terminal of volee's own; every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`. |
+| `view.requests` | `"f2"` | The key that opens, over the live view, [what waits for you elsewhere](interface.md#what-waits-for-you-while-you-are-in-an-agent). It is taken only while the red badge shows; the rest of the time it goes to the agent. Same forms; not the same key as `view.back` (when that one is `f2`, the default here is `f3`). On a Mac whose function keys are media keys, `f2` is `fn+f2`. |
 
 ```lua
 return { view = { back = "f12" } }

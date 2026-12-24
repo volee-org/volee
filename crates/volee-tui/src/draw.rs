@@ -46,7 +46,9 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
         let popup = app.popup.as_ref().map(crate::popup::Popup::pane);
         let live = app.live.as_ref().map(crate::live::LiveView::pane);
         let others: Vec<Rect> = popup.into_iter().chain(live).collect();
-        theme::paint(buffer, &palette, &others);
+        // A window over that screen is volee's own: it is painted.
+        let over = app.watch.over.filter(|_| app.live.is_some());
+        theme::paint(buffer, &palette, &others, over);
     }
 }
 
