@@ -85,7 +85,9 @@ worker stays listed under the lead until it is tidied from Worktrees. Since
 0.23.1 it leaves the list once it ended, its work is proven in the base
 ([0012](0012-finished-work.md)) and nothing is uncommitted: Worktrees still
 lists its worktree, with why it stayed, and closing the mission again still
-takes it up.
+takes it up. For that, Worktrees and `volee tidy` name a program that still runs
+in a worktree, and look again right before they remove it: until 0.23.1 only
+closing a mission did, and they would have removed it under a person's shell.
 
 An agent that runs the command is trusted to have been asked. The journal
 records that it ran it, with its name, so the person can see it afterwards.

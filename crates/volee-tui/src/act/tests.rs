@@ -587,7 +587,8 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
         errors: vec![],
     }));
     screen(&mut app);
-    assert_eq!(keys(&mut app, "c"), None);
+    // Refused, and read again: the reason may be gone the next time.
+    assert_eq!(keys(&mut app, "c"), Some(Effect::Call(Call::Worktrees)));
     let shown = screen(&mut app);
     assert!(shown.contains("Not removed: uncommitted changes."));
     assert!(!shown.contains("c remove"), "not offered: {shown}");

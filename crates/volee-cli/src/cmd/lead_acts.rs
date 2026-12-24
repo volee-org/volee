@@ -12,6 +12,7 @@ use volee_proto::act::{
 };
 use volee_proto::methods::Empty;
 use volee_proto::ui::{UiAgent, UiSubscribe};
+use volee_tui::close::programs;
 
 use crate::connect::connect_or_start;
 use crate::text::printable;
@@ -53,6 +54,17 @@ pub(crate) async fn tidy(worktree: String, dry_run: bool) -> Result<()> {
     let client = connect_or_start().await?;
     let list = client.call::<WorktreesList>(Empty {}).await?;
     let row = named(&list.rows, &worktree)?;
+    // The daemon judges the rest, and does not look at programs.
+    if row.kept_because.is_none() {
+        let path = row.path.clone();
+        let why = tokio::task::spawn_blocking(move || {
+            programs::why_occupied(&path, programs::read_machine)
+        })
+        .await?;
+        if let Some(why) = why {
+            bail!("Kept: {}", printable(&why));
+        }
+    }
     let done = client
         .call::<WorktreesTidy>(TidyWorktree {
             repo: row.repo.clone(),
