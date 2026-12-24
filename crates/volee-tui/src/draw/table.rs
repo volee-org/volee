@@ -86,20 +86,18 @@ fn columns(app: &App, items: &[Item], room: u16) -> (u16, Vec<(Column, u16)>) {
         (Column::Changes, 15),
         (Column::Where, 20),
     ];
-    let wanted = name_width(app, items, fold_short).clamp(18, 40);
     let in_words = name_width(app, items, fold_words).clamp(32, 56);
-    let width = |columns: &[(Column, u16)]| columns.iter().map(|c| c.1).sum::<u16>();
     // The mission is above the row, already: its column goes first, for words.
     if width(&columns) + in_words > room {
         columns.retain(|c| c.0 != Column::Where);
     }
+    let wanted = name_width(app, items, fold_short).clamp(18, 40);
     // The optional ones are dropped next, then the others get tighter.
-    for optional in [Column::Role, Column::Branch, Column::Model] {
-        if width(&columns) + wanted <= room {
-            break;
-        }
-        columns.retain(|c| c.0 != optional);
-    }
+    drop_until(
+        &mut columns,
+        room.saturating_sub(wanted),
+        &[Column::Role, Column::Branch, Column::Model],
+    );
     for (column, tight) in [
         (Column::Repository, 11),
         (Column::Context, 5),
@@ -114,13 +112,43 @@ fn columns(app: &App, items: &[Item], room: u16) -> (u16, Vec<(Column, u16)>) {
             found.1 = tight;
         }
     }
+    // A row without its name says nothing: the rest goes before it.
+    drop_until(
+        &mut columns,
+        room.saturating_sub(LEAST),
+        &[
+            Column::Changes,
+            Column::Context,
+            Column::Since,
+            Column::Repository,
+            Column::State,
+        ],
+    );
     (room.saturating_sub(width(&columns)).min(in_words), columns)
 }
+
+fn width(columns: &[(Column, u16)]) -> u16 {
+    columns.iter().map(|c| c.1).sum()
+}
+
+/// Drops `order`, one by one, until the others fit in `room`.
+fn drop_until(columns: &mut Vec<(Column, u16)>, room: u16, order: &[Column]) {
+    for column in order {
+        if width(columns) <= room {
+            return;
+        }
+        columns.retain(|c| c.0 != *column);
+    }
+}
+
+/// The least the names take, marks included.
+const LEAST: u16 = 18;
 
 /// The width of the longest name with its indent, its marks and one space.
 fn name_width(app: &App, items: &[Item], fold: fn(&Item) -> String) -> u16 {
     let widest = items.iter().map(|item| {
-        let name = app.agent(&item.id).map(App::name).unwrap_or_default();
+        let heading = || Section::Own.title().to_owned();
+        let name = app.agent(&item.id).map_or_else(heading, App::name);
         2 * item.depth + 4 + name.width() + fold(item).width() + 1
     });
     u16::try_from(widest.max().unwrap_or(0)).unwrap_or(u16::MAX)
@@ -150,7 +178,9 @@ fn fold_short(item: &Item) -> String {
 /// Draws the name of a row: its indent, its fold, its state, what it hides.
 fn name(app: &App, buffer: &mut Buffer, x: u16, y: u16, width: u16, item: &Item) {
     let selected = Some(&item.id) == app.selected.as_ref();
-    let indent = u16::try_from(2 * item.depth).unwrap_or(0).min(width);
+    // However deep, a name keeps a few letters.
+    let indent = u16::try_from(2 * item.depth).unwrap_or(u16::MAX);
+    let indent = indent.min(width.saturating_sub(12));
     let x = x + indent;
     let room = width.saturating_sub(indent);
     let fold = match item.fold {
@@ -332,11 +362,13 @@ pub(super) fn overview(app: &mut App, buffer: &mut Buffer, inside: Rect) {
         (Column::Changes, 15),
         (Column::Launched, 11),
     ];
-    let width = |columns: &[(Column, u16)]| columns.iter().map(|c| c.1).sum::<u16>();
     let wanted = name_width(app, &items, fold_words).clamp(18, 56);
-    if width(&columns) + wanted > room {
-        columns.retain(|c| c.0 != Column::Since);
-    }
+    drop_until(&mut columns, room.saturating_sub(wanted), &[Column::Since]);
+    drop_until(
+        &mut columns,
+        room.saturating_sub(LEAST),
+        &[Column::Changes, Column::Launched, Column::State],
+    );
     let name = room.saturating_sub(width(&columns)).min(wanted.max(32));
     table(app, buffer, inside, &items, (name, &columns));
 }

@@ -126,7 +126,8 @@ The Tree has three levels. The keys that can act are on its lower edge.
 - `+` goes closer: from the overview to the cards, then into the selected mission or
   worker. In the zoom of a mission, `+` on one of its workers shows that worker alone.
 - `-` goes back out. `esc` leaves a zoom too.
-- When the cards do not fit in the width, volee shows the overview by itself. Once you press `+`
+- When the cards do not fit in the width, volee shows the overview by itself (`+` and `-`
+  wait half a second after that). Once you press `+`
   or `-` between the two, your choice holds, from one start to the next. `0` lets
   volee choose again.
 - In a zoom, `↑` and `↓` go through what does not fit, then to the next agent.
@@ -143,10 +144,12 @@ sessions ON THEIR OWN. Only the name moves with the depth: the columns stay.
 - A folded row says how many agents it hides (`· 3 agents`, or `+3` without
   room). When one of them waits for you, the row turns red and says it.
 - Among neighbours the most urgent comes first, and a branch where someone waits
-  before the others.
+  before the others. The sessions on their own come up too when one of them waits.
+- In a narrow terminal the columns go one by one, the name last.
 - The selected agent is never hidden: a fold that holds it is shown open while it
   is selected.
-- `/` shows each match with what is above it, greyed, even inside a fold.
+- `/` shows each match with what is above it, greyed, even inside a fold; `←` and
+  `→` change no fold meanwhile.
 
 What is folded is kept in `view.json`, in volee's
 [state directory](installation.md), from one start to the next.

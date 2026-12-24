@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/rows/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Work…
+ ✓ 3 to read   ◇ 2 without a role  ·  L links them
+────────────────────────────────────────────────────────────
+┏━ ALL · 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+┃      NAME               STATE      SINCE  REPO     CTX   ┃
+┃                                                          ┃
+┃▸ ▾ ◆ lead-shop          working    12 min shop     38%   ┃
+┃    ▾ ◆ mission-billing  idle       9 min  shop     38%   ┃
+┃        ✓ taxes          finished   6 min  shop-api 38%   ┃
+┃        ● invoices       working    2 min  shop-api 38%   ┃
+┃        ● receipts       working    10 min shop-web 38%   ┃
+┃    ▾ ◆ mission-mobile   idle       9 min  shop     38%   ┃
+┃        ✓ push-notices   finished   6 min  shop-api 38%   ┃
+┃        ● onboarding     working    2 min  shop-ios 38%   ┃
+┃        ● offline-cart   working    10 min shop-ios 38%   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ lead · lead-shop · working ────────────────── 12 min ─╮
+│ working                                                  │
+│                                                          │
+│                                                          │
+│ shop · main · lead                                       │
+│ ↵ View    L Link    o Open its card    / Filter          │
+╰──────────────────────────────────────────────────────────╯
+  ALL   lead-shop  ↵ view   o open   ␣ menu   ? help   q qu…

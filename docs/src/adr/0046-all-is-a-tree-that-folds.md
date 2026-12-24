@@ -12,7 +12,13 @@ shorter.
 ## Decision
 
 - **Every agent is listed under the one that leads it**, in one table. Only the name
-  moves with the depth. The sessions on their own come last, under a heading.
+  moves with the depth. The sessions on their own come last, under a heading,
+  or before the trees less urgent than them when one of them waits.
+- **Nobody is left out.** Agents that lead each other in a circle are listed
+  too, their lead on top, and a link that would make such a circle is neither
+  offered nor accepted.
+- **The name is the last thing a narrow screen drops**: the changes, the
+  context, the time, the repository, then the state go before it.
 - **Most urgent first stays, between neighbours**, and a branch where someone waits
   comes before the others. The header and Messages still say what waits, whatever
   is on screen.

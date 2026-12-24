@@ -1,0 +1,24 @@
+---
+source: crates/volee-tui/src/rows/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages
+ ✓ 3 to read   ◇ 2 without a role  ·  L…
+────────────────────────────────────────
+┏━ TREE · lead-shop · overview ━━━━━━━━┓
+┃      NAME              STATE         ┃
+┃                                      ┃
+┃▸   ◆ lead-shop         working       ┃
+┃      ◆ mission-billing idle          ┃
+┃        ● invoices      working       ┃
+┃        ● receipts      working       ┃
+┃        ✓ taxes         finished      ┃
+┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ lead · lead-shop · working ───────╮
+│ working                              │
+│                                      │
+│                                      │
+│ shop · main · lead                   │
+│ ↵ View    L Link    o Open its card  │
+╰──────────────────────────────────────╯
+  TREE   This is the whole tree: + show…

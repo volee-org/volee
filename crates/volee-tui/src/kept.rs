@@ -69,7 +69,8 @@ pub fn save(path: &Path, kept: &Kept) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let half = path.with_extension("json.tmp");
+    // Another window may write at the same moment.
+    let half = path.with_extension(format!("{}.tmp", std::process::id()));
     std::fs::write(&half, text)?;
     std::fs::rename(&half, path)
 }
@@ -100,6 +101,9 @@ mod tests {
             save(&file, &kept).unwrap();
             assert_eq!(load(&file), kept);
         }
+        // The half-written file is this window's own.
+        std::fs::create_dir(file.with_extension("json.tmp")).unwrap();
+        save(&file, &Kept::default()).unwrap();
         std::fs::write(&file, "{ broken").unwrap();
         assert_eq!(load(&file), Kept::default());
     }

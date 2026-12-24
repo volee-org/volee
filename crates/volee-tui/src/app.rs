@@ -439,11 +439,9 @@ impl App {
         // Nothing is polled: the worktrees are read when an agent that
         // could be in one, or could change one, moved.
         let moved = in_worktrees(&self.snapshot) != in_worktrees(&snapshot);
-        // Where the selection stood in the list, to hand it to a neighbour.
-        let stood = self
-            .selected
-            .as_deref()
-            .and_then(|id| self.urgent().iter().position(|a| a.session_id == id));
+        // What is around the selection on screen, the nearest below first, to
+        // hand it to a neighbour.
+        let around = self.around();
         self.follow_work(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
         self.snapshot = snapshot;
@@ -473,7 +471,10 @@ impl App {
             let waiting = listed
                 .first()
                 .filter(|a| self.status(a).waits_for_you())
-                .or_else(|| stood.and_then(|at| listed.get(at.min(listed.len().saturating_sub(1)))))
+                .or_else(|| {
+                    let listed = |id: &String| listed.iter().find(|a| &a.session_id == id);
+                    around.iter().find_map(listed)
+                })
                 .or_else(|| listed.first());
             let next = zoomed.cloned();
             self.selected = next
@@ -805,6 +806,27 @@ impl App {
         }
     }
 
+    /// The rows after the selected one, then those before it from the nearest.
+    fn around(&self) -> Vec<String> {
+        let mut rows = self.walked();
+        let selected = |rows: &[String]| {
+            rows.iter()
+                .position(|id| Some(id) == self.selected.as_ref())
+        };
+        let at = selected(&rows).or_else(|| {
+            // A view that does not show it.
+            rows = self.urgent().iter().map(|a| a.session_id.clone()).collect();
+            selected(&rows)
+        });
+        let Some(at) = at else {
+            return Vec::new();
+        };
+        let mut around = rows.split_off(at);
+        around.remove(0);
+        around.extend(rows.into_iter().rev());
+        around
+    }
+
     fn step(&mut self, by: isize) {
         let ids = self.walked();
         let Some(last) = ids.len().checked_sub(1) else {
@@ -883,8 +905,12 @@ impl App {
             KeyCode::Left if all => self.fold(),
             KeyCode::Right if all => self.unfold(),
             KeyCode::Left if tree => {
-                if let Some(parent) = self.selected_agent().and_then(|a| a.parent.clone()) {
-                    self.selected = Some(parent);
+                let parent = self
+                    .selected_agent()
+                    .and_then(|a| crate::tree::parent_of(self, a))
+                    .map(|a| a.session_id.clone());
+                if parent.is_some() {
+                    self.selected = parent;
                 }
             }
             KeyCode::Right if tree => {

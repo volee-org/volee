@@ -234,3 +234,56 @@ fn the_levels_at_the_three_sizes() {
         insta::assert_snapshot!(format!("zoom_worker_{name}"), screen(&mut app, size));
     }
 }
+
+#[test]
+fn a_level_key_waits_when_the_level_just_changed_by_itself() {
+    let mut app = on("lead-shop", snapshot(), WIDE);
+    assert_eq!(app.level(), Level::Cards);
+    app.now += 5_000;
+    app.by_itself(|app| app.take(big()));
+    assert_eq!(app.level(), Level::Overview);
+    // Meant for the cards that were there: nothing is chosen, nor saved.
+    press(&mut app, "+");
+    assert_eq!((app.level(), app.kept.detail), (Level::Overview, None));
+    app.now += crate::act::GUARD_MS;
+    press(&mut app, "+");
+    assert_eq!(app.level(), Level::Cards);
+    // The person's own change makes nothing wait, nor does an arrival.
+    press(&mut app, "-+");
+    app.by_itself(|app| app.take(big()));
+    press(&mut app, "-");
+    assert_eq!(app.level(), Level::Overview);
+}
+
+#[test]
+fn left_in_the_overview_goes_to_a_parent_that_is_listed() {
+    let mut app = on("invoices", big(), WIDE);
+    key(&mut app, KeyCode::Left);
+    assert_eq!(app.selected.as_deref(), Some("mission-billing"));
+    press(&mut app, "/invoices");
+    key(&mut app, KeyCode::Enter);
+    press(&mut app, "-");
+    assert_eq!(app.selected.as_deref(), Some("invoices"));
+    key(&mut app, KeyCode::Left);
+    assert_eq!(app.selected.as_deref(), Some("invoices"));
+}
+
+#[test]
+fn the_edge_says_which_key_goes_back_from_a_zoom() {
+    let mut app = on("mission-search", big(), WIDE);
+    press(&mut app, "/search");
+    key(&mut app, KeyCode::Enter);
+    app.selected = Some("mission-search".to_owned());
+    press(&mut app, "-+");
+    press(&mut app, "+");
+    let shown = screen(&mut app, WIDE);
+    assert!(
+        shown.contains("- back") && !shown.contains("esc back"),
+        "{shown}"
+    );
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.level(), Level::Zoom);
+    assert!(screen(&mut app, WIDE).contains("esc back"));
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.level(), Level::Cards);
+}

@@ -74,7 +74,9 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level) -> u16 {
     }
     let (more, less) = match level {
         Level::Overview => ("+ cards", ""),
-        Level::Zoom => ("+ zoom", "esc back"),
+        // The first `esc` ends the filter.
+        Level::Zoom if app.filter.is_empty() => ("+ zoom", "esc back"),
+        Level::Zoom => ("+ zoom", "- back"),
         Level::Cards | Level::Outline => ("+ zoom", "- overview"),
     };
     let keys = [

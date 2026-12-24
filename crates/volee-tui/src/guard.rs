@@ -20,6 +20,7 @@ use crate::draw::put;
 use crate::live::is;
 use crate::setup::Step;
 use crate::theme::{self, bold};
+use crate::zoom::Level;
 
 /// A key this recent means that the person is typing.
 const TYPING_MS: i64 = 1_000;
@@ -63,6 +64,8 @@ type Window = (Discriminant<Mode>, String);
 pub(crate) struct Before {
     surface: Surface,
     text: bool,
+    /// The level of the Tree.
+    depth: Option<(Level, Option<String>)>,
 }
 
 /// What is held after a change, from the least to the most.
@@ -192,12 +195,16 @@ impl App {
         Before {
             surface: self.surface(),
             text: self.writes(),
+            depth: self.depth(),
         }
     }
 
     /// To call after it.
     pub(crate) fn arrived(&mut self, before: &Before) {
         let after = self.surface();
+        if before.depth.is_some() && self.depth() != before.depth {
+            self.zoom.waits = self.now + GUARD_MS;
+        }
         // What is read for the first time takes nobody's place.
         let row = |old: &Option<String>, new: &Option<String>| old.is_none() || old == new;
         let same = match (&before.surface, &after) {
@@ -280,7 +287,9 @@ impl App {
             .at
             .as_ref()
             .is_some_and(|at| same_place(at, &surface));
-        let held = self.now < self.guard.until && same && !self.passes(key, self.guard.held);
+        let level = matches!(surface, Surface::Views(..)) && self.zoom_waits(key);
+        let held =
+            level || self.now < self.guard.until && same && !self.passes(key, self.guard.held);
         if !held && !in_burst {
             return false;
         }

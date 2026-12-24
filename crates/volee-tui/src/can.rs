@@ -656,7 +656,7 @@ mod tests {
         ('/', &["/ Filter"], Do::Filter),
         ('Z', &["Z ignore"], Do::Ignore),
         ('+', &["+ zoom", "+ cards"], Do::ZoomIn),
-        ('-', &["- overview"], Do::ZoomOut),
+        ('-', &["- overview", "- back"], Do::ZoomOut),
         ('0', &["0 auto"], Do::ZoomAuto),
     ];
 

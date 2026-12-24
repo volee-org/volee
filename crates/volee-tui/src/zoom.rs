@@ -4,6 +4,7 @@
 //! with `+` and `-`; `0` lets volee choose again. The zoom on one agent is the
 //! person's alone, and is not kept from one start to the next.
 
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 use volee_proto::ui::Place;
 
@@ -33,9 +34,24 @@ pub(crate) struct Zoom {
     pub(crate) top: usize,
     /// Where the Tree was last drawn, its frame included.
     pub(crate) area: Rect,
+    /// Until when `+` and `-` wait: the level just changed by itself, and they
+    /// would change another one than the person saw.
+    pub(crate) waits: i64,
 }
 
 impl App {
+    /// The level on screen and what it is about.
+    pub(crate) fn depth(&self) -> Option<(Level, Option<String>)> {
+        (self.view == View::Tree).then(|| (self.level(), self.zoom.on.last().cloned()))
+    }
+
+    /// Whether `key` changes the level, just after it changed by itself.
+    pub(crate) fn zoom_waits(&self, key: KeyEvent) -> bool {
+        self.view == View::Tree
+            && self.now < self.zoom.waits
+            && matches!(key.code, KeyCode::Char('+' | '=' | '-' | '_'))
+    }
+
     /// Where the lines of a zoom are drawn.
     pub(crate) fn zoom_room(&self) -> (u16, usize) {
         let area = self.zoom.area;
