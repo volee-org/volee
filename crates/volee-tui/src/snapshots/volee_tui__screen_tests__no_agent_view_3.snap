@@ -5,7 +5,7 @@ expression: text
   VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
  ✓ nothing waits for you · no session open
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ MESSAGES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────╮ ┏━ MESSAGES  [For you]  Between agents ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │                        │ ┃                                                                       ┃
 │                        │ ┃  Nothing waits for you, nothing to read.                              ┃
 │                        │ ┃                                                                       ┃

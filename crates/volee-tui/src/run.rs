@@ -531,6 +531,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 call(&asked, &options.socket, &sender);
             }
         }
+        if let Some(Effect::Call(asked)) = app.next_read() {
+            call(&asked, &options.socket, &sender);
+        }
         let shown = front(&mut demo, &mut app);
         shown.now = now();
         shown.sample();
@@ -714,6 +717,12 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 quick,
             )
             .map(|page| Reply::Journal(page.entries)),
+            Call::Between(limit) => {
+                let _ = sender.send(Message::Reply(Box::new(Reply::Between(between(
+                    &socket, limit, quick,
+                )))));
+                return;
+            }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
@@ -795,6 +804,31 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
         let reply = reply.unwrap_or_else(|error| Reply::Failed(error.to_string()));
         let _ = sender.send(Message::Reply(Box::new(reply)));
     });
+}
+
+/// The messages between agents, with the clock of this machine.
+fn between(socket: &Path, limit: u32, quick: Duration) -> Result<crate::talk::Page, String> {
+    use chrono::{Local, Offset, TimeZone};
+    let params = volee_proto::between::BetweenParams { limit: Some(limit) };
+    let said = blocking::call::<volee_proto::between::Between>(socket, params, quick).map_err(
+        |error| match error {
+            blocking::BlockingError::Rpc(error)
+                if error.code == volee_proto::rpc::METHOD_NOT_FOUND =>
+            {
+                "The daemon that runs is older than this window: restart it to read these \
+                 messages."
+                    .to_owned()
+            }
+            error => error.to_string(),
+        },
+    )?;
+    let shift = |at: i64| {
+        let local = Local.timestamp_millis_opt(at).earliest();
+        local.map_or(0, |t| t.offset().fix().local_minus_utc())
+    };
+    let shifts = said.messages.iter().map(|m| shift(m.at));
+    let shifts = shifts.chain([shift(now())]).collect();
+    Ok(crate::talk::Page { said, shifts })
 }
 
 /// The diff tool as configured, split into words.

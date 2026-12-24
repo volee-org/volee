@@ -12,6 +12,7 @@ keywords.workspace = true
 categories = ["command-line-interface", "development-tools"]
 
 [dependencies]
+chrono.workspace = true
 ratatui.workspace = true
 serde_json.workspace = true
 terminal-colorsaurus.workspace = true

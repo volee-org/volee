@@ -10,7 +10,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ lead-shop┃    ↵  p  ⇧↵     view the agent here; p ⇧↵: in your multiplexer     ┃ts       38%  ┃
 │              ┃    ctrl+q       in the view: back to volee                         ┃ng       38%  ┃
 │ ▾ MISSIONS ──┃    o            open: everything volee knows of the agent          ┃ts       38%  ┃
-│   ◆ auth-refa┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃ssion    38%  ┃
+│   ◆ auth-refa┃    1-5          Tree, All, Messages (← → its tabs), Journal, Wor…  ┃ssion    38%  ┃
 │   ◆ checkout ┃    tab esc      next zone, rail    ← →  fold its section           ┃    ● 2 min   ┃
 │              ┃    . /          show what ended, filter                            ┃    ● 4 min   ┃
 │ ▾ ON THEIR OW┃    L            link a session to a lead or a mission              ┃    ● 5 min   ┃

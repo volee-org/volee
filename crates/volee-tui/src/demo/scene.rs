@@ -7,6 +7,7 @@ use volee_proto::act::{
     ChangedFile, EditorInfo, Finding, JournalLine, ReviewView, Risk, RunIn, Settings, WorkView,
     WorktreeRow,
 };
+use volee_proto::between::{AgentMessage, AgentMessages, Delivery, Party};
 use volee_proto::ui::{
     Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
     MissionCard, Place, Snapshot, Suggestion, UiAgent,
@@ -419,6 +420,76 @@ pub(super) fn review() -> ReviewView {
                 .to_owned(),
         }],
         message: None,
+    }
+}
+
+/// What the invented agents wrote to one another.
+pub(super) fn between(now: i64) -> AgentMessages {
+    let message = |id: &str, minutes: i64, from: &str, to: &str, mission: bool, text: &str| {
+        let party = |name: &str| Party {
+            name: name.to_owned(),
+            session_id: Some(name.to_owned()),
+        };
+        AgentMessage {
+            id: id.to_owned(),
+            at: now - minutes * 60_000,
+            from: party(from),
+            to: party(to),
+            mission: mission.then(|| "refunds".to_owned()),
+            text: text.to_owned(),
+            state: Delivery::Delivered,
+            ..AgentMessage::default()
+        }
+    };
+    let mut messages = vec![
+        message(
+            "m1",
+            22,
+            "lead",
+            "refunds",
+            true,
+            "The refund button first, then the API.\n\nKeep the two pull requests apart: the \
+             web one can ship behind its flag.",
+        ),
+        message(
+            "m2",
+            15,
+            "refunds-web",
+            "refunds",
+            true,
+            "The button is there; the call waits for the route.",
+        ),
+        message(
+            "m3",
+            12,
+            "docs-fix",
+            "lead",
+            false,
+            "docs-fix has finished: +15 −6, one commit on docs-fix.",
+        ),
+        message(
+            "m4",
+            6,
+            "refunds",
+            "refunds-api",
+            true,
+            "Which status does a partial refund get?",
+        ),
+        message(
+            "m5",
+            4,
+            "notes",
+            "old-notes",
+            false,
+            "Do you still have the list of pages?",
+        ),
+    ];
+    messages[2].by_volee = true;
+    messages[4].state = Delivery::Failed;
+    AgentMessages {
+        messages,
+        more: false,
+        days: 14,
     }
 }
 

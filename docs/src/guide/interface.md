@@ -56,7 +56,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | --- | --- | --- |
 | `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen |
 | `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
-| `3` | **Messages** | What waits for you, then the finished work to read |
+| `3` | **Messages** | Two tabs, `←` `→` go from one to the other: what waits for you, then the finished work to read; and [what the agents wrote to one another](#between-agents) |
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
@@ -179,6 +179,22 @@ line (*report waits*, *report delivered (socket)*, *report NOT delivered
 delivered), and the Journal has a `report` line for each step. A closed mission
 reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
 the parent's next turn.
+
+## Between agents
+
+The second tab of Messages (`3`, then `→`) shows what the agents wrote to one
+another, to read only: nothing there answers or sends. One thread per mission,
+the one that spoke last first, and one at the end for what belongs to no
+mission. Each line has the time, who wrote, to whom, and the first line of the
+text; `↵` opens the whole text.
+
+- `volee ·` marks a report volee wrote and delivered itself.
+- `not delivered ·` marks a message that is known not to have arrived. When
+  nothing tells whether it did, the open message says so.
+
+The texts are read from the daemon only when the tab opens, then again when
+something moves while it is open: the last 200 messages, for as long as
+[`history.days`](configuration.md) keeps them.
 
 ## The live view
 

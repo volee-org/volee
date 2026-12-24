@@ -176,7 +176,7 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
             text,
         ),
         (
-            "  1-5          Tree, All, Messages, Journal, Worktrees",
+            "  1-5          Tree, All, Messages (← → its tabs), Journal, Worktrees",
             text,
         ),
         (

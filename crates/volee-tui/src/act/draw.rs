@@ -10,6 +10,8 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use serde_json::Value;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use volee_proto::between::Delivery;
 use volee_proto::ui::{DecisionCard, DecisionKind};
 
 use super::{Mode, asked};
@@ -356,6 +358,36 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 DecisionKind::Permission => permission(app, buffer, area, &card),
                 DecisionKind::Question => question(app, buffer, area, &card),
             }
+        }
+        Mode::Message { message, when } => {
+            let mut lines = Vec::new();
+            let mission = message.mission.as_ref();
+            let mission = mission.map_or_else(String::new, |m| format!(" · {}", honest(m)));
+            let known = crate::talk::delivery(&message);
+            let head = format!("{when}{mission} · {known}");
+            wrapped(&mut lines, &head, width, fg(theme::DIM));
+            blank(&mut lines);
+            wrapped(&mut lines, &message.text, width, fg(theme::TEXT));
+            if message.cut {
+                blank(&mut lines);
+                lines.push((
+                    "The end of this message is not kept here.".into(),
+                    fg(theme::DIM),
+                ));
+            }
+            let footer = [
+                (String::new(), fg(theme::TEXT)),
+                ("↑↓ scroll   esc back".to_owned(), fg(theme::LAVENDER)),
+            ];
+            let title = format!(
+                "{} → {}",
+                honest(&message.from.name),
+                honest(&message.to.name)
+            );
+            let from = usize::from(app.act.scroll);
+            let (_, from) = framed(buffer, area, &title, &lines, &footer, from);
+            // Scrolled past the end, the next `k` moves at once.
+            app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
         }
         Mode::Reason { text, .. } => {
             let mut lines = Vec::new();
@@ -739,6 +771,7 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
             work(app, buffer, area, &session);
         }
         _ => match app.view {
+            View::Messages if app.talk.on => between(app, buffer, area),
             View::Messages => messages(app, buffer, area),
             View::Journal => journal(app, buffer, area),
             View::Worktrees => worktrees(app, buffer, area),
@@ -974,7 +1007,12 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
 }
 
 fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
-    let inside = boxed(buffer, area, "MESSAGES", frame_of(app));
+    let inside = boxed(
+        buffer,
+        area,
+        "MESSAGES  [For you]  Between agents",
+        frame_of(app),
+    );
     if inside.height < 3 {
         return;
     }
@@ -1087,6 +1125,7 @@ fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
         "   ",
         width,
     );
+    let keys = with_more(&keys, "→ between agents", width);
     put(
         buffer,
         inside.x + 2,
@@ -1096,6 +1135,169 @@ fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
         fg(theme::LAVENDER),
     );
     app.hits.extend(hits);
+}
+
+/// `keys`, then one more when the line has room for it.
+fn with_more(keys: &str, more: &str, width: u16) -> String {
+    let whole = if keys.is_empty() {
+        more.to_owned()
+    } else {
+        format!("{keys}   {more}")
+    };
+    if whole.width() <= usize::from(width) {
+        whole
+    } else {
+        keys.to_owned()
+    }
+}
+
+/// The second tab of Messages: what the agents wrote to one another.
+fn between(app: &mut App, buffer: &mut Buffer, area: Rect) {
+    use crate::talk::{Row, first_line};
+    let inside = boxed(
+        buffer,
+        area,
+        "MESSAGES  For you  [Between agents]",
+        frame_of(app),
+    );
+    if inside.height < 3 {
+        return;
+    }
+    let width = inside.width.saturating_sub(4);
+    let foot = inside.bottom() - 1;
+    let keys = |buffer: &mut Buffer, text: &str| {
+        put(buffer, inside.x + 2, foot, width, text, fg(theme::LAVENDER));
+    };
+    let page = match &app.talk.page {
+        Some(page) if !page.said.messages.is_empty() => page,
+        page => {
+            let said = match (&app.talk.why, page) {
+                (Some(why), _) => why.clone(),
+                (None, None) => "Reading the messages…".to_owned(),
+                (None, Some(page)) if page.said.days > 0 => format!(
+                    "No agent wrote to another in the last {} days.",
+                    page.said.days
+                ),
+                (None, Some(_)) => "No agent wrote to another yet.".to_owned(),
+            };
+            let mut lines = Vec::new();
+            wrapped(&mut lines, &said, usize::from(width), fg(theme::DIM));
+            let under = Rect::new(inside.x, inside.y + 1, inside.width, inside.height - 2);
+            write_from(buffer, under, &lines, 0, under.height);
+            keys(buffer, "← for you");
+            return;
+        }
+    };
+    let messages = &page.said.messages;
+    let rows = page.rows(app.now);
+    let chosen = app.talk_at();
+    let at = rows
+        .iter()
+        .position(|row| matches!(row, Row::Message(place) if Some(*place) == chosen))
+        .unwrap_or(0);
+    let visible = usize::from(inside.height - 2);
+    let skip = (at + 1).saturating_sub(visible);
+    // The thread of the first line stays in sight when its own line is not.
+    let pinned = rows[..=skip]
+        .iter()
+        .rposition(|row| matches!(row, Row::Thread(_)))
+        .filter(|thread| *thread < skip && visible > 1);
+    let longest = messages
+        .iter()
+        .flat_map(|m| [m.from.name.width(), m.to.name.width()])
+        .max()
+        .unwrap_or(0);
+    let name = longest.min(usize::from(width) / 5).max(8);
+    let mut hits = Vec::new();
+    for (line, row) in (skip..rows.len()).take(visible).enumerate() {
+        let y = inside.y + u16::try_from(line).unwrap_or(0);
+        let row = match pinned {
+            Some(thread) if line == 0 => &rows[thread],
+            _ => &rows[row],
+        };
+        let place = match row {
+            Row::Thread(title) => {
+                put(
+                    buffer,
+                    inside.x + 1,
+                    y,
+                    width,
+                    &honest(title),
+                    bold(theme::MAUVE),
+                );
+                continue;
+            }
+            Row::Day(day) => {
+                put(buffer, inside.x + 3, y, width - 2, day, fg(theme::FAINT));
+                continue;
+            }
+            Row::Message(place) => *place,
+        };
+        let message = &messages[place];
+        let selected = Some(place) == chosen;
+        let style = |color| {
+            if selected {
+                bold(theme::LAVENDER)
+            } else {
+                fg(color)
+            }
+        };
+        if selected {
+            put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
+        }
+        let (mark, color) = match (message.state, message.by_volee) {
+            (Delivery::Failed, _) => ("not delivered · ", theme::YELLOW),
+            (_, true) => ("volee · ", theme::DIM),
+            _ => ("", theme::TEXT),
+        };
+        let party = |who: &str| fitted(&honest(who).replace('\n', " "), name);
+        let mut x = inside.x + 3;
+        let end = inside.right().saturating_sub(1);
+        for (text, style) in [
+            (format!("{}  ", page.time(place)), style(theme::DIM)),
+            (party(&message.from.name), style(theme::TEXT)),
+            (" → ".to_owned(), style(theme::DIM)),
+            (format!("{}  ", party(&message.to.name)), style(theme::TEXT)),
+            (
+                format!("{mark}{}", honest(first_line(message))),
+                style(color),
+            ),
+        ] {
+            put(buffer, x, y, end.saturating_sub(x), &text, style);
+            x += u16::try_from(text.width()).unwrap_or(0);
+            if x >= end {
+                break;
+            }
+        }
+        hits.push((Rect::new(inside.x, y, inside.width, 1), place));
+    }
+    let mut foot_line = "↵ read it   ← for you".to_owned();
+    if let Some(why) = &app.talk.why {
+        foot_line = with_more(&foot_line, &format!("not up to date: {why}"), width);
+    } else if page.said.more {
+        let last = format!("the last {} only", messages.len());
+        foot_line = with_more(&foot_line, &last, width);
+    }
+    keys(buffer, &foot_line);
+    app.talk_hits = hits;
+}
+
+/// `text` in exactly `width` columns, cut with `…`.
+fn fitted(text: &str, width: usize) -> String {
+    let mut out = String::new();
+    let whole = text.width() <= width;
+    for c in text.chars() {
+        let next = c.width().unwrap_or(0);
+        if out.width() + next > width - usize::from(!whole) {
+            break;
+        }
+        out.push(c);
+    }
+    if !whole {
+        out.push('…');
+    }
+    let pad = width.saturating_sub(out.width());
+    out + &" ".repeat(pad)
 }
 
 fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
@@ -1296,6 +1498,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
+        Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
         Mode::Merge { .. } | Mode::Tidy { .. } | Mode::End { .. } | Mode::Ignore { .. } => {
             ("CONFIRM", theme::YELLOW.into(), "y yes   esc no")

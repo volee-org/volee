@@ -331,6 +331,10 @@ pub struct App {
     pub(crate) there: Option<(String, &'static str)>,
     /// The multiplexer of each session whose pane was found for sure.
     pub(crate) panes: BTreeMap<String, &'static str>,
+    /// The second tab of Messages.
+    pub(crate) talk: crate::talk::Talk,
+    /// Where a click chooses a message of it, by its place in the page.
+    pub(crate) talk_hits: Vec<(Rect, usize)>,
     /// One line to say in the bottom bar, until the next key.
     pub(crate) note: Option<String>,
     /// What was said while the person was typing, oldest first.
@@ -418,6 +422,7 @@ impl App {
         self.launching.busy = launch::Busy::of(&snapshot);
         self.snapshot = snapshot;
         self.connection = Connection::Online;
+        self.talk_is_old();
         // Before the selection of an agent that is gone moves elsewhere.
         self.follow_lines();
         let asked = self
@@ -1467,10 +1472,16 @@ impl App {
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 let at = Position::new(mouse.column, mouse.row);
+                let hit = self.talk_hits.iter().find(|(r, _)| r.contains(at));
+                if let Some(place) = hit.map(|(_, place)| *place) {
+                    self.talk_choose(place);
+                }
                 if let Some((_, id)) = self.hits.iter().rev().find(|(r, _)| r.contains(at)) {
                     self.selected = Some(id.clone());
                 }
             }
+            MouseEventKind::ScrollUp if self.on_the_talk() => self.talk_step(-1),
+            MouseEventKind::ScrollDown if self.on_the_talk() => self.talk_step(1),
             MouseEventKind::ScrollUp => self.step(-1),
             MouseEventKind::ScrollDown => self.step(1),
             _ => {}

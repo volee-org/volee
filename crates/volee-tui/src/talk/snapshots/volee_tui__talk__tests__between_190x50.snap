@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/talk/tests.rs
+expression: shown
+---
+  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees                                                                                                                   daemon ok
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ MESSAGES  For you  [Between agents] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ──────────────────── │ ┃ volee-0-22-0                                                                                                                                              ┃
+│   ◆ lead-shop              ◉ │ ┃   14 Jan                                                                                                                                                  ┃
+│                              │ ┃   08:00  lead         → volee-0-22-0  Publish: yes                                                                                                        ┃
+│ ▾ MISSIONS ───────────────── │ ┃   today                                                                                                                                                   ┃
+│   ◆ auth-refactor          ● │ ┃ ▸ 07:51  lead         → volee-0-22-0  volee · Tests finished.                                                                                             ┃
+│   ◆ checkout               ◉ │ ┃ drones                                                                                                                                                    ┃
+│                              │ ┃   13 Jan                                                                                                                                                  ┃
+│ ▾ ON THEIR OWN ───────────── │ ┃   08:00  lead         → volee-0-22-0  Start with the listing.                                                                                             ┃
+│   ● nightly-deps           ● │ ┃ outside a mission                                                                                                                                         ┃
+│   ○ try-ratatui            ○ │ ┃   07:57  lead         → volee-0-22-0  not delivered · Are you there?                                                                                      ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
+╭─ worker · api-orders ────────╮ ┃                                                                                                                                                           ┃
+│ repo     shop-api            │ ┃                                                                                                                                                           ┃
+│ branch   feat/orders         │ ┃                                                                                                                                                           ┃
+│ model    Opus 5.5            │ ┃                                                                                                                                                           ┃
+│ ctx      38%                 │ ┃                                                                                                                                                           ┃
+│ state    ◉ permission 12 min │ ┃                                                                                                                                                           ┃
+│ mission  checkout            │ ┃                                                                                                                                                           ┃
+│ role     worker              │ ┃                                                                                                                                                           ┃
+│ changes  +212 −18 ↑3         │ ┃                                                                                                                                                           ┃
+│ where    a terminal          │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│ ◇ cart totals                │ ┃                                                                                                                                                           ┃
+│ ▷ cargo test --workspace     │ ┃                                                                                                                                                           ┃
+│ ◎ watch the build            │ ┃                                                                                                                                                           ┃
+│ ▫ gate.sh                    │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃  ↵ read it   ← for you                                                                                                                                    ┃
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                                                                                                               │
+│       Run the order tests                                                                                                                                                                  │
+│ 1 Tree, or 3 Messages, to decide                                                                                                                                                           │
+│                                                                                                                                                                                            │
+│ shop-api · feat/orders · worker of checkout                                                                                                                                                │
+│ L Link    o Open its card    / Filter                                                                                                                                                      │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  MESSAGES   api-orders                                                                                                            . 4 hidden   o open   / filter   ␣ menu   ? help   q quit

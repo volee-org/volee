@@ -20,7 +20,7 @@ use volee_proto::act::{
 };
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
-use crate::app::{App, Effect, Overlay, Report, Status, View};
+use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
 use crate::can::Do;
 use crate::end::Target;
 
@@ -52,6 +52,8 @@ pub enum Call {
     Risk(String, Option<String>),
     /// The journal.
     Journal,
+    /// The last messages between agents.
+    Between(u32),
     /// The worktrees.
     Worktrees,
     /// Remove a delivered worktree.
@@ -86,6 +88,8 @@ pub enum Reply {
     Review(String, ReviewView),
     /// The journal.
     Journal(Vec<JournalLine>),
+    /// The messages between agents, or why there are none.
+    Between(Result<crate::talk::Page, String>),
     /// The worktrees.
     Worktrees(WorktreeList),
     /// The projects.
@@ -121,6 +125,11 @@ pub(crate) enum Mode {
     None,
     /// The whole of a permission or a question.
     Request(String),
+    /// The whole of a message between agents, as read, and when it left.
+    Message {
+        message: Box<volee_proto::between::AgentMessage>,
+        when: String,
+    },
     /// The reason of a denial.
     Reason { id: String, text: String },
     /// The finished work of a session, in the view area.
@@ -321,7 +330,7 @@ impl App {
     /// When the selected line of Messages leaves the list (merged, answered,
     /// read), the line that took its place is selected.
     pub(crate) fn follow_lines(&mut self) {
-        if self.view != View::Messages || !matches!(self.act.mode, Mode::None) {
+        if self.view != View::Messages || self.talk.on || !matches!(self.act.mode, Mode::None) {
             return;
         }
         let ids = self.messages();
@@ -1103,6 +1112,21 @@ impl App {
                 }
                 return Some(None);
             }
+            Mode::Message { .. } => {
+                match code {
+                    KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => self.close(),
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        self.act.scroll = self.act.scroll.saturating_sub(1);
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        self.act.scroll = self.act.scroll.saturating_add(1);
+                    }
+                    KeyCode::Char('g') => self.act.scroll = 0,
+                    KeyCode::Char('G') => self.act.scroll = u16::MAX,
+                    _ => {}
+                }
+                return Some(None);
+            }
             Mode::Projects => {
                 let last = self.act.projects.projects.len().saturating_sub(1);
                 let row = self
@@ -1262,6 +1286,24 @@ impl App {
             self.act.project_row = 0;
             return Some(Some(Effect::Call(Call::Projects)));
         }
+        if self.view == View::Messages && self.zone == Zone::View {
+            match code {
+                KeyCode::Left | KeyCode::Char('h') => return Some(self.turn_to(false)),
+                KeyCode::Right | KeyCode::Char('l') => return Some(self.turn_to(true)),
+                _ => {}
+            }
+        }
+        if self.on_the_talk() {
+            match code {
+                KeyCode::Up | KeyCode::Char('k') => self.talk_step(-1),
+                KeyCode::Down | KeyCode::Char('j') => self.talk_step(1),
+                KeyCode::Char('g') => self.talk_step(isize::MIN),
+                KeyCode::Char('G') => self.talk_step(isize::MAX),
+                KeyCode::Enter => self.open_talk(),
+                _ => return self.other_key(code, offline),
+            }
+            return Some(None);
+        }
         if self.on_a_list() {
             let rows = match self.view {
                 View::Journal => self.act.journal.len(),
@@ -1285,6 +1327,11 @@ impl App {
                 return Some(self.worktree_key(c));
             }
         }
+        self.other_key(code, offline)
+    }
+
+    /// The keys of an agent that no list took.
+    fn other_key(&mut self, code: KeyCode, offline: bool) -> Option<Option<Effect>> {
         match code {
             KeyCode::Char('o') if !offline && !self.on_a_list() => self.open_selected(),
             KeyCode::Char('Z') => {
@@ -1416,6 +1463,7 @@ impl App {
                     return Some(self.open_work(session));
                 }
             }
+            Reply::Between(read) => self.talked(read),
             Reply::Journal(entries) => {
                 self.act.journal = entries;
                 if self.view == View::Journal {
@@ -1471,6 +1519,7 @@ impl App {
             View::Journal => Some(Effect::Call(Call::Journal)),
             View::Worktrees => self.read_worktrees(),
             View::Messages => {
+                self.talk.on = false;
                 let ids = self.messages();
                 if !ids.iter().any(|id| Some(id) == self.selected.as_ref())
                     && let Some(first) = ids.first()
@@ -1500,7 +1549,10 @@ impl App {
             && self
                 .request()
                 .is_some_and(|c| c.kind == DecisionKind::Question && c.expires_at > 0);
-        counting.then_some(1000)
+        let reading = u64::try_from(crate::talk::PACE_MS).unwrap_or(2_000);
+        counting
+            .then_some(1000)
+            .or_else(|| self.read_waits().then_some(reading))
     }
 
     /// Whether the review of the work on screen is still running.

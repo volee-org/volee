@@ -47,7 +47,7 @@ for whom, with one state per agent: `working`, `permission`, `question`,
 or what it is doing, and the keys that act on it.
 
 The top line holds the five views: <kbd>1</kbd> Tree, <kbd>2</kbd> All (one
-line each, the most urgent first), <kbd>3</kbd> Messages (what waits for you),
+line each, the most urgent first), <kbd>3</kbd> Messages (what waits for you, and what the agents wrote to one another),
 <kbd>4</kbd> Journal (what was decided, and by whom) and <kbd>5</kbd>
 Worktrees. <kbd>/</kbd> filters. Details in [The interface](interface.md).
 
