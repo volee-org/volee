@@ -20,7 +20,7 @@ use volee_proto::mission::display_name;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_store::{JournalEntry, NewJournalEntry};
 
-use crate::actions::{Actions, By, Made};
+use crate::actions::{Actions, By, Made, MissionWorker};
 use crate::delegation::{self, Caller};
 use crate::error::DaemonError;
 use crate::questions::CARD_PREFIX;
@@ -966,6 +966,8 @@ pub(crate) struct Facts {
     pub(crate) merged: BTreeSet<String>,
     /// Branches the launches made.
     pub(crate) made: Vec<Made>,
+    /// The workers of the open missions.
+    pub(crate) missions: Vec<MissionWorker>,
 }
 
 pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
@@ -999,14 +1001,14 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         repos.insert(repo.path, repo.base);
     }
     let actions = actions(shared)?;
-    let (merged, made) = blocking(move || {
+    let (merged, made, missions) = blocking(move || {
         let merged = actions
             .journal(2000)
             .into_iter()
             .filter(|entry| entry.ok && entry.kind == "merge")
             .map(|entry| entry.tip)
             .collect();
-        (merged, actions.made_branches())
+        (merged, actions.made_branches(), actions.mission_workers())
     })
     .await?;
     Ok(Facts {
@@ -1014,6 +1016,7 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         live,
         merged,
         made,
+        missions,
     })
 }
 
@@ -1127,6 +1130,16 @@ fn made_for<'a>(facts: &'a Facts, repo: &Path, path: &Path) -> Option<&'a Made> 
     })
 }
 
+/// The open mission of the worker this worktree is for.
+pub(crate) fn mission_of(facts: &Facts, repo: &Path, path: &Path) -> Option<String> {
+    let mut workers = facts.missions.iter().rev();
+    let own = workers.find(|worker| {
+        path.ends_with(Path::new(".claude/worktrees").join(&worker.name))
+            && inside_dir(&worker.cwd, repo)
+    });
+    own.map(|worker| worker.mission.clone())
+}
+
 /// Whether the branch that has the name today is the one that launch made
 /// (ADR 0035), else why nobody can say so.
 fn still_ours(git: &dyn volee_git::Git, repo: &Path, made: &Made) -> Result<(), &'static str> {
@@ -1162,6 +1175,52 @@ pub(crate) fn held_by_merged(
     held_by_merged_within(repo, (base, &at), tip, merged, usize::MAX)
 }
 
+/// The same proof where the person has to agree, because volee has no record
+/// or not that base: in the base, else in the default branch of `origin`,
+/// which is where work ends. Replayed commits are not searched.
+pub(crate) fn held_anyway(
+    repo: &Path,
+    base: Option<&str>,
+    tip: &str,
+    merged: &Merged,
+) -> Result<String, String> {
+    let held = |base: &str| {
+        let at = format!("refs/remotes/origin/{base}");
+        held_by_merged_within(repo, (base, &at), tip, merged, 0)
+    };
+    let said = base.map(held);
+    if let Some(Ok(proof)) = said {
+        return Ok(proof);
+    }
+    let default = default_of_origin(repo).filter(|default| base != Some(default));
+    match (default, said) {
+        (Some(default), _) => held(&default),
+        (None, Some(said)) => said,
+        (None, None) => Err("its base is only a guess".to_owned()),
+    }
+}
+
+/// The default branch of `origin`, as git knows it here.
+pub(crate) fn default_of_origin(repo: &Path) -> Option<String> {
+    let args = ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"];
+    let (_, head) = ask_git(repo, &args).filter(|(code, _)| *code == Some(0))?;
+    Some(head.strip_prefix("refs/remotes/origin/")?.to_owned())
+}
+
+/// Whether none of these commits has `tip` in its history, asked at once.
+/// `false` also when git does not say.
+fn none_has(repo: &Path, heads: &[&str], tip: &str) -> bool {
+    let mut args = vec![
+        "rev-list",
+        "--max-count=1",
+        "--ignore-missing",
+        tip,
+        "--not",
+    ];
+    args.extend(heads);
+    ask_git(repo, &args).is_some_and(|(code, out)| code == Some(0) && !out.is_empty())
+}
+
 /// [`held_by_merged`], which searches only `replays` pull requests for
 /// replayed commits, the newest first, and judges its base by the commit `at`.
 pub(crate) fn held_by_merged_within(
@@ -1176,10 +1235,15 @@ pub(crate) fn held_by_merged_within(
         Ok::<_, String>(pulls.filter(|pr| pr.state == PrState::Merged))
     };
     let mut how = "held by";
-    let mut holding: Vec<&MergedPullRequest> = pulls()?
-        .filter(|pr| part_of_base(repo, &pr.head, tip))
-        .collect();
+    let heads: Vec<&str> = pulls()?.map(|pr| pr.head.as_str()).collect();
+    let mut holding: Vec<&MergedPullRequest> = if none_has(repo, &heads, tip) {
+        Vec::new()
+    } else {
+        let holds = |pr: &&MergedPullRequest| part_of_base(repo, &pr.head, tip);
+        pulls()?.filter(holds).collect()
+    };
     if holding.is_empty()
+        && replays > 0
         && let Some(own) = volee_git::Replay::of(repo, at, tip)
     {
         // Its commits may have been cherry-picked there instead.
@@ -1439,11 +1503,12 @@ pub(crate) async fn tidy(
             Err(why) => return Ok(acted(false, &why)),
         };
         if let Some((id, name)) = &lead {
-            if params.lose_ignored || params.delete_branches {
+            if params.lose_ignored || params.not_noted || params.delete_branches {
                 return Ok(acted(
                     false,
-                    "refused: only the person agrees to lose files git ignores, and a branch \
-                     goes only when its mission is closed",
+                    "refused: only the person agrees to lose files git ignores, or that a \
+                     worktree volee did not note goes, and a branch goes only when its mission \
+                     is closed",
                 ));
             }
             if !worked_under(shared, &snapshot, id, &params).await? {
@@ -1475,7 +1540,8 @@ pub(crate) async fn tidy(
     else {
         return Ok(acted(false, "this worktree is gone"));
     };
-    let agreed = params.lose_ignored && row.holds_ignored;
+    let agreed =
+        (params.lose_ignored && row.holds_ignored) || (params.not_noted && row.if_agreed.is_some());
     if let Some(why) = row.kept_because.as_ref().filter(|_| !agreed) {
         return Ok(kept(why));
     }
@@ -1488,6 +1554,8 @@ pub(crate) async fn tidy(
         .map_or_else(String::new, |name| format!("removed by agent {name}: "));
     let key = lead.map_or_else(String::new, |_| format!(". {TIDY_KEY}"));
     let tidied = blocking(move || {
+        let landed = row.delivered.as_ref().or(row.if_agreed.as_ref());
+        let landed = landed.map(String::as_str).unwrap_or_default();
         // Reading every repository took a moment: a file may have come since.
         if !params.lose_ignored
             && let Some(why) = would_lose(&row.path)
@@ -1504,7 +1572,7 @@ pub(crate) async fn tidy(
                 &format!(
                     "Would remove the worktree {} ({}); its branch is kept",
                     row.path.display(),
-                    row.delivered.as_deref().unwrap_or_default()
+                    landed
                 ),
             );
         }
@@ -1515,7 +1583,7 @@ pub(crate) async fn tidy(
         let mut message = format!(
             "{by}Removed the worktree {} ({})",
             row.path.display(),
-            row.delivered.as_deref().unwrap_or_default()
+            landed
         );
         if !params.delete_branches {
             let _ = write!(message, "; the branch {branch} is kept");
@@ -1633,6 +1701,7 @@ mod delivery_tests {
             live: Vec::default(),
             merged: BTreeSet::default(),
             made: Vec::default(),
+            missions: Vec::new(),
         }
     }
 

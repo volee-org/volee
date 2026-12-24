@@ -4,6 +4,7 @@ Used by the journey `many_worktrees` and by the measures of the Worktrees screen
 
     python3 journeys/worktree_fixture.py <new folder> [worktrees] [repositories]
 """
+import json
 import os
 import stat
 import subprocess
@@ -21,6 +22,7 @@ case "$1 $2" in
   "auth status") exit 0;;
 esac
 sleep {delay}
+case "$*" in *"--state merged"*) cat "$0.merged" 2>/dev/null && exit 0;; esac
 echo "[]"
 """
 
@@ -49,6 +51,27 @@ def fake_gh(path, log, delay=1):
     """Writes a `gh` at `path` that knows no pull request and takes `delay` seconds."""
     write(path, GH.format(log=log, delay=delay))
     os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+
+
+def held_by_merged(path, gh, branches, number=9):
+    """`branches` went into a branch `sprint`, which a merged pull request took: main has its
+    squash, then changed the same files. Only the fake `gh` can say that their work landed."""
+    tree = os.path.join(os.path.dirname(path), "sprint")
+    git(path, "worktree", "add", "-q", "-b", "sprint", tree, "main")
+    for branch in branches:
+        git(tree, "merge", "-q", "--no-ff", "-m", "merge " + branch, branch)
+    head = git(tree, "rev-parse", "HEAD")
+    git(path, "worktree", "remove", tree)
+    git(path, "merge", "-q", "--squash", "sprint")
+    git(path, "commit", "-q", "-m", "sprint (#{})".format(number))
+    merge = git(path, "rev-parse", "HEAD")
+    for branch in branches:
+        write(os.path.join(path, branch + ".txt"), "rewritten since\n")
+    git(path, "commit", "-q", "-am", "later")
+    git(path, "update-ref", "refs/remotes/origin/main", "main")
+    write(gh + ".merged", json.dumps([{
+        "number": number, "state": "MERGED", "headRefOid": head, "baseRefName": "main",
+        "mergeCommit": {"oid": merge}}]))
 
 
 def repository(path, worktrees, commits=200, files=300, forge=True):
@@ -90,8 +113,8 @@ def repository(path, worktrees, commits=200, files=300, forge=True):
 
 if __name__ == "__main__":
     root = os.path.abspath(sys.argv[1])
-    trees, repositories = (int(word) for word in (sys.argv[2:] + ["60", "1"])[:2]) \
-        if len(sys.argv) != 3 else (int(sys.argv[2]), 1)
+    trees = int(sys.argv[2]) if len(sys.argv) > 2 else 60
+    repositories = int(sys.argv[3]) if len(sys.argv) > 3 else 1
     fake_gh(os.path.join(root, "bin", "gh"), os.path.join(root, "gh.log"))
     each, more = divmod(trees, repositories)
     for index in range(repositories):

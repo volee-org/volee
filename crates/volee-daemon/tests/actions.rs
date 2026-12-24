@@ -1458,6 +1458,8 @@ async fn a_kept_list_is_no_evidence_for_a_removal() {
 /// A forge whose list does not come before the gate opens.
 #[derive(Default)]
 struct SlowForge {
+    /// The pull requests merged in the repository.
+    landed: std::sync::Mutex<Vec<volee_git::MergedPullRequest>>,
     open: std::sync::atomic::AtomicBool,
 }
 
@@ -1487,7 +1489,7 @@ impl volee_git::Forge for SlowForge {
         Ok(None)
     }
     fn merged(&self, _: &Path) -> Result<Vec<volee_git::MergedPullRequest>, volee_git::GitError> {
-        Ok(Vec::new())
+        Ok(self.landed.lock().unwrap().clone())
     }
     fn merge(
         &self,
@@ -1541,6 +1543,89 @@ async fn the_list_does_not_wait_for_the_forge_and_lets_nothing_go_before_it() {
     let row = read_whole(&client).await;
     assert_eq!(
         row.kept_because.as_deref(),
-        Some("no proof that its work landed")
+        Some("no proof that its work landed: no merged pull request holds it")
     );
+}
+
+/// Its work landed, but volee did not note that it made it (ADR 0035): only
+/// the person's word lets it go, and it passes over nothing else.
+#[tokio::test]
+async fn a_worktree_volee_did_not_note_goes_only_when_the_person_agrees() {
+    let forge = Arc::new(SlowForge {
+        open: true.into(),
+        ..SlowForge::default()
+    });
+    let theirs = Arc::clone(&forge) as Arc<dyn volee_git::Forge>;
+    let daemon = start_with(
+        Options {
+            personal_rules: None,
+            alive: false,
+        },
+        Duration::from_secs(60),
+        |sources| {
+            sources.programs = volee_mux::programs::read_machine;
+            sources.forge = Some(theirs);
+        },
+    )
+    .await;
+    let (repo, worktree) = (daemon.repo.clone(), daemon.worktree.clone());
+    // The branch went into another one, which was reviewed and squashed.
+    git(
+        &repo,
+        &["switch", "--quiet", "-c", "sprint", "feat/invoices"],
+    );
+    std::fs::write(repo.join("reviewed.md"), "more").unwrap();
+    git(&repo, &["add", "reviewed.md"]);
+    git(&repo, &["commit", "--quiet", "-m", "Review"]);
+    let head = git(&repo, &["rev-parse", "HEAD"]);
+    git(&repo, &["switch", "--quiet", "main"]);
+    git(&repo, &["merge", "--quiet", "--squash", "sprint"]);
+    git(&repo, &["commit", "--quiet", "-m", "Sprint (#9)"]);
+    let merge = git(&repo, &["rev-parse", "HEAD"]);
+    let changed = git(&repo, &["diff", "--name-only", "main~1", "feat/invoices"]);
+    for file in changed.lines() {
+        std::fs::write(repo.join(file), "rewritten since").unwrap();
+    }
+    git(&repo, &["commit", "--quiet", "-am", "Later"]);
+    let url = "https://github.com/o/alpha.git";
+    git(&repo, &["remote", "add", "origin", url]);
+    git(&repo, &["update-ref", "refs/remotes/origin/main", "main"]);
+    *forge.landed.lock().unwrap() = vec![volee_git::MergedPullRequest {
+        number: 9,
+        state: volee_core::delivery::PrState::Merged,
+        head,
+        base: "main".to_owned(),
+        merge_commit: merge,
+    }];
+    let client = client(&daemon.socket).await;
+    let row = read_whole(&client).await;
+    let proof = "held by pull request #9, merged into main";
+    assert_eq!(row.if_agreed.as_deref(), Some(proof), "{row:?}");
+
+    let alone = client.call::<WorktreesTidy>(tidying(&row)).await.unwrap();
+    assert!(!alone.ok && alone.message.contains(proof), "{alone:?}");
+    let agreed = || TidyWorktree {
+        not_noted: true,
+        ..tidying(&row)
+    };
+    std::fs::write(worktree.join("draft"), "x").unwrap();
+    let dirty = client.call::<WorktreesTidy>(agreed()).await.unwrap();
+    assert_eq!(dirty.message, "Kept: uncommitted changes");
+    std::fs::remove_file(worktree.join("draft")).unwrap();
+    let mut shell = std::process::Command::new("sleep")
+        .arg("60")
+        .current_dir(&worktree)
+        .spawn()
+        .unwrap();
+    let busy = client.call::<WorktreesTidy>(agreed()).await.unwrap();
+    shell.kill().unwrap();
+    shell.wait().unwrap();
+    assert!(!busy.ok && busy.message.contains("runs in it"), "{busy:?}");
+    assert!(worktree.is_dir());
+
+    let gone = client.call::<WorktreesTidy>(agreed()).await.unwrap();
+    assert!(gone.ok && gone.message.contains(proof), "{gone:?}");
+    assert!(!worktree.exists());
+    let kept = git(&repo, &["branch", "--list", "feat/invoices"]);
+    assert!(kept.contains("feat/invoices"), "the branch stays");
 }

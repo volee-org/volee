@@ -614,7 +614,8 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
         keys(&mut app, "y"),
         Some(Effect::Call(Call::Tidy(
             "/w/shop".into(),
-            "/w/shop-done".into()
+            "/w/shop-done".into(),
+            false
         )))
     );
 }
@@ -1066,6 +1067,132 @@ fn the_worktrees_show_themselves_while_they_are_read() {
     assert_eq!(app.reply(step(read.clone(), false)), again);
     assert_eq!(app.reply(step(read, false)), None);
     let shown = screen(&mut app);
-    assert!(shown.contains("━ WORKTREES ━"), "{shown}");
+    assert!(shown.contains("━ WORKTREES · 3 can go ━"), "{shown}");
     assert!(shown.contains("▸ named"), "{shown}");
+}
+
+/// Rows of a mission, of nobody any more, and the main checkout.
+fn grouped() -> Reply {
+    let of = |name: &str, mission: Option<&str>| WorktreeRow {
+        mission: mission.map(str::to_owned),
+        ..worktree_row(name)
+    };
+    let kept = |row: WorktreeRow, why: &str| WorktreeRow {
+        delivered: None,
+        kept_because: Some(why.to_owned()),
+        ..row
+    };
+    let proof = "held by pull request #9, merged into main";
+    let main = WorktreeRow {
+        main: true,
+        ..kept(worktree_row("main"), "the main checkout")
+    };
+    let noted = WorktreeRow {
+        if_agreed: Some(proof.to_owned()),
+        ..kept(
+            of("before-records", None),
+            "held by pull request #9, merged into main, but volee did not note that it made this \
+             worktree: only the person removes it",
+        )
+    };
+    Reply::Worktrees(WorktreeList {
+        rows: vec![
+            main,
+            of("done", Some("checkout")),
+            kept(
+                of("writing", Some("checkout")),
+                "no proof that its work landed",
+            ),
+            of("last-year", None),
+            noted,
+            kept(of("lost", None), "uncommitted changes"),
+        ],
+        ..WorktreeList::default()
+    })
+}
+
+#[test]
+fn worktrees_are_grouped_by_mission_and_the_old_ones_are_folded() {
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(grouped());
+    insta::assert_snapshot!("worktrees_grouped_100x30", screen(&mut app));
+    assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("done"));
+    // The fold is a line of its own: no key of a worktree acts on it.
+    keys(&mut app, "jj");
+    assert!(app.worktree().is_none());
+    assert_eq!(keys(&mut app, "c"), None);
+    assert!(screen(&mut app).contains("No worktree is selected"));
+    key(&mut app, KeyCode::Right);
+    assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("last-year"));
+    keys(&mut app, "j");
+    insta::assert_snapshot!("worktrees_unfolded_100x30", screen(&mut app));
+    // One volee did not note: asked for in as many words.
+    keys(&mut app, "c");
+    let shown = screen(&mut app);
+    assert!(shown.contains("volee did not note"), "{shown}");
+    let call = |name: &str, agreed| {
+        let path = format!("/w/shop-{name}").into();
+        Some(Effect::Call(Call::Tidy("/w/shop".into(), path, agreed)))
+    };
+    assert_eq!(keys(&mut app, "y"), call("before-records", true));
+    app.act.removing = None;
+    // Read again: the cursor stays, and folded, it goes to the fold.
+    app.reply(grouped());
+    let on = app.worktree().unwrap().branch.clone();
+    assert_eq!(on.as_deref(), Some("before-records"));
+    key(&mut app, KeyCode::Left);
+    app.reply(grouped());
+    assert!(app.worktree().is_none() && app.act.cursor == 2);
+}
+
+#[test]
+fn one_yes_removes_all_that_can_go_and_says_what_stayed() {
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(grouped());
+    screen(&mut app);
+    keys(&mut app, "C");
+    insta::assert_snapshot!("tidy_all_100x30", screen(&mut app));
+    let acted = |ok, message: &str| Reply::Acted {
+        title: "tidy",
+        acted: Acted {
+            ok,
+            message: message.to_owned(),
+        },
+    };
+    let call = |name: &str, agreed| {
+        let path = format!("/w/shop-{name}").into();
+        Some(Effect::Call(Call::Tidy("/w/shop".into(), path, agreed)))
+    };
+    // One at a time, and only what the window named: never `writing`, `lost`
+    // or the main checkout.
+    assert_eq!(keys(&mut app, "y"), call("done", false));
+    assert!(screen(&mut app).contains("removing 1 of 3"));
+    keys(&mut app, "C");
+    assert!(matches!(app.act.mode, Mode::None), "one yes at a time");
+    let next = app.reply(acted(true, "Removed"));
+    assert_eq!(next, call("last-year", false));
+    let next = app.reply(acted(false, "Kept: uncommitted changes"));
+    assert_eq!(next, call("before-records", true));
+    let read = app.reply(acted(true, "Removed"));
+    assert_eq!(read, Some(Effect::Call(Call::Worktrees)));
+    let shown = screen(&mut app);
+    for said in ["Removed 2 worktrees", "Kept 1", "last-year: uncommitted"] {
+        assert!(shown.contains(said), "{said}: {shown}");
+    }
+    assert!(app.act.tidying.is_none());
+}
+
+#[test]
+fn a_daemon_that_stops_answering_ends_the_removals() {
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(grouped());
+    screen(&mut app);
+    keys(&mut app, "Cy");
+    app.reply(Reply::Failed("no answer".to_owned()));
+    let shown = screen(&mut app);
+    assert!(shown.contains("no answer") && shown.contains("2 not looked at"));
+    assert!(app.act.tidying.is_none() && app.act.removing.is_none());
 }

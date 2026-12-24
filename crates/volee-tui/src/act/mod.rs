@@ -5,6 +5,7 @@
 
 pub(crate) mod diff;
 pub(crate) mod draw;
+pub(crate) mod trees;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -16,7 +17,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 use volee_proto::act::{
     Acted, Decision, EditorParams, JournalLine, ReviewView, Settings, WorkView, WorktreeList,
-    WorktreeRow,
 };
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
@@ -62,7 +62,7 @@ pub enum Call {
     /// The worktrees.
     Worktrees,
     /// Remove a delivered worktree.
-    Tidy(PathBuf, PathBuf),
+    Tidy(PathBuf, PathBuf, bool),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
@@ -186,6 +186,13 @@ pub(crate) enum Mode {
         repo: PathBuf,
         path: PathBuf,
         branch: String,
+        /// Why its work landed, when volee did not note that it made it.
+        agreed: Option<String>,
+    },
+    /// `y` removes these worktrees; the others stay, with the reason.
+    TidyAll {
+        go: Vec<trees::Going>,
+        stay: Vec<(String, String)>,
     },
     /// `y` ignores the project; `back` returns to the projects window.
     Ignore {
@@ -292,6 +299,10 @@ pub struct Act {
     /// since that read was asked.
     reading: bool,
     again: bool,
+    /// The groups of worktrees the person folded or unfolded.
+    pub(crate) folds: BTreeMap<trees::Group, bool>,
+    /// The worktrees `C` removes, until the last one is judged.
+    pub(crate) tidying: Option<trees::Tidying>,
     /// The worktree being removed, until the daemon answers.
     pub(crate) removing: Option<PathBuf>,
     /// A worktree removed while a read was on its way, which may still list it.
@@ -886,15 +897,11 @@ impl App {
         self.played(effect)
     }
 
-    /// The row of a list view under the cursor.
-    pub(crate) fn worktree(&self) -> Option<&WorktreeRow> {
-        self.act.worktrees.rows.get(self.act.cursor)
-    }
-
     fn worktree_key(&mut self, c: char) -> Option<Effect> {
         let what = match c {
             'd' => Do::RowDiff,
             'c' => Do::RowRemove,
+            'C' => Do::RowsRemove,
             _ => Do::RowEdit,
         };
         if let Err(why) = self.can_press(what) {
@@ -907,13 +914,14 @@ impl App {
                 .then(|| self.read_worktrees())
                 .flatten();
         }
+        if c == 'C' {
+            self.ask_tidy_all();
+            return None;
+        }
         let row = self.worktree()?.clone();
         match c {
             'd' => Some(Effect::Open(Open::Diff {
-                name: row.branch.clone().unwrap_or_else(|| {
-                    let folder = row.path.file_name().unwrap_or_default();
-                    folder.to_string_lossy().into_owned()
-                }),
+                name: trees::name_of(&row),
                 dir: row.path,
                 base: row.base?,
                 branch: None,
@@ -924,6 +932,7 @@ impl App {
                     repo: row.repo,
                     path: row.path,
                     branch: row.branch.unwrap_or_default(),
+                    agreed: row.if_agreed,
                 };
                 None
             }
@@ -1237,7 +1246,11 @@ impl App {
         let code = key.code;
         let confirming = matches!(
             self.act.mode,
-            Mode::Merge { .. } | Mode::Tidy { .. } | Mode::Ignore { .. } | Mode::End { .. }
+            Mode::Merge { .. }
+                | Mode::Tidy { .. }
+                | Mode::TidyAll { .. }
+                | Mode::Ignore { .. }
+                | Mode::End { .. }
         );
         if offline && confirming && code == KeyCode::Char('y') {
             self.say(crate::can::UNREACHABLE.to_owned());
@@ -1256,13 +1269,34 @@ impl App {
                 }
                 return Some(None);
             }
-            Mode::Tidy { repo, path, .. } => {
+            Mode::TidyAll { go, .. } => {
+                match code {
+                    KeyCode::Char('y') if !offline => {
+                        self.act.mode = Mode::None;
+                        return Some(self.tidy_all(go));
+                    }
+                    KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        self.act.scroll = self.act.scroll.saturating_sub(1);
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        self.act.scroll = self.act.scroll.saturating_add(1);
+                    }
+                    KeyCode::Char('g') => self.act.scroll = 0,
+                    KeyCode::Char('G') => self.act.scroll = u16::MAX,
+                    _ => {}
+                }
+                return Some(None);
+            }
+            Mode::Tidy {
+                repo, path, agreed, ..
+            } => {
                 // The cursor stays on its row: only the window closes.
                 if code == KeyCode::Char('y') && !offline {
                     self.act.mode = Mode::None;
                     self.act.busy = Some("working… removing the worktree");
                     self.act.removing = Some(path.clone());
-                    return Some(Some(Effect::Call(Call::Tidy(repo, path))));
+                    return Some(Some(Effect::Call(Call::Tidy(repo, path, agreed.is_some()))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
                     self.act.mode = Mode::None;
@@ -1482,7 +1516,7 @@ impl App {
         if self.on_a_list() {
             let rows = match self.view {
                 View::Journal => self.act.journal.len(),
-                _ => self.act.worktrees.rows.len(),
+                _ => self.tree_stops().len(),
             };
             let last = rows.saturating_sub(1);
             let moved = match code {
@@ -1496,10 +1530,16 @@ impl App {
                 self.act.cursor = cursor.min(last);
                 return Some(None);
             }
-            if self.view == View::Worktrees
-                && let KeyCode::Char(c @ ('d' | 'c' | 'e' | 'E')) = code
-            {
-                return Some(self.worktree_key(c));
+            if self.view == View::Worktrees {
+                match code {
+                    KeyCode::Char(c @ ('d' | 'c' | 'C' | 'e' | 'E')) => {
+                        return Some(self.worktree_key(c));
+                    }
+                    KeyCode::Left | KeyCode::Char('h') => self.fold_trees(true),
+                    KeyCode::Right | KeyCode::Char('l') | KeyCode::Enter => self.fold_trees(false),
+                    _ => return self.other_key(code, offline),
+                }
+                return Some(None);
             }
         }
         self.other_key(code, offline)
@@ -1593,13 +1633,22 @@ impl App {
             && acted.ok
         {
             // It leaves now, not when the list is next read.
+            let place = self.tree_place();
             self.act.worktrees.rows.retain(|row| row.path != path);
-            let bottom = self.act.worktrees.rows.len().saturating_sub(1);
             if self.view == View::Worktrees {
-                self.act.cursor = self.act.cursor.min(bottom);
+                self.back_to_place(place);
             }
             if self.act.reading {
                 self.act.removed = Some(path);
+            }
+        }
+        let mut acted = acted.clone();
+        if title == "tidy" && self.act.tidying.is_some() {
+            if let Some(next) = self.tidied_one(&acted) {
+                return Some(next);
+            }
+            if let Some(all) = self.tidied_all() {
+                acted = all;
             }
         }
         if !acted.ok || !acted.message.is_empty() {
@@ -1677,17 +1726,12 @@ impl App {
                 if !list.reading {
                     self.act.removed = None;
                 }
-                let on = self.worktree().map(|row| row.path.clone());
+                let place = self.tree_place();
                 let list_reads = list.reading;
                 self.act.worktrees = list;
                 self.act.worktrees_read |= !list_reads;
                 if self.view == View::Worktrees {
-                    // The same worktree, else the line that took its place.
-                    let rows = &self.act.worktrees.rows;
-                    self.act.cursor = rows
-                        .iter()
-                        .position(|row| Some(&row.path) == on.as_ref())
-                        .unwrap_or_else(|| self.act.cursor.min(rows.len().saturating_sub(1)));
+                    self.back_to_place(place);
                 }
                 if list_reads {
                     return None;
@@ -1709,6 +1753,9 @@ impl App {
                 self.act.removing = None;
                 self.act.reading = false;
                 self.act.again = false;
+                // What was removed before that is said too.
+                let done = self.tidied_all().filter(|all| !all.message.is_empty());
+                let why = done.map_or_else(|| why.clone(), |all| format!("{why}\n{}", all.message));
                 self.told("the daemon", &why);
             }
         }

@@ -612,8 +612,15 @@ pub struct WorktreeRow {
     /// then what `kept_because` says: the person decides about them.
     #[serde(default)]
     pub holds_ignored: bool,
-    /// What was still looked at, for a branch volee created, when nothing
-    /// proves that its work landed.
+    /// Why its work counts as landed when only the person can say that the
+    /// worktree goes: a merged pull request holds it, but volee did not note
+    /// that it made the worktree (ADR 0035). Nothing else keeps it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_agreed: Option<String>,
+    /// The open mission it was made for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission: Option<String>,
+    /// What was still looked at when nothing proves that its work landed.
     #[serde(default)]
     pub unproven: Option<String>,
     /// What closing a mission does with its local branches (the one checked
@@ -665,6 +672,11 @@ impl WorktreeRow {
             Some(format!("locked {reason}").trim().to_owned())
         } else if self.branch.is_none() {
             Some("no branch: nothing would keep its commits".to_owned())
+        } else if let (None, Some(proof)) = (&self.delivered, &self.if_agreed) {
+            Some(format!(
+                "{proof}, but {}: only the person removes it",
+                self.unproven.as_deref().unwrap_or("something is not sure")
+            ))
         } else if self.delivered.is_none() {
             let why = self.unproven.as_ref().map(|why| format!(": {why}"));
             Some(format!(
@@ -704,6 +716,7 @@ pub struct WorktreeList {
 
 /// Parameters of [`WorktreesTidy`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(clippy::struct_excessive_bools)] // What was agreed to, each on its own.
 pub struct TidyWorktree {
     /// The repository's main checkout.
     pub repo: PathBuf,
@@ -713,6 +726,10 @@ pub struct TidyWorktree {
     /// ignores in it. Without it such a worktree stays.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lose_ignored: bool,
+    /// The person agreed, for this very worktree, that it goes although volee
+    /// did not note that it made it ([`WorktreeRow::if_agreed`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_noted: bool,
     /// Also delete its local branches that volee created and whose content is
     /// proven in the base (ADR 0035).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

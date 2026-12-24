@@ -59,9 +59,11 @@ def refuse(j, ui, branch, tree, why):
 
 def run(j):
     log = os.path.join(j.workdir, "gh.log")
-    W.fake_gh(os.path.join(j.workdir, "bin", "gh"), log, SLOW)
+    gh = os.path.join(j.workdir, "bin", "gh")
+    W.fake_gh(gh, log, SLOW)
     shop = os.path.join(j.workdir, "shop")
     trees = W.repository(shop, 60)
+    W.held_by_merged(shop, gh, ["w02-open", "w07-open"])
     j.require("the repository is listed", j.volee("repos", "add", shop).returncode == 0)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface(cols=190, rows=50)
@@ -93,7 +95,7 @@ def run(j):
     with open(log, encoding="utf-8") as handle:
         asked = [line for line in handle if line.startswith("pr list")]
     j.check("the forge was asked for lists, not once for each of 60 worktrees",
-            1 <= len(asked) <= 3, len(asked))
+            1 <= len(asked) <= 4, len(asked))
 
     # ---- kept rows, looked at again -----------------------------------------------------
     ui.keys("4", "5", pause=0.1)
@@ -133,6 +135,42 @@ def run(j):
     j.check("its branch stays", W.git(shop, "branch", "--list", "w10-merged") != "")
     j.check("every other worktree is still there",
             all(os.path.isdir(tree) for name, tree in trees.items() if name != "w10-merged"))
+
+    # ---- all that can go, in one yes ------------------------------------------------------------
+    W.fake_gh(gh, log, 0)
+    ui.keys("Escape", "4", "5")
+    j.require("everything is read again", j.wait(lambda: left(ui) == 0, 60))
+    j.check("work a merged pull request holds says so, where volee has no record",
+            select(ui, "w02-open") and "can go if you say so: held by pull request #9" in
+            line_of(ui, "▸ w02-open"), line_of(ui, "w02-open"))
+    ui.show("before C")
+    branches = W.git(shop, "branch", "--format=%(refname:short)")
+    ui.keys("C")
+    j.require("C asks once, and names what goes and what stays",
+              ui.sees("GOES · ", "y remove", timeout=5), ui.screen())
+    ui.show("C asks")
+    ui.keys("G")
+    j.check("with why the others stay", ui.sees("uncommitted changes", timeout=5), ui.screen())
+    # A file comes in one of them while the person reads.
+    J.write_text(os.path.join(trees["w20-merged"], "draft.txt"), "nowhere else")
+    time.sleep(1)
+    started = time.time()
+    ui.keys("y")
+    ui.sees("removing", timeout=5)
+    ui.show("while they are removed")
+    j.require("it says what it did", ui.sees("Removed ", "every branch is kept", timeout=170),
+              ui.screen())
+    print("     removed in {:.1f} s".format(time.time() - started), flush=True)
+    ui.show("after C")
+    j.check("the one that changed meanwhile is kept, and named", ui.sees("w20-merged", timeout=2))
+    there = {name for name, tree in trees.items() if os.path.isdir(tree)}
+    stay = {name for name in trees if name.endswith(("-open", "-dirty"))} - {
+        "w02-open", "w07-open"} | {"w00-merged", "w20-merged"}
+    j.check("what had its proof is gone, and nothing else", there == stay, sorted(there ^ stay))
+    j.check("both drafts are still there", all(os.path.exists(os.path.join(
+        trees[name], "draft.txt")) for name in ("w00-merged", "w20-merged")))
+    j.check("no branch left", W.git(shop, "branch", "--format=%(refname:short)") == branches)
+    ui.keys("Escape")
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
 

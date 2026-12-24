@@ -474,9 +474,8 @@ fn released_alone(repo: &Path, tip: &str, merged: &[MergedPullRequest]) -> Optio
     if own.is_empty() {
         return None;
     }
-    let args = ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"];
-    let (_, head) = acts::ask_git(repo, &args).filter(|(code, _)| *code == Some(0))?;
-    let default = head.strip_prefix("refs/remotes/origin/")?;
+    let default = acts::default_of_origin(repo)?;
+    let default = default.as_str();
     let [_, at] = commits_of(repo, default)?;
     let at = at?;
     let why = acts::held_by_merged_within(repo, (default, &at), tip, &Ok(own), usize::MAX).ok()?;

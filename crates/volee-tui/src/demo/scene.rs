@@ -565,6 +565,8 @@ fn worktree(
         holds_ignored: false,
         unread: false,
         unproven: None,
+        if_agreed: None,
+        mission: None,
         branches: Vec::new(),
         kept_because: match (main, delivered, agent) {
             (true, ..) => Some("it is the main checkout".to_owned()),

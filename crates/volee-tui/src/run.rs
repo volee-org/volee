@@ -1008,7 +1008,9 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     quick,
                 ),
             ),
-            Call::Tidy(repo, path) => acted("tidy", tidied(&socket, repo, path, slow)),
+            Call::Tidy(repo, path, agreed) => {
+                acted("tidy", tidied(&socket, (repo, path, agreed), slow))
+            }
         };
         let reply = match (writing, reply) {
             // What was written is given back with the reason.
@@ -1066,8 +1068,7 @@ fn follow_worktrees<E>(
 /// too, for a daemon that is older than this interface.
 fn tidied(
     socket: &Path,
-    repo: PathBuf,
-    path: PathBuf,
+    (repo, path, not_noted): (PathBuf, PathBuf, bool),
     slow: Duration,
 ) -> Result<Acted, blocking::BlockingError> {
     if let Some(why) = programs::why_occupied(&path, programs::read_machine) {
@@ -1079,6 +1080,7 @@ fn tidied(
     let params = TidyWorktree {
         repo,
         path,
+        not_noted,
         ..TidyWorktree::default()
     };
     blocking::call::<WorktreesTidy>(socket, params, slow).map(|tidied| Acted {
@@ -1666,7 +1668,7 @@ mod tests {
         let socket = dir.path().join("none.sock");
         let tidy = || {
             let tree = dir.path().to_owned();
-            tidied(&socket, tree.clone(), tree, Duration::from_secs(1))
+            tidied(&socket, (tree.clone(), tree, false), Duration::from_secs(1))
         };
         // lsof needs a moment to see the new process.
         let kept = (0..50).find_map(|_| {

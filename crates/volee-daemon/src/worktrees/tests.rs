@@ -53,6 +53,7 @@ fn facts(root: &Path) -> Facts {
         live: Vec::new(),
         merged: BTreeSet::new(),
         made: Vec::new(),
+        missions: Vec::new(),
     }
 }
 
@@ -62,6 +63,8 @@ struct Counting {
     lists: bool,
     fails: bool,
     merged: Option<PullRequest>,
+    /// The pull requests merged in the repository.
+    landed: Vec<MergedPullRequest>,
     listed: AtomicUsize,
     asked: AtomicUsize,
 }
@@ -90,7 +93,7 @@ impl Forge for Counting {
         Ok(self.lists.then(PullRequests::none))
     }
     fn merged(&self, _: &Path) -> Result<Vec<MergedPullRequest>, GitError> {
-        unreachable!("only for a worktree volee created")
+        Ok(self.landed.clone())
     }
     fn merge(
         &self,
@@ -151,7 +154,10 @@ fn the_forge_is_asked_once_for_a_repository_and_not_once_for_each_worktree() {
     assert_eq!(b.delivered.as_deref(), Some("pull request #7 is merged"));
     assert_eq!(b.kept_because, None);
     let a = row(&list, "a").kept_because.as_deref();
-    assert_eq!(a, Some("no proof that its work landed"));
+    assert_eq!(
+        a,
+        Some("no proof that its work landed: no merged pull request holds it")
+    );
     // The one about to be removed is read alone: only its branch is asked.
     let alone = Counting {
         lists: true,
@@ -266,4 +272,103 @@ fn one_reading_at_a_time_and_another_when_something_moved_meanwhile() {
     assert!(!board.known().reading);
     assert!(!board.start(false), "looking reads nothing again");
     assert!(board.start(true));
+}
+
+/// The six worktrees of 24 December 2026: made before volee noted what it
+/// makes, their commits went into an integration branch that was changed and
+/// squashed. The list said "no proof", and nothing of what it knew.
+#[test]
+fn work_a_merged_pull_request_holds_says_so_where_volee_has_no_record() {
+    let (_dir, root) = repository(&["held", "undone", "stray", "lab", "sprint"]);
+    // `sprint` takes two of them in, changes the work of one, takes back a
+    // file of the other, and is squashed into main.
+    let sprint = tree(&root, "sprint");
+    for branch in ["held", "undone", "lab"] {
+        git(&sprint, &["merge", "-q", "--no-edit", branch]);
+    }
+    std::fs::write(sprint.join("held"), "work, reviewed").unwrap();
+    std::fs::remove_file(sprint.join("undone")).unwrap();
+    git(&sprint, &["add", "-A"]);
+    git(&sprint, &["commit", "-q", "-m", "review"]);
+    git(&root, &["merge", "-q", "--squash", "sprint"]);
+    git(&root, &["commit", "-q", "-m", "sprint (#9)"]);
+    let merge = git(&root, &["rev-parse", "HEAD"]);
+    // main went on, and changed the same line.
+    std::fs::write(root.join("held"), "rewritten").unwrap();
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "later"]);
+    git(&root, &["update-ref", "refs/remotes/origin/main", "main"]);
+    let args = ["refs/remotes/origin/HEAD", "refs/remotes/origin/main"];
+    git(&root, &["symbolic-ref", args[0], args[1]]);
+    // One holds a file nothing else keeps.
+    let lab = tree(&root, "lab");
+    std::fs::write(root.join(".git/info/exclude"), "results/\n").unwrap();
+    std::fs::create_dir(lab.join("results")).unwrap();
+    std::fs::write(lab.join("results/run.db"), "only here").unwrap();
+
+    let forge = |state| Counting {
+        lists: true,
+        landed: vec![MergedPullRequest {
+            number: 9,
+            state,
+            head: git(&root, &["rev-parse", "sprint"]),
+            base: "main".to_owned(),
+            merge_commit: merge.clone(),
+        }],
+        ..Counting::default()
+    };
+    let list = worktree_rows(
+        &GitCli::new(),
+        Some(&forge(PrState::Merged)),
+        &facts(&root),
+        None,
+    );
+    let held = row(&list, "held");
+    assert_eq!(
+        held.if_agreed.as_deref(),
+        Some("held by pull request #9, merged into main")
+    );
+    // It says what it knows, and still goes only when the person says so.
+    assert_eq!(held.delivered, None);
+    assert_eq!(
+        held.kept_because.as_deref(),
+        Some(
+            "held by pull request #9, merged into main, but volee did not note that it made \
+             this worktree: only the person removes it"
+        )
+    );
+    let kept = |name: &str| {
+        let row = row(&list, name);
+        assert_eq!(row.if_agreed, None, "{row:?}");
+        row.kept_because.clone().unwrap()
+    };
+    assert_eq!(
+        kept("undone"),
+        "no proof that its work landed: pull request #9 had its commits, but a file they \
+         changed was put back, moved or removed there since"
+    );
+    assert_eq!(
+        kept("stray"),
+        "no proof that its work landed: no merged pull request holds it"
+    );
+    assert!(kept("lab").contains("results/"), "{}", kept("lab"));
+
+    // Not merged is not merged, whatever its commits are.
+    let list = worktree_rows(
+        &GitCli::new(),
+        Some(&forge(PrState::Open)),
+        &facts(&root),
+        None,
+    );
+    assert_eq!(row(&list, "held").if_agreed, None);
+    // A detached commit is named by nothing: it is not offered.
+    git(&tree(&root, "held"), &["switch", "-q", "--detach"]);
+    let list = worktree_rows(
+        &GitCli::new(),
+        Some(&forge(PrState::Merged)),
+        &facts(&root),
+        None,
+    );
+    let detached = list.rows.iter().find(|row| row.branch.is_none()).unwrap();
+    assert_eq!(detached.if_agreed, None);
 }

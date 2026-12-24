@@ -5,11 +5,11 @@ expression: screen(&mut app)
   VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ WORKTREES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃ shop                                                                  ┃
-│   ◆ lead-shop        ◉ │ ┃   busy                                  uncommitted changes           ┃
-│                        │ ┃ ▸ done                                  can go: merged into main      ┃
-│ ▾ MISSIONS ─────────── │ ┃                                                                       ┃
+╭─ RAIL ─────────────────╮ ┏━ WORKTREES · 1 can go ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃ ▾ no agent any more                                                   ┃
+│   ◆ lead-shop        ◉ │ ┃   shop                                                                ┃
+│                        │ ┃   busy                                  uncommitted changes           ┃
+│ ▾ MISSIONS ─────────── │ ┃ ▸ done                                  can go: merged into main      ┃
 │   ◆ auth-refactor    ● │ ┃                                                                       ┃
 │   ◆ checkout         ◉ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
@@ -20,7 +20,7 @@ expression: screen(&mut app)
 │  ┃                                                                                            ┃  ┃
 │  ┃  y remove   esc cancel                                                                     ┃  ┃
 │  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-│                        │ ┃  c remove (it has the proof, the branch stays)                        ┃
+│                        │ ┃  c remove   C remove the one that can go                              ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │

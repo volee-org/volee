@@ -6,11 +6,11 @@ expression: screen(&mut app)
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ WORKTREES · 2 of 3 still being read ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃ shop                                                                  ┃
-│   ◆ lead-shop        ◉ │ ┃ ▸ read                                  can go: merged into main      ┃
-│                        │ ┃   half                                  reading… can go: merged int…  ┃
-│ ▾ MISSIONS ─────────── │ ┃   named                                 it is still being read        ┃
-│   ◆ auth-refactor    ● │ ┃                                                                       ┃
+│ ▾ LEADS ────────────── │ ┃ ▾ no agent any more                                                   ┃
+│   ◆ lead-shop        ◉ │ ┃   shop                                                                ┃
+│                        │ ┃ ▸ read                                  can go: merged into main      ┃
+│ ▾ MISSIONS ─────────── │ ┃   half                                  reading… can go: merged int…  ┃
+│   ◆ auth-refactor    ● │ ┃   named                                 it is still being read        ┃
 │   ◆ checkout         ◉ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃
@@ -20,7 +20,7 @@ expression: screen(&mut app)
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃  /w/shop-read                                                         ┃
-│                        │ ┃  c remove (it has the proof, the branch stays)                        ┃
+│                        │ ┃  c remove   C remove the 2 that can go                                ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │

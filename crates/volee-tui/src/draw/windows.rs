@@ -294,6 +294,10 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  f m R        ask for a fix, merge, set the risk", text),
         ("  e E          editor: the file, the worktree", text),
         (
+            "  c C          Worktrees: remove it, all that can go (← → fold)",
+            text,
+        ),
+        (
             "No key decides in the first half second.         esc closes",
             fg(theme::DIM),
         ),

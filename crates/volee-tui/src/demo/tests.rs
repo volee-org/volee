@@ -127,9 +127,11 @@ fn a_new_worker_appears_and_nothing_is_started() {
 fn the_views_and_their_actions_stay_inside() {
     let mut demo = demo();
     keys(&mut demo, "5");
+    assert!(screen(&mut demo, 100, 30).contains("1 can go"));
+    keys(&mut demo, "C");
     assert!(screen(&mut demo, 100, 30).contains("old-links"));
-    keys(&mut demo, "Gcy");
-    assert!(!screen(&mut demo, 100, 30).contains("old-links"));
+    keys(&mut demo, "y");
+    assert!(!screen(&mut demo, 100, 30).contains("can go"));
     keys(&mut demo, "41");
     press(&mut demo, KeyCode::Enter);
     assert!(demo.live.is_none(), "no pane is opened");

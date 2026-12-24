@@ -48,6 +48,9 @@ const UNREAD: &str = "it is still being read";
 /// Why a row whose proof may come from the forge stays meanwhile.
 const NO_PROOF_YET: &str = "no proof yet that its work landed, its pull requests are being read";
 
+/// Why only the person says that a worktree goes when its work landed.
+const NOT_NOTED: &str = "volee did not note that it made this worktree";
+
 /// The rows, and the commit each was last read whole at.
 #[derive(Debug, Default)]
 struct Table {
@@ -74,7 +77,10 @@ impl Table {
             .partition(|row| row.repo == repo);
         let rows = rows.into_iter().map(|(row, head)| {
             let same = old.iter().position(|old| {
-                old.path == row.path && old.branch == row.branch && old.agents == row.agents
+                old.path == row.path
+                    && old.branch == row.branch
+                    && old.agents == row.agents
+                    && old.mission == row.mission
             });
             match same {
                 Some(at) if self.whole.get(&row.path) == Some(&head) => old.swap_remove(at),
@@ -484,6 +490,7 @@ impl Reading<'_> {
             branch: worktree.branch.clone(),
             main: n == 0,
             agents: acts::agents_in(worktree, repo.worktrees(), self.facts),
+            mission: acts::mission_of(self.facts, repo.root, &worktree.path),
             ..WorktreeRow::default()
         }
     }
@@ -606,12 +613,19 @@ impl Reading<'_> {
     fn judge(&self, row: &mut WorktreeRow, locked: Option<&str>) {
         row.kept_because = row.why_kept(locked, &[]);
         // Read only for a worktree that could otherwise go.
-        if row.kept_because.is_none() {
-            row.kept_because = acts::would_lose(&row.path);
-            row.holds_ignored = row.kept_because.is_some();
+        if row.kept_because.is_some() && row.if_agreed.is_none() {
+            return;
         }
-        if row.kept_because.is_none() {
-            row.kept_because = self.occupants.as_ref().and_then(|who| who.of(&row.path));
+        let more = if let Some(lost) = acts::would_lose(&row.path) {
+            // The person is asked about one thing at a time.
+            row.holds_ignored = row.if_agreed.is_none();
+            Some(lost)
+        } else {
+            self.occupants.as_ref().and_then(|who| who.of(&row.path))
+        };
+        if more.is_some() {
+            row.kept_because = more;
+            row.if_agreed = None;
         }
     }
 
@@ -702,6 +716,31 @@ impl Reading<'_> {
             match judged {
                 Ok(proof) => row.delivered = Some(proof),
                 Err(why) => row.unproven = why,
+            }
+            let landed = WorktreeRow {
+                delivered: Some(String::new()),
+                ..row.clone()
+            };
+            // Looked at only when it decides something: its `HEAD` is its
+            // branch, and only the proof is missing.
+            if row.delivered.is_none()
+                && let (Some(_), Some(_)) = (self.forge, origin)
+                && head.as_deref() == Some(tip.as_str())
+                && landed.why_kept(locked.as_deref(), &[]).is_none()
+            {
+                let merged = pulls
+                    .merged
+                    .get_or_init(|| acts::merged_pull_requests(self.forge, repo.root));
+                match acts::held_anyway(repo.root, base, &tip, merged) {
+                    Ok(proof) => {
+                        let why = row.unproven.get_or_insert_with(|| NOT_NOTED.to_owned());
+                        tracing::debug!(path = %row.path.display(), %proof, %why, "to agree on");
+                        row.if_agreed = Some(proof);
+                    }
+                    Err(why) => {
+                        row.unproven.get_or_insert(why);
+                    }
+                }
             }
         }
         if row.delivered.is_some() {

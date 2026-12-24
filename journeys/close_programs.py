@@ -27,7 +27,7 @@ import time
 
 import journey as J
 from common import launch, listed, new_lead, pid_of, rest_for_good
-from worktrees import row_of, select
+from worktrees import row_of, select, unfold
 
 # Built here, because macOS hides the environment of Apple's own programs. It ends by
 # itself after fifteen minutes, whatever happens to the journey.
@@ -170,7 +170,7 @@ def _run(j, program, pids, shells):
     named = "sh (pid {}) runs in it".format(shell.pid)
     ui.keys("5")
     j.require("Worktrees lists its worktree, and names the shell that keeps it",
-              j.wait(lambda: named in row_of(ui, branch), 30), ui.screen()[:3000])
+              j.wait(lambda: unfold(ui) or named in row_of(ui, branch), 30), ui.screen()[:3000])
     ui.show("Worktrees, with the shell inside")
     j.require("the cursor goes to its row", select(ui, branch))
     ui.keys("c")

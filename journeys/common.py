@@ -271,3 +271,17 @@ def closes(agent):
     """The Bash calls of an agent that run `volee mission close`, with what came back."""
     return [c for c in agent.tool_calls("Bash")
             if "mission close" in c["input"].get("command", "")]
+
+
+def unfold(ui):
+    """Unfolds every folded group of the Worktrees view on the screen."""
+    if "▹" not in ui.screen():
+        return
+    ui.keys("g")
+    for _ in range(40):
+        if "→ unfold" in ui.screen():
+            ui.keys("Right")
+        elif "▹" not in ui.screen():
+            return
+        else:
+            ui.keys("j")

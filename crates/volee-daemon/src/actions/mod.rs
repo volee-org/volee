@@ -79,6 +79,15 @@ pub(crate) struct Made {
     pub(crate) within: std::ops::RangeInclusive<i64>,
 }
 
+/// A worker of an open mission, which names its worktree.
+#[derive(Clone, Debug)]
+pub(crate) struct MissionWorker {
+    /// Where the launch ran.
+    pub(crate) cwd: PathBuf,
+    pub(crate) name: String,
+    pub(crate) mission: String,
+}
+
 /// The actions, and the store of the journal they write to.
 pub(crate) struct Actions {
     store: Mutex<Store>,
@@ -157,6 +166,24 @@ impl Actions {
                     asked_by: record.parent,
                     branch: branch.name,
                     within: (branch.absent_at / 1000)..=(first / 1000),
+                })
+            })
+            .collect()
+    }
+
+    /// The workers of the missions that are open, as they were launched. One
+    /// that a closed mission left is of no mission any more.
+    pub(crate) fn mission_workers(&self) -> Vec<MissionWorker> {
+        let launches = self.lock().open_launches().unwrap_or_default();
+        launches
+            .iter()
+            .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
+            .filter(|record| record.left_by.is_none())
+            .filter_map(|record| {
+                Some(MissionWorker {
+                    cwd: record.cwd,
+                    name: record.name,
+                    mission: record.mission?,
                 })
             })
             .collect()

@@ -125,6 +125,7 @@ impl App {
             | Mode::Merge { session, .. }
             | Mode::Fix { session, .. }
             | Mode::End { session, .. } => session.clone(),
+            Mode::TidyAll { go, .. } => format!("{go:?}"),
             Mode::Tidy { path, .. } | Mode::Ignore { path, .. } => path.display().to_string(),
             Mode::CloseMission { name, .. } => name.clone(),
             Mode::Projects => {
@@ -164,11 +165,10 @@ impl App {
             (Some(overlay), _) => Surface::Overlay(discriminant(overlay)),
             _ => open.map_or_else(
                 || {
-                    let rows = &self.act.worktrees.rows;
-                    let row = rows
-                        .get(self.act.cursor)
-                        .filter(|_| self.view == View::Worktrees)
-                        .map(|row| row.path.display().to_string());
+                    let row = (self.view == View::Worktrees)
+                        .then(|| self.tree_place())
+                        .flatten()
+                        .map(|place| format!("{place:?}"));
                     Surface::Views(self.selected.clone(), row)
                 },
                 Surface::Window,

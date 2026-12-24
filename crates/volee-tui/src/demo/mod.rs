@@ -335,7 +335,7 @@ impl App {
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }
-            Call::Tidy(_, path) => {
+            Call::Tidy(_, path, _) => {
                 if let Some(demo) = &mut self.demo {
                     demo.worktrees.retain(|row| row.path != path);
                 }

@@ -25,7 +25,7 @@ import time
 
 import journey as J
 from common import launch, listed, new_lead, rest_for_good
-from worktrees import row_of, select
+from worktrees import row_of, select, unfold
 
 FILES = 3
 
@@ -190,7 +190,8 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
             "work landed leaves the list", bool(left), {w: listed(j).get(w) for w in (w1, w2)})
     ui.keys("5")
     j.require("Worktrees lists the worktree with the lab, and says why it stays",
-              j.wait(lambda: "lab/ ({} files".format(FILES) in row_of(ui, branch_of(w1)), 30),
+              j.wait(lambda: unfold(ui) or "lab/ ({} files".format(FILES) in row_of(
+                  ui, branch_of(w1)), 30),
               ui.screen()[:3000])
     j.check("and the one whose work did not land, with its own reason",
             j.wait(lambda: "no proof that its work landed" in row_of(ui, branch_of(w2)), 30),
@@ -282,7 +283,8 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
     # ---- what stayed can also go from Worktrees, by keyboard ------------------------------
     ui.keys("5")
     j.require("Worktrees says that the worktree the sleep was in can go",
-              j.wait(lambda: "can go: merged into main" in row_of(ui, branch_of(w4)), 30),
+              j.wait(lambda: unfold(ui) or "can go: merged into main" in row_of(
+                  ui, branch_of(w4)), 30),
               ui.screen()[:3000])
     j.require("the cursor goes to its row", select(ui, branch_of(w4)))
     ui.keys("c")

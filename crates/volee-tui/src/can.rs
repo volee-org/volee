@@ -53,6 +53,8 @@ pub(crate) enum Do {
     RowEdit,
     /// `c` on a line of Worktrees.
     RowRemove,
+    /// `C` in Worktrees: all that can go.
+    RowsRemove,
     /// `Z` on a line of the projects window.
     RowIgnore,
     /// `z` on a line of the projects window.
@@ -102,7 +104,10 @@ impl Do {
 
     /// Whether its key is one of the list of Worktrees.
     fn needs_a_worktree_in_front(self) -> bool {
-        matches!(self, Self::RowDiff | Self::RowEdit | Self::RowRemove)
+        matches!(
+            self,
+            Self::RowDiff | Self::RowEdit | Self::RowRemove | Self::RowsRemove
+        )
     }
 }
 
@@ -247,6 +252,7 @@ impl App {
                     _ if self.act.removing.is_some() => {
                         no("One removal at a time: this one is not over.")
                     }
+                    Some(_) if row.if_agreed.is_some() => Ok(()),
                     Some(why) if row.holds_ignored => no(format!(
                         "Not removed: {why}. Move or delete them yourself first, then press c \
                          again."
@@ -254,6 +260,12 @@ impl App {
                     Some(why) => no(format!("Not removed: {why}.")),
                     None => Ok(()),
                 }
+            }
+            Do::RowsRemove if self.act.removing.is_some() => {
+                no("One removal at a time: this one is not over.")
+            }
+            Do::RowsRemove if self.can_go().is_empty() => {
+                no("No worktree can go: each line says why it stays.")
             }
             Do::RowIgnore | Do::RowRestore => {
                 let row = self.act.projects.projects.get(self.act.project_row);
@@ -294,7 +306,7 @@ impl App {
                 }
                 Ok(())
             }
-            Do::Projects => Ok(()),
+            Do::Projects | Do::RowsRemove => Ok(()),
             Do::Setup => match self.host {
                 Some(_) => Ok(()),
                 None => no("The setup is not available here."),

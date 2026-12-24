@@ -524,13 +524,18 @@ one where it is, with `/exit`.
 ## Worktrees
 
 **Worktrees** (`5`) lists the worktrees of your repositories, and says for each
-why it stays or why it can go.
+why it stays or why it can go. They are grouped by mission, then come those of
+agents on their own, those no agent works in any more, and the main checkouts.
+While agents work, the last two are folded: the line says how many there are and
+how many can go.
 
 | Key | Effect |
 | --- | --- |
 | `d` | Its [diff](#the-diff) |
 | `e` | Open it in your editor |
 | `c`, then `y` | Remove it |
+| `C`, then `y` | Remove all that can go |
+| `←` `→` | Fold or unfold its group |
 
 A worktree is removed only when its work is proven to have landed, its tree is
 clean, no agent is in it, no program runs in it and git ignores nothing in it
@@ -540,6 +545,14 @@ never stopped here: end it yourself, then press `c` again. When volee cannot
 read which programs run, nothing is removed. The row then says what and where
 (`lab/ (3 files, 6.1 KB)`): move or delete those files yourself, then press `c`
 again. Nothing is forced and the branch is kept.
+
+`C` asks once for all of them. The window names those that go, with the proof,
+and those that stay, with the reason; the daemon then reads each one again, and
+what changed since is kept.
+
+`can go if you say so` is a worktree volee did not note that it made: one from
+before 0.22.0, or made by hand or by an agent. A merged pull request holds its work, so
+nothing would be lost, but it may be yours: only you can remove it.
 
 The list shows itself at once and completes row by row: first what git says,
 then the pull requests. The title counts the rows still being read, and those
