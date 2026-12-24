@@ -3,6 +3,7 @@
 //! changes the invented state in memory, and nothing else happens. No daemon,
 //! no Claude Code, no file, no quota, and nothing moves on its own.
 
+mod film;
 mod scene;
 
 #[cfg(test)]
@@ -319,6 +320,10 @@ impl App {
                 let said = scene::between(self.now);
                 let shifts = Vec::new();
                 self.reply(Reply::Between(Ok(crate::talk::Page { said, shifts })))
+            }
+            Call::Film(_) => {
+                let reel = film::film(self.now);
+                self.reply(Reply::Film(Ok(reel)))
             }
             Call::Worktrees => {
                 let rows = self.demo.as_ref()?.worktrees.clone();

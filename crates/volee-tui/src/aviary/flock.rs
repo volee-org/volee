@@ -44,6 +44,17 @@ impl Slots {
     }
 }
 
+/// Somebody with a bird, before it has a place.
+#[derive(Clone, Debug)]
+pub(super) struct Perched {
+    pub(super) member: Member,
+    pub(super) place: Place,
+    /// The session above it.
+    pub(super) parent: Option<String>,
+    pub(super) mission: Option<String>,
+    pub(super) launched: Vec<Member>,
+}
+
 /// The branch an agent sits on.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Branch {
@@ -53,6 +64,24 @@ enum Branch {
     Left(String),
     /// Outside a mission.
     Own,
+}
+
+fn branch_of(birds: &BTreeMap<&str, &Perched>, bird: &Perched) -> Branch {
+    let mut above = bird;
+    // A loop in the records cannot hang the interface.
+    for _ in 0..8 {
+        let Some(parent) = above.parent.as_deref().and_then(|id| birds.get(id)) else {
+            break;
+        };
+        if parent.place == Place::Mission {
+            return Branch::Led(parent.member.id.clone());
+        }
+        above = parent;
+    }
+    match &bird.mission {
+        Some(mission) => Branch::Left(mission.clone()),
+        None => Branch::Own,
+    }
 }
 
 impl App {
@@ -74,12 +103,18 @@ impl App {
         }
     }
 
-    fn member(&self, agent: &UiAgent) -> Member {
-        Member {
-            id: agent.session_id.clone(),
-            name: Self::name(agent),
-            state: self.bird_state(agent),
-            commits: agent.changes.map_or(0, |c| c.ahead),
+    fn perched(&self, agent: &UiAgent) -> Perched {
+        Perched {
+            member: Member {
+                id: agent.session_id.clone(),
+                name: Self::name(agent),
+                state: self.bird_state(agent),
+                commits: agent.changes.map_or(0, |c| c.ahead),
+            },
+            place: agent.place,
+            parent: agent.parent.clone(),
+            mission: agent.mission.clone(),
+            launched: self.chicks(agent),
         }
     }
 
@@ -87,97 +122,94 @@ impl App {
         crate::tree::drones(self, agent)
             .into_iter()
             .map(|i| &agent.drones[i])
-            .map(|drone| Member {
-                id: format!("{}/{}", agent.session_id, drone.id),
-                name: drone.kind.clone(),
-                state: if drone.ended_at.is_none() {
-                    State::Working
-                } else {
-                    State::Resting
-                },
-                commits: 0,
+            .map(|drone| {
+                let running = drone.ended_at.is_none();
+                chick(&agent.session_id, &drone.id, &drone.kind, running)
             })
             .collect()
     }
+}
 
-    fn branch_of(&self, agent: &UiAgent) -> Branch {
-        let mut above = agent;
-        // A loop in the records cannot hang the interface.
-        for _ in 0..8 {
-            let Some(parent) = above.parent.as_deref().and_then(|id| self.agent(id)) else {
-                break;
-            };
-            if parent.place == Place::Mission && self.perches(parent) {
-                return Branch::Led(parent.session_id.clone());
-            }
-            above = parent;
-        }
-        match &agent.mission {
-            Some(mission) => Branch::Left(mission.clone()),
-            None => Branch::Own,
-        }
+/// Something `session` launched.
+pub(super) fn chick(session: &str, id: &str, kind: &str, running: bool) -> Member {
+    Member {
+        id: format!("{session}/{id}"),
+        name: kind.to_owned(),
+        state: if running {
+            State::Working
+        } else {
+            State::Resting
+        },
+        commits: 0,
     }
 }
 
 /// Everybody who has a bird now.
 pub(super) fn of(app: &App, slots: &mut Slots) -> Flock {
-    let mut agents: Vec<&UiAgent> = app.snapshot.agents.iter().collect();
-    agents.retain(|a| app.perches(a));
-    agents.sort_by_key(|a| (App::name(a), a.session_id.clone()));
+    // Through a parent that is gone, a worker still finds its mission: the
+    // records say it by name.
+    let agents = app.snapshot.agents.iter().filter(|a| app.perches(a));
+    seated(agents.map(|a| app.perched(a)).collect(), slots)
+}
+
+/// The same birds, each on its branch.
+pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
+    birds.sort_by(|a, b| (&a.member.name, &a.member.id).cmp(&(&b.member.name, &b.member.id)));
+    let known: BTreeMap<&str, &Perched> = birds.iter().map(|b| (b.member.id.as_str(), b)).collect();
     let mut leads = Vec::new();
-    let mut branches: BTreeMap<Branch, Vec<&UiAgent>> = BTreeMap::new();
-    for agent in agents {
-        match agent.place {
-            Place::Lead => leads.push(app.member(agent)),
+    let mut branches: BTreeMap<Branch, Vec<&Perched>> = BTreeMap::new();
+    for bird in &birds {
+        match bird.place {
+            Place::Lead => leads.push(bird.member.clone()),
             Place::Mission => {
                 branches
-                    .entry(Branch::Led(agent.session_id.clone()))
+                    .entry(Branch::Led(bird.member.id.clone()))
                     .or_default();
             }
             Place::Worker | Place::Own => {
                 branches
-                    .entry(app.branch_of(agent))
+                    .entry(branch_of(&known, bird))
                     .or_default()
-                    .push(agent);
+                    .push(bird);
             }
         }
     }
     let mut seated: Vec<(String, Mission)> = Vec::new();
-    for (branch, agents) in branches {
+    for (branch, birds) in branches {
         let key = match &branch {
             Branch::Led(id) | Branch::Left(id) => id.clone(),
             Branch::Own => "\u{1}own".to_owned(),
         };
-        let ids: Vec<&str> = agents.iter().map(|a| a.session_id.as_str()).collect();
+        let ids: Vec<&str> = birds.iter().map(|b| b.member.id.as_str()).collect();
         let places = slots.of(&key, &ids);
-        let mut workers: Vec<Worker> = agents
+        let mut workers: Vec<Worker> = birds
             .iter()
             .zip(places)
-            .map(|(agent, slot)| Worker {
-                member: app.member(agent),
-                launched: app.chicks(agent),
+            .map(|(bird, slot)| Worker {
+                member: bird.member.clone(),
+                launched: bird.launched.clone(),
                 slot,
             })
             .collect();
         workers.sort_by_key(|w| w.slot);
         let chief = match &branch {
-            Branch::Led(id) => app.agent(id),
+            Branch::Led(id) => known.get(id.as_str()),
             _ => None,
         };
-        let name = match &branch {
-            Branch::Led(_) => chief.map(|a| a.mission.clone().unwrap_or_else(|| App::name(a))),
-            Branch::Left(name) => Some(name.clone()),
-            Branch::Own => None,
+        let name = match (&branch, chief) {
+            (_, Some(chief)) => chief.mission.as_ref().unwrap_or(&chief.member.name).clone(),
+            (Branch::Left(name), _) => name.clone(),
+            _ => String::new(),
         };
-        let mission = |workers, chief: Option<&UiAgent>| Mission {
-            name: name.clone().unwrap_or_default(),
-            coordinator: chief.map(|a| app.member(a)),
-            launched: chief.map(|a| app.chicks(a)).unwrap_or_default(),
+        let mission = |workers| Mission {
+            name: name.clone(),
+            coordinator: chief.map(|c| c.member.clone()),
+            launched: chief.map(|c| c.launched.clone()).unwrap_or_default(),
             workers,
             slot: 0,
         };
         if branch != Branch::Own {
-            seated.push((key, mission(workers, chief)));
+            seated.push((key, mission(workers)));
             continue;
         }
         // Many sessions outside a mission would not hold on one branch.
@@ -189,7 +221,7 @@ pub(super) fn of(app: &App, slots: &mut Slots) -> Flock {
                 .push(worker);
         }
         for (n, workers) in groups {
-            seated.push((format!("{key}{n}"), mission(workers, None)));
+            seated.push((format!("{key}{n}"), mission(workers)));
         }
     }
     let keys: Vec<&str> = seated.iter().map(|(key, _)| key.as_str()).collect();

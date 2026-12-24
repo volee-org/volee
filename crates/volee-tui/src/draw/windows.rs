@@ -170,7 +170,19 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
             "  x            pixels: auto, octants, half blocks, words",
             text,
         ),
+        (
+            "  r            the film: what happened since you were last here",
+            text,
+        ),
         ("  b  q  esc    back to the views", text),
+        ("THE FILM", head),
+        ("  space  0     pause, from the start", text),
+        ("  ←  →         the moment before, the next one", text),
+        (
+            "  ↵            open the message or the agent of the moment",
+            text,
+        ),
+        ("  +  -         a longer time, a shorter one", text),
         ("WHAT A BIRD SAYS", head),
         (
             "  it weaves its nest       at work; a twig for each commit",
@@ -191,9 +203,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
     .collect();
-    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
-    let inside = window(buffer, area, 70, height, "birds");
-    write(buffer, inside, &lines);
+    keys(buffer, area, "birds", app.help_scroll, lines);
 }
 
 #[allow(clippy::too_many_lines)] // One list of lines.
@@ -291,6 +301,17 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
     .collect();
+    keys(buffer, area, "keys", scroll, lines);
+}
+
+/// A window of keys, as tall as they need.
+fn keys(
+    buffer: &mut Buffer,
+    area: Rect,
+    title: &str,
+    scroll: usize,
+    lines: Vec<(String, ratatui::style::Style)>,
+) {
     // In a terminal too small for the whole list, it scrolls: the window
     // keeps its last line to say so.
     let room = usize::from(area.height.saturating_sub(4));
@@ -304,7 +325,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         lines
     };
     let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
-    let inside = window(buffer, area, 70, height, "keys");
+    let inside = window(buffer, area, 70, height, title);
     write(buffer, inside, &lines);
 }
 

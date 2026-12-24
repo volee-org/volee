@@ -35,6 +35,15 @@ box is worse than a big pixel. Without true color, or under 80x24, words.
 otherwise, none when nothing can move. A still part of the picture costs nothing: only the
 cells that changed are written. Time that passed unseen is not played.
 
+**The film replays what is stored.** `film.read` gives the moments of a period, from the
+hook events, the messages, the journal and the closed missions, read when asked and stored
+nowhere else. The interface plays them on the same scene in 300 ticks, whatever the period; no
+gap takes more than about a twenty-fourth of it, and the clock shows the jump. The sky
+gets lighter in eight steps, because each one writes the whole screen again. A
+turn ended with a finished work only for the last one of an agent, when the
+work is still to read: the daemon does not record it for the earlier ones. The time a
+window was last closed is in `seen`, beside the view file.
+
 **An agent before what it launched.** When room is short the chicks leave first,
 then the birds shrink. What does not fit is counted on the bottom line.
 

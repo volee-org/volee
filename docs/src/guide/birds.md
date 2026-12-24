@@ -43,11 +43,35 @@ A session that said nothing yet just sits there.
 | `f2`, or a click on the badge | [What waits for you](interface.md#what-waits-for-you-while-you-are-in-an-agent), over the tree |
 | `f` | The feathers: swallow, pompon, nightingale |
 | `x` | What it is drawn with: chosen by volee, octants, half blocks, words |
+| `r` | [The film](#the-film) |
 | `?` | These keys, and what a bird says |
 | `b`, `q`, `esc` | Back to the views |
 
 It is in the menu too: `space u b`. The feathers and the pixels are remembered
 in [`tui.json`](configuration.md#tuijson).
+
+## The film
+
+`r` plays what happened since you were last here in half a minute: who worked, who
+called you, what they told each other, the commits, the merges, the missions that
+left. It starts where the last window of volee was closed, or a day ago when
+volee does not know. The clock is on the bottom line; it runs through the quiet hours, and
+the sky follows it, dawn included.
+
+| Key | Effect |
+| --- | --- |
+| `space` | Pause, and on again |
+| `←` `→` | The moment before, the next one; the film holds there |
+| `↵` | Open what the moment is about: the message, or the agent if it is still there |
+| `+` `-` | A longer time, a shorter one: an hour, 8 hours, a day, a week |
+| `0` | From the start |
+| `esc` | Back to the birds as they are now |
+
+The film shows what the daemon stored and nothing else. A commit is in it when git
+printed its line in the agent's session, so a quiet one (`git commit -q`) is not; a
+merge is when it was made from volee. A request answered at once is left out. The badge
+stays: what waits for you now is one key away. With `animations = false`, it does not
+play by itself: the arrows go through it.
 
 ## When there are many
 

@@ -57,6 +57,8 @@ pub enum Call {
     Journal,
     /// The last messages between agents.
     Between(u32),
+    /// What happened since a moment, for the film of the birds.
+    Film(i64),
     /// The worktrees.
     Worktrees,
     /// Remove a delivered worktree.
@@ -112,6 +114,8 @@ pub enum Reply {
     Journal(Vec<JournalLine>),
     /// The messages between agents, or why there are none.
     Between(Result<crate::talk::Page, String>),
+    /// The film of the birds, or why there is none.
+    Film(Result<crate::aviary::Reel, String>),
     /// The worktrees.
     Worktrees(WorktreeList),
     /// The projects.
@@ -1655,6 +1659,7 @@ impl App {
                 }
             }
             Reply::Between(read) => self.talked(read),
+            Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
                 self.act.journal = entries;
                 if self.view == View::Journal {

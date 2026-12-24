@@ -124,6 +124,6 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         app.watch.at = Some(Rect::new(x, y, end - x, 1));
         x = end + 1;
     }
-    let said = app.birds_said();
+    let said = app.birds_said(area.width >= 100);
     put(buffer, x, y, left(x), &said, fg(theme::TEXT));
 }

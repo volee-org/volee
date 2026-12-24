@@ -147,6 +147,7 @@ pub fn line(scene: &Scene) -> Line {
         .flatten()
         .collect(),
         badge: None,
+        head: None,
     }
 }
 

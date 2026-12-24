@@ -6,6 +6,7 @@
 //! Nothing here runs while the screen is not shown, and what is drawn is a
 //! fact the daemon told: a bird never invents one.
 
+mod film;
 mod flock;
 mod terminal;
 mod text;
@@ -19,10 +20,13 @@ use ratatui::crossterm::event::{
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Color;
 
+use volee_proto::film::What;
+
 use crate::app::{App, Connection, Effect, Overlay, Status};
 use crate::birds::{Fineness, Ink, Line, Painter, Plumage, Scene, TICKS, Way, hue};
 use crate::live::is;
 
+pub use film::Reel;
 pub(crate) use flock::Slots;
 pub use terminal::{Pixels, Terminal};
 
@@ -32,6 +36,8 @@ const NEWS_MS: i64 = 10_000;
 /// The most ticks one drawing catches up with. What happened while nobody
 /// looked is not played again.
 const CATCH_UP: i64 = 20;
+/// The file that says when a window of volee was last there.
+const SEEN: &str = "seen";
 /// Frames per second while a bird flies, calls or hatches.
 const FAST: u8 = 10;
 /// Frames per second while the birds only work or sleep.
@@ -55,6 +61,10 @@ pub(crate) struct Aviary {
     /// What the terminal can draw.
     pub(crate) terminal: Terminal,
     stage: Option<Stage>,
+    /// When a window of volee was last there, before this one.
+    pub(crate) seen: Option<i64>,
+    since: film::Since,
+    film: Option<film::Player>,
     slots: Slots,
     /// The messages already seen, by id; `None` until a first page.
     heard: Option<HashSet<String>>,
@@ -106,6 +116,8 @@ impl App {
     fn close_birds(&mut self) {
         self.aviary.on = false;
         self.aviary.stage = None;
+        self.aviary.film = None;
+        self.aviary.since = film::Since::default();
         self.aviary.slots = Slots::default();
     }
 
@@ -116,6 +128,10 @@ impl App {
 
     /// A key of the screen, once no window is over it.
     pub(crate) fn aviary_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        // A message opened from the film.
+        if matches!(self.act.mode, crate::act::Mode::Message { .. }) {
+            return self.act_key(key).flatten();
+        }
         if self.opens_asks(key) {
             self.open_asks();
             return None;
@@ -126,6 +142,11 @@ impl App {
         }
         if !(key.modifiers - KeyModifiers::SHIFT).is_empty() {
             return None;
+        }
+        if self.aviary.film.is_some()
+            && let Some(done) = self.film_key(key.code)
+        {
+            return done;
         }
         match key.code {
             KeyCode::Esc | KeyCode::Char('q' | 'b') => self.close_birds(),
@@ -141,6 +162,7 @@ impl App {
                 Err(why) => self.say(why),
             },
             KeyCode::Char('p') => return self.go_there(),
+            KeyCode::Char('r') => return self.ask_film(),
             KeyCode::Char('f') => {
                 self.aviary.taste.plumage = self.aviary.taste.plumage.next();
                 let plumage = self.aviary.taste.plumage;
@@ -215,15 +237,18 @@ impl App {
     }
 
     /// The left of the bottom line: what was just said, else the selection.
-    fn birds_said(&self) -> String {
+    fn birds_said(&self, wide: bool) -> String {
         if let Connection::Offline(_) = self.connection {
             return "daemon unreachable: this is the last picture".to_owned();
         }
         if let Some(words) = self.dropped_words().or_else(|| self.note.clone()) {
             return words;
         }
+        if let Some(player) = &self.aviary.film {
+            return Self::film_said(player, wide, &self.aviary.since.words(self.aviary.seen));
+        }
         let Some(agent) = self.selected_agent().filter(|a| self.perches(a)) else {
-            return "arrows choose a bird   ? keys   esc back".to_owned();
+            return "arrows choose a bird   r film   ? keys   esc back".to_owned();
         };
         let mut said = Self::name(agent);
         if let Some(mission) = agent.mission.as_ref().filter(|m| **m != said) {
@@ -296,8 +321,48 @@ impl App {
         new
     }
 
+    /// The stage of a film: it goes on by itself, whatever happens meanwhile.
+    fn film_stage(
+        &mut self,
+        size: (u16, u16),
+        fine: Fineness,
+        player: &mut film::Player,
+    ) -> Option<Stage> {
+        let beat = self.now * i64::from(TICKS) / 1_000;
+        let mut stage = match self.aviary.stage.take() {
+            Some(mut stage) if stage.fine == fine => {
+                if stage.size != size && !stage.scene.resize(size.0, size.1) {
+                    return None;
+                }
+                stage.size = size;
+                stage
+            }
+            _ => Stage {
+                scene: Scene::new(size.0, size.1, player.flock())?,
+                painter: Painter::new(self.aviary.taste.plumage, fine),
+                size,
+                fine,
+                beat,
+            },
+        };
+        for _ in 0..(beat - stage.beat).clamp(0, CATCH_UP) {
+            if player.playing {
+                player.step(&mut stage.scene);
+            }
+        }
+        let on = player.moment().map(|m| m.session_id.as_str());
+        stage.scene.select(on);
+        stage.beat = beat;
+        Some(stage)
+    }
+
     /// Brings the scene to now: who is there, what happened, the time spent.
     fn stage(&mut self, size: (u16, u16), fine: Fineness) -> Option<Stage> {
+        if let Some(mut player) = self.aviary.film.take() {
+            let stage = self.film_stage(size, fine, &mut player);
+            self.aviary.film = Some(player);
+            return stage;
+        }
         let mut slots = std::mem::take(&mut self.aviary.slots);
         let flock = flock::of(self, &mut slots);
         self.aviary.slots = slots;
@@ -349,6 +414,201 @@ impl App {
     }
 }
 
+/// The keys and the words of the film.
+impl App {
+    /// Asks the daemon for the film.
+    fn ask_film(&mut self) -> Option<Effect> {
+        if self.aviary.fineness().is_none() {
+            self.say("no film in words: it needs a terminal with true color".to_owned());
+            return None;
+        }
+        let since = self.aviary.since;
+        self.say(format!("reading {}…", since.words(self.aviary.seen)));
+        let start = since.start(self.now, self.aviary.seen);
+        Some(Effect::Call(crate::act::Call::Film(start)))
+    }
+
+    /// The daemon answered.
+    pub(crate) fn filmed(&mut self, read: Result<Reel, String>) {
+        if !self.aviary.on {
+            return;
+        }
+        let reel = match read {
+            Ok(reel) => reel,
+            Err(why) => return self.say(why),
+        };
+        let finished = self.snapshot.agents.iter();
+        let finished = finished
+            .filter(|a| self.own_status(a) == Status::Finished)
+            .map(|a| a.session_id.clone())
+            .collect();
+        let Some(mut player) = film::Player::new(reel, &finished) else {
+            let since = self.aviary.since.words(self.aviary.seen);
+            self.aviary.film = None;
+            self.aviary.stage = None;
+            return self.say(format!("nothing happened {since}   + longer   r again"));
+        };
+        self.note = None;
+        // A still screen stays still: the arrows go through it.
+        player.playing = self.animates();
+        self.aviary.film = Some(player);
+        self.aviary.stage = None;
+    }
+
+    /// Leaves the film: the birds are where they are now.
+    fn end_film(&mut self) {
+        self.aviary.film = None;
+        self.aviary.stage = None;
+        self.aviary.heard = None;
+        self.aviary.closed = None;
+    }
+
+    /// A key of the film; `None` leaves it to the birds.
+    #[allow(clippy::option_option)] // Taken, and maybe something to do.
+    fn film_key(&mut self, code: KeyCode) -> Option<Option<Effect>> {
+        let moves = self.animates();
+        let player = self.aviary.film.as_mut()?;
+        match code {
+            KeyCode::Esc | KeyCode::Char('q') => self.end_film(),
+            KeyCode::Char(' ') if !moves => {
+                self.say("animations are off: ← → go through the film".to_owned());
+            }
+            KeyCode::Char(' ') if player.is_over() => {
+                player.rewind();
+                player.playing = true;
+                self.aviary.stage = None;
+            }
+            KeyCode::Char(' ') => player.playing = !player.playing,
+            KeyCode::Left | KeyCode::Char('h') => self.seek(false),
+            KeyCode::Right | KeyCode::Char('l') => self.seek(true),
+            KeyCode::Char('0') => {
+                player.rewind();
+                player.playing = moves;
+                self.aviary.stage = None;
+            }
+            KeyCode::Enter => self.open_moment(),
+            _ => return self.length_key(code).map(Some),
+        }
+        Some(None)
+    }
+
+    /// `+` and `-`: a longer film, or a shorter one.
+    fn length_key(&mut self, code: KeyCode) -> Option<Effect> {
+        let longer = match code {
+            KeyCode::Char('+' | '=') => true,
+            KeyCode::Char('-') => false,
+            _ => return None,
+        };
+        let since = self.aviary.since;
+        self.aviary.since = since.step(longer, self.now, self.aviary.seen);
+        self.ask_film()
+    }
+
+    fn seek(&mut self, forward: bool) {
+        let Some(stage) = &mut self.aviary.stage else {
+            return;
+        };
+        let Some(player) = &mut self.aviary.film else {
+            return;
+        };
+        let (w, h) = stage.size;
+        match player.seek(forward, |flock| Scene::new(w, h, flock)) {
+            Some(scene) => stage.scene = scene,
+            None => self.say(if forward {
+                "nothing more happened".to_owned()
+            } else {
+                "nothing happened before".to_owned()
+            }),
+        }
+    }
+
+    /// Opens what the moment is about: the message, the agent, the journal.
+    fn open_moment(&mut self) {
+        let Some(player) = &mut self.aviary.film else {
+            return;
+        };
+        player.playing = false;
+        let Some(moment) = player.moment().cloned() else {
+            return self.say("nothing happened yet".to_owned());
+        };
+        match moment.what {
+            What::Message { id, .. } => {
+                let page = self.talk.page.as_ref();
+                let found = page.and_then(|p| p.said.messages.iter().position(|m| m.id == id));
+                match found {
+                    Some(place) => {
+                        self.talk_choose(place);
+                        self.open_talk();
+                    }
+                    None => self.say("this message is not among the last ones read".to_owned()),
+                }
+            }
+            _ if self.agent(&moment.session_id).is_some() => {
+                self.selected = Some(moment.session_id);
+                self.help_scroll = 0;
+                self.overlay = Some(Overlay::Card);
+            }
+            _ => self.say("this agent is not there any more".to_owned()),
+        }
+    }
+
+    fn film_said(player: &film::Player, wide: bool, since: &str) -> String {
+        let mark = if player.playing { "▶" } else { "‖" };
+        let time = player.time();
+        // Room for the words: the day can be told apart by the sky.
+        let time = if wide {
+            &time[..]
+        } else {
+            time.rsplit(' ').next().unwrap_or_default()
+        };
+        let words = if player.is_over() {
+            "the end   0 again   + longer   esc now".to_owned()
+        } else {
+            player
+                .caption()
+                .unwrap_or_else(|| format!("{since}   space pause   ← → moments   ↵ open"))
+        };
+        format!("{mark} {time}  {words}")
+    }
+}
+
+/// Reads the film, with the clock of this machine.
+pub(crate) fn read_film(
+    socket: &std::path::Path,
+    since: i64,
+    patience: std::time::Duration,
+) -> Result<Reel, String> {
+    use volee_proto::blocking::{BlockingError, call};
+    let params = volee_proto::film::FilmParams { since };
+    let film =
+        call::<volee_proto::film::FilmRead>(socket, params, patience).map_err(
+            |error| match error {
+                BlockingError::Rpc(error) if error.code == volee_proto::rpc::METHOD_NOT_FOUND => {
+                    "the daemon is older than this window: restart it for the film".to_owned()
+                }
+                error => error.to_string(),
+            },
+        )?;
+    let times = film.moments.iter().map(|m| m.at).chain([film.until]);
+    let shifts = times.map(crate::run::shift).collect();
+    Ok(Reel { film, shifts })
+}
+
+/// When a window of volee was last there, from a file beside `view`.
+pub(crate) fn seen(view: &std::path::Path, now: i64) -> Option<i64> {
+    let file = view.with_file_name(SEEN);
+    let seen = std::fs::read_to_string(file).ok()?.trim().parse().ok()?;
+    (seen < now).then_some(seen)
+}
+
+/// Notes that this window was there until now.
+pub(crate) fn leave(view: &std::path::Path, now: i64) -> std::io::Result<()> {
+    if let Some(dir) = view.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(view.with_file_name(SEEN), format!("{now}\n"))
+}
+
 /// Draws the screen over everything but a window.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     app.watch_asks();
@@ -365,13 +625,19 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         return;
     };
     let waiting = app.asks_waiting().len();
-    let mut counts = app.birds_counts();
+    let wide = area.width >= 100;
+    let mut counts = match &app.aviary.film {
+        Some(player) if wide => vec![(player.bar(), hue::SOFT)],
+        Some(_) => Vec::new(),
+        None => app.birds_counts(),
+    };
     let unseated = stage.scene.unseated();
     if unseated > 0 {
         counts.push((format!("+{unseated} in All"), hue::PEACH));
     }
     let line = Line {
-        said: app.birds_said(),
+        head: app.aviary.film.as_ref().map(|_| " FILM ".to_owned()),
+        said: app.birds_said(wide),
         counts,
         badge: (waiting > 0 && app.asks.is_none())
             .then(|| format!(" ● {waiting} FOR YOU · {} ", app.requests_key())),
@@ -389,8 +655,13 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     for words in stage.painter.texts() {
         crate::select::map::bare(words.intersection(area));
     }
-    if app.animates() && !stage.scene.is_still() {
-        app.moving(if stage.scene.is_lively() { FAST } else { SLOW });
+    let runs = match &app.aviary.film {
+        Some(player) => player.playing,
+        None => app.animates() && !stage.scene.is_still(),
+    };
+    if runs {
+        let fast = stage.scene.is_lively() || app.aviary.film.is_some();
+        app.moving(if fast { FAST } else { SLOW });
     }
     app.aviary.stage = Some(stage);
     over(app, buffer);
@@ -401,6 +672,9 @@ fn over(app: &mut App, buffer: &mut Buffer) {
     let area = buffer.area;
     let body = Rect::new(area.x, area.y, area.width, area.height - 1);
     crate::asks::draw(app, buffer, body);
+    if matches!(app.act.mode, crate::act::Mode::Message { .. }) {
+        crate::act::draw::overlay(app, buffer, area);
+    }
     if app.overlay.is_some() {
         crate::draw::windows::overlay(app, buffer, area);
     }

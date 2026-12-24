@@ -213,6 +213,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     };
     app.aviary.taste = theme::settings::load_birds(&options.settings);
     app.aviary.terminal = crate::aviary::Terminal::of(&env);
+    // The film of the birds starts where the person left.
+    app.aviary.seen = crate::aviary::seen(&options.view_file, now());
     app.kept = crate::kept::load(&options.view_file);
     let mut kept = app.kept.clone();
     // Shown over the interface while it is there.
@@ -665,6 +667,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         release();
     }
     ratatui::restore();
+    if !alone && let Err(error) = crate::aviary::leave(&options.view_file, now()) {
+        tracing::warn!("{}: {error}", options.view_file.display());
+    }
     result
 }
 
@@ -936,6 +941,11 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 )))));
                 return;
             }
+            Call::Film(since) => {
+                let read = crate::aviary::read_film(&socket, since, slow);
+                let _ = sender.send(Message::Reply(Box::new(Reply::Film(read))));
+                return;
+            }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
@@ -1077,9 +1087,15 @@ fn tidied(
     })
 }
 
+/// Seconds to add to UTC at `at`, on the clock of this machine.
+pub(crate) fn shift(at: i64) -> i32 {
+    use chrono::{Local, Offset, TimeZone};
+    let local = Local.timestamp_millis_opt(at).earliest();
+    local.map_or(0, |t| t.offset().fix().local_minus_utc())
+}
+
 /// The messages between agents, with the clock of this machine.
 fn between(socket: &Path, limit: u32, quick: Duration) -> Result<crate::talk::Page, String> {
-    use chrono::{Local, Offset, TimeZone};
     let params = volee_proto::between::BetweenParams { limit: Some(limit) };
     let said = blocking::call::<volee_proto::between::Between>(socket, params, quick).map_err(
         |error| match error {
@@ -1093,10 +1109,6 @@ fn between(socket: &Path, limit: u32, quick: Duration) -> Result<crate::talk::Pa
             error => error.to_string(),
         },
     )?;
-    let shift = |at: i64| {
-        let local = Local.timestamp_millis_opt(at).earliest();
-        local.map_or(0, |t| t.offset().fix().local_minus_utc())
-    };
     let shifts = said.messages.iter().map(|m| shift(m.at));
     let shifts = shifts.chain([shift(now())]).collect();
     Ok(crate::talk::Page { said, shifts })

@@ -142,6 +142,8 @@ pub enum Way {
 /// The tree and everybody in it.
 #[derive(Debug, Clone)]
 pub struct Scene {
+    /// How light the sky is, in eighths.
+    pub(crate) light: u8,
     /// How many chicks a bird keeps beside it at most.
     chicks: usize,
     pub(crate) plan: Plan,
@@ -161,6 +163,7 @@ impl Scene {
         let (plan, chicks) = roomy(cols, rows, &flock)?;
         let mut scene = Self {
             plan,
+            light: 0,
             chicks,
             birds: Vec::new(),
             now: 0,
@@ -205,6 +208,16 @@ impl Scene {
         agents.filter(|b| b.home.is_none() && !b.gone).count()
     }
 
+    /// How light the sky is, from 0, deep night, to 8. In steps: each one draws the sky anew.
+    pub fn dawn(&mut self, light: u8) {
+        self.light = light.min(8);
+    }
+
+    /// Whether a message sent now would leave at once.
+    pub fn post_is_free(&self) -> bool {
+        self.letters.is_empty()
+    }
+
     /// Put the keys on a bird, or on none.
     pub fn select(&mut self, id: Option<&str>) {
         self.selected = id.map(str::to_owned);
@@ -221,6 +234,13 @@ impl Scene {
                     .is_some_and(|since| self.now - since < OPENS + 40);
                 b.flight.is_some() || b.state == State::Waiting || hatching
             })
+    }
+
+    /// Whether a bird or a letter is still on its way.
+    pub fn in_the_air(&self) -> bool {
+        self.party.is_some()
+            || !self.letters.is_empty()
+            || self.birds.iter().any(|b| b.flight.is_some())
     }
 
     /// Whether anything moves at all.

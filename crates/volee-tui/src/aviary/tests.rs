@@ -540,3 +540,142 @@ fn names_come_before_what_was_launched() {
         "the line says them all: {screen}"
     );
 }
+
+fn film_of(app: &mut App) -> Reel {
+    let (from, to) = worker(&app.snapshot);
+    let actor = |id: &str, place| volee_proto::film::Actor {
+        session_id: id.to_owned(),
+        name: id.to_owned(),
+        place,
+        at_first: Some(What::Resting),
+        ..volee_proto::film::Actor::default()
+    };
+    let moment = |minutes: i64, what| volee_proto::film::Moment {
+        at: app.now - minutes * 60_000,
+        session_id: from.clone(),
+        what,
+    };
+    let words = "Which color?".to_owned();
+    let film = volee_proto::film::Film {
+        since: app.now - 60 * 60_000,
+        until: app.now,
+        actors: vec![
+            actor(&from, volee_proto::ui::Place::Worker),
+            actor(&to, volee_proto::ui::Place::Mission),
+        ],
+        moments: vec![
+            moment(50, What::Working),
+            moment(40, What::Waiting { words }),
+            moment(
+                20,
+                What::Message {
+                    id: "m1".to_owned(),
+                    to: to.clone(),
+                    words: "Done.".to_owned(),
+                },
+            ),
+        ],
+        days: 14,
+    };
+    Reel {
+        shifts: vec![0; 4],
+        film,
+    }
+}
+
+#[test]
+fn the_film_is_read_from_the_last_time_plays_and_gives_the_birds_back() {
+    let mut app = app(snapshot());
+    app.aviary.seen = Some(NOW - 7_200_000);
+    draw_at(&mut app, (100, 30));
+    let asked = press(&mut app, KeyCode::Char('r'));
+    assert_eq!(asked, Some(Effect::Call(Call::Film(NOW - 7_200_000))));
+    let reel = film_of(&mut app);
+    app.filmed(Ok(reel));
+    let mut screens = String::new();
+    for _ in 0..400 {
+        app.now += 100;
+        screens += &seen(&mut app, (100, 30));
+    }
+    assert!(screens.contains(" FILM ") && !screens.contains(" BIRDS "));
+    assert!(screens.contains("waited for you: Which color?"));
+    assert!(screens.contains("Done."));
+    assert!(screens.contains("the end"));
+    draw_at(&mut app, (100, 30));
+    assert_eq!(app.frame(), None, "over: nothing runs");
+    press(&mut app, KeyCode::Esc);
+    assert!(app.aviary.on && seen(&mut app, (100, 30)).contains(" BIRDS "));
+}
+
+#[test]
+fn the_film_holds_goes_back_and_opens_its_moment() {
+    let mut app = app(snapshot());
+    let (from, to) = worker(&app.snapshot);
+    app.talked(Ok(page(vec![message(
+        "m1",
+        &from,
+        &to,
+        "Done.\nAll of it.",
+        app.now,
+    )])));
+    draw_at(&mut app, (100, 30));
+    let reel = film_of(&mut app);
+    app.filmed(Ok(reel));
+    draw_at(&mut app, (100, 30));
+    press(&mut app, KeyCode::Char(' '));
+    let held = draw_at(&mut app, (100, 30));
+    assert_eq!(app.frame(), None);
+    app.now += 5_000;
+    assert_eq!(held, draw_at(&mut app, (100, 30)));
+    press(&mut app, KeyCode::Right);
+    assert!(seen(&mut app, (100, 30)).contains("waited for you"));
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.overlay, Some(Overlay::Card));
+    assert_eq!(app.selected, Some(from));
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Enter);
+    assert!(seen(&mut app, (100, 30)).contains("All of it."));
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Left);
+    assert!(seen(&mut app, (100, 30)).contains("waited for you"));
+}
+
+#[test]
+fn a_film_of_nothing_says_so_and_a_still_screen_does_not_play() {
+    let mut app = app(snapshot());
+    draw_at(&mut app, (100, 30));
+    app.filmed(Ok(Reel::default()));
+    let screen = seen(&mut app, (100, 30));
+    assert!(screen.contains("nothing happened the last day"), "{screen}");
+    app.act.settings.animations = false;
+    let reel = film_of(&mut app);
+    app.filmed(Ok(reel));
+    seen(&mut app, (100, 30));
+    assert_eq!(app.frame(), None);
+    press(&mut app, KeyCode::Right);
+    assert!(seen(&mut app, (100, 30)).contains("waited for you"));
+}
+
+#[test]
+fn the_last_time_is_kept_beside_the_view() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let view = dir.path().join("state").join("view.json");
+    assert_eq!(super::seen(&view, NOW), None);
+    leave(&view, NOW).expect("written");
+    assert_eq!(super::seen(&view, NOW + 1), Some(NOW));
+}
+
+#[test]
+fn every_key_can_be_read_in_24_rows() {
+    let mut app = app(snapshot());
+    draw_at(&mut app, (80, 24));
+    press(&mut app, KeyCode::Char('?'));
+    let mut read = seen(&mut app, (80, 24));
+    assert!(!read.contains("a V in the sky") && read.contains("more keys"));
+    for _ in 0..40 {
+        press(&mut app, KeyCode::Down);
+    }
+    read = seen(&mut app, (80, 24));
+    assert!(read.contains("a V in the sky"), "{read}");
+}

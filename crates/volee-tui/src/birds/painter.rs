@@ -20,6 +20,8 @@ const PICKED: Ink = 0xf5e0dc;
 /// What the bottom line says. The counts come from who opens the screen: the birds never count.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Line {
+    /// The name of the screen, in the corner; the birds' when there is none.
+    pub head: Option<String>,
     /// On the left, when no question needs the place.
     pub said: String,
     /// On the right, the most urgent first.
@@ -41,7 +43,7 @@ pub struct Painter {
     fine: Fineness,
     canvas: Option<Canvas>,
     /// What the scenery was painted for.
-    painted: Option<super::layout::Plan>,
+    painted: Option<(super::layout::Plan, u8)>,
     birds: HashMap<Look, Rc<Grid>>,
     nests: HashMap<(Size, i32, i32), Rc<Grid>>,
     eggs: HashMap<(Size, Ink, bool), Rc<Grid>>,
@@ -102,13 +104,18 @@ impl Painter {
     /// The characters of the scene as it is now, row by row.
     pub fn frame(&mut self, scene: &Scene, line: &Line) -> Vec<Cell> {
         let mut canvas = match self.canvas.take() {
-            Some(mut c) if self.painted.as_ref() == Some(&scene.plan) => {
+            Some(mut c)
+                if self
+                    .painted
+                    .as_ref()
+                    .is_some_and(|(plan, light)| *plan == scene.plan && *light == scene.light) =>
+            {
                 c.clear();
                 c
             }
             _ => {
-                let base = sky::paint(&scene.plan, self.fine, 0.);
-                self.painted = Some(scene.plan.clone());
+                let base = sky::paint(&scene.plan, self.fine, f64::from(scene.light) / 8.);
+                self.painted = Some((scene.plan.clone(), scene.light));
                 Canvas::new(self.fine, scene.plan.w, scene.plan.h / 2, base.px)
             }
         };
@@ -751,7 +758,8 @@ fn bottom(
     for x in 0..wide {
         canvas.text(x, row, " ", hue::SOFT, Some(BAR));
     }
-    canvas.text(0, row, " BIRDS ", BAR, Some(hue::MAUVE));
+    let head = line.head.as_deref().unwrap_or(" BIRDS ");
+    canvas.text(0, row, head, BAR, Some(hue::MAUVE));
     let mut right = wide - 1;
     for (words, ink) in line.counts.iter().rev() {
         right -= words.width() as i32 + 2;
