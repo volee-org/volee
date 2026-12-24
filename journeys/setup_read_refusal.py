@@ -88,7 +88,7 @@ def _run(j, sandbox, real, v):
     ui.keys("Enter")
     ui.sees("Write 2 changes?")
     ui.keys("y")
-    j.require("the AI step", ui.sees("choose your AI", "Claude Code", timeout=30))
+    j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     before = N.session_ids(j)
     ui.keys("Enter")
     # The session goes to the background and opens in volee. Its

@@ -64,7 +64,7 @@ def run(j):
 
     # Start 1, at 80x24: asked; other keys and esc leave the file alone.
     ui = j.interface(cols=80, rows=24)
-    j.require("volee asks to update the connection", ui.sees(QUESTION, timeout=30), ui.screen()[-300:])
+    j.require("volee asks to update the connection", ui.card(QUESTION, timeout=30), ui.screen()[-300:])
     keep("R5-update-80x24.txt", ui.screen())
     j.check("it says what Enter and n do", ui.sees("[Enter] yes", "[n] no"))
     ui.keys("y", "Space", "x")

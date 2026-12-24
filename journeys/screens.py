@@ -65,6 +65,7 @@ def run(j):
     # x is denied: its line leaves and w's permission, which comes next, is under the cursor.
     j.require("w asks its permission", ui.sees("mkdir -p trials", timeout=90))
     j.require("x is under the cursor", cursor_on(x), rows())
+    time.sleep(1)  # The cursor moved by itself: `o` waits for half a second after that.
     ui.keys("o")
     j.require("o opens x's command", ui.sees("touch trials/" + xname, "BASH"))
     time.sleep(1.2)
@@ -79,6 +80,7 @@ def run(j):
             refused and refused["result"][:100])
 
     # w is allowed, commits and finishes: its work waits to be read.
+    time.sleep(1)  # The cursor moved by itself again.
     ui.keys("o")
     time.sleep(1.2)
     ui.keys("y")

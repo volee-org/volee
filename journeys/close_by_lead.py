@@ -92,6 +92,7 @@ def run(j):
     j.require("the lead closes at once, or asks \"Close the mission?\" in volee", asked)
     if not closes(boss):
         ui.show("the lead's question")
+        time.sleep(1)  # Keys wait for half a second when the selection moves by itself.
         ui.keys("o")
         j.require("o opens the question", ui.sees("Close the mission?"))
         ui.keys("1")

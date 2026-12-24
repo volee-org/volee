@@ -210,6 +210,7 @@ Rules that keep a journey reliable and the machine clean:
   branch made during the run and named with its prefix goes, merged or not, also when
   the journey stops half way; the commit of one that was not merged is said.
 - **Cards ignore decision keys for half a second** after they appear: use `pane.card()`.
+  So does a list whose cursor moved by itself (its line left): `time.sleep(1)` before the key.
 - **Two journeys may run at once only on different sandboxes**; a second one on the same
   repository waits.
 - An agent's prompt may be in vim mode: type and press `Enter`, never `Escape`.
