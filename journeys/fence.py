@@ -80,6 +80,9 @@ def rules(protected, tag, canary, allowed=()):
         lines.append("(deny process-exec* (literal {})".format(quoted(real(path))) + told)
     for path in protected.unlisted:
         lines.append("(deny file-read-data (literal {}) (with no-log))".format(quoted(real(path))))
+    # The person's clipboard: a journey copies to files, and a multiplexer that would pass a copy
+    # on to the system gets a refusal.
+    lines.append('(deny mach-lookup (global-name "com.apple.pasteboard.1") (with no-log))')
     lines += ["(deny signal" + told, "(allow signal (target same-sandbox))"]
     # `ps` runs with the rights of root, which a sandbox refuses. It writes nothing.
     lines.append('(allow process-exec* (literal "/bin/ps") (with no-sandbox))')

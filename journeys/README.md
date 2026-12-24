@@ -46,6 +46,12 @@ run ends with a scan of its files and of the proofs it kept. `python3 journeys/s
 `VOLEE_JOURNEY_PROOFS=<folder>` keeps, for each run, the transcripts of its sessions and the calls
 volee made to `claude`, in `<folder>/<journey>-<id>/`.
 
+## The clipboard and the browser
+
+A journey never touches yours. Its `config.lua` sends what is copied to `copied` and the
+addresses opened to `opened`, two files of the run, and the fence refuses the system's
+clipboard to everything a journey starts, a multiplexer included.
+
 ## What each covers
 
 | Journey | Sandbox | Agents | What a person does |
@@ -70,6 +76,8 @@ volee made to `claude`, in `<folder>/<journey>-<id>/`.
 | `all-tree` | gamma | five, one turn (haiku) | All as a tree: a lead, its mission with two workers, one session on its own; the left arrow folds the mission, whose row says what it hides and that one waits for a permission; the fold is there after volee is closed and opened (`view.json`), `/` finds a worker inside it, the right arrow opens it, and `n` answers the worker selected |
 | `sudden-changes` | gamma | three, one launched (haiku) | what changes by itself while keys are typed: a word typed in one burst after `f2` closed the requests is whole in the agent's prompt; two reasons sent while the daemon is stopped (SIGSTOP) both come back, one after the other; the terminal of the agent in view is closed in the middle of a sentence, and what follows `esc` commands nothing; an Enter at once, in the rail of an 80x24 screen whose selected session ended, chooses nothing; a ctrl+c at once on an agent that opens by itself does not interrupt its first turn (transcript), a later one does |
 | `tree-zoom` | gamma | seven, one with five subagents (haiku) | the levels of the Tree at 145 columns: the overview by itself, `+` for the cards, kept after a restart, `0` for volee's choice; the zoom of a worker lists its five ended subagents, the zoom of its mission shows them too after scrolling; `esc` and `-` go back out |
+| `mouse-select` | alpha | one idle | text selected with the mouse, as reports written to the terminal: a drag, a double click, a click that still selects the agent, a drag out of its panel, a key while the button is down; over the agent, wide characters, an address whole, a line, `ctrl`+click that opens the address as one argument, and nothing of the mouse in the agent's prompt |
+| `mouse-multiplexers` | none | none | the same copy with volee in no multiplexer, then on a private server of tmux, tuios and herdr: by a program, and as over SSH, where the terminal around (the journey's tmux) receives the text |
 | `ignore` | beta | one idle | Z on a card names the project and does nothing before `y`; after it the session is gone and the project is in volee's list; `P` lists it, `z` takes it back |
 | `command-hooks` | gamma | several, haiku | the cost of a `volee hook` command per tool, a permission held 70 s, no daemon, a project file written while a session runs (main checkout and work tree), one event for the same hook in two files, and an agent given the run's own account file (`volee agents setup`, then `--settings <file>`) reaching the run's daemon |
 | `permission` | gamma | one, two requests | a card waits, `y` allows, `n` denies; proved by the transcript, the disk and the stored events |

@@ -35,7 +35,7 @@ class Mux:
         for name in ("CONFIG", "DATA", "STATE", "CACHE"):
             self.env["XDG_{}_HOME".format(name)] = os.path.join(self.root, name.lower())
         os.makedirs(self.root)
-        os.makedirs(self.env["XDG_RUNTIME_DIR"], mode=0o700)
+        os.makedirs(self.env["XDG_RUNTIME_DIR"], mode=0o700, exist_ok=True)
 
     def ask(self, *args):
         return self.j.run([self.name, *args], env=self.env)
