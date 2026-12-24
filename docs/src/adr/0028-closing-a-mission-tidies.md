@@ -164,8 +164,8 @@ open.
 - With nothing left, it says so and exits with 0: closing twice is not an
   error. An open mission of the same name always comes first.
 - One removal that fails no longer stops the others. If the daemon cannot
-  record the close, the mission is still open, the error says what was done
-  already, and the same command goes on from there.
+  record the close, the mission is still open, the whole account of what was
+  done comes before the error, and the same command goes on from there.
 
 Rejected: a "closing" state in the daemon. It would have to be left by hand
 when a worktree stays for a good reason, and every reader of missions would

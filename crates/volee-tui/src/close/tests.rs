@@ -334,6 +334,34 @@ fn the_report_says_which_branches_go_and_how_to_bring_one_back() {
 }
 
 #[test]
+fn a_close_that_fails_still_says_what_it_removed_and_how_to_bring_it_back() {
+    let report = Report {
+        mission: "m".to_owned(),
+        tidied: vec![Tidy {
+            name: "api".to_owned(),
+            branches: vec![BranchFate {
+                name: "worktree-api".to_owned(),
+                tip: "1a2b".to_owned(),
+                goes: true,
+                why: "merged into main".to_owned(),
+            }],
+            ..Tidy::default()
+        }],
+        ..Report::default()
+    };
+    assert_eq!(
+        report.unfinished("the daemon is gone"),
+        "Done before the close failed:\n\
+         Removed the worktree of: api.\n\
+         Deleted the local branch worktree-api: merged into main. \
+         To bring it back: git branch worktree-api 1a2b\n\
+         The close is not finished: the daemon is gone\n\
+         Close it again to take up the rest."
+    );
+    assert_eq!(Report::default().unfinished("no"), "no");
+}
+
+#[test]
 fn closing_again_takes_up_what_the_first_close_left() {
     let mut left = agent("w1", "api", Place::Worker, "/r/.wt/api");
     (left.mission, left.left_by) = (None, Some("m".to_owned()));
@@ -431,10 +459,17 @@ fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_is_gone() {
     let said = std::sync::Mutex::new(Vec::new());
     let say = |line: &str| said.lock().unwrap().push(line.to_owned());
     let why = run(&found, &Closing::default(), &reach, &say).unwrap_err();
+    // What was done comes first, whole, then the error.
+    let lines: Vec<&str> = why.lines().collect();
+    assert_eq!(lines[0], "Done before the close failed:");
+    assert_eq!(lines[1], "Stopped: api, web.");
+    assert!(lines[2].starts_with("Not touched: db: "), "{why}");
+    let failed = lines.len() - 2;
     assert!(
-        why.contains("Done so far: stopped api, web; not touched db"),
+        lines[failed].starts_with("The close is not finished: "),
         "{why}"
     );
+    assert_eq!(lines[failed + 1], "Close it again to take up the rest.");
     let mut said = said.into_inner().unwrap();
     assert_eq!(said.remove(0), "Stopping api, web, db...");
     said.sort();

@@ -79,7 +79,7 @@ pub struct Note {
 }
 
 /// A worktree to remove once its agents are gone.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tidy {
     /// The workers it holds.
     pub name: String,
@@ -527,6 +527,20 @@ impl Report {
         lines
     }
 
+    /// Everything that was done, then the error that ended the close: what
+    /// was stopped or removed is never lost with it.
+    fn unfinished(&self, error: &str) -> String {
+        // The first line says that the mission is closed: it is not.
+        let mut lines: Vec<String> = self.lines().into_iter().skip(1).collect();
+        if lines.is_empty() {
+            return error.to_owned();
+        }
+        lines.insert(0, "Done before the close failed:".to_owned());
+        lines.push(format!("The close is not finished: {error}"));
+        lines.push("Close it again to take up the rest.".to_owned());
+        lines.join("\n")
+    }
+
     /// What is said of one branch.
     fn branch_line(&self, branch: &BranchFate) -> String {
         let BranchFate { name, tip, why, .. } = branch;
@@ -820,17 +834,8 @@ pub fn run(
     if plan.resumed && plan.is_empty() {
         return Ok(report);
     }
-    blocking::call::<RecordsCloseMission>(&reach.socket, params, SLOW).map_err(|error| {
-        let done = report.line();
-        if done.is_empty() {
-            error.to_string()
-        } else {
-            format!(
-                "The close is not finished: {error}\nDone so far: {done}.\n\
-                 Close it again to take up the rest."
-            )
-        }
-    })?;
+    blocking::call::<RecordsCloseMission>(&reach.socket, params, SLOW)
+        .map_err(|error| report.unfinished(&error.to_string()))?;
     Ok(report)
 }
 
