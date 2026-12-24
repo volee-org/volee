@@ -28,7 +28,8 @@ descriptions.
 
 It sets `VOLEE_LAUNCH` to the id of its launch record in every agent it
 launches. What the agent starts inherits it, even a script detached from the
-agent. It is a hint, not a proof of which agent a running program comes from:
+agent. A session started in Claude Code's background gets it from a settings
+file of its own, in volee's state directory. It is a hint, not a proof of which agent a running program comes from:
 Claude Code's background service can hand it to a session you start yourself.
 Do not set it yourself. The daemon never carries it.
 
