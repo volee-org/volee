@@ -30,6 +30,9 @@ pub(crate) struct Aside {
     pub(crate) session: String,
     pub(crate) text: String,
     pub(crate) at: i64,
+    /// What it is about: newer words about the same take its place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) about: Option<String>,
 }
 
 fn read(path: &Path) -> Vec<Aside> {
@@ -50,10 +53,27 @@ fn write(path: &Path, asides: &[Aside]) -> std::io::Result<()> {
 pub(crate) fn put(path: &Path, aside: Aside) {
     let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let mut asides = read(path);
-    asides.retain(|old| aside.at - old.at < WAITS_MS);
+    asides.retain(|old| {
+        let replaced =
+            aside.about.is_some() && (&old.session, &old.about) == (&aside.session, &aside.about);
+        !replaced && aside.at - old.at < WAITS_MS
+    });
     asides.push(aside);
     if let Err(error) = write(path, &asides) {
         tracing::warn!(%error, "cannot keep what a worker must be told");
+    }
+}
+
+/// Takes back what `session` did not read yet about `about`.
+pub(crate) fn withdraw(path: &Path, session: &str, about: &str) {
+    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut asides = read(path);
+    let before = asides.len();
+    asides.retain(|old| !(old.session == session && old.about.as_deref() == Some(about)));
+    if asides.len() != before
+        && let Err(error) = write(path, &asides)
+    {
+        tracing::warn!(%error, "cannot take back what a worker had to be told");
     }
 }
 
@@ -98,6 +118,7 @@ mod tests {
             session: session.to_owned(),
             text: text.to_owned(),
             at,
+            about: None,
         };
         assert_eq!(take(&path, "a", "PreToolUse", 0), None);
         put(&path, aside("a", "one", 1));

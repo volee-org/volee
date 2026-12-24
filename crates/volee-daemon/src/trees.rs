@@ -500,7 +500,18 @@ pub(crate) async fn deliver(
     };
     if let (Some(path), Some((session, text))) = (asides_file(shared), moved.tell) {
         let at = now();
-        blocking(move || asides::put(&path, Aside { session, text, at })).await?;
+        blocking(move || {
+            asides::put(
+                &path,
+                Aside {
+                    session,
+                    text,
+                    at,
+                    about: None,
+                },
+            );
+        })
+        .await?;
     }
     if let Some(actions) = shared.services.get().and_then(|s| s.actions.clone())
         && let Some(seat) = record.seat.filter(|_| !moved.tip.is_empty())
