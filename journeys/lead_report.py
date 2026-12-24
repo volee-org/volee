@@ -176,7 +176,10 @@ def run(j):
                     not received(boss, 'The worker "' + worker + '"'))
         said += 1
 
-        # It fails: a model that does not exist at rest, a process killed when stopped.
+        # It fails: a model that does not exist at rest, its session stopped mid-turn when the
+        # lead is stopped. A coordinator is killed instead: Claude Code starts a killed
+        # background session again, it ends its turn, and that is what the lead hears.
+        killed = stopped and kind == "mission"
         if stopped:
             stop_lead()
         name = tag + "-bad"
@@ -187,13 +190,19 @@ def run(j):
                 lambda: any("sleep 500" in json.dumps(c["input"]) for c in child.tool_calls("Bash")),
                 180, 2))
             time.sleep(3)
-            pid = session(child).get("pid")
-            j.require("its process is known", pid, session(child))
-            os.kill(pid, signal.SIGKILL)
-        shape = "The session of the " + role + ' "' + name if stopped else 'The ' + role + ' "' + name
-        heard("{} hears that its {} failed".format(where, role), shape, stopped)
-        j.check("as a failure", "ended before its turn did" in json.dumps(boss.transcript())
-                if stopped else received(boss, "stopped on"))
+            if killed:
+                pid = session(child).get("pid")
+                j.require("its process is known", pid, session(child))
+                os.kill(pid, signal.SIGKILL)
+            else:
+                done = j.run([os.path.join(j.workdir, "bin", "claude"), "stop", session(child)["id"]])
+                j.require("`claude stop` stops it in its turn", done.returncode == 0, done.stderr[:300])
+        shape = ("The session of the " if stopped and not killed else "The ") + role + ' "' + name + '"'
+        heard("{} hears that its {} {}".format(
+            where, role, "was killed and came back" if killed else "failed"), shape, stopped)
+        if not killed:
+            j.check("as a failure", received(boss, "ended before its turn did" if stopped
+                                             else "stopped on"))
         said += 1
 
         # It asks, with the question tool.
