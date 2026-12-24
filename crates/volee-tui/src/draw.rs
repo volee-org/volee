@@ -6,6 +6,8 @@ mod cards;
 mod panel;
 pub(crate) mod windows;
 
+use std::fmt::Write as _;
+
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -14,6 +16,7 @@ use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use crate::act;
 use crate::app::{App, CLOSED, Connection, Section, Status, View, Zone};
+use crate::can::Do;
 use crate::theme::{self, badge, bold, fg};
 
 /// Under this many columns the rail opens over the view.
@@ -85,7 +88,7 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
         // Nothing under a window: two frames one inside the other are noise.
         if app.snapshot.error.is_none() && app.snapshot.updated_at.is_some() {
             if app.overlay.is_none() {
-                crate::teach::empty_tree(buffer, body);
+                crate::teach::empty_tree(app, buffer, body);
             }
         } else {
             windows::first_run(app, buffer, body);
@@ -411,10 +414,10 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
     // the key that ranks them.
     let without = app.without_role().len();
     if without > 0 && !app.newcomer() {
-        let band = format!(
-            "◇ {without} without a role  ·  {} links them",
-            crate::gestures::LINK.label()
-        );
+        let mut band = format!("◇ {without} without a role");
+        if app.can_press(Do::Link).is_ok() {
+            let _ = write!(band, "  ·  {} links them", crate::gestures::LINK.label());
+        }
         x = put(buffer, x + 3, area.y, area.width, &band, fg(theme::MAUVE));
     }
     let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
@@ -1134,30 +1137,48 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         && (newcomer || app.demo.is_some())
     {
         // Four keys: the demo's `q` takes the place of `↵`.
-        let line: &[&str] = match held.kind {
-            DecisionKind::Permission if app.demo.is_some() => {
-                &["y allow", "n deny", "? help", "q quit"]
-            }
-            DecisionKind::Permission => &["y allow", "n deny", "↵ view", "? help"],
-            DecisionKind::Question => &["o answer", "↵ view", "? help", "q quit"],
+        let (line, ends): (&[(&str, Do)], &[&str]) = match held.kind {
+            DecisionKind::Permission if app.demo.is_some() => (
+                &[("y allow", Do::Allow), ("n deny", Do::Deny)],
+                &["? help", "q quit"],
+            ),
+            DecisionKind::Permission => (
+                &[
+                    ("y allow", Do::Allow),
+                    ("n deny", Do::Deny),
+                    ("↵ view", Do::View),
+                ],
+                &["? help"],
+            ),
+            DecisionKind::Question => (
+                &[("o answer", Do::Open), ("↵ view", Do::View)],
+                &["? help", "q quit"],
+            ),
         };
-        keys.extend(line.iter().map(|&key| key.to_owned()));
+        let line = app.offered(line);
+        keys.extend(line.iter().chain(ends).map(|&key| key.to_owned()));
     } else if app.snapshot.agents.is_empty() && app.view == View::Tree {
+        let new = format!(
+            "{} new",
+            crate::leader::sequence(crate::leader::Act::NewWorker)
+        );
+        let setup = format!(
+            "{} setup",
+            crate::leader::sequence(crate::leader::Act::Setup)
+        );
+        let line = app.offered(&[(&new, Do::New), (&setup, Do::Setup)]);
+        keys.extend(line.into_iter().map(str::to_owned));
         keys.extend([
-            format!(
-                "{} new",
-                crate::leader::sequence(crate::leader::Act::NewWorker)
-            ),
-            format!(
-                "{} setup",
-                crate::leader::sequence(crate::leader::Act::Setup)
-            ),
             format!("{} help", crate::gestures::HELP.label()),
             "q quit".to_owned(),
         ]);
     } else if newcomer {
+        keys.extend(
+            app.offered(&[("↵ view", Do::View)])
+                .into_iter()
+                .map(str::to_owned),
+        );
         keys.extend([
-            "↵ view".to_owned(),
             format!("{} menu", crate::gestures::MENU.label()),
             "? help".to_owned(),
             "q quit".to_owned(),
@@ -1168,12 +1189,16 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
             keys.push(format!(". {hidden} hidden"));
         }
         if !app.snapshot.agents.is_empty() {
-            keys.push("↵ view".to_owned());
-            keys.extend(app.there().map(|there| format!("p view in {there}")));
-            keys.push("o open".to_owned());
+            let there = app.there().map(|there| format!("p view in {there}"));
+            let mut line = vec![
+                ("↵ view", Do::View),
+                (there.as_deref().unwrap_or_default(), Do::There),
+                ("o open", Do::Open),
+            ];
             if area.width >= if app.there().is_some() { 110 } else { 90 } {
-                keys.push("/ filter".to_owned());
+                line.push(("/ filter", Do::Filter));
             }
+            keys.extend(app.offered(&line).into_iter().map(str::to_owned));
         }
         keys.push(format!("{} menu", crate::gestures::MENU.label()));
         keys.push("? help".to_owned());

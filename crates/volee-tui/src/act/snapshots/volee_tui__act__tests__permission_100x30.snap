@@ -18,17 +18,17 @@ expression: screen(&mut app)
 │  ┃  pytest tests/orders -q                                                                    ┃  ┃
 │  ┃  Run the order tests                                                                       ┃  ┃
 │  ┃                                                                                            ┃  ┃
-│  ┃  y allow once   a allow always   n deny   r deny with a reason                             ┃  ┃
+│  ┃  y allow once   n deny   r deny with a reason                                              ┃  ┃
 │  ┃  t answer in its terminal   ↵ view the agent   esc later                                   ┃  ┃
 │  ┃  The terminal shows its own dialog too: the first answer wins.                             ┃  ┃
 ╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│ y allow once  n deny  r reason  t terminal  o whole                                              │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   DECIDE   api-orders                                                           esc later   ? help

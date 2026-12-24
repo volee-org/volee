@@ -8,6 +8,7 @@ use ratatui::layout::Rect;
 use volee_proto::ui::Place;
 
 use crate::app::App;
+use crate::can::Do;
 use crate::draw::{put, windows};
 use crate::gestures;
 use crate::theme::{self, bold, fg};
@@ -68,7 +69,7 @@ fn start(width: usize) -> Vec<String> {
 }
 
 /// The box of the Tree while no session is open.
-pub(crate) fn empty_tree(buffer: &mut Buffer, body: Rect) {
+pub(crate) fn empty_tree(app: &App, buffer: &mut Buffer, body: Rect) {
     let mut art: Vec<String> = DRAWING.iter().map(|&line| line.to_owned()).collect();
     let fixed = 9; // blanks, the text, the keys and the frame
     if body.width < DRAWING_WIDTH + 4 || body.height < 13 + fixed {
@@ -80,16 +81,16 @@ pub(crate) fn empty_tree(buffer: &mut Buffer, body: Rect) {
     let width = usize::from(body.width.saturating_sub(8).min(88));
     lines.extend(start(width).into_iter().map(|line| (line, false)));
     lines.push((String::new(), false));
-    lines.push((
-        format!(
-            "{} start an agent      {} setup      {} demo      {} keys",
-            crate::leader::sequence(crate::leader::Act::NewWorker),
-            crate::leader::sequence(crate::leader::Act::Setup),
-            crate::leader::sequence(crate::leader::Act::Demo),
-            gestures::HELP.label()
-        ),
-        false,
-    ));
+    let menu = |act, word: &str| format!("{} {word}", crate::leader::sequence(act));
+    let (new, setup, demo) = (
+        menu(crate::leader::Act::NewWorker, "start an agent"),
+        menu(crate::leader::Act::Setup, "setup"),
+        menu(crate::leader::Act::Demo, "demo"),
+    );
+    let keys = format!("{} keys", gestures::HELP.label());
+    let mut offered = app.offered(&[(&new, Do::New), (&setup, Do::Setup), (&demo, Do::Demo)]);
+    offered.push(&keys);
+    lines.push((offered.join("      "), false));
     let height = u16::try_from(lines.len() + 3).unwrap_or(u16::MAX);
     let title = "no agent yet · how volee arranges them";
     let inside = windows::window(buffer, body, 94, height, title);

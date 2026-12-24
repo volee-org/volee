@@ -25,10 +25,10 @@ expression: colored(&buffer)
 {bf616a/2e3440}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {bf616a/2e3440}│ {d8dee9/2e3440}Bash  pytest tests/orders -q                                                                     {bf616a/2e3440}│
 {bf616a/2e3440}│       {9da3ae/2e3440}Run the order tests                                                                        {bf616a/2e3440}│
-{bf616a/2e3440}│ {88c0d0/2e3440}y allow once  a always  n deny  r reason  t terminal  o whole                                    {bf616a/2e3440}│
+{bf616a/2e3440}│ {88c0d0/2e3440}y allow once  n deny  r reason  t terminal  o whole                                              {bf616a/2e3440}│
 {bf616a/2e3440}│                                                                                                  │
 {bf616a/2e3440}│                                                                                                  │
 {bf616a/2e3440}│ {9da3ae/2e3440}shop-api · feat/orders · worker of checkout                                                      {bf616a/2e3440}│
-{bf616a/2e3440}│ {88c0d0/2e3440}↵ View    L Link    o Open its card    / Filter                                                  {bf616a/2e3440}│
+{bf616a/2e3440}│ {88c0d0/2e3440}↵ View    d Diff    L Link    o Open its card    / Filter                                        {bf616a/2e3440}│
 {bf616a/2e3440}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 {d8dee9/2e3440} {d8dee9/88c0d0} {2e3440/88c0d0}TREE {2e3440/2e3440}  {d8dee9/2e3440}api-orders             {9da3ae/2e3440}. 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

@@ -25,10 +25,10 @@ expression: "screen(&mut app, 100, 30)"
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 14 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│ o whole                                                                                          │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ o Open its card    / Filter                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-  OFFLINE   api-orders          . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
+  OFFLINE   api-orders                   . 4 hidden   o open   / filter   ␣ menu   ? help   q quit

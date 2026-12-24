@@ -25,10 +25,10 @@ expression: "text(&cells(&mut app, 100, 30))"
 ╭─ ▸ worker · api-order┃ b  background: the terminal's · b if the text is   ┃───────────── 12 min ─╮
 │ Bash  pytest tests/or┃ hard to read                                       ┃                      │
 │       Run the order t┃ ↑↓ look   ↵ keep   esc back                        ┃                      │
-│ y allow once  a alway┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                      │
+│ y allow once  n deny ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                      │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                                             ↵ keep   esc back

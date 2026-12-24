@@ -13,8 +13,15 @@ use crate::app::{App, Effect, Overlay, Report, View};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
 
+/// An interface that can open the setup, as `volee` starts it.
+fn new(command: &str) -> App {
+    let mut app = App::new(command);
+    app.host = Some(std::sync::Arc::new(crate::setup::tests::Fake::default()));
+    app
+}
+
 fn app() -> App {
-    let mut app = App::new("volee-dev");
+    let mut app = new("volee-dev");
     app.now = NOW;
     app.inside = Some("rex");
     app.take(snapshot());
@@ -144,7 +151,7 @@ fn nothing() -> Snapshot {
 #[test]
 fn the_empty_tree_teaches() {
     for (width, height) in SIZES {
-        let mut app = App::new("volee");
+        let mut app = new("volee");
         app.now = NOW;
         app.take(nothing());
         insta::assert_snapshot!(
@@ -157,7 +164,7 @@ fn the_empty_tree_teaches() {
 #[test]
 fn the_other_views_show_themselves_with_no_agent() {
     for key in ['3', '4', '5'] {
-        let mut app = App::new("volee");
+        let mut app = new("volee");
         app.now = NOW;
         app.take(nothing());
         press(&mut app, &[KeyCode::Char(key)]);
@@ -173,7 +180,7 @@ fn the_other_views_show_themselves_with_no_agent() {
 #[test]
 fn a_new_user_opens_on_all_with_three_lines() {
     for (width, height) in SIZES {
-        let mut app = App::new("volee");
+        let mut app = new("volee");
         app.now = NOW;
         app.take(newcomer_snapshot());
         assert_eq!(app.view, View::All);
@@ -187,7 +194,7 @@ fn a_new_user_opens_on_all_with_three_lines() {
 #[test]
 fn the_view_opens_once_and_then_stays() {
     // From the empty tree, the first session opens All.
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.now = NOW;
     app.take(nothing());
     assert_eq!(app.view, View::Tree);
@@ -206,12 +213,12 @@ fn the_view_opens_once_and_then_stays() {
         closed_on: Some("2026-12-01".to_owned()),
         ..MissionCard::default()
     }];
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.take(closed);
     assert_eq!(app.view, View::Tree);
 
     // A view the person chose first is kept.
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.now = NOW;
     app.take(nothing());
     press(&mut app, &[KeyCode::Char('1')]);
@@ -221,7 +228,7 @@ fn the_view_opens_once_and_then_stays() {
 
 #[test]
 fn the_demo_is_offered_on_the_empty_tree_only() {
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.now = NOW;
     app.take(nothing());
     assert_eq!(
@@ -435,7 +442,7 @@ fn names_from_agents_cannot_write_control_characters_or_break_a_small_screen() {
     for agent in &mut snapshot.agents {
         agent.name = Some("x\u{1b}[31m 日本語のとても長い名前".to_owned());
     }
-    let mut app = App::new("volee");
+    let mut app = new("volee");
     app.now = NOW;
     app.take(snapshot);
     for (width, height) in [(20, 5), (30, 10), (60, 15), (100, 16), (150, 12), (300, 80)] {

@@ -25,10 +25,10 @@ expression: "text(&cells(&mut app, 100, 30))"
 ╭─ ▸ worker · api-order┃ hard to read                                       ┃───────────── 12 min ─╮
 │ Bash  pytest tests/or┃ theme "rex": Rex not found, following the terminal ┃                      │
 │       Run the order t┃ config.lua sets theme = "rex": it wins, ↵ will not ┃                      │
-│ y allow once  a alway┃ keep yours.                                        ┃                      │
+│ y allow once  n deny ┃ keep yours.                                        ┃                      │
 │                      ┃ ↑↓ look   ↵ keep   esc back                        ┃                      │
 │                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                      │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                                             ↵ keep   esc back

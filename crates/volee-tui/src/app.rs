@@ -13,6 +13,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Act, Call, Open};
+use crate::can::Do;
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
 use crate::motion::Motion;
 use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
@@ -846,16 +847,17 @@ impl App {
     /// `p`: go to the agent in the multiplexer where that applies, and
     /// otherwise find out why not, to say it.
     pub(crate) fn go_there(&mut self) -> Option<Effect> {
-        if matches!(self.connection, Connection::Offline(_)) {
-            self.note = Some("The daemon is unreachable: it says where agents are.".to_owned());
-            return None;
+        let why = match self.can_press(Do::There) {
+            Ok(()) => return Some(Effect::See(self.selected.clone()?)),
+            Err(why) => why,
+        };
+        // The look knows more than the last one said: it goes there, or says
+        // which pane it is.
+        if matches!(self.connection, Connection::Online) && self.selected_agent().is_some() {
+            return Some(Effect::Where(self.selected.clone()?));
         }
-        let session = self.selected.clone()?;
-        Some(if self.there().is_some() {
-            Effect::See(session)
-        } else {
-            Effect::Where(session)
-        })
+        self.say(why);
+        None
     }
 
     /// Where a launched agent goes.
@@ -946,6 +948,12 @@ impl App {
             KeyCode::Char(key) => {
                 let found = crate::leader::at(&path)?.iter().find(|e| e.key == key)?;
                 match found.to {
+                    // A group with nothing to do now says why, as its first
+                    // line would.
+                    crate::leader::To::Group(_) if found.offered(self).is_err() => {
+                        self.overlay = None;
+                        self.say(found.offered(self).err()?);
+                    }
                     crate::leader::To::Group(_) => {
                         path.push(key);
                         self.overlay = Some(Overlay::Leader(path));
@@ -964,12 +972,17 @@ impl App {
     /// What an action of the menu does.
     fn leader_do(&mut self, act: crate::leader::Act) -> Option<Effect> {
         use crate::leader::Act;
+        // Why a mission stays open takes more than a line: `close_key` says it.
+        if act != Act::CloseMission
+            && let Some(Err(why)) = act.needs().map(|what| self.can(what))
+        {
+            self.say(why);
+            return None;
+        }
         let new = |app: &mut Self, kind: launch::Kind| {
-            if matches!(app.connection, Connection::Online) {
-                let mut form = app.new_form();
-                form.open_as(kind);
-                app.overlay = Some(Overlay::New(Box::new(form)));
-            }
+            let mut form = app.new_form();
+            form.open_as(kind);
+            app.overlay = Some(Overlay::New(Box::new(form)));
         };
         match act {
             Act::NewWorker => new(self, launch::Kind::Worker),
@@ -984,33 +997,18 @@ impl App {
                 )));
             }
             Act::TellRole => {
-                let agent = self.selected_agent()?;
-                if agent
-                    .role_notice
-                    .as_ref()
-                    .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
-                {
-                    let session = agent.session_id.clone();
-                    return Some(Effect::Call(Call::TellRole(session)));
-                }
-                self.note = Some("no role waits to be told to this session.".to_owned());
+                let session = self.selected_agent()?.session_id.clone();
+                return Some(Effect::Call(Call::TellRole(session)));
             }
             Act::CloseMission => return self.close_key(),
             Act::EndAgent => return self.end_key(),
-            Act::Work(c) => return self.work_key(c).flatten(),
-            Act::Card => {
-                if self.selected_agent().is_some_and(|a| self.shown(a)) {
-                    self.overlay = Some(Overlay::Card);
-                }
-            }
+            Act::Work(c) => return self.work_key(c),
+            Act::Card => self.overlay = Some(Overlay::Card),
             Act::Setup => return self.open_setup(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
             Act::Demo => {
-                if self.demo.is_none() && self.snapshot.agents.is_empty() {
-                    return Some(Effect::Demo);
-                }
-                self.note = Some("the demo is offered while no session is open.".to_owned());
+                return Some(Effect::Demo);
             }
             Act::Keys => {
                 self.help_scroll = 0;
@@ -1365,12 +1363,14 @@ impl App {
                 self.overlay = Some(Overlay::Help);
             }
             KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
-            code if crate::gestures::LINK.is(code) => self.open_link(),
-            KeyCode::Char('o') => {
-                if self.selected_agent().is_some_and(|a| self.shown(a)) {
-                    self.overlay = Some(Overlay::Card);
-                }
-            }
+            code if crate::gestures::LINK.is(code) => match self.can_press(Do::Link) {
+                Ok(()) => self.open_link(),
+                Err(why) => self.say(why),
+            },
+            KeyCode::Char('o') => match self.can_press(Do::Open) {
+                Ok(()) => self.overlay = Some(Overlay::Card),
+                Err(why) => self.say(why),
+            },
             KeyCode::Char(c @ '1'..='5') => {
                 self.view = View::ALL[usize::from(c as u8 - b'1')];
                 self.opened = true;
@@ -1391,8 +1391,14 @@ impl App {
             }
             KeyCode::Tab => self.next_zone(1),
             KeyCode::BackTab => self.next_zone(-1),
-            KeyCode::Char('.') => self.show_hidden = !self.show_hidden,
-            KeyCode::Char('/') => self.filtering = true,
+            KeyCode::Char('.') => match self.can_press(Do::Hidden) {
+                Ok(()) => self.show_hidden = !self.show_hidden,
+                Err(why) => self.say(why),
+            },
+            KeyCode::Char('/') => match self.can_press(Do::Filter) {
+                Ok(()) => self.filtering = true,
+                Err(why) => self.say(why),
+            },
             KeyCode::Esc => {
                 if !self.filter.is_empty() {
                     self.filter.clear();
@@ -1405,10 +1411,13 @@ impl App {
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
                 self.closed_open = !self.closed_open;
             }
-            KeyCode::Enter => {
-                let id = self.selected_agent()?.session_id.clone();
-                return self.view_agent(id);
-            }
+            KeyCode::Enter => match self.can_press(Do::View) {
+                Ok(()) => {
+                    let id = self.selected_agent()?.session_id.clone();
+                    return self.view_agent(id);
+                }
+                Err(why) => self.say(why),
+            },
             KeyCode::Char('p') => return self.go_there(),
             _ => {}
         }

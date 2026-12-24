@@ -588,8 +588,9 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     }));
     screen(&mut app);
     assert_eq!(keys(&mut app, "c"), None);
-    assert!(screen(&mut app).contains("Not removed: uncommitted changes."));
-    key(&mut app, KeyCode::Esc);
+    let shown = screen(&mut app);
+    assert!(shown.contains("Not removed: uncommitted changes."));
+    assert!(!shown.contains("c remove"), "not offered: {shown}");
     // Files git ignores: said, with what to do, and nothing is removed.
     let mut lab = row(
         "lab",
@@ -600,7 +601,9 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     keys(&mut app, "jj");
     assert_eq!(keys(&mut app, "c"), None);
     let shown = screen(&mut app);
-    assert!(shown.contains("lab/ (3 files, 6.1 KB)") && shown.contains("Move or delete them"));
+    // Too long for the bottom line: a window has it whole.
+    let words = shown.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(words.contains("lab/ (3 files, 6.1 KB)") && words.contains("press c again"));
     key(&mut app, KeyCode::Esc);
     app.act.worktrees.rows.pop();
     keys(&mut app, "kc");

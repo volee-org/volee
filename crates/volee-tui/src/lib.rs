@@ -20,6 +20,7 @@
 #[allow(clippy::option_option, clippy::single_match_else)]
 pub mod act;
 pub mod app;
+mod can;
 mod chime;
 pub mod close;
 mod demo;

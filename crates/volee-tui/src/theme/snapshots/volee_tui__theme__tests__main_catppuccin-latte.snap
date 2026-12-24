@@ -25,10 +25,10 @@ expression: colored(&buffer)
 {d20f39/eff1f5}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {d20f39/eff1f5}│ {4c4f69/eff1f5}Bash  pytest tests/orders -q                                                                     {d20f39/eff1f5}│
 {d20f39/eff1f5}│       {6c6f85/eff1f5}Run the order tests                                                                        {d20f39/eff1f5}│
-{d20f39/eff1f5}│ {7287fd/eff1f5}y allow once  a always  n deny  r reason  t terminal  o whole                                    {d20f39/eff1f5}│
+{d20f39/eff1f5}│ {7287fd/eff1f5}y allow once  n deny  r reason  t terminal  o whole                                              {d20f39/eff1f5}│
 {d20f39/eff1f5}│                                                                                                  │
 {d20f39/eff1f5}│                                                                                                  │
 {d20f39/eff1f5}│ {6c6f85/eff1f5}shop-api · feat/orders · worker of checkout                                                      {d20f39/eff1f5}│
-{d20f39/eff1f5}│ {7287fd/eff1f5}↵ View    L Link    o Open its card    / Filter                                                  {d20f39/eff1f5}│
+{d20f39/eff1f5}│ {7287fd/eff1f5}↵ View    d Diff    L Link    o Open its card    / Filter                                        {d20f39/eff1f5}│
 {d20f39/eff1f5}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 {4c4f69/eff1f5} {4c4f69/7287fd} {eff1f5/7287fd}TREE {eff1f5/eff1f5}  {4c4f69/eff1f5}api-orders             {6c6f85/eff1f5}. 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

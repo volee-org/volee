@@ -25,10 +25,10 @@ expression: colored(&buffer)
 {e78284/303446}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {e78284/303446}│ {c6d0f5/303446}Bash  pytest tests/orders -q                                                                     {e78284/303446}│
 {e78284/303446}│       {a5adce/303446}Run the order tests                                                                        {e78284/303446}│
-{e78284/303446}│ {babbf1/303446}y allow once  a always  n deny  r reason  t terminal  o whole                                    {e78284/303446}│
+{e78284/303446}│ {babbf1/303446}y allow once  n deny  r reason  t terminal  o whole                                              {e78284/303446}│
 {e78284/303446}│                                                                                                  │
 {e78284/303446}│                                                                                                  │
 {e78284/303446}│ {a5adce/303446}shop-api · feat/orders · worker of checkout                                                      {e78284/303446}│
-{e78284/303446}│ {babbf1/303446}↵ View    L Link    o Open its card    / Filter                                                  {e78284/303446}│
+{e78284/303446}│ {babbf1/303446}↵ View    d Diff    L Link    o Open its card    / Filter                                        {e78284/303446}│
 {e78284/303446}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 {c6d0f5/303446} {c6d0f5/babbf1} {303446/babbf1}TREE {303446/303446}  {c6d0f5/303446}api-orders             {a5adce/303446}. 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

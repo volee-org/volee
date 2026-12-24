@@ -23,6 +23,6 @@ expression: by_model
 │    ┃                                                                    ┃    │
 │    ┃  Edit: src/cart/CartPage.tsx                                       ┃    │
 │ sho┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
-│ ↵ View    L Link    o Open its card    / Filter                              │
+│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   web-checkout                                                esc close
