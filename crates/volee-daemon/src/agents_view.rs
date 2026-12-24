@@ -978,9 +978,6 @@ fn pull_request_state(
     let Some(forge) = &sources.forge else {
         return PrAnswer::Unknown("no forge client (gh) is configured".to_owned());
     };
-    if !sources.forge_ready.ready(forge, READING_WAIT) {
-        return PrAnswer::Unknown("gh is missing, not signed in or not answering".to_owned());
-    }
     let slug = match git.origin(repo) {
         Ok(Some(slug)) => slug,
         Ok(None) => return PrAnswer::Unknown("the repository has no GitHub remote".to_owned()),
@@ -994,6 +991,10 @@ fn pull_request_state(
     });
     if let Some(cached) = cached.filter(|cached| fresh(cached, at)) {
         return answer_of(&cached);
+    }
+    // After the stored answer, which a slow or missing gh does not change.
+    if !sources.forge_ready.ready(forge, READING_WAIT) {
+        return PrAnswer::Unknown("gh is missing, not signed in or not answering".to_owned());
     }
     let asked = forge.pull_request(
         repo,

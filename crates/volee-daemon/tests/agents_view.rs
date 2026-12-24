@@ -1498,3 +1498,28 @@ async fn work_released_into_the_default_branch_comes_back_when_that_branch_is_wr
     git(&daemon.repo, &["update-ref", "refs/heads/main", "main~2"]);
     assert!(settled_card(&daemon).await.finished_work);
 }
+
+/// What the forge said once is stored: no need of a `gh` that works now.
+#[tokio::test]
+async fn a_stored_merge_is_known_while_the_forge_client_does_not_answer() {
+    let forge = FakeForge::new(false, Answer::Fails);
+    let daemon = start_with(true, Some(Arc::clone(&forge)), true);
+    commit_in_worktree(&daemon);
+    let merged = volee_store::CachedPullRequest {
+        state: "merged".to_owned(),
+        number: Some(7),
+        url: Some("https://github.com/acme/alpha/pull/7".to_owned()),
+        checked_at: 1,
+    };
+    let (repo, tip) = (daemon.repo.to_string_lossy(), branch_tip(&daemon));
+    daemon
+        .store
+        .cache_pull_request(&repo, "feat/invoices", &tip, &merged)
+        .unwrap();
+    daemon
+        .harness
+        .set(vec![session(ID, &daemon.worktree, AgentState::Idle)]);
+    let facts = only_card(&daemon).await.git.unwrap();
+    assert!(facts.merged, "{facts:?}");
+    assert_eq!(facts.merge_source.as_deref(), Some("pull-request"));
+}

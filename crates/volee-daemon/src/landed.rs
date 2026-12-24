@@ -9,7 +9,7 @@
 //! lists its last pull requests only, so an old one could not be found again.
 //! A file that is missing or broken proves nothing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
@@ -69,7 +69,7 @@ pub(crate) struct Proof {
     why: String,
     /// The branch it landed in: its base, or the default branch.
     pub(crate) into: String,
-    /// Where that branch was then.
+    /// Where that branch was then, for each of the two that has the work.
     commits: Commits,
 }
 
@@ -176,15 +176,18 @@ impl Landed {
                     return Some(proof.clone());
                 }
                 // What is in a branch stays in it while the branch only goes
-                // forward, even when git can no longer tell or the forge does
-                // not answer.
-                let now = commits_of(&work.repo, &proof.into);
-                if went_forward(&work.repo, &proof.commits, &now) {
-                    proof.commits = now;
-                    judged.stamps = Some(stamps);
-                    return Some(proof.clone());
+                // forward, even when the forge does not answer. The local one
+                // may be rebased while the one on `origin` still has the work.
+                match went_forward(work, proof) {
+                    Some(commits) if commits.iter().any(Option::is_some) => {
+                        proof.commits = commits;
+                        judged.stamps = Some(stamps);
+                        return Some(proof.clone());
+                    }
+                    // Git did not answer: that takes nothing back.
+                    None => return Some(proof.clone()),
+                    Some(_) => judged.proof = None,
                 }
-                judged.proof = None;
             } else if !judged.is_cut()
                 && judged.at.elapsed() < ASK_AGAIN
                 && judged.stamps == Some(base_refs_modified(&work.repo, Some(&work.base)))
@@ -254,18 +257,16 @@ impl Search {
         let Work { repo, base, tip } = &self.work;
         // Read before the proof: a base that moves meanwhile is judged again.
         let stamps = base_refs_modified(repo, Some(base));
-        let commits = commits_of(repo, base);
+        let Some(commits) = commits_of(repo, base) else {
+            tracing::debug!(tip, "git does not say where its base is");
+            return;
+        };
         if self.says_the_same(&commits, &stamps) {
             return;
         }
         let mut merged = None;
         let mut done = 0;
-        let known = acts::delivery_proof(repo, Some(base), tip, None);
-        let mut proof = known.map(|why| Proof {
-            why,
-            into: base.clone(),
-            commits: commits.clone(),
-        });
+        let mut proof = self.held(&commits);
         if proof.is_none() {
             let (list, from) = self.to_compare(&commits);
             (proof, done) = self.compare(&list, from, &commits);
@@ -290,6 +291,31 @@ impl Search {
         }
     }
 
+    /// The proof that `commits` of the base have the work. They are asked, not
+    /// the branch: a merge made and undone meanwhile proves nothing.
+    fn held(&self, commits: &Commits) -> Option<Proof> {
+        let Work { repo, base, tip } = &self.work;
+        let how = commits.each_ref().map(|at| {
+            let at = at.as_deref()?;
+            acts::held_at(repo, at, tip)
+        });
+        let [here, there] = &how;
+        let why = match (here, there) {
+            (Some(how), _) => format!("{how} {base}"),
+            (None, Some(how)) => format!("{how} origin/{base}"),
+            (None, None) => return None,
+        };
+        let [local, remote] = commits.clone();
+        Some(Proof {
+            why,
+            into: base.clone(),
+            commits: [
+                local.filter(|_| here.is_some()),
+                remote.filter(|_| there.is_some()),
+            ],
+        })
+    }
+
     /// Looks among the pull requests of `list` from the one at `from`, until
     /// one proves the work or the time is over. Returns how many were looked at.
     fn compare(&self, list: &Merged, from: usize, commits: &Commits) -> (Option<Proof>, usize) {
@@ -306,6 +332,9 @@ impl Search {
         {
             return (Some(released), pulls.len());
         }
+        let [_, Some(at)] = commits else {
+            return (None, pulls.len());
+        };
         let started = Instant::now();
         let mut done = from;
         for some in pulls[from.min(pulls.len())..].chunks(AT_ONCE) {
@@ -316,11 +345,11 @@ impl Search {
             let replays = REPLAYS.saturating_sub(searched);
             done += some.len();
             let some = Ok(some.to_vec());
-            if let Ok(why) = acts::held_by_merged_within(repo, Some(base), tip, &some, replays) {
+            if let Ok(why) = acts::held_by_merged_within(repo, (base, at), tip, &some, replays) {
                 let proof = Proof {
                     why,
                     into: base.clone(),
-                    commits: commits.clone(),
+                    commits: [None, Some(at.clone())],
                 };
                 return (Some(proof), done);
             }
@@ -407,7 +436,8 @@ impl Search {
                 proof: proof_of(work)?,
             })
         };
-        // In the order of the file, the oldest first.
+        // In the order of the file, the oldest first, then what it lacks: it
+        // may have been deleted, or not written the last time.
         let mut order: Vec<Work> = read_file(path)
             .into_iter()
             .map(|kept| Work {
@@ -417,6 +447,9 @@ impl Search {
             })
             .filter(|work| *work != self.work)
             .collect();
+        let written: HashSet<Work> = order.iter().cloned().collect();
+        let lacks = |work: &&Work| **work != self.work && !written.contains(*work);
+        order.extend(found.judged.keys().filter(lacks).cloned());
         order.push(self.work.clone());
         let proofs: Vec<Kept> = order.iter().filter_map(kept).collect();
         drop(found);
@@ -444,33 +477,43 @@ fn released_alone(repo: &Path, tip: &str, merged: &[MergedPullRequest]) -> Optio
     let args = ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"];
     let (_, head) = acts::ask_git(repo, &args).filter(|(code, _)| *code == Some(0))?;
     let default = head.strip_prefix("refs/remotes/origin/")?;
-    let commits = commits_of(repo, default);
-    let why = acts::held_by_merged(repo, Some(default), tip, &Ok(own)).ok()?;
+    let [_, at] = commits_of(repo, default)?;
+    let at = at?;
+    let why = acts::held_by_merged_within(repo, (default, &at), tip, &Ok(own), usize::MAX).ok()?;
     Some(Proof {
         why,
         into: default.to_owned(),
-        commits,
+        commits: [None, Some(at)],
     })
 }
 
-/// The commits `branch` points at now, here and on `origin`.
-fn commits_of(repo: &Path, branch: &str) -> Commits {
-    ["refs/heads", "refs/remotes/origin"].map(|place| {
+/// The commits `branch` points at now, here and on `origin`. `None` when git
+/// does not say, which is not that there is no such branch.
+fn commits_of(repo: &Path, branch: &str) -> Option<Commits> {
+    let at = |place: &str| {
         let commit = format!("{place}/{branch}^{{commit}}");
-        acts::ask_git(repo, &["rev-parse", "--verify", "--quiet", &commit])
-            .filter(|(code, _)| *code == Some(0))
-            .map(|(_, commit)| commit)
-    })
+        match acts::ask_git(repo, &["rev-parse", "--verify", "--quiet", &commit])? {
+            (Some(0), commit) => Some(Some(commit)),
+            (Some(1), _) => Some(None),
+            _ => None,
+        }
+    };
+    Some([at("refs/heads")?, at("refs/remotes/origin")?])
 }
 
-/// Whether the branch still has the commits it had.
-fn went_forward(repo: &Path, before: &Commits, now: &Commits) -> bool {
-    before.iter().any(Option::is_some)
-        && before.iter().zip(now).all(|pair| match pair {
-            (None, _) => true,
-            (Some(_), None) => false,
-            (Some(before), Some(now)) => before == now || acts::part_of_base(repo, now, before),
-        })
+/// Where the branch of `proof` is now, for each of the two that still has the
+/// commits it had. `None` when git does not say.
+fn went_forward(work: &Work, proof: &Proof) -> Option<Commits> {
+    let now = commits_of(&work.repo, &proof.into)?;
+    let mut still = Commits::default();
+    for ((still, before), now) in still.iter_mut().zip(&proof.commits).zip(now) {
+        if let (Some(before), Some(now)) = (before, now) {
+            let args = ["merge-base", "--is-ancestor", before, &now];
+            let kept = *before == now || acts::ask_git(&work.repo, &args)?.0 == Some(0);
+            *still = kept.then_some(now);
+        }
+    }
+    Some(still)
 }
 
 #[cfg(test)]
@@ -622,6 +665,99 @@ mod tests {
         std::fs::write(bench.file(), text).unwrap();
         bench.git(&["update-ref", "refs/heads/main", "main~2"]);
         assert_eq!(bench.restarted(), None);
+    }
+
+    impl Bench {
+        /// `work` was squashed into `main` on the forge, as pull request 1.
+        fn released(&self) {
+            self.git(&["merge", "-q", "--squash", "work"]);
+            self.git(&["commit", "-q", "-m", "Take it (#1)"]);
+            let merge_commit = self.git(&["rev-parse", "HEAD"]);
+            // Its file changed since: only the pull request proves it.
+            std::fs::write(self.work.repo.join("a"), "b\n").unwrap();
+            self.git(&["commit", "-q", "-a", "-m", "more"]);
+            self.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+            self.knows(Ok(vec![MergedPullRequest {
+                head: self.work.tip.clone(),
+                merge_commit,
+                ..elsewhere(1)
+            }]));
+        }
+    }
+
+    /// `git pull --rebase` writes the local base again; `origin` has the work.
+    #[test]
+    fn a_proof_holds_while_one_of_the_two_branches_still_has_the_work() {
+        let bench = Bench::new();
+        bench.released();
+        assert!(bench.search().1.is_some());
+        bench.git(&["update-ref", "refs/heads/main", "main~2"]);
+        assert!(bench.restarted().is_some());
+        // The local one, which never had it, says nothing for it.
+        let behind = Bench::new();
+        behind.released();
+        behind.git(&["update-ref", "refs/heads/main", "main~2"]);
+        assert!(behind.search().1.is_some());
+        // Merged here and there, then written again here only.
+        let both = Bench::new();
+        both.git(&["merge", "-q", "--no-ff", "-m", "Take it", "work"]);
+        both.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+        assert!(both.search().1.is_some());
+        both.git(&["update-ref", "refs/heads/main", "main~1"]);
+        assert!(both.restarted().is_some());
+        for bench in [bench, behind, both] {
+            bench.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+            assert_eq!(bench.restarted(), None);
+        }
+    }
+
+    #[test]
+    fn a_git_that_does_not_answer_takes_no_proof_back() {
+        let bench = Bench::new();
+        bench.released();
+        assert!(bench.search().1.is_some());
+        let away = bench.dir.path().join("away");
+        std::fs::rename(&bench.work.repo, &away).unwrap();
+        assert!(bench.restarted().is_some());
+    }
+
+    /// The base is judged where it was read, before anything else happened.
+    #[test]
+    fn a_merge_undone_while_it_was_looked_for_proves_nothing() {
+        let bench = Bench::new();
+        let commits = commits_of(&bench.work.repo, "main").unwrap();
+        bench.released();
+        bench.git(&[
+            "merge", "-q", "--no-ff", "-X", "ours", "-m", "Take it", "work",
+        ]);
+        let search = Search {
+            found: Arc::clone(&bench.found),
+            file: None,
+            work: bench.work.clone(),
+            forge: None,
+            ready: Arc::default(),
+            time: SEARCH,
+        };
+        let pulls = search.merged();
+        assert_eq!(search.held(&commits), None);
+        assert_eq!(search.compare(&pulls, 0, &commits).0, None);
+        let [local, _] = commits;
+        assert_eq!(search.compare(&pulls, 0, &[None, local]).0, None);
+        // Read now, it has it.
+        let now = commits_of(&bench.work.repo, "main").unwrap();
+        assert!(search.held(&now).is_some());
+        assert!(search.compare(&pulls, 0, &now).0.is_some());
+    }
+
+    #[test]
+    fn a_file_deleted_meanwhile_is_written_again_whole() {
+        let mut bench = Bench::new();
+        bench.git(&["merge", "-q", "--no-ff", "-m", "Take it", "work"]);
+        bench.search();
+        std::fs::remove_file(bench.file()).unwrap();
+        bench.work.tip = bench.git(&["rev-parse", "main"]);
+        bench.search();
+        assert_eq!(read_file(&bench.file()).len(), 2);
     }
 
     #[test]

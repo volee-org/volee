@@ -38,7 +38,7 @@ between versions.
   closed mission proves nothing. A guessed base, a forge that does not answer
   or uncommitted changes leave the work to read. A proof holds while the tip
   is the same and the branch it landed in, its base or the default branch, only
-  goes forward. It is kept in `landed.json` of the state directory: the forge
+  goes forward, here or on `origin`, where it was proven. It is kept in `landed.json` of the state directory: the forge
   lists its last hundred merged pull requests, so an old proof could not be
   found again. A file that is missing or broken proves nothing. Proofs are looked for one at a
   time, beside the reading of the agents, which never waits for them; the lack

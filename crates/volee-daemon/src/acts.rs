@@ -1339,20 +1339,20 @@ pub(crate) fn held_by_merged(
     tip: &str,
     merged: &Merged,
 ) -> Result<String, String> {
-    held_by_merged_within(repo, base, tip, merged, usize::MAX)
+    let base = base.ok_or("its base is only a guess")?;
+    let at = format!("refs/remotes/origin/{base}");
+    held_by_merged_within(repo, (base, &at), tip, merged, usize::MAX)
 }
 
 /// [`held_by_merged`], which searches only `replays` pull requests for
-/// replayed commits, the newest first.
+/// replayed commits, the newest first, and judges its base by the commit `at`.
 pub(crate) fn held_by_merged_within(
     repo: &Path,
-    base: Option<&str>,
+    (base, at): (&str, &str),
     tip: &str,
     merged: &Merged,
     replays: usize,
 ) -> Result<String, String> {
-    let base = base.ok_or("its base is only a guess")?;
-    let remote = format!("refs/remotes/origin/{base}");
     let pulls = || {
         let pulls = merged.as_ref().map_err(Clone::clone)?.iter();
         Ok::<_, String>(pulls.filter(|pr| pr.state == PrState::Merged))
@@ -1362,7 +1362,7 @@ pub(crate) fn held_by_merged_within(
         .filter(|pr| part_of_base(repo, &pr.head, tip))
         .collect();
     if holding.is_empty()
-        && let Some(own) = volee_git::Replay::of(repo, &remote, tip)
+        && let Some(own) = volee_git::Replay::of(repo, at, tip)
     {
         // Its commits may have been cherry-picked there instead.
         how = "its commits are in";
@@ -1386,7 +1386,7 @@ pub(crate) fn held_by_merged_within(
     };
     if how == "held by" {
         // Its commits are in the history of the pull request: is its work?
-        let doubt = match volee_git::taken_back(repo, &remote, tip, &pr.head) {
+        let doubt = match volee_git::taken_back(repo, at, tip, &pr.head) {
             Some(false) => None,
             Some(true) => Some("a file they changed was put back, moved or removed there since"),
             None => Some("git could not say whether it still has their changes"),
@@ -1398,7 +1398,7 @@ pub(crate) fn held_by_merged_within(
             ));
         }
     }
-    if part_of_base(repo, &remote, &pr.merge_commit) {
+    if part_of_base(repo, at, &pr.merge_commit) {
         Ok(format!(
             "{how} pull request #{}, merged into {base}",
             pr.number
@@ -1508,6 +1508,17 @@ fn would_lose(path: &Path) -> Option<String> {
 /// which base it is, never that the work is still there.
 fn proving<'a>(base: Option<&'a str>, guessed: bool, tip: &str, facts: &Facts) -> Option<&'a str> {
     base.filter(|_| !guessed || facts.merged.contains(tip))
+}
+
+/// How the commit `at` of a base has the work of `tip`, when it does.
+pub(crate) fn held_at(root: &Path, at: &str, tip: &str) -> Option<&'static str> {
+    if part_of_base(root, at, tip) || merged_by_commit(root, at, tip) {
+        Some("merged into")
+    } else {
+        // A squash or a cherry-pick leaves no link to the branch: the base
+        // already has what merging it would add.
+        adds_nothing_to(root, at, tip).then_some("its changes are already in")
+    }
 }
 
 /// Why the work at `tip` counts as delivered, when it does.
@@ -1943,7 +1954,7 @@ mod delivery_tests {
                 base: "main".to_owned(),
                 merge_commit: landed.clone(),
             };
-            held_by_merged_within(&root, Some("main"), &tip, &Ok(vec![pull]), replays).is_ok()
+            held_by_merged_within(&root, ("main", &landed), &tip, &Ok(vec![pull]), replays).is_ok()
         };
         assert!(within(1));
         assert!(!within(0));
