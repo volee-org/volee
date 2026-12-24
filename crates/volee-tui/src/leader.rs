@@ -25,6 +25,7 @@ pub(crate) enum Act {
     TellRole,
     Write,
     Again,
+    Prepare,
     CloseMission,
     EndAgent,
     /// One of the keys of the work screen: `d`, `r`, `f`, `m`, `e`, `E`.
@@ -59,6 +60,7 @@ impl Act {
             Self::TellRole => Do::TellRole,
             Self::Write => Do::Write,
             Self::Again => Do::Again,
+            Self::Prepare => Do::Prepare,
             Self::CloseMission => Do::CloseMission,
             Self::EndAgent => Do::EndAgent,
             Self::Work('r') => Do::Review,
@@ -166,6 +168,12 @@ const AGENTS: &[Entry] = &[
         "tell its role",
         "now, on its socket (your turn)",
         Act::TellRole,
+    ),
+    go(
+        'p',
+        "prepare",
+        "what runs in a new worktree first",
+        Act::Prepare,
     ),
     go(
         'c',

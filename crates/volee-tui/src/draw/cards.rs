@@ -205,7 +205,7 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
                 put(buffer, at, y, 11, role(agent), fg(theme::DIM));
                 at += 12;
             }
-            let text = format!("{} {}", glyph(app, status), status.words());
+            let text = format!("{} {}", glyph(app, status), app.words(agent, status));
             put(buffer, at, y, 16, &text, fg(color(status)));
             put(
                 buffer,
@@ -724,9 +724,12 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         Status::Waits(1) => "◉ 1 worker waits".to_owned(),
         Status::Waits(n) => format!("◉ {n} workers wait"),
         _ => {
-            let age = since(app, agent);
+            let age = match agent.preparation {
+                Some(_) => String::new(), // It counts by the second.
+                None => since(app, agent),
+            };
             if age.is_empty() {
-                format!("{} {}", glyph(app, status), status.words())
+                format!("{} {}", glyph(app, status), app.words(agent, status))
             } else {
                 format!("{} {} · {age}", glyph(app, status), status.words())
             }

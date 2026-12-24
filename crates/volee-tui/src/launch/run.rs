@@ -20,7 +20,7 @@ use crate::app::Report;
 use crate::terminal::{self, Attach};
 
 /// How long the daemon has to take a record.
-const RECORD: Duration = Duration::from_secs(5);
+pub(super) const RECORD: Duration = Duration::from_secs(5);
 /// How long the daemon has to make the branch of a mission with its worktree.
 const SEAT: Duration = Duration::from_secs(120);
 /// How long `git fetch` may take before a worker.
@@ -151,10 +151,15 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
         None => Ok(()),
     });
     let plan = &plan;
-    let outcome = ready.and_then(|()| match plan.place {
-        Where::Tab(name) => in_tab(plan, adapters, name),
-        Where::Background => in_background(plan, setup),
-    });
+    let outcome = ready
+        .and_then(|()| super::prepare::before(plan, setup))
+        .and_then(|waits| match waits {
+            Some(lines) => Ok((lines, None)),
+            None => place(plan, setup, adapters).map(|(mut lines, open)| {
+                lines.extend(super::prepare::unasked(plan, setup));
+                (lines, open)
+            }),
+        });
     match outcome {
         Ok((mut lines, open)) => {
             lines.extend(note);
@@ -166,6 +171,18 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             close(setup, &plan.record.id);
             failed(why)
         }
+    }
+}
+
+/// Starts the session of `plan`, in its tab or in the background.
+pub(super) fn place(
+    plan: &Plan,
+    setup: &Setup,
+    adapters: &[Box<dyn Multiplexer>],
+) -> Result<Placed, String> {
+    match plan.place {
+        Where::Tab(name) => in_tab(plan, adapters, name),
+        Where::Background => in_background(plan, setup),
     }
 }
 
@@ -246,7 +263,7 @@ fn kind(plan: &Plan) -> &'static str {
 }
 
 /// What a placed session says, and what to open for it in volee.
-type Placed = (Vec<String>, Option<Attach>);
+pub(super) type Placed = (Vec<String>, Option<Attach>);
 
 fn in_tab(plan: &Plan, adapters: &[Box<dyn Multiplexer>], name: &str) -> Result<Placed, String> {
     let adapter = adapters

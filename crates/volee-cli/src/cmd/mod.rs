@@ -18,6 +18,7 @@ pub(crate) mod login;
 pub(crate) mod ls;
 pub(crate) mod mcp;
 pub(crate) mod mission;
+pub(crate) mod prepare;
 pub(crate) mod repos;
 pub(crate) mod resume;
 pub(crate) mod setup;

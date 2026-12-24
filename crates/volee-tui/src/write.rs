@@ -190,6 +190,12 @@ impl App {
             let mut named = self.snapshot.missions.iter().filter(|m| m.name == name);
             named.clone().any(|m| m.closed_on.is_some()) && named.all(|m| m.closed_on.is_some())
         });
+        if agent.preparation.is_some() {
+            return Err(format!(
+                "{} did not start yet: ↵ says why.",
+                Self::name(agent)
+            ));
+        }
         if closed {
             return Err(format!(
                 "The mission of {} is closed: volee does not start it again.",

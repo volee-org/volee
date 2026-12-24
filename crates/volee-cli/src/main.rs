@@ -260,6 +260,14 @@ enum Command {
     /// this runs in, else in Claude Code's background.
     #[command(subcommand)]
     Launch(LaunchCommand),
+    /// What prepares each new worktree of a project before its agent: see it,
+    /// agree to it, and say what to do when it failed.
+    #[command(subcommand)]
+    Prepare(cmd::prepare::PrepareCommand),
+    /// Waits for the worktree of a launch, then starts its agent; volee starts
+    /// this itself.
+    #[command(hide = true)]
+    LaunchPrepared { launch: String },
     /// List the themes of the terminal interface, or choose one.
     #[command(subcommand)]
     Theme(ThemeCommand),
@@ -689,6 +697,8 @@ fn main() -> ExitCode {
         } => report(cmd::events::run(session, limit, json)),
         Command::Launch(command) => cmd::launch::run(command.into()),
         Command::Propose { command } => cmd::launch::propose(&command),
+        Command::Prepare(command) => report(cmd::prepare::run(command)),
+        Command::LaunchPrepared { launch } => report(cmd::prepare::wait(&launch)),
         Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
         Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
         Command::Sound(SoundCommand::Status) => report(cmd::sound::status()),
@@ -805,6 +815,8 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Doctor { .. }
             | Command::Launch(_)
             | Command::Propose { .. }
+            | Command::Prepare(_)
+            | Command::LaunchPrepared { .. }
             | Command::Theme(_)
             | Command::Sound(_)
             | Command::Events { .. } => {

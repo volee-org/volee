@@ -56,7 +56,7 @@ fn block(app: &App, agent: &UiAgent, width: u16) -> Vec<Line> {
             (format!("  {}", role(agent)), dim),
         ],
         right: Some((
-            format!("{} {}", status.words(), since(app, agent)),
+            format!("{} {}", app.words(agent, status), since(app, agent)),
             fg(color(status)),
         )),
     }];

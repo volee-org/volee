@@ -43,6 +43,7 @@ mod live;
 mod motion;
 mod picker;
 mod popup;
+mod prepare;
 pub mod release;
 mod rows;
 mod run;

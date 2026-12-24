@@ -9,6 +9,7 @@
 mod form;
 mod lead;
 pub(crate) mod paths;
+pub mod prepare;
 mod run;
 mod seat;
 mod setup;

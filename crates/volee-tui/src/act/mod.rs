@@ -114,6 +114,8 @@ pub enum Reply {
         /// The outcome.
         acted: Acted,
     },
+    /// What came of preparing a worktree, or of reading what prepares it.
+    Prepare(Result<crate::prepare::Said, String>),
     /// Whether volee holds a message: the session, its key, the answer.
     Letter(String, String, Result<LetterSent, String>),
     /// A message was taken back, or not: the session, its words.
@@ -198,6 +200,8 @@ pub(crate) enum Mode {
     /// A message to an agent; its text is the draft of the session. `back` is
     /// what was open.
     Write { session: String, back: Box<Mode> },
+    /// What prepares a worktree, or the agent that waits for it.
+    Prepare(crate::prepare::Window),
     /// `y` removes the worktree.
     Tidy {
         repo: PathBuf,
@@ -555,6 +559,9 @@ impl App {
             self.open_card(&id);
             return Some(None);
         }
+        if self.open_preparation(&selected) {
+            return Some(None);
+        }
         let agent = self.agent(&selected)?;
         if self.status(agent) != Status::Finished {
             return None;
@@ -564,6 +571,9 @@ impl App {
 
     /// Opens the held request `id`, whole.
     pub(crate) fn open_card(&mut self, id: &str) {
+        if self.open_prepare_card(id) {
+            return;
+        }
         let cards = &self.snapshot.decisions;
         let Some(kind) = cards.iter().find(|c| c.id == id).map(|c| c.kind) else {
             return;
@@ -774,6 +784,10 @@ impl App {
             | Mode::CloseMission { text, .. }
             | Mode::Gone { text, .. } => Some(text),
             Mode::Write { session, .. } => Some(self.drafts.text_mut(session)),
+            Mode::Prepare(window) => match window {
+                crate::prepare::Window::Project(p) if p.typing => Some(&mut p.commands),
+                _ => None,
+            },
             _ => self.act.form.as_mut().and_then(|f| f.typing.as_mut()),
         }
     }
@@ -933,6 +947,7 @@ impl App {
             'd' => Do::RowDiff,
             'c' => Do::RowRemove,
             'C' => Do::RowsRemove,
+            'p' => Do::RowPrepare,
             _ => Do::RowEdit,
         };
         if let Err(why) = self.can_press(what) {
@@ -957,6 +972,7 @@ impl App {
                 base: row.base?,
                 branch: None,
             })),
+            'p' => Some(self.open_project(row.repo, None)),
             'e' | 'E' => self.edit(None, Some(row.path), None, 1),
             'c' => {
                 self.act.mode = Mode::Tidy {
@@ -1271,7 +1287,7 @@ impl App {
     // One key per line, read from top to bottom.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn act_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
-        if let Some(done) = self.text_key(key) {
+        if let Some(done) = self.text_key(key).or_else(|| self.prepare_key(key)) {
             return Some(done);
         }
         let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
@@ -1521,6 +1537,7 @@ impl App {
             | Mode::Reason { .. }
             | Mode::Fix { .. }
             | Mode::Write { .. }
+            | Mode::Prepare(_)
             | Mode::CloseMission { .. }
             | Mode::Gone { .. } => {}
         }
@@ -1570,7 +1587,7 @@ impl App {
             }
             if self.view == View::Worktrees {
                 match code {
-                    KeyCode::Char(c @ ('d' | 'c' | 'C' | 'e' | 'E')) => {
+                    KeyCode::Char(c @ ('d' | 'c' | 'C' | 'e' | 'E' | 'p')) => {
                         return Some(self.worktree_key(c));
                     }
                     KeyCode::Left | KeyCode::Char('h') => self.fold_trees(true),
@@ -1713,6 +1730,7 @@ impl App {
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
+            Reply::Prepare(said) => self.prepare_said(said),
             Reply::Letter(session, key, said) => self.letter_said(&session, &key, said),
             Reply::LetterBack(session, text, acted) => self.letter_back(&session, &text, &acted),
             Reply::Sent {

@@ -786,6 +786,9 @@ pub(crate) async fn start(
     let shared = Arc::clone(shared);
     blocking(move || {
         let git = GitCli::new();
+        if matches!(git.repo_info(&record.cwd), Ok(None)) {
+            return Ok(None);
+        }
         let mut place = place_of(&git, &record, None)?;
         place.base = base_of(&shared, &place.repo);
         all.start(place, &record.id)
@@ -794,12 +797,15 @@ pub(crate) async fn start(
     .map_err(DaemonError::InvalidParams)
 }
 
-/// `prepare.state`.
-pub(crate) fn state(
+/// `prepare.state`. An error for a launch that is over: "nothing to wait for"
+/// would start its agent.
+pub(crate) async fn state(
     shared: &Arc<Shared>,
-    params: &LaunchRef,
+    params: LaunchRef,
 ) -> Result<Option<Preparation>, DaemonError> {
-    Ok(preparations(shared)?.view(&params.launch))
+    let all = preparations(shared)?;
+    let record = launch(shared, &params.launch).await?;
+    Ok(all.view(&record.id))
 }
 
 /// `prepare.cancel`: by the person, or by who launched it.

@@ -130,6 +130,7 @@ impl App {
             Mode::Again { ask, .. } => format!("again {ask:?}"),
             Mode::Tidy { path, .. } | Mode::Ignore { path, .. } => path.display().to_string(),
             Mode::CloseMission { name, .. } => name.clone(),
+            Mode::Prepare(open) => open.about(),
             Mode::Projects => {
                 let row = self.act.projects.projects.get(self.act.project_row);
                 row.map(|row| row.path.display().to_string())
@@ -186,6 +187,7 @@ impl App {
             Surface::Overlay(_) => matches!(self.overlay, Some(Overlay::New(_))),
             Surface::Asks(..) | Surface::Window(_) => {
                 self.act.typing()
+                    || matches!(&self.act.mode, Mode::Prepare(open) if open.typing())
                     || matches!(
                         self.act.mode,
                         Mode::Fix { .. } | Mode::CloseMission { .. } | Mode::Write { .. }

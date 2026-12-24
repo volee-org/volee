@@ -482,6 +482,7 @@ pub(super) fn view(app: &App, buffer: &mut Buffer, area: Rect) {
                 ("d diff", Do::RowDiff),
                 ("e editor", Do::RowEdit),
                 ("c remove", Do::RowRemove),
+                ("p prepare", Do::RowPrepare),
                 (&all, Do::RowsRemove),
             ],
             "   ",

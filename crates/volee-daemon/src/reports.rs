@@ -497,8 +497,10 @@ pub(crate) fn events(
                     What::Failed,
                     "did not start".to_owned(),
                     format!(
-                        "{who} did not start: {said} Only the person can say what to do, in \
-                         volee: they see it in For you."
+                        "{who} did not start: {said} The person sees it in For you, and only \
+                         they agree to what runs. `{program} prepare retry {name}` tries again \
+                         and `{program} prepare skip {name}` starts it without.",
+                        name = name_of(child),
                     ),
                 ));
             }

@@ -49,7 +49,7 @@ impl Column {
         let status = app.status(agent);
         match self {
             Self::Role => (role(agent).to_owned(), dim),
-            Self::State => (status.words(), fg(color(status))),
+            Self::State => (app.words(agent, status), fg(color(status))),
             Self::Since => (since(app, agent), dim),
             Self::Repository => (place_of(agent), text),
             Self::Branch => (agent.branch.clone().unwrap_or_default(), text),

@@ -22,7 +22,7 @@ use crate::draw::{Frame, age, boxed, changes, place_of, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
-pub(super) type Line = (String, Style);
+pub(crate) type Line = (String, Style);
 
 /// Text that came from an agent, as it really is: a character that would
 /// hide or reorder what is read is written out.
@@ -47,7 +47,7 @@ pub(crate) fn honest(text: &str) -> String {
     out
 }
 
-pub(super) fn wrapped(lines: &mut Vec<Line>, text: &str, width: usize, style: Style) {
+pub(crate) fn wrapped(lines: &mut Vec<Line>, text: &str, width: usize, style: Style) {
     for paragraph in honest(text).lines() {
         // Indentation says something in a command: it stays.
         let rest = paragraph.trim_start_matches(' ');
@@ -63,7 +63,7 @@ pub(super) fn wrapped(lines: &mut Vec<Line>, text: &str, width: usize, style: St
     }
 }
 
-pub(super) fn blank(lines: &mut Vec<Line>) {
+pub(crate) fn blank(lines: &mut Vec<Line>) {
     lines.push((String::new(), fg(theme::TEXT)));
 }
 
@@ -132,7 +132,7 @@ fn whose(app: &App, card: &DecisionCard) -> (String, String) {
 
 /// A window of `lines` with `footer` always in sight under them. Returns
 /// whether the last line is on screen.
-pub(super) fn framed(
+pub(crate) fn framed(
     buffer: &mut Buffer,
     area: Rect,
     title: &str,
@@ -169,11 +169,11 @@ pub(super) fn framed(
     (from >= max && rows > 0, from)
 }
 
-pub(super) fn text_width(area: Rect) -> usize {
+pub(crate) fn text_width(area: Rect) -> usize {
     usize::from(area.width.saturating_sub(6).min(96).saturating_sub(6))
 }
 
-fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
+pub(crate) fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
     let shown = format!("{text}▏");
     for line in shown.split('\n') {
         // The end of a long line is what is being typed: it wraps.
@@ -517,6 +517,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "↵ send   ^u clear   esc cancel",
             );
         }
+        Mode::Prepare(open) => crate::prepare::draw(app, buffer, area, &open),
         Mode::Write { session, .. } => write_window(app, buffer, area, &session),
         Mode::Again { on, ask } => super::again::window(app, buffer, area, on.as_deref(), &ask),
         Mode::TidyAll { go, stay } => super::trees::ask(app, buffer, area, &go, &stay),
@@ -1437,6 +1438,8 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
         Mode::Write { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc keep it"),
+        Mode::Prepare(open) if open.typing() => ("INSERT", theme::YELLOW.into(), "↵ done"),
+        Mode::Prepare(_) => ("PREPARE", theme::YELLOW.into(), "esc close"),
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),

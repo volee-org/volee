@@ -32,7 +32,7 @@ pub fn agents(snapshot: &Snapshot, command: &str) -> String {
                 App::name(agent),
                 role(agent).to_owned(),
                 agent.mission.clone().unwrap_or_default(),
-                app.status(agent).words(),
+                app.words(agent, app.status(agent)),
                 place_of(agent),
                 agent.branch.clone().unwrap_or_default(),
             ]

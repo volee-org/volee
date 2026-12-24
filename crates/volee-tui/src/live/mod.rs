@@ -288,6 +288,9 @@ impl App {
             }));
             return None;
         }
+        if self.open_preparation(&session) {
+            return None;
+        }
         let name = self
             .agent(&session)
             .map_or_else(|| session.clone(), Self::name);

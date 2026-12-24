@@ -828,7 +828,7 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 inside.x + 15,
                 y,
                 13,
-                &status.words(),
+                &app.words(agent, status),
                 fg(color(status)),
             );
             let since = agent.since.map(|at| age(app.now - at)).unwrap_or_default();

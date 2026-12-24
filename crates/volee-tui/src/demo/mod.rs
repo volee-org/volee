@@ -171,6 +171,7 @@ impl App {
                 | Effect::Tool(_)
                 | Effect::ToTool(_)
                 | Effect::Demo
+                | Effect::Prepare(_)
                 | Effect::KeepLook(_)
                 | Effect::KeepBirds(_)
                 | Effect::KeepSound(_)

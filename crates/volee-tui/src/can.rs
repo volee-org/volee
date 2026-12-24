@@ -55,6 +55,10 @@ pub(crate) enum Do {
     RowRemove,
     /// `C` in Worktrees: all that can go.
     RowsRemove,
+    /// `p` on a line of Worktrees: what prepares its project.
+    RowPrepare,
+    /// The same, of the selected agent's project.
+    Prepare,
     /// `Z` on a line of the projects window.
     RowIgnore,
     /// `z` on a line of the projects window.
@@ -111,7 +115,7 @@ impl Do {
     fn needs_a_worktree_in_front(self) -> bool {
         matches!(
             self,
-            Self::RowDiff | Self::RowEdit | Self::RowRemove | Self::RowsRemove
+            Self::RowDiff | Self::RowEdit | Self::RowPrepare | Self::RowRemove | Self::RowsRemove
         )
     }
 }
@@ -147,6 +151,7 @@ impl App {
                 if let Some(agent) = self.acted_on()
                     && !agent.alive
                     && !agent.background
+                    && agent.preparation.is_none()
                 {
                     return no(format!(
                         "{} has ended: it has no screen.",
@@ -250,6 +255,17 @@ impl App {
             Do::RowEdit => {
                 self.worktree().ok_or("No worktree is selected.")?;
                 self.an_editor()
+            }
+            Do::RowPrepare => {
+                self.worktree().ok_or("No worktree is selected.")?;
+                Ok(())
+            }
+            Do::Prepare => {
+                let agent = self.agent_here()?;
+                if agent.repo.is_none() {
+                    return no(format!("{} works in no git repository.", Self::name(agent)));
+                }
+                Ok(())
             }
             Do::RowRemove => {
                 let row = self.worktree().ok_or("No worktree is selected.")?;

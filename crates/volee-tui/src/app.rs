@@ -10,6 +10,7 @@ use ratatui::crossterm::event::{
 };
 use ratatui::layout::{Position, Rect};
 use volee_core::state::{AgentState, InputRequest};
+use volee_proto::prepare::Phase;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Act, Call, Open};
@@ -275,6 +276,8 @@ pub enum Effect {
     Close(Box<crate::close::Plan>, String),
     /// Ask the daemon.
     Call(Call),
+    /// Prepare a worktree, or read what prepares it.
+    Prepare(crate::prepare::Ask),
     /// Write the theme chosen.
     KeepLook(crate::theme::settings::Settings),
     /// Remember how the birds are drawn.
@@ -510,6 +513,7 @@ impl App {
         self.settle_zoom();
         self.observe();
         self.settle();
+        self.settle_preparation();
         self.watch_asks();
         (moved && self.view == View::Worktrees)
             .then(|| self.read_worktrees())
@@ -542,6 +546,14 @@ impl App {
     }
 
     pub(crate) fn own_status(&self, agent: &UiAgent) -> Status {
+        if let Some(view) = &agent.preparation {
+            return match view.phase {
+                Phase::Queued | Phase::Running | Phase::Ready => Status::Working,
+                Phase::Asks => Status::Question,
+                Phase::Failed => Status::Failed,
+                Phase::Cancelled => Status::Gone,
+            };
+        }
         if let Some(held) = self.decision(&agent.session_id) {
             return match held.kind {
                 DecisionKind::Permission => Status::Permission,
@@ -575,6 +587,12 @@ impl App {
             }
             _ => Status::Idle,
         }
+    }
+
+    /// The words for `status`, that of `agent`: where its worktree is, while it
+    /// did not start yet.
+    pub(crate) fn words(&self, agent: &UiAgent, status: Status) -> String {
+        self.preparing(agent).unwrap_or_else(|| status.words())
     }
 
     /// The agents under `session`, at any depth.
@@ -615,7 +633,7 @@ impl App {
         let agents = &self.snapshot.agents;
         let waiting = agents
             .iter()
-            .filter(|a| a.alive && self.status(a).waits_for_you());
+            .filter(|a| (a.alive || a.preparation.is_some()) && self.status(a).waits_for_you());
         let to_read = agents
             .iter()
             .filter(|a| self.own_status(a) == Status::Finished);
@@ -1158,6 +1176,10 @@ impl App {
             Act::Write => self.open_write(),
             Act::Again => self.open_again(),
             Act::CloseMission => return self.close_key(),
+            Act::Prepare => {
+                let dir = self.acted_on()?.cwd.clone();
+                return Some(self.open_project(dir, None));
+            }
             Act::EndAgent => return self.end_key(),
             Act::Work(c) => return self.work_key(c),
             Act::Card => self.overlay = Some(Overlay::Card),

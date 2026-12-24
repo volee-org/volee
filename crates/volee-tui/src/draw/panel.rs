@@ -59,6 +59,9 @@ pub(crate) fn expired_question(app: &App, agent: &UiAgent) -> Option<String> {
 /// line is painted.
 #[allow(clippy::too_many_lines)] // One arm per state.
 pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
+    if let Some(lines) = crate::prepare::panel(app, agent) {
+        return lines;
+    }
     let status = app.status(agent);
     let mut lines = Vec::new();
     if let Some(held) = app.decision(&agent.session_id) {
@@ -312,7 +315,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         "▸ {} · {} · {}",
         role(agent),
         App::name(agent),
-        status.words()
+        app.words(agent, status)
     );
     let frame = if status.waits_for_you() {
         Frame::Waiting
@@ -428,7 +431,11 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         ("ctx", percent(agent), theme::TEXT.into()),
         (
             "state",
-            format!("{} {} {age}", super::glyph(app, status), status.words()),
+            format!(
+                "{} {} {age}",
+                super::glyph(app, status),
+                app.words(agent, status)
+            ),
             color(status),
         ),
         (

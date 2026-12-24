@@ -454,6 +454,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Launch(request)) => {
                     start(&app, *request, &home, &sender);
                 }
+                Some(Effect::Prepare(ask)) => {
+                    let (setup, sender) = (app.launching.clone(), sender.clone());
+                    thread::spawn(move || {
+                        let said = crate::prepare::perform(&setup, ask);
+                        let reply = crate::prepare::reply(said);
+                        let _ = sender.send(Message::Reply(Box::new(reply)));
+                    });
+                }
                 Some(Effect::Setup(ask)) => {
                     if let Some(host) = &options.host {
                         set_up(host, ask, &sender);

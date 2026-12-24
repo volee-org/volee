@@ -160,10 +160,9 @@ pub(crate) async fn dispatch(
         prepare::PrepareStart::NAME => {
             respond(crate::prepare::start(shared, parse::<prepare::PrepareStart>(params)?).await)
         }
-        prepare::PrepareState::NAME => respond(crate::prepare::state(
-            shared,
-            &parse::<prepare::PrepareState>(params)?,
-        )),
+        prepare::PrepareState::NAME => {
+            respond(crate::prepare::state(shared, parse::<prepare::PrepareState>(params)?).await)
+        }
         prepare::PrepareCancel::NAME => respond(
             crate::prepare::cancel(shared, peer, parse::<prepare::PrepareCancel>(params)?).await,
         ),

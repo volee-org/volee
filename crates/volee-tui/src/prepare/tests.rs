@@ -1,0 +1,199 @@
+use volee_proto::ui::Snapshot;
+
+use super::*;
+use crate::fixture::snapshot;
+
+fn view(phase: Phase) -> Preparation {
+    Preparation {
+        launch: "l1".to_owned(),
+        repo: "/work/shop".into(),
+        folder: "/work/shop/.claude/worktrees/fix".into(),
+        phase,
+        step: "bun install".to_owned(),
+        since: 1_000_000,
+        why: Some("exit code 1".to_owned()),
+        tail: vec!["error: lockfile had changes".to_owned()],
+    }
+}
+
+fn app(phase: Phase) -> App {
+    let mut app = App::new("volee");
+    app.now = 1_000_000;
+    let mut snapshot = snapshot();
+    snapshot.decisions.clear();
+    snapshot.agents.push(UiAgent {
+        session_id: "launch:l1".to_owned(),
+        name: Some("fix".to_owned()),
+        repo: Some("shop".to_owned()),
+        cwd: "/work/shop".into(),
+        kept: true,
+        preparation: Some(view(phase)),
+        ..UiAgent::default()
+    });
+    app.take(Snapshot {
+        updated_at: Some(1),
+        ..snapshot
+    });
+    app.selected = Some("launch:l1".to_owned());
+    app.now += 12_000;
+    app
+}
+
+fn press(app: &mut App, code: KeyCode) -> Option<Effect> {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE))
+}
+
+fn screen(app: &mut App, width: u16, height: u16) -> String {
+    let area = Rect::new(0, 0, width, height);
+    let mut buffer = Buffer::empty(area);
+    crate::draw::draw(app, &mut buffer);
+    let line = |y| {
+        (0..width)
+            .map(|x| buffer[(x, y)].symbol())
+            .collect::<String>()
+    };
+    (0..height).map(line).collect::<Vec<_>>().join("\n")
+}
+
+fn proposal() -> Proposal {
+    Proposal {
+        repo: "/work/shop".into(),
+        name: "shop".to_owned(),
+        guessed: vec!["bun install --frozen-lockfile".to_owned()],
+        commands: vec!["bun install --frozen-lockfile".to_owned()],
+        scripts: vec![volee_proto::prepare::ScriptLine {
+            file: "package.json".to_owned(),
+            name: "postinstall".to_owned(),
+            command: "node build.js".to_owned(),
+        }],
+        settings: vec![".npmrc".to_owned()],
+        offered: vec![".env.local".to_owned(), ".env".to_owned()],
+        token: "read".to_owned(),
+        ..Proposal::default()
+    }
+}
+
+fn seen(app: &mut App, proposal: Proposal) {
+    app.reply(reply(Ok(Said::Seen(Box::new(proposal)))));
+}
+
+#[test]
+fn the_card_says_what_runs_and_since_when() {
+    let mut app = app(Phase::Running);
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("preparing · bun install · 12 s"), "{shown}");
+    for (width, height) in [(80, 24), (100, 30)] {
+        assert!(screen(&mut app, width, height).contains("preparing · bun install"));
+    }
+}
+
+#[test]
+fn a_failure_says_why_and_offers_what_can_be_done() {
+    let mut app = app(Phase::Failed);
+    assert!(app.counts().0 > 0);
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("bun install failed: exit code 1"), "{shown}");
+    assert!(shown.contains("lockfile had changes"), "{shown}");
+    app.now += GUARD_MS;
+    let go_on = |without| {
+        let launch = "l1".to_owned();
+        Some(Effect::Prepare(Ask::GoOn { launch, without }))
+    };
+    assert_eq!(press(&mut app.clone(), KeyCode::Char('r')), go_on(false));
+    assert_eq!(press(&mut app.clone(), KeyCode::Char('s')), go_on(true));
+    assert_eq!(
+        press(&mut app, KeyCode::Char('x')),
+        Some(Effect::Prepare(Ask::GiveUp("l1".to_owned())))
+    );
+}
+
+#[test]
+fn what_runs_can_only_be_stopped() {
+    let mut app = app(Phase::Running);
+    press(&mut app, KeyCode::Enter);
+    screen(&mut app, 80, 24);
+    app.now += GUARD_MS;
+    for key in ['r', 's', 'x', 'y'] {
+        assert_eq!(press(&mut app, KeyCode::Char(key)), None);
+    }
+    assert_eq!(
+        press(&mut app, KeyCode::Char('c')),
+        Some(Effect::Prepare(Ask::Stop("l1".to_owned())))
+    );
+}
+
+#[test]
+fn a_change_is_read_in_the_worktree_that_waits_before_the_yes() {
+    let mut app = app(Phase::Asks);
+    press(&mut app, KeyCode::Enter);
+    app.now += GUARD_MS;
+    let look = press(&mut app, KeyCode::Enter);
+    let Some(Effect::Prepare(Ask::Look(params))) = look else {
+        panic!("{look:?}");
+    };
+    assert_eq!(params.launch.as_deref(), Some("l1"));
+    // Not read yet: nothing to agree to.
+    assert_eq!(press(&mut app, KeyCode::Char('y')), None);
+    let changed = Choice::Changed(vec!["postinstall in package.json".to_owned()]);
+    seen(
+        &mut app,
+        Proposal {
+            choice: changed,
+            ..proposal()
+        },
+    );
+    // A `y` on its way when the text appeared agrees to nothing.
+    assert_eq!(press(&mut app, KeyCode::Char('y')), None);
+    app.now += GUARD_MS;
+    // Nor one typed before the end was on screen.
+    screen(&mut app, 80, 12);
+    assert_eq!(press(&mut app, KeyCode::Char('y')), None);
+    app.overlay = None;
+    let shown = screen(&mut app, 80, 40);
+    assert!(shown.contains("postinstall: node build.js"), "{shown}");
+    press(&mut app, KeyCode::Char('1'));
+    let chosen = press(&mut app, KeyCode::Char('y'));
+    let Some(Effect::Prepare(Ask::Choose(params))) = chosen else {
+        panic!("{chosen:?}");
+    };
+    assert_eq!(params.token, "read");
+    assert_eq!(params.commands, ["bun install --frozen-lockfile"]);
+    assert_eq!(params.copies, [".env.local"]);
+    assert_eq!(params.launch.as_deref(), Some("l1"));
+    assert!(!params.never);
+}
+
+#[test]
+fn the_commands_can_be_written_and_the_project_left_alone() {
+    let mut app = app(Phase::Running);
+    app.open_project("/work/shop".into(), None);
+    seen(&mut app, proposal());
+    app.now += GUARD_MS;
+    press(&mut app, KeyCode::Char('e'));
+    app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    app.paste("make deps");
+    press(&mut app, KeyCode::Enter);
+    let shown = screen(&mut app, 100, 40);
+    assert!(shown.contains("  make deps"), "{shown}");
+    let mut never = app.clone();
+    match press(&mut app, KeyCode::Char('y')) {
+        Some(Effect::Prepare(Ask::Choose(params))) => assert_eq!(params.commands, ["make deps"]),
+        other => panic!("{other:?}"),
+    }
+    match press(&mut never, KeyCode::Char('N')) {
+        Some(Effect::Prepare(Ask::Choose(params))) => assert!(params.never),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_window_closes_when_the_agent_starts() {
+    let mut app = app(Phase::Ready);
+    press(&mut app, KeyCode::Enter);
+    assert!(matches!(app.act.mode, Mode::Prepare(_)));
+    let mut next = app.snapshot.clone();
+    next.agents.pop();
+    app.take(next);
+    assert_eq!(app.act.mode, Mode::None);
+}

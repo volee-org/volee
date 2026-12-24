@@ -1,5 +1,6 @@
 ---
 source: crates/volee-tui/src/act/tests.rs
+assertion_line: 1119
 expression: screen(&mut app)
 ---
   VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
@@ -20,7 +21,7 @@ expression: screen(&mut app)
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃  /w/shop-done                                                         ┃
-│                        │ ┃  c remove   C remove the 3 that can go                                ┃
+│                        │ ┃  c remove   p prepare   C remove the 3 that can go                    ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
