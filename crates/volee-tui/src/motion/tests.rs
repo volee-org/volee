@@ -193,6 +193,21 @@ fn arriving_work_pulses_a_few_seconds_then_keeps_a_still_mark() {
     assert_eq!(app.frame(), None);
 }
 
+/// A daemon that restarts under an open interface lists the agents first, and
+/// says what git knows of them seconds later.
+#[test]
+fn work_read_late_by_a_daemon_that_started_does_not_arrive() {
+    let mut listed = docs(false);
+    listed.agents[4].repo = None;
+    let mut app = app(true, docs(true));
+    app.take(listed);
+    app.take(docs(true));
+    let read = frame_of(&mut app, NOW);
+    assert_eq!(app.motion.packets, []);
+    assert_eq!(corner(&read, "docs-api"), theme::GREEN.into());
+    assert_eq!(app.frame(), None);
+}
+
 #[test]
 fn work_already_finished_is_marked_without_a_frame_until_opened() {
     let mut app = app(true, docs(true));

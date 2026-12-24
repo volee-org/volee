@@ -139,7 +139,8 @@ pub(crate) struct Agents {
     /// The last reading, readable at any time: a reading can take seconds
     /// (the listing and git), and whoever only wants the last one must not
     /// wait for it.
-    published: Mutex<Option<AgentsView>>,
+    /// With whether git was read for it, not only the sessions listed.
+    published: Mutex<Option<(AgentsView, bool)>>,
 }
 
 impl std::fmt::Debug for Agents {
@@ -230,17 +231,23 @@ impl Agents {
     /// The last reading, if there is one, without waiting for a reading in
     /// progress.
     pub(crate) fn peek(&self) -> Option<AgentsView> {
+        self.peek_read().map(|(view, _)| view)
+    }
+
+    /// The same, with whether git was read once: before that, no work is
+    /// known, which does not mean that there is none.
+    pub(crate) fn peek_read(&self) -> Option<(AgentsView, bool)> {
         self.published
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     }
 
-    fn publish(&self, view: &AgentsView) {
+    fn publish(&self, view: &AgentsView, read: bool) {
         *self
             .published
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(view.clone());
+            .unwrap_or_else(PoisonError::into_inner) = Some((view.clone(), read));
     }
 
     /// The last reading, without reading again unless there is none yet.
@@ -317,7 +324,7 @@ impl Agents {
                     agents: cards,
                 };
                 inner.read_at = Some(Instant::now());
-                self.publish(&inner.view);
+                self.publish(&inner.view, true);
                 if changed || inner.read_count == 0 {
                     self.revision.send_modify(|revision| *revision += 1);
                 }
@@ -349,11 +356,12 @@ impl Agents {
         })
         .await;
         if let Ok(agents) = built {
-            self.publish(&AgentsView {
+            let view = AgentsView {
                 updated_at: Some(now()),
                 error: None,
                 agents,
-            });
+            };
+            self.publish(&view, false);
             self.revision.send_modify(|revision| *revision += 1);
         }
     }
@@ -370,7 +378,7 @@ impl Agents {
             self.revision.send_modify(|revision| *revision += 1);
         }
         inner.view.error = Some(why);
-        self.publish(&inner.view);
+        self.publish(&inner.view, inner.read_count > 0);
         // Try again at the next request or tick, not at every request.
         inner.read_at = Some(Instant::now());
     }

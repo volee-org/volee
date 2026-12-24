@@ -82,6 +82,8 @@ pub(crate) struct Packet {
 #[derive(Clone, Debug)]
 struct Before {
     status: Status,
+    /// Whether git had said where it works.
+    read: bool,
     doing: Option<String>,
     sent_at: i64,
 }
@@ -254,8 +256,11 @@ impl App {
             if started && previous.is_none() {
                 self.motion.born.insert(session.clone(), now);
             }
-            // Work already finished when the interface starts did not arrive.
+            // Work already finished when the interface starts did not arrive,
+            // nor did what a daemon that just started had not read from git.
+            let unread = previous.is_some_and(|p| !p.read && agent.repo.is_some());
             if started
+                && !unread
                 && status == Status::Finished
                 && previous.is_none_or(|p| p.status != Status::Finished)
             {
@@ -271,7 +276,7 @@ impl App {
                     say(parent, session, Said::Answered);
                 } else if status != was {
                     match status {
-                        Status::Finished => say(session, parent, Said::Finished),
+                        Status::Finished if !unread => say(session, parent, Said::Finished),
                         Status::Idle | Status::Merged if was == Status::Working => {
                             say(session, parent, Said::Rested);
                         }
@@ -300,6 +305,7 @@ impl App {
                 session.clone(),
                 Before {
                     status,
+                    read: agent.repo.is_some(),
                     doing: agent.doing.clone(),
                     sent_at: agent.sent.iter().map(|s| s.at).max().unwrap_or(seen),
                 },

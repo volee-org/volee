@@ -70,50 +70,100 @@ impl Chime {
     }
 }
 
-/// What was already heard.
+/// What git said of the agents of a snapshot. Work that git has not shown yet
+/// is not work that is missing.
+#[derive(Debug, Default)]
+pub(crate) struct GitRead {
+    /// Whether the agents were read once with git, not only listed.
+    pub(crate) whole: bool,
+    /// The agents git failed for.
+    pub(crate) failed: HashSet<String>,
+}
+
+/// What was already heard. The first reading only tells where things stand: a
+/// daemon that restarts does not ring for every agent that finished last week,
+/// but it does for what came since it started.
 #[derive(Debug, Default)]
 pub(crate) struct Heard {
-    requests: HashSet<String>,
-    /// The agents that had finished at the last snapshot; `None` before the
-    /// first, which only tells where things stand: a daemon that restarts
-    /// does not ring for every agent that finished last week.
+    /// When the daemon started, in milliseconds since the Unix epoch.
+    started: i64,
+    /// The requests of the last snapshot; `None` before the first.
+    requests: Option<HashSet<String>>,
+    /// The agents that had finished; `None` before git was read.
     finished: Option<HashSet<String>>,
+    /// The agents seen, and those among them git never answered for.
+    seen: HashSet<String>,
+    unread: HashSet<String>,
     last: Option<Instant>,
 }
 
 impl Heard {
+    pub(crate) fn new(started: i64) -> Self {
+        Self {
+            started,
+            ..Self::default()
+        }
+    }
+
+    /// Whether an agent of `snapshot` finished since the last one.
+    fn finishes(&mut self, snapshot: &Snapshot, git: &GitRead) -> bool {
+        if !git.whole {
+            return false;
+        }
+        let first = self.finished.is_none();
+        let before = self.finished.take().unwrap_or_default();
+        let (mut finished, mut seen) = (HashSet::new(), HashSet::new());
+        let mut news = false;
+        for agent in &snapshot.agents {
+            let id = &agent.session_id;
+            let was = before.contains(id);
+            let known = self.seen.contains(id);
+            seen.insert(id.clone());
+            if git.failed.contains(id) {
+                if !known {
+                    self.unread.insert(id.clone());
+                }
+                if was {
+                    finished.insert(id.clone());
+                }
+                continue;
+            }
+            let first = self.unread.remove(id) || first;
+            if agent.finished {
+                let recent = agent.since.is_some_and(|since| since >= self.started);
+                news |= !was && (!first || recent);
+                finished.insert(id.clone());
+            }
+        }
+        self.unread.retain(|id| seen.contains(id));
+        self.finished = Some(finished);
+        self.seen = seen;
+        news
+    }
+
     /// The kinds that are new in `snapshot`. All of its requests and finished
     /// agents are remembered.
-    fn fresh(&mut self, snapshot: &Snapshot) -> Vec<Kind> {
+    fn fresh(&mut self, snapshot: &Snapshot, git: &GitRead) -> Vec<Kind> {
         let mut fresh = Vec::new();
         for card in &snapshot.decisions {
-            if !self.requests.contains(&card.id) {
+            if crate::notify::is_news(self.requests.as_ref(), card, self.started) {
                 fresh.push(match card.kind {
                     DecisionKind::Question => Kind::Question,
                     DecisionKind::Permission => Kind::Permission,
                 });
             }
         }
-        self.requests = snapshot.decisions.iter().map(|c| c.id.clone()).collect();
-        let finished: HashSet<String> = snapshot
-            .agents
-            .iter()
-            .filter(|agent| agent.finished)
-            .map(|agent| agent.session_id.clone())
-            .collect();
-        if let Some(before) = &self.finished
-            && finished.iter().any(|id| !before.contains(id))
-        {
+        self.requests = Some(snapshot.decisions.iter().map(|c| c.id.clone()).collect());
+        if self.finishes(snapshot, git) {
             fresh.push(Kind::Finished);
         }
-        self.finished = Some(finished);
         fresh
     }
 
     /// Plays the sound `snapshot` calls for, if one: the most urgent of the
     /// new kinds that are on, unless one just played.
-    pub(crate) fn hear(&mut self, chime: &Chime, snapshot: &Snapshot, now: Instant) {
-        let fresh = self.fresh(snapshot);
+    pub(crate) fn hear(&mut self, chime: &Chime, snapshot: &Snapshot, git: &GitRead, now: Instant) {
+        let fresh = self.fresh(snapshot, git);
         if fresh.is_empty() {
             return;
         }
@@ -177,6 +227,23 @@ mod tests {
         .expect("an agent")
     }
 
+    /// Git answered for every agent.
+    fn read() -> GitRead {
+        GitRead {
+            whole: true,
+            failed: HashSet::new(),
+        }
+    }
+
+    /// Whether `next` rings after what `heard` heard.
+    fn rings(heard: &mut Heard, agents: Vec<UiAgent>, git: &GitRead) -> bool {
+        let snapshot = Snapshot {
+            agents,
+            ..Snapshot::default()
+        };
+        heard.fresh(&snapshot, git) == [Kind::Finished]
+    }
+
     /// A chime that notes what it would have played.
     fn recording(sound: &Sound) -> (Chime, Arc<Mutex<Vec<Kind>>>) {
         let played = Arc::new(Mutex::new(Vec::new()));
@@ -207,8 +274,8 @@ mod tests {
         let mut heard = Heard::default();
         let now = Instant::now();
         let asked = snapshot(vec![card("q1", DecisionKind::Question)]);
-        heard.hear(&chime, &asked, now);
-        heard.hear(&chime, &asked, now + Duration::from_secs(10));
+        heard.hear(&chime, &asked, &read(), now);
+        heard.hear(&chime, &asked, &read(), now + Duration::from_secs(10));
         assert_eq!(*played.lock().expect("lock"), [Kind::Question]);
     }
 
@@ -217,7 +284,7 @@ mod tests {
         let (chime, played) = recording(&Sound::default());
         let mut heard = Heard::default();
         let now = Instant::now();
-        heard.hear(&chime, &snapshot(vec![]), now);
+        heard.hear(&chime, &snapshot(vec![]), &read(), now);
         assert!(played.lock().expect("lock").is_empty());
     }
 
@@ -230,18 +297,18 @@ mod tests {
             card("a", DecisionKind::Question),
             card("b", DecisionKind::Question),
         ]);
-        heard.hear(&chime, &two, now);
+        heard.hear(&chime, &two, &read(), now);
         // A third, a second later, is part of the same burst.
         let three = snapshot(vec![
             card("a", DecisionKind::Question),
             card("b", DecisionKind::Question),
             card("c", DecisionKind::Question),
         ]);
-        heard.hear(&chime, &three, now + Duration::from_secs(1));
+        heard.hear(&chime, &three, &read(), now + Duration::from_secs(1));
         assert_eq!(played.lock().expect("lock").len(), 1);
         // Another one, well after, rings.
         let four = snapshot(vec![card("d", DecisionKind::Question)]);
-        heard.hear(&chime, &four, now + Duration::from_secs(20));
+        heard.hear(&chime, &four, &read(), now + Duration::from_secs(20));
         assert_eq!(played.lock().expect("lock").len(), 2);
     }
 
@@ -252,16 +319,16 @@ mod tests {
         let now = Instant::now();
         let mut first = snapshot(vec![]);
         first.agents = vec![agent("w", false)];
-        heard.hear(&chime, &first, now);
+        heard.hear(&chime, &first, &read(), now);
         let mut next = snapshot(vec![card("p", DecisionKind::Permission)]);
         next.agents = vec![agent("w", true)];
-        heard.hear(&chime, &next, now + Duration::from_secs(10));
+        heard.hear(&chime, &next, &read(), now + Duration::from_secs(10));
         assert!(played.lock().expect("lock").is_empty());
 
         let (chime, played) = recording(&all_on());
         let mut heard = Heard::default();
-        heard.hear(&chime, &first, now);
-        heard.hear(&chime, &next, now + Duration::from_secs(10));
+        heard.hear(&chime, &first, &read(), now);
+        heard.hear(&chime, &next, &read(), now + Duration::from_secs(10));
         // Both are new; the permission is the more urgent, and one sound.
         assert_eq!(*played.lock().expect("lock"), [Kind::Permission]);
     }
@@ -273,11 +340,75 @@ mod tests {
         let now = Instant::now();
         let mut start = snapshot(vec![]);
         start.agents = vec![agent("old", true)];
-        heard.hear(&chime, &start, now);
+        heard.hear(&chime, &start, &read(), now);
         assert!(played.lock().expect("lock").is_empty());
         start.agents.push(agent("new", true));
-        heard.hear(&chime, &start, now + Duration::from_secs(10));
+        heard.hear(&chime, &start, &read(), now + Duration::from_secs(10));
         assert_eq!(*played.lock().expect("lock"), [Kind::Finished]);
+    }
+
+    #[test]
+    fn work_seen_before_git_was_read_is_not_news_when_it_is() {
+        let listed = GitRead::default();
+        let mut heard = Heard::new(100);
+        assert!(!rings(&mut heard, vec![agent("old", false)], &listed));
+        // The first listing may even fail: nobody is there.
+        assert!(!rings(&mut heard, vec![], &listed));
+        let mut old = agent("old", true);
+        old.since = Some(99);
+        assert!(!rings(&mut heard, vec![old.clone()], &read()));
+        assert!(rings(&mut heard, vec![old, agent("new", true)], &read()));
+    }
+
+    #[test]
+    fn work_that_ends_while_the_daemon_starts_is_news() {
+        let mut heard = Heard::new(100);
+        assert!(!rings(
+            &mut heard,
+            vec![agent("a", false)],
+            &GitRead::default()
+        ));
+        let mut ended = agent("a", true);
+        ended.since = Some(100);
+        assert!(rings(&mut heard, vec![ended.clone()], &read()));
+        assert!(!rings(&mut heard, vec![ended], &read()));
+    }
+
+    #[test]
+    fn an_agent_git_fails_for_is_neither_finished_nor_new() {
+        let failed = GitRead {
+            whole: true,
+            failed: HashSet::from(["a".to_owned()]),
+        };
+        // Never read: the first answer says where it stands.
+        let mut heard = Heard::new(100);
+        assert!(!rings(&mut heard, vec![agent("a", false)], &failed));
+        assert!(!rings(&mut heard, vec![agent("a", true)], &read()));
+        // Known as finished: a failure does not make it finish again.
+        assert!(!rings(&mut heard, vec![agent("a", false)], &failed));
+        assert!(!rings(&mut heard, vec![agent("a", true)], &read()));
+        // Known at work: it did finish.
+        assert!(!rings(&mut heard, vec![agent("a", false)], &read()));
+        assert!(!rings(&mut heard, vec![agent("a", false)], &failed));
+        assert!(rings(&mut heard, vec![agent("a", true)], &read()));
+    }
+
+    #[test]
+    fn a_question_kept_from_before_the_daemon_started_does_not_ring_again() {
+        let mut heard = Heard::new(100);
+        let mut asked = card("old", DecisionKind::Question);
+        asked.created_at = 99;
+        let mut snapshot = snapshot(vec![asked]);
+        assert_eq!(heard.fresh(&snapshot, &read()), []);
+        let mut new = card("new", DecisionKind::Question);
+        new.created_at = 100;
+        snapshot.decisions.push(new);
+        assert_eq!(heard.fresh(&snapshot, &read()), [Kind::Question]);
+        // One its lead had first calls the person later: that is news.
+        let mut late = card("late", DecisionKind::Question);
+        late.created_at = 98;
+        snapshot.decisions.push(late);
+        assert_eq!(heard.fresh(&snapshot, &read()), [Kind::Question]);
     }
 
     #[test]
@@ -297,6 +428,7 @@ mod tests {
             heard.hear(
                 &chime,
                 &snapshot(vec![card("q", DecisionKind::Question)]),
+                &read(),
                 Instant::now(),
             );
             assert!(played.lock().expect("lock").is_empty());

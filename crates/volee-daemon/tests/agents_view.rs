@@ -24,8 +24,9 @@ use volee_git::{
 };
 use volee_harness::Harness;
 use volee_proto::client::{Client, ClientError};
-use volee_proto::methods::{AgentCard, AgentsView, ViewAgents, ViewParams};
+use volee_proto::methods::{AgentCard, AgentsView, Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
+use volee_proto::ui::{Snapshot, UiSubscribe};
 use volee_store::{NewHookEvent, Store};
 
 /// The real git, counting the two questions only the agents view asks: how
@@ -206,6 +207,8 @@ struct Running {
     store: Store,
     repo: PathBuf,
     worktree: PathBuf,
+    /// How many sounds the daemon made: finished work rings here.
+    rung: Arc<AtomicUsize>,
     _dir: tempfile::TempDir,
 }
 
@@ -280,6 +283,18 @@ fn start_configured(
             },
         );
     }
+    let rung = Arc::new(AtomicUsize::new(0));
+    let rings = Arc::clone(&rung);
+    let chime = volee_daemon::Chime::new(
+        || {
+            let mut sound = volee_config::Sound::default();
+            sound.finished.enabled = Some(true);
+            volee_sound::Settings::merge(&sound, &sound)
+        },
+        move |_, _| {
+            rings.fetch_add(1, Ordering::SeqCst);
+        },
+    );
     let config = Config {
         paths,
         clock: Arc::new(ManualClock::at(10_000)),
@@ -289,6 +304,7 @@ fn start_configured(
             git: Some(Arc::clone(&counting) as Arc<dyn Git>),
             forge: forge.map(|forge| forge as Arc<dyn Forge>),
             settings,
+            chime: Some(chime),
             ..EvidenceSources::default()
         },
         hook_server: None,
@@ -305,6 +321,7 @@ fn start_configured(
         store,
         repo,
         worktree,
+        rung,
         _dir: dir,
     }
 }
@@ -1371,4 +1388,53 @@ async fn work_released_by_its_own_pull_request_is_not_to_read_whatever_its_base(
         head
     });
     assert!(settled_card(&daemon).await.finished_work);
+}
+
+/// The sessions are listed before git is read, which can take seconds, and the
+/// first listing may fail: what finished before the daemon started is not news
+/// when it is read at last.
+#[tokio::test]
+async fn work_finished_before_the_daemon_started_does_not_ring_once_git_is_read() {
+    for fails in [false, true] {
+        let daemon = start(true);
+        commit_in_worktree(&daemon);
+        let events = [("UserPromptSubmit", 200), ("Stop", 300)];
+        hooks(&daemon.store, ID, &events);
+        let old = session(ID, &daemon.worktree, AgentState::Idle);
+        daemon.harness.set(vec![old.clone()]);
+        daemon.harness.fail(fails);
+        let mut client = Client::connect(&daemon.socket).await.unwrap();
+        let mut updates = client.take_notifications().unwrap();
+        client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        daemon.harness.fail(false);
+        view(&daemon).await;
+        let mut finished = async |id: &str| {
+            loop {
+                let update = updates.recv().await.unwrap();
+                let snapshot: Snapshot = serde_json::from_value(update.params).unwrap();
+                let done = |a: &volee_proto::ui::UiAgent| a.session_id == id && a.finished;
+                if snapshot.agents.iter().any(done) {
+                    break;
+                }
+            }
+        };
+        finished(ID).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(daemon.rung.load(Ordering::SeqCst), 0, "fails: {fails}");
+        // One that finishes now rings.
+        let new = "22222222-2222-4333-8444-555555555555";
+        hooks(&daemon.store, new, &events);
+        let new_one = session(new, &daemon.worktree, AgentState::Idle);
+        daemon.harness.set(vec![old, new_one]);
+        view(&daemon).await;
+        finished(new).await;
+        for _ in 0..common::TRIES {
+            if daemon.rung.load(Ordering::SeqCst) > 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(daemon.rung.load(Ordering::SeqCst), 1, "fails: {fails}");
+    }
 }
