@@ -124,7 +124,8 @@ for its lead. Reports wait in `child-reports.json` of the state directory, with
 the key of each event already said. The hook server hands every waiting report
 to the parent's next `UserPromptSubmit`, `PreToolUse` or `PostToolUse` (not
 `SessionStart`: Claude Code restarts a resting session when it updates, and
-nothing reads it then); a parent at rest is woken through the fix request's two paths
+nothing reads it then; nor the `PreToolUse` of a question, read only with its
+answer, which `PostToolUse` carries); a parent at rest is woken through the fix request's two paths
 (its socket, or `claude --bg --resume`), at most once a minute, and the
 delivery is confirmed by its transcript. Each step is a `report` line of the
 journal.

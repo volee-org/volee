@@ -288,6 +288,54 @@ fn hook(running: &Running, session: &str, event: &str) -> Value {
     })
 }
 
+/// Two calls that wait for an answer: nothing reads what goes with them
+/// before it comes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_carries_no_report_until_its_answer_is_read() {
+    let mut running = start(AgentState::Working, true).await;
+    the_worker_ends(&mut running, AgentState::Working).await;
+    let shown = |state: NoticeState| {
+        move |s: &Snapshot| {
+            s.agents.iter().any(|a| {
+                a.session_id == "s-coord" && a.report.as_ref().is_some_and(|r| r.state == state)
+            })
+        }
+    };
+    until(&mut running.updates, shown(NoticeState::Waiting)).await;
+    let base = hook(&running, "s-coord", "PreToolUse");
+    let call = |event: &str, tool: &str| {
+        let mut sent = base.clone();
+        sent["hook_event_name"] = json!(event);
+        sent["tool_name"] = json!(tool);
+        sent
+    };
+    for tool in ["AskUserQuestion", "ExitPlanMode"] {
+        let answer = post(running.addr, "PreToolUse", &call("PreToolUse", tool)).await;
+        assert!(!answer.contains("From volee, a report"), "{answer}");
+    }
+    let asks = until(&mut running.updates, |s| {
+        s.agents.iter().any(|a| {
+            a.session_id == "s-coord" && a.report.as_ref().is_some_and(|r| r.why.is_some())
+        })
+    })
+    .await;
+    let report = asks
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-coord")
+        .and_then(|a| a.report.clone())
+        .unwrap();
+    assert_eq!(report.state, NoticeState::Waiting);
+    assert!(report.words().contains("reads it with the answer"));
+    // The answer: the same call carries it, once.
+    let sent = call("PostToolUse", "AskUserQuestion");
+    let answer = post(running.addr, "PostToolUse", &sent).await;
+    assert!(answer.contains("From volee, a report"), "{answer}");
+    until(&mut running.updates, shown(NoticeState::Delivered)).await;
+    let again = post(running.addr, "PostToolUse", &sent).await;
+    assert!(!again.contains("From volee, a report"), "{again}");
+}
+
 /// The worker works, then ends its turn and rests.
 async fn the_worker_ends(running: &mut Running, coordinator: AgentState) {
     post(

@@ -783,6 +783,44 @@ fn a_hook_of_the_parent_carries_every_waiting_report_once() {
 }
 
 #[test]
+fn a_report_held_back_by_a_question_is_never_lost() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let path = dir.path().join(FILE);
+    let held = update(&path, |file| {
+        waiting(file, "coord", NOW, What::Ended);
+        assert!(file.hold_back("coord", NOW + 1));
+        assert!(!file.hold_back("coord", NOW + 2), "said once");
+        (file.clone(), true)
+    })
+    .unwrap();
+    let parents = |parent| HashMap::from([("coord".to_owned(), parent)]);
+    // Nobody answers: it waits, and nothing wakes a parent that asks.
+    assert_eq!(held.plan(&parents(Parent::Busy), true, NOW + 80_000), []);
+    // The session stops meanwhile: the report brings it back, as any other.
+    let ids = vec![held.reports[0].id.clone()];
+    assert_eq!(
+        held.plan(&parents(Parent::Stopped), true, NOW + 80_000),
+        [Step::Wake {
+            parent: "coord".to_owned(),
+            ids
+        }]
+    );
+    // The daemon restarts in between: what it reads again still waits.
+    let mut again = read(&path);
+    assert_eq!(again, held);
+    let (_, taken) = again
+        .take("coord", "PostToolUse", "volee", NOW + 9)
+        .expect("the answer carries it");
+    assert_eq!(taken.len(), 1);
+    assert_eq!(again.reports[0].why, None);
+    assert!(
+        again
+            .take("coord", "PostToolUse", "volee", NOW + 10)
+            .is_none()
+    );
+}
+
+#[test]
 fn the_words_are_signed_and_say_nobody_typed_them() {
     let mut file = File::default();
     waiting(&mut file, "coord", NOW, What::Ended);

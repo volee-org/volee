@@ -196,6 +196,14 @@ async fn hook(
     // A subagent's hooks have the session's id too, but their answers go to
     // the subagent: the words wait for the session itself.
     let own = session.as_deref().filter(|_| !of_a_subagent(payload));
+    // What goes with a question is read with its answer only: the hook of the
+    // answer carries it.
+    let own = if name == "PreToolUse" && asks(payload) {
+        hold_back(&shared, own);
+        None
+    } else {
+        own
+    };
     let context: Vec<String> = [
         role_notice(&shared, own, &name),
         child_reports(&shared, own, &name),
@@ -271,6 +279,27 @@ async fn hook(
             .unwrap_or_default(),
     };
     answer(decisions.hold(held).await)
+}
+
+/// Whether a hook is of a tool whose call waits for the person.
+fn asks(payload: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(payload).is_ok_and(|value| {
+        value
+            .get("tool_name")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|tool| crate::reports::ASKING.contains(&tool))
+    })
+}
+
+/// Says of the reports that wait for `session` that they wait for its answer.
+fn hold_back(shared: &Shared, session: Option<&str>) {
+    let (Some(path), Some(session)) = (shared.reports.as_deref(), session) else {
+        return;
+    };
+    let held = crate::reports::update(path, |file| ((), file.hold_back(session, now_millis())));
+    if let Err(error) = held {
+        tracing::warn!(%error, "cannot say that a report waits for an answer");
+    }
 }
 
 /// Whether a hook was sent from within a subagent.

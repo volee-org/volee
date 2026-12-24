@@ -58,6 +58,14 @@ and chose to have volee wake the parent.
   then makes the session read what the hook answered. Every report that waits
   goes with that one hook. A hook sent from within a subagent of the parent
   carries nothing: its answer would reach the subagent only.
+- **Never with a question.** The `PreToolUse` of `AskUserQuestion` or
+  `ExitPlanMode` carries nothing: the parent would read it only once the person
+  answered, and volee would say `delivered` meanwhile. The report waits, says why,
+  and goes with the `PostToolUse` of that call, which proves the answer came. A
+  question nobody answers leaves it waiting; one that is dismissed leaves it to the
+  next turn; a session that stops is resumed as for any report. Limit: a tool called
+  beside the question in the same message still carries it, and is read with it. So does a
+  call that then waits for a permission.
 - **A parent at rest is woken; a stopped one is resumed.** This replaces "volee
   never wakes a session" of [0025](0025-roles-and-the-space-menu.md), and the
   "volee does not wake you" said to a lead and a coordinator under
