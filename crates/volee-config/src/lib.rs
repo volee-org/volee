@@ -542,13 +542,22 @@ pub fn split_command(line: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
+/// Whether `path`, or a folder above it, is a link to something that is not
+/// there: a file someone made, and that cannot be read.
+fn leads_nowhere(path: &Path) -> bool {
+    path.ancestors()
+        .take_while(|at| !at.exists())
+        .any(Path::is_symlink)
+}
+
 impl Config {
     /// Loads `path`, expanding `~` with `home`, then the repositories of
-    /// `repos.json` beside it. A missing file means the defaults.
+    /// `repos.json` beside it. A missing file means the defaults; a link that
+    /// leads nowhere is an error.
     pub fn load(path: &Path, home: &Path) -> Result<Self, ConfigError> {
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Err(error) if error.kind() == io::ErrorKind::NotFound && !leads_nowhere(path) => {
                 let mut config = Self::default().with_added(path, home);
                 config.absent = Some((path.to_owned(), home.to_owned()));
                 return Ok(config);
@@ -805,6 +814,16 @@ mod tests {
             assert_eq!(used.history.days, 0, "{text}");
             assert!(used.unread.is_some());
         }
+        // A link that leads nowhere is no choice, the file's or its folder's.
+        std::fs::remove_file(&file).unwrap();
+        std::os::unix::fs::symlink(dir.path().join("moved.lua"), &file).unwrap();
+        assert!(matches!(
+            Config::load(&file, dir.path()),
+            Err(ConfigError::Read { .. })
+        ));
+        let folder = dir.path().join("volee");
+        std::os::unix::fs::symlink(dir.path().join("dotfiles/volee"), &folder).unwrap();
+        assert!(Config::load(&folder.join("config.lua"), dir.path()).is_err());
         // No file is a choice: the defaults.
         std::fs::remove_file(&file).unwrap();
         let config = Config::load(&file, dir.path()).unwrap();

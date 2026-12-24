@@ -67,9 +67,13 @@ hooks on 127.0.0.1:...` means that port is taken: set another and run
 `volee agents setup` again only if you wrote the earlier `http` hooks (`volee doctor` says so). `cannot find a port` means no
 port at all could be bound on `127.0.0.1`.
 
+`another volee daemon is already running` with no daemon that answers means
+that the one before still finishes a merge: `volee daemon stop` waits for it.
+
 ## `config.lua` is ignored
 
-The daemon says so in its log and uses the defaults when the file fails.
+The daemon says so in its log and uses the defaults when the file fails, or is a link that leads nowhere (a dotfiles folder that
+moved).
 `volee config check` shows the file and line.
 
 The defaults apply meanwhile, to everything the file says (reports, reviews and
