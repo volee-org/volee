@@ -9,6 +9,12 @@ use serde::{Deserialize, Serialize};
 use crate::methods::{Empty, Method};
 use crate::ui::Place;
 
+/// The variable volee sets, to the id of its record, in the environment of
+/// every agent it launches. What the agent starts keeps it, even a script
+/// detached from the agent: it is how volee finds the drones of an agent
+/// that have no hook and no parent left.
+pub const LAUNCH_VARIABLE: &str = "VOLEE_LAUNCH";
+
 /// One launch.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LaunchRecord {

@@ -26,6 +26,8 @@ fn setup() -> Setup {
             ("ANTHROPIC_API_KEY", "secret"),
             ("TMUX", "/tmp/t,1,0"),
             ("CLAUDECODE", "1"),
+            // The client runs in an agent volee launched, a lead.
+            ("VOLEE_LAUNCH", "the-lead"),
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .into(),
@@ -79,16 +81,18 @@ fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
     // home: no key, no multiplexer variable of the client.
     let tab = plan.tab_argv();
     assert_eq!(
-        tab[..5],
+        tab[..6],
         words(&[
             "/usr/bin/env",
             "HOME=/home/me",
             "PATH=/usr/bin",
             "VOLEE_COMMAND=volee-dev",
             "VOLEE_STATE_DIR=/state",
+            // What lets volee find a script the agent detached.
+            "VOLEE_LAUNCH=id-1",
         ])
     );
-    assert_eq!(tab[5..], plan.argv[..]);
+    assert_eq!(tab[6..], plan.argv[..]);
     assert_eq!(plan.brief, None);
     assert_eq!(plan.fetch, Some("/code/api".into()));
     assert_eq!(plan.record.kind, Place::Worker);

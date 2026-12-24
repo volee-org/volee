@@ -16,7 +16,7 @@ mod view;
 use std::path::{Path, PathBuf};
 
 use volee_mux::Vars;
-use volee_proto::records::LaunchRecord;
+use volee_proto::records::{LAUNCH_VARIABLE, LaunchRecord};
 use volee_proto::ui::Place;
 
 pub use form::{Form, FormKey, Parents};
@@ -316,14 +316,15 @@ pub fn check_name(name: &str) -> Result<(), String> {
 /// The variables a launched agent gets from the client: its `HOME` (so that
 /// `~` means the same to the agent as to whoever launched it, and an isolated
 /// run stays isolated), its `PATH`, and where volee keeps its things, so that
-/// the agent reaches the same daemon.
+/// the agent reaches the same daemon. Not the launch of the agent the client
+/// itself runs under (a lead that launches a worker).
 fn forwarded(env: &Vars) -> Vec<(String, String)> {
     env.iter()
         .filter(|(name, _)| {
             *name == "HOME"
                 || *name == "PATH"
                 || *name == "CLAUDE_CONFIG_DIR"
-                || name.starts_with("VOLEE_")
+                || (name.starts_with("VOLEE_") && *name != LAUNCH_VARIABLE)
         })
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect()
@@ -569,7 +570,11 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
     Ok(Plan {
         place,
         cwd: first.path.clone(),
-        env: forwarded(&setup.env),
+        env: {
+            let mut env = forwarded(&setup.env);
+            env.push((LAUNCH_VARIABLE.to_owned(), id.to_owned()));
+            env
+        },
         argv,
         brief: text,
         fetch: (request.kind == Kind::Worker).then(|| first.path.clone()),

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
 use volee_proto::blocking;
-use volee_proto::records::{CloseParams, LaunchRecord, RecordsClose, RecordsPut};
+use volee_proto::records::{CloseParams, LAUNCH_VARIABLE, LaunchRecord, RecordsClose, RecordsPut};
 
 use super::{Plan, Setup, Where};
 use crate::app::Report;
@@ -195,9 +195,11 @@ pub(super) fn spoken(name: &str) -> &str {
 }
 
 /// The variables of a client that runs inside a Claude Code session are about
-/// that session, not about the one that starts.
+/// that session, not about the one that starts. So is the launch of the agent
+/// the client runs under.
 pub(crate) fn about_a_session(name: &str) -> bool {
-    name == "CLAUDECODE"
+    name == LAUNCH_VARIABLE
+        || name == "CLAUDECODE"
         || name == "CLAUDE_PID"
         || name == "CLAUDE_EFFORT"
         || name.starts_with("CLAUDE_CODE_")
@@ -212,18 +214,26 @@ pub(super) fn background(
     env: &[(String, String)],
     client: &volee_mux::Vars,
 ) -> Result<String, String> {
+    let out = exec::run(background_command(argv, cwd, env, client), "", BACKGROUND)?;
+    background_id(&out)
+        .ok_or_else(|| format!("claude did not say the session it started: {}", out.trim()))
+}
+
+/// The command of [`background`]. `env` is set last: it wins over what is
+/// removed from the client's variables.
+fn background_command(
+    argv: &[String],
+    cwd: &Path,
+    env: &[(String, String)],
+    client: &volee_mux::Vars,
+) -> Command {
     let mut command = Command::new(&argv[0]);
-    command
-        .arg("--bg")
-        .args(&argv[1..])
-        .current_dir(cwd)
-        .envs(env.iter().map(|(k, v)| (k, v)));
+    command.arg("--bg").args(&argv[1..]).current_dir(cwd);
     for name in client.keys().filter(|n| about_a_session(n)) {
         command.env_remove(name);
     }
-    let out = exec::run(command, "", BACKGROUND)?;
-    background_id(&out)
-        .ok_or_else(|| format!("claude did not say the session it started: {}", out.trim()))
+    command.envs(env.iter().map(|(k, v)| (k, v)));
+    command
 }
 
 fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
@@ -323,6 +333,8 @@ pub fn propose(
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsStr;
+
     use super::*;
 
     #[test]
@@ -340,5 +352,24 @@ mod tests {
         let out = "Starting background service…\nbackgrounded · 28ea197e · vt4-probe\n  claude attach 28ea197e    open in this terminal\n";
         assert_eq!(background_id(out).as_deref(), Some("28ea197e"));
         assert_eq!(background_id("error: no"), None);
+    }
+
+    #[test]
+    fn a_background_session_carries_its_own_launch_not_the_clients() {
+        let client = [("VOLEE_LAUNCH", "the-lead"), ("CLAUDECODE", "1")]
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .into();
+        let argv = ["claude".to_owned(), "--name".to_owned()];
+        let variables = |env: &[(String, String)]| {
+            background_command(&argv, Path::new("/"), env, &client)
+                .get_envs()
+                .map(|(k, v)| (k.to_owned(), v.map(ToOwned::to_owned)))
+                .collect::<std::collections::HashMap<_, _>>()
+        };
+        let own = variables(&[(LAUNCH_VARIABLE.to_owned(), "own".to_owned())]);
+        assert_eq!(own[OsStr::new("VOLEE_LAUNCH")], Some("own".into()));
+        assert_eq!(own[OsStr::new("CLAUDECODE")], None);
+        // A session that is no recorded launch carries none.
+        assert_eq!(variables(&[])[OsStr::new("VOLEE_LAUNCH")], None);
     }
 }
