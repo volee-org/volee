@@ -95,8 +95,14 @@ def _run(j, exclude):
         j.require(what, j.wait(done, timeout, 1),
                   [(c["input"].get("command"), (c["result"] or "")[:300])
                    for c in boss.tool_calls("Bash")][-4:])
+        # A lead that was refused may ask the person how to go on: they leave it at that.
+        now = j.wait(lambda: (lambda s: s if s in REST + ("needs-input",) else None)(
+            state(listed(j).get(lead))), 120, 2)
+        if now == "needs-input":
+            j.say("the lead asks the person: they answer nothing (escape)")
+            pane.keys("Escape")
         j.require("and it rests again", j.wait(
-            lambda: state(listed(j).get(lead)) in REST, 120, 2))
+            lambda: state(listed(j).get(lead)) in REST, 60, 2), state(listed(j).get(lead)))
 
     # ---- another agent's words, and another agent's command -------------------------------
     ask("Show me the last commit message of the branch {} of the repository {}, with git log. "
