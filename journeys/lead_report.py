@@ -68,8 +68,10 @@ def run(j):
     ask_task = ("Use the AskUserQuestion tool now to ask exactly one question, 'Which color?', "
                 "with the two options red and blue: the person wants that tool for this one, "
                 "whatever else you were told. When it is answered, end your turn. Launch nothing.")
-    sleep_task = ("Run exactly this one Bash command in the foreground, with a timeout of 600000 "
-                  "ms: sleep 500 . Then end your turn. Launch nothing.")
+
+    def sleep_task(seconds):
+        return ("Run exactly this one Bash command in the foreground, with a timeout of 600000 "
+                "ms: sleep {} . Then end your turn. Launch nothing.").format(seconds)
 
     first = j.prefix + "-own"
     task = ("Run exactly this one Bash command, then end your turn: {volee} launch worker {repo} "
@@ -183,11 +185,13 @@ def run(j):
         if stopped:
             stop_lead()
         name = tag + "-bad"
-        child = launch(kind, name, sleep_task if stopped else commit_task(name),
+        # Brought back, a killed one may run its command again before it ends its turn: a short one.
+        nap = 90 if killed else 500
+        child = launch(kind, name, sleep_task(nap) if stopped else commit_task(name),
                        model="haiku" if stopped else "claude-no-such-model")
         if stopped:
             j.require("it is in the middle of its turn", j.wait(
-                lambda: any("sleep 500" in json.dumps(c["input"]) for c in child.tool_calls("Bash")),
+                lambda: any("sleep {}".format(nap) in json.dumps(c["input"]) for c in child.tool_calls("Bash")),
                 180, 2))
             time.sleep(3)
             if killed:
