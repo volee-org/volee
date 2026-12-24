@@ -198,6 +198,33 @@ ignores), with the key to do it yourself. The Journal names the lead
 ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
 
 ```sh
+volee deliver
+```
+
+is typed by a worker of a mission, in its own session: it moves the branch of the
+mission, `mission/<name>`, to the worker's last commit
+([One branch for a mission](concepts.md#one-branch-for-a-mission)). Nobody else
+delivers, and never into another branch. It is refused, changes nothing and says
+what to do when something is not committed, when somebody delivered before (`git
+rebase mission/<name>`, then again), or when the worker in the mission's worktree
+is changing the same file, or has a rebase, a merge or a staged change under way.
+
+```sh
+volee release <worker> [--dry-run]
+```
+
+says that a worker of a mission is done: its session ends, and its own worktree
+goes with the branch volee made for it. Its coordinator, the lead above it or you
+can ask for it. Nothing is ended, and the reason is said, when it works, asks
+something, has commits that are not in the mission's branch, something not
+committed or a message it did not get yet, when somebody looks at it in volee or
+with `claude attach`, or when a rule of [closing a
+mission](interface.md#closing-a-mission) would keep its worktree. volee cannot see that you are
+reading a terminal it did not open. The answer, and the Journal, say how to take
+its conversation up again. A worker of a mission opened before 0.24.0 is refused:
+it leaves when the mission is closed.
+
+```sh
 volee propose -- git push -u origin my-branch
 ```
 

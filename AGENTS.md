@@ -107,6 +107,10 @@ CI, so do not use language or library features newer than it.
 - Lua (`volee-rules`) only decides: Rust owns the facts and the effects. Keep
   the sandbox limits in Rust, and keep the safest answer as the fallback (ADR
   0009).
+- A mission has one branch per repository (ADR 0050): the daemon makes
+  `mission/<name>` and its worktree, and moves it forward only, when a worker
+  of that mission delivers. A worker is ended by its coordinator only through
+  `volee release`, once everything it did is proven to be there.
 - The person merges and tidies, or a lead does when they ask it to, through
   the same daemon call and only for what is under it (ADR 0036).
 - Destructive operations need delivery evidence (ADR 0006). The only branch

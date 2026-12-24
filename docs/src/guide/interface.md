@@ -552,7 +552,8 @@ Select it and press `space a k`. A window says what happens; `y` ends it, `esc` 
 it. Claude Code is told to quit (`SIGTERM`; `claude stop` for a background
 session): nothing is typed into its pane. A turn in progress stops. Its
 worktree and branch stay, and `claude --resume` takes the conversation up
-again.
+again. The worktree of a worker of a mission goes, with its branch, when all it did is in the
+branch of the mission: ending it says that it is done.
 
 It is refused when volee cannot tell for sure where the agent runs. End that
 one where it is, with `/exit`.
@@ -581,6 +582,11 @@ never stopped here: end it yourself, then press `c` again. When volee cannot
 read which programs run, nothing is removed. The row then says what and where
 (`lab/ (3 files, 6.1 KB)`): move or delete those files yourself, then press `c`
 again. Nothing is forced and the branch is kept.
+
+The worktree of a worker is judged by the branch it delivers into, the
+mission's. A worktree on no branch can go when its commit is in the base or in
+the branch of a mission. A lock Claude Code left when its session died no longer
+keeps one; any other lock does.
 
 `C` asks once for all of them. The window names those that go, with the proof,
 and those that stay, with the reason; the daemon then reads each one again, and

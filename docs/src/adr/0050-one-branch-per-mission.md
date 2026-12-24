@@ -103,7 +103,8 @@ When a tool writes a file (`Edit`, `Write`, `NotebookEdit`), and at each end of 
 from git, the daemon knows which files each worker of the mission changed and has not
 delivered. When two of them have the same file, both are told which file and who has it,
 at their next hook. Once per file and pair, until one of them delivers it. Two identical
-files say nothing. Nobody is woken for that: a worker at rest is not writing, and reads it
+files say nothing. The comparison is made after the hook is answered, so it slows no
+agent down. Words nobody read yet are taken back when they are no longer true. Nobody is woken for that: a worker at rest is not writing, and reads it
 at its next turn.
 
 What a shell command writes is only seen at the end of the turn.
@@ -130,7 +131,8 @@ machine stopped will be resumed: neither is the end. The end is one of these act
 - the worker is of the caller's own mission, or of one under the calling lead;
 - it rests, with no question and no permission waiting, no message sent to it since its
   last turn, and nobody looking at it: no live view of volee and no `claude attach` is open
-  on it. volee cannot see that somebody looks at a terminal it did not open;
+  on it. volee cannot see that somebody looks at a terminal it did not open. The interface tells the
+  daemon which agent its live view shows (`live.looking`);
 - everything is delivered: its last commit is an ancestor of the mission's branch;
 - every condition of closing a mission: a clean tree, no ignored file that nothing else
   keeps, no program, no other agent, no lock of a live process.

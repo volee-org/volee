@@ -4,7 +4,8 @@
   that say closing touches no session or worktree, that finished work not
   opened yet holds a mission open, and that only the person closes. Amends
   [0020](0020-ending-an-agent.md): an agent ends other agents only through
-  this command.
+  this command. Amended by [0050](0050-one-branch-per-mission.md): a coordinator
+  ends a worker of its own that delivered everything, without the person's word.
 - Date: 2026-12-20
 
 ## Context

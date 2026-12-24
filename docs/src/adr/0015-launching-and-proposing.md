@@ -3,7 +3,8 @@
 - Status: Accepted; amended by [0030](0030-reports-to-the-parent.md) (reports to the
   parent wake it), [0051](0051-writing-to-an-agent.md) (the person writes to an
   agent from volee) and [0037](0037-an-agent-opens-inside-volee.md) (a launch from the
-  interface opens inside volee)
+  interface opens inside volee). For a mission with one branch, the daemon makes that
+  branch and its worktree ([0050](0050-one-branch-per-mission.md))
 - Date: 2026-12-14
 
 ## Context

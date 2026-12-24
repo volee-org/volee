@@ -2,7 +2,8 @@
 
 - Status: Accepted. "volee never deletes a branch" is superseded by
   [0035](0035-closing-deletes-proven-branches.md), on that point only,
-  which also adds one proof for the branches volee created
+  which also adds one proof for the branches volee created. The branch of a mission
+  is a base for its workers ([0050](0050-one-branch-per-mission.md))
 - Date: 2026-11-06
 
 ## Context

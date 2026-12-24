@@ -35,9 +35,31 @@ nothing ([Reports to the agent above](interface.md#reports-to-the-agent-above)).
 A worker launched by volee commits on its branch, ends its turn with a short
 report, and asks the agent above it by message, never with the question tool.
 
-A coordinator merges nothing. The finished work of each of its
-workers reaches you like any other (`m`, then `y`, see [Decisions and finished
-work](decisions.md)). You may also tell your lead to merge one, or to remove a
+### One branch for a mission
+
+A mission has one branch in each of its repositories, `mission/<name>`, with its
+worktree. It is the only one you read, review and merge: the finished work of a
+mission shows once per repository, on its coordinator, when everybody rests and everything is
+delivered (`m`, then `y`, see [Decisions and finished work](decisions.md)).
+
+- The first worker of a repository works right on that branch: each commit it
+  makes is there at once.
+- Each other worker gets a worktree beside it, on a branch that is only a means.
+  It commits in small tested pieces, starts again from the newest state of the
+  mission's branch, and types `volee deliver`. One delivery at a time, and never
+  a merge commit: who delivers second settles the conflict.
+- When two workers change the same file, volee tells both, once, at their next
+  step, before the conflict. Nobody is woken for it. **Its limit**: a file written by
+  a shell command (`sed -i`, a formatter) is seen only when the turn ends.
+- A worker that is done is released: its session ends, and its own worktree and
+  branch go, once volee proved that everything is in the mission's branch
+  ([`volee release`](cli.md#launching)). The coordinator does it; a worker that delivered and
+  rests says `delivered, can end` until then.
+
+A mission opened by a volee older than 0.24.0 goes on as it began, a branch per
+worker, until you close it.
+
+A coordinator merges nothing into your branches. You may also tell your lead to merge one, or to remove a
 worktree: it does with [`volee merge` and `volee tidy`](cli.md#launching), and
 volee refuses it what you would have to look at. A coordinator never closes its mission. You close it with
 `space a c`, or your lead does with `volee mission close` when you ask it to or

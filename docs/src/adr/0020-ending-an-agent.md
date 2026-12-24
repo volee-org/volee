@@ -1,6 +1,7 @@
 # 0020. The person ends an agent from the interface
 
-- Status: Accepted
+- Status: Accepted. Amended by [0050](0050-one-branch-per-mission.md): ending a worker
+  of a mission that delivered everything removes its worktree too
 - Date: 2026-12-15
 
 ## Context
