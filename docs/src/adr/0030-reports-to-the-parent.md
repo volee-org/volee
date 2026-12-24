@@ -81,7 +81,7 @@ and chose to have volee wake the parent.
 - **Nobody is woken about a mission being closed.** Whoever closes it tells the
   daemon before stopping the first agent (`records.ending`) and when it is over,
   done or failed. The daemon takes this only from the person, or from a lead
-  for the agents under it, and reads the caller as for an answer
+  that may close the mission ([0028](0028-closing-a-mission-tidies.md)), and reads the caller as for an answer
   ([0031](0031-the-lead-answers-for-the-person.md)). Meanwhile the reports of its agents and about them stay; ten
   minutes later they leave anyway, since the one that closes may have died.
 - **A wake is looked at again right before it leaves,** on what volee sees then:

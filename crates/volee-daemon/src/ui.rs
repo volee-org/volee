@@ -659,7 +659,7 @@ pub(crate) async fn close_record(
 /// (`volee_proto::mission`). Its launches are taken back, but the workers the
 /// client kept move under the lead; no session, branch or worktree is
 /// touched here. The journal says who closed it. Only the person closes one,
-/// or the lead it is under.
+/// or a lead when it is under no other.
 #[allow(clippy::too_many_lines)] // One story, told in order.
 pub(crate) async fn close_mission(
     shared: &Arc<Shared>,
