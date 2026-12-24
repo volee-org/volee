@@ -70,6 +70,8 @@ pub(crate) struct Held {
     pub(crate) origin: Origin,
     pub(crate) kind: DecisionKind,
     pub(crate) session_id: String,
+    /// The subagent of the session that asks, by its `agent_id`.
+    pub(crate) agent_id: Option<String>,
     pub(crate) tool_name: String,
     pub(crate) tool_input: Value,
     /// The `permission_suggestions` of the request, verbatim.
@@ -100,6 +102,7 @@ enum Outcome {
 struct Pending {
     card: DecisionCard,
     origin: Origin,
+    agent_id: Option<String>,
     /// When the hold ends, and the latest it can be extended to.
     until: Instant,
     latest: Instant,
@@ -139,6 +142,9 @@ impl Drop for Guard {
 pub(crate) struct Observed<'a> {
     pub(crate) event: &'a str,
     pub(crate) session_id: Option<&'a str>,
+    /// The subagent it comes from, by its `agent_id`: one in the background
+    /// works on while the session itself waits on a dialog.
+    pub(crate) agent_id: Option<&'a str>,
     pub(crate) tool_name: Option<&'a str>,
     pub(crate) tool_input: Option<&'a Value>,
 }
@@ -217,6 +223,7 @@ impl Decisions {
         self.lock().push(Pending {
             card,
             origin: held.origin,
+            agent_id: held.agent_id,
             until,
             latest,
             raw_suggestions: held.suggestions,
@@ -395,16 +402,20 @@ fn settles(pending: &Pending, seen: &Observed<'_>) -> bool {
         }
     };
     let same_call = seen.tool_name == Some(card.tool_name.as_str()) && same_input;
+    // The one that asked, or one that works beside it.
+    let same_agent = seen.agent_id == pending.agent_id.as_deref();
     match seen.event {
         // The tool ran, failed or was refused: someone answered the dialog.
         "PostToolUse" | "PostToolUseFailure" | "PermissionDenied" => same_call,
         // The turn ended or the person typed in the terminal.
-        "Stop" | "StopFailure" | "SessionEnd" | "UserPromptSubmit" => true,
+        "Stop" | "StopFailure" | "SessionEnd" | "UserPromptSubmit" => seen.agent_id.is_none(),
         // Another tool is about to run: the dialog is behind us. A question
         // held by its own `PreToolUse` cannot see one; only a request that
         // Claude Code shows a dialog for ends here.
         "PreToolUse" => {
-            (card.kind == DecisionKind::Permission || pending.origin == Origin::PermissionRequest)
+            same_agent
+                && (card.kind == DecisionKind::Permission
+                    || pending.origin == Origin::PermissionRequest)
                 && !same_call
         }
         _ => false,
@@ -631,6 +642,7 @@ mod tests {
             delay: None,
             kind: DecisionKind::Permission,
             session_id: session.to_owned(),
+            agent_id: None,
             tool_name: "Bash".to_owned(),
             tool_input: json!({ "command": command }),
             suggestions: vec![json!({
@@ -649,6 +661,7 @@ mod tests {
             delay: None,
             kind: DecisionKind::Question,
             session_id: session.to_owned(),
+            agent_id: None,
             tool_name: "AskUserQuestion".to_owned(),
             tool_input: json!({ "questions": [
                 { "question": "Which color?", "options": [{ "label": "Red" }, { "label": "Blue" }] },
@@ -833,6 +846,7 @@ mod tests {
             decisions.observe(&Observed {
                 event,
                 session_id: Some("s1"),
+                agent_id: None,
                 tool_name: Some(tool),
                 tool_input: input,
             });
@@ -852,12 +866,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_background_subagent_that_works_on_does_not_take_the_question_away() {
+        let decisions = Decisions::new(settings(600_000));
+        let asked = |held: Held| Held {
+            origin: Origin::PermissionRequest,
+            ..held
+        };
+        let other = json!({ "command": "cargo test" });
+        let seen = |event, agent_id| Observed {
+            event,
+            session_id: Some("s1"),
+            agent_id,
+            tool_name: Some("Bash"),
+            tool_input: Some(&other),
+        };
+        for held in [question("s1"), permission("s1", "ls")] {
+            let task = spawn_hold(&decisions, asked(held)).await;
+            for event in ["PreToolUse", "PostToolUse", "Stop"] {
+                decisions.observe(&seen(event, Some("sub")));
+            }
+            assert_eq!(decisions.cards().len(), 1, "the dialog still waits");
+            // The session's own next tool: the dialog is behind it.
+            decisions.observe(&seen("PreToolUse", None));
+            assert!(decisions.cards().is_empty());
+            assert_eq!(task.await.unwrap(), None);
+        }
+        // The request of a subagent ends when that one goes on, not another.
+        let of_sub = Held {
+            agent_id: Some("sub".to_owned()),
+            ..asked(permission("s1", "ls"))
+        };
+        let task = spawn_hold(&decisions, of_sub).await;
+        decisions.observe(&seen("PreToolUse", None));
+        decisions.observe(&seen("PreToolUse", Some("another")));
+        assert_eq!(decisions.cards().len(), 1);
+        decisions.observe(&seen("PreToolUse", Some("sub")));
+        assert!(decisions.cards().is_empty());
+        assert_eq!(task.await.unwrap(), None);
+    }
+
+    #[tokio::test]
     async fn another_session_is_left_alone() {
         let decisions = Decisions::new(settings(600_000));
         let task = spawn_hold(&decisions, permission("s1", "ls")).await;
         decisions.observe(&Observed {
             event: "Stop",
             session_id: Some("s2"),
+            agent_id: None,
             tool_name: None,
             tool_input: None,
         });
@@ -916,6 +971,7 @@ mod tests {
         decisions.observe(&Observed {
             event: "PreToolUse",
             session_id: Some("s1"),
+            agent_id: None,
             tool_name: Some("AskUserQuestion"),
             tool_input: Some(&json!({})),
         });

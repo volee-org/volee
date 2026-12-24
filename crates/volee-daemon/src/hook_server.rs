@@ -227,6 +227,7 @@ async fn hook(
     decisions.observe(&Observed {
         event: &name,
         session_id: text("session_id"),
+        agent_id: text("agent_id"),
         tool_name: text("tool_name"),
         tool_input: value.get("tool_input"),
     });
@@ -260,6 +261,7 @@ async fn hook(
         delay: None,
         kind,
         session_id: session_id.to_owned(),
+        agent_id: text("agent_id").map(str::to_owned),
         tool_name: tool_name.to_owned(),
         tool_input: value.get("tool_input").cloned().unwrap_or_default(),
         suggestions: value
@@ -412,6 +414,7 @@ async fn decide(
                 delay,
                 kind: DecisionKind::Question,
                 session_id: session_id.to_owned(),
+                agent_id: text("agent_id").map(str::to_owned),
                 tool_name: "AskUserQuestion".to_owned(),
                 tool_input: input,
                 suggestions: Vec::new(),
