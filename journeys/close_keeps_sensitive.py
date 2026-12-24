@@ -225,6 +225,15 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
             j.volee("mission", "ls", "--all").stdout.count(m1) == 1, j.volee("mission", "ls", "--all").stdout)
 
     # ---- mission 2: a lab given up by name, a program that seems left --------------------
+    # The reports of its workers wake its coordinator, and a mission at work is not closed.
+    def resting():
+        return all(state(listed(j).get(n)) in ("idle", "done") for n in (m2, w3, w4))
+    j.require("the second mission rests, its coordinator told of its workers", j.wait(
+        lambda: resting() and (time.sleep(5) or resting()), 180, 2),
+        {n: state(a) for n, a in listed(j).items()})
+    running = [s.get("name") for s in j.claude_sessions(unfiltered=True)
+               if s.get("name") in (m1, w1, w2) and s.get("pid")]
+    j.check("no report woke an agent of the closed mission", not running, running)
     dry = j.volee("mission", "close", m2, "--dry-run")
     j.check("the dry run announces the other lab/", "lab/ ({} files".format(FILES) in dry.stdout,
             dry.stdout[:900])
