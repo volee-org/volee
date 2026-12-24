@@ -731,10 +731,13 @@ class Sandbox:
                 self.git("worktree", "unlock", path)
                 self.git("worktree", "remove", "--force", path)
         for branch in made:
-            # A branch whose work was never merged is dropped only while main has not
-            # moved, so that nothing that reached main can depend on it.
-            if self.git("branch", "-d", branch).returncode != 0 and self.head() == self.main:
-                self.git("branch", "-D", branch)
+            # Made during the run and named after it: the journey's own, merged or not, also
+            # when it stopped half way. What was in no other branch is said, to bring it back.
+            if self.git("branch", "-d", branch).returncode != 0:
+                tip = self.git("rev-parse", "refs/heads/" + branch).stdout.strip()
+                if self.git("branch", "-D", branch).returncode == 0:
+                    self.journey.say("dropped the branch {} of the run, not merged ({})".format(
+                        branch, tip[:12]))
 
     def check_restored(self):
         now = self.read_branches()

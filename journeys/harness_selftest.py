@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 
+import common
 import fence
 import journey as J
 import nomux as N
@@ -165,6 +166,91 @@ def private_token(root, text):
     return path
 
 
+class FakeJourney:
+    """What a sandbox and a wait need of a journey, with no volee and no agent."""
+
+    def __init__(self, root):
+        self.prefix, self.state_dir, self.agents, self.said = "vj-x", root, {}, []
+        self.person = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+                           GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                           GIT_COMMITTER_EMAIL="t@t")
+
+    def run(self, command, env=None):
+        return subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+
+    def say(self, text):
+        self.said.append(text)
+
+    def volee(self, *_):
+        rows = [{"name": n, "session_id": "s-" + n, "state": {"state": s}} for n, s in self.agents.items()]
+        return subprocess.CompletedProcess([], 0, json.dumps(rows), "")
+
+
+def check_restore(root):
+    """A journey that stopped half way, after main moved, leaves no branch and no worktree."""
+    repo = os.path.join(root, "half-way")
+    journey = FakeJourney(root)
+    journey.run(["git", "init", "-q", "-b", "main", repo])
+    sandbox = J.Sandbox.__new__(J.Sandbox)
+    sandbox.journey, sandbox.path = journey, repo
+
+    def commit(where, name):
+        J.write_text(os.path.join(where, name), name)
+        journey.run(["git", "-C", where, "add", "."], env=journey.person)
+        journey.run(["git", "-C", where, "commit", "-qm", name], env=journey.person)
+    commit(repo, "first")
+    sandbox.git("branch", "somebody-elses")
+    sandbox.branches, sandbox.main = sandbox.read_branches(), sandbox.head()
+    sandbox.trials, sandbox.hooks_file, sandbox.hooks_before = repo + "/trials", repo + "/none", None
+    for name in ("squashed", "unmerged"):
+        tree = os.path.join(root, "tree-" + name)
+        sandbox.git("worktree", "add", "-q", "-b", "worktree-vj-x-" + name, tree)
+        commit(tree, name)
+        sandbox.git("worktree", "lock", tree)  # As Claude Code does.
+    sandbox.git("branch", "vj-another-run")
+    sandbox.git("merge", "--squash", "worktree-vj-x-squashed")
+    sandbox.git("commit", "-qm", "squash")
+    sandbox.restore()
+    check("a run stopped after main moved leaves none of its branches, and touches no other",
+          sorted(sandbox.read_branches()) == ["main", "somebody-elses", "vj-another-run"],
+          sorted(sandbox.read_branches()))
+    check("nor its worktrees, though they were locked",
+          sandbox.git("worktree", "list").stdout.count("\n") == 1, sandbox.git("worktree", "list").stdout)
+    check("and it says which commits were in no other branch",
+          sum("not merged" in line for line in journey.said) == 2, journey.said)
+
+
+def check_rest(root):
+    """Agents listed at rest do not rest for good while a report is on its way."""
+    j = FakeJourney(root)
+    j.agents = {"m": "idle", "w": "idle"}
+
+    def told(state=None):
+        reports = [{"child": "s-w", "parent": "s-m", "what": "ended", "summary": "w ended",
+                    "state": state}] if state else []
+        J.write_text(os.path.join(root, "child-reports.json"), json.dumps({"reports": reports}))
+    rest = common.Rest(j, ["m", "w"], ["w"], quiet=0.2)
+
+    def holds(seconds=0.6):
+        end, seen = time.time() + seconds, False
+        while time.time() < end:
+            seen = rest()
+            time.sleep(0.05)
+        return seen
+    told()
+    check("idle, the report not made yet: no rest",
+          not holds() and rest.seen["workers not told about"] == ["w"], rest.seen)
+    told("waiting")
+    check("idle, the report on its way: no rest",
+          not holds() and rest.seen["reports on their way"] == ["w ended"], rest.seen)
+    told("delivered")
+    j.agents["m"] = "working"
+    check("woken by it: no rest, however long it is listed so", not holds(), rest.seen)
+    j.agents["m"] = "idle"
+    check("back at rest: not at the first look", not rest(), rest.seen)
+    check("but once nothing moved for a while", holds(), rest.seen)
+
+
 def main():
     root = os.path.realpath(tempfile.mkdtemp(prefix="vj-selftest-"))
     run = os.path.join(root, "run")
@@ -296,6 +382,8 @@ def main():
     check("the guard reads the daemons of the person's account without error", isinstance(guard.daemons_of_real_account(), set))
     check("it is stable between two reads (nothing changed)", guard.daemons_of_real_account() == guard.real_daemons)
 
+    check_restore(root)
+    check_rest(root)
     check_fence(os.path.realpath(root))
 
     failed = results.count(False)

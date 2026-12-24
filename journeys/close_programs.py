@@ -23,7 +23,7 @@ import signal
 import subprocess
 
 import journey as J
-from common import claude_line, listed, new_lead, session_id, state
+from common import claude_line, listed, new_lead, rest_for_good, session_id
 
 # Built here, because macOS hides the environment of Apple's own programs. It ends by
 # itself after fifteen minutes, whatever happens to the journey.
@@ -112,9 +112,8 @@ def _run(j, program, pids, shells):
     j.require("the worker committed on its branch", j.wait(
         lambda: git("rev-list", "--count", "main.." + branch).stdout.strip() == "1", 240, 2),
         git("log", "--oneline", "-3", branch).stdout)
-    j.require("everyone rests", j.wait(
-        lambda: all(state(listed(j).get(n)) == "idle" for n in (lead, mission, worker)), 240, 2),
-        {n: state(a) for n, a in listed(j).items()})
+    rest_for_good(j, "the mission rests for good, its coordinator told of its worker",
+                  [mission, worker], [worker])
 
     # ---- what runs ------------------------------------------------------------------
     left = J.read_text(pids["agent"])

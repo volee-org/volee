@@ -24,7 +24,7 @@ import subprocess
 import time
 
 import journey as J
-from common import claude_line, listed, new_lead, session_id, state
+from common import claude_line, listed, new_lead, rest_for_good, session_id
 
 FILES = 3
 
@@ -64,14 +64,8 @@ def run(j):
             if process.poll() is None:
                 process.send_signal(signal.SIGTERM)
                 process.wait(timeout=10)
-        # A branch that was never merged is dropped by the journey itself: main moved.
-        for worker in workers:
-            if os.path.isdir(tree(worker)) and branch_of(worker) in branches():
-                git("worktree", "remove", "--force", tree(worker))
-        if "own-" + w2 in branches():
-            git("branch", "-D", "own-" + w2)
-        if branch_of(w2) in branches() and git("merge-base", "--is-ancestor", branch_of(w2), "main").returncode != 0:
-            git("branch", "-D", branch_of(w2))
+        # The worktrees and the branches go with the sandbox's own cleanup, once no agent
+        # is in them any more, wherever the journey stopped.
 
 
 def closed_listed(j, mission):
@@ -132,9 +126,8 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
         lambda: all(git("rev-list", "--count", "main.." + branch_of(w)).stdout.strip() == "1"
                     for w in workers), 360, 2),
         [git("rev-list", "--count", "main.." + branch_of(w)).stdout.strip() for w in workers])
-    j.require("everyone rests", j.wait(
-        lambda: all(state(listed(j).get(n)) == "idle" for n in names), 360, 2),
-        {n: state(a) for n, a in listed(j).items()})
+    rest_for_good(j, "the missions rest for good, their coordinators told of their workers",
+                  [m1, m2] + workers, workers)
 
     # ---- what a person leaves behind -----------------------------------------------
     def lab(worker):
@@ -225,12 +218,7 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
             j.volee("mission", "ls", "--all").stdout.count(m1) == 1, j.volee("mission", "ls", "--all").stdout)
 
     # ---- mission 2: a lab given up by name, a program that seems left --------------------
-    # The reports of its workers wake its coordinator, and a mission at work is not closed.
-    def resting():
-        return all(state(listed(j).get(n)) in ("idle", "done") for n in (m2, w3, w4))
-    j.require("the second mission rests, its coordinator told of its workers", j.wait(
-        lambda: resting() and (time.sleep(5) or resting()), 180, 2),
-        {n: state(a) for n, a in listed(j).items()})
+    rest_for_good(j, "the second mission still rests", [m2, w3, w4], [w3, w4])
     running = [s.get("name") for s in j.claude_sessions(unfiltered=True)
                if s.get("name") in (m1, w1, w2) and s.get("pid")]
     j.check("no report woke an agent of the closed mission", not running, running)
@@ -259,7 +247,7 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
     j.check("the report gives the command that brings the branch back, and it does",
             back in done.stdout and git(*back.split()[1:]).returncode == 0
             and git("rev-parse", branch_of(w3)).stdout.strip() == squashed, done.stdout[:900])
-    git("branch", "-D", branch_of(w3))  # Squashed: the harness would not dare.
+    git("branch", "-D", branch_of(w3))
     j.check("the worktree the sleep runs in is kept, and the report names the program",
             os.path.isdir(tree(w4)) and "Kept the worktree of " + w4 in done.stdout
             and "seems left" in done.stdout and str(sleeper.pid) in done.stdout, done.stdout[:900])

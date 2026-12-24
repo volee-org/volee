@@ -166,6 +166,7 @@ What the harness gives (`journey.py`):
 | `pane.screen()`, `pane.ansi()`, `pane.still()`, `pane.show(title)` | reading it |
 | `j.agent(label, prompt, mode="manual")` | a real session in the sandbox, named `<prefix>-<label>` |
 | `agent.tool_calls("Bash")`, `agent.prompts()`, `agent.listed()`, `agent.resting()` | what reached it, from its transcript and `claude agents` |
+| `rest_for_good(j, what, names, workers)` (`common.py`) | requires that agents rest for good before a mission is closed: listed at rest, their coordinator told of each worker, no report on its way, nothing moving for 15 s |
 | `j.prefix`, `j.sandbox.path`, `j.sandbox.trials`, `j.scratch_repository(name)` | names and places |
 
 Rules that keep a journey reliable and the machine clean:
@@ -178,10 +179,9 @@ Rules that keep a journey reliable and the machine clean:
   and branches that carry it. Ask a lead or a coordinator, in its task, to name what it
   launches that way.
 - **A merge adds only files under `trials/`**. The harness checks it, removes the
-  journey's worktrees and branches, and never touches what was there before. A branch
-  is dropped with `git branch -D` only while `main` has not moved: a journey that
-  merges and also leaves a branch unmerged must delete that branch itself, before it
-  merges, or the last check fails.
+  journey's worktrees and branches, and never touches what was there before. Every
+  branch made during the run and named with its prefix goes, merged or not, also when
+  the journey stops half way; the commit of one that was not merged is said.
 - **Cards ignore decision keys for half a second** after they appear: use `pane.card()`.
 - **Two journeys may run at once only on different sandboxes**; a second one on the same
   repository waits.

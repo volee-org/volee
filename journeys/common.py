@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import time
 
 
 def processes(word):
@@ -74,6 +75,57 @@ def state(agent):
     if isinstance(value, dict):
         return str(value.get("state"))
     return str(value)
+
+
+# These wait for the parent's next turn: they never wake it.
+SILENT = ("permission", "question-to-lead")
+
+
+class Rest:
+    """Whether `names` rest for good: what a journey waits for before it closes a mission.
+
+    An agent listed as idle can be woken a moment later. volee makes the report on a worker
+    some 7 s after its turn, groups it with others for 5 s more, then wakes the coordinator.
+    So each of `workers` must have been told about, no report must be on its way to one of
+    `names`, and nothing must move for `quiet` seconds. An agent listed as working for ever,
+    or a report that never arrives, fails the wait: `seen` says which."""
+
+    def __init__(self, j, names, workers, quiet=15):
+        self.j, self.names, self.workers, self.quiet = j, names, workers, quiet
+        self.seen, self.same, self.since = "", None, 0
+
+    def look(self):
+        """(whether nothing is under way now, what was seen)."""
+        agents = listed(self.j)
+        ids = {name: (agents.get(name) or {}).get("session_id") for name in self.names}
+        try:
+            with open(os.path.join(self.j.state_dir, "child-reports.json"), encoding="utf-8") as file:
+                reports = json.load(file).get("reports", [])
+        except (OSError, ValueError):
+            reports = []
+        states = {name: state(agents.get(name)) for name in self.names}
+        told = {r["child"] for r in reports if r["what"] == "ended" and r["state"] == "delivered"}
+        coming = [r["summary"] for r in reports if r["state"] == "waiting"
+                  and r["parent"] in ids.values() and r["what"] not in SILENT]
+        untold = [name for name in self.workers if not ids[name] or ids[name] not in told]
+        seen = {"states": states, "reports on their way": coming, "workers not told about": untold,
+                "reports": len(reports)}
+        return (all(s in ("idle", "done") for s in states.values()) and not coming and not untold,
+                seen)
+
+    def __call__(self):
+        still, self.seen = self.look()
+        now = time.monotonic()
+        if not still or self.seen != self.same:
+            self.same, self.since = self.seen, now
+        return still and now - self.since >= self.quiet
+
+
+def rest_for_good(j, what, names, workers, timeout=300):
+    """Requires that `names` rest for good, and says what still moved if they do not."""
+    rest = Rest(j, names, workers)
+    done = j.wait(rest, timeout, 1)
+    j.require(what, done, rest.seen)
 
 
 def to_field(ui, label):

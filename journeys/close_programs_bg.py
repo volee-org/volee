@@ -18,7 +18,7 @@ import subprocess
 
 import journey as J
 from close_programs import NAME, SOURCE, row
-from common import listed, state
+from common import rest_for_good
 
 
 def variable(pid, name):
@@ -92,9 +92,8 @@ def _run(j, program, pids):
             variable(theirs, "CLAUDE_CODE_SESSION_ID") == found["sessionId"]
             and variable(ours, "CLAUDE_CODE_SESSION_ID") not in (None, found["sessionId"]),
             [variable(pid, "CLAUDE_CODE_SESSION_ID") for pid in (ours, theirs)])
-    j.require("everyone rests", j.wait(
-        lambda: all(state(listed(j).get(n)) in ("idle", "done") for n in (mission, worker)), 240, 2),
-        {n: state(a) for n, a in listed(j).items()})
+    rest_for_good(j, "the mission rests for good, its coordinator told of its worker",
+                  [mission, worker], [worker])
     stopped = j.run([j.claude_program, "stop", found["id"]], env=env)
     j.require("the session started by hand is stopped", stopped.returncode == 0
               and j.wait(lambda: not session(hand), 30, 1), stopped.stdout + stopped.stderr)
