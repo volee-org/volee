@@ -18,6 +18,7 @@ import re
 import shlex
 import shutil
 import signal
+import sqlite3
 import io
 import socket
 import stat
@@ -28,6 +29,8 @@ import threading
 import time
 import traceback
 import uuid
+
+import fence
 
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REAL_HOME = os.path.expanduser("~")
@@ -81,6 +84,19 @@ def daemon_key(config_dir):
 
 
 REAL_DAEMON_KEY = daemon_key(CLAUDE_DIR)
+
+# What a journey can neither write to, call nor run while it is inside the fence.
+PROTECTED = fence.Protected(
+    files=[CLAUDE_DIR] + INSTALLED_FILES,
+    # `.claude.json`, its lock and its backups.
+    prefixes=[CLAUDE_DIR + ".json"],
+    sockets=[os.path.join(DAEMON_ROOT, REAL_DAEMON_KEY)],
+    # At each start the background daemon of Claude Code lists this folder and calls every other
+    # daemon in it (measured with 2.1.358: 10 starts out of 10). The run's must see only its own,
+    # whose path it knows without a list.
+    unlisted=[DAEMON_ROOT],
+    programs=[os.path.join(REAL_HOME, ".local", "bin", "volee"),
+              os.path.join(INSTALLED_BIN, "volee"), os.path.join(INSTALLED_BIN, "volee2")])
 
 DROPPED = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_JOB_DIR", "CLAUDE_ENV_FILE",
            "CLAUDE_PROJECT_DIR", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_AGENT",
@@ -302,9 +318,14 @@ def write_text(path, text):
 
 class Guard:
     """Watches, for as long as a journey runs, that the installed volee is not started
-    and that the person's volee files do not change."""
+    and that the person's volee files do not change.
 
-    def __init__(self):
+    Inside the fence (fence.py) there is nothing to compare: the system refuses what would
+    touch them, and a change seen is the person's own. The guard then only ends the run when
+    what reads the refusals is gone."""
+
+    def __init__(self, fenced=False):
+        self.fenced = fenced
         self.files = self.read_files()
         self._keys = {}
         self.real_daemons = self.daemons_of_real_account()
@@ -399,6 +420,12 @@ class Guard:
 
     def _watch(self):
         while not self.done.wait(0.25):
+            if self.fenced:
+                if not self.tripped and os.getppid() == 1:
+                    self.tripped = True
+                    print("STOP: nobody reads the refusals of the fence any more", flush=True)
+                    os.kill(os.getpid(), signal.SIGTERM)
+                continue
             # The person's settings.json is never written by a run: the moment its digest
             # changes the run is stopped, not judged at its end.
             if not self.tripped and self.digest_settings() != self.settings_digest:
@@ -441,6 +468,8 @@ class Guard:
     def check(self, journey):
         self.done.set()
         self.thread.join()
+        if self.fenced:
+            return  # `fence.run` says it, from the refusals.
         journey.check("the installed volee was never started", not self.started,
                       list(self.started.values()) or "")
         now = self.read_files()
@@ -706,10 +735,13 @@ class Sandbox:
                 self.git("worktree", "unlock", path)
                 self.git("worktree", "remove", "--force", path)
         for branch in made:
-            # A branch whose work was never merged is dropped only while main has not
-            # moved, so that nothing that reached main can depend on it.
-            if self.git("branch", "-d", branch).returncode != 0 and self.head() == self.main:
-                self.git("branch", "-D", branch)
+            # Made during the run and named after it: the journey's own, merged or not, also
+            # when it stopped half way. What was in no other branch is said, to bring it back.
+            if self.git("branch", "-d", branch).returncode != 0:
+                tip = self.git("rev-parse", "refs/heads/" + branch).stdout.strip()
+                if self.git("branch", "-D", branch).returncode == 0:
+                    self.journey.say("dropped the branch {} of the run, not merged ({})".format(
+                        branch, tip[:12]))
 
     def check_restored(self):
         now = self.read_branches()
@@ -762,7 +794,7 @@ class Journey:
         # daemon (keyed by this path) never meet the person's.
         self.claude_config = os.path.join(self.home, ".claude")
         self.config_file = os.path.join(self.config_dir, "config.lua")
-        self.guard = Guard()
+        self.guard = Guard(fenced=fence.inside())
         self.guard.own = self.binary
         self.daemon_stopped_by = None
         self.helpers_before = set(self.claude_helpers())
@@ -872,10 +904,12 @@ class Journey:
 
     def config(self, extra=""):
         """Writes the journey's config.lua: its own hook port, no notification, no
-        review on its own. `extra` is more Lua table entries, each ending in a comma."""
+        sound, no review on its own. `extra` is more Lua table entries, each ending in a
+        comma: a key it repeats wins."""
         write_text(self.config_file,
                    "return {{\n  hooks = {{ port = {} }},\n"
                    "  notifications = {{ enabled = false }},\n"
+                   "  sound = {{ enabled = false }},\n"
                    "  review = {{ auto = false }},\n{}}}\n".format(self.port, extra))
 
     def scratch_repository(self, name):
@@ -917,6 +951,30 @@ class Journey:
             with open(log, errors="replace") as handle:
                 self.say("----- {}: the end of the interface log\n{}".format(
                     when, "".join(handle.readlines()[-60:])))
+        self.show_daemon_state(when)
+
+    def show_daemon_state(self, when):
+        """Prints what the daemon knew: the reports to parents, the last hook events and the
+        last Journal lines. The run's directory goes away with it."""
+        reports = os.path.join(self.state_dir, "child-reports.json")
+        if os.path.exists(reports):
+            with open(reports, errors="replace") as handle:
+                self.say("----- {}: child-reports.json\n{}".format(when, handle.read()))
+        database = os.path.join(self.state_dir, "volee.db")
+        if not os.path.exists(database):
+            return
+        try:
+            store = sqlite3.connect("file:" + database + "?mode=ro", uri=True, timeout=5)
+            for title, query in (
+                    ("hook events", "SELECT seq, received_at, event, session_id FROM hook_events "
+                                    "ORDER BY seq DESC LIMIT 60"),
+                    ("Journal", "SELECT at, kind, ok, message FROM journal ORDER BY id DESC LIMIT 40")):
+                self.say("----- {}: the last {}".format(when, title))
+                for row in reversed(store.execute(query).fetchall()):
+                    self.say("  " + "  ".join(str(cell) for cell in row))
+            store.close()
+        except sqlite3.Error as error:  # must not hide the failure
+            self.say("{}: the database is unreadable ({})".format(when, error))
 
     def require(self, what, passed, seen=""):
         """A check the rest of the journey rests on: the journey ends if it fails."""
@@ -926,6 +984,8 @@ class Journey:
     # ---- processes and waiting ----------------------------------------------------
 
     def run(self, command, env=None, cwd=None, timeout=120):
+        if command[0] == "rex" and self.guard.fenced:
+            raise RuntimeError("what Rex starts is outside the fence: give J.main rex=True")
         try:
             return subprocess.run(command, env=self.env if env is None else env,
                                   cwd=cwd or self.workdir, capture_output=True, text=True,
@@ -1210,6 +1270,10 @@ class Journey:
         directory, never the person's), and checks that nothing of its key is left."""
         had = bool(self.daemon_sockets() or self.daemon_pids() or self.helpers_left())
         by = "no daemon was running"
+        if had and self.guard.fenced:
+            loose = [pid for pid in self.helpers_left() if not fence.inside(pid) and alive(pid)]
+            self.check("Claude Code's background service of the run is inside the fence",
+                       not loose, loose or "")
         if had:
             # `--any`: without it a daemon started by a `claude --bg` ("transient") is refused.
             # It acts on the account of CLAUDE_CONFIG_DIR, which is the run's own.
@@ -1273,10 +1337,23 @@ def _interrupted(_signal, _frame):
     raise KeyboardInterrupt
 
 
-def main(name, run, sandbox=None, description=None):
+def main(name, run, sandbox=None, description=None, rex=False):
     """Runs one journey, `run(journey)`, cleans up and exits: 0 when every check
-    passed."""
+    passed. It runs inside the fence where there is one, unless it opens panes in `rex`."""
     args = arguments(description)
+    if fence.inside():
+        if not fence.VARIABLE in os.environ or not fence.try_canary():
+            raise SystemExit("this sandbox is not the fence of the journeys: nothing was run")
+    elif fence.available() and not rex:
+        proofs = os.environ.get("VOLEE_JOURNEY_PROOFS")
+        if proofs:
+            os.makedirs(proofs, exist_ok=True)
+        sys.stdout.flush()
+        sys.exit(fence.run([sys.executable] + sys.argv, PROTECTED, [proofs] if proofs else []))
+    else:
+        print("no fence ({}): the person's files are compared before and after; do not use your "
+              "own volee or change Claude Code's settings meanwhile".format(
+                  "Rex starts its panes outside it" if rex else "this system has none"), flush=True)
     # No token, no run, and never a fallback to the person's own account.
     SECRET[0] = load_token()
     sys.stdout = Redactor(sys.stdout, SECRET[0])
@@ -1325,3 +1402,9 @@ def digest(path):
     """A short print of a file's content, to say it did not change."""
     text = read_text(path)
     return None if text is None else hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def account_left_alone(before):
+    """Whether this run left the person's `~/.claude/settings.json` alone: `before` is its
+    `digest` when the run started. Inside the fence only the person can have changed it."""
+    return fence.inside() or digest(ACCOUNT_SETTINGS) == before

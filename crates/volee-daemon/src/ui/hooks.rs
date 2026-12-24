@@ -1,10 +1,10 @@
-//! What a session's stored hook events say beyond its state: its subagents,
-//! the tool in progress, its model and its pane variables.
+//! What a session's stored hook events say beyond its state: its drones
+//! (subagents, background commands and monitors), the tool in progress, its model and its pane variables.
 
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use volee_proto::ui::{Sent, Subagent};
+use volee_proto::ui::{Drone, DroneEnd, DroneSource, Sent};
 use volee_store::{HookEvent, Store};
 
 /// How many of the newest subagent, prompt and start events are read.
@@ -22,7 +22,7 @@ const LINE: usize = 160;
 /// What the hook events of one session say.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Seen {
-    pub(super) subagents: Vec<Subagent>,
+    pub(super) drones: Vec<Drone>,
     pub(super) doing: Option<String>,
     pub(super) model: Option<String>,
     pub(super) prompted_at: Option<i64>,
@@ -81,11 +81,155 @@ pub(super) fn read(store: &Store, session: &str) -> Seen {
         "",
         TURNS,
     );
-    Seen {
+    let mut seen = Seen {
         sent: sent(&sends),
         failed: failure(&turns, &tools),
         ..reduce(&life, &tasks, &tools)
+    };
+    // Background commands and monitors: started by a tool call, ended by a
+    // notification Claude Code hands to the session, listed by each `Stop`.
+    let mut starts = named(&["PostToolUse"], "\"backgroundTaskId\"", WINDOW);
+    starts.extend(named(&["PostToolUse"], "\"taskId\"", WINDOW));
+    starts.sort_by_key(|event| event.seq);
+    if !starts.is_empty() {
+        let notes = named(&["UserPromptSubmit"], "<task-notification>", WINDOW);
+        let stops = named(&["Stop"], "\"background_tasks\"", 1);
+        seen.drones
+            .extend(background(&starts, &notes, stops.last()));
+        seen.drones.sort_by_key(|drone| drone.started_at);
     }
+    seen
+}
+
+/// What a `<task-notification>` prompt says: the task, whether it ended, how
+/// and its last line.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Notice {
+    id: String,
+    /// The status Claude Code gives when the task ended.
+    status: Option<String>,
+    summary: Option<String>,
+    /// One line a monitor emitted.
+    event: Option<String>,
+}
+
+fn between(text: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}>");
+    let from = text.find(&open)? + open.len();
+    let to = text[from..].find(&format!("</{tag}>"))? + from;
+    Some(text[from..to].trim().to_owned()).filter(|found| !found.is_empty())
+}
+
+fn notice(prompt: &str) -> Option<Notice> {
+    let body = &prompt[prompt.find("<task-notification>")?..];
+    Some(Notice {
+        id: between(body, "task-id")?,
+        status: between(body, "status"),
+        summary: between(body, "summary"),
+        event: between(body, "event"),
+    })
+}
+
+/// The exit code a summary names, as in `completed (exit code 2)`.
+fn exit_code(summary: &str) -> Option<i64> {
+    let after = &summary[summary.rfind("exit code ")? + "exit code ".len()..];
+    let digits: String = after
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '-')
+        .collect();
+    digits.parse().ok()
+}
+
+/// The background commands and monitors the tool calls in `starts` started,
+/// and where each stands. `notes` are the task notifications, `stop` the
+/// newest `Stop`, which lists what still ran when the turn ended; all oldest
+/// first.
+fn background(starts: &[HookEvent], notes: &[HookEvent], stop: Option<&HookEvent>) -> Vec<Drone> {
+    let mut drones: Vec<Drone> = Vec::new();
+    for event in starts {
+        let payload = payload(event);
+        // A subagent's own commands are its, not the agent's.
+        if payload.get("agent_id").is_some() {
+            continue;
+        }
+        let (Some(input), Some(response)) =
+            (payload.get("tool_input"), payload.get("tool_response"))
+        else {
+            continue;
+        };
+        let (id, source, kind) = match text(&payload, "tool_name") {
+            Some("Bash") => (
+                text(response, "backgroundTaskId"),
+                DroneSource::Command,
+                "bash",
+            ),
+            Some("Monitor") => (text(response, "taskId"), DroneSource::Monitor, "monitor"),
+            _ => continue,
+        };
+        let Some(id) = id else { continue };
+        let what = text(input, "description").or_else(|| text(input, "command"));
+        drones.retain(|drone| drone.id != id);
+        drones.push(Drone {
+            id: id.to_owned(),
+            kind: kind.to_owned(),
+            task: what.map(line),
+            source,
+            command: text(input, "command").map(str::to_owned),
+            started_at: event.received_at,
+            ..Drone::default()
+        });
+    }
+    for event in notes {
+        let Some(note) = text(&payload(event), "prompt").and_then(notice) else {
+            continue;
+        };
+        let Some(drone) = drones.iter_mut().find(|drone| drone.id == note.id) else {
+            continue;
+        };
+        if let Some(said) = note.event.as_deref() {
+            drone.last = Some(line(said));
+        }
+        if let Some(status) = note.status.as_deref() {
+            let failed = status != "completed"
+                || note
+                    .summary
+                    .as_deref()
+                    .and_then(exit_code)
+                    .is_some_and(|code| code != 0);
+            drone.ended_at = Some(event.received_at);
+            drone.end = if failed {
+                DroneEnd::Failed
+            } else {
+                DroneEnd::Done
+            };
+            if note.event.is_none() && drone.last.is_none() {
+                drone.last = note.summary.as_deref().map(line);
+            }
+        }
+    }
+    // A turn that ended lists what still runs: a task it does not list and
+    // that began before is over, whatever the notification says.
+    if let Some(stop) = stop {
+        let listed: Vec<String> = payload(stop)
+            .get("background_tasks")
+            .and_then(Value::as_array)
+            .map(|tasks| {
+                tasks
+                    .iter()
+                    .filter_map(|task| text(task, "id").map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for drone in &mut drones {
+            if drone.ended_at.is_none()
+                && drone.started_at < stop.received_at
+                && !listed.contains(&drone.id)
+            {
+                drone.ended_at = Some(stop.received_at);
+            }
+        }
+    }
+    drones
 }
 
 /// The failure the session is stopped on: its newest turn event is a
@@ -173,7 +317,7 @@ fn reduce(life: &[HookEvent], tasks: &[HookEvent], tools: &[HookEvent]) -> Seen 
             }
             "UserPromptSubmit" => seen.prompted_at = Some(event.received_at),
             "SessionEnd" => {
-                for subagent in &mut seen.subagents {
+                for subagent in &mut seen.drones {
                     subagent.ended_at.get_or_insert(event.received_at);
                 }
             }
@@ -190,13 +334,14 @@ fn reduce(life: &[HookEvent], tasks: &[HookEvent], tools: &[HookEvent]) -> Seen 
                         *seq < event.seq && wanted.as_ref().is_none_or(|w| *w == kind)
                     })
                     .map(|index| asked.remove(index).2);
-                seen.subagents.retain(|subagent| subagent.id != id);
-                seen.subagents.push(Subagent {
+                seen.drones.retain(|subagent| subagent.id != id);
+                seen.drones.push(Drone {
                     id: id.to_owned(),
                     kind,
                     task: call,
                     started_at: event.received_at,
                     ended_at: None,
+                    ..Drone::default()
                 });
             }
             "SubagentStop" => {
@@ -204,7 +349,7 @@ fn reduce(life: &[HookEvent], tasks: &[HookEvent], tools: &[HookEvent]) -> Seen 
                     continue;
                 };
                 // A stop without a start is one of Claude Code's own agents.
-                if let Some(subagent) = seen.subagents.iter_mut().find(|s| s.id == id) {
+                if let Some(subagent) = seen.drones.iter_mut().find(|s| s.id == id) {
                     subagent.ended_at = Some(event.received_at);
                 }
             }
@@ -276,7 +421,7 @@ mod tests {
         ];
         let seen = reduce(&life, &tasks, &[]);
         let got: Vec<_> = seen
-            .subagents
+            .drones
             .iter()
             .map(|s| (s.id.as_str(), s.task.as_deref(), s.ended_at))
             .collect();
@@ -287,6 +432,119 @@ mod tests {
                 ("b", Some("run tests"), None)
             ]
         );
+    }
+
+    fn started(seq: i64, tool: &str, input: &Value, response: &Value) -> HookEvent {
+        let mut event = event(
+            seq,
+            "PostToolUse",
+            &json!({"tool_name": tool, "tool_input": input, "tool_response": response}),
+        );
+        event.received_at = seq * 1000;
+        event
+    }
+
+    fn told(seq: i64, body: &str) -> HookEvent {
+        let mut event = event(
+            seq,
+            "UserPromptSubmit",
+            &json!({"prompt": format!("<task-notification>\n{body}\n</task-notification>")}),
+        );
+        event.received_at = seq * 1000;
+        event
+    }
+
+    #[test]
+    fn a_background_command_runs_until_its_notification_and_keeps_its_summary() {
+        let start = started(
+            1,
+            "Bash",
+            &json!({"command": "sleep 45; echo bgdone", "description": "Sleep then echo", "run_in_background": true}),
+            &json!({"backgroundTaskId": "bi8svvtqk"}),
+        );
+        let running = background(std::slice::from_ref(&start), &[], None);
+        assert_eq!(running.len(), 1);
+        assert_eq!(running[0].source, DroneSource::Command);
+        assert_eq!(running[0].task.as_deref(), Some("Sleep then echo"));
+        assert_eq!(running[0].ended_at, None);
+
+        let done = told(
+            9,
+            "<task-id>bi8svvtqk</task-id>\n<status>completed</status>\n<summary>Background command \"Sleep then echo\" completed (exit code 0)</summary>",
+        );
+        let ended = background(std::slice::from_ref(&start), &[done], None);
+        assert_eq!(ended[0].ended_at, Some(9000));
+        assert_eq!(ended[0].end, DroneEnd::Done);
+        assert!(ended[0].last.as_deref().unwrap().contains("exit code 0"));
+
+        let failed = told(
+            9,
+            "<task-id>bi8svvtqk</task-id>\n<status>completed</status>\n<summary>Background command \"x\" completed (exit code 2)</summary>",
+        );
+        assert_eq!(
+            background(&[start], &[failed], None)[0].end,
+            DroneEnd::Failed
+        );
+    }
+
+    #[test]
+    fn a_monitor_says_its_last_line_and_ends_with_its_stream() {
+        let start = started(
+            1,
+            "Monitor",
+            &json!({"description": "Watch the build", "command": "tail -f log"}),
+            &json!({"taskId": "b2ogmzppt", "persistent": false}),
+        );
+        let tick = told(
+            2,
+            "<task-id>b2ogmzppt</task-id>\n<summary>Monitor event: \"Watch\"</summary>\n<event>mon-tick-2</event>",
+        );
+        let seen = background(
+            std::slice::from_ref(&start),
+            std::slice::from_ref(&tick),
+            None,
+        );
+        assert_eq!(seen[0].source, DroneSource::Monitor);
+        assert_eq!(seen[0].last.as_deref(), Some("mon-tick-2"));
+        assert_eq!(seen[0].ended_at, None);
+        let end = told(
+            5,
+            "<task-id>b2ogmzppt</task-id>\n<status>completed</status>\n<summary>Monitor \"Watch\" stream ended</summary>",
+        );
+        let seen = background(&[start], &[tick, end], None);
+        assert_eq!(seen[0].ended_at, Some(5000));
+        assert_eq!(seen[0].last.as_deref(), Some("mon-tick-2"));
+    }
+
+    #[test]
+    fn a_stop_that_does_not_list_a_task_ends_it_and_a_subagents_commands_are_not_the_agents() {
+        let start = started(
+            1,
+            "Bash",
+            &json!({"command": "sleep 9", "run_in_background": true}),
+            &json!({"backgroundTaskId": "t1"}),
+        );
+        let mut own = started(
+            2,
+            "Bash",
+            &json!({"command": "sleep 9", "run_in_background": true}),
+            &json!({"backgroundTaskId": "t2"}),
+        );
+        own.payload = own
+            .payload
+            .replace("{\"tool_name", "{\"agent_id\":\"a\",\"tool_name");
+        let mut stop = event(
+            5,
+            "Stop",
+            &json!({"background_tasks": [{"id": "t1", "status": "running"}]}),
+        );
+        stop.received_at = 5000;
+        let seen = background(&[start.clone(), own.clone()], &[], Some(&stop));
+        assert_eq!(seen.len(), 1, "{seen:?}");
+        assert_eq!(seen[0].ended_at, None);
+        stop.payload = json!({"background_tasks": []}).to_string();
+        let seen = background(&[start, own], &[], Some(&stop));
+        assert_eq!(seen[0].ended_at, Some(5000));
     }
 
     #[test]

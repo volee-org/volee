@@ -25,7 +25,8 @@ daemon does not have, so no other client could apply it.
   (`records.close_mission`) and `volee mission close` all call it. It refuses
   while an agent of the mission works, waits for the person (permission,
   question, dialog), stopped on an error, or has a subagent working. Finished
-  work no longer holds it open.
+  work no longer holds it open. The client judges it on a fresh reading right
+  before it stops the first agent: the plan the person read may be minutes old.
 - `volee mission close <name> [--summary <line>] [--dry-run] [--json]` does what
   `space a c` does. A refusal is printed on stderr, with a non-zero exit code.
   `--dry-run` and the window of `space a c` say, before anything happens, what
@@ -46,8 +47,13 @@ daemon does not have, so no other client could apply it.
      with what, how many and where said. Only `--remove <worktree>`, naming it,
      lets them go: a yes to closing the mission is not that consent, and a
      lead never adds it without asking the person per worktree. Uncommitted
-     changes and unlanded commits keep a worktree too, counted in the report;
-  4. branches always stay, nothing is merged or pushed;
+     changes and unlanded commits keep a worktree too, counted in the report.
+     Since 0.22.0 the rule (`volee_git::sensitive`) is the daemon's: `c` in
+     Worktrees shows and applies it too, and nothing is removed without it.
+     `c` has no way to give the files up, the person moves or deletes them;
+  4. branches always stay (since 0.22.0, but those
+     [0035](0035-closing-deletes-proven-branches.md) lets go), nothing is
+     merged or pushed;
   5. the daemon records the mission as closed, with its day and line, and
      writes the journal entry (`close`), which says who did it: the person, or
      the agent that ran the command because the person asked.
@@ -126,7 +132,7 @@ and not on the `state` field, so it holds whatever Claude Code reports.
 - The L3 protection (sensitive items) applies as for any close.
 - Not part of this version: waking the coordinator when a worker finishes.
 
-## Programs that seem left (0.21.0: said, never stopped)
+## Programs that seem left (0.21.0: said, never stopped; changed in 0.22.0)
 
 Closing stops the mission's agents and sends no signal to anything else. It
 says what it saw. A program **seems** left by the mission when it descends
@@ -138,4 +144,50 @@ reused pid is not). `--dry-run` and the `space a c` window show the ones
 running now; the final account shows the survivors, with name, pid, since and
 directory. A worktree where one still runs is kept, and the reason names it.
 The caller's own line (this process and its ancestors) is never listed.
-Stopping programs is a later decision.
+Since 0.22.0 closing stops those that are proven to be the mission's:
+[ADR 0035](0035-closing-deletes-proven-branches.md).
+
+## Closing again takes up what stayed (0.22.0)
+
+A close can end with something in place: an agent that did not stop, a
+worktree whose removal failed, whose work had not landed or that held ignored
+files. The mission was then closed for the daemon, and a second close, even
+with the `--remove` the report proposed, answered that no such mission was
+open.
+
+- The record of a worker that stays keeps the name of the mission that left it
+  (`LaunchRecord.left_by`), while it moves under the lead. A coordinator that
+  could not be stopped stays the same way, as one more agent of the lead.
+- `volee mission close <name>` on a closed mission, or `space a c` on an agent
+  it left, plans again for those agents only, with the same refusal, the same
+  rules and the same window. What is tidied is taken back; what still has a
+  reason to stay keeps its record. The mission keeps the day and the line of
+  its first close, and the journal gets a line of its own.
+- With nothing left, it says so and exits with 0: closing twice is not an
+  error. An open mission of the same name always comes first.
+- One removal that fails no longer stops the others. If the daemon cannot
+  record the close, the mission is still open, the whole account of what was
+  done comes before the error, and the same command goes on from there.
+
+Rejected: a "closing" state in the daemon. It would have to be left by hand
+when a worktree stays for a good reason, and every reader of missions would
+have to know a third state. What remains is read from the machine each time,
+so nothing can say that a step was done when it was not.
+
+## Closing says where it is, and is done when it says so (0.22.0)
+
+A close of four agents took more than two minutes and printed nothing. Before
+each removal the daemon read every worktree of every repository again, one
+`gh` call each: 23 s for the 31 worktrees of one repository. Now:
+
+- the agents are stopped at the same time;
+- the daemon reads only the worktree it is about to judge again (0.9 s), and
+  the full list eight worktrees at a time (10 s for the same 31);
+- `volee mission close` says each step on stderr as it happens. The report
+  alone goes to stdout, so `--json` stays clean;
+- the daemon answers once its own view shows the mission closed, so that
+  `volee mission ls` right after does not list it as open.
+
+A mission made by a link (`L`, `volee link`) is open until it is closed, like
+one volee launched. It used to vanish, neither open nor closed, with the
+session of its coordinator, and closing it was refused.

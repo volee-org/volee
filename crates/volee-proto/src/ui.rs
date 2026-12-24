@@ -103,6 +103,26 @@ pub struct Snapshot {
     /// ones, the newest first.
     #[serde(default)]
     pub missions: Vec<MissionCard>,
+    /// The last requests that stopped waiting, and how, the oldest first.
+    #[serde(default)]
+    pub settled: Vec<Settled>,
+    /// Whether the person lets a lead answer their questions for them now
+    /// (`lead.answers` in `config.lua`, ADR 0031).
+    #[serde(default)]
+    pub lead_answers: bool,
+}
+
+/// A held request that no longer waits.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settled {
+    /// The id its card had.
+    pub id: String,
+    /// The session that asked.
+    pub session_id: String,
+    /// What it was: a permission or a question.
+    pub kind: DecisionKind,
+    /// How it ended, after "it was": `answered by the lead boss`.
+    pub how: String,
 }
 
 /// A mission volee launched.
@@ -150,6 +170,14 @@ pub struct UiAgent {
     pub mission: Option<String>,
     /// What its mission is for.
     pub objective: Option<String>,
+    /// The closed mission that left it behind, with its worktree: closing
+    /// that mission again takes it up.
+    #[serde(default)]
+    pub left_by: Option<String>,
+    /// The id of the launch volee started it with: the value of
+    /// `VOLEE_LAUNCH` in what it runs.
+    #[serde(default)]
+    pub launch: Option<String>,
     /// What it does now, as Claude Code reports it.
     pub state: Option<AgentState>,
     /// What it waits for, in words, when it waits.
@@ -187,8 +215,11 @@ pub struct UiAgent {
     pub model: Option<String>,
     /// How much of the context window the last reply used, estimated.
     pub context_percent: Option<u8>,
-    /// The subagents it started, oldest first.
-    pub subagents: Vec<Subagent>,
+    /// What it launched and that runs or just ended, oldest first: its
+    /// subagents, background commands, monitors and programs. The name on the
+    /// socket is the older one: a window older than the daemon reads it too.
+    #[serde(rename = "subagents")]
+    pub drones: Vec<Drone>,
     /// The newest hook volee received from it is a stop: it ended its turn
     /// and nothing it did came after.
     #[serde(default)]
@@ -209,10 +240,47 @@ pub struct UiAgent {
     /// What it was told of its role, and whether that arrived.
     #[serde(default)]
     pub role_notice: Option<crate::notice::NoticeView>,
+    /// The newest report volee made for it about the agents under it, and
+    /// whether it arrived (ADR 0030).
+    #[serde(default)]
+    pub report: Option<crate::report::ReportView>,
     /// It waits and volee has received no hook from it: why, when the
     /// settings of its project say, with the command that fixes it.
     #[serde(default)]
     pub hooks_lead: Option<String>,
+    /// One short sentence on what the agent is for, when volee has one.
+    #[serde(default)]
+    pub description: Option<Description>,
+}
+
+impl UiAgent {
+    /// Whether a subagent of it is at work. What else it launched (a command,
+    /// a program) may run for ever and says nothing of its own work.
+    #[must_use]
+    pub fn runs_a_subagent(&self) -> bool {
+        self.drones
+            .iter()
+            .any(|d| d.source == DroneSource::Subagent && d.ended_at.is_none())
+    }
+}
+
+/// What an agent is for, in a line, and where that line comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Description {
+    /// The sentence, in the person's language.
+    pub text: String,
+    /// Who wrote it.
+    pub by: DescribedBy,
+}
+
+/// Who wrote a [`Description`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DescribedBy {
+    /// A small model, from the agent's task.
+    Model,
+    /// No model was used: the first sentence of the task, cut cleanly.
+    Excerpt,
 }
 
 /// A message an agent sent with `SendMessage`: to whom and when, not what.
@@ -243,19 +311,62 @@ pub struct Changes {
     pub pull_request: Option<u64>,
 }
 
-/// A subagent of a session.
+/// What a drone is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DroneSource {
+    /// A subagent, which Claude Code ran inside the session.
+    #[default]
+    Subagent,
+    /// A command the agent ran in the background.
+    Command,
+    /// A monitor the agent started: a command whose lines wake it.
+    Monitor,
+    /// A program the agent launched that still runs, found in the process
+    /// tree (or by the launch tag), for any agent.
+    Program,
+}
+
+/// How a drone ended.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DroneEnd {
+    /// It ended well, or volee cannot say it did not.
+    #[default]
+    Done,
+    /// It ended in error, was killed or was stopped.
+    Failed,
+}
+
+/// Something an agent launched, below it in the tree: a subagent, a command
+/// in the background, a monitor or a program that still runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Subagent {
-    /// Claude Code's id for it.
+pub struct Drone {
+    /// Claude Code's id for it, or the process id of a program.
     pub id: String,
-    /// Its type, such as `Explore`.
+    /// What it is called: a subagent's type such as `Explore`, `bash`,
+    /// `monitor` or the program's name.
     pub kind: String,
-    /// What it was asked to do, when known.
+    /// What it was asked to do, or its command shortened, when known.
     pub task: Option<String>,
+    /// What it is.
+    #[serde(default)]
+    pub source: DroneSource,
     /// When it started, in milliseconds since the Unix epoch.
     pub started_at: i64,
     /// When it ended; `None` while it runs.
     pub ended_at: Option<i64>,
+    /// How it ended, once it has.
+    #[serde(default)]
+    pub end: DroneEnd,
+    /// Its last line, when volee can know it without reading a file Claude
+    /// Code keeps for itself.
+    #[serde(default)]
+    pub last: Option<String>,
+    /// The whole command of a command or a monitor, for the daemon itself: it
+    /// tells its process apart from what else runs. Never sent.
+    #[serde(skip)]
+    pub command: Option<String>,
 }
 
 /// What a held request asks.

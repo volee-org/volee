@@ -79,6 +79,7 @@ volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
 
+An answer given through volee is an `Answered` event, by you or by the lead.
 `volee events` reads the database, so it works with the daemon stopped.
 
 `volee mission close` closes a mission exactly as `space a c` does, with the
@@ -91,14 +92,21 @@ A coordinator that Claude Code lists as working although it ended its turn
 at work) makes the command refuse and name `--frozen`, which confirms that
 it may be closed past; `--dry-run` says so without the option. An agent
 really at work, or waiting for you, always blocks, with or without it.
-`--dry-run` and the final account list the programs that seem left by the
-mission and are still running (name, pid, since, directory): descendants of
-its agents, and programs whose directory is in one of its worktrees. None is
-stopped, and a worktree where one runs is kept.
+The programs its agents started and that outlive them are asked to quit, never
+forced, when they are proven to be the mission's. Those that only work in one
+of its worktrees are listed (name, pid, since, directory) and left alone. A worktree where a program
+still runs is kept. `--dry-run` says which is which.
 A worktree that holds files git ignores and nothing else keeps (not build
 outputs) stays, and the report says what, how many and where; `--remove
 <worktree>` (its folder, branch or a worker's name; repeatable) is the
 person's consent to lose them, worktree by worktree.
+With a worktree goes the local branch volee created for it, when its work is
+proven in the base ([ADR 0035](../adr/0035-closing-deletes-proven-branches.md));
+the report names each branch, why it goes or stays, and how to bring one back.
+On a mission that is closed already, the command takes up what the first close
+left (a worktree that was kept, an agent that did not stop), by the same rules;
+`--json` then says `"resumed": true`. With nothing left it says so and exits
+with 0.
 Run by an agent (a lead you asked to close it), the journal names that agent;
 it never stops the session that runs it.
 
@@ -125,12 +133,57 @@ inside volee). A lead and a coordinator are told to launch with these
 commands, so that what they start lands beside them.
 
 ```sh
+volee answer <agent> [--question <id>] "<answer>" ["<answer>" ...]
+```
+
+answers the question an agent asked, held in volee, as you would in the
+interface: one answer per question, in order, in words or by the number of the
+choice. `--question` says which question you answer, by the id its report
+gives; you need it only when the agent asks several. The command says back the
+question and the answer. Typed by an agent, it always needs `--question`, so
+that an answer never goes to another question than the one it read, and it is
+refused, unless that agent is the lead above the one that asks and you let it
+([`lead.answers`](configuration.md#lead)). It never answers a permission, and a
+question that waits in its own terminal is answered there.
+
+`volee link` typed by an agent is refused too, unless it is a lead and
+the session is under no other lead.
+
+```sh
+volee merge <agent> [--dry-run]
+volee tidy <worktree> [--dry-run]
+```
+
+merge the finished work of an agent, and remove a worktree whose work landed,
+exactly as `space g m` and `c` (in Worktrees) do: the same checks, and the
+branch stays. A worktree is given by its path, its folder or its branch. You
+can ask your lead to do it: typed by an agent, they are refused unless it is a
+lead and the agent, or the worktree, is under it. A lead is also refused what
+you would have to look at (a guessed base, failing tests or checks, files git
+ignores), with the key to do it yourself. The Journal names the lead
+([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
+
+```sh
 volee propose -- git push -u origin my-branch
 ```
 
 types the command at the prompt of a shell in a pane beside yours and **does
 not run it**: go to the pane and press Enter. The pane does not take the
 keyboard.
+
+## Sound
+
+```sh
+volee sound status               # what plays, with which player (also in `volee doctor`)
+volee sound ls                   # the system sounds you can name
+volee sound test [kind]          # play one once: question (default), permission, finished
+volee sound set volume 40        # kept in sound.json; config.lua wins
+volee sound set name Hero
+volee sound set permission.enabled on
+```
+
+The keys are `enabled`, `volume`, `name` and `<kind>.<enabled|name>`; see
+[`sound`](configuration.md#sound).
 
 ## Themes and completions
 

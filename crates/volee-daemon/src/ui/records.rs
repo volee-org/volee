@@ -7,15 +7,13 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{MissionCard, Place, UiAgent};
 
 /// The open records that must still be shown once their session ended: those
-/// of a mission, and those of who asked for one.
+/// of a mission, those a closed one left, and those of who asked for one or for
+/// a worker (its worker reports to it, and that brings it back).
 pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchRecord> {
-    let asked: BTreeSet<&str> = records
-        .iter()
-        .filter(|r| r.mission.is_some())
-        .filter_map(|r| r.parent.as_deref())
-        .collect();
+    let asked: BTreeSet<&str> = records.iter().filter_map(|r| r.parent.as_deref()).collect();
     records.iter().filter(move |record| {
         record.mission.is_some()
+            || record.left_by.is_some()
             || record
                 .session_id
                 .as_deref()
@@ -24,9 +22,17 @@ pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchR
 }
 
 /// Marks the agents that stay listed after their session ended.
-pub(super) fn keep(records: &[LaunchRecord], agents: &mut [UiAgent]) {
+/// One a closed mission left does only while `in_worktree` says it still has
+/// one: after that, nothing of it is left to tidy.
+pub(super) fn keep(
+    records: &[LaunchRecord],
+    agents: &mut [UiAgent],
+    in_worktree: &dyn Fn(&UiAgent) -> bool,
+) {
     let kept: BTreeSet<String> = lasting(records)
-        .filter_map(|record| Some(agent_of(record, agents)?.session_id.clone()))
+        .filter_map(|record| Some((record, agent_of(record, agents)?)))
+        .filter(|(record, agent)| record.left_by.is_none() || in_worktree(agent))
+        .map(|(_, agent)| agent.session_id.clone())
         .collect();
     for agent in agents {
         agent.kept = kept.contains(&agent.session_id);
@@ -78,6 +84,8 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
             agent.place = record.kind;
             agent.mission.clone_from(&record.mission);
             agent.objective.clone_from(&record.objective);
+            agent.left_by.clone_from(&record.left_by);
+            agent.launch = Some(record.id.clone());
             agent.parent = None;
         }
     }
@@ -180,17 +188,22 @@ mod tests {
         mission.parent = Some("l".into());
         let mut worker = record(Place::Worker, "cart", Some("w"));
         worker.mission = Some("refunds".into());
+        let solo_boss = record(Place::Lead, "solo-boss", Some("sb"));
+        let mut asked = record(Place::Worker, "asked", Some("a"));
+        asked.parent = Some("sb".into());
         let records = [
             record(Place::Lead, "boss", Some("l")),
             record(Place::Lead, "idle-boss", Some("i")),
             mission,
             worker,
             record(Place::Worker, "solo", Some("s")),
+            solo_boss,
+            asked,
         ];
         let kept: Vec<_> = lasting(&records).map(|r| r.name.as_str()).collect();
-        assert_eq!(kept, ["boss", "refunds", "cart"]);
+        assert_eq!(kept, ["boss", "refunds", "cart", "solo-boss"]);
         let mut agents = vec![agent("l", "boss", "/work"), agent("s", "solo", "/work")];
-        keep(&records, &mut agents);
+        keep(&records, &mut agents, &|_| false);
         assert!(agents[0].kept && !agents[1].kept);
         assert_eq!(
             open_missions(&records),
@@ -200,6 +213,21 @@ mod tests {
                 ..MissionCard::default()
             }]
         );
+    }
+
+    #[test]
+    fn what_a_closed_mission_left_stays_listed_while_it_has_a_worktree() {
+        let mut left = record(Place::Worker, "cart", Some("w"));
+        left.left_by = Some("refunds".into());
+        let records = [left];
+        let mut agents = vec![agent("w", "cart", "/work/.claude/worktrees/cart")];
+        link(&records, &mut agents);
+        assert_eq!(agents[0].left_by.as_deref(), Some("refunds"));
+        assert_eq!(agents[0].mission, None);
+        keep(&records, &mut agents, &|_| true);
+        assert!(agents[0].kept);
+        keep(&records, &mut agents, &|_| false);
+        assert!(!agents[0].kept);
     }
 
     #[test]

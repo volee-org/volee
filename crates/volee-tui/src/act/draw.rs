@@ -575,13 +575,14 @@ fn end(app: &App, buffer: &mut Buffer, area: Rect, session: &str, target: &Targe
         }
     };
     wrapped(&mut lines, &how, width, fg(theme::TEXT));
-    let running = agent.subagents.iter().any(|s| s.ended_at.is_none());
+    let running = agent.drones.iter().any(|d| d.ended_at.is_none());
     let lost = match app.own_status(agent) {
         Status::Working => Some("It is working: its turn stops here."),
         Status::Permission | Status::Question | Status::Waiting => {
             Some("It waits for you: what it asks is dropped.")
         }
-        _ if running => Some("A subagent of it is working: it stops too."),
+        _ if agent.runs_a_subagent() => Some("A subagent of it is working: it stops too."),
+        _ if running => Some("What it launched and still runs may stop with it."),
         _ => None,
     };
     if let Some(lost) = lost {
@@ -641,6 +642,7 @@ fn close_mission(
     for line in plan.expected().lines().into_iter().skip(1) {
         let style = if line.starts_with("Not touched")
             || line.starts_with("Kept")
+            || line.starts_with("Keeps")
             || line.starts_with("Needs your confirmation")
         {
             fg(theme::YELLOW)
@@ -657,6 +659,16 @@ fn close_mission(
             fg(theme::TEXT),
         );
     }
+    if plan.resumed {
+        small(
+            buffer,
+            area,
+            &format!("tidy what {name} left?"),
+            &lines,
+            "↵ tidy   esc cancel",
+        );
+        return;
+    }
     blank(&mut lines);
     wrapped(
         &mut lines,
@@ -667,7 +679,7 @@ fn close_mission(
     typed_box(&mut lines, typed, width);
     wrapped(
         &mut lines,
-        "Branches stay. A worker that stays moves under the lead.",
+        "No other branch is deleted. A worker that stays moves under the lead.",
         width,
         fg(theme::DIM),
     );
@@ -1090,6 +1102,10 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
         let by = match (entry.automatic, entry.kind.as_str()) {
             // A mission an agent closed because the person asked it to.
             (true, "close") => "agent",
+            // A question the lead answered for the person (ADR 0031), and
+            // what it did as the person asked it (ADR 0036).
+            (true, "answer" | "tidy") => "lead",
+            (true, "merge") if entry.message.contains("by agent ") => "lead",
             (true, _) => "auto",
             (false, _) => "you",
         };

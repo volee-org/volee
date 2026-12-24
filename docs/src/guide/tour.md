@@ -133,8 +133,8 @@ diff in your own tool, <kbd>r</kbd> asks Claude Code for a read-only review
 
 <kbd>m</kbd> then <kbd>y</kbd> merges the commit you read, through your pull
 request on GitHub or a merge commit locally. Nothing is forced, no branch is
-deleted, and the Journal records it. A lead or a coordinator never merges: the
-finished work of its workers reaches you like any other.
+deleted, and the Journal records it. A coordinator never merges, and a lead
+only the work you tell it to: finished work reaches you, whoever it is for.
 
 ## <span class="step">7</span> Nothing to learn by heart
 

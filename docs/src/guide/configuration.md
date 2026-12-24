@@ -9,6 +9,7 @@ or `$VOLEE_CONFIG_DIR`). Every file is optional.
 | `repos.json` | Repositories added without editing Lua | `volee repos add`, `rm`, the setup | When it changes |
 | `rules.lua` | Risk, review, merge and held questions | You | When it changes |
 | `tui.json` | The theme chosen in the interface | volee | When the interface starts |
+| `sound.json` | The sounds chosen in the interface or with `volee sound set` | volee | At each sound |
 
 Rules are covered in [Rules files](../reference/rules.md), since a repository
 can bring its own. The other files are described here.
@@ -21,7 +22,8 @@ volee config path                          # where it is
 ```
 
 Restart the daemon after changing `config.lua` (`volee daemon stop`; the next
-command starts it). A `config.lua` written while the daemon runs without one is
+command starts it), except for [`lead`](#lead) and [`sound`](#sound), which are
+read again by themselves. A `config.lua` written while the daemon runs without one is
 picked up as it is.
 
 ## config.lua
@@ -112,17 +114,94 @@ The review is Claude Code's `/code-review`, run read-only in the agent's
 worktree, and it uses your Claude account. The model and the number of
 reviewers come from the [rules](../reference/rules.md).
 
+## descriptions
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | Whether each agent gets a one-line description. |
+| `model` | `true` | `false`: the line is the first sentence of the task and no model is called. |
+| `language` | unset | The language to write in, in words (`"french"`). Unset: the `language` setting of Claude Code, else the language of your messages, else the system's. |
+| `model_name` | `"haiku"` | The model Claude Code runs. |
+| `timeout` | `90` | Seconds one description may take. |
+
+The line says what an agent is for. It is written once, from the task the agent
+was given or the first thing you asked, by a small model run with no tool and no
+hook on your Claude account (about twenty calls on a day with twenty agents),
+and again only when the task really changes. It shows in the card (`o`) and
+under an idle card in the tree. See
+[ADR 0033](../adr/0033-agent-description.md).
+
 ## claude
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `command` | `"claude"` | The Claude Code program volee runs itself: the review and the resume of a stopped session. Set it when `claude` is not on the daemon's `PATH`. |
 
+## reports
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | When a worker ends its turn, fails or asks, the agent above it (its coordinator or its lead) gets a short report, and a lead hears when a coordinator and all its workers rest ([ADR 0030](../adr/0030-reports-to-the-parent.md)). |
+| `wake` | `true` | A parent at rest is woken on its socket, or resumed when its session stopped, at most once a minute. `false`: the report waits for its next turn. |
+
+## lead
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `answers` | `false` | `true`: the lead above an agent may answer, in your place, a question that agent asks with its question tool, at any depth ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md)). Its yes counts as yours, to publish or to install included. You may still answer first; the Journal says who did. Tool permissions and questions asked with `ask_human` stay yours: volee refuses them from any agent. A yes to losing something (unpublished work, ignored files, an unproven branch) is yours too, but there volee can only tell the lead to leave it to you: it cannot guess what a free question means. A question the lead may answer makes no sound and no notification for two minutes (half of its hold when that is shorter), then calls you if nobody answered; it calls you at once when no lead can answer it. |
+
+This one is read as soon as the file changes, without restarting the daemon.
+Agents already running keep the instructions they started with.
+
 ## notifications
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `true` | A system notification (`osascript` on macOS, `notify-send` elsewhere) when an agent starts waiting for you and no volee interface is open. |
+
+## sound
+
+A sound when an agent needs you. The daemon plays it, so you hear a question
+with no interface open; see [Sound](interface.md#sound) for how to choose it
+without editing this file.
+
+```lua
+return {
+  sound = {
+    enabled = true,
+    volume = 70,
+    name = "Glass",
+    question   = { enabled = true },
+    permission = { enabled = false, name = "Ping" },
+    finished   = { enabled = false, name = "Hero" },
+  },
+}
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | `false`: never a sound. |
+| `volume` | `70` | 0 to 100. `0` is silence. |
+| `name` | per kind | The sound of every kind that names none: a system sound (`volee sound ls`) or the path of a file (`~/` works). |
+| `question` | on | A question for you (`AskUserQuestion`, or `ask_human` from any AI). `{ enabled, name }`. |
+| `permission` | off | A permission request. `{ enabled, name }`. |
+| `finished` | off | An agent finished work that is not merged. `{ enabled, name }`. |
+| `player` | the system's | A command line that plays instead of the system's player. It gets the sound file and the volume (0 to 100) as its last two arguments. `"none"` plays nothing. |
+
+The system's player is `afplay` on macOS, then `paplay`, `pw-play` or
+`canberra-gtk-play` on Linux, found on the daemon's `PATH`. The system sounds
+are those of `/System/Library/Sounds` and `~/Library/Sounds` (macOS) and of the
+freedesktop sound theme (Linux). `canberra-gtk-play` has no volume: the
+system's is used. `volee doctor` says which player and which sounds were found.
+
+One sound at most per change on the screen, and one every three seconds: several
+questions that arrive together are one sound. A question you answered in the
+terminal before volee noticed it plays nothing. Finished work that was
+already finished when the daemon started plays nothing either.
+
+`volee sound set` and the sound window write `sound.json` beside `config.lua`;
+a key that `config.lua` sets wins, key by key. The daemon reads both at each
+sound, so a change applies without a restart.
 
 ## diff and editors
 

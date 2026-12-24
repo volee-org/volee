@@ -100,6 +100,15 @@ impl Store {
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
+    /// When the first hook event of `session_id` was received.
+    pub fn first_hook_at(&self, session_id: &str) -> Result<Option<i64>, StoreError> {
+        Ok(self.connection.query_row(
+            "SELECT min(received_at) FROM hook_events WHERE session_id = ?1",
+            [session_id],
+            |row| row.get(0),
+        )?)
+    }
+
     /// The newest `limit` events of `session_id` whose name is one of
     /// `events` and whose payload contains `containing`, oldest first.
     pub fn hook_events_named(

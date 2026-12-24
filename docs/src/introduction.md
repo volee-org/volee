@@ -23,6 +23,11 @@ What you get:
 - **The agent's own screen** when you need it, inside volee (`ctrl+q` goes
   back to volee) or in its pane.
 - **Work handed out** from the same interface: a worker, a mission, a lead.
+- **Agents that hear each other.** When a worker ends, fails or asks, the agent
+  above it is told and woken. If you let it, your lead answers its agents'
+  questions for you ([`lead`](guide/configuration.md#lead), off by default).
+- **A sound** when an agent asks you a question, and a line on each agent that
+  says what it is for.
 - **Your rules**, in Lua: what is risky, how it is reviewed, what may merge by
   itself.
 
@@ -36,7 +41,9 @@ hook that asked for it.
 The daemon never starts an agent, never holds a terminal and never types into
 one. An agent starts only when you ask, and the only keys volee ever relays are
 the ones you type in the [live view](guide/interface.md#the-live-view), while
-it is open. Nothing leaves your machine but what Claude Code, git and `gh`
+it is open. The only messages it sends are a fix request you ask for, and a
+short report to the agent above a worker that ends, fails or asks, which wakes
+it ([ADR 0030](adr/0030-reports-to-the-parent.md)). Nothing leaves your machine but what Claude Code, git and `gh`
 send themselves.
 
 volee works in a plain terminal. Rex, tmux and herdr are optional adapters, at

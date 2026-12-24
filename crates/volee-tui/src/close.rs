@@ -10,7 +10,8 @@
 //! 2. a worker's worktree is removed only by the Worktrees rule (ADR 0006):
 //!    work proven delivered, clean tree, no agent inside; else it stays, with
 //!    the reason;
-//! 3. branches always stay;
+//! 3. with a worktree goes the local branch volee created for it, when its
+//!    content is proven in the base (ADR 0035); any other branch stays;
 //! 4. the daemon records the mission as closed. The workers that stay move
 //!    under the lead.
 //!
@@ -22,18 +23,18 @@ use std::thread;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use volee_git::sensitive::{self, Sensitive};
 use volee_mux::Vars;
-use volee_proto::act::{TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy};
-use volee_proto::blocking;
+use volee_proto::act::{BranchFate, TidyWorktree, WorktreeRow, WorktreesList, WorktreesTidy};
+use volee_proto::blocking::{self, BlockingError};
 use volee_proto::methods::Empty;
-use volee_proto::mission::{display_name, frozen, frozen_line, refusal};
-use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
-use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent};
+use volee_proto::mission::{display_name, frozen, frozen_line, parts, refusal, resumed};
+use volee_proto::records::{CloseMissionParams, EndingParams, RecordsCloseMission};
+use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent, UiSubscribe};
 
 use crate::end::{self, Target};
 
-use programs::Program;
-use sensitive::Sensitive;
+use programs::{Program, Ties};
 
 /// What the client needs to reach the machine.
 #[derive(Clone, Debug)]
@@ -46,6 +47,8 @@ pub struct Reach {
     pub claude: String,
     /// The environment the multiplexers are found from.
     pub env: Vars,
+    /// How the running programs are read.
+    pub machine: programs::ReadMachine,
 }
 
 /// An agent to stop.
@@ -76,7 +79,7 @@ pub struct Note {
 }
 
 /// A worktree to remove once its agents are gone.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tidy {
     /// The workers it holds.
     pub name: String,
@@ -84,10 +87,24 @@ pub struct Tidy {
     pub repo: PathBuf,
     /// The worktree.
     pub path: PathBuf,
-    /// Its branch, which stays.
+    /// Its branch.
     pub branch: String,
+    /// What becomes of its local branches: planned, then done.
+    pub branches: Vec<BranchFate>,
     /// The person agreed, by name, to lose the ignored files it holds.
     pub consented: bool,
+}
+
+impl Tidy {
+    /// The note that says why it stays after all.
+    fn stays(&self, why: String) -> Note {
+        Note {
+            name: self.name.clone(),
+            branch: Some(self.branch.clone()),
+            why,
+            ..Note::default()
+        }
+    }
 }
 
 /// What closing a mission will do, decided before it does anything.
@@ -105,14 +122,22 @@ pub struct Plan {
     pub kept: Vec<Note>,
     /// The workers that stay, which move under the lead.
     pub under_lead: Vec<String>,
+    /// The mission is closed already: this takes up what that close left.
+    pub resumed: bool,
     /// Coordinators listed as working that seem frozen: closing past them
     /// needs the person's confirmation.
     pub frozen: Vec<String>,
     /// The processes of the agents to stop: what runs under them is read
     /// before they are stopped.
     pub roots: Vec<u32>,
-    /// Programs that seem left by the mission, as far as the plan could see
-    /// (set where the machine is read, `plan_for`). Nothing is signalled.
+    /// The launches of the mission's agents that are stopped or ended.
+    pub launches: Vec<String>,
+    /// The sessions of those agents.
+    pub sessions: Vec<String>,
+    /// The worktrees of the mission's agents, those that stay too.
+    pub places: Vec<PathBuf>,
+    /// Programs tied to the mission, as far as the plan could see (set where
+    /// the machine is read, `plan_for`), and whether each is stopped.
     pub programs: Vec<Program>,
 }
 
@@ -123,6 +148,8 @@ pub struct Report {
     pub mission: String,
     /// Nothing was done: this is what would.
     pub dry_run: bool,
+    /// The mission was closed already: this is about what that close left.
+    pub resumed: bool,
     /// Agents stopped.
     pub stopped: Vec<String>,
     /// Agents left alone, with why.
@@ -131,10 +158,14 @@ pub struct Report {
     pub tidied: Vec<Tidy>,
     /// Worktrees kept, with why.
     pub kept: Vec<Note>,
+    /// Worktrees the daemon was asked to remove without saying what it did.
+    pub unknown: Vec<Note>,
     /// Coordinators that seemed frozen, closed past on confirmation.
     pub frozen: Vec<String>,
-    /// Programs that seem left running by the mission, not stopped: what ran
-    /// under its agents or in its worktrees and is still alive.
+    /// Programs the mission had left running, stopped.
+    pub ended: Vec<Program>,
+    /// Programs that seem left by the mission and still run: not proven its
+    /// own, or that did not quit.
     pub left: Vec<Program>,
 }
 
@@ -178,8 +209,9 @@ fn detailed(why: String, sensitive: &Sensitive) -> String {
         } else {
             "commits"
         };
+        let then = if why.contains(": ") { ";" } else { ":" };
         format!(
-            "{why}: {} {commits} the base does not have",
+            "{why}{then} {} {commits} the base does not have",
             sensitive.ahead
         )
     } else {
@@ -211,16 +243,18 @@ pub fn plan(
     }
     let mut plan = Plan {
         mission: mission.to_owned(),
+        resumed: resumed(snapshot, mission),
         frozen: frozen(snapshot, mission),
         ..Plan::default()
     };
     // A lead is never part of what closing tidies.
-    let agents: Vec<&UiAgent> = snapshot
-        .agents
-        .iter()
-        .filter(|a| a.mission.as_deref() == Some(mission) && a.place != Place::Lead)
+    let agents: Vec<&UiAgent> = parts(snapshot, mission)
+        .into_iter()
+        .filter(|a| a.place != Place::Lead)
         .collect();
     let mut unplaced: Vec<&str> = Vec::new();
+    // Ended, though the snapshot and the worktrees still show them.
+    let mut ended: Vec<&UiAgent> = Vec::new();
     for agent in agents.iter().filter(|a| a.alive) {
         let name = display_name(agent);
         if caller == Some(agent.session_id.as_str()) {
@@ -241,7 +275,7 @@ pub fn plan(
                 target,
             }),
             // It ended since the snapshot.
-            Err(why) if why.starts_with(ENDED) => {}
+            Err(why) if why.starts_with(ENDED) => ended.push(agent),
             Err(why) => {
                 plan.untouched.push(Note {
                     name,
@@ -258,21 +292,40 @@ pub fn plan(
         .filter(|a| plan.stop.iter().any(|s| s.session == a.session_id))
         .filter_map(|a| a.pid)
         .collect();
-    let stopping: Vec<&str> = plan.stop.iter().map(|s| s.name.as_str()).collect();
+    let gone: Vec<&&UiAgent> = agents
+        .iter()
+        .filter(|a| {
+            !a.alive
+                || plan.stop.iter().any(|s| s.session == a.session_id)
+                || ended.iter().any(|e| e.session_id == a.session_id)
+        })
+        .collect();
+    plan.launches = gone.iter().filter_map(|a| a.launch.clone()).collect();
+    plan.sessions = gone.iter().map(|a| a.session_id.clone()).collect();
+    let ended: Vec<String> = ended.into_iter().map(display_name).collect();
+    let stopping: Vec<&str> = plan
+        .stop
+        .iter()
+        .map(|s| s.name.as_str())
+        .chain(ended.iter().map(String::as_str))
+        .collect();
+    plan.places = agents
+        .iter()
+        .filter_map(|agent| place_of(agent, rows))
+        .filter(|row| !row.main)
+        .map(|row| row.path.clone())
+        .collect();
     // The worktrees already judged, and whether each stays.
     let mut seen: Vec<(&Path, bool)> = Vec::new();
     for agent in &agents {
-        let main = rows
-            .iter()
-            .filter(|r| agent.cwd.starts_with(&r.path))
-            .max_by_key(|r| r.path.components().count());
-        let Some(row) = main else {
+        let Some(row) = place_of(agent, rows) else {
             continue;
         };
         let name = display_name(agent);
         let mut stays = unplaced.contains(&agent.session_id.as_str());
         if row.main {
-            if agent.place == Place::Worker {
+            // Taken up again, only what can still be tidied counts.
+            if agent.place == Place::Worker && !plan.resumed {
                 plan.kept.push(Note {
                     name,
                     branch: agent.branch.clone(),
@@ -299,9 +352,11 @@ pub fn plan(
             plan.under_lead.push(agent.session_id.clone());
         }
     }
+    // A coordinator that cannot be placed stays too, for a second close; the
+    // one that asks is only itself.
     for agent in agents
         .iter()
-        .filter(|a| a.place == Place::Worker && a.alive)
+        .filter(|a| a.alive && caller != Some(a.session_id.as_str()))
     {
         if unplaced.contains(&agent.session_id.as_str())
             && !plan.under_lead.contains(&agent.session_id)
@@ -310,6 +365,13 @@ pub fn plan(
         }
     }
     Ok(plan)
+}
+
+/// The worktree an agent works in.
+fn place_of<'a>(agent: &UiAgent, rows: &'a [WorktreeRow]) -> Option<&'a WorktreeRow> {
+    rows.iter()
+        .filter(|row| agent.cwd.starts_with(&row.path))
+        .max_by_key(|row| row.path.components().count())
 }
 
 /// What closing does with one worktree.
@@ -336,13 +398,14 @@ fn judge(
             ..Note::default()
         });
     }
-    let lost = !sensitive.ignored.is_empty();
-    if lost && !allowed(allow, &names, row) {
+    let lost = sensitive.lost_words();
+    let consented = lost.is_some();
+    if let Some(why) = lost.filter(|_| !allowed(allow, &names, row)) {
         // Clean to git, but not empty: only the person may give it up.
         return Judged::Kept(Note {
             name: names,
             branch: row.branch.clone(),
-            why: lost_words(&sensitive),
+            why,
             consent: Some(consent_word(row)),
         });
     }
@@ -351,16 +414,9 @@ fn judge(
         repo: row.repo.clone(),
         path: row.path.clone(),
         branch: row.branch.clone().unwrap_or_default(),
-        consented: lost,
+        branches: row.branches.clone(),
+        consented,
     })
-}
-
-/// What the person would lose, said so that they can decide.
-fn lost_words(sensitive: &Sensitive) -> String {
-    format!(
-        "it holds files git ignores and nothing else keeps, which removing it would lose: {}",
-        sensitive.ignored_words()
-    )
 }
 
 /// What names a worktree in `--remove`: its folder.
@@ -395,10 +451,33 @@ fn still_kept(row: &WorktreeRow, stopping: &[&str]) -> Option<String> {
 }
 
 impl Plan {
+    /// What ties a program to this close; `others` are the other living
+    /// agents.
+    fn ties(&self, others: Vec<u32>) -> Ties {
+        Ties {
+            roots: self.roots.clone(),
+            launches: self.launches.clone(),
+            sessions: self.sessions.clone(),
+            trees: self.trees(),
+            places: self.places.clone(),
+            others,
+        }
+    }
+
     /// The worktrees to remove, where a program may run.
     #[must_use]
     pub fn trees(&self) -> Vec<PathBuf> {
         self.tidy.iter().map(|t| t.path.clone()).collect()
+    }
+
+    /// Whether there is nothing to stop, tidy or keep.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.stop.is_empty()
+            && self.tidy.is_empty()
+            && self.kept.is_empty()
+            && self.untouched.is_empty()
+            && !self.programs.iter().any(|p| p.proven)
     }
 
     /// What would happen, as a report.
@@ -407,12 +486,20 @@ impl Plan {
         Report {
             mission: self.mission.clone(),
             dry_run: true,
+            resumed: self.resumed,
             stopped: self.stop.iter().map(|s| s.name.clone()).collect(),
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),
             kept: self.kept.clone(),
+            unknown: Vec::new(),
             frozen: self.frozen.clone(),
-            left: self.programs.clone(),
+            ended: self.programs.iter().filter(|p| p.proven).cloned().collect(),
+            left: self
+                .programs
+                .iter()
+                .filter(|p| !p.proven)
+                .cloned()
+                .collect(),
         }
     }
 }
@@ -426,7 +513,24 @@ impl Report {
         } else {
             ("Closed", "Stopped", "Removed the worktree of")
         };
-        let mut lines = vec![format!("{closed} the mission {}.", self.mission)];
+        let nothing = self.stopped.is_empty()
+            && self.tidied.is_empty()
+            && self.kept.is_empty()
+            && self.unknown.is_empty()
+            && self.untouched.is_empty()
+            && self.ended.is_empty()
+            && self.left.is_empty();
+        let mut lines = vec![match (self.resumed, nothing) {
+            (true, true) => format!(
+                "The mission {} is already closed, and it left nothing to tidy.",
+                self.mission
+            ),
+            (true, false) => format!(
+                "The mission {} is already closed: this takes up what it left.",
+                self.mission
+            ),
+            (false, _) => format!("{closed} the mission {}.", self.mission),
+        }];
         for name in &self.frozen {
             lines.push(if self.dry_run {
                 format!(
@@ -442,24 +546,17 @@ impl Report {
             lines.push(format!("{stopped}: {}.", self.stopped.join(", ")));
         }
         for tidy in &self.tidied {
-            lines.push(format!(
-                "{tidied}: {} (branch {} stays).",
-                tidy.name, tidy.branch
-            ));
-        }
-        for program in &self.left {
-            lines.push(if self.dry_run {
-                format!(
-                    "Runs now and seems left by the mission, volee stops none of them: {}.",
-                    program.line()
-                )
+            if tidy.branches.is_empty() {
+                lines.push(format!(
+                    "{tidied}: {} (branch {} stays).",
+                    tidy.name, tidy.branch
+                ));
             } else {
-                format!(
-                    "Still running, seems left by the mission, not stopped: {}.",
-                    program.line()
-                )
-            });
+                lines.push(format!("{tidied}: {}.", tidy.name));
+            }
+            lines.extend(tidy.branches.iter().map(|b| self.branch_line(b)));
         }
+        lines.extend(self.program_lines());
         for note in &self.kept {
             let branch = note
                 .branch
@@ -477,10 +574,80 @@ impl Report {
                 ));
             }
         }
+        for note in &self.unknown {
+            lines.push(format!(
+                "Not known: the worktree of {}: {}.",
+                note.name, note.why
+            ));
+        }
         for note in &self.untouched {
             lines.push(format!("Not touched: {}: {}", note.name, note.why));
         }
+        let stays = [&self.kept, &self.unknown, &self.untouched]
+            .iter()
+            .any(|notes| !notes.is_empty());
+        if stays && !self.dry_run {
+            lines.push(format!(
+                "What stays can be taken up later, once its reason is gone: {} mission close {}",
+                volee_proto::command_name(),
+                self.mission
+            ));
+        }
         lines
+    }
+
+    /// Everything that was done, then the error that ended the close: what
+    /// was stopped or removed is never lost with it.
+    fn unfinished(&self, error: &str) -> String {
+        // The first line says that the mission is closed: it is not.
+        let mut lines: Vec<String> = self.lines().into_iter().skip(1).collect();
+        if lines.is_empty() {
+            return error.to_owned();
+        }
+        lines.insert(0, "Done before the close failed:".to_owned());
+        lines.push(format!("The close is not finished: {error}"));
+        lines.push("Close it again to take up the rest.".to_owned());
+        lines.join("\n")
+    }
+
+    /// What is said of the programs: stopped, or still running and why.
+    fn program_lines(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        for program in &self.ended {
+            let line = program.line();
+            lines.push(if self.dry_run {
+                format!("Would stop, if it outlives its agent: {line}.")
+            } else {
+                format!("Stopped a program the mission had left: {line}.")
+            });
+        }
+        for program in &self.left {
+            let line = program.line();
+            if let Some(why) = &program.failed {
+                lines.push(format!("Still running: {line}: {why}."));
+                continue;
+            }
+            lines.push(if self.dry_run {
+                format!("Runs now and seems left by the mission, but nothing proves it: {line}.")
+            } else {
+                format!("Still running, seems left by the mission, not stopped: {line}.")
+            });
+            lines.push(format!("  To stop it yourself: kill {}", program.pid));
+        }
+        lines
+    }
+
+    /// What is said of one branch.
+    fn branch_line(&self, branch: &BranchFate) -> String {
+        let BranchFate { name, tip, why, .. } = branch;
+        match (branch.goes, self.dry_run) {
+            (true, true) => format!("Would delete the local branch {name}: {why}."),
+            (true, false) => format!(
+                "Deleted the local branch {name}: {why}. To bring it back: git branch {name} {tip}"
+            ),
+            (false, true) => format!("Keeps the branch {name}: {why}."),
+            (false, false) => format!("Kept the branch {name}: {why}."),
+        }
     }
 
     /// One line for the journal.
@@ -494,9 +661,31 @@ impl Report {
             let names: Vec<&str> = self.tidied.iter().map(|t| t.name.as_str()).collect();
             parts.push(format!("tidied {}", names.join(", ")));
         }
+        let gone: Vec<&str> = self
+            .tidied
+            .iter()
+            .flat_map(|t| &t.branches)
+            .filter(|b| b.goes)
+            .map(|b| b.name.as_str())
+            .collect();
+        if !gone.is_empty() {
+            parts.push(format!("deleted the branches {}", gone.join(", ")));
+        }
+        if !self.ended.is_empty() {
+            let names: Vec<String> = self
+                .ended
+                .iter()
+                .map(|p| format!("{} (pid {})", p.name, p.pid))
+                .collect();
+            parts.push(format!("stopped the programs {}", names.join(", ")));
+        }
         if !self.kept.is_empty() {
             let names: Vec<&str> = self.kept.iter().map(|n| n.name.as_str()).collect();
             parts.push(format!("kept {}", names.join(", ")));
+        }
+        if !self.unknown.is_empty() {
+            let names: Vec<&str> = self.unknown.iter().map(|n| n.name.as_str()).collect();
+            parts.push(format!("does not know about {}", names.join(", ")));
         }
         if !self.untouched.is_empty() {
             let names: Vec<&str> = self.untouched.iter().map(|n| n.name.as_str()).collect();
@@ -509,18 +698,28 @@ impl Report {
     #[must_use]
     pub fn json(&self) -> Value {
         let note = |n: &Note| json!({"name": n.name, "branch": n.branch, "why": n.why, "consent": n.consent});
+        let program = |p: &Program| {
+            json!({
+                "pid": p.pid, "name": p.name, "since": p.since, "cwd": p.cwd,
+                "proven": p.proven, "failed": p.failed,
+            })
+        };
         json!({
             "mission": self.mission,
             "dry_run": self.dry_run,
+            "resumed": self.resumed,
             "stopped": self.stopped,
             "frozen": self.frozen,
-            "left": self.left.iter().map(|p| json!({
-                "pid": p.pid, "name": p.name, "since": p.since, "cwd": p.cwd,
-            })).collect::<Vec<_>>(),
+            "ended": self.ended.iter().map(program).collect::<Vec<_>>(),
+            "left": self.left.iter().map(program).collect::<Vec<_>>(),
             "tidied": self.tidied.iter().map(|t| json!({
                 "name": t.name, "branch": t.branch, "path": t.path,
+                "branches": t.branches.iter().map(|b| json!({
+                    "name": b.name, "tip": b.tip, "goes": b.goes, "why": b.why,
+                })).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
             "kept": self.kept.iter().map(note).collect::<Vec<_>>(),
+            "unknown": self.unknown.iter().map(note).collect::<Vec<_>>(),
             "untouched": self.untouched.iter().map(note).collect::<Vec<_>>(),
         })
     }
@@ -569,8 +768,58 @@ pub fn plan_for(
         inspect: &inspect,
     };
     let mut found = plan(snapshot, mission, caller, &machine, allow)?;
-    found.programs = programs::collect(&found.roots, &found.trees());
+    match tied_now(&found, reach) {
+        Ok(programs) => found.programs = programs,
+        // What runs in them is not known, and that is not "nothing".
+        Err(why) => {
+            for tidy in std::mem::take(&mut found.tidy) {
+                let names = tidy.name.split(", ").map(str::to_owned);
+                found.under_lead.extend(names);
+                found.kept.push(tidy.stays(unread(&why)));
+            }
+        }
+    }
     Ok(found)
+}
+
+/// Tells the daemon that a mission is being closed, before anything is
+/// stopped, and that it is over when dropped, however the close ends: until
+/// then it wakes nobody about the mission's agents, and it never starts again
+/// the ones stopped here (ADR 0030).
+struct Announced<'a> {
+    mission: &'a str,
+    socket: &'a Path,
+}
+
+impl<'a> Announced<'a> {
+    fn new(plan: &'a Plan, reach: &'a Reach) -> Self {
+        let sessions = plan.stop.iter().map(|stop| stop.session.clone()).collect();
+        end::announce(
+            &reach.socket,
+            EndingParams {
+                sessions,
+                mission: Some(plan.mission.clone()),
+                ends: true,
+            },
+        );
+        Self {
+            mission: &plan.mission,
+            socket: &reach.socket,
+        }
+    }
+}
+
+impl Drop for Announced<'_> {
+    fn drop(&mut self) {
+        end::announce(
+            self.socket,
+            EndingParams {
+                sessions: Vec::new(),
+                mission: Some(self.mission.to_owned()),
+                ends: false,
+            },
+        );
+    }
 }
 
 /// What the person or the agent says when closing.
@@ -591,46 +840,59 @@ const SETTLE: (u32, Duration) = (8, Duration::from_millis(1000));
 
 /// Does what `plan` says, then closes the mission. The sessions are looked up
 /// again right before each is ended, and a worktree is judged again by the
-/// daemon right before it is removed.
+/// daemon right before it is removed. `say` is told each step as it happens.
 ///
 /// # Errors
 ///
 /// The daemon's refusal or failure to close the mission, in words.
 #[allow(clippy::too_many_lines)] // One story, told in order.
-pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, String> {
-    if !plan.frozen.is_empty() && !closing.frozen {
-        let mut lines = vec![volee_proto::mission::NOT_CLOSED.to_owned()];
-        lines.extend(plan.frozen.iter().map(|name| frozen_line(name)));
-        lines.push(format!(
-            "To close anyway: {} mission close {} --frozen.",
-            volee_proto::command_name(),
-            plan.mission
-        ));
-        return Err(lines.join("\n"));
-    }
+pub fn run(
+    plan: &Plan,
+    closing: &Closing,
+    reach: &Reach,
+    say: &(dyn Fn(&str) + Sync),
+) -> Result<Report, String> {
+    still_allowed(plan, closing, reach)?;
     let mut report = Report {
         mission: plan.mission.clone(),
+        resumed: plan.resumed,
         frozen: plan.frozen.clone(),
         untouched: plan.untouched.clone(),
         kept: plan.kept.clone(),
         ..Report::default()
     };
     let mut under_lead = plan.under_lead.clone();
-    // What runs under the agents, read before they are stopped: afterwards
-    // the link is lost.
-    let before = programs::collect(&plan.roots, &plan.trees());
-    for stop in &plan.stop {
-        let still = end::listing(&reach.claude)
-            .is_ok_and(|listed| end::still(&stop.session, &listed, &stop.target));
-        let ended = if still {
-            end::end(&stop.target, &reach.claude, &stop.cwd)
-        } else {
-            // It ended or changed: nothing is signalled.
-            Err("it changed since volee looked: nothing was done".to_owned())
-        };
+    let mut all_stopped = true;
+    let _closing = Announced::new(plan, reach);
+    // Read again before the agents are stopped: afterwards the link is lost.
+    let (before, mut blind) = match tied_now(plan, reach) {
+        Ok(now) => (announced(plan, now), None),
+        Err(why) => (plan.programs.clone(), Some(why)),
+    };
+    if !plan.stop.is_empty() {
+        let names: Vec<&str> = plan.stop.iter().map(|s| s.name.as_str()).collect();
+        say(&format!("Stopping {}...", names.join(", ")));
+    }
+    // All at once: each has its own process, and may take ten seconds to quit.
+    let ended: Vec<Result<String, String>> = thread::scope(|scope| {
+        let ending: Vec<_> = plan
+            .stop
+            .iter()
+            .map(|stop| scope.spawn(move || stop_one(stop, reach, say)))
+            .collect();
+        ending
+            .into_iter()
+            .map(|one| {
+                one.join()
+                    .unwrap_or_else(|_| Err("stopping it did not finish: look at it".to_owned()))
+            })
+            .collect()
+    });
+    for (stop, ended) in plan.stop.iter().zip(ended) {
         match ended {
             Ok(_) => report.stopped.push(stop.name.clone()),
             Err(why) => {
+                all_stopped = false;
                 report.untouched.push(Note {
                     name: stop.name.clone(),
                     why,
@@ -642,61 +904,47 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
             }
         }
     }
-    // What survives the agents: not stopped, only said.
-    let mut left = Vec::new();
-    for _ in 0..6 {
-        left = programs::survivors(&before, &programs::read_machine());
-        if left.is_empty() {
-            break;
+    let left = match stop_programs(plan, &before, reach, all_stopped, say) {
+        Ok((ended, left)) => {
+            report.ended = ended;
+            left
         }
-        thread::sleep(Duration::from_millis(500));
-    }
+        Err(why) => {
+            let failed = Some(format!("{why}: nothing was done"));
+            blind = Some(why);
+            let unseen = before.iter().cloned();
+            unseen
+                .map(|program| Program {
+                    failed: failed.clone(),
+                    ..program
+                })
+                .collect()
+        }
+    };
     report.left.clone_from(&left);
     for tidy in &plan.tidy {
+        if let Some(why) = &blind {
+            report.kept.push(tidy.stays(unread(why)));
+            continue;
+        }
         if let Some(note) = occupied(tidy, &left) {
             report.kept.push(note);
             continue;
         }
-        let params = TidyWorktree {
-            repo: tidy.repo.clone(),
-            path: tidy.path.clone(),
-        };
-        // Read again right before: what is in a worktree may have changed
-        // since the plan, and only the person's word lets ignored files go.
-        let now = sensitive::inspect(&tidy.path, None);
-        if let Some(note) = guard(tidy, &now) {
-            report.kept.push(note);
-            continue;
-        }
-        let mut said = None;
-        for attempt in 0..SETTLE.0 {
-            let acted = blocking::call::<WorktreesTidy>(&reach.socket, params.clone(), SLOW)
-                .map_err(|error| error.to_string())?;
-            if acted.ok {
-                said = None;
-                report.tidied.push(tidy.clone());
-                break;
-            }
-            // The daemon may still list a stopped agent for a moment.
-            let waiting = acted.message.contains(" is in it") && attempt + 1 < SETTLE.0;
-            said = Some(acted.message);
-            if !waiting {
-                break;
-            }
-            thread::sleep(SETTLE.1);
-        }
-        if let Some(message) = said {
-            report.kept.push(Note {
-                name: tidy.name.clone(),
-                branch: Some(tidy.branch.clone()),
-                why: message.trim_start_matches("Kept: ").to_owned(),
-                ..Note::default()
-            });
+        match tidy_one(tidy, &plan.mission, reach, say, SLOW) {
+            Outcome::Removed(done) => report.tidied.push(done),
+            Outcome::Kept(note) => report.kept.push(note),
+            Outcome::Unknown(note) => report.unknown.push(note),
         }
     }
     // A worktree that could not be removed at run time keeps its workers,
     // named as the daemon's records name them.
-    for note in report.kept.iter().skip(plan.kept.len()) {
+    for note in report
+        .kept
+        .iter()
+        .skip(plan.kept.len())
+        .chain(&report.unknown)
+    {
         for name in note.name.split(", ") {
             if !under_lead.iter().any(|kept| kept == name) {
                 under_lead.push(name.to_owned());
@@ -711,12 +959,251 @@ pub fn run(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<Report, Stri
         report: report.line(),
         frozen: closing.frozen,
     };
-    blocking::call::<RecordsCloseMission>(&reach.socket, params, SLOW)
-        .map_err(|error| error.to_string())?;
+    // Nothing was left by the first close: there is no record to change.
+    if plan.resumed && plan.is_empty() {
+        return Ok(report);
+    }
+    blocking::call::<RecordsCloseMission>(&reach.socket, params, QUICK)
+        .map_err(|error| report.unfinished(&error.to_string()))?;
     Ok(report)
 }
 
-const SLOW: Duration = Duration::from_secs(60);
+/// Refuses when the mission cannot be closed any more. The plan can be minutes
+/// old: the person read it, and an agent may have gone back to work since.
+fn still_allowed(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<(), String> {
+    let confirmed = |names: &[String]| {
+        if names.is_empty() || closing.frozen {
+            return Ok(());
+        }
+        let mut lines = vec![volee_proto::mission::NOT_CLOSED.to_owned()];
+        lines.extend(names.iter().map(|name| frozen_line(name)));
+        lines.push(format!(
+            "To close anyway: {} mission close {} --frozen.",
+            volee_proto::command_name(),
+            plan.mission
+        ));
+        Err(lines.join("\n"))
+    };
+    confirmed(&plan.frozen)?;
+    if plan.stop.is_empty() && plan.tidy.is_empty() && !plan.programs.iter().any(|p| p.proven) {
+        // Nothing to end: the daemon judges the close itself.
+        return Ok(());
+    }
+    let now = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, QUICK)
+        .map_err(|error| format!("Not closed, nothing changed: {error}"))?;
+    if let Some(lines) = refusal(&now, &plan.mission, true) {
+        return Err(lines.join("\n"));
+    }
+    confirmed(&frozen(&now, &plan.mission))
+}
+
+/// What became of one worktree.
+#[derive(Debug)]
+enum Outcome {
+    Removed(Tidy),
+    Kept(Note),
+    /// The daemon was asked, and did not say what it did.
+    Unknown(Note),
+}
+
+/// Asks the daemon to remove one worktree, and waits at most `wait` each time.
+fn tidy_one(
+    tidy: &Tidy,
+    mission: &str,
+    reach: &Reach,
+    say: &(dyn Fn(&str) + Sync),
+    wait: Duration,
+) -> Outcome {
+    let params = TidyWorktree {
+        repo: tidy.repo.clone(),
+        path: tidy.path.clone(),
+        lose_ignored: tidy.consented,
+        delete_branches: true,
+        closing: Some(mission.to_owned()),
+        ..TidyWorktree::default()
+    };
+    // Read again right before: what is in a worktree may have changed since
+    // the plan, and only the person's word lets ignored files go.
+    if let Some(note) = guard(tidy, &sensitive::inspect(&tidy.path, None)) {
+        return Outcome::Kept(note);
+    }
+    say(&format!(
+        "Looking at the worktree of {} again...",
+        tidy.name
+    ));
+    let mut attempt = 0;
+    let why = loop {
+        attempt += 1;
+        // One that fails does not hold back the rest: it is said, and a second
+        // close takes it up.
+        let acted = match blocking::call::<WorktreesTidy>(&reach.socket, params.clone(), wait) {
+            Ok(acted) => acted,
+            // Nothing was asked, or the daemon says why it did nothing.
+            Err(error @ (BlockingError::Unreachable(_) | BlockingError::Rpc(_))) => {
+                break format!("the daemon did not remove it: {error}");
+            }
+            // It was asked: it may have done it, or do it still.
+            Err(error) => {
+                say(&format!(
+                    "Nothing says what became of the worktree of {}.",
+                    tidy.name
+                ));
+                return Outcome::Unknown(tidy.stays(if tidy.path.exists() {
+                    format!("{error}. It is still there, and the daemon may still be at it")
+                } else {
+                    format!(
+                        "{error}. It is gone; the Journal says what became of the branch {}",
+                        tidy.branch
+                    )
+                }));
+            }
+        };
+        if acted.ok {
+            say(&format!("Removed the worktree of {}.", tidy.name));
+            return Outcome::Removed(Tidy {
+                branches: acted.branches,
+                ..tidy.clone()
+            });
+        }
+        // The daemon may still list a stopped agent for a moment.
+        if !acted.message.contains(" is in it") || attempt >= SETTLE.0 {
+            break acted.message;
+        }
+        thread::sleep(SETTLE.1);
+    };
+    say(&format!("Kept the worktree of {}.", tidy.name));
+    Outcome::Kept(tidy.stays(why.trim_start_matches("Kept: ").to_owned()))
+}
+
+/// The processes of the living agents that `plan` does not stop, as Claude
+/// Code lists them now.
+fn other_agents(plan: &Plan, claude: &str) -> Result<Vec<u32>, String> {
+    let listed = end::listing(claude)?;
+    let listed: Vec<Value> = serde_json::from_str(&listed)
+        .map_err(|_| "Claude Code did not say which sessions run".to_owned())?;
+    Ok(listed
+        .iter()
+        .filter(|entry| {
+            let session = entry.get("sessionId").and_then(Value::as_str);
+            !plan
+                .stop
+                .iter()
+                .any(|s| Some(s.session.as_str()) == session)
+        })
+        .filter_map(|entry| entry.get("pid")?.as_u64())
+        .filter_map(|pid| u32::try_from(pid).ok())
+        .collect())
+}
+
+/// The programs tied to the mission now. When Claude Code does not say which
+/// sessions run, nothing is proven: one of them may be another agent's.
+fn tied_now(plan: &Plan, reach: &Reach) -> Result<Vec<Program>, String> {
+    let others = other_agents(plan, &reach.claude);
+    let known = others.is_ok();
+    let mut found = programs::collect(&plan.ties(others.unwrap_or_default()), reach.machine)?;
+    for program in &mut found {
+        program.proven &= known;
+    }
+    Ok(found)
+}
+
+/// Why a worktree stays when nothing says what runs in it.
+fn unread(why: &str) -> String {
+    format!("volee could not read which programs run in it: {why}")
+}
+
+/// What the plan announced, and what came since. Only what the person was
+/// told of is stopped: the rest is shown.
+fn announced(plan: &Plan, now: Vec<Program>) -> Vec<Program> {
+    let mut before = plan.programs.clone();
+    for mut program in now {
+        if let Some(known) = before.iter_mut().find(|p| p.is(&program)) {
+            // It may have become somebody else's.
+            known.proven &= program.proven;
+        } else {
+            program.proven = false;
+            before.push(program);
+        }
+    }
+    before
+}
+
+/// Stops what the mission's agents left running, as the plan announced it,
+/// once they are gone: what was stopped, and what still runs. When one of
+/// them could not be stopped (`all_stopped`), nothing else is. `Err` when
+/// nothing says what still runs.
+fn stop_programs(
+    plan: &Plan,
+    before: &[Program],
+    reach: &Reach,
+    all_stopped: bool,
+    say: &(dyn Fn(&str) + Sync),
+) -> Result<(Vec<Program>, Vec<Program>), String> {
+    // Most end with their agent.
+    let mut read = Ok(Vec::new());
+    for _ in 0..6 {
+        read = (reach.machine)().map(|now| programs::survivors(before, &now));
+        if read.as_ref().is_ok_and(Vec::is_empty) {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+    let left = read?;
+    let others = other_agents(plan, &reach.claude);
+    let (mut ended, mut running) = (Vec::new(), Vec::new());
+    for mut program in left {
+        if !program.proven {
+            running.push(program);
+            continue;
+        }
+        let stopped = match &others {
+            Err(why) => Err(format!("{why}: nothing was done")),
+            Ok(_) if !all_stopped => {
+                Err("an agent of the mission still runs: nothing was done".to_owned())
+            }
+            Ok(others) => programs::stop(&program, others),
+        };
+        match stopped {
+            Ok(()) => {
+                say(&format!("Stopped {}.", program.line()));
+                ended.push(program);
+            }
+            Err(why) => {
+                say(&format!("Still running: {}.", program.line()));
+                program.failed = Some(why);
+                running.push(program);
+            }
+        }
+    }
+    Ok((ended, running))
+}
+
+/// Ends one agent, looked up again right before.
+fn stop_one(stop: &Stop, reach: &Reach, say: &(dyn Fn(&str) + Sync)) -> Result<String, String> {
+    let still = end::listing(&reach.claude)
+        .is_ok_and(|listed| end::still(&stop.session, &listed, &stop.target));
+    let ended = if still {
+        end::end(&stop.target, &reach.claude, &stop.cwd)
+    } else {
+        // It ended or changed: nothing is signalled.
+        Err("it changed since volee looked: nothing was done".to_owned())
+    };
+    match &ended {
+        Ok(_) => say(&format!("Stopped {}.", stop.name)),
+        Err(why) => {
+            end::announce(&reach.socket, EndingParams::kept(&stop.session));
+            say(&format!("Not stopped: {}: {why}", stop.name));
+        }
+    }
+    ended
+}
+
+/// How long the daemon has to remove a worktree. Its git may take ten minutes
+/// (`GitCli::DEFAULT_WRITE_TIMEOUT`), after the forge was asked: past this it
+/// has given up too.
+const SLOW: Duration = Duration::from_secs(20 * 60);
+/// How long it has for what it does at once.
+const QUICK: Duration = Duration::from_secs(60);
 
 /// Keeps a worktree where a program that seems left by the mission still
 /// runs: removing it would pull the floor from under that program.
@@ -739,13 +1226,14 @@ fn occupied(tidy: &Tidy, left: &[Program]) -> Option<Note> {
 
 /// Keeps a worktree that now holds ignored files nobody agreed to lose.
 fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
-    if tidy.consented || now.ignored.is_empty() {
+    if tidy.consented {
         return None;
     }
+    let why = now.lost_words()?;
     Some(Note {
         name: tidy.name.clone(),
         branch: Some(tidy.branch.clone()),
-        why: lost_words(now),
+        why,
         consent: tidy
             .path
             .file_name()
@@ -754,7 +1242,6 @@ fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
 }
 
 pub mod programs;
-pub mod sensitive;
 
 #[cfg(test)]
 mod tests;

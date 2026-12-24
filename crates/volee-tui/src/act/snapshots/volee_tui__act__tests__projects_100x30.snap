@@ -12,8 +12,8 @@ expression: screen(&mut app)
 ┃ ▾ MISSIONS ─────────── ┃ │   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  │
 ┃   ◆ auth-refactor    ● ┃ │ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  │
 ┃   ◆ checkout         ◉ ┃ │      │  ├─ ◇ Explore: cart totals                           ● 2 min   │
-┃                        ┃ │      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   │
-┃ ▾ ON THEIR OWN ─────── ┃ │      ├─ ● docs-api                   worker      ✓ finished      38%  │
+┃                        ┃ │      │  ├─ ◎ monitor: watch the build                       ● 4 min   │
+┃ ▾ ON THEIR OWN ─────── ┃ │      │  ├─ ▷ bash: cargo test --workspace                   ● 5 min   │
 ┃  ┏━ projects ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
 ┃  ┃  ▸ trial              ignored · a trial   /w/trial                                         ┃  │
 ┃  ┃    shop               2 session(s)   /w/shop                                               ┃  │
@@ -21,7 +21,7 @@ expression: screen(&mut app)
 ┃  ┃  Z ignore   z take back   esc close                                                        ┃  │
 ┃  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 ┃                        ┃ │                                                                       │
-┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰──────────────────── 1 ended session, 1 old subagent hidden · . show ──╯
+┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰──────────────────── 1 ended session, 3 old launches hidden · . show ──╯
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │

@@ -25,6 +25,7 @@ pub mod notice;
 pub mod paths;
 pub mod questions;
 pub mod records;
+pub mod report;
 pub mod roles;
 pub mod rpc;
 pub mod ui;

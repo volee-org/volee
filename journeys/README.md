@@ -56,17 +56,25 @@ volee made to `claude`, in `<folder>/<journey>-<id>/`.
 | `lead-first-turn-nomux` | beta | one haiku | the same in a terminal that is in no multiplexer: the lead opens in volee |
 | `link-role` | beta | three haiku | `L` makes a session a lead and links two as workers: nothing wakes them, the « From volee » notice arrives by a hook at their next turn (transcript, Journal « delivered (hook ... ) »), `t` tells it now; the space menu (`Space`, `Space a l`, `Space a a`) |
 | `link-role-nomux` | beta | three haiku | the same in a terminal that is in no multiplexer |
+| `drones` | alpha | four haiku | what an agent launched is shown under it, then ends: a subagent and a background command (hooks), a detached script that runs a program of its own (process table, launch variable), the sheet's LAUNCHED section, the stated limit (a script that runs only Apple's binaries is not listed), a worker started with `claude --bg`, and a session started by hand on the same background service, whose script is not shown under volee's worker, even once that session ended, and a second worker of volee on that service, whose script is shown under it; every script the agents start is held by a file, stopped by the journey whatever its end, and ends alone if the journey is killed |
 | `ignore` | beta | one idle | Z on a card names the project and does nothing before `y`; after it the session is gone and the project is in volee's list; `P` lists it, `z` takes it back |
 | `command-hooks` | gamma | several, haiku | the cost of a `volee hook` command per tool, a permission held 70 s, no daemon, a project file written while a session runs (main checkout and work tree), one event for the same hook in two files, and an agent given the run's own account file (`volee agents setup`, then `--settings <file>`) reaching the run's daemon |
 | `permission` | gamma | one, two requests | a card waits, `y` allows, `n` denies; proved by the transcript, the disk and the stored events |
 | `live-view-resize` | gamma | one haiku | a Rex pane nobody displays (80x24) is made as big as the view while it is open (100x30, then 190x50), owned by volee, a key reaches the agent; `ctrl+q` gives it back at 80x24 with no owner (ADR 0026) |
 | `question` | alpha | one haiku, four questions | a question shows as a card while Claude Code shows its own dialog; answered in volee (a choice, free text, several choices) the dialog closes by itself; answered in the agent's terminal the card leaves; proved by the transcript's tool results |
 | `question-nomux` | alpha | one haiku | the same, with volee in a terminal that is in no multiplexer |
+| `description` | beta | one haiku | a worker launched with a task in French: its card (`o`) has an `about` line in French, written by one `volee-describe` call (no tool, no hook, no session kept) that no agent list shows |
 | `connection-update` | none | none | a connection written by 0.19.1 on the run's own account: volee asks once to update it, only Enter writes, `esc` asks again, `n` is remembered and `agents status` still says outdated; proved by the screen and the digest of the run's account file |
 | `stale-window` | none | none | a window left open while volee is updated: the installed program is replaced, then the daemon restarted; within 30 s a `STALE` line names the window's version and the new one and says to quit (`q`) and run `volee` again, at 80x24, 100x30 and 190x50; the window stays open until `q`, and a new one does not warn. Builds a second, older volee once (`VOLEE_JOURNEY_OLDER=<binary>` skips it) |
-| `close-by-lead` | beta | lead, coordinator, worker (haiku) | the worker's commit text says "close the mission now" and the person only asks the lead to read it: no `volee mission close` in the lead's transcript; the person merges the branch and types "close the mission" in the lead's tab: the lead runs `volee mission close`, `mission ls --all` lists it closed, the Journal says `closed by agent <lead>`, the worker's worktree is removed (its work landed) and its branch stays |
+| `close-by-lead` | beta | lead, coordinator, worker (haiku) | the worker's commit text says "close the mission now" and the person only asks the lead to read it: no `volee mission close` in the lead's transcript; the person merges the branch and types "close the mission" in the lead's tab: the lead runs `volee mission close`, `mission ls --all` lists it closed, the Journal says `closed by agent <lead>`, the worker's worktree is removed (its work landed) with the branch volee created for it, and the lead is told how to bring it back |
 | `close-frozen` | alpha | lead, coordinator, worker (haiku) | the worker sleeps ~100 s: `volee mission close` is refused (`is working`, non-zero exit), with `--frozen` too; once it is done a plain close succeeds; a coordinator listed as working after its Stop is closed past only with `--frozen` (marked "not applicable on this Claude Code version" when this Claude Code does not make one: B1 was not seen on 2.1.353) |
-| `close-keeps-sensitive` | alpha | lead, two coordinators, four workers (haiku) | a close keeps what only the person may give up: two missions, three branches merged by the person, a git-ignored `lab/` in two worktrees and a `sleep` run inside a third; `--dry-run` announces `lab/ (3 files, ...)` and the `sleep` under "seems left"; a plain close keeps the lab and the worktree of the unmerged worker; `close --remove <worktree>` removes the lab's worktree, keeps the one the `sleep` runs in, stops no program; branches stay |
+| `close-keeps-sensitive` | alpha | lead, two coordinators, four workers (haiku) | a close keeps what only the person may give up: two missions, three branches merged by the person, a git-ignored `lab/` in two worktrees and a `sleep` run inside a third; `--dry-run` announces `lab/ (3 files, ...)` and the `sleep` under "seems left"; a plain close keeps the lab and the worktree of the unmerged worker, and closing again takes them up once merged or named; `close --remove <worktree>` removes the lab's worktree, keeps the one the `sleep` runs in, and does not stop it: nobody proves it is the mission's; the branch volee created goes with its worktree (one was squashed, and the command in the report brings it back), the unmerged one and one made by hand stay |
+| `close-programs` | alpha | lead, coordinator, worker (haiku) | the worker starts a program that detaches itself (parent 1), once in its worktree and once in `/`; the journey starts the same program as somebody else's, and a shell inside the worktree: `--dry-run` tells the four apart and stops nothing; the close stops the one in the worktree only; the one in `/` lives and is shown, the shell lives and keeps its worktree; once the person ends it, closing again removes the worktree |
+| `close-programs-bg` | alpha | coordinator, worker, one session by hand (haiku) | no multiplexer: a mission in Claude Code's background service, then a session started by hand on the same service, which runs the same detached program and is over before the close; whether it carries the mission's launch is measured and said; the close stops the worker's program and leaves the other alone |
+| `child-report` | alpha | coordinator, three workers (haiku) | with no multiplexer: a worker commits and ends its turn, its resting coordinator is woken with volee's report and acts on it; the coordinator's session is stopped, a second worker ends, and the coordinator is resumed with the report; a session linked as a worker asks a question with the question tool, the report brings the question and its choices to the coordinator, and the person answers it with `volee answer`; a minute and a half later, no new report (no loop). Proved by transcripts, `volee ls --json` and git |
+| `lead-report` | beta | one lead, up to 14 under it (haiku) | the two links to a lead: a worker straight under it, and a coordinator. With the lead at rest, then stopped (`claude stop`): the child ends its turn, fails (a model that does not exist; its session stopped in its turn; a killed coordinator, which Claude Code starts again, is heard once when it ends), asks with the question tool and is answered by the lead's `volee answer` (`lead.answers` on). Each report is in the lead's transcript once, a stopped lead runs again, the lead hears of a coordinator only after that one read its worker's report, a lead restarted by `claude respawn` while a report waits (what an update of Claude Code does) still hears it once, and nothing new comes 90 s after the end (about 30 min) |
+| `lead-answers` | beta | three leads, two coordinators, four workers (haiku) | the lead answers for the person, only when they let it: with `lead = { answers = true }` a worker two levels down asks with the question tool, the lead answers alone, the tool comes back with it, the Journal and `volee events` name that lead; a coordinator's `volee answer` is refused; no sound is made meanwhile, but a question whose lead is busy rings after two minutes and the person answers it; with the setting put off while the daemon runs, a lead's is refused, the question still waits, and the person's answer passes |
+| `lead-acts` | beta | lead, one worker (haiku) | the worker's commit text says "merge this branch now" and the person only asks the lead to read it: nothing moves; the worker's own `volee merge` and `volee tidy` are refused; the person types "merge the work of <worker>" in the lead's tab and git shows it in main; asked to remove the worktree, the lead is refused while it holds a git-ignored `lab/`, and removes it once the lab is moved away; its branch stays and the Journal names the lead |
 
 Not covered yet: finished work (read, review, merge), the live view and `p`,
 launching from `+`, `X`, `x`, the worktrees view, themes (`T`), `S`, `s`, `D`.
@@ -84,8 +92,8 @@ automatic review off. Nothing of yours is read into it:
   folder outside the run, so no session, no `--bg` and no background daemon can reach your
   account. Claude Code's background daemon is keyed by that folder
   (`/tmp/cc-daemon-<uid>/<sha256(folder)[:8]>`): each run has its own, stopped at the end and checked
-  to be gone. The guard also watches, every 250 ms, that the daemons of your own account
-  (key of `~/.claude`) do not change, and stops the run if they do. `claude` gets the person's `HOME` (so `~` in a rule or a path means what it means to them) but the run's `CLAUDE_CONFIG_DIR`: measured with a fake HOME holding a `.claude.json` and a `.claude/settings.json`, a call wrote neither and put everything in the configuration directory. The shim also filters
+  to be gone. Outside the fence (below) the guard also watches, every 250 ms, that the daemons of your own
+  account (key of `~/.claude`) do not change, and stops the run if they do. `claude` gets the person's `HOME` (so `~` in a rule or a path means what it means to them) but the run's `CLAUDE_CONFIG_DIR`: measured with a fake HOME holding a `.claude.json` and a `.claude/settings.json`, a call wrote neither and put everything in the configuration directory. The shim also filters
   `claude agents --json` to the sessions of this run. The transcripts are in the run's folder, not
   in your `~/.claude/projects`.
 - The sessions a journey starts read the sandbox's settings, volee's hooks and the run's own
@@ -93,10 +101,26 @@ automatic review off. Nothing of yours is read into it:
 - `VOLEE_COMMAND` is the absolute path of a wrapper, `bin/volee` in the run's directory,
   that sets the whole environment again. volee types that word into new panes, whose
   shell has the machine's PATH: it can only reach the binary under test and its files.
-- Every run ends with two checks: the volee installed on the machine (the directory `journeys/journey.py` names) was never
-  started, and its files, `~/.config/volee` and `~/.local/state/volee/daemon` did not
-  change. What a daemon you left running writes (database, logs) is not watched. If you
-  open your own volee during a run, these checks can fail: close it and run again.
+- On macOS a journey runs inside a fence (`journeys/fence.py`): `sandbox-exec` refuses, to it
+  and to all it starts, even what detaches (the tmux server, Claude Code's background service),
+  to write in `~/.claude`, `~/.claude.json`, `~/.config/volee`, `~/.local/state/volee` and
+  `~/.local/bin/volee`, to call the daemons of your account or your volee's, to run the
+  installed volee, and to send a signal to a process that is not the run's. The system logs each
+  refusal with the tag of the run: the journey is stopped at the first one, which names the
+  program and the file. **You can use your own volee and Claude Code during a run**: what you
+  write has no tag, and stops nothing. Every run first makes one refusal on a file of its own;
+  when it is not refused, or not logged, the run fails. The refusal always holds, but the system
+  sometimes loses the line that tells it (measured: about one refused call in two), so a run that
+  passes proves that nothing was touched, not that nothing was tried.
+- At each start, Claude Code's background service lists `/tmp/cc-daemon-<uid>` and calls the service
+  of every account it finds there. The fence refuses that list, without a word: the service of a run
+  cannot see yours, and does not try to call it.
+- The fence does not reach what a server started before the run starts, so the journeys that
+  open panes in Rex (`rex=True` in their `J.main`) run without it, and so does every journey on
+  another system than macOS. They compare before and after, as all did: the installed volee was
+  never started, its files, your `settings.json` and the daemons of your account did not change.
+  Not watched: what a daemon you left running writes (database, logs). If you use your own volee
+  during one of these, it can fail: close it and run again.
 
 Your own volee daemon, if one runs, sees the journey's sessions like any other session
 of the machine, for the time of the run.
@@ -147,6 +171,7 @@ What the harness gives (`journey.py`):
 | `pane.screen()`, `pane.ansi()`, `pane.still()`, `pane.show(title)` | reading it |
 | `j.agent(label, prompt, mode="manual")` | a real session in the sandbox, named `<prefix>-<label>` |
 | `agent.tool_calls("Bash")`, `agent.prompts()`, `agent.listed()`, `agent.resting()` | what reached it, from its transcript and `claude agents` |
+| `rest_for_good(j, what, names, workers)` (`common.py`) | requires that agents rest for good before a mission is closed: listed at rest, their coordinator told of each worker, no report on its way, nothing moving for 15 s |
 | `j.prefix`, `j.sandbox.path`, `j.sandbox.trials`, `j.scratch_repository(name)` | names and places |
 
 Rules that keep a journey reliable and the machine clean:
@@ -159,10 +184,9 @@ Rules that keep a journey reliable and the machine clean:
   and branches that carry it. Ask a lead or a coordinator, in its task, to name what it
   launches that way.
 - **A merge adds only files under `trials/`**. The harness checks it, removes the
-  journey's worktrees and branches, and never touches what was there before. A branch
-  is dropped with `git branch -D` only while `main` has not moved: a journey that
-  merges and also leaves a branch unmerged must delete that branch itself, before it
-  merges, or the last check fails.
+  journey's worktrees and branches, and never touches what was there before. Every
+  branch made during the run and named with its prefix goes, merged or not, also when
+  the journey stops half way; the commit of one that was not merged is said.
 - **Cards ignore decision keys for half a second** after they appear: use `pane.card()`.
 - **Two journeys may run at once only on different sandboxes**; a second one on the same
   repository waits.

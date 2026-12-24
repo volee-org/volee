@@ -368,17 +368,27 @@ impl App {
     /// What a new snapshot changes: cards that are gone close.
     pub(crate) fn settle(&mut self) {
         let gone = match &self.act.mode {
-            Mode::Request(id) | Mode::Reason { id, .. } => {
-                !self.snapshot.decisions.iter().any(|d| &d.id == id)
+            Mode::Request(id) | Mode::Reason { id, .. }
+                if !self.snapshot.decisions.iter().any(|d| &d.id == id) =>
+            {
+                Some(id.clone())
             }
-            _ => false,
+            _ => None,
         };
-        if gone {
+        if let Some(id) = gone {
             self.close();
-            self.told(
-                "gone",
-                "This request is gone: it was answered in the terminal, or its hold ran out and the terminal asks now.",
-            );
+            let how = self
+                .snapshot
+                .settled
+                .iter()
+                .rev()
+                .find(|settled| settled.id == id)
+                .map_or(
+                    "answered in the terminal, or its hold ran out and the terminal asks now",
+                    |settled| settled.how.as_str(),
+                );
+            let words = format!("This request is gone: it was {how}.");
+            self.told("gone", &words);
         }
         self.arm();
     }
@@ -728,6 +738,13 @@ impl App {
             'c' if self.act.removing.is_some() => None,
             'c' => {
                 match row.kept_because {
+                    Some(why) if row.holds_ignored => self.told(
+                        "kept",
+                        &format!(
+                            "Not removed: {why}. Move or delete them yourself first, then press \
+                             c again."
+                        ),
+                    ),
                     Some(why) => self.told("kept", &format!("Not removed: {why}.")),
                     None => {
                         self.act.mode = Mode::Tidy {
@@ -743,9 +760,16 @@ impl App {
         }
     }
 
-    /// The open mission volee launched that the selected agent is part of.
+    /// The open mission volee launched that the selected agent is part of, or
+    /// the closed one that left it.
     pub(crate) fn selected_mission(&self) -> Option<&str> {
-        let name = self.selected_agent()?.mission.as_deref()?;
+        let agent = self.selected_agent()?;
+        if let Some(left_by) = agent.left_by.as_deref()
+            && volee_proto::mission::resumed(&self.snapshot, left_by)
+        {
+            return Some(left_by);
+        }
+        let name = agent.mission.as_deref()?;
         self.snapshot
             .missions
             .iter()

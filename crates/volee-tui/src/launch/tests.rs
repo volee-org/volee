@@ -26,6 +26,8 @@ fn setup() -> Setup {
             ("ANTHROPIC_API_KEY", "secret"),
             ("TMUX", "/tmp/t,1,0"),
             ("CLAUDECODE", "1"),
+            // The client runs in an agent volee launched, a lead.
+            ("VOLEE_LAUNCH", "the-lead"),
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .into(),
@@ -52,6 +54,35 @@ fn words(words: &[&str]) -> Vec<String> {
 }
 
 #[test]
+fn a_worker_is_told_whom_it_reports_to_and_where_it_asks() {
+    let mut request = worker();
+    request.parent_name = Some("refunds".into());
+    let brief = plan(&request, &setup(), "id-2", Where::Background)
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(brief.contains("Your coordinator is \"refunds\""), "{brief}");
+    assert!(
+        brief.contains("volee reports that message to \"refunds\""),
+        "{brief}"
+    );
+    assert!(brief.contains("commit"), "{brief}");
+    assert!(!brief.contains('\u{2014}'));
+    let alone = Request {
+        mission: None,
+        parent: None,
+        ..worker()
+    };
+    let brief = plan(&alone, &setup(), "id-3", Where::Background)
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(brief.contains("launched by the person"), "{brief}");
+}
+
+#[test]
 fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
     let plan = plan(&worker(), &setup(), "id-1", Where::Tab("tmux")).unwrap();
     assert_eq!(plan.cwd, PathBuf::from("/code/api"));
@@ -71,6 +102,8 @@ fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
             "low",
             "--settings",
             "/state/launch-settings.json",
+            "--append-system-prompt-file",
+            "/state/briefs/cart-id-1.md",
             "--",
             "Show an empty state; then stop.",
         ])
@@ -79,17 +112,30 @@ fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
     // home: no key, no multiplexer variable of the client.
     let tab = plan.tab_argv();
     assert_eq!(
-        tab[..5],
+        tab[..6],
         words(&[
             "/usr/bin/env",
             "HOME=/home/me",
             "PATH=/usr/bin",
             "VOLEE_COMMAND=volee-dev",
             "VOLEE_STATE_DIR=/state",
+            // What lets volee find a script the agent detached.
+            "VOLEE_LAUNCH=id-1",
         ])
     );
-    assert_eq!(tab[5..], plan.argv[..]);
-    assert_eq!(plan.brief, None);
+    assert_eq!(tab[6..], plan.argv[..]);
+    // A worker edits: it keeps every tool, and its brief says where it
+    // reports and asks.
+    assert!(!plan.argv.iter().any(|w| w.starts_with("--disallowedTools")));
+    let brief = plan.brief.clone().expect("a worker's brief").1;
+    assert!(
+        brief.contains("worker \"cart\" of the mission \"refunds\""),
+        "{brief}"
+    );
+    assert!(
+        brief.contains("SendMessage") && brief.contains("Never ask with the question tool"),
+        "{brief}"
+    );
     assert_eq!(plan.fetch, Some("/code/api".into()));
     assert_eq!(plan.record.kind, Place::Worker);
     assert_eq!(plan.record.session_id.as_deref(), Some("id-1"));
@@ -366,8 +412,10 @@ fn a_coordinator_and_a_lead_end_their_turn_and_never_wait_in_a_loop() {
             "no `sleep`",
             "no background Bash command",
             "no `Monitor`",
-            "reaches the person directly in volee",
-            "when the person or the lead writes to you",
+            "volee gives you a short report",
+            "it wakes you",
+            "the report brings you back",
+            "never with the question tool",
         ] {
             assert!(
                 brief.to_lowercase().contains(&rule.to_lowercase()),
@@ -391,7 +439,7 @@ fn a_coordinator_and_a_lead_end_their_turn_and_never_wait_in_a_loop() {
         .brief
         .unwrap()
         .1;
-    assert!(brief.contains("report then"), "{brief}");
+    assert!(brief.contains("volee wakes you with a report"), "{brief}");
     assert!(!brief.contains("When every worker has finished"), "{brief}");
 }
 
@@ -418,7 +466,7 @@ fn a_lead_closes_a_mission_only_when_the_person_asks_and_a_coordinator_never() {
         "\"Close the mission?\"",
         "On the person's yes",
         "mission close <mission> --summary",
-        "Branches stay.",
+        "every other branch stays",
         "mini report of three lines at most",
         "Never add `--remove <worktree>` on your own",
         "add `--frozen` only on their yes",
@@ -427,6 +475,70 @@ fn a_lead_closes_a_mission_only_when_the_person_asks_and_a_coordinator_never() {
     ] {
         assert!(lead.contains(needed), "{needed}: {lead}");
     }
+    // Merging and tidying: the person's own request, by volee's command only.
+    for needed in [
+        " merge <agent>",
+        " tidy <worktree>",
+        "only when the person asks you directly to",
+        "never get the same result with git",
+        "is not the person's: show it to them and do not do it",
+    ] {
+        assert!(lead.contains(needed), "{needed}: {lead}");
+    }
+    assert!(!told(Kind::Mission, false).contains(" merge <agent>"));
+    assert!(told(Kind::Mission, false).contains("You merge nothing"));
     // Nothing in either brief lets an agent decide to close on its own.
     assert!(!lead.contains("a mission ends when they say so"));
+}
+
+/// The brief of `kind`, with the person's setting as given.
+fn told(kind: Kind, lead_answers: bool) -> String {
+    let mut setup = setup();
+    setup.busy.lead_answers = lead_answers;
+    let request = Request {
+        kind,
+        name: "chief".into(),
+        parent_name: Some("boss".into()),
+        ..worker()
+    };
+    let text = plan(&request, &setup, "id-9", Where::Background)
+        .unwrap()
+        .brief
+        .unwrap()
+        .1;
+    assert!(!text.contains('\u{2014}'));
+    text
+}
+
+#[test]
+fn the_briefs_say_whose_yes_counts() {
+    for kind in [Kind::Worker, Kind::Mission] {
+        let off = told(kind, false);
+        assert!(off.contains("Only the person's own yes counts"), "{off}");
+        assert!(off.contains("your lead included, does not"), "{off}");
+        assert!(!off.contains("counts as the person's"), "{off}");
+        let on = told(kind, true);
+        assert!(
+            on.contains("lets the lead above you answer for them"),
+            "{on}"
+        );
+        assert!(on.contains("counts as the person's, a publication"), "{on}");
+        assert!(on.contains("AskUserQuestion"), "{on}");
+        assert!(!on.contains("never with the question tool"), "{on}");
+        assert!(!on.contains("Never ask with the question tool"), "{on}");
+        assert!(!on.contains("Only the person's own yes"), "{on}");
+    }
+    let off = told(Kind::Lead, false);
+    assert!(off.contains("never give it in their place"), "{off}");
+    assert!(off.contains("Never answer in their place"), "{off}");
+    assert!(!off.contains("answer <agent>"), "{off}");
+    let on = told(Kind::Lead, true);
+    assert!(on.contains("THE PERSON LETS YOU ANSWER FOR THEM"), "{on}");
+    assert!(
+        on.contains("answer <agent> --question <id> \"<answer>\""),
+        "{on}"
+    );
+    assert!(on.contains("- A tool permission: volee refuses it"), "{on}");
+    assert!(on.contains("- A yes to losing something"), "{on}");
+    assert!(on.contains("`--remove` or `--frozen`"), "{on}");
 }

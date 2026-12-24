@@ -98,6 +98,8 @@ struct Shared {
     /// Where the notices of roles wait, and the journal that says when they
     /// leave.
     notices: Option<PathBuf>,
+    /// Where the reports to parents wait (ADR 0030).
+    reports: Option<PathBuf>,
     actions: Option<Arc<crate::actions::Actions>>,
 }
 
@@ -128,6 +130,7 @@ fn router(token: String, store: Store, services: Option<&crate::services::Servic
         decisions: services.map(|s| Arc::clone(&s.decisions)),
         rules: services.and_then(crate::services::Services::rules),
         notices: services.and_then(|s| s.notices_file.clone()),
+        reports: services.and_then(|s| s.reports_file.clone()),
         actions: services.and_then(|s| s.actions.clone()),
     };
     Router::new()
@@ -138,6 +141,7 @@ fn router(token: String, store: Store, services: Option<&crate::services::Servic
         .with_state(shared)
 }
 
+#[allow(clippy::too_many_lines)] // One path from the event to its answer.
 async fn hook(
     State(shared): State<Shared>,
     Path(path_event): Path<String>,
@@ -187,32 +191,48 @@ async fn hook(
     if let Some(agents) = &shared.agents {
         agents.nudge();
     }
-    // A role the person gave waits for a turn of this session: this hook
-    // answer carries it, once, and never wakes anything.
-    if let Some(context) = role_notice(&shared, session.as_deref(), &name) {
-        return Json(serde_json::json!({
+    // A role the person gave, and the reports on the agents under this
+    // session, wait for a turn of it: this hook answer carries them, once.
+    // A subagent's hooks have the session's id too, but their answers go to
+    // the subagent: the words wait for the session itself.
+    let own = session.as_deref().filter(|_| !of_a_subagent(payload));
+    let context: Vec<String> = [
+        role_notice(&shared, own, &name),
+        child_reports(&shared, own, &name),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    // Only the four hooks of `notices::HOOKS` carry words, and a
+    // `PermissionRequest` is not one of them.
+    let plain = || {
+        if context.is_empty() {
+            return StatusCode::OK.into_response();
+        }
+        Json(serde_json::json!({
             "hookSpecificOutput": {
                 "hookEventName": name,
-                "additionalContext": context,
+                "additionalContext": context.join("\n\n"),
             }
         }))
-        .into_response();
-    }
+        .into_response()
+    };
     let Some(decisions) = &shared.decisions else {
-        return StatusCode::OK.into_response();
+        return plain();
     };
     let Ok(value) = serde_json::from_str::<serde_json::Value>(payload) else {
-        return StatusCode::OK.into_response();
+        return plain();
     };
     let text = |key: &str| value.get(key).and_then(serde_json::Value::as_str);
     decisions.observe(&Observed {
         event: &name,
         session_id: text("session_id"),
+        agent_id: text("agent_id"),
         tool_name: text("tool_name"),
         tool_input: value.get("tool_input"),
     });
     if name != "PermissionRequest" {
-        return StatusCode::OK.into_response();
+        return plain();
     }
     let (Some(session_id), Some(tool_name)) = (text("session_id"), text("tool_name")) else {
         return StatusCode::OK.into_response();
@@ -241,6 +261,7 @@ async fn hook(
         delay: None,
         kind,
         session_id: session_id.to_owned(),
+        agent_id: text("agent_id").map(str::to_owned),
         tool_name: tool_name.to_owned(),
         tool_input: value.get("tool_input").cloned().unwrap_or_default(),
         suggestions: value
@@ -250,6 +271,12 @@ async fn hook(
             .unwrap_or_default(),
     };
     answer(decisions.hold(held).await)
+}
+
+/// Whether a hook was sent from within a subagent.
+fn of_a_subagent(payload: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(payload)
+        .is_ok_and(|value| value.get("agent_id").is_some_and(|id| !id.is_null()))
 }
 
 /// The words of the notice that waits for `session`, when `event` may carry
@@ -283,6 +310,36 @@ fn role_notice(shared: &Shared, session: Option<&str>, event: &str) -> Option<St
         });
     }
     text
+}
+
+/// The reports that wait for `session`, as a parent, when `event` may carry
+/// them; the journal says they left.
+fn child_reports(shared: &Shared, session: Option<&str>, event: &str) -> Option<String> {
+    if !crate::reports::HOOKS.contains(&event) {
+        return None;
+    }
+    let (path, session) = (shared.reports.as_deref()?, session?);
+    let now = now_millis();
+    let program = crate::reports::program();
+    let (text, taken) = crate::reports::update(path, |file| {
+        let taken = file.take(session, event, &program, now);
+        let changed = taken.is_some();
+        (taken, changed)
+    })
+    // Not marked as handed over: it is not, or each hook would carry it.
+    .ok()??;
+    if let Some(actions) = &shared.actions {
+        for report in &taken {
+            crate::reports::note(
+                actions,
+                report,
+                now,
+                true,
+                &format!("delivered (hook {event})"),
+            );
+        }
+    }
+    Some(text)
 }
 
 /// Whether the person asked volee to ignore the project `cwd` is in.
@@ -359,6 +416,7 @@ async fn decide(
                 delay,
                 kind: DecisionKind::Question,
                 session_id: session_id.to_owned(),
+                agent_id: text("agent_id").map(str::to_owned),
                 tool_name: "AskUserQuestion".to_owned(),
                 tool_input: input,
                 suggestions: Vec::new(),

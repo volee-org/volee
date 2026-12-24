@@ -18,12 +18,12 @@ import journey as J
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Each is journeys/<name>.py, with `-` written `_`. A new journey is added here.
-JOURNEYS = ["cli", "first-run", "permission", "question", "question-nomux", "connection-update", "stale-window", "close-by-lead", "close-frozen", "close-keeps-sensitive", "finished-work", "upgrade-safety",
+JOURNEYS = ["cli", "first-run", "permission", "question", "question-nomux", "connection-update", "stale-window", "close-by-lead", "close-frozen", "close-keeps-sensitive", "close-programs", "close-programs-bg", "finished-work", "upgrade-safety", "child-report", "lead-report", "lead-answers", "lead-acts",
             "demo", "auto-review", "end-background", "narrow-and-hooks", "rex-paths", "end-agent", "screens", "live-view", "live-view-rex", "live-view-resize", "setup-screens",
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
             "animations",
-            "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "setup-ai", "setup-tui-ai", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "command-hooks", "legacy-hooks", "ignore"]
+            "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "setup-ai", "setup-tui-ai", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "command-hooks", "legacy-hooks", "ignore", "sound", "description", "drones"]
 
 
 def main():

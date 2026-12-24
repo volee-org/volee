@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.22.0] - 2026-12-24
+
+Agents hear each other, and you hear them. The agent above a worker is told, and woken, when that worker ends, fails or asks; a sound calls you for a question; each agent has a line that says what it is for; each agent shows what it launched; and closing a mission stops the programs its agents left. If you let it, your lead answers its agents' questions for you.
+
+Upgrading: the database is upgraded the first time 0.22.0 opens it, and 0.21.0 then refuses to start on it. To be able to go back, stop the daemon and copy `~/.local/state/volee/daemon` before you install (see "Going back to an older version" in the installation guide). Agents already running keep the instructions they started with.
+
+### Added
+
+- **daemon**: Tell the agent above when a worker or a coordinator ends, fails or asks, and wake it, or resume it, when it rests (`reports` in `config.lua`)
+- **daemon**: Let your lead answer its agents' questions for you, publishing and installing included: `lead = { answers = true }`, off by default; tool permissions stay yours
+- **cli**: Answer an agent's question from the command line with `volee answer`; with `--question <id>`, only the question you read
+- **cli**: Let your lead merge finished work and remove a worktree when you ask it to, with `volee merge` and `volee tidy`; volee refuses it whatever a person should still decide
+- **daemon**: Show under each agent what it launched: subagents, background commands, monitors and detached programs, with their state and last line
+- **daemon**: Play a sound when an agent asks you a question, and on a permission or finished work if you want; choose it with `space u n` or `volee sound`, silence it with `sound = { enabled = false }`
+- **daemon**: Describe each agent in one line, in your language. This makes one small haiku call per agent on your Claude account, and another when its task really changes; `descriptions = { model = false }` turns the calls off
+- **cli**: Stop the programs a mission's agents left running when you close it: only those proven to be its own, asked to quit and never forced
+- **cli**: Delete the local branch volee created for a worker when you close its mission, only once its work is proven in the base; the Journal keeps the command that brings it back
+- **cli**: Take up what a closed mission left by closing it again, once the reason it stayed is gone
+
+### Fixed
+
+- **harness**: Show an agent that rests as idle, not as working for hours, so that its mission can be closed
+- **daemon**: Keep a question in For you while a background subagent of the same session works on
+- **daemon**: Keep the finished work of a background agent that ended readable and mergeable
+- **daemon**: Count work squashed on the remote base as landed, even when your local base is behind
+- **git**: Count a pull request as landed only when it went into the base of that work, and no longer count a merge somebody undid
+- **daemon**: Refuse to merge when the pull request goes to another branch than the base you see, or when it changed since you read it
+- **daemon**: Keep a worktree where a session of an ignored project works
+- **cli**: Remove no worktree when the running programs cannot be read, and say when it is not known whether one was removed
+- **daemon**: Keep a mission made by linking a session open until you close it
+- **tui**: Keep a worktree that holds files git ignores when you remove it with `c`, and say what it holds
+- **cli**: Close a mission faster, say each step, and say all that was done when one step fails
+- **cli**: Write nothing on `volee mission close --dry-run`
+
+### Documentation
+
+- Say how to go back to an older version
+
 ## [0.21.0] - 2026-12-24
 
 ### Added
@@ -757,6 +795,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.22.0]: https://github.com/volee-org/volee/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/volee-org/volee/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/volee-org/volee/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/volee-org/volee/compare/v0.19.1...v0.20.0

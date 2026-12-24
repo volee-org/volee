@@ -10,6 +10,7 @@ use volee_proto::PROTOCOL_VERSION;
 use volee_proto::client::{Client, ClientError};
 use volee_proto::methods::{Empty, Status, StatusParams};
 use volee_proto::paths::Paths;
+use volee_proto::records::LAUNCH_VARIABLE;
 use volee_proto::rpc;
 use volee_proto::ui::{Snapshot, UiSubscribe};
 
@@ -160,6 +161,9 @@ const SESSION_VARIABLES: &[&str] = &[
     "ITERM_SESSION_ID",
     "KITTY_WINDOW_ID",
     "TERM_SESSION_ID",
+    // The agent whose command started the daemon did not launch it: it is
+    // everyone's, and closing that agent's mission must not touch it.
+    LAUNCH_VARIABLE,
     "TMUX",
     "TMUX_PANE",
     "WEZTERM_PANE",
@@ -237,6 +241,7 @@ mod tests {
             "HERDR_ENV",
             "ZELLIJ_SESSION_NAME",
             "TMUX",
+            "VOLEE_LAUNCH",
         ] {
             assert!(names_a_session(name), "{name}");
         }

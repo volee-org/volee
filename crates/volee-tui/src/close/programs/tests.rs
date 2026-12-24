@@ -20,16 +20,61 @@ fn program(pid: u32, parent: u32, cwd: Option<&str>) -> Program {
         name: format!("p{pid}"),
         since: "Sat Dec 20 10:11:12 2026".to_owned(),
         cwd: cwd.map(PathBuf::from),
+        ..Program::default()
     }
+}
+
+/// A program of that name and command.
+fn named_program(pid: u32, parent: u32, name: &str) -> Program {
+    Program {
+        name: name.to_owned(),
+        ..program(pid, parent, None)
+    }
+}
+
+/// The pids that seem left, and those of them that are proven.
+/// `marks` is the launch of each, from a session of the mission.
+fn judged(machine: &[Program], marks: &[(u32, &str)], ties: &Ties) -> (Vec<u32>, Vec<u32>) {
+    let sessions: Vec<(u32, &str)> = marks.iter().map(|(pid, _)| (*pid, "session")).collect();
+    judged_from(machine, marks, &sessions, ties)
+}
+
+/// The same, with the session that started each.
+fn judged_from(
+    machine: &[Program],
+    marks: &[(u32, &str)],
+    sessions: &[(u32, &str)],
+    ties: &Ties,
+) -> (Vec<u32>, Vec<u32>) {
+    let read = |some: &[(u32, &str)]| -> HashMap<u32, String> {
+        some.iter()
+            .map(|(pid, v)| (*pid, (*v).to_owned()))
+            .collect()
+    };
+    let found = tied(
+        machine,
+        &read(marks),
+        &read(sessions),
+        ties,
+        &HashSet::new(),
+    );
+    let pids = |only: bool| {
+        let some = found.iter().filter(|p| !only || p.proven);
+        some.map(|p| p.pid).collect()
+    };
+    (pids(false), pids(true))
 }
 
 #[test]
 fn ps_and_lsof_output_is_read() {
-    let table = parse_table(
-        "  101     1 Sat Dec 20 10:11:12 2026 /usr/bin/sleep\n\
-         5 4 Mon Jan  1 00:00:00 2027 /Applications/Some App.app/Contents/MacOS/app -x\n\
+    let table: Vec<Program> = process::rows(
+        "  101     1 00:07 Sat Dec 20 10:11:12 2026 /usr/bin/sleep\n\
+         5 4 00:07 Mon Jan  1 00:00:00 2027 /Applications/Some App.app/Contents/MacOS/app -x\n\
          junk\n",
-    );
+    )
+    .into_iter()
+    .filter_map(named)
+    .collect();
     assert_eq!(table.len(), 2);
     assert_eq!(table[0].pid, 101);
     assert_eq!(table[0].name, "sleep");
@@ -50,13 +95,152 @@ fn descendants_and_programs_in_a_worktree_seem_left_and_nothing_else() {
         program(30, 1, Some("/elsewhere")),     // unrelated
         program(40, 10, Some("/r/.wt/api")),    // a child that is also inside
     ];
-    let trees = [PathBuf::from("/r/.wt/api")];
-    let found = seem_left(&machine, &[10], &trees, &HashSet::new());
-    let pids: Vec<u32> = found.iter().map(|p| p.pid).collect();
-    assert_eq!(pids, [11, 12, 20, 40]);
+    let ties = Ties {
+        roots: vec![10],
+        trees: vec![PathBuf::from("/r/.wt/api")],
+        ..Ties::default()
+    };
+    // The person's shell seems left, and is not proven: it is not stopped.
+    assert_eq!(
+        judged(&machine, &[], &ties),
+        (vec![11, 12, 20, 40], vec![11, 12, 40])
+    );
     // The caller's own line is never reported.
-    let found = seem_left(&machine, &[10], &trees, &HashSet::from([20]));
+    let found = tied(
+        &machine,
+        &HashMap::new(),
+        &HashMap::new(),
+        &ties,
+        &HashSet::from([20]),
+    );
     assert!(found.iter().all(|p| p.pid != 20));
+}
+
+fn launched(launch: &str) -> Ties {
+    Ties {
+        launches: vec![launch.to_owned()],
+        sessions: vec!["session".to_owned()],
+        places: vec![PathBuf::from("/r/.wt/api")],
+        ..Ties::default()
+    }
+}
+
+#[test]
+fn the_marks_of_a_launch_and_its_session_prove_a_detached_program() {
+    let machine = [
+        program(50, 1, Some("/r/.wt/api")),
+        program(51, 1, Some("/r/.wt/api")),
+        program(52, 1, Some("/r/.wt/api")),
+    ];
+    // 51 has the session of an agent, and not its launch: shown, not stopped.
+    let marks = [(50, "ours"), (51, "another")];
+    assert_eq!(
+        judged(&machine, &marks, &launched("ours")),
+        (vec![50, 51], vec![50])
+    );
+}
+
+#[test]
+fn a_launch_handed_to_a_session_a_person_started_proves_nothing() {
+    // All three carry the launch, as Claude Code's background service hands it
+    // on. Only the first was started by a session of the mission; the session
+    // of the second is over, so no living agent says whose it is; the third
+    // names none.
+    let machine = [
+        program(50, 1, Some("/r/.wt/api")),
+        program(51, 1, Some("/r/.wt/api")),
+        program(52, 1, Some("/r/.wt/api")),
+    ];
+    let marks = [(50, "ours"), (51, "ours"), (52, "ours")];
+    let sessions = [(50, "session"), (51, "by hand")];
+    assert_eq!(
+        judged_from(&machine, &marks, &sessions, &launched("ours")),
+        (vec![50, 51, 52], vec![50])
+    );
+    // Nor does the session without the launch.
+    assert_eq!(
+        judged_from(&machine, &[], &sessions, &launched("ours")),
+        (vec![50], vec![])
+    );
+}
+
+#[test]
+fn the_mark_alone_never_stops_what_sessions_share() {
+    // Claude Code under each of its names, volee, and the multiplexers.
+    let mut version = named_program(60, 1, "2.1.346");
+    version.path = "/u/.local/share/claude/versions/2.1.346".to_owned();
+    let mut node = named_program(61, 1, "node");
+    node.command = "node /usr/lib/@anthropic-ai/claude-code/cli.js daemon".to_owned();
+    let mut machine = vec![version, node];
+    let names = [
+        "claude",
+        "volee",
+        "tmux",
+        "-tmux",
+        "Rex Server",
+        "rex",
+        "herdr",
+        "zellij",
+        "tuios",
+        "SCREEN",
+        "dtach",
+        "abduco",
+        "wezterm-mux-server",
+        "kitty",
+        "ghostty",
+        "Terminal",
+    ];
+    for (pid, name) in (62..).zip(names) {
+        machine.push(named_program(pid, 1, name));
+    }
+    let all: Vec<u32> = machine.iter().map(|p| p.pid).collect();
+    let marks: Vec<(u32, &str)> = all.iter().map(|pid| (*pid, "ours")).collect();
+    assert_eq!(judged(&machine, &marks, &launched("ours")), (all, vec![]));
+}
+
+#[test]
+fn what_runs_under_something_shared_is_not_proven() {
+    // The agent started a tmux server; a person opened a shell in it.
+    let machine = [
+        named_program(70, 1, "tmux"),
+        program(71, 70, None),
+        program(72, 71, None),
+    ];
+    let marks = [(70, "ours"), (71, "ours"), (72, "ours")];
+    assert_eq!(
+        judged(&machine, &marks, &launched("ours")),
+        (vec![70, 71, 72], vec![])
+    );
+    // The agent itself runs in tmux: that says nothing of what it started.
+    let machine = [
+        named_program(80, 1, "tmux"),
+        named_program(81, 80, "claude"),
+        program(82, 81, None),
+    ];
+    let ties = Ties {
+        roots: vec![81],
+        ..Ties::default()
+    };
+    assert_eq!(judged(&machine, &[], &ties), (vec![82], vec![82]));
+}
+
+#[test]
+fn what_another_living_agent_runs_or_runs_under_is_not_proven() {
+    let machine = [
+        program(90, 1, None),               // what the other agent runs under
+        program(91, 90, None),              // the other agent
+        program(92, 91, None),              // what it runs
+        program(93, 1, Some("/r/.wt/api")), // nobody else's
+    ];
+    let marks = [(90, "ours"), (92, "ours"), (93, "ours")];
+    let ties = Ties {
+        others: vec![91],
+        ..launched("ours")
+    };
+    assert_eq!(
+        judged(&machine, &marks, &ties),
+        (vec![90, 92, 93], vec![93])
+    );
 }
 
 #[test]
@@ -67,7 +251,7 @@ fn only_a_program_with_the_same_pid_and_start_time_survives() {
         program(3, 0, None),
     ];
     let mut reused = program(2, 0, None);
-    reused.since = "Sun Dec 21 01:00:00 2026".to_owned();
+    reused.start = "Sun Dec 21 01:00:00 2026".to_owned();
     let now = vec![program(1, 0, None), reused];
     assert_eq!(survivors(&before, &now), [program(1, 0, None)]);
 }
@@ -87,18 +271,25 @@ fn a_real_program_in_a_worktree_is_seen_and_left_alone() {
     // lsof needs a moment to see the new process.
     let mut found = Vec::new();
     for _ in 0..50 {
-        found = collect(&[], std::slice::from_ref(&tree));
+        found = collect(
+            &Ties {
+                trees: vec![tree.clone()],
+                ..Ties::default()
+            },
+            read_machine,
+        )
+        .unwrap();
         if found.iter().any(|p| p.pid == pid) {
             break;
         }
-        std::thread::sleep(Duration::from_millis(100));
+        thread::sleep(Duration::from_millis(100));
     }
     let seen = found.iter().find(|p| p.pid == pid).expect("sleep was seen");
     assert_eq!(seen.name, "sleep");
     assert_eq!(seen.cwd.as_deref(), Some(tree.as_path()));
     assert!(seen.line().contains(&format!("pid {pid}")));
     // Reading it again finds it alive, and nothing signalled it.
-    let now = read_machine();
+    let now = read_machine().unwrap();
     assert_eq!(survivors(&found, &now).len(), found.len());
     drop(started);
 }
@@ -114,12 +305,33 @@ fn a_real_descendant_of_an_agent_process_is_seen() {
     let root = agent.id();
     let mut found = Vec::new();
     for _ in 0..50 {
-        found = collect(&[root], &[]);
+        found = collect(
+            &Ties {
+                roots: vec![root],
+                ..Ties::default()
+            },
+            read_machine,
+        )
+        .unwrap();
         if !found.is_empty() {
             break;
         }
-        std::thread::sleep(Duration::from_millis(100));
+        thread::sleep(Duration::from_millis(100));
     }
+    let sleeper = found.iter().find(|p| p.name == "sleep").cloned();
+    // Another agent's now, or another start time: nothing is sent.
+    let kept = sleeper.as_ref().map(|sleep| {
+        let other = Program {
+            start: "Sun Dec 21 01:00:00 2026".to_owned(),
+            ..sleep.clone()
+        };
+        (
+            stop(sleep, &[sleep.pid]),
+            stop(&other, &[]),
+            crate::end::alive(sleep.pid).unwrap(),
+        )
+    });
+    let stopped = sleeper.as_ref().map(|sleep| stop(sleep, &[]));
     // Stop the sleep before anything else can fail.
     let sleepers: Vec<u32> = found
         .iter()
@@ -132,4 +344,120 @@ fn a_real_descendant_of_an_agent_process_is_seen() {
     agent.kill().ok();
     agent.wait().ok();
     assert_eq!(sleepers.len(), 1, "{found:?}");
+    assert!(sleeper.unwrap().proven);
+    let (others, reused, alive) = kept.unwrap();
+    assert!(others.unwrap_err().contains("another agent needs it"));
+    assert_eq!(reused, Ok(()));
+    assert!(alive);
+    assert_eq!(stopped, Some(Ok(())));
+}
+
+#[test]
+fn a_program_that_does_not_quit_is_said_and_never_forced() {
+    let child = Command::new("sh")
+        .args(["-c", "trap '' TERM; while :; do sleep 0.2; done"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let started = Started(child);
+    // Until the trap is set.
+    thread::sleep(Duration::from_millis(500));
+    let stubborn = read_machine()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.pid == pid)
+        .unwrap();
+    let why = stop(&stubborn, &[]).unwrap_err();
+    assert!(why.contains("still runs after 5 s"), "{why}");
+    assert!(crate::end::alive(pid).unwrap());
+    drop(started);
+}
+
+#[test]
+fn the_line_of_the_caller_is_never_stopped() {
+    let own = std::process::id();
+    let me = read_machine()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.pid == own)
+        .unwrap();
+    assert!(stop(&me, &[]).unwrap_err().contains("this very command"));
+}
+
+/// An agent's command can start a service of the person's on demand: it keeps
+/// the marks of the agent, and is nobody's in particular.
+#[test]
+fn a_detached_program_out_of_the_worktrees_of_the_mission_is_only_shown() {
+    let machine = [
+        program(50, 1, Some("/r/.wt/api/sub")),
+        program(51, 1, Some("/")),            // gpg-agent, adb, watchman
+        program(52, 1, Some("/r")),           // the main checkout
+        program(53, 1, None),                 // lsof does not say
+        program(54, 1, Some("/r/.wt/api-2")), // a name that only starts the same
+    ];
+    let marks = [50, 51, 52, 53, 54].map(|pid| (pid, "ours"));
+    assert_eq!(
+        judged(&machine, &marks, &launched("ours")),
+        (vec![50, 51, 52, 53, 54], vec![50])
+    );
+    // What still runs under the agent is its own, wherever it works.
+    let machine = [program(60, 1, None), program(61, 60, Some("/"))];
+    let ties = Ties {
+        roots: vec![60],
+        ..Ties::default()
+    };
+    assert_eq!(judged(&machine, &[], &ties), (vec![61], vec![61]));
+}
+
+#[test]
+fn a_table_that_was_not_read_is_not_an_empty_one() {
+    let own = std::process::id();
+    let row = Row {
+        pid: own,
+        ppid: 1,
+        age_s: 1,
+        since: "Sat Dec 20 10:11:12 2026".to_owned(),
+        start: "8765432".to_owned(),
+        path: "/bin/test".to_owned(),
+    };
+    let rows = || Some(vec![row.clone()]);
+    let cwds = || Ok(HashMap::from([(own, PathBuf::from("/w"))]));
+    assert_eq!(joined(rows(), cwds()).unwrap().len(), 1);
+    assert!(joined(None, cwds()).unwrap_err().contains("ps"));
+    assert!(joined(Some(Vec::new()), cwds()).is_err());
+    assert_eq!(joined(rows(), Err("late".to_owned())).unwrap_err(), "late");
+    // Not even this very process: lsof said nothing.
+    assert!(
+        joined(rows(), Ok(HashMap::new()))
+            .unwrap_err()
+            .contains("where")
+    );
+}
+
+#[test]
+fn a_start_that_ps_rounds_differently_is_the_same_program() {
+    let seen = |since: &str, start: &str| Program {
+        pid: 7,
+        since: since.to_owned(),
+        start: start.to_owned(),
+        ..Program::default()
+    };
+    let first = seen("Sat Dec 20 10:11:12 2026", "8765432");
+    assert!(first.is(&seen("Sat Dec 20 10:11:13 2026", "8765432")));
+    assert!(!first.is(&seen("Sat Dec 20 10:11:12 2026", "9999999")));
+}
+
+#[test]
+fn the_service_of_claude_code_is_shared_whatever_its_name_is() {
+    // Linux names a program by its file, and that of Claude Code is its version.
+    let service = Program {
+        pid: 7,
+        name: "2.1.346".to_owned(),
+        path: "2.1.346".to_owned(),
+        command: "/home/me/.local/share/claude/versions/2.1.346 daemon run".to_owned(),
+        ..Program::default()
+    };
+    assert!(shared(&service));
 }

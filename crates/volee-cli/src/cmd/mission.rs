@@ -1,7 +1,5 @@
 //! `volee mission ls` and `volee mission close`.
 
-use std::path::PathBuf;
-
 use anyhow::Result;
 
 use crate::connect::snapshot;
@@ -42,6 +40,7 @@ pub(crate) async fn close(
         .missions
         .iter()
         .any(|m| m.name == name && m.closed_on.is_none())
+        && !volee_proto::mission::resumed(&snapshot, &name)
     {
         bail!(
             "no open mission is called {name}: see `{} mission ls`",
@@ -49,15 +48,12 @@ pub(crate) async fn close(
         );
     }
     let paths = crate::connect::paths()?;
-    let setup = super::launch::setup(&paths)?;
-    let reach = volee_tui::close::Reach {
-        socket: paths.socket.clone(),
-        home: PathBuf::from(setup.env.get("HOME").cloned().unwrap_or_default()),
-        claude: setup.claude.clone(),
-        env: setup.env.clone(),
-    };
+    let reach = super::launch::reach(&paths);
     // Typed by an agent in its session, that session is who asks.
-    let by = setup.env.get("CLAUDE_CODE_SESSION_ID").cloned();
+    let by = reach.env.get("CLAUDE_CODE_SESSION_ID").cloned();
+    // Each step as it happens, on stderr: the report alone is the output.
+    let say = |line: &str| eprintln!("{line}");
+    say(&format!("Looking at what {name} holds..."));
     let plan = {
         let (snapshot, name, by, reach) =
             (snapshot.clone(), name.clone(), by.clone(), reach.clone());
@@ -80,7 +76,7 @@ pub(crate) async fn close(
             by,
             frozen,
         };
-        tokio::task::spawn_blocking(move || volee_tui::close::run(&plan, &closing, &reach))
+        tokio::task::spawn_blocking(move || volee_tui::close::run(&plan, &closing, &reach, &say))
             .await
             .context("closing the mission did not finish")?
             .map_err(anyhow::Error::msg)?

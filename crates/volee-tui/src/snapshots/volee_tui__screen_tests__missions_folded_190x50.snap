@@ -29,7 +29,7 @@ expression: folded
 │ mission  checkout            │ ┃                                    │ Opus 5.5              │  │ Haiku 4.5             │  │ Opus 5.5              │  ┃│                                    │
 │ role     mission             │ ┃                                    │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
 │ where    a terminal          │ ┃                                    │ +212 −18 ↑3           │  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
-│                              │ ┃                                    │                       │  │                       │  │ Edit: src/cart/CartP… │  ┃│                                    │
+│                              │ ┃                                    │ Builds the orders AP… │  │ Documents the orders… │  │ Edit: src/cart/CartP… │  ┃│                                    │
 │                              │ ┃                                    │                       │  │                       │  │                       │  ┃│                                    │
 │                              │ ┃                                    ╰───────────────────────╯  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │

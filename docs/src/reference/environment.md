@@ -8,7 +8,7 @@ the command that started it: after changing a variable the daemon reads, run
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `VOLEE_CONFIG_DIR` | `$XDG_CONFIG_HOME/volee`, else `~/.config/volee` | `config.lua`, `rules.lua`, `repos.json`, `tui.json`. |
+| `VOLEE_CONFIG_DIR` | `$XDG_CONFIG_HOME/volee`, else `~/.config/volee` | `config.lua`, `rules.lua`, `repos.json`, `tui.json`, `sound.json`. |
 | `VOLEE_STATE_DIR` | `$XDG_STATE_HOME/volee/daemon`, else `~/.local/state/volee/daemon` | The database, the hook token, the logs. |
 | `VOLEE_SOCKET` | `volee.sock` in the state directory | The daemon's socket. |
 
@@ -23,7 +23,14 @@ To run a second, separate daemon, set both directories and give it another
 | `VOLEE_COMMAND` | The name volee writes in the commands it suggests or types. A second installation behind a wrapper of another name sets it to that name; the default is `volee`. |
 | `VOLEE_AGENT_REGISTRY` | The path of an [external agent registry](#external-agent-registry). Unset or empty: none is read. |
 
-volee sets `VOLEE_REVIEW=1` in the Claude Code sessions of its own reviews.
+volee sets `VOLEE_REVIEW=1` in the Claude Code sessions of its own reviews and
+descriptions.
+
+It sets `VOLEE_LAUNCH` to the id of its launch record in every agent it
+launches. What the agent starts inherits it, even a script detached from the
+agent. It is a hint, not a proof of which agent a running program comes from:
+Claude Code's background service can hand it to a session you start yourself.
+Do not set it yourself. The daemon never carries it.
 
 ## Read from Claude Code, the terminal and the multiplexer
 

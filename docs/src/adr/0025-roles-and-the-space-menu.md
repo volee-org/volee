@@ -1,6 +1,6 @@
 # 0025. Roles you can link, and the menu `space` opens
 
-- Status: Accepted
+- Status: Accepted; amended by [0030](0030-reports-to-the-parent.md) (reports to the parent wake it)
 - Date: 2026-12-17
 
 ## Context

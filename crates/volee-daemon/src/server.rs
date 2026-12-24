@@ -69,6 +69,8 @@ pub(crate) struct Shared {
     /// The forge client, for the pull request of a finished change.
     pub(crate) forge_client: Option<Arc<dyn volee_git::Forge>>,
     pub(crate) settings: volee_config::Config,
+    /// Whether the lead may answer for the person, read live.
+    pub(crate) delegation: Arc<crate::delegation::Setting>,
     /// Where fix requests are delivered and confirmed.
     pub(crate) fix: crate::actions::FixSources,
     /// The agents view, when configured and Claude Code is available.
@@ -161,6 +163,7 @@ impl Daemon {
             git: config.evidence.git.clone(),
             forge_client: config.evidence.forge.clone(),
             settings: config.evidence.settings.clone(),
+            delegation: Arc::new(crate::delegation::Setting::new(config.paths.config_file())),
             fix: config.evidence.fix.clone(),
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
@@ -172,6 +175,7 @@ impl Daemon {
         let mut ui_files = config.evidence.ui.clone();
         ui_files.hook_port = config.hook_server.as_ref().map(|hooks| hooks.addr.port());
         let notifier = config.evidence.notifier.clone();
+        let chime = config.evidence.chime.clone();
         let polling = crate::agents_view::spawn_poll(config.agents_view.as_ref(), agents, &stop);
         let reviews = open_reviews(&shared, config.hook_server.as_ref(), &rules);
         let watching_rules = tokio::spawn(Arc::clone(&rules).watch(stop.clone()));
@@ -185,6 +189,8 @@ impl Daemon {
                     stop.clone(),
                 ))
             });
+        let descriptions = open_descriptions(&shared, config.hook_server.as_ref());
+        let described = descriptions.as_ref().map(|d| d.subscribe());
         let decisions = config
             .hook_server
             .as_ref()
@@ -199,8 +205,22 @@ impl Daemon {
                 .map(|view| view.database.as_path()),
             ui_files,
             notifier,
+            described,
+            chime,
             &stop,
         );
+        let describing = ui
+            .as_ref()
+            .zip(descriptions.as_ref())
+            .zip(shared.agents.clone())
+            .map(|(((ui, _), descriptions), agents)| {
+                tokio::spawn(crate::describe::watch(
+                    Arc::clone(descriptions),
+                    agents,
+                    ui.launches(),
+                    stop.clone(),
+                ))
+            });
         let feeding = ui.map(|(ui, task)| {
             let _ = shared.ui.set(ui);
             task
@@ -237,6 +257,7 @@ impl Daemon {
             merging,
             polling,
             reviewing,
+            describing,
             Some(watching_rules),
         ]
         .into_iter()
@@ -245,6 +266,35 @@ impl Daemon {
             task.abort();
         }
         Ok(())
+    }
+}
+
+/// The descriptions of agents, when they are on and there is a database to
+/// read the tasks from (the hook server's).
+fn open_descriptions(
+    shared: &Shared,
+    hook_server: Option<&crate::hook_server::HookServerConfig>,
+) -> Option<Arc<crate::describe::Descriptions>> {
+    let settings = shared.settings.descriptions.clone();
+    if !settings.enabled {
+        return None;
+    }
+    let database = &hook_server?.database;
+    let writer = Arc::new(crate::describe::ClaudeWriter::new(
+        shared.settings.claude.command.clone(),
+        Duration::from_secs(settings.timeout),
+    ));
+    match crate::describe::Descriptions::open(
+        settings,
+        database,
+        writer,
+        crate::reach::account_settings(),
+    ) {
+        Ok(descriptions) => Some(Arc::new(descriptions)),
+        Err(error) => {
+            tracing::warn!(%error, "the descriptions of agents are unavailable");
+            None
+        }
     }
 }
 
@@ -315,6 +365,10 @@ async fn start_hook_server(
             .database
             .parent()
             .map(|dir| dir.join(crate::notices::FILE));
+        services.reports_file = hook_config
+            .database
+            .parent()
+            .map(|dir| dir.join(crate::reports::FILE));
         services
     });
     // The actions on finished changes: merge and fix requests.
@@ -338,9 +392,9 @@ async fn start_hook_server(
             git: shared.git.clone(),
             forge: shared.forge_client.clone(),
             methods,
-            resumer: Arc::new(crate::actions::fix::ClaudeCli {
-                program: shared.settings.claude.command.clone(),
-            }),
+            resumer: Arc::new(crate::actions::fix::ClaudeCli::new(
+                &shared.settings.claude.command,
+            )),
             timing: {
                 let mut timing = crate::actions::fix::Timing::default();
                 if let Some(dir) = &shared.fix.socket_dir {
@@ -367,6 +421,7 @@ async fn start_hook_server(
                     agents,
                     stop.clone(),
                 )));
+                spawn_reports(shared, found, &actions, &hook_config.database, stop);
                 found.actions = Some(actions);
             }
             Err(error) => tracing::warn!(%error, "the actions on finished changes are unavailable"),
@@ -385,6 +440,32 @@ async fn start_hook_server(
         })),
         merging,
     ))
+}
+
+/// Starts the reports to parents (ADR 0030), when the interface keeps a
+/// snapshot to read who is above whom.
+fn spawn_reports(
+    shared: &Arc<Shared>,
+    found: &crate::services::Services,
+    actions: &Arc<crate::actions::Actions>,
+    database: &Path,
+    stop: &watch::Receiver<bool>,
+) {
+    let (Some(ui), Some(path)) = (shared.ui.get(), found.reports_file.clone()) else {
+        return;
+    };
+    tokio::spawn(crate::reports::watch(
+        crate::reports::Watcher {
+            path,
+            database: database.to_path_buf(),
+            settings: shared.settings.reports,
+            delegation: Arc::clone(&shared.delegation),
+            actions: Arc::clone(actions),
+            agents: Arc::clone(&found.agents),
+            snapshots: ui.snapshots(),
+        },
+        stop.clone(),
+    ));
 }
 
 /// Asks the forge client whether it can be used, for `daemon status`. It may
@@ -549,6 +630,11 @@ fn warn_if_others_can_enter(dir: &Path) {
 }
 
 async fn serve_connection(stream: UnixStream, shared: Arc<Shared>) {
+    // Which process is at the other end: an agent's command is known by it.
+    let peer = stream
+        .peer_cred()
+        .ok()
+        .and_then(|peer| u32::try_from(peer.pid()?).ok());
     let (read, mut write) = stream.into_split();
     let (outgoing, mut lines_out) = mpsc::unbounded_channel::<String>();
     let writer = tokio::spawn(async move {
@@ -589,7 +675,7 @@ async fn serve_connection(stream: UnixStream, shared: Arc<Shared>) {
         let shared = Arc::clone(&shared);
         let outgoing = outgoing.clone();
         tasks.spawn(async move {
-            let result = dispatch(&shared, &request.method, request.params).await;
+            let result = dispatch(&shared, peer, &request.method, request.params).await;
             if let Some(id) = request.id {
                 send(&outgoing, &response(Some(id), result));
             }

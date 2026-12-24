@@ -50,6 +50,18 @@ impl Git for CountingGit {
     fn remove_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError> {
         self.inner.remove_worktree(repo, path)
     }
+    fn branch_tip(&self, repo: &Path, branch: &str) -> Result<Option<String>, GitError> {
+        self.inner.branch_tip(repo, branch)
+    }
+    fn worktree_created_at(&self, path: &Path) -> Result<Option<i64>, GitError> {
+        self.inner.worktree_created_at(path)
+    }
+    fn branch_created_at(&self, repo: &Path, branch: &str) -> Result<Option<i64>, GitError> {
+        self.inner.branch_created_at(repo, branch)
+    }
+    fn delete_branch(&self, repo: &Path, branch: &str, tip: &str) -> Result<(), GitError> {
+        self.inner.delete_branch(repo, branch, tip)
+    }
     fn delivery(
         &self,
         worktree: &Path,
@@ -57,8 +69,8 @@ impl Git for CountingGit {
     ) -> Result<DeliveryReport, GitError> {
         self.inner.delivery(worktree, query)
     }
-    fn merge(&self, repo: &Path, branch: &str, base: &str) -> Result<String, GitError> {
-        self.inner.merge(repo, branch, base)
+    fn merge(&self, repo: &Path, branch: &str, tip: &str, base: &str) -> Result<String, GitError> {
+        self.inner.merge(repo, branch, tip, base)
     }
     fn origin(&self, repo: &Path) -> Result<Option<RepoSlug>, GitError> {
         self.inner.origin(repo)
@@ -90,6 +102,7 @@ struct FakeForge {
 enum Answer {
     NoPullRequest,
     Pull(PrState),
+    MergedInto(&'static str),
     Fails,
 }
 
@@ -139,6 +152,15 @@ impl Forge for FakeForge {
                 state,
                 checks: ChecksState::Passing,
                 head: Some(head.tip.to_owned()),
+                base: Some("main".into()),
+            })),
+            Answer::MergedInto(base) => Ok(Some(PullRequest {
+                number: 7,
+                url: "https://github.com/acme/alpha/pull/7".into(),
+                state: PrState::Merged,
+                checks: ChecksState::Passing,
+                head: Some(head.tip.to_owned()),
+                base: Some(base.into()),
             })),
             Answer::Fails => Err(GitError::Failed {
                 command: "gh pr list".into(),
@@ -146,6 +168,10 @@ impl Forge for FakeForge {
                 stderr: "boom".into(),
             }),
         }
+    }
+
+    fn merged(&self, _repo: &Path) -> Result<Vec<volee_git::MergedPullRequest>, GitError> {
+        Ok(Vec::new())
     }
 
     fn merge(
@@ -364,6 +390,58 @@ async fn an_agent_that_stopped_after_committing_is_finished_work_with_its_diff_s
     assert_eq!(card.hooks.activity.last_activity_at, Some(400));
     assert_eq!(card.hooks.activity.last_stop_at, Some(500));
     assert!(card.finished_work);
+}
+
+/// Claude Code (2.1.357) lists an ended background session in the directory it
+/// was launched from, the main checkout, not in the worktree it worked in.
+/// Its finished work must stay readable and mergeable all the same.
+#[tokio::test]
+async fn an_ended_agent_listed_in_the_main_checkout_keeps_the_work_of_its_worktree() {
+    let daemon = start(true);
+    commit_in_worktree(&daemon);
+    for (name, at) in [("UserPromptSubmit", 200), ("Stop", 300)] {
+        daemon
+            .store
+            .append_hook_event(&NewHookEvent {
+                received_at: at,
+                event: name.to_owned(),
+                session_id: Some(ID.to_owned()),
+                cwd: Some(daemon.worktree.to_string_lossy().into_owned()),
+                payload: format!(r#"{{"hook_event_name":"{name}","session_id":"{ID}"}}"#),
+            })
+            .unwrap();
+    }
+    // Resumed later from the main checkout, and nothing was asked there: a
+    // start is not work.
+    daemon
+        .store
+        .append_hook_event(&NewHookEvent {
+            received_at: 400,
+            event: "SessionStart".to_owned(),
+            session_id: Some(ID.to_owned()),
+            cwd: Some(daemon.repo.to_string_lossy().into_owned()),
+            payload: format!(r#"{{"hook_event_name":"SessionStart","session_id":"{ID}"}}"#),
+        })
+        .unwrap();
+    let ended = ListedSession {
+        alive: false,
+        pid: None,
+        ..session(ID, &daemon.repo, AgentState::Stopped)
+    };
+    daemon.harness.set(vec![ended]);
+    let card = only_card(&daemon).await;
+    assert_eq!(card.cwd, daemon.worktree);
+    assert_eq!(card.repo.unwrap().branch.as_deref(), Some("feat/invoices"));
+    assert!(card.finished_work);
+
+    // Once its worktree is gone, the listing's directory is all there is.
+    git(
+        &daemon.repo,
+        &["worktree", "remove", daemon.worktree.to_str().unwrap()],
+    );
+    let card = only_card(&daemon).await;
+    assert_eq!(card.cwd, daemon.repo);
+    assert!(!card.finished_work);
 }
 
 #[tokio::test]
@@ -720,6 +798,14 @@ async fn a_squash_merge_is_seen_through_the_pull_request_and_the_answer_is_cache
     only_card(&daemon).await;
     only_card(&daemon).await;
     assert_eq!(forge.calls_in(&daemon.repo), 1, "a merged answer is cached");
+}
+
+#[tokio::test]
+async fn a_pull_request_merged_into_another_base_leaves_the_work_to_merge() {
+    let (daemon, _forge) = forge_ready(Answer::MergedInto("develop"));
+    let card = only_card(&daemon).await;
+    assert!(!card.git.unwrap().merged);
+    assert!(card.finished_work, "main does not have it");
 }
 
 #[tokio::test]

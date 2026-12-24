@@ -300,3 +300,48 @@ fn assert_refused(result: Result<(), GitError>, expected: &RemovalRefusal) {
         other => panic!("expected a refusal ({expected}), got {other:?}"),
     }
 }
+
+#[test]
+fn delete_branch_deletes_only_the_commit_it_was_given() {
+    let sandbox = Sandbox::new();
+    let repo = sandbox.repo("volee");
+    let cli = sandbox.cli();
+    let path = sandbox.worktree(&repo, "wt/feat", "feat", "main");
+    let first = sandbox.rev(&repo, "refs/heads/feat");
+    let kept = |tip: &str| {
+        cli.delete_branch(&repo, "feat", tip)
+            .unwrap_err()
+            .to_string()
+    };
+
+    assert!(kept(&first).contains("it is checked out in"));
+    let work = sandbox.commit(&path, "work.rs", "fn work() {}\n", "Do the work");
+    cli.remove_worktree(&repo, &path).unwrap();
+    assert!(kept(&first).contains("it moved to"));
+    assert!(kept("").contains("not a full commit id"));
+    assert!(kept(&work[..12]).contains("not a full commit id"));
+    assert_eq!(sandbox.rev(&repo, "refs/heads/feat"), work);
+
+    cli.delete_branch(&repo, "feat", &work).unwrap();
+    assert_eq!(cli.branch_tip(&repo, "feat").unwrap(), None);
+    assert!(kept(&work).contains("it is gone"));
+    // What the journal says brings it back.
+    sandbox.git(&repo, &["branch", "feat", &work]);
+    assert_eq!(cli.branch_tip(&repo, "feat").unwrap(), Some(work));
+}
+
+#[test]
+fn a_branch_says_when_it_was_created() {
+    let sandbox = Sandbox::new();
+    let repo = sandbox.repo("volee");
+    let cli = sandbox.cli();
+    sandbox.worktree(&repo, "wt/feat", "feat", "main");
+    assert!(cli.branch_created_at(&repo, "feat").unwrap().unwrap() > 0);
+    assert_eq!(cli.branch_created_at(&repo, "nothing").unwrap(), None);
+    // Without a reflog, nothing says it.
+    sandbox.git(
+        &repo,
+        &["reflog", "expire", "--expire=all", "refs/heads/feat"],
+    );
+    assert_eq!(cli.branch_created_at(&repo, "feat").unwrap(), None);
+}

@@ -40,6 +40,7 @@ pub(crate) async fn run() -> Result<()> {
             .notifications
             .enabled
             .then(volee_daemon::Notifier::system),
+        chime: Some(chime(&paths)),
         ..EvidenceSources::default()
     };
     let hook_server = hook_server(&paths)?;
@@ -309,6 +310,21 @@ fn settings(paths: &Paths) -> volee_config::Config {
         tracing::warn!(%error, "ignoring the configuration file");
         volee_config::Config::default().with_added(&paths.config_file(), &home)
     })
+}
+
+/// The daemon's sound: it reads `config.lua` and `sound.json` at each sound,
+/// so that a change made with `volee sound set` or in the interface applies
+/// without a restart.
+fn chime(paths: &Paths) -> volee_daemon::Chime {
+    let config_file = paths.config_file();
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let read_home = home.clone();
+    volee_daemon::Chime::system(
+        move || volee_sound::Settings::load(&config_file, &read_home),
+        home,
+    )
 }
 
 fn init_logging() {

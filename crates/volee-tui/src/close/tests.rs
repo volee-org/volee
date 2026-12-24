@@ -3,11 +3,11 @@
 
 use volee_core::state::AgentState;
 
-use super::programs::Program;
-use super::sensitive::{self, Ignored};
+use super::programs::{self, Program};
 use super::*;
 use std::fs;
 use std::path::Path;
+use volee_git::sensitive::Ignored;
 
 type Find<'a> = &'a dyn Fn(&UiAgent) -> Result<Target, String>;
 
@@ -207,11 +207,22 @@ fn an_agent_volee_cannot_place_is_not_touched_and_its_worktree_stays() {
 #[test]
 fn a_session_that_ended_since_the_snapshot_is_simply_gone() {
     let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
-    let found = plan(&snapshot(vec![worker]), "m", None, &[], &|_| {
-        Err("Claude Code no longer lists it: it has ended.".to_owned())
-    })
+    // The daemon still says so for a moment, right after a first close.
+    let mut inside = row("/r/.wt/api", "api");
+    inside.agents = vec!["api".to_owned()];
+    inside.kept_because = Some("api is in it".to_owned());
+    let found = plan(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &[main_row(), inside],
+        &|_| Err("Claude Code no longer lists it: it has ended.".to_owned()),
+    )
     .unwrap();
     assert!(found.stop.is_empty() && found.untouched.is_empty());
+    assert!(found.kept.is_empty(), "{:?}", found.kept);
+    assert_eq!(found.tidy.len(), 1);
+    assert_eq!(found.sessions, ["w1"]);
 }
 
 #[test]
@@ -247,6 +258,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
         mission: "m".to_owned(),
         dry_run: true,
+        resumed: false,
         stopped: vec!["api".to_owned()],
         untouched: vec![Note {
             name: "web".to_owned(),
@@ -259,6 +271,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
             repo: PathBuf::from("/r"),
             path: PathBuf::from("/r/.wt/api"),
             branch: "api".to_owned(),
+            branches: Vec::new(),
             consented: false,
         }],
         kept: vec![Note {
@@ -268,7 +281,9 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
             ..Note::default()
         }],
         frozen: Vec::new(),
+        ended: Vec::new(),
         left: Vec::new(),
+        unknown: Vec::new(),
     };
     assert_eq!(
         report.lines(),
@@ -285,6 +300,349 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         "stopped api; tidied api; kept db; not touched web"
     );
     assert_eq!(report.json()["kept"][0]["branch"], "db");
+}
+
+#[test]
+fn the_report_says_which_branches_go_and_how_to_bring_one_back() {
+    let worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    let mut api = row("/r/.wt/api", "feat/api");
+    let fate = |name: &str, goes, why: &str| BranchFate {
+        name: name.to_owned(),
+        tip: "1a2b".to_owned(),
+        goes,
+        why: why.to_owned(),
+    };
+    api.branches = vec![
+        fate("feat/api", false, "volee has no record that it created it"),
+        fate("worktree-api", true, "merged into main"),
+    ];
+    let found = plan(
+        &snapshot(vec![worker]),
+        "m",
+        None,
+        &[main_row(), api],
+        &|a| pane(&a.session_id),
+    )
+    .unwrap();
+    let mut report = found.expected();
+    assert_eq!(
+        report.lines()[2..],
+        [
+            "Would remove the worktree of: api.",
+            "Keeps the branch feat/api: volee has no record that it created it.",
+            "Would delete the local branch worktree-api: merged into main.",
+        ]
+    );
+    assert_eq!(report.json()["tidied"][0]["branches"][1]["goes"], true);
+    report.dry_run = false;
+    assert_eq!(
+        report.lines()[4],
+        "Deleted the local branch worktree-api: merged into main. \
+         To bring it back: git branch worktree-api 1a2b"
+    );
+    assert_eq!(
+        report.line(),
+        "stopped api; tidied api; deleted the branches worktree-api"
+    );
+}
+
+#[test]
+fn a_close_that_fails_still_says_what_it_removed_and_how_to_bring_it_back() {
+    let report = Report {
+        mission: "m".to_owned(),
+        tidied: vec![Tidy {
+            name: "api".to_owned(),
+            branches: vec![BranchFate {
+                name: "worktree-api".to_owned(),
+                tip: "1a2b".to_owned(),
+                goes: true,
+                why: "merged into main".to_owned(),
+            }],
+            ..Tidy::default()
+        }],
+        ..Report::default()
+    };
+    assert_eq!(
+        report.unfinished("the daemon is gone"),
+        "Done before the close failed:\n\
+         Removed the worktree of: api.\n\
+         Deleted the local branch worktree-api: merged into main. \
+         To bring it back: git branch worktree-api 1a2b\n\
+         The close is not finished: the daemon is gone\n\
+         Close it again to take up the rest."
+    );
+    assert_eq!(Report::default().unfinished("no"), "no");
+}
+
+#[test]
+fn closing_again_takes_up_what_the_first_close_left() {
+    let mut left = agent("w1", "api", Place::Worker, "/r/.wt/api");
+    (left.mission, left.left_by) = (None, Some("m".to_owned()));
+    left.alive = false;
+    // Its worktree went since: nothing of it is left, and nothing is said.
+    let mut gone = agent("w2", "web", Place::Worker, "/r");
+    (gone.mission, gone.left_by) = (None, Some("m".to_owned()));
+    gone.alive = false;
+    let mut snap = snapshot(vec![left, gone]);
+    let rows = [main_row(), row("/r/.wt/api", "api")];
+    let find: Find = &|_| unreachable!("nobody is alive");
+    let found = plan(&snap, "m", None, &rows, find).unwrap();
+    assert!(found.resumed);
+    assert_eq!(found.tidy.len(), 1);
+    assert!(found.kept.is_empty() && found.under_lead.is_empty());
+    assert_eq!(
+        found.expected().lines()[0],
+        "The mission m is already closed: this takes up what it left."
+    );
+    // Still not landed: it stays for a third time.
+    let mut unmerged = row("/r/.wt/api", "api");
+    unmerged.delivered = None;
+    let still = plan(&snap, "m", None, &[main_row(), unmerged], find).unwrap();
+    assert_eq!(still.under_lead, ["w1"]);
+    // An open mission of the same name comes first.
+    snap.agents
+        .push(agent("w3", "db", Place::Worker, "/r/.wt/db"));
+    let open = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    assert!(!open.resumed && open.tidy.is_empty());
+    assert_eq!(open.stop.len(), 1);
+}
+
+#[test]
+fn a_closed_mission_that_left_nothing_says_so_and_asks_the_daemon_nothing() {
+    let mut snap = snapshot(vec![]);
+    snap.missions.push(volee_proto::ui::MissionCard {
+        name: "m".to_owned(),
+        closed_on: Some("2026-12-20".to_owned()),
+        ..Default::default()
+    });
+    let found = plan(&snap, "m", None, &[], &|_| Err(String::new())).unwrap();
+    let reach = Reach {
+        socket: PathBuf::from("/nonexistent.sock"),
+        home: PathBuf::from("/nonexistent"),
+        claude: "/nonexistent/claude".to_owned(),
+        env: std::collections::BTreeMap::default(),
+        machine: programs::read_machine,
+    };
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let report = run(&found, &Closing::default(), &reach, &say).unwrap();
+    assert_eq!(
+        report.lines(),
+        ["The mission m is already closed, and it left nothing to tidy."]
+    );
+    assert!(said.lock().unwrap().is_empty());
+}
+
+#[test]
+fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_fails() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("none.sock"), |method, _| {
+        Some(at_rest(method))
+    });
+    // Lists three background sessions, refuses to stop the last one.
+    let claude = dir.path().join("claude");
+    let session = |n: u32| format!(r#"{{"sessionId":"w{n}","kind":"background","id":"id{n}"}}"#);
+    let listing = [1, 2, 3].map(session).join(",");
+    fs::write(
+        &claude,
+        format!(
+            "#!/bin/sh\n[ \"$1\" = agents ] && {{ echo '[{listing}]'; exit 0; }}\n\
+             [ \"$2\" = id3 ] && {{ echo no >&2; exit 1; }}\nexit 0\n"
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let reach = Reach {
+        socket: dir.path().join("none.sock"),
+        home: dir.path().to_owned(),
+        claude: claude.to_string_lossy().into_owned(),
+        env: std::collections::BTreeMap::default(),
+        machine: programs::read_machine,
+    };
+    let stop = |n: u32, name: &str| Stop {
+        name: name.to_owned(),
+        session: format!("w{n}"),
+        target: Target::Background {
+            id: format!("id{n}"),
+            pid: None,
+        },
+        cwd: dir.path().to_owned(),
+    };
+    let found = Plan {
+        mission: "m".to_owned(),
+        stop: vec![stop(1, "api"), stop(2, "web"), stop(3, "db")],
+        ..Plan::default()
+    };
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let why = run(&found, &Closing::default(), &reach, &say).unwrap_err();
+    // What was done comes first, whole, then the error.
+    let lines: Vec<&str> = why.lines().collect();
+    assert_eq!(lines[0], "Done before the close failed:");
+    assert_eq!(lines[1], "Stopped: api, web.");
+    assert!(lines[2].starts_with("Not touched: db: "), "{why}");
+    let failed = lines.len() - 2;
+    assert!(
+        lines[failed].starts_with("The close is not finished: "),
+        "{why}"
+    );
+    assert_eq!(lines[failed + 1], "Close it again to take up the rest.");
+    let mut said = said.into_inner().unwrap();
+    assert_eq!(said.remove(0), "Stopping api, web, db...");
+    said.sort();
+    assert!(said[0].starts_with("Not stopped: db: "), "{said:?}");
+    assert_eq!(said[1..], ["Stopped api.", "Stopped web."]);
+}
+
+#[test]
+fn the_daemon_knows_a_mission_closes_before_an_agent_stops_and_when_it_failed() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (claude, stops) = (dir.path().join("claude"), dir.path().join("stops"));
+    fs::write(
+        &claude,
+        format!(
+            "#!/bin/sh\n[ \"$1\" = agents ] && {{ echo '[{{\"sessionId\":\"w1\",\"kind\":\
+             \"background\",\"id\":\"id1\"}}]'; exit 0; }}\necho $1 $2 >> '{}'\n",
+            stops.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let reach = Reach {
+        claude: claude.to_string_lossy().into_owned(),
+        machine: programs::read_machine,
+        ..reach_of(dir.path())
+    };
+    // A daemon that refuses to record the close.
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = std::sync::Arc::clone(&asked);
+    fake_daemon(&reach.socket, move |method, params| {
+        if method == "records.ending" {
+            log.lock().unwrap().push((params.clone(), stops.exists()));
+            return Some(Ok(json!({})));
+        }
+        Some(at_rest(method))
+    });
+    let found = Plan {
+        mission: "m".to_owned(),
+        stop: vec![Stop {
+            name: "api".to_owned(),
+            session: "w1".to_owned(),
+            target: Target::Background {
+                id: "id1".to_owned(),
+                pid: None,
+            },
+            cwd: dir.path().to_owned(),
+        }],
+        ..Plan::default()
+    };
+    run(&found, &Closing::default(), &reach, &|_| {}).unwrap_err();
+    let asked = asked.lock().unwrap();
+    let (first, stopped) = asked.first().unwrap();
+    assert_eq!(
+        *first,
+        serde_json::json!({"sessions": ["w1"], "mission": "m", "ends": true})
+    );
+    assert!(!stopped, "said before anything is stopped");
+    let (last, stopped) = asked.last().unwrap();
+    assert_eq!(*last, serde_json::json!({"mission": "m", "ends": false}));
+    assert!(stopped, "api was stopped");
+}
+
+/// A shell that plays the agent, with a program under it that outlives it.
+struct Outliving(std::process::Child);
+
+impl Drop for Outliving {
+    fn drop(&mut self) {
+        // The program first: it is found by its parent.
+        std::process::Command::new("pkill")
+            .args(["-P", &self.0.id().to_string()])
+            .status()
+            .ok();
+        self.0.kill().ok();
+        self.0.wait().ok();
+    }
+}
+
+#[test]
+fn what_an_agent_left_is_stopped_even_with_a_worktree_kept_but_not_with_an_agent_left() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("none.sock"), |method, _| {
+        Some(at_rest(method))
+    });
+    let claude = dir.path().join("claude");
+    // It cannot stop the session `id2`.
+    fs::write(
+        &claude,
+        "#!/bin/sh\n[ \"$1\" = agents ] && { echo '[{\"sessionId\":\"w1\",\"kind\":\"background\",\
+         \"id\":\"id1\"},{\"sessionId\":\"w2\",\"kind\":\"background\",\"id\":\"id2\"}]'; exit 0; }\n\
+         [ \"$2\" = id2 ] && exit 1\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+    let reach = Reach {
+        socket: dir.path().join("none.sock"),
+        home: dir.path().to_owned(),
+        claude: claude.to_string_lossy().into_owned(),
+        env: std::collections::BTreeMap::default(),
+        machine: programs::read_machine,
+    };
+    let agent = Outliving(
+        std::process::Command::new("sh")
+            .args(["-c", "sleep 60 & wait"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let stop = |n: u32, name: &str| Stop {
+        name: name.to_owned(),
+        session: format!("w{n}"),
+        target: Target::Background {
+            id: format!("id{n}"),
+            pid: None,
+        },
+        cwd: dir.path().to_owned(),
+    };
+    let mut found = Plan {
+        mission: "m".to_owned(),
+        stop: vec![stop(1, "api"), stop(2, "web")],
+        roots: vec![agent.0.id()],
+        // The worktree of api stays: that says nothing of what it runs.
+        under_lead: vec!["w1".to_owned()],
+        ..Plan::default()
+    };
+    for _ in 0..50 {
+        found.programs =
+            programs::collect(&found.ties(Vec::new()), programs::read_machine).unwrap();
+        if !found.programs.is_empty() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    let pid = found.programs[0].pid;
+    let close = |plan: &Plan| run(plan, &Closing::default(), &reach, &|_| {}).unwrap_err();
+    let why = close(&found);
+    assert!(
+        why.contains("an agent of the mission still runs: nothing was done"),
+        "{why}"
+    );
+    assert!(end::alive(pid).unwrap());
+    found.stop.pop();
+    let why = close(&found);
+    assert!(
+        why.contains(&format!(
+            "Stopped a program the mission had left: sleep (pid {pid}"
+        )),
+        "{why}"
+    );
+    assert_eq!(
+        programs::survivors(&found.programs, &programs::read_machine().unwrap()),
+        []
+    );
 }
 
 #[test]
@@ -395,6 +753,7 @@ fn a_lab_that_appears_after_the_plan_stops_the_removal() {
         repo: PathBuf::from("/r"),
         path: PathBuf::from("/r/.wt/api"),
         branch: "api".to_owned(),
+        branches: Vec::new(),
         consented: false,
     };
     assert_eq!(guard(&tidy, &Sensitive::default()), None);
@@ -510,8 +869,9 @@ fn a_coordinator_that_ended_its_turn_needs_the_confirmation() {
         home: PathBuf::from("/nonexistent"),
         claude: "/nonexistent/claude".to_owned(),
         env: std::collections::BTreeMap::default(),
+        machine: programs::read_machine,
     };
-    let refused = run(&found, &Closing::default(), &reach).unwrap_err();
+    let refused = run(&found, &Closing::default(), &reach, &|_| {}).unwrap_err();
     assert!(refused.starts_with("Not closed, nothing changed:"));
     assert!(refused.contains("mission close m --frozen"));
 }
@@ -523,7 +883,7 @@ fn work_proved_by_a_hook_blocks_even_with_the_confirmation() {
         let coordinator = &mut snap.agents[0];
         coordinator.stopped_last = !hook_after_stop;
         if subagent {
-            coordinator.subagents.push(volee_proto::ui::Subagent {
+            coordinator.drones.push(volee_proto::ui::Drone {
                 started_at: 1,
                 ended_at: None,
                 ..Default::default()
@@ -541,6 +901,7 @@ fn left_sleep() -> Program {
         name: "sleep".to_owned(),
         since: "Sat Dec 20 10:11:12 2026".to_owned(),
         cwd: Some(PathBuf::from("/r/.wt/api/lab")),
+        ..Program::default()
     }
 }
 
@@ -551,6 +912,7 @@ fn a_worktree_where_a_program_still_runs_is_kept_and_the_program_is_named() {
         repo: PathBuf::from("/r"),
         path: PathBuf::from("/r/.wt/api"),
         branch: "api".to_owned(),
+        branches: Vec::new(),
         consented: false,
     };
     let note = occupied(&tidy, &[left_sleep()]).unwrap();
@@ -578,11 +940,207 @@ fn the_dry_run_lists_what_seems_left_without_stopping_it() {
     let lines = plan.expected().lines();
     assert!(
         lines.contains(
-            &"Runs now and seems left by the mission, volee stops none of them: sleep (pid 4242, \
+            &"Runs now and seems left by the mission, but nothing proves it: sleep (pid 4242, \
           since Sat Dec 20 10:11:12 2026, in /r/.wt/api/lab)."
                 .to_owned()
         ),
         "{lines:?}"
     );
+    assert!(
+        lines.contains(&"  To stop it yourself: kill 4242".to_owned()),
+        "{lines:?}"
+    );
     assert_eq!(plan.expected().json()["left"][0]["pid"], 4242);
+    // Proven: it is stopped, and that is said before.
+    let plan = Plan {
+        mission: "m".to_owned(),
+        programs: vec![Program {
+            proven: true,
+            ..left_sleep()
+        }],
+        ..Plan::default()
+    };
+    assert!(!plan.is_empty());
+    let lines = plan.expected().lines();
+    let line = "Would stop, if it outlives its agent: sleep (pid 4242, ";
+    assert!(lines.iter().any(|l| l.starts_with(line)), "{lines:?}");
+}
+
+/// A daemon that answers each request with what `answer` says of its method:
+/// a result, an error, or nothing at all.
+fn fake_daemon(
+    socket: &Path,
+    answer: impl Fn(&str, &Value) -> Option<Result<Value, String>> + Send + Sync + 'static,
+) {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::os::unix::net::UnixListener::bind(socket).unwrap();
+    let answer = std::sync::Arc::new(answer);
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let answer = std::sync::Arc::clone(&answer);
+            thread::spawn(move || {
+                let mut line = String::new();
+                BufReader::new(&stream).read_line(&mut line).ok();
+                let asked: Value = serde_json::from_str(&line).unwrap_or_default();
+                let method = asked["method"].as_str().unwrap_or_default();
+                let reply = match answer(method, &asked["params"]) {
+                    Some(Ok(result)) => json!({"jsonrpc": "2.0", "id": 1, "result": result}),
+                    Some(Err(why)) => json!({"jsonrpc": "2.0", "id": 1,
+                        "error": {"code": -32000, "message": why}}),
+                    // The caller gives up long before.
+                    None => return thread::sleep(Duration::from_secs(60)),
+                };
+                writeln!(&stream, "{reply}").ok();
+            });
+        }
+    });
+}
+
+/// No agent works, and the rest fails.
+fn at_rest(method: &str) -> Result<Value, String> {
+    if method == "ui.subscribe" {
+        Ok(serde_json::to_value(snapshot(Vec::new())).unwrap())
+    } else {
+        Err("no such luck".to_owned())
+    }
+}
+
+fn reach_of(dir: &Path) -> Reach {
+    Reach {
+        socket: dir.join("d.sock"),
+        home: dir.to_owned(),
+        claude: "/usr/bin/false".to_owned(),
+        env: std::collections::BTreeMap::default(),
+        machine: || Ok(Vec::new()),
+    }
+}
+
+fn tidy_of(path: &Path) -> Tidy {
+    Tidy {
+        name: "api".to_owned(),
+        repo: PathBuf::from("/r"),
+        path: path.to_owned(),
+        branch: "worktree-api".to_owned(),
+        consented: true,
+        ..Tidy::default()
+    }
+}
+
+#[test]
+fn a_daemon_that_does_not_say_what_it_did_is_not_said_to_have_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("d.sock"), |_, _| None);
+    let reach = reach_of(dir.path());
+    let tree = dir.path().join("api");
+    fs::create_dir(&tree).unwrap();
+    let ask = |path: &Path| {
+        let wait = Duration::from_millis(200);
+        match tidy_one(&tidy_of(path), "m", &reach, &|_| {}, wait) {
+            Outcome::Unknown(note) => note.why,
+            other => panic!("nobody knows: {other:?}"),
+        }
+    };
+    assert!(ask(&tree).contains("may still be at it"));
+    // Removed meanwhile: what became of the branch is not known.
+    assert!(ask(&dir.path().join("gone")).contains("is gone"));
+    let report = Report {
+        mission: "m".to_owned(),
+        unknown: vec![Note {
+            name: "api".to_owned(),
+            why: ask(&tree),
+            ..Note::default()
+        }],
+        ..Report::default()
+    };
+    let lines = report.lines();
+    assert!(
+        lines[1].starts_with("Not known: the worktree of api: "),
+        "{lines:?}"
+    );
+    assert!(
+        lines[2].starts_with("What stays can be taken up later"),
+        "{lines:?}"
+    );
+    // One that cannot be reached was asked nothing.
+    let mut reach = reach.clone();
+    reach.socket = dir.path().join("nobody.sock");
+    assert!(matches!(
+        tidy_one(&tidy_of(&tree), "m", &reach, &|_| {}, SLOW),
+        Outcome::Kept(_)
+    ));
+}
+
+#[test]
+fn a_machine_that_cannot_be_read_keeps_the_worktrees_and_says_why() {
+    let dir = tempfile::tempdir().unwrap();
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&asked);
+    fake_daemon(&dir.path().join("d.sock"), move |method, _| {
+        seen.lock().unwrap().push(method.to_owned());
+        Some(Ok(if method == "ui.subscribe" {
+            serde_json::to_value(snapshot(Vec::new())).unwrap()
+        } else {
+            json!({})
+        }))
+    });
+    let mut reach = reach_of(dir.path());
+    reach.machine = || Err("ps did not answer".to_owned());
+    let plan = Plan {
+        mission: "m".to_owned(),
+        tidy: vec![tidy_of(dir.path())],
+        programs: vec![Program {
+            pid: 4_000_000,
+            name: "server".to_owned(),
+            proven: true,
+            ..Program::default()
+        }],
+        ..Plan::default()
+    };
+    let report = run(&plan, &Closing::default(), &reach, &|_| {}).unwrap();
+    assert!(
+        report.ended.is_empty() && report.tidied.is_empty(),
+        "{report:?}"
+    );
+    assert!(
+        report.kept[0].why.contains("ps did not answer"),
+        "{report:?}"
+    );
+    assert!(
+        report.left[0]
+            .failed
+            .as_ref()
+            .unwrap()
+            .contains("ps did not answer"),
+        "{report:?}"
+    );
+    let asked = asked.lock().unwrap();
+    assert!(!asked.iter().any(|m| m == "worktrees.tidy"), "{asked:?}");
+}
+
+#[test]
+fn an_agent_that_went_back_to_work_since_the_plan_is_not_stopped() {
+    let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("d.sock"), |_, _| {
+        let mut worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+        worker.state = Some(AgentState::Working);
+        Some(Ok(serde_json::to_value(snapshot(vec![worker])).unwrap()))
+    });
+    let plan = Plan {
+        mission: "m".to_owned(),
+        stop: vec![Stop {
+            name: "api".to_owned(),
+            session: "w1".to_owned(),
+            cwd: dir.path().to_owned(),
+            target: Target::Background {
+                id: "id1".to_owned(),
+                pid: None,
+            },
+        }],
+        ..Plan::default()
+    };
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let why = run(&plan, &Closing::default(), &reach_of(dir.path()), &say).unwrap_err();
+    assert!(why.contains("api is working"), "{why}");
+    assert!(said.lock().unwrap().is_empty(), "nothing was touched");
 }

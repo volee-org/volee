@@ -28,6 +28,7 @@ pub(crate) enum Act {
     Card,
     Setup,
     Theme,
+    Sound,
     Demo,
     Keys,
     Messages,
@@ -124,6 +125,7 @@ const GIT: &[Entry] = &[
 const INTERFACE: &[Entry] = &[
     go('s', "setup", "what volee found, repositories", Act::Setup),
     go('t', "theme", "pick a theme, see it as you move", Act::Theme),
+    go('n', "sound", "which sound, how loud, hear it", Act::Sound),
     go('d', "demo", "the interface on invented agents", Act::Demo),
 ];
 
@@ -131,7 +133,7 @@ pub(crate) const ROOT: &[Entry] = &[
     group('a', "agents…", "lead, worker, mission, link, end", AGENTS),
     group('g', "git…", "changes, review, fix, merge", GIT),
     go('o', "open", "everything volee knows of it", Act::Card),
-    group('u', "interface…", "theme, setup, demo", INTERFACE),
+    group('u', "interface…", "theme, sound, setup, demo", INTERFACE),
     go('k', "keys", "every key of this screen (also ?)", Act::Keys),
     go(
         'n',

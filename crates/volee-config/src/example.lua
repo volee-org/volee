@@ -29,6 +29,18 @@ return {
     -- concurrency = 1,
   },
 
+  descriptions = {
+    -- A line on each agent saying what it is for, written by a small model
+    -- from its task (it uses a little of your quota: one call per agent, then
+    -- one more when its task really changes).
+    -- enabled = true,
+    -- model = true,          -- false: the first sentence of the task, no call
+    -- language = "french",   -- unset: Claude Code's `language`, else the
+    --                        -- language of your messages, else the system's
+    -- model_name = "haiku",
+    -- timeout = 90,
+  },
+
   claude = {
     -- The Claude Code program volee runs itself (the review, the resume of a
     -- stopped session). Set it when `claude` is not on the daemon's PATH.
@@ -39,6 +51,41 @@ return {
     -- A system notification when an agent waits for a permission or an
     -- answer and no terminal interface is open.
     -- enabled = true,
+  },
+
+  sound = {
+    -- A sound when an agent has a question for you, played by the daemon even
+    -- when no interface is open. `space u n` in the interface or `volee sound`
+    -- choose and try it; what is set here wins over what they choose.
+    -- enabled = true,        -- false = never a sound
+    -- volume = 70,           -- 0 to 100
+    -- name = "Glass",        -- a system sound (`volee sound ls`) or a file;
+    --                        -- the default of each kind when left out
+    -- question   = { enabled = true },
+    -- permission = { enabled = false, name = "Ping" },
+    -- finished   = { enabled = false, name = "Hero" },
+    -- player = "afplay",     -- instead of the system's; it gets the file and
+    --                        -- the volume (0 to 100) as its last arguments.
+    --                        -- "none" plays nothing.
+  },
+
+  reports = {
+    -- When a worker or a coordinator finishes, fails or asks, the agent
+    -- above it (its coordinator, or its lead) gets a short report: at its
+    -- next turn, or at once when it rests (woken on its socket, or resumed
+    -- when its session stopped; at most once a minute).
+    -- enabled = true,
+    -- wake = true,         -- false: the report waits for its next turn
+  },
+
+  lead = {
+    -- true: the lead above an agent may answer, in your place, a question
+    -- that agent asks you with its question tool, at any depth. Its yes then
+    -- counts as yours, to publish or to install included. You can still
+    -- answer first, and the Journal says who did. Tool permissions stay
+    -- yours. Read at once; the agents already running keep the instructions
+    -- they were started with.
+    -- answers = false,
   },
 
   -- The live view of an agent (Enter in the terminal interface).

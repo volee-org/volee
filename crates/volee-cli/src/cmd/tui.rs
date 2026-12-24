@@ -58,6 +58,10 @@ fn open(setup: bool, finish: bool) -> Result<()> {
         launching: super::launch::setup(&paths)?,
         settings: super::theme::file(&paths),
         theme: super::theme::configured(&paths),
+        sound_file: paths.config_dir.join(volee_sound::FILE),
+        sound: volee_config::Config::load(&paths.config_file(), &super::repos::home())
+            .unwrap_or_default()
+            .sound,
         host: Some(std::sync::Arc::new(super::setup_host::Host::new(
             paths,
             command.clone(),

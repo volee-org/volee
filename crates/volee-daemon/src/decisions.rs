@@ -23,6 +23,7 @@
 //! treats it like a failed hook and asks in the terminal. Nothing is lost,
 //! nothing is decided.
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -47,7 +48,10 @@ impl Default for HoldSettings {
 }
 
 pub(crate) use volee_proto::act::Decision;
-pub(crate) use volee_proto::ui::{DecisionCard, DecisionKind, Suggestion};
+pub(crate) use volee_proto::ui::{DecisionCard, DecisionKind, Settled, Suggestion};
+
+/// How many ended requests are remembered.
+const SETTLED: usize = 30;
 
 /// The hook a held request comes from, which says how it is answered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +70,8 @@ pub(crate) struct Held {
     pub(crate) origin: Origin,
     pub(crate) kind: DecisionKind,
     pub(crate) session_id: String,
+    /// The subagent of the session that asks, by its `agent_id`.
+    pub(crate) agent_id: Option<String>,
     pub(crate) tool_name: String,
     pub(crate) tool_input: Value,
     /// The `permission_suggestions` of the request, verbatim.
@@ -96,6 +102,7 @@ enum Outcome {
 struct Pending {
     card: DecisionCard,
     origin: Origin,
+    agent_id: Option<String>,
     /// When the hold ends, and the latest it can be extended to.
     until: Instant,
     latest: Instant,
@@ -106,6 +113,8 @@ struct Pending {
 /// The held requests, and who wants to know when they change.
 pub(crate) struct Decisions {
     pending: Mutex<Vec<Pending>>,
+    /// How the last ones ended, for whoever answers second.
+    settled: Mutex<VecDeque<Settled>>,
     changes: watch::Sender<u64>,
     settings: HoldSettings,
 }
@@ -133,6 +142,9 @@ impl Drop for Guard {
 pub(crate) struct Observed<'a> {
     pub(crate) event: &'a str,
     pub(crate) session_id: Option<&'a str>,
+    /// The subagent it comes from, by its `agent_id`: one in the background
+    /// works on while the session itself waits on a dialog.
+    pub(crate) agent_id: Option<&'a str>,
     pub(crate) tool_name: Option<&'a str>,
     pub(crate) tool_input: Option<&'a Value>,
 }
@@ -141,6 +153,7 @@ impl Decisions {
     pub(crate) fn new(settings: HoldSettings) -> Arc<Self> {
         Arc::new(Self {
             pending: Mutex::new(Vec::new()),
+            settled: Mutex::new(VecDeque::new()),
             changes: watch::channel(0).0,
             settings,
         })
@@ -210,6 +223,7 @@ impl Decisions {
         self.lock().push(Pending {
             card,
             origin: held.origin,
+            agent_id: held.agent_id,
             until,
             latest,
             raw_suggestions: held.suggestions,
@@ -272,6 +286,38 @@ impl Decisions {
 
     /// Applies the person's decision to the card `id`.
     pub(crate) fn decide(&self, id: &str, decision: Decision) -> Result<(), DecideError> {
+        self.decide_as(id, decision, "answered by the person in volee")
+    }
+
+    /// How the last requests ended, the oldest first.
+    pub(crate) fn settled(&self) -> Vec<Settled> {
+        let settled = self.settled.lock().unwrap_or_else(PoisonError::into_inner);
+        settled.iter().cloned().collect()
+    }
+
+    /// Remembers how `card` ended. Called while the pending list is locked,
+    /// so that whoever comes second finds it.
+    fn remember(&self, card: &DecisionCard, how: &str) {
+        let mut settled = self.settled.lock().unwrap_or_else(PoisonError::into_inner);
+        if settled.len() >= SETTLED {
+            settled.pop_front();
+        }
+        settled.push_back(Settled {
+            id: card.id.clone(),
+            session_id: card.session_id.clone(),
+            kind: card.kind,
+            how: how.to_owned(),
+        });
+    }
+
+    /// Applies a decision to the card `id`; `how` says who made it. The first
+    /// one wins.
+    pub(crate) fn decide_as(
+        &self,
+        id: &str,
+        decision: Decision,
+        how: &str,
+    ) -> Result<(), DecideError> {
         let mut pending = self.lock();
         let position = pending
             .iter()
@@ -280,6 +326,7 @@ impl Decisions {
         // Checked before the card leaves: a wrong decision keeps it open.
         let outcome = outcome_of(&pending[position], decision)?;
         let taken = pending.remove(position);
+        self.remember(&taken.card, how);
         drop(pending);
         self.changed();
         taken.reply.send(outcome).map_err(|_| DecideError::Gone)
@@ -297,7 +344,9 @@ impl Decisions {
             let mut index = 0;
             while index < pending.len() {
                 if pending[index].card.session_id == session && settles(&pending[index], seen) {
-                    gone.push(pending.remove(index));
+                    let taken = pending.remove(index);
+                    self.remember(&taken.card, "answered in its terminal, or its turn went on");
+                    gone.push(taken);
                 } else {
                     index += 1;
                 }
@@ -316,9 +365,15 @@ impl Decisions {
     fn remove(&self, id: &str) {
         let removed = {
             let mut pending = self.lock();
-            let before = pending.len();
-            pending.retain(|p| p.card.id != id);
-            pending.len() != before
+            let found = pending.iter().position(|p| p.card.id == id);
+            if let Some(at) = found {
+                let gone = pending.remove(at);
+                self.remember(
+                    &gone.card,
+                    "answered in its terminal, or its hold ran out and its terminal asks now",
+                );
+            }
+            found.is_some()
         };
         if removed {
             self.changed();
@@ -347,16 +402,20 @@ fn settles(pending: &Pending, seen: &Observed<'_>) -> bool {
         }
     };
     let same_call = seen.tool_name == Some(card.tool_name.as_str()) && same_input;
+    // The one that asked, or one that works beside it.
+    let same_agent = seen.agent_id == pending.agent_id.as_deref();
     match seen.event {
         // The tool ran, failed or was refused: someone answered the dialog.
         "PostToolUse" | "PostToolUseFailure" | "PermissionDenied" => same_call,
         // The turn ended or the person typed in the terminal.
-        "Stop" | "StopFailure" | "SessionEnd" | "UserPromptSubmit" => true,
+        "Stop" | "StopFailure" | "SessionEnd" | "UserPromptSubmit" => seen.agent_id.is_none(),
         // Another tool is about to run: the dialog is behind us. A question
         // held by its own `PreToolUse` cannot see one; only a request that
         // Claude Code shows a dialog for ends here.
         "PreToolUse" => {
-            (card.kind == DecisionKind::Permission || pending.origin == Origin::PermissionRequest)
+            same_agent
+                && (card.kind == DecisionKind::Permission
+                    || pending.origin == Origin::PermissionRequest)
                 && !same_call
         }
         _ => false,
@@ -583,6 +642,7 @@ mod tests {
             delay: None,
             kind: DecisionKind::Permission,
             session_id: session.to_owned(),
+            agent_id: None,
             tool_name: "Bash".to_owned(),
             tool_input: json!({ "command": command }),
             suggestions: vec![json!({
@@ -601,6 +661,7 @@ mod tests {
             delay: None,
             kind: DecisionKind::Question,
             session_id: session.to_owned(),
+            agent_id: None,
             tool_name: "AskUserQuestion".to_owned(),
             tool_input: json!({ "questions": [
                 { "question": "Which color?", "options": [{ "label": "Red" }, { "label": "Blue" }] },
@@ -785,6 +846,7 @@ mod tests {
             decisions.observe(&Observed {
                 event,
                 session_id: Some("s1"),
+                agent_id: None,
                 tool_name: Some(tool),
                 tool_input: input,
             });
@@ -804,12 +866,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_background_subagent_that_works_on_does_not_take_the_question_away() {
+        let decisions = Decisions::new(settings(600_000));
+        let asked = |held: Held| Held {
+            origin: Origin::PermissionRequest,
+            ..held
+        };
+        let other = json!({ "command": "cargo test" });
+        let seen = |event, agent_id| Observed {
+            event,
+            session_id: Some("s1"),
+            agent_id,
+            tool_name: Some("Bash"),
+            tool_input: Some(&other),
+        };
+        for held in [question("s1"), permission("s1", "ls")] {
+            let task = spawn_hold(&decisions, asked(held)).await;
+            for event in ["PreToolUse", "PostToolUse", "Stop"] {
+                decisions.observe(&seen(event, Some("sub")));
+            }
+            assert_eq!(decisions.cards().len(), 1, "the dialog still waits");
+            // The session's own next tool: the dialog is behind it.
+            decisions.observe(&seen("PreToolUse", None));
+            assert_eq!(decisions.cards(), Vec::new());
+            assert_eq!(task.await.unwrap(), None);
+        }
+        // The request of a subagent ends when that one goes on, not another.
+        let of_sub = Held {
+            agent_id: Some("sub".to_owned()),
+            ..asked(permission("s1", "ls"))
+        };
+        let task = spawn_hold(&decisions, of_sub).await;
+        decisions.observe(&seen("PreToolUse", None));
+        decisions.observe(&seen("PreToolUse", Some("another")));
+        assert_eq!(decisions.cards().len(), 1);
+        decisions.observe(&seen("PreToolUse", Some("sub")));
+        assert_eq!(decisions.cards(), Vec::new());
+        assert_eq!(task.await.unwrap(), None);
+    }
+
+    #[tokio::test]
     async fn another_session_is_left_alone() {
         let decisions = Decisions::new(settings(600_000));
         let task = spawn_hold(&decisions, permission("s1", "ls")).await;
         decisions.observe(&Observed {
             event: "Stop",
             session_id: Some("s2"),
+            agent_id: None,
             tool_name: None,
             tool_input: None,
         });
@@ -868,6 +971,7 @@ mod tests {
         decisions.observe(&Observed {
             event: "PreToolUse",
             session_id: Some("s1"),
+            agent_id: None,
             tool_name: Some("AskUserQuestion"),
             tool_input: Some(&json!({})),
         });

@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/chime.rs
+expression: screen(&mut app)
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                              tmux
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃                                                                       ┃
+│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
+│                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
+│ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
+│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
+│   ◆ checkout     ┏━ sound ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓        ● 2 min   ┃
+│                  ┃                                                            ┃        ● 4 min   ┃
+│ ▾ ON THEIR OWN ──┃ ▸ sound       on                                           ┃        ● 5 min   ┃
+│   ● nightly-deps ┃   volume      70%  ▮▮▮▮▮▮▮▯▯▯                              ┃        ● 30 min  ┃
+│   ○ try-ratatui  ┃   question    on   Glass                                   ┃        ✓ 3 min   ┃
+│                  ┃   permission  off  Ping                                    ┃inished      38%  ┃
+│                  ┃   finished    off  Hero                                    ┃orking       22%  ┃
+│                  ┃                                                            ┃                  ┃
+│                  ┃ The daemon plays it, whether or not this window is open.   ┃                  ┃
+│                  ┃ ↑↓ line   ←→ change   ␣ on/off   p hear it                 ┃                  ┃
+╰─ ? keys ─────────┃ ↵ keep   esc back                                          ┃hidden · . show ━━┛
+╭─ ▸ worker · api-o┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                    │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout                                                      │
+│ ↵ View    L Link    o Open its card    / Filter                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  SOUND   api-orders                                                             ↵ keep   esc back

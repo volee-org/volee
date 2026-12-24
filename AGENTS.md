@@ -26,6 +26,7 @@ before changing anything structural, and the decisions in
 | `crates/volee-rules` | The sandboxed Lua engine (mlua), typed `Change` and `FinishedFacts`. Depends on no other volee crate. |
 | `crates/volee-config` | `config.lua`, and `repos.json`, the repository list volee owns |
 | `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022) |
+| `crates/volee-sound` | The sound played when an agent needs the person: settings (`config.lua` over `sound.json`), system sounds, the player (ADR 0032) |
 | `crates/volee-store` | SQLite: hook events, journal, comments, reviews, records, caches |
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
@@ -84,7 +85,11 @@ CI, so do not use language or library features newer than it.
   person confirms it, by a signal or `claude stop`, never by typing (ADR 0020). A
   proposed command is typed in a pane of its own, not run, without the
   keyboard. A decision goes back to Claude Code through a hook response; the only
-  message volee sends is a fix request the person asked for (ADR 0013). The
+  messages volee sends are a fix request the person asked for (ADR 0013) and a
+  report to the agent above a worker or a coordinator, which may wake it or
+  resume it (ADR 0030). A held question is answered by the person, or by the
+  lead above the agent that asks when they let it (ADR 0031): the daemon checks
+  who calls. The
   terminal interface's live view is the exception (ADR 0017): while it is open,
   and only in a pane found for sure, it reads that screen and relays the
   person's keys, or, with no pane, runs a client of the
@@ -100,8 +105,13 @@ CI, so do not use language or library features newer than it.
 - Lua (`volee-rules`) only decides: Rust owns the facts and the effects. Keep
   the sandbox limits in Rust, and keep the safest answer as the fallback (ADR
   0009).
-- Destructive operations need delivery evidence and never delete branches
-  (ADR 0006).
+- The person merges and tidies, or a lead does when they ask it to, through
+  the same daemon call and only for what is under it (ADR 0036).
+- Destructive operations need delivery evidence (ADR 0006). The only branch
+  volee deletes is a local one it recorded creating, proven in its base, when a
+  mission is closed (ADR 0035). The only programs it stops are those closing a
+  mission proves its agents left: `SIGTERM`, one pid, never `SIGKILL` (ADR
+  0035).
 
 ## Tests
 

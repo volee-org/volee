@@ -236,7 +236,7 @@ def run(j):
     arrived = j.wait(lambda: {"PreToolUse", "UserPromptSubmit"} <= {e.get("event") for e in j.events(wired.session_id)}, 30, 1)
     j.check("an agent given the run's account file reaches the run's daemon", arrived,
             sorted({e.get("event") for e in j.events(wired.session_id)}))
-    j.check("the person's own ~/.claude/settings.json did not change", J.digest(J.ACCOUNT_SETTINGS) == real)
+    j.check("the person's own ~/.claude/settings.json did not change", J.account_left_alone(real))
 
 
 if __name__ == "__main__":

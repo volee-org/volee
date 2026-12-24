@@ -6,35 +6,41 @@
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
 mod hooks;
+pub(crate) mod programs;
 mod records;
 mod registry;
 mod roles;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{Notify, mpsc, watch};
 use volee_core::state::AgentState;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
-use volee_proto::records::{CloseMissionParams, CloseParams, LaunchRecord};
+use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
-    AgentPanes, Changes, DecisionCard, MissionCard, PaneInfo, PaneParams, Place, Snapshot,
-    UI_SNAPSHOT, UiAgent, UiSubscribe,
+    AgentPanes, Changes, DecisionCard, DescribedBy, Description, Drone, MissionCard, PaneInfo,
+    PaneParams, Place, Snapshot, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
 use volee_store::{ClosedMission, HookFilter, Store};
 
 use crate::agents_view::Agents;
+use crate::chime::{Chime, Heard};
 use crate::decisions::Decisions;
 use crate::error::DaemonError;
 use crate::notify::{Notifier, Told};
 use crate::server::{Shared, response, send};
 use crate::transcript::{self, Meta};
 
+/// How often the programs of the agents are looked at while an interface is
+/// open.
+const PROGRAMS_EVERY: Duration = Duration::from_secs(5);
 /// How long after a change the snapshot is built, so that a burst of hook
 /// events is told once.
 const SETTLE: Duration = Duration::from_millis(100);
@@ -70,12 +76,49 @@ pub struct UiFiles {
     pub hook_port: Option<u16>,
 }
 
+/// How many interfaces are open. Counted by hand: parts of the daemon read
+/// the snapshots too, and nobody looks at those.
+#[derive(Clone, Default)]
+struct Open(Arc<AtomicUsize>);
+
+impl Open {
+    /// One more, until what this returns is dropped.
+    fn enter(&self) -> OpenGuard {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        OpenGuard(self.clone())
+    }
+
+    fn any(&self) -> bool {
+        self.0.load(Ordering::SeqCst) > 0
+    }
+}
+
+struct OpenGuard(Open);
+
+impl Drop for OpenGuard {
+    fn drop(&mut self) {
+        self.0.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// What the connections read.
 pub(crate) struct Ui {
     latest: watch::Receiver<Option<Arc<Snapshot>>>,
     sources: Arc<Sources>,
     /// Grows when a launch record changes.
     launched: watch::Sender<u64>,
+    /// Told when an interface opens: only then are the programs looked at.
+    opened: Arc<Notify>,
+    /// The interfaces open now.
+    open: Open,
+}
+
+impl Ui {
+    /// A receiver that wakes when a launch record changes: the task an agent
+    /// was given is among them.
+    pub(crate) fn launches(&self) -> watch::Receiver<u64> {
+        self.launched.subscribe()
+    }
 }
 
 /// Where a snapshot comes from, besides the view and the held requests.
@@ -87,6 +130,10 @@ struct Sources {
     /// The launched sessions this daemon saw listed: once one is not, it
     /// ended, and keeps the repository and the branch it was last seen on.
     listed: Mutex<HashMap<String, Seen>>,
+    /// The process table and when it was last read.
+    processes: Mutex<(Option<std::time::Instant>, programs::Table)>,
+    /// The programs each session's agent launched, running and ended.
+    programs: Mutex<HashMap<String, Vec<Drone>>>,
 }
 
 #[derive(Clone)]
@@ -96,7 +143,36 @@ struct CachedMeta {
     meta: Option<Meta>,
 }
 
+impl Ui {
+    /// The newest snapshot.
+    pub(crate) fn newest(&self) -> Option<Arc<Snapshot>> {
+        self.latest.borrow().clone()
+    }
+
+    /// The newest snapshot, with the roles as they are recorded now: a role
+    /// just linked, or taken back, counts before the next snapshot shows it.
+    pub(crate) fn with_roles(&self) -> Option<Arc<Snapshot>> {
+        let mut snapshot = self.newest()?;
+        if let Some(path) = self.sources.files.roles_file.as_deref() {
+            let now = Arc::make_mut(&mut snapshot);
+            roles::apply(&roles::read(path), &mut now.agents, &mut now.missions);
+        }
+        Some(snapshot)
+    }
+
+    /// The snapshots, as they are published.
+    pub(crate) fn snapshots(&self) -> watch::Receiver<Option<Arc<Snapshot>>> {
+        self.latest.clone()
+    }
+}
+
+/// The one session `who` names, by name, id or the start of its id.
+pub(crate) fn session_named(who: &str, snapshot: &Snapshot) -> Result<String, String> {
+    roles::session_of(who, &snapshot.agents)
+}
+
 /// Starts the task that keeps the snapshot, when there is an agents view.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn start(
     shared: &Arc<Shared>,
     agents: Option<Arc<Agents>>,
@@ -104,6 +180,8 @@ pub(crate) fn start(
     database: Option<&Path>,
     files: UiFiles,
     notifier: Option<Notifier>,
+    described: Option<watch::Receiver<u64>>,
+    chime: Option<Chime>,
     stop: &watch::Receiver<bool>,
 ) -> Option<(Arc<Ui>, tokio::task::JoinHandle<()>)> {
     let agents = agents?;
@@ -119,9 +197,13 @@ pub(crate) fn start(
         store,
         transcripts: Mutex::default(),
         listed: Mutex::default(),
+        processes: Mutex::default(),
+        programs: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
     let (launched, seen_launches) = watch::channel(0);
+    let opened = Arc::new(Notify::new());
+    let open = Open::default();
     let task = tokio::spawn(feed(
         Arc::clone(shared),
         agents,
@@ -129,7 +211,11 @@ pub(crate) fn start(
         Arc::clone(&sources),
         sender,
         seen_launches,
+        described,
         notifier,
+        chime,
+        Arc::clone(&opened),
+        open.clone(),
         stop.clone(),
     ));
     Some((
@@ -137,6 +223,8 @@ pub(crate) fn start(
             latest,
             sources,
             launched,
+            opened,
+            open,
         }),
         task,
     ))
@@ -178,7 +266,11 @@ async fn feed(
     sources: Arc<Sources>,
     sender: watch::Sender<Option<Arc<Snapshot>>>,
     records: watch::Receiver<u64>,
+    described: Option<watch::Receiver<u64>>,
     notifier: Option<Notifier>,
+    chime: Option<Chime>,
+    opened: Arc<Notify>,
+    open: Open,
     mut stop: watch::Receiver<bool>,
 ) {
     let mut readings = Some(agents.subscribe());
@@ -186,9 +278,13 @@ async fn feed(
     let mut held = decisions.as_ref().map(|decisions| decisions.subscribe());
     let mut launched = Some(records);
     let mut asked = Some(shared.questions.subscribe());
+    let mut described = described;
     let mut revision = 0;
     let mut published = Snapshot::default();
     let mut told = Told::default();
+    let mut heard = Heard::default();
+    // When a question left to its lead starts to call the person.
+    let mut rings_at = None::<i64>;
     loop {
         // Seen now: what changes while building wakes the loop again.
         for receiver in [
@@ -197,6 +293,7 @@ async fn feed(
             &mut held,
             &mut launched,
             &mut asked,
+            &mut described,
         ]
         .into_iter()
         .flatten()
@@ -209,10 +306,18 @@ async fn feed(
             .map(|decisions| decisions.cards())
             .unwrap_or_default();
         cards.extend(shared.questions.cards());
+        let settled = decisions
+            .as_ref()
+            .map(|decisions| decisions.settled())
+            .unwrap_or_default();
         let reader = Arc::clone(&sources);
-        let built = tokio::task::spawn_blocking(move || reader.snapshot(&view, cards)).await;
+        let watched = open.any();
+        let built =
+            tokio::task::spawn_blocking(move || reader.snapshot(&view, cards, settled, watched))
+                .await;
         match built {
             Ok(mut snapshot) => {
+                snapshot.lead_answers = shared.delegation.on();
                 // The time of the reading moves at every poll and is not a
                 // change.
                 let same = |a: &Snapshot, b: &Snapshot| {
@@ -220,17 +325,28 @@ async fn feed(
                         && a.decisions == b.decisions
                         && a.error == b.error
                         && a.missions == b.missions
+                        && a.settled == b.settled
+                        && a.lead_answers == b.lead_answers
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
                     snapshot.revision = revision;
                     published = snapshot.clone();
                     sender.send_replace(Some(Arc::new(snapshot)));
-                    if let Some(notifier) = &notifier {
-                        // One receiver is the daemon's own; the others are
-                        // interfaces.
-                        told.tell(notifier, &published, sender.receiver_count() > 1);
-                    }
+                }
+                // Both remember what they already said, and a question its
+                // lead has first (ADR 0031) becomes new to them when it is due.
+                let (calls, next) = crate::delegation::calls_the_person(
+                    &published,
+                    shared.settings.reports,
+                    crate::acts::now_ms(),
+                );
+                rings_at = next;
+                if let Some(notifier) = &notifier {
+                    told.tell(notifier, &calls, watched);
+                }
+                if let Some(chime) = &chime {
+                    heard.hear(chime, &calls, std::time::Instant::now());
                 }
             }
             Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),
@@ -241,10 +357,25 @@ async fn feed(
             () = changed(&mut held) => {}
             () = changed(&mut launched) => {}
             () = changed(&mut asked) => {}
+            () = changed(&mut described) => {}
+            () = until(rings_at) => {}
+            () = opened.notified() => {}
+            // Nothing tells that a program started or ended: while someone
+            // looks, the process table is read again now and then.
+            () = tokio::time::sleep(PROGRAMS_EVERY), if watched => {}
             _ = stop.changed() => return,
         }
         tokio::time::sleep(SETTLE).await;
     }
+}
+
+/// Waits for the time `at`, in milliseconds; for ever without one.
+async fn until(at: Option<i64>) {
+    let Some(at) = at else {
+        return std::future::pending().await;
+    };
+    let left = u64::try_from(at - crate::acts::now_ms()).unwrap_or(0);
+    tokio::time::sleep(Duration::from_millis(left)).await;
 }
 
 /// `ui.subscribe`: the current snapshot, then each new one.
@@ -270,6 +401,8 @@ pub(crate) async fn subscribe(
         return;
     };
     let mut latest = ui.latest.clone();
+    let _open = ui.open.enter();
+    ui.opened.notify_one();
     let Ok(first) = latest.wait_for(Option::is_some).await.map(|v| v.clone()) else {
         return;
     };
@@ -341,6 +474,7 @@ pub(crate) async fn put_record(
 /// interfaces. Nothing is typed into the session and it is not moved.
 pub(crate) async fn link_role(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: LinkParams,
 ) -> Result<Linked, DaemonError> {
     let unavailable = || DaemonError::Unavailable("this daemon cannot keep roles".to_owned());
@@ -351,14 +485,12 @@ pub(crate) async fn link_role(
         .roles_file
         .clone()
         .ok_or_else(unavailable)?;
-    let snapshot = ui.latest.borrow().clone().ok_or_else(unavailable)?;
-    // What is already linked counts, even before the next snapshot shows it.
-    let mut agents = snapshot.agents.clone();
-    let mut missions = snapshot.missions.clone();
-    roles::apply(&roles::read(&path), &mut agents, &mut missions);
-    let agents = &agents;
+    let snapshot = ui.with_roles().ok_or_else(unavailable)?;
+    let (agents, missions) = (&snapshot.agents, &snapshot.missions);
     let bad = |why: String| DaemonError::InvalidParams(why);
     let session = roles::session_of(&params.session, agents).map_err(bad)?;
+    let (caller, now) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
+    crate::delegation::may_link(&now, &caller, &session).map_err(bad)?;
     match &params.role {
         Role::Coordinator {
             lead: Some(lead), ..
@@ -525,6 +657,7 @@ pub(crate) async fn close_record(
 /// (`volee_proto::mission`). Its launches are taken back, but the workers the
 /// client kept move under the lead; no session, branch or worktree is
 /// touched here. The journal says who closed it.
+#[allow(clippy::too_many_lines)] // One story, told in order.
 pub(crate) async fn close_mission(
     shared: &Arc<Shared>,
     params: CloseMissionParams,
@@ -566,7 +699,16 @@ pub(crate) async fn close_mission(
         params.report.clone(),
     );
     let said = Arc::clone(&summary_line);
-    let found = Arc::new(Mutex::new(false));
+    // The sessions the person linked to it are part of it like the others.
+    let roles_file = shared
+        .ui
+        .get()
+        .and_then(|ui| ui.sources.files.roles_file.clone());
+    let linked = roles_file.as_deref().map_or_else(Vec::new, |path| {
+        roles::as_launches(&roles::read(path), &params.name, &snapshot.agents)
+    });
+    // What the store held: an open mission, or what a closed one left.
+    let found = Arc::new(Mutex::new(None));
     let seen = Arc::clone(&found);
     write_records(shared, move |store, now| {
         let launches: Vec<LaunchRecord> = store
@@ -574,14 +716,32 @@ pub(crate) async fn close_mission(
             .iter()
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
-        let launches: Vec<&LaunchRecord> = launches
+        let left: Vec<&LaunchRecord> = launches
+            .iter()
+            .filter(|record| record.left_by.as_deref() == Some(&params.name))
+            .collect();
+        let mut launches: Vec<&LaunchRecord> = launches
             .iter()
             .filter(|record| record.mission.as_deref() == Some(&params.name))
             .collect();
+        for record in &linked {
+            if !launches.iter().any(|l| l.session_id == record.session_id) {
+                launches.push(record);
+            }
+        }
         if launches.is_empty() {
+            if left.is_empty() {
+                return Ok(());
+            }
+            *seen.lock().unwrap_or_else(PoisonError::into_inner) = Some(true);
+            // Closed already: what is tidied now is taken back, the rest
+            // stays as the first close left it.
+            for record in left.iter().filter(|record| !names(&keep, record)) {
+                store.close_launch(&record.id, now)?;
+            }
             return Ok(());
         }
-        *seen.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        *seen.lock().unwrap_or_else(PoisonError::into_inner) = Some(false);
         let objective = launches.iter().rev().find_map(|r| r.objective.clone());
         let (taken, moved) = split_records(&launches, &keep);
         let mission = ClosedMission {
@@ -594,23 +754,102 @@ pub(crate) async fn close_mission(
         said.lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&mission.summary);
-        store.close_mission(&mission, &taken, &moved)
+        // One that was only linked has no record yet: what is left of it is
+        // found again by a second close, like the rest.
+        for (id, body) in moved.iter().filter(|(id, _)| id.starts_with("linked-")) {
+            store.put_launch(id, body, now)?;
+        }
+        store.close_mission(&mission, &taken, &moved)?;
+        if let Some(path) = &roles_file
+            && let Err(error) = roles::forget(path, &mission.name)
+        {
+            tracing::warn!(%error, "cannot take back the roles of a closed mission");
+        }
+        Ok(())
     })
     .await?;
-    if !*found.lock().unwrap_or_else(PoisonError::into_inner) {
+    let resumed = *found.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(resumed) = resumed else {
         return Err(DaemonError::NotFound(unknown));
-    }
+    };
     let line = summary_line
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clone();
-    journal_close(shared, &name, who.as_deref(), &line, &report);
+    let message = if resumed {
+        resume_message(who.as_deref(), &report)
+    } else {
+        close_message(who.as_deref(), &line, &report)
+    };
+    journal_close(shared, &name, who.is_some(), &message);
+    shown_closed(shared, &name).await;
+    // Once the view no longer shows its agents, so that nothing says it anew.
+    if let Some(path) = reports_file(shared) {
+        crate::reports::mission_closed(path, name).await;
+    }
     Ok(Empty {})
+}
+
+fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
+    shared.services.get()?.reports_file.clone()
+}
+
+/// `records.ending`: what is ended on purpose is not started again for a
+/// report.
+pub(crate) async fn ending(
+    shared: &Arc<Shared>,
+    params: EndingParams,
+) -> Result<Empty, DaemonError> {
+    let Some(path) = reports_file(shared) else {
+        return Ok(Empty {});
+    };
+    let snapshot = shared
+        .ui
+        .get()
+        .and_then(|ui| ui.newest())
+        .unwrap_or_default();
+    crate::reports::ending(path, params, snapshot)
+        .await
+        .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))?;
+    Ok(Empty {})
+}
+
+/// Waits until what the interfaces and `mission ls` read says that the mission
+/// is closed, so that whoever closed it does not see it open right after. It
+/// is closed all the same when the view is late.
+async fn shown_closed(shared: &Arc<Shared>, mission: &str) {
+    let Some(ui) = shared.ui.get() else {
+        return;
+    };
+    let mut latest = ui.latest.clone();
+    let shown = latest.wait_for(|snapshot| {
+        snapshot.as_ref().is_some_and(|snapshot| {
+            !snapshot
+                .missions
+                .iter()
+                .any(|m| m.name == mission && m.closed_on.is_none())
+        })
+    });
+    if tokio::time::timeout(Duration::from_secs(10), shown)
+        .await
+        .is_err()
+    {
+        tracing::warn!(mission, "the view is late to show a closed mission");
+    }
+}
+
+/// Whether `keep` names the launch, by its session id or its name.
+fn names(keep: &[String], record: &LaunchRecord) -> bool {
+    keep.iter()
+        .any(|key| record.session_id.as_ref() == Some(key) || *key == record.name)
 }
 
 /// Which launches of a mission are taken back, and which stay, as `(id,
 /// body)`: the workers named by `keep` (a session id or a name) move under
-/// the lead, the one that asked for the mission, with no mission any more.
+/// the lead, the one that asked for the mission, with no mission any more
+/// but the name of the one that left them, so that a second close finds them.
+/// A coordinator stays only when its session is named: it could not be
+/// stopped, and it is then one more agent of the lead.
 fn split_records(
     launches: &[&LaunchRecord],
     keep: &[String],
@@ -622,18 +861,19 @@ fn split_records(
         .find(|r| r.kind == Place::Mission)
         .and_then(|r| r.parent.clone())
         .or_else(|| launches.iter().find_map(|r| r.parent.clone()));
-    let kept = |record: &LaunchRecord| {
-        record.kind == Place::Worker
-            && keep
-                .iter()
-                .any(|key| record.session_id.as_ref() == Some(key) || *key == record.name)
+    let kept = |record: &LaunchRecord| match record.kind {
+        Place::Worker => names(keep, record),
+        Place::Mission => record.session_id.as_ref().is_some_and(|s| keep.contains(s)),
+        _ => false,
     };
     let (mut taken, mut moved) = (Vec::new(), Vec::new());
     for record in launches {
         let body = kept(record)
             .then(|| LaunchRecord {
+                kind: Place::Worker,
                 mission: None,
                 objective: None,
+                left_by: record.mission.clone(),
                 parent: lead.clone().or_else(|| record.parent.clone()),
                 ..(**record).clone()
             })
@@ -657,9 +897,20 @@ fn close_message(by: Option<&str>, line: &str, report: &str) -> String {
     message
 }
 
+/// What the journal says when a close that left something is taken up again.
+fn resume_message(by: Option<&str>, report: &str) -> String {
+    let who = by.map_or_else(|| "you".to_owned(), |name| format!("agent {name}"));
+    let done = if report.is_empty() {
+        "nothing was left"
+    } else {
+        report
+    };
+    format!("taken up again by {who}: {done}")
+}
+
 /// The journal says that a mission was closed, and by whom: the person, or
 /// the agent that closed it for them.
-fn journal_close(shared: &Arc<Shared>, mission: &str, by: Option<&str>, line: &str, report: &str) {
+fn journal_close(shared: &Arc<Shared>, mission: &str, by_agent: bool, message: &str) {
     let Some(actions) = shared
         .services
         .get()
@@ -670,7 +921,6 @@ fn journal_close(shared: &Arc<Shared>, mission: &str, by: Option<&str>, line: &s
     let at = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
-    let message = close_message(by, line, report);
     actions.note(&volee_store::NewJournalEntry {
         at,
         repo: "",
@@ -679,8 +929,8 @@ fn journal_close(shared: &Arc<Shared>, mission: &str, by: Option<&str>, line: &s
         kind: "close",
         ok: true,
         // Not the person's own hand: an agent did it, when they asked.
-        automatic: by.is_some(),
-        message: &message,
+        automatic: by_agent,
+        message,
     });
 }
 
@@ -735,7 +985,13 @@ impl Sources {
         hooks::pane_variables(&store, session)
     }
 
-    fn snapshot(&self, view: &AgentsView, decisions: Vec<DecisionCard>) -> Snapshot {
+    fn snapshot(
+        &self,
+        view: &AgentsView,
+        decisions: Vec<DecisionCard>,
+        settled: Vec<volee_proto::ui::Settled>,
+        watched: bool,
+    ) -> Snapshot {
         let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
         if let Some(registry) = self.files.external_registry.as_deref()
             && let Ok(text) = std::fs::read_to_string(registry)
@@ -764,7 +1020,12 @@ impl Sources {
                 agent.role_source = Some(RoleSource::Launched);
             }
         }
-        records::keep(&launches, &mut agents);
+        records::keep(&launches, &mut agents, &|agent| {
+            // A linked worktree has a `.git` file, the main checkout a folder.
+            crate::agents_view::git_root(&agent.cwd).is_some_and(|top| top.join(".git").is_file())
+        });
+        self.describe(&mut agents);
+        self.add_programs(&mut agents, watched);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
         if let Some(path) = self.files.roles_file.as_deref() {
@@ -776,6 +1037,10 @@ impl Sources {
                     .map_or(0, |d| d.as_millis()),
             )
             .unwrap_or(i64::MAX);
+            let reports = crate::reports::read(&path.with_file_name(crate::reports::FILE));
+            for agent in &mut agents {
+                agent.report = reports.view(&agent.session_id, now);
+            }
             for agent in &mut agents {
                 agent.role_notice = notices
                     .iter()
@@ -796,6 +1061,90 @@ impl Sources {
             agents,
             decisions,
             missions,
+            settled,
+            lead_answers: false,
+        }
+    }
+
+    /// What each agent is for, as written (ADR 0033).
+    fn describe(&self, agents: &mut [UiAgent]) {
+        let Some(store) = self.store() else {
+            return;
+        };
+        let stored = store.descriptions().unwrap_or_else(|error| {
+            tracing::warn!(%error, "cannot read the descriptions");
+            HashMap::new()
+        });
+        drop(store);
+        for agent in agents {
+            agent.description = stored.get(&agent.session_id).map(|stored| Description {
+                text: stored.text.clone(),
+                by: if stored.by == "model" {
+                    DescribedBy::Model
+                } else {
+                    DescribedBy::Excerpt
+                },
+            });
+        }
+    }
+
+    /// The programs each agent launched. The process table is read again only
+    /// while an interface is `watched`: nothing else uses them, and what was
+    /// last seen is kept meanwhile.
+    fn add_programs(&self, agents: &mut [UiAgent], watched: bool) {
+        let now = i64::try_from(
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis()),
+        )
+        .unwrap_or(i64::MAX);
+        let mut known = self.programs.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut processes = self
+            .processes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let (read, table) = &mut *processes;
+        // Two wakes in a row read it once.
+        if watched
+            && !agents.is_empty()
+            && read.is_none_or(|at| at.elapsed() >= PROGRAMS_EVERY)
+            && table.refresh()
+        {
+            *read = Some(std::time::Instant::now());
+            let pid = |agent: &UiAgent| agent.pid.filter(|_| agent.alive);
+            let programs::Table { procs, shared, .. } = table;
+            let machine = programs::Machine::new(procs, agents.iter().filter_map(pid));
+            for agent in agents.iter() {
+                let before = known.entry(agent.session_id.clone()).or_default();
+                // A script found once stays the agent's while it runs, even
+                // when the child that showed its tag is not there this time.
+                let kept: Vec<(u32, i64)> = before
+                    .iter()
+                    .filter(|d| d.ended_at.is_none())
+                    .filter_map(|d| Some((d.id.parse().ok()?, d.started_at)))
+                    .collect();
+                let told: Vec<&str> = agent
+                    .drones
+                    .iter()
+                    .filter(|d| d.ended_at.is_none())
+                    .filter_map(|d| d.command.as_deref())
+                    .collect();
+                let from = programs::Launcher {
+                    told: &told,
+                    pid: pid(agent),
+                    launch: agent.launch.as_deref(),
+                    session: &agent.session_id,
+                };
+                let from = machine.proven(from, shared);
+                programs::follow(before, machine.launched_by(from, &kept, now), now);
+            }
+            known.retain(|session, _| agents.iter().any(|a| a.session_id == *session));
+        }
+        for agent in agents {
+            if let Some(programs) = known.get(&agent.session_id) {
+                agent.drones.extend(programs.iter().cloned());
+                agent.drones.sort_by_key(|drone| drone.started_at);
+            }
         }
     }
 
@@ -874,9 +1223,9 @@ impl Sources {
                 .unwrap_or_default();
             let meta = self.meta(session, &cwd);
             let at = last.as_ref().map(|event| event.received_at);
-            let mut subagents = seen.subagents;
-            for subagent in &mut subagents {
-                subagent.ended_at.get_or_insert(subagent.started_at);
+            let mut drones = seen.drones;
+            for drone in &mut drones {
+                drone.ended_at.get_or_insert(drone.started_at);
             }
             ended.push(UiAgent {
                 session_id: session.to_owned(),
@@ -893,7 +1242,7 @@ impl Sources {
                 cwd,
                 model: meta.as_ref().map(|m| m.model.clone()),
                 context_percent: meta.map(|m| m.context_percent),
-                subagents,
+                drones,
                 ..UiAgent::default()
             });
         }
@@ -915,11 +1264,11 @@ impl Sources {
             card.state,
             AgentState::Working | AgentState::NeedsInput { .. }
         );
-        let mut subagents = seen.subagents;
-        // A session that ended took its subagents with it.
+        let mut drones = seen.drones;
+        // A session that ended took its drones with it.
         if !card.alive {
-            for subagent in &mut subagents {
-                subagent.ended_at.get_or_insert(subagent.started_at);
+            for drone in &mut drones {
+                drone.ended_at.get_or_insert(drone.started_at);
             }
         }
         // Claude Code lists a session whose turn failed as idle: only the hook
@@ -983,7 +1332,7 @@ impl Sources {
                 .map(|meta| meta.model.clone())
                 .or_else(|| seen.model.as_deref().map(transcript::model_label)),
             context_percent: meta.map(|meta| meta.context_percent),
-            subagents,
+            drones,
             stopped_last: card.hooks.activity.stopped_last(),
             doing: seen.doing.filter(|_| busy),
             sent: seen.sent,
@@ -1059,11 +1408,20 @@ mod close_tests {
             assert_eq!(moved[0].0, "api");
             assert_eq!(body.parent.as_deref(), Some("s-lead"));
             assert_eq!((body.mission, body.objective), (None, None));
+            assert_eq!(body.left_by.as_deref(), Some("m"));
         }
-        // A coordinator is never kept, whoever names it.
+        // A name is a worktree's: it never keeps a coordinator.
         let (taken, moved) = split_records(&all, &["boss".to_owned()]);
         assert_eq!(taken.len(), 3);
         assert!(moved.is_empty());
+        // One that could not be stopped is named by its session.
+        let (taken, moved) = split_records(&all, &["s-boss".to_owned()]);
+        assert_eq!(taken, ["api", "web"]);
+        let body: LaunchRecord = serde_json::from_str(&moved[0].1).unwrap();
+        assert_eq!(
+            (body.kind, body.left_by.as_deref()),
+            (Place::Worker, Some("m"))
+        );
     }
 
     #[test]

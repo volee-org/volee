@@ -438,7 +438,7 @@ impl Form {
         let under = self.under.checked_sub(1).and_then(|at| {
             self.unders()
                 .get(at)
-                .map(|(mission, _, id)| (mission.clone(), id.clone()))
+                .map(|(mission, name, id)| (mission.clone(), name.clone(), id.clone()))
         });
         let mut remember = Vec::new();
         let repos = if self.kind == Kind::Mission {
@@ -478,8 +478,9 @@ impl Form {
             task: self.task.clone(),
             repos,
             remember,
-            mission: under.as_ref().and_then(|(mission, _)| mission.clone()),
-            parent: under.map(|(_, id)| id),
+            mission: under.as_ref().and_then(|(mission, _, _)| mission.clone()),
+            parent_name: under.as_ref().map(|(_, name, _)| name.clone()),
+            parent: under.map(|(_, _, id)| id),
             model: chosen(&MODELS, self.model),
             effort: chosen(&EFFORTS, self.effort),
             worker_model: coordinates

@@ -12,11 +12,11 @@ expression: "text(&cells(&mut app, 80, 24))"
 ┃   ╰─ ◆ chec┃   Catppuccin Frappé                                ┃       38%  ┃
 ┃ ▸    ├─ ● a┃   Catppuccin Macchiato                             ┃ion    38%  ┃
 ┃      │  ├─ ┃   Catppuccin Mocha                                 ┃  ● 2 min   ┃
-┃      │  ╰─ ┃   Tokyo Night                                      ┃  ✓ 3 min   ┃
-┃      ├─ ● d┃   Tokyo Night Light                                ┃d      38%  ┃
-┃      ╰─ ● w┃   Gruvbox Dark                                     ┃       22%  ┃
-┃            ┃   Gruvbox Light                                    ┃            ┃
-┃            ┃   Nord                                             ┃            ┃
+┃      │  ├─ ┃   Tokyo Night                                      ┃  ● 4 min   ┃
+┃      │  ├─ ┃   Tokyo Night Light                                ┃  ● 5 min   ┃
+┃      │  ├─ ┃   Gruvbox Dark                                     ┃  ● 30 min  ┃
+┃      │  ╰─ ┃   Gruvbox Light                                    ┃  ✓ 3 min   ┃
+┃      ├─ ● d┃   Nord                                             ┃d      38%  ┃
 ┗━━━━━━━━━━━━┃   Dracula                                          ┃ · . show ━━┛
 ╭─ ▸ worker ·┃                                                    ┃─── 12 min ─╮
 │ Bash  pytes┃ b  background: the terminal's · b if the text is   ┃            │

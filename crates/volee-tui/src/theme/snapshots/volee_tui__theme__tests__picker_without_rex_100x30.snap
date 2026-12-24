@@ -12,16 +12,16 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ ▾ MISSIONS ──────────┃   Catppuccin Latte                                 ┃ ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ┃   Catppuccin Frappé                                ┃ ◉ permission    38%  ┃
 │   ◆ checkout         ┃   Catppuccin Macchiato                             ┃            ● 2 min   ┃
-│                      ┃   Catppuccin Mocha                                 ┃            ✓ 3 min   ┃
-│ ▾ ON THEIR OWN ──────┃   Tokyo Night                                      ┃ ✓ finished      38%  ┃
-│   ● nightly-deps     ┃   Tokyo Night Light                                ┃ ● working       22%  ┃
-│   ○ try-ratatui      ┃   Gruvbox Dark                                     ┃                      ┃
-│                      ┃   Gruvbox Light                                    ┃                      ┃
-│                      ┃   Nord                                             ┃                      ┃
+│                      ┃   Catppuccin Mocha                                 ┃            ● 4 min   ┃
+│ ▾ ON THEIR OWN ──────┃   Tokyo Night                                      ┃            ● 5 min   ┃
+│   ● nightly-deps     ┃   Tokyo Night Light                                ┃            ● 30 min  ┃
+│   ○ try-ratatui      ┃   Gruvbox Dark                                     ┃            ✓ 3 min   ┃
+│                      ┃   Gruvbox Light                                    ┃ ✓ finished      38%  ┃
+│                      ┃   Nord                                             ┃ ● working       22%  ┃
 │                      ┃   Dracula                                          ┃                      ┃
 │                      ┃   Rex themes · Rex.app not found                   ┃                      ┃
 │                      ┃                                                    ┃                      ┃
-╰─ ? keys ─────────────┃ b  background: the terminal's · b if the text is   ┃ent hidden · . show ━━┛
+╰─ ? keys ─────────────┃ b  background: the terminal's · b if the text is   ┃hes hidden · . show ━━┛
 ╭─ ▸ worker · api-order┃ hard to read                                       ┃───────────── 12 min ─╮
 │ Bash  pytest tests/or┃ theme "rex": Rex not found, following the terminal ┃                      │
 │       Run the order t┃ config.lua sets theme = "rex": it wins, ↵ will not ┃                      │

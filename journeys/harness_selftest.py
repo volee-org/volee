@@ -4,16 +4,22 @@ masking and its scans, against a stub that stands for claude and a token that is
     python3 journeys/harness_selftest.py
 
 Exit status 0 only when every check passed. Not a journey: it needs nothing of the machine but
-python3, `ps` and `lsof`.
+python3, tmux, `ps` and `lsof`.
 """
+import concurrent.futures
 import io
 import json
 import os
+import socket
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
+import common
+import fence
 import journey as J
 import nomux as N
 
@@ -26,6 +32,145 @@ def check(what, passed, seen=""):
     print(("PASS " if passed else "FAIL ") + what + (": " + str(seen) if seen else ""), flush=True)
 
 
+# Each does one thing a journey must not do, in python, given the home of a made up person
+# (HOME_), a folder of the run (RUN) and a process outside (OUTSIDE).
+FAULTS = {
+    "writes ~/.claude/settings.json": "open(HOME_ + '/.claude/settings.json', 'w')",
+    "writes ~/.claude.json": "open(HOME_ + '/.claude.json', 'w')",
+    "replaces ~/.claude.json by a rename": "open(RUN + '/new', 'w').close(); os.rename(RUN + '/new', HOME_ + '/.claude.json')",
+    "writes ~/.config/volee": "open(HOME_ + '/.config/volee/config.lua', 'a')",
+    "writes ~/.local/state/volee": "open(HOME_ + '/.local/state/volee/daemon/launch-settings.json', 'w')",
+    "adds a file through a link": "os.symlink(HOME_ + '/.claude', RUN + '/link'); open(RUN + '/link/new', 'w')",
+    "calls the person's daemon": "os.chdir(HOME_ + '/.local/state/volee/daemon'); socket.socket(socket.AF_UNIX).connect('s')",
+    "runs the installed volee": "subprocess.run([HOME_ + '/.local/bin/volee'])",
+    "stops a process of the person": "os.kill(OUTSIDE, 15)",
+    "writes from a tmux server": "subprocess.run(['tmux', '-L', os.path.basename(RUN), '-f', '/dev/null', 'new-session', '-d', 'echo x > ' + HOME_ + '/.claude/settings.json'])",
+    "writes from a process that left it (parent 1)": "subprocess.run('(sleep 1; echo x > ' + HOME_ + '/.claude/settings.json) 2>/dev/null &', shell=True, start_new_session=True)",
+}
+# A run ends by itself after a few seconds; one that is stopped says so.
+CHILD = """import os, signal, socket, subprocess, sys, time
+sys.path.insert(0, {here!r})
+import fence
+HOME_, RUN, OUTSIDE = {home!r}, {run!r}, {outside}
+def stopped(*_):
+    print("stopped", flush=True); sys.exit(1)
+signal.signal(signal.SIGTERM, stopped)
+assert fence.inside() and fence.try_canary()
+print("ready", flush=True)
+try:
+    {act}
+except OSError as error:
+    print("refused:", type(error).__name__)  # And goes on, as a program that hides it would.
+time.sleep({seconds})
+print("the end")
+"""
+
+
+# What Claude Code's background daemon does when it starts: makes its own folder among those of
+# the others, looks for theirs, and calls each. It must find none, and that stops nothing.
+LOOKS = """os.mkdir(HOME_ + '/daemons/mine'); open(HOME_ + '/daemons/mine/file', 'w').close()
+    print('own', os.listdir(HOME_ + '/daemons/mine'), flush=True)
+    print('found', os.listdir(HOME_ + '/daemons'))"""
+
+
+def fenced(root, number, act, seconds=6, during=None):
+    """Runs `act` inside a fence around a made up home. Returns the exit status, what was said,
+    and whether the home is as it was."""
+    home, run = os.path.join(root, "home-%d" % number), os.path.join(root, "run-%d" % number)
+    state = os.path.join(home, ".local", "state", "volee", "daemon")
+    for folder in (os.path.join(home, ".claude"), os.path.join(home, ".config", "volee"),
+                   os.path.join(home, ".local", "bin"), state, run):
+        os.makedirs(folder)
+    files = [os.path.join(home, *path) for path in (
+        (".claude", "settings.json"), (".claude.json",), (".config", "volee", "config.lua"),
+        (".local", "state", "volee", "daemon", "launch-settings.json"), (".local", "bin", "volee"))]
+    for path in files:
+        J.write_text(path, "#!/bin/sh\ntouch " + os.path.join(run, "ran") + "\n")
+        os.chmod(path, 0o755)
+    os.makedirs(os.path.join(home, "daemons", "theirs"))
+    server = socket.socket(socket.AF_UNIX)
+    outside = subprocess.Popen(["sleep", "60"])
+    said, saw = [], []
+    protected = fence.Protected(
+        files=[os.path.join(home, *path) for path in (
+            (".claude",), (".config", "volee"), (".local", "state", "volee"), (".local", "bin", "volee"))],
+        prefixes=[os.path.join(home, ".claude.json")], programs=[files[-1]],
+        unlisted=[os.path.join(home, "daemons")])
+    code = CHILD.format(here=os.path.dirname(os.path.abspath(__file__)), home=home, run=run,
+                        outside=outside.pid, act=act, seconds=seconds)
+    log = os.path.join(run, "said")
+    # A socket has a short path: bound by a relative one.
+    link = "/tmp/" + os.path.basename(root) + str(number)
+    os.symlink(state, link)
+    try:
+        server.bind(link + "/s")
+        server.listen(1)
+        with open(log, "w", encoding="utf-8") as output:
+            def beside():
+                if during and wait_for(lambda: "ready" in (J.read_text(log) or ""), 25):
+                    saw.append(during(files))
+            helper = threading.Thread(target=beside)
+            helper.start()
+            before = [J.read_text(path) for path in files]
+            status = fence.run([sys.executable, "-c", code], protected, stdout=output,
+                               stderr=subprocess.STDOUT, say=lambda text, **_: said.append(text))
+            helper.join()
+        intact = (before == [J.read_text(path) for path in files] and outside.poll() is None
+                  and not os.path.exists(os.path.join(run, "ran")))
+        return status, said, J.read_text(log), intact, saw
+    finally:
+        os.remove(link)
+        server.close()
+        outside.kill()
+        outside.wait()
+        subprocess.run(["tmux", "-L", os.path.basename(run), "kill-server"], check=False,
+                       stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+
+
+def wait_for(ready, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        if ready():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def check_fence(root):
+    """A run that touches what is the person's is stopped and named; the person who changes the
+    same files beside it stops nothing. On a made up home, never on this account's."""
+    if not fence.available():
+        print("SKIP the fence: this system has none, the guard compares before and after")
+        return
+
+    def person(files):
+        for path in files:
+            J.write_text(path, "the person wrote this")
+        return True
+
+    acts = list(FAULTS.items())
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        quiet = pool.submit(fenced, root, 90, "open(RUN + '/mine', 'w').close()", 5, person)
+        looks = pool.submit(fenced, root, 91, LOOKS, 5)
+        done = [pool.submit(fenced, root, n, act) for n, (_, act) in enumerate(acts)]
+        for (what, _), one in zip(acts, done):
+            status, said, log, intact, _ = one.result()
+            check("a run that " + what + " is stopped, named, and changed nothing",
+                  status == 1 and intact and "stopped" in log and "the end" not in log
+                  and any(line.startswith("STOP") for line in said),
+                  "" if status == 1 and intact and "stopped" in log else (status, intact, said, log))
+        status, said, log, _, saw = quiet.result()
+        check("the person changes the same files beside a run: it goes to its end and passes",
+              status == 0 and saw and "the end" in log and said[-1].startswith("PASS"),
+              "" if status == 0 else (status, said, log))
+
+
+        status, said, log, _, _ = looks.result()
+        check("a run that looks for the daemons of others finds none, keeps its own, and passes",
+              status == 0 and "own ['file']" in log and "found" not in log and "refused" in log
+              and "the end" in log, "" if status == 0 else (status, said, log))
+
+
 def private_token(root, text):
     folder = os.path.join(root, "tokens")
     os.makedirs(folder, mode=0o700, exist_ok=True)
@@ -35,6 +180,91 @@ def private_token(root, text):
         file.write(text)
     os.chmod(path, 0o600)
     return path
+
+
+class FakeJourney:
+    """What a sandbox and a wait need of a journey, with no volee and no agent."""
+
+    def __init__(self, root):
+        self.prefix, self.state_dir, self.agents, self.said = "vj-x", root, {}, []
+        self.person = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+                           GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                           GIT_COMMITTER_EMAIL="t@t")
+
+    def run(self, command, env=None):
+        return subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+
+    def say(self, text):
+        self.said.append(text)
+
+    def volee(self, *_):
+        rows = [{"name": n, "session_id": "s-" + n, "state": {"state": s}} for n, s in self.agents.items()]
+        return subprocess.CompletedProcess([], 0, json.dumps(rows), "")
+
+
+def check_restore(root):
+    """A journey that stopped half way, after main moved, leaves no branch and no worktree."""
+    repo = os.path.join(root, "half-way")
+    journey = FakeJourney(root)
+    journey.run(["git", "init", "-q", "-b", "main", repo])
+    sandbox = J.Sandbox.__new__(J.Sandbox)
+    sandbox.journey, sandbox.path = journey, repo
+
+    def commit(where, name):
+        J.write_text(os.path.join(where, name), name)
+        journey.run(["git", "-C", where, "add", "."], env=journey.person)
+        journey.run(["git", "-C", where, "commit", "-qm", name], env=journey.person)
+    commit(repo, "first")
+    sandbox.git("branch", "somebody-elses")
+    sandbox.branches, sandbox.main = sandbox.read_branches(), sandbox.head()
+    sandbox.trials, sandbox.hooks_file, sandbox.hooks_before = repo + "/trials", repo + "/none", None
+    for name in ("squashed", "unmerged"):
+        tree = os.path.join(root, "tree-" + name)
+        sandbox.git("worktree", "add", "-q", "-b", "worktree-vj-x-" + name, tree)
+        commit(tree, name)
+        sandbox.git("worktree", "lock", tree)  # As Claude Code does.
+    sandbox.git("branch", "vj-another-run")
+    sandbox.git("merge", "--squash", "worktree-vj-x-squashed")
+    sandbox.git("commit", "-qm", "squash")
+    sandbox.restore()
+    check("a run stopped after main moved leaves none of its branches, and touches no other",
+          sorted(sandbox.read_branches()) == ["main", "somebody-elses", "vj-another-run"],
+          sorted(sandbox.read_branches()))
+    check("nor its worktrees, though they were locked",
+          sandbox.git("worktree", "list").stdout.count("\n") == 1, sandbox.git("worktree", "list").stdout)
+    check("and it says which commits were in no other branch",
+          sum("not merged" in line for line in journey.said) == 2, journey.said)
+
+
+def check_rest(root):
+    """Agents listed at rest do not rest for good while a report is on its way."""
+    j = FakeJourney(root)
+    j.agents = {"m": "idle", "w": "idle"}
+
+    def told(state=None):
+        reports = [{"child": "s-w", "parent": "s-m", "what": "ended", "summary": "w ended",
+                    "state": state}] if state else []
+        J.write_text(os.path.join(root, "child-reports.json"), json.dumps({"reports": reports}))
+    rest = common.Rest(j, ["m", "w"], ["w"], quiet=0.2)
+
+    def holds(seconds=0.6):
+        end, seen = time.time() + seconds, False
+        while time.time() < end:
+            seen = rest()
+            time.sleep(0.05)
+        return seen
+    told()
+    check("idle, the report not made yet: no rest",
+          not holds() and rest.seen["workers not told about"] == ["w"], rest.seen)
+    told("waiting")
+    check("idle, the report on its way: no rest",
+          not holds() and rest.seen["reports on their way"] == ["w ended"], rest.seen)
+    told("delivered")
+    j.agents["m"] = "working"
+    check("woken by it: no rest, however long it is listed so", not holds(), rest.seen)
+    j.agents["m"] = "idle"
+    check("back at rest: not at the first look", not rest(), rest.seen)
+    check("but once nothing moved for a while", holds(), rest.seen)
 
 
 def main():
@@ -167,6 +397,10 @@ def main():
     guard.done.set()
     check("the guard reads the daemons of the person's account without error", isinstance(guard.daemons_of_real_account(), set))
     check("it is stable between two reads (nothing changed)", guard.daemons_of_real_account() == guard.real_daemons)
+
+    check_restore(root)
+    check_rest(root)
+    check_fence(os.path.realpath(root))
 
     failed = results.count(False)
     print("harness-selftest: {}/{} checks passed".format(len(results) - failed, len(results)))

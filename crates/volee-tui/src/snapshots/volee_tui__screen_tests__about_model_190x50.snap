@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: by_model
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
+│   ◆ lead-shop              ◉ │ ┃                                    │ ◉ 1 worker waits                         │                                     ┃│ api-orders    permission    12 min │
+│                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│   Bash: pytest tests/orders -q     │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│                                    │
+│   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│ ✓ TO READ · 1                      │
+│   ◆ checkout               ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│ docs-api      finished      26 min │
+│                              │ ┃                                                          ┊                                                          ┃│   +40 −0 ↑1                        │
+│ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
+│   ● nightly-deps           ● │ ┃                  ┊                                                        ┊                                         ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                          ┃│                                    │
+│                              │ ┃  │ ● working · 7 min            │                         │ ◉ 1 worker waits             │                          ┃│                                    │
+│                              │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃  │ ct┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃│                                    │
+╭─ worker · web-checkout ──────╮ ┃  ╰───┃                                                                                                            ┃ ┃│                                    │
+│ repo     shop-web            │ ┃      ┃  about      Rebuilds the checkout page                                                                     ┃ ┃│                                    │
+│ branch   feat/checkout       │ ┃      ┃  role       worker                                                                                         ┃ ┃│                                    │
+│ model    Opus 5.5            │ ┃      ┃  state      ● working 3 min                                                                                ┃ ┃│                                    │
+│ ctx      22%                 │ ┃      ┃  mission    checkout                                                                                       ┃ ┃│                                    │
+│ state    ● working 3 min     │ ┃      ┃  repo       shop-web                                                                                       ┃ ┃│                                    │
+│ mission  checkout            │ ┃      ┃  branch     feat/checkout                                                                                  ┃ ┃│                                    │
+│ role     worker              │ ┃      ┃  base       main                                                                                           ┃ ┃│                                    │
+│ changes  +96 −4 ↑1           │ ┃      ┃  changes    +96 −4 ↑1                                                                                      ┃ ┃│                                    │
+│ where    a terminal          │ ┃      ┃  model      Opus 5.5                                                                                       ┃ ┃│                                    │
+│                              │ ┃      ┃  ctx        22%                                                                                            ┃ ┃│                                    │
+│                              │ ┃      ┃  directory  /work/shop-web                                                                                 ┃ ┃│                                    │
+│                              │ ┃      ┃  process    48000                                                                                          ┃ ┃│                                    │
+│                              │ ┃      ┃  session    web-checkout                                                                                   ┃ ┃│                                    │
+│                              │ ┃      ┃                                                                                                            ┃ ┃│                                    │
+│                              │ ┃      ┃  Edit: src/cart/CartPage.tsx                                                                               ┃ ┃│                                    │
+│                              │ ┃      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃│                                    │
+│                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛╰────────────────────────────────────╯
+╭─ ▸ worker · web-checkout · working ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 3 min ─╮
+│ Edit: src/cart/CartPage.tsx                                                                                                                                                                │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│ shop-web · feat/checkout · worker of checkout                                                                                                                                              │
+│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   web-checkout                                                                                                                                                              esc close

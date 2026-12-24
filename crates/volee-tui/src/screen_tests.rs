@@ -87,6 +87,38 @@ fn the_windows() {
     insta::assert_snapshot!("rail_80x24", screen(&mut app, 80, 24));
 }
 
+/// `o` on an agent opens its card, which says what the agent is for and, when
+/// no model wrote the line, where it comes from (ADR 0033).
+#[test]
+fn the_card_says_what_the_agent_is_for() {
+    let open = |app: &mut App, who: &str, width, height| {
+        screen(app, width, height);
+        app.selected = Some(who.to_owned());
+        app.overlay = None;
+        press(app, &[KeyCode::Char('o')]);
+        screen(app, width, height)
+    };
+    for (width, height) in SIZES {
+        let mut app = app();
+        let by_model = open(&mut app, "web-checkout", width, height);
+        assert!(by_model.contains("about      Rebuilds the checkout page"));
+        assert!(!by_model.contains("no model"));
+        insta::assert_snapshot!(format!("about_model_{width}x{height}"), by_model);
+        press(&mut app, &[KeyCode::Esc]);
+        let excerpt = open(&mut app, "try-ratatui", width, height);
+        assert!(excerpt.contains("first sentence of its task, no model"));
+        insta::assert_snapshot!(format!("about_excerpt_{width}x{height}"), excerpt);
+    }
+    // Outside any multiplexer, and for an agent nobody described.
+    let mut alone = app();
+    alone.inside = None;
+    let model = open(&mut alone, "web-checkout", 100, 30);
+    insta::assert_snapshot!("about_model_no_multiplexer_100x30", model);
+    press(&mut alone, &[KeyCode::Esc]);
+    let none = open(&mut alone, "nightly-deps", 100, 30);
+    assert!(!none.contains("about"), "{none}");
+}
+
 /// A machine where nobody launched a lead or a mission.
 fn newcomer_snapshot() -> Snapshot {
     let mut snapshot = snapshot();
@@ -284,12 +316,12 @@ fn a_card_shows_the_running_subagents_before_the_ended_ones() {
         .iter_mut()
         .find(|a| a.session_id == "api-orders")
         .expect("in the fixture");
-    let ended = api.subagents[1].clone();
-    api.subagents = vec![ended; 8];
-    let mut running = api.subagents[0].clone();
+    let ended = api.drones[1].clone();
+    api.drones = vec![ended; 8];
+    let mut running = api.drones[0].clone();
     running.ended_at = None;
     running.task = Some("newest".to_owned());
-    api.subagents.push(running);
+    api.drones.push(running);
     let mut app = app();
     app.take(snapshot);
     let drawn = screen(&mut app, 190, 50);
@@ -369,7 +401,11 @@ fn a_mission_on_a_small_screen() {
 fn filter_hidden_and_quit() {
     let mut app = app();
     screen(&mut app, 190, 50);
-    assert_eq!(app.hidden(), 2, "an ended session and an old subagent");
+    assert_eq!(
+        app.hidden(),
+        4,
+        "an ended session and three old launches (a subagent and two commands)"
+    );
     press(&mut app, &[KeyCode::Char('.')]);
     assert_eq!(app.hidden(), 0);
     press(
@@ -419,7 +455,7 @@ fn resting() -> Snapshot {
     for agent in &mut snapshot.agents {
         let part = agent.mission.as_deref() == Some("checkout");
         agent.kept = part || agent.session_id == "lead-shop";
-        agent.subagents.clear();
+        agent.drones.clear();
         if part && !agent.finished {
             agent.state = Some(AgentState::Idle);
         }
@@ -483,7 +519,7 @@ fn x_asks_before_it_closes_a_mission() {
             })
         };
         let inspect =
-            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+            |_: &volee_proto::act::WorktreeRow| volee_git::sensitive::Sensitive::default();
         let machine = crate::close::Machine {
             rows: &[],
             find: &find,
@@ -504,6 +540,91 @@ fn x_asks_before_it_closes_a_mission() {
             "Sell more than one thing per cart".to_owned()
         ))
     );
+    // It takes a while: the line says so, whatever is pressed, until it ends.
+    let doing = "closing the mission, tidying what is done";
+    assert!(screen(&mut app, 100, 30).contains(doing));
+    press(&mut app, &[KeyCode::Down]);
+    assert!(screen(&mut app, 100, 30).contains(doing));
+    app.reply(crate::act::Reply::Acted {
+        title: "close",
+        acted: volee_proto::act::Acted {
+            ok: true,
+            message: "The mission checkout is closed.".to_owned(),
+        },
+    });
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(!screen(&mut app, 100, 30).contains(doing));
+}
+
+#[test]
+fn what_a_closed_mission_left_is_tidied_from_the_same_window() {
+    let mut app = on_mission("web-checkout");
+    let mut closed = resting();
+    closed.missions = vec![MissionCard {
+        name: "checkout".to_owned(),
+        closed_on: Some("2026-12-23".to_owned()),
+        ..Default::default()
+    }];
+    closed.agents.retain(|a| a.session_id != "checkout");
+    let mut path = std::path::PathBuf::new();
+    for agent in &mut closed.agents {
+        if agent.mission.take_if(|m| m == "checkout").is_some() {
+            agent.left_by = (agent.session_id == "web-checkout").then(|| "checkout".to_owned());
+            agent.parent = None;
+        }
+        if agent.session_id == "web-checkout" {
+            path.clone_from(&agent.cwd);
+        }
+    }
+    app.take(closed);
+    let keys = [KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('c')];
+    assert_eq!(
+        press(&mut app, &keys),
+        Some(Effect::PlanClose("checkout".to_owned()))
+    );
+    let fate = |name: &str, goes, why: &str| volee_proto::act::BranchFate {
+        name: name.to_owned(),
+        tip: "1a2b3c4d".to_owned(),
+        goes,
+        why: why.to_owned(),
+    };
+    let rows = [volee_proto::act::WorktreeRow {
+        path,
+        branch: Some("feat/checkout".to_owned()),
+        delivered: Some("merged into main".to_owned()),
+        branches: vec![
+            fate(
+                "feat/checkout",
+                false,
+                "volee has no record that it created it",
+            ),
+            fate("worktree-web-checkout", true, "merged into main"),
+        ],
+        ..Default::default()
+    }];
+    let plan = {
+        let find = |_: &volee_proto::ui::UiAgent| {
+            Ok(crate::end::Target::Pane {
+                multiplexer: "tmux",
+                pid: 7,
+            })
+        };
+        let inspect =
+            |_: &volee_proto::act::WorktreeRow| volee_git::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &rows,
+            find: &find,
+            inspect: &inspect,
+        };
+        crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
+    };
+    assert!(plan.resumed);
+    app.can_close("checkout", Ok(plan));
+    insta::assert_snapshot!("close_again_100x30", screen(&mut app, 100, 30));
+    assert!(matches!(
+        press(&mut app, &[KeyCode::Enter]),
+        Some(Effect::Close(..))
+    ));
 }
 
 #[test]
@@ -525,7 +646,7 @@ fn a_coordinator_that_seems_frozen_is_closed_past_only_on_the_windows_confirmati
     let plan = {
         let find = |_: &volee_proto::ui::UiAgent| Err("not here".to_owned());
         let inspect =
-            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+            |_: &volee_proto::act::WorktreeRow| volee_git::sensitive::Sensitive::default();
         let machine = crate::close::Machine {
             rows: &[],
             find: &find,
@@ -598,7 +719,7 @@ fn work_that_starts_while_the_line_is_typed_stops_the_close() {
     let plan = {
         let find = |_: &volee_proto::ui::UiAgent| Err("not here".to_owned());
         let inspect =
-            |_: &volee_proto::act::WorktreeRow| crate::close::sensitive::Sensitive::default();
+            |_: &volee_proto::act::WorktreeRow| volee_git::sensitive::Sensitive::default();
         let machine = crate::close::Machine {
             rows: &[],
             find: &find,

@@ -4,9 +4,10 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
-use super::{Frame, boxed, changes, panel, percent, place_of, put, rail, role, since};
+use super::{Frame, age, boxed, changes, panel, percent, place_of, put, rail, role, since};
 use crate::app::{App, Overlay};
 use crate::theme::{self, bold, fg};
+use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource};
 
 /// A centred window, cleared, `width` by `height` at most.
 pub(crate) fn window(
@@ -107,6 +108,7 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         }
         Some(Overlay::Update(file)) => update(buffer, area, &file),
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
+        Some(Overlay::Sound(window)) => crate::chime::draw(app, &window, buffer, area),
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
         Some(Overlay::Leader(path)) => {
             let subject = app.selected_agent().map_or_else(String::new, App::name);
@@ -239,6 +241,7 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
     write(buffer, inside, &lines);
 }
 
+#[allow(clippy::too_many_lines)] // One line per field, in reading order.
 fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let Some(agent) = app.selected_agent() else {
         return;
@@ -247,6 +250,14 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let text = usize::from(width.saturating_sub(6));
     let status = app.status(agent);
     let fields = [
+        (
+            "about",
+            agent
+                .description
+                .as_ref()
+                .map(|d| d.text.clone())
+                .unwrap_or_default(),
+        ),
         ("role", role(agent).to_owned()),
         (
             "state",
@@ -287,6 +298,18 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
                 let key = if index == 0 { key } else { "" };
                 lines.push((format!("{key:<10} {part}"), fg(theme::TEXT)));
             }
+            // A line no model wrote says where it comes from.
+            if key == "about"
+                && agent
+                    .description
+                    .as_ref()
+                    .is_some_and(|d| d.by == DescribedBy::Excerpt)
+            {
+                lines.push((
+                    format!("{:<10} first sentence of its task, no model", ""),
+                    fg(theme::DIM),
+                ));
+            }
         }
     }
     lines.push((String::new(), fg(theme::TEXT)));
@@ -301,25 +324,70 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
                 .map(|l| (l, fg(theme::DIM))),
         );
     }
-    if !agent.subagents.is_empty() {
+    if !agent.drones.is_empty() {
         lines.push((String::new(), fg(theme::TEXT)));
-        lines.push(("SUBAGENTS".to_owned(), bold(theme::MAUVE)));
-        for subagent in agent.subagents.iter().rev() {
-            let state = if subagent.ended_at.is_some() {
-                "✓"
-            } else {
-                "●"
-            };
-            let task = subagent.task.clone().unwrap_or_default();
+        lines.push(("LAUNCHED".to_owned(), bold(theme::MAUVE)));
+        for drone in agent.drones.iter().rev().filter(|d| d.ended_at.is_none()) {
+            lines.extend(drone_lines(app, drone));
+        }
+        // What ended stays listed for a while, then folds.
+        let ended: Vec<&Drone> = agent
+            .drones
+            .iter()
+            .rev()
+            .filter(|d| d.ended_at.is_some())
+            .collect();
+        let recent = |d: &&Drone| {
+            d.ended_at
+                .is_some_and(|end| app.now - end <= crate::app::SUBAGENT_LINGER_MS)
+        };
+        let shown: Vec<&Drone> = ended.iter().copied().filter(recent).take(3).collect();
+        for drone in &shown {
+            lines.extend(drone_lines(app, drone));
+        }
+        if ended.len() > shown.len() {
             lines.push((
-                format!("◇ {state} {} {task}", subagent.kind),
-                fg(theme::TEXT),
+                format!("  {} finished", ended.len() - shown.len()),
+                fg(theme::DIM),
             ));
         }
     }
     let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
     let inside = window(buffer, area, width, height, &App::name(agent));
     write(buffer, inside, &lines);
+}
+
+/// The lines of a drone in the sheet: one with what it is and how it stands,
+/// then its last line when it has one.
+fn drone_lines(app: &App, drone: &Drone) -> Vec<(String, ratatui::style::Style)> {
+    let (state, tone) = match (drone.ended_at, drone.end) {
+        (None, _) => (
+            format!("running {}", age(app.now - drone.started_at)),
+            theme::BLUE,
+        ),
+        (Some(end), DroneEnd::Done) => (format!("done {} ago", age(app.now - end)), theme::GREEN),
+        (Some(end), DroneEnd::Failed) => (format!("failed {} ago", age(app.now - end)), theme::RED),
+    };
+    let task = drone.task.as_deref().unwrap_or_default();
+    let what = format!("{} {} {task}", mark(drone), drone.kind);
+    let mut lines = vec![(format!("{what}  ·  {state}"), fg(tone))];
+    if let Some(last) = &drone.last {
+        lines.push((format!("    {last}"), fg(theme::DIM)));
+    }
+    lines
+}
+
+/// The mark of a drone in a list that does not blink.
+pub(super) fn mark(drone: &Drone) -> &'static str {
+    if drone.end == DroneEnd::Failed && drone.ended_at.is_some() {
+        return "✗";
+    }
+    match drone.source {
+        DroneSource::Subagent => "◇",
+        DroneSource::Command => "▷",
+        DroneSource::Monitor => "◎",
+        DroneSource::Program => "▫",
+    }
 }
 
 /// Before the first listing, or when it failed.

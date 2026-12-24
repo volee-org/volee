@@ -256,6 +256,7 @@ impl SetupHost for Host {
                     session: choice.id.clone().unwrap_or_else(|| choice.session.clone()),
                     role,
                     source,
+                    by: None,
                 },
                 std::time::Duration::from_secs(5),
             )

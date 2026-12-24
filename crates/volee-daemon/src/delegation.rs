@@ -1,0 +1,606 @@
+//! Who may answer a question held for the person (ADR 0031): the person, and,
+//! when they turned it on (`lead = { answers = true }` in `config.lua`), the
+//! lead above the agent that asks.
+//!
+//! Who calls is read from the machine, not from what the caller says: the
+//! process at the other end of the socket, and its ancestors, against the
+//! processes of the agents volee lists. What it says of itself
+//! (`CLAUDE_CODE_SESSION_ID`) only counts when no ancestor is an agent.
+//! Everything that decides is pure.
+
+use std::path::PathBuf;
+use std::sync::{Mutex, PoisonError};
+use std::time::SystemTime;
+
+use volee_core::state::AgentState;
+use volee_proto::mission::display_name;
+use volee_proto::notice::NoticeState;
+use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
+
+/// What turns it on, as the person writes it.
+pub(crate) const LINE: &str = "lead = { answers = true }";
+
+/// How long a question is the lead's before it rings for the person: a wake a
+/// minute at most, and the time of a turn. Half of its hold when that is
+/// shorter: what nobody answers must ring while volee can still answer it.
+const LEAD_FIRST_MS: i64 = 2 * 60_000;
+
+type Stamp = Option<(SystemTime, u64)>;
+
+/// The setting, read again each time the file changes. A file that does not
+/// load leaves it off.
+#[derive(Debug)]
+pub(crate) struct Setting {
+    file: PathBuf,
+    home: PathBuf,
+    seen: Mutex<Option<(Stamp, bool)>>,
+}
+
+impl Setting {
+    pub(crate) fn new(file: PathBuf) -> Self {
+        Self {
+            file,
+            home: std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_default(),
+            seen: Mutex::new(None),
+        }
+    }
+
+    /// Whether the lead may answer for the person, now.
+    pub(crate) fn on(&self) -> bool {
+        let stamp = std::fs::metadata(&self.file)
+            .ok()
+            .and_then(|meta| Some((meta.modified().ok()?, meta.len())));
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((known, on)) = *seen
+            && known == stamp
+        {
+            return on;
+        }
+        let on = match volee_config::Config::load(&self.file, &self.home) {
+            Ok(config) => config.lead.answers,
+            Err(error) => {
+                tracing::warn!(%error, "the lead answers nothing while config.lua does not load");
+                false
+            }
+        };
+        *seen = Some((stamp, on));
+        on
+    }
+}
+
+/// Who is at the other end of the socket.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Caller {
+    /// No agent: the person, in the interface or in a shell of theirs.
+    Person,
+    /// The agent with this session id.
+    Agent(String),
+    /// Something that says it is an agent volee does not list, or whose
+    /// processes could not be read: it may be an agent, so it is not taken
+    /// for the person.
+    Unknown,
+}
+
+/// Reads the caller from `line`, its process and its ancestors, the nearest
+/// first, and from the session it `says` it is.
+/// `line` is `None` when it could not be read.
+pub(crate) fn caller(snapshot: &Snapshot, line: Option<&[u32]>, says: Option<&str>) -> Caller {
+    let running = |pid: &u32| {
+        snapshot
+            .agents
+            .iter()
+            .find(|agent| agent.alive && agent.pid == Some(*pid))
+    };
+    if let Some(agent) = line.into_iter().flatten().find_map(running) {
+        return Caller::Agent(agent.session_id.clone());
+    }
+    match says {
+        None if line.is_none() => Caller::Unknown,
+        None => Caller::Person,
+        Some(id) if snapshot.agents.iter().any(|a| a.session_id == id) => {
+            Caller::Agent(id.to_owned())
+        }
+        Some(_) => Caller::Unknown,
+    }
+}
+
+/// The agents above `session`, the nearest first.
+pub(crate) fn above<'a>(snapshot: &'a Snapshot, session: &str) -> Vec<&'a UiAgent> {
+    let find = |id: &str| snapshot.agents.iter().find(|a| a.session_id == id);
+    let mut line: Vec<&UiAgent> = Vec::new();
+    let mut at = find(session);
+    while let Some(parent) = at.and_then(|agent| agent.parent.as_deref()).and_then(find) {
+        // Also ends a cycle.
+        if parent.session_id == session || line.iter().any(|a| a.session_id == parent.session_id) {
+            break;
+        }
+        line.push(parent);
+        at = Some(parent);
+    }
+    line
+}
+
+/// The lead above `session`, at any depth.
+pub(crate) fn lead_above<'a>(snapshot: &'a Snapshot, session: &str) -> Option<&'a UiAgent> {
+    above(snapshot, session)
+        .into_iter()
+        .find(|agent| agent.place == Place::Lead)
+}
+
+/// When the question of `card` starts to call the person, with a sound or a
+/// notification, if its lead has it first; `None` when it calls them at once:
+/// a permission, a question addressed to them (`ask_human`), no lead above, or
+/// a lead that will not hear of it now: it is stopped, volee could not reach
+/// it, or the person's `reports` keep volee from telling it.
+fn rings_at(
+    snapshot: &Snapshot,
+    card: &DecisionCard,
+    reports: volee_config::Reports,
+) -> Option<i64> {
+    if !snapshot.lead_answers
+        || !reports.enabled
+        || card.kind != DecisionKind::Question
+        || card.id.starts_with(crate::questions::CARD_PREFIX)
+    {
+        return None;
+    }
+    let lead = lead_above(snapshot, &card.session_id)?;
+    let gone = !lead.alive || matches!(lead.state, Some(AgentState::Stopped | AgentState::Lost));
+    let unreached = lead.report.as_ref().is_some_and(|report| {
+        report.state == NoticeState::NotDelivered && report.created_at >= card.created_at
+    });
+    let rests = matches!(lead.state, Some(AgentState::Idle | AgentState::Done));
+    if gone || unreached || rests && !reports.wake {
+        return None;
+    }
+    let hold = card.expires_at.saturating_sub(card.created_at).max(0);
+    Some(card.created_at + LEAD_FIRST_MS.min(hold / 2))
+}
+
+/// `snapshot` with only the requests that call the person `now`, and when the
+/// next one will if its lead does not answer it. The person sees them all in
+/// For you: this is about what makes a noise.
+pub(crate) fn calls_the_person(
+    snapshot: &Snapshot,
+    reports: volee_config::Reports,
+    now: i64,
+) -> (Snapshot, Option<i64>) {
+    let mut calls = snapshot.clone();
+    let mut next = None::<i64>;
+    calls.decisions.retain(|card| {
+        let later = rings_at(snapshot, card, reports).filter(|at| *at > now);
+        if let Some(at) = later {
+            next = Some(next.map_or(at, |n| n.min(at)));
+        }
+        later.is_none()
+    });
+    (calls, next)
+}
+
+/// Whether `caller` may answer the question of `child` for the person.
+/// `Ok(None)`: it is the person. `Ok(Some(lead))`: the lead above it. `Err`
+/// says why not, for the agent that tried.
+pub(crate) fn may_answer<'a>(
+    snapshot: &'a Snapshot,
+    caller: &Caller,
+    child: &str,
+    on: bool,
+) -> Result<Option<&'a UiAgent>, String> {
+    let id = match caller {
+        Caller::Person => return Ok(None),
+        Caller::Unknown => {
+            return Err(
+                "refused: this command comes from an agent volee does not list, and only the \
+                 person, or the lead above the agent that asks, answers its question"
+                    .to_owned(),
+            );
+        }
+        Caller::Agent(id) => id,
+    };
+    let find = |id: &str| snapshot.agents.iter().find(|a| a.session_id == id);
+    let name = |id: &str| find(id).map_or_else(|| id.to_owned(), display_name);
+    let asks = name(child);
+    let lead = lead_above(snapshot, child);
+    if !on {
+        return Err(format!(
+            "refused: the question of {asks} is for the person, who has not let the lead answer \
+             for them ({LINE} in config.lua). It stays in their For you, and in the terminal of \
+             {asks}"
+        ));
+    }
+    match lead {
+        Some(lead) if lead.session_id == *id => Ok(Some(lead)),
+        _ => {
+            let who = find(id);
+            let what = match who.map(|a| a.place) {
+                Some(Place::Lead) => format!("{} is not the lead above {asks}", name(id)),
+                Some(Place::Mission) => format!("{} is a coordinator", name(id)),
+                Some(Place::Worker) => format!("{} is a worker", name(id)),
+                _ => format!("{} is no lead", name(id)),
+            };
+            let above = lead.map_or_else(
+                || "no lead is above it, so only the person does".to_owned(),
+                |lead| format!("only its lead {} or the person does", display_name(lead)),
+            );
+            Err(format!(
+                "refused: {what}. It cannot answer the question of {asks} for the person: {above}"
+            ))
+        }
+    }
+}
+
+/// Whether `caller` may change the role of `session`: the role is what gives a
+/// lead its rights (to answer, ADR 0031, to merge and to tidy, ADR 0036), so
+/// only the person changes any, and a lead only those no other lead has.
+pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> Result<(), String> {
+    let id = match caller {
+        Caller::Person => return Ok(()),
+        Caller::Agent(id) => id,
+        Caller::Unknown => {
+            return Err(
+                "refused: volee cannot tell who asks, and only the person or a lead changes a \
+                 role. An agent just started is not listed yet: try again in a few seconds"
+                    .to_owned(),
+            );
+        }
+    };
+    let is_lead = |a: &&UiAgent| a.session_id == *id && a.place == Place::Lead;
+    if !snapshot.agents.iter().any(|a| is_lead(&a)) {
+        return Err("refused: only the person or a lead changes a role".to_owned());
+    }
+    match lead_above(snapshot, session) {
+        Some(lead) if lead.session_id != *id => Err(format!(
+            "refused: that session is under the lead {}, and only the person moves it",
+            display_name(lead)
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Whether `caller` may decide for the person with the interface's own call:
+/// a permission, or a question without the check of its role that
+/// `decisions.answer` makes.
+pub(crate) fn may_decide(caller: &Caller) -> Result<(), String> {
+    match caller {
+        Caller::Person => Ok(()),
+        Caller::Agent(_) => Err(
+            "refused: only the person decides here. A lead they let answer \
+                                 for them answers a question with `volee answer`"
+                .to_owned(),
+        ),
+        Caller::Unknown => Err(
+            "nothing was decided: volee could not tell whether the person \
+                                asks (the running programs could not be read). Try again"
+                .to_owned(),
+        ),
+    }
+}
+
+/// The lead that `caller` is, when it asks to do in the person's place what
+/// they do with a key (ADR 0036). `Ok(None)`: it is the person. `what` is the
+/// act, for the refusal of any other agent.
+pub(crate) fn acting_lead<'a>(
+    snapshot: &'a Snapshot,
+    caller: &Caller,
+    what: &str,
+) -> Result<Option<&'a UiAgent>, String> {
+    let id = match caller {
+        Caller::Person => return Ok(None),
+        Caller::Unknown => {
+            return Err(format!(
+                "refused: this command comes from an agent volee does not list, and only the \
+                 person, or a lead they asked, {what}"
+            ));
+        }
+        Caller::Agent(id) => id,
+    };
+    let who = snapshot.agents.iter().find(|a| a.session_id == *id);
+    match who {
+        Some(lead) if lead.place == Place::Lead => Ok(Some(lead)),
+        Some(agent) => {
+            let name = display_name(agent);
+            let place = match agent.place {
+                Place::Mission => "a coordinator",
+                Place::Worker => "a worker",
+                _ => "no lead",
+            };
+            Err(format!(
+                "refused: {name} is {place}. Only the person, or a lead they asked, {what}"
+            ))
+        }
+        None => Err(format!(
+            "refused: only the person, or a lead they asked, {what}"
+        )),
+    }
+}
+
+/// Whether `session` is under the lead `lead`, at any depth. A session no
+/// longer listed is where `asked_by`, who launched it, is.
+pub(crate) fn is_under(
+    snapshot: &Snapshot,
+    lead: &str,
+    session: &str,
+    asked_by: Option<&str>,
+) -> bool {
+    let is_lead = |found: Option<&UiAgent>| found.is_some_and(|a| a.session_id == lead);
+    if snapshot.agents.iter().any(|a| a.session_id == session) {
+        return is_lead(lead_above(snapshot, session));
+    }
+    asked_by.is_some_and(|parent| parent == lead || is_lead(lead_above(snapshot, parent)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn agent(id: &str, place: Place, parent: Option<&str>, pid: u32) -> UiAgent {
+        UiAgent {
+            session_id: id.to_owned(),
+            name: Some(format!("the-{id}")),
+            place,
+            parent: parent.map(str::to_owned),
+            alive: true,
+            pid: Some(pid),
+            ..UiAgent::default()
+        }
+    }
+
+    fn tree() -> Snapshot {
+        Snapshot {
+            agents: vec![
+                agent("boss", Place::Lead, None, 10),
+                agent("coord", Place::Mission, Some("boss"), 20),
+                agent("api", Place::Worker, Some("coord"), 30),
+                agent("other", Place::Lead, None, 40),
+                agent("solo", Place::Own, None, 50),
+            ],
+            ..Snapshot::default()
+        }
+    }
+
+    fn by(id: &str) -> Caller {
+        Caller::Agent(id.to_owned())
+    }
+
+    #[test]
+    fn only_the_lead_above_answers_and_only_when_it_is_on() {
+        let tree = tree();
+        let lead = may_answer(&tree, &by("boss"), "api", true).expect("its lead, two up");
+        assert_eq!(lead.map(|l| l.session_id.as_str()), Some("boss"));
+        assert!(may_answer(&tree, &by("boss"), "coord", true).is_ok());
+        for (who, said) in [
+            ("coord", "is a coordinator"),
+            ("api", "is a worker"),
+            ("other", "is not the lead above the-api"),
+            ("solo", "is no lead"),
+        ] {
+            let why = may_answer(&tree, &by(who), "api", true).expect_err(who);
+            assert!(why.contains(said) && why.contains("the-boss"), "{why}");
+        }
+        assert!(may_answer(&tree, &Caller::Unknown, "api", true).is_err());
+        let off = may_answer(&tree, &by("boss"), "api", false).expect_err("off");
+        assert!(off.contains(LINE) && off.contains("For you"), "{off}");
+        // A lead does not answer its own question.
+        assert!(may_answer(&tree, &by("boss"), "boss", true).is_err());
+        // The person always does.
+        assert_eq!(may_answer(&tree, &Caller::Person, "api", false), Ok(None));
+    }
+
+    #[test]
+    fn no_agent_links_its_way_above_the_one_that_asks() {
+        let tree = tree();
+        assert_eq!(may_link(&tree, &Caller::Person, "api"), Ok(()));
+        assert_eq!(may_link(&tree, &by("boss"), "api"), Ok(()));
+        assert_eq!(may_link(&tree, &by("boss"), "solo"), Ok(()));
+        // A coordinator that would make itself a lead, a worker, a session on
+        // its own, and a lead that would take another's worker.
+        for (who, session) in [("coord", "coord"), ("api", "api"), ("solo", "solo")] {
+            let why = may_link(&tree, &by(who), session).expect_err(who);
+            assert!(why.contains("only the person or a lead"), "{why}");
+        }
+        let why = may_link(&tree, &by("other"), "api").expect_err("another's");
+        assert!(why.contains("the-boss"), "{why}");
+        assert!(may_link(&tree, &Caller::Unknown, "api").is_err());
+    }
+
+    #[test]
+    fn the_process_says_who_calls_before_what_it_says() {
+        let tree = tree();
+        // A worker's command that claims to be the lead.
+        assert_eq!(
+            caller(&tree, Some(&[99, 98, 30, 5]), Some("boss")),
+            by("api")
+        );
+        // And one that hides what it is.
+        assert_eq!(caller(&tree, Some(&[99, 30]), None), by("api"));
+        assert_eq!(caller(&tree, Some(&[99, 98]), Some("boss")), by("boss"));
+        assert_eq!(
+            caller(&tree, Some(&[99, 98]), Some("nobody")),
+            Caller::Unknown
+        );
+        assert_eq!(caller(&tree, Some(&[99, 98]), None), Caller::Person);
+        // Nothing says who runs it: not the person for all that.
+        assert_eq!(caller(&tree, None, None), Caller::Unknown);
+        assert_eq!(caller(&tree, None, Some("api")), by("api"));
+        assert!(may_decide(&Caller::Unknown).is_err() && may_decide(&by("boss")).is_err());
+        assert_eq!(may_decide(&Caller::Person), Ok(()));
+        // The process of a session that ended may be another program's now.
+        let mut ended = tree;
+        ended.agents[2].alive = false;
+        assert_eq!(caller(&ended, Some(&[30]), None), Caller::Person);
+    }
+
+    #[test]
+    fn only_a_lead_acts_for_the_person_and_only_on_what_is_under_it() {
+        let mut snapshot = tree();
+        snapshot.agents.push(agent("alone", Place::Own, None, 70));
+        let act = |caller: &Caller| {
+            acting_lead(&snapshot, caller, "merges").map(|l| l.map(|a| a.session_id.clone()))
+        };
+        assert_eq!(act(&Caller::Person), Ok(None));
+        for found in &snapshot.agents {
+            let id = found.session_id.clone();
+            let done = act(&Caller::Agent(id.clone()));
+            if found.place == Place::Lead {
+                assert_eq!(done, Ok(Some(id)));
+            } else {
+                assert!(done.unwrap_err().contains("Only the person"), "{id}");
+            }
+        }
+        assert!(act(&Caller::Unknown).is_err());
+        assert!(act(&Caller::Agent("gone".to_owned())).is_err());
+        // What is listed is where the tree puts it, whoever launched it.
+        for found in &snapshot.agents {
+            let id = &found.session_id;
+            let above = lead_above(&snapshot, id).map(|a| a.session_id.clone());
+            for lead in snapshot.agents.iter().filter(|a| a.place == Place::Lead) {
+                assert_eq!(
+                    is_under(&snapshot, &lead.session_id, id, Some(&lead.session_id)),
+                    above.as_ref() == Some(&lead.session_id),
+                    "{id}"
+                );
+            }
+        }
+        // What ended and left the list is where its launcher is.
+        let lead = snapshot
+            .agents
+            .iter()
+            .find(|a| a.place == Place::Lead)
+            .unwrap();
+        assert!(is_under(
+            &snapshot,
+            &lead.session_id,
+            "ended",
+            Some(&lead.session_id)
+        ));
+        assert!(!is_under(
+            &snapshot,
+            &lead.session_id,
+            "ended",
+            Some("alone")
+        ));
+        assert!(!is_under(&snapshot, &lead.session_id, "ended", None));
+    }
+
+    #[test]
+    fn a_cycle_of_parents_ends() {
+        let mut tree = tree();
+        tree.agents[0].parent = Some("api".to_owned());
+        assert_eq!(above(&tree, "api").len(), 2);
+    }
+
+    #[test]
+    fn the_setting_is_read_live_and_off_when_the_file_is_broken() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let file = dir.path().join("config.lua");
+        let setting = Setting::new(file.clone());
+        assert!(!setting.on(), "no file");
+        std::fs::write(&file, format!("return {{ {LINE} }}")).expect("written");
+        assert!(setting.on());
+        std::fs::write(&file, "return { lead = { answers = } } -- broken").expect("written");
+        assert!(!setting.on());
+    }
+
+    /// A question of `api`, asked at 0 and held ten minutes.
+    fn asked(id: &str) -> Snapshot {
+        let mut tree = tree();
+        tree.lead_answers = true;
+        tree.decisions.push(DecisionCard {
+            id: id.to_owned(),
+            kind: DecisionKind::Question,
+            session_id: "api".to_owned(),
+            tool_name: "AskUserQuestion".to_owned(),
+            summary: "Publish?".to_owned(),
+            tool_input: serde_json::Value::Null,
+            suggestions: Vec::new(),
+            questions: serde_json::Value::Null,
+            created_at: 0,
+            expires_at: 600_000,
+            asked_by: None,
+        });
+        tree
+    }
+
+    fn calls(tree: &Snapshot, now: i64) -> bool {
+        !calls_the_person(tree, volee_config::Reports::default(), now)
+            .0
+            .decisions
+            .is_empty()
+    }
+
+    #[test]
+    fn a_question_the_lead_has_is_silent_then_calls_the_person_when_nobody_answers() {
+        let mut tree = asked("d1");
+        assert_eq!(
+            calls_the_person(&tree, volee_config::Reports::default(), 0).1,
+            Some(LEAD_FIRST_MS)
+        );
+        assert!(!calls(&tree, LEAD_FIRST_MS - 1));
+        assert!(calls(&tree, LEAD_FIRST_MS));
+        assert_eq!(
+            calls_the_person(&tree, volee_config::Reports::default(), LEAD_FIRST_MS).1,
+            None
+        );
+        // Held for less: it rings while volee can still answer it.
+        tree.decisions[0].expires_at = 60_000;
+        assert!(!calls(&tree, 29_999) && calls(&tree, 30_000));
+    }
+
+    #[test]
+    fn a_request_that_is_the_persons_calls_them_at_once() {
+        // The setting is off.
+        let mut off = asked("d1");
+        off.lead_answers = false;
+        assert!(calls(&off, 0));
+        // A question for them by name, and a permission.
+        assert!(calls(&asked("msg:1"), 0));
+        let mut permission = asked("d1");
+        permission.decisions[0].kind = DecisionKind::Permission;
+        assert!(calls(&permission, 0));
+    }
+
+    #[test]
+    fn a_question_whose_lead_cannot_answer_calls_the_person_at_once() {
+        // No lead above.
+        let mut alone = asked("d1");
+        alone.decisions[0].session_id = "solo".to_owned();
+        assert!(calls(&alone, 0));
+        // It is stopped, or its process is gone.
+        let mut stopped = asked("d1");
+        stopped.agents[0].state = Some(AgentState::Stopped);
+        assert!(calls(&stopped, 0));
+        let mut gone = asked("d1");
+        gone.agents[0].alive = false;
+        assert!(calls(&gone, 0));
+        // volee could not bring it the question; an older failure says nothing.
+        let mut unreached = asked("d1");
+        let failed = |created_at| volee_proto::report::ReportView {
+            state: NoticeState::NotDelivered,
+            summary: String::new(),
+            created_at,
+            via: None,
+            why: None,
+            waiting: 0,
+        };
+        unreached.agents[0].report = Some(failed(1));
+        assert!(calls(&unreached, 2));
+        unreached.agents[0].report = Some(failed(-1));
+        assert!(!calls(&unreached, 2));
+        // The person's settings: volee tells it nothing, or does not wake it.
+        let with = |state, enabled, wake| {
+            let mut tree = asked("d1");
+            tree.agents[0].state = Some(state);
+            let reports = volee_config::Reports { enabled, wake };
+            !calls_the_person(&tree, reports, 0).0.decisions.is_empty()
+        };
+        assert!(with(AgentState::Working, false, true));
+        assert!(with(AgentState::Idle, true, false));
+        assert!(
+            !with(AgentState::Working, true, false),
+            "its next hook says it"
+        );
+        assert!(!with(AgentState::Idle, true, true));
+    }
+}

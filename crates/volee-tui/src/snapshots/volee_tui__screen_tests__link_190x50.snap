@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 2
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · on their own ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃ ┏━ try-ratatui ━━━━━━━━━┓  ╭─ nightly-deps ────────╮                                                                ┃│ ◉ WAITING FOR YOU · 1              │
@@ -12,7 +12,7 @@ expression: "screen(&mut app, width, height)"
 │ ▾ MISSIONS ───────────────── │ ┃ ┃ model ?               ┃  │ Opus 5.5              │                                                                ┃│                                    │
 │   ◆ auth-refactor          ● │ ┃ ┃ ctx ▱▱▱▱▱▱▱▱ ?        ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │                                                                ┃│ ✓ TO READ · 1                      │
 │   ◆ checkout               ◉ │ ┃ ┃                       ┃  │                       │                                                                ┃│ docs-api      finished      26 min │
-│                              │ ┃ ┃                       ┃  │                       │                                                                ┃│   +40 −0 ↑1                        │
+│                              │ ┃ ┃ Try ratatui widgets … ┃  │                       │                                                                ┃│   +40 −0 ↑1                        │
 │ ▾ ON THEIR OWN ───────────── │ ┃ ┃                       ┃  │                       │                                                                ┃│                                    │
 │   ● nightly-deps           ● │ ┃ ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                                                ┃│                                    │
 │▸  ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
@@ -42,7 +42,7 @@ expression: "screen(&mut app, width, height)"
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old subagent hidden · . show ━━┛╰────────────────────────────────────╯
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛╰────────────────────────────────────╯
 ╭─ ▸ on its own · try-ratatui · idle ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 52 min ─╮
 │ Waits for its next instruction.                                                                                                                                                            │
 │                                                                                                                                                                                            │

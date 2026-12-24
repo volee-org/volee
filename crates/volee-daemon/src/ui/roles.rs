@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use volee_proto::records::LaunchRecord;
 use volee_proto::roles::{Role, RoleRecord, RolesFile};
 use volee_proto::ui::{MissionCard, Place, UiAgent};
 
@@ -129,7 +130,9 @@ pub(super) fn apply(file: &RolesFile, agents: &mut [UiAgent], missions: &mut Vec
             agent.parent = parent;
         }
     }
-    for record in known {
+    // A mission stays open until it is closed, even when the session of its
+    // coordinator is gone.
+    for record in &file.roles {
         if let Role::Coordinator {
             mission, objective, ..
         } = &record.role
@@ -142,6 +145,63 @@ pub(super) fn apply(file: &RolesFile, agents: &mut [UiAgent], missions: &mut Vec
             });
         }
     }
+}
+
+/// The mission a role is part of.
+fn mission_of(role: &Role) -> Option<&str> {
+    match role {
+        Role::Coordinator { mission, .. } => Some(mission),
+        Role::Worker { mission, .. } => mission.as_deref(),
+        Role::Lead | Role::Alone => None,
+    }
+}
+
+/// The linked sessions of `mission` as launches, so that closing treats them
+/// as those volee launched.
+pub(super) fn as_launches(
+    file: &RolesFile,
+    mission: &str,
+    agents: &[UiAgent],
+) -> Vec<LaunchRecord> {
+    file.roles
+        .iter()
+        .filter(|record| mission_of(&record.role) == Some(mission))
+        .map(|record| {
+            let agent = agents.iter().find(|a| a.session_id == record.session_id);
+            let (kind, objective, lead) = match &record.role {
+                Role::Coordinator {
+                    objective, lead, ..
+                } => (Place::Mission, objective.clone(), lead.as_deref()),
+                _ => (Place::Worker, None, None),
+            };
+            LaunchRecord {
+                id: format!("linked-{}", record.session_id),
+                kind,
+                name: record
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| record.session_id.chars().take(8).collect()),
+                session_id: Some(record.session_id.clone()),
+                mission: Some(mission.to_owned()),
+                objective,
+                parent: lead.and_then(|lead| lead_of(lead, agents)),
+                cwd: agent.map(|a| a.cwd.clone()).unwrap_or_default(),
+                ..LaunchRecord::default()
+            }
+        })
+        .collect()
+}
+
+/// Takes back the roles of a mission that is closed.
+pub(super) fn forget(path: &Path, mission: &str) -> std::io::Result<()> {
+    let mut file = read(path);
+    let before = file.roles.len();
+    file.roles
+        .retain(|record| mission_of(&record.role) != Some(mission));
+    if file.roles.len() == before {
+        return Ok(());
+    }
+    write(path, &file)
 }
 
 #[cfg(test)]

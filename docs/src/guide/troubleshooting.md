@@ -46,9 +46,21 @@ its empty prompt. A session that
 started before the hooks were installed is found by its process or guessed from
 its directory until its next turn brings the hooks.
 
+## There is no sound for a question
+
+Run `volee doctor`: it names the sound player it found and the sound of each
+kind. No player means no sound: install `afplay` (macOS has it), `paplay`,
+`pw-play` or `canberra-gtk-play`, or name yours with `sound.player` in
+`config.lua`. Then `volee sound test` plays the question's sound once. Check
+that `sound.enabled` is not `false` and the volume is not `0`, and that a
+question you answered in the terminal at once rings nothing by design.
+
 ## The daemon does not start
 
-The log says why. Without a `hooks.port`, volee takes `47835` or, when it is
+The log says why. `the database schema is version ..., newer than ...` means a
+newer volee already opened this database: install that version again, or
+[go back](installation.md#going-back-to-an-older-version) with the copy you
+made. Without a `hooks.port`, volee takes `47835` or, when it is
 taken, a free port and remembers it (`volee doctor` says which, and why). When
 you set [`hooks.port`](configuration.md#hooks) yourself, `cannot listen for
 hooks on 127.0.0.1:...` means that port is taken: set another and run
@@ -82,10 +94,15 @@ remove` is yours to run.
 
 **Does volee read my code or send it anywhere?** volee runs on your machine and
 listens on the loopback interface only. It runs your `git` and `gh`, and Claude
-Code for reviews and resumed sessions, which use your account as usual.
+Code for reviews, resumed sessions and the
+[one-line description](configuration.md#descriptions) of each agent, which use
+your account as usual. For a description it sends the agent's task, or your
+first requests to it, to a small model; `descriptions = { model = false }` turns
+that off.
 
-**Does it change my Claude Code settings?** Only the file you name with
-`volee doctor` (or agree to in the setup), and only its own entries.
+**Does it change my Claude Code settings?** Only with `volee agents setup`
+or `volee doctor` (or when you agree to it in the setup), and only its own
+entries.
 
 **Do agents have to be started by volee?** No. Every Claude Code session of the
 machine is listed. Those volee launched also know their place (worker, mission,

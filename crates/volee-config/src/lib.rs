@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
 use serde::de::IgnoredAny;
+use serde::{Deserialize, Serialize};
 
 pub mod hook_port;
 mod repos;
@@ -111,10 +111,19 @@ pub struct Config {
     pub hooks: Hooks,
     /// The AI pre-review of finished work.
     pub review: Review,
+    /// The one-line description of each agent.
+    pub descriptions: Descriptions,
     /// The Claude Code program volee runs itself (`review`, fix requests).
     pub claude: Claude,
     /// System notifications when no terminal interface is open.
     pub notifications: Notifications,
+    /// The sound played when an agent needs the person.
+    pub sound: Sound,
+    /// What the agent above another hears when it finishes, fails or asks
+    /// (ADR 0030).
+    pub reports: Reports,
+    /// What the person lets their lead do for them (ADR 0031).
+    pub lead: Lead,
     /// The person's editors, the first one first. When empty, the editors of
     /// the personal `rules.lua` are used, then `nvim`.
     pub editors: Vec<EditorEntry>,
@@ -198,6 +207,40 @@ impl Default for Review {
     }
 }
 
+/// The one-line description of each agent (ADR 0033): what the agent is for,
+/// written by a small model from its task, in the person's language. Without
+/// a model, or with `enabled = false`, the line is the first sentence of the
+/// task.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Descriptions {
+    /// Whether volee writes descriptions at all.
+    pub enabled: bool,
+    /// Whether a model writes them; `false` keeps the first sentence of the
+    /// task and never calls one.
+    pub model: bool,
+    /// The language to write in, in words (`"french"`). Unset: the `language`
+    /// of Claude Code, else the language of the person's messages, else the
+    /// language of the system.
+    pub language: Option<String>,
+    /// The model name given to Claude Code.
+    pub model_name: String,
+    /// How long, in seconds, one description may take.
+    pub timeout: u64,
+}
+
+impl Default for Descriptions {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            model: true,
+            language: None,
+            model_name: "haiku".to_owned(),
+            timeout: 90,
+        }
+    }
+}
+
 /// The Claude Code program volee runs itself: the pre-review and the fix
 /// requests that resume a stopped session. One setting for both, so that a
 /// `claude` outside the daemon's `PATH` is named once.
@@ -216,6 +259,38 @@ impl Default for Claude {
     }
 }
 
+/// Reports to the parent of an agent (ADR 0030): when a worker or a
+/// coordinator finishes, fails or asks, the agent above it is told.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Reports {
+    /// Whether reports are made at all.
+    pub enabled: bool,
+    /// Whether a parent at rest is woken, or resumed when its session
+    /// stopped, to read them now. When false they wait for its next turn.
+    pub wake: bool,
+}
+
+impl Default for Reports {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            wake: true,
+        }
+    }
+}
+
+/// What the person lets a lead do in their place (ADR 0031). Nothing, unless
+/// they say so.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Lead {
+    /// Whether the lead above an agent may answer, for the person, a question
+    /// that agent asks them. Its yes counts as theirs, a publication or an
+    /// installation included; a tool permission stays theirs.
+    pub answers: bool,
+}
+
 /// System notifications from the daemon, for a request that arrives while no
 /// terminal interface is open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -228,6 +303,58 @@ pub struct Notifications {
 impl Default for Notifications {
     fn default() -> Self {
         Self { enabled: true }
+    }
+}
+
+/// The sound the daemon plays when an agent needs the person, as
+/// `config.lua` (or `sound.json`, which volee writes) says it. A key left out
+/// is `None`: `volee-sound` gives the default and lets `config.lua` win over
+/// what was chosen in `sound.json`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sound {
+    /// Whether any sound is played at all.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// The volume, 0 to 100.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub volume: Option<u8>,
+    /// The sound of every kind that names none: a system sound by name, or a
+    /// path to a file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// A program to play with instead of the system's, as a command line. It
+    /// gets the sound file and the volume (0 to 100) as its last two
+    /// arguments. `"none"` plays nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub player: Option<String>,
+    /// A question for the person.
+    #[serde(skip_serializing_if = "SoundKind::is_empty")]
+    pub question: SoundKind,
+    /// A permission request.
+    #[serde(skip_serializing_if = "SoundKind::is_empty")]
+    pub permission: SoundKind,
+    /// Work that finished.
+    #[serde(skip_serializing_if = "SoundKind::is_empty")]
+    pub finished: SoundKind,
+}
+
+/// What one kind of request does.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SoundKind {
+    /// Whether this kind plays.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// Its sound, instead of the general one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+impl SoundKind {
+    /// Whether it says nothing.
+    pub fn is_empty(&self) -> bool {
+        self.enabled.is_none() && self.name.is_none()
     }
 }
 
@@ -546,6 +673,17 @@ impl Config {
             back.parse::<volee_core::chord::Chord>()
                 .map_err(|error| invalid(format!("view.back: {error}")))?;
         }
+        if self.sound.volume.is_some_and(|volume| volume > 100) {
+            return Err(invalid("sound.volume must be between 0 and 100".to_owned()));
+        }
+        if let Some(player) = &self.sound.player {
+            split_command(player).map_err(|error| invalid(format!("sound.player: {error}")))?;
+        }
+        if self.descriptions.timeout == 0 {
+            return Err(invalid(
+                "descriptions.timeout must be at least 1".to_owned(),
+            ));
+        }
         if self.review.timeout == 0 || self.review.concurrency == 0 {
             return Err(invalid(
                 "review.timeout and review.concurrency must be at least 1".to_owned(),
@@ -745,6 +883,54 @@ mod tests {
     }
 
     #[test]
+    fn the_sound_says_only_what_is_set() {
+        assert_eq!(Config::default().sound, Sound::default());
+        let config = parse(
+            "return { sound = { volume = 30, name = \"Hero\", permission = { enabled = true } } }",
+        )
+        .unwrap();
+        assert_eq!(config.sound.volume, Some(30));
+        assert_eq!(config.sound.name.as_deref(), Some("Hero"));
+        assert_eq!(config.sound.permission.enabled, Some(true));
+        assert!(config.sound.question.is_empty());
+        assert_eq!(config.sound.enabled, None);
+    }
+
+    #[test]
+    fn a_volume_above_100_a_broken_player_or_an_unknown_key_is_refused() {
+        for text in [
+            "return { sound = { volume = 101 } }",
+            "return { sound = { player = \"a 'b\" } }",
+            "return { sound = { loud = true } }",
+            "return { sound = { question = { colour = 1 } } }",
+        ] {
+            assert!(parse(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn reports_and_the_wake_are_on_until_turned_off() {
+        let reports = Config::default().reports;
+        assert!(reports.enabled && reports.wake);
+        let quiet = parse("return { reports = { wake = false } }").unwrap();
+        assert!(quiet.reports.enabled && !quiet.reports.wake);
+        assert!(parse("return { reports = { wakes = false } }").is_err());
+    }
+
+    #[test]
+    fn the_lead_answers_nothing_until_the_person_says_so() {
+        assert!(!Config::default().lead.answers);
+        assert!(
+            parse("return { lead = { answers = true } }")
+                .unwrap()
+                .lead
+                .answers
+        );
+        assert!(parse("return { lead = { answer = true } }").is_err());
+        assert!(parse("return { lead = { answers = 'yes' } }").is_err());
+    }
+
+    #[test]
     fn notifications_are_on_until_turned_off() {
         assert!(Config::default().notifications.enabled);
         let off = parse("return { notifications = { enabled = false } }").unwrap();
@@ -796,6 +982,20 @@ mod tests {
     #[test]
     fn an_empty_file_is_the_defaults() {
         assert_eq!(parse("return {}").unwrap(), Config::default());
+    }
+
+    #[test]
+    fn descriptions_are_on_by_default_and_can_be_tuned_or_switched_off() {
+        let defaults = Config::default().descriptions;
+        assert!(defaults.enabled && defaults.model && defaults.language.is_none());
+        let tuned = parse(
+            "return { descriptions = { model = false, language = \"french\", timeout = 5 } }",
+        )
+        .unwrap();
+        assert!(tuned.descriptions.enabled && !tuned.descriptions.model);
+        assert_eq!(tuned.descriptions.language.as_deref(), Some("french"));
+        assert!(parse("return { descriptions = { timeout = 0 } }").is_err());
+        assert!(parse("return { descriptions = { colour = 1 } }").is_err());
     }
 
     #[test]

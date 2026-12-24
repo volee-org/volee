@@ -54,10 +54,10 @@ See [the decision](../adr/0029-stale-window-warning.md).
 
 | Key | View | Holds |
 | --- | --- | --- |
-| `1` | **Tree** | Leads, missions, workers and subagents, as cards on a wide screen |
+| `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen |
 | `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
 | `3` | **Messages** | What waits for you, then the finished work to read |
-| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it |
+| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
 With no agent yet, the Tree shows how volee fits together, and `space u d` opens the
@@ -77,7 +77,7 @@ Everywhere:
 | `.` | Show or hide what ended (an ended agent with unmerged finished work is always shown) |
 | `↵` | [View the agent](#the-live-view) |
 | `p` | Go to its pane in Rex or tmux |
-| `o` | Open: the whole request, the finished work, or the agent's card |
+| `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
@@ -112,7 +112,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a k` | [End the selected agent](#ending-an-agent) |
 | `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
 | `space o` | Open: everything volee knows of the agent |
-| `space u s`, `u t`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), demo |
+| `space u s`, `u t`, `u n`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), demo |
 | `space k` | All the keys of the screen (also `?`) |
 | `space n` | Messages |
 | `space q` | Quit |
@@ -154,6 +154,26 @@ To tell it now, press `t` in the L window or `space a t`: that is your turn,
 and the notice is written on the socket of a session that runs. A session that
 does not run is not woken. For an AI without hooks (Codex, OpenCode), the L
 window and `volee link` show the words: copy them to it yourself.
+
+### Reports to the agent above
+
+When a worker ends its turn, fails, or waits on a question or a permission,
+volee writes a short report for the agent above it, its coordinator or its
+lead: who, what happened, the branch with `+N −M` and its commits, its last
+words, and for a question the question and its choices. When a coordinator
+rests after all its workers did, its lead gets one too
+([ADR 0030](../adr/0030-reports-to-the-parent.md)).
+
+The report goes with the parent's next tool call while it works. When the
+parent rests, volee wakes it on its own socket, or resumes its session if
+Claude Code stopped it (it stops a background session that rested 8 hours):
+at most once a minute per parent, with every report that waits. A permission is
+told but never wakes anyone: it is yours. The parent's panel has a `report`
+line (*report waits*, *report delivered (socket)*, *report NOT delivered
+(why)*), its row shows `✉` while one waits (red when one could not be
+delivered), and the Journal has a `report` line for each step. A closed mission
+reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
+the parent's next turn.
 
 ## The live view
 
@@ -260,12 +280,15 @@ Closing tidies, and only by proof (ADR 0028):
   hook is a stop and everything else of the mission rests. The window says so
   in yellow ("Needs your confirmation") and Enter is that confirmation. An
   agent really at work, or waiting for you, still refuses the close.
-- **Programs that seem left**: the window lists what still runs and
-  seems left by the mission, with name, pid, since when and where: what
-  descends from its agents, and what runs in a worktree about to be removed.
-  It says "seems", never "belongs", and stops none of them; only the agents are
-  stopped. A worktree where one still runs once the agents are gone is kept,
-  and the reason names it.
+- **Programs its agents started** and that outlive them (a server, a watcher)
+  are stopped, asked to quit and never forced. The window names each before you
+  confirm, with its pid, since when and where. Only what is proven to be the
+  mission's is stopped, and never what another agent, a multiplexer or Claude
+  Code itself may need ([ADR 0035](../adr/0035-closing-deletes-proven-branches.md)).
+- **Programs that only seem left**, because they work in a worktree about to be
+  removed, are shown and left alone: one can be your own shell. The window gives
+  the command that ends one yourself (`kill <pid>`). A worktree where a program
+  still runs is kept, and the reason names it.
 - **What git does not show** also keeps a worktree: files it ignores that
   nothing else holds (a lab, a database, notes: not `target`, `node_modules` or
   other build outputs). The window says what, how many and where
@@ -273,7 +296,18 @@ Closing tidies, and only by proof (ADR 0028):
   time, with `volee mission close <name> --remove <worktree>`: your yes to
   closing the mission is not that. Uncommitted changes and commits the base
   does not have keep it too, and the window counts them.
-- **Branches** always stay, and nothing is merged or pushed.
+- **The local branch volee created** for a worker goes with its worktree, when
+  its work is proven in the base (a squash counts) and nothing uses it. Every
+  other branch stays: one an agent or you made, one that did not land, one
+  volee has no record of. The window names each, with the reason, and the
+  Journal keeps the command that brings a deleted one back
+  (`git branch <name> <commit>`). No remote branch is ever deleted, and nothing
+  is merged or pushed.
+
+What stayed can be taken up later, once its reason is gone (the work landed,
+the program ended, the files were moved): select an agent the mission left and
+press `space a c` again, or run `volee mission close <name>` again. Only what
+that mission left is looked at, by the same rules.
 
 Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, or
 `.`, lists them with their day and line. The same close can be asked of a lead,
@@ -302,7 +336,10 @@ why it stays or why it can go.
 | `c`, then `y` | Remove it |
 
 A worktree is removed only when its work is proven to have landed, its tree is
-clean and no agent is in it. Nothing is forced and the branch is kept. The list
+clean, no agent is in it and git ignores nothing in it that nothing else holds,
+the same rule as closing a mission. The row then says what and where
+(`lab/ (3 files, 6.1 KB)`): move or delete those files yourself, then press `c`
+again. Nothing is forced and the branch is kept. The list
 is read again when an agent ends, moves or changes branch, and when you open
 the view.
 
@@ -315,6 +352,21 @@ keeping your terminal's. The default follows the terminal. See
 
 The [guided start](getting-started.md#the-first-run) offers the same list,
 with a sample of what the colors say.
+
+## Sound
+
+`space u n` opens the sound window: whether a sound plays, the volume, and for a
+question, a permission request and finished work, whether it plays and which
+sound. `↑↓` moves between lines, `←→` changes the line (the volume by 5, or the
+next system sound), `space` switches a line on or off, `p` plays the sound of the
+line at the volume shown, `↵` keeps what you chose and `esc` goes back.
+
+The daemon plays the sounds, so the window only chooses: you hear a question
+whether or not an interface is open. A line `config.lua` sets is marked
+`(config.lua)` and does not change here. Only a question rings by default; see
+[`sound`](configuration.md#sound) for the keys and for what counts as one sound.
+
+`volee sound` does the same from the command line.
 
 ## Notifications
 

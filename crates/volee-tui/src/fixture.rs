@@ -2,7 +2,10 @@
 //! workers, subagents, sessions on their own and one that ended.
 
 use volee_core::state::{AgentState, InputRequest};
-use volee_proto::ui::{Changes, DecisionCard, DecisionKind, Place, Snapshot, Subagent, UiAgent};
+use volee_proto::ui::{
+    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
+    Place, Snapshot, UiAgent,
+};
 
 pub(crate) const NOW: i64 = 1_800_000_000_000;
 
@@ -50,13 +53,42 @@ fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
     }
 }
 
-fn subagent(id: &str, kind: &str, task: &str, started: i64, ended: Option<i64>) -> Subagent {
-    Subagent {
+fn described(agent: &mut UiAgent, text: &str, by: DescribedBy) {
+    agent.description = Some(Description {
+        text: text.to_owned(),
+        by,
+    });
+}
+
+fn subagent(id: &str, kind: &str, task: &str, started: i64, ended: Option<i64>) -> Drone {
+    Drone {
         id: id.to_owned(),
         kind: kind.to_owned(),
         task: Some(task.to_owned()),
         started_at: minutes(started),
         ended_at: ended.map(minutes),
+        ..Drone::default()
+    }
+}
+
+fn launched(
+    id: &str,
+    source: DroneSource,
+    kind: &str,
+    task: &str,
+    started: i64,
+    ended: Option<i64>,
+    last: Option<&str>,
+) -> Drone {
+    Drone {
+        id: id.to_owned(),
+        kind: kind.to_owned(),
+        task: Some(task.to_owned()).filter(|task| !task.is_empty()),
+        source,
+        started_at: minutes(started),
+        ended_at: ended.map(minutes),
+        last: last.map(str::to_owned),
+        ..Drone::default()
     }
 }
 
@@ -90,11 +122,57 @@ pub(crate) fn snapshot() -> Snapshot {
         12,
     );
     api.mission = Some("checkout".to_owned());
+    described(
+        &mut api,
+        "Builds the orders API behind the cart",
+        DescribedBy::Model,
+    );
     api.changes = Some(changes(7, 212, 18, 3));
-    api.subagents = vec![
+    api.drones = vec![
         subagent("a1", "Explore", "cart totals", 2, None),
         subagent("a2", "run tests", "pytest orders", 9, Some(3)),
         subagent("a3", "Explore", "old search", 90, Some(60)),
+        launched(
+            "c1",
+            DroneSource::Command,
+            "bash",
+            "cargo test --workspace",
+            5,
+            None,
+            None,
+        ),
+        launched(
+            "m1",
+            DroneSource::Monitor,
+            "monitor",
+            "watch the build",
+            4,
+            None,
+            Some("compiling volee-daemon"),
+        ),
+        launched("p1", DroneSource::Program, "gate.sh", "", 30, None, None),
+        launched(
+            "c2",
+            DroneSource::Command,
+            "bash",
+            "make migrate",
+            40,
+            Some(38),
+            None,
+        ),
+        {
+            let mut failed = launched(
+                "c3",
+                DroneSource::Command,
+                "bash",
+                "npm run lint",
+                20,
+                Some(19),
+                Some("exit code 2"),
+            );
+            failed.end = DroneEnd::Failed;
+            failed
+        },
     ];
     let mut web = agent(
         "web-checkout",
@@ -106,6 +184,7 @@ pub(crate) fn snapshot() -> Snapshot {
         3,
     );
     web.mission = Some("checkout".to_owned());
+    described(&mut web, "Rebuilds the checkout page", DescribedBy::Model);
     web.changes = Some(changes(3, 96, 4, 1));
     web.doing = Some("Edit: src/cart/CartPage.tsx".to_owned());
     web.context_percent = Some(22);
@@ -119,6 +198,11 @@ pub(crate) fn snapshot() -> Snapshot {
         26,
     );
     docs.mission = Some("checkout".to_owned());
+    described(
+        &mut docs,
+        "Documents the orders endpoints",
+        DescribedBy::Model,
+    );
     docs.finished = true;
     docs.changes = Some(changes(2, 40, 0, 1));
     docs.model = Some("Haiku 4.5".to_owned());
@@ -132,6 +216,11 @@ pub(crate) fn snapshot() -> Snapshot {
         7,
     );
     let mut solo = agent("try-ratatui", Place::Own, None, "sandbox", "main", Idle, 52);
+    described(
+        &mut solo,
+        "Try ratatui widgets on a scratch project",
+        DescribedBy::Excerpt,
+    );
     solo.changes = None;
     solo.context_percent = None;
     solo.model = None;
@@ -148,6 +237,8 @@ pub(crate) fn snapshot() -> Snapshot {
     let mut ended = agent("old-fix", Place::Own, None, "shop", "fix/old", Stopped, 600);
     ended.alive = false;
     Snapshot {
+        settled: Vec::new(),
+        lead_answers: false,
         revision: 1,
         updated_at: Some(NOW),
         error: None,

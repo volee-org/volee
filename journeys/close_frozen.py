@@ -17,7 +17,7 @@ import json
 import os
 
 import journey as J
-from common import claude_line, listed, new_lead, session_id, state
+from common import Rest, claude_line, listed, new_lead, session_id, state
 
 
 def run(j):
@@ -73,7 +73,9 @@ def run(j):
         git("log", "--oneline", "-3", branch).stdout)
     j.require("the worker rests", j.wait(lambda: state(listed(j).get(worker)) == "idle", 120, 2),
               state(listed(j).get(worker)))
-    j.wait(lambda: state(listed(j).get(mission)) == "idle", 30, 2)  # Usually it does at once.
+    # Told of its worker, the coordinator rests for good, unless this Claude Code lists it as
+    # working for ever: that is the next check, so nothing is required here.
+    j.wait(Rest(j, [mission, worker], [worker]), 90, 1)
 
     # ---- a coordinator that seems frozen, if this Claude Code makes one -------------------
     def frozen_listed():

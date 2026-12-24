@@ -237,4 +237,4 @@ def rex_name(entries, which):
 
 
 if __name__ == "__main__":
-    J.main("themes-rex", run, sandbox="gamma", description=__doc__)
+    J.main("themes-rex", run, sandbox="gamma", description=__doc__, rex=True)

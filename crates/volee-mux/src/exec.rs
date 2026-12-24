@@ -1,17 +1,44 @@
 //! Running a program with a deadline.
 
-use std::io::{Read, Write};
-use std::process::{Command, Stdio};
-use std::sync::mpsc;
+use std::io::{ErrorKind, Read, Write};
+use std::process::{Command, Output, Stdio};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The longest any call to a multiplexer may take.
 pub const TIMEOUT: Duration = Duration::from_secs(3);
 
+/// How long a pipe is still read once its program ended: a process it left
+/// behind may hold the pipe open for ever.
+const TAIL: Duration = Duration::from_secs(2);
+
+/// What a program that ran to its end said.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answer {
+    /// Its exit code; `None` when a signal ended it.
+    pub code: Option<i32>,
+    /// Its standard output.
+    pub out: String,
+    /// Its standard error, without the blanks around it.
+    pub err: String,
+}
+
 /// Runs `command`, writes `input` on its standard input and returns its
 /// standard output. A program still running after `timeout` is killed.
-pub fn run(mut command: Command, input: &str, timeout: Duration) -> Result<String, String> {
+pub fn run(command: Command, input: &str, timeout: Duration) -> Result<String, String> {
+    let output = output(command, input, timeout)?;
+    let words = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    if output.status.success() {
+        Ok(words(&output.stdout))
+    } else {
+        Err(words(&output.stderr).trim().to_owned())
+    }
+}
+
+/// The same, with all it said and how it ended. `Err` when it could not run or
+/// did not end in time.
+pub fn output(mut command: Command, input: &str, timeout: Duration) -> Result<Output, String> {
     let program = command.get_program().to_string_lossy().into_owned();
     let mut child = command
         .stdin(Stdio::piped())
@@ -24,20 +51,9 @@ pub fn run(mut command: Command, input: &str, timeout: Duration) -> Result<Strin
         let _ = stdin.write_all(input.as_bytes());
     }
     // Both pipes are drained while waiting: a full pipe would block the child.
-    let drain = |pipe: Option<Box<dyn Read + Send>>| {
-        let (sender, receiver) = mpsc::channel();
-        thread::spawn(move || {
-            let mut bytes = Vec::new();
-            if let Some(mut pipe) = pipe {
-                let _ = pipe.read_to_end(&mut bytes);
-            }
-            let _ = sender.send(bytes);
-        });
-        receiver
-    };
-    let stdout = drain(child.stdout.take().map(|p| Box::new(p) as _));
-    let stderr = drain(child.stderr.take().map(|p| Box::new(p) as _));
-    let started = std::time::Instant::now();
+    let stdout = Drained::from(child.stdout.take().map(|p| Box::new(p) as _));
+    let stderr = Drained::from(child.stderr.take().map(|p| Box::new(p) as _));
+    let started = Instant::now();
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -53,15 +69,63 @@ pub fn run(mut command: Command, input: &str, timeout: Duration) -> Result<Strin
             Err(error) => return Err(format!("cannot run {program}: {error}")),
         }
     };
-    // A grandchild could keep a pipe open: the output wait has a limit too.
-    let left = timeout.saturating_sub(started.elapsed()) + Duration::from_millis(200);
-    let out = stdout.recv_timeout(left).unwrap_or_default();
-    if status.success() {
-        Ok(String::from_utf8_lossy(&out).into_owned())
-    } else {
-        let err = stderr.recv_timeout(left).unwrap_or_default();
-        Err(String::from_utf8_lossy(&err).trim().to_owned())
+    let until = Instant::now() + TAIL;
+    Ok(Output {
+        status,
+        stdout: stdout.read(until),
+        stderr: stderr.read(until),
+    })
+}
+
+/// What a pipe says, read on a thread of its own.
+struct Drained {
+    bytes: Arc<Mutex<Vec<u8>>>,
+    over: mpsc::Receiver<()>,
+}
+
+impl Drained {
+    fn from(pipe: Option<Box<dyn Read + Send>>) -> Self {
+        let (sender, over) = mpsc::channel();
+        let bytes = Arc::new(Mutex::new(Vec::new()));
+        let into = Arc::clone(&bytes);
+        thread::spawn(move || {
+            let mut pipe = pipe;
+            let mut chunk = [0; 8192];
+            while let Some(pipe) = pipe.as_mut() {
+                match pipe.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(n) => into
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .extend_from_slice(&chunk[..n]),
+                    Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                    Err(_) => break,
+                }
+            }
+            let _ = sender.send(());
+        });
+        Self { bytes, over }
     }
+
+    /// Everything, or what came until `until`.
+    fn read(&self, until: Instant) -> Vec<u8> {
+        let _ = self
+            .over
+            .recv_timeout(until.saturating_duration_since(Instant::now()));
+        std::mem::take(&mut *self.bytes.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+/// The same as [`run`] for a program whose exit code is an answer too: `Err`
+/// only when it could not be run or did not end in time.
+pub fn answer(command: Command, input: &str, timeout: Duration) -> Result<Answer, String> {
+    let said = output(command, input, timeout)?;
+    let words = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    Ok(Answer {
+        code: said.status.code(),
+        out: words(&said.stdout),
+        err: words(&said.stderr).trim().to_owned(),
+    })
 }
 
 #[cfg(test)]
@@ -81,5 +145,26 @@ mod tests {
         // Not the production deadline: only the data is judged here.
         let out = run(Command::new("cat"), "hello", Duration::from_secs(60)).unwrap();
         assert_eq!(out, "hello");
+    }
+
+    #[test]
+    fn a_process_left_behind_that_holds_the_pipe_does_not_hide_what_was_said() {
+        let mut command = Command::new("sh");
+        command.args(["-c", "sleep 20 & echo started"]);
+        let start = Instant::now();
+        let out = run(command, "", Duration::from_secs(60)).unwrap();
+        assert_eq!(out, "started\n");
+        assert!(start.elapsed() < Duration::from_secs(15));
+    }
+
+    #[test]
+    fn a_program_that_fails_still_says_what_it_printed() {
+        let mut command = Command::new("sh");
+        command.args(["-c", "echo out; echo err >&2; exit 3"]);
+        let said = answer(command, "", Duration::from_secs(60)).unwrap();
+        assert_eq!(
+            (said.code, said.out.as_str(), said.err.as_str()),
+            (Some(3), "out\n", "err")
+        );
     }
 }

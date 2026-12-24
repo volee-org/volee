@@ -17,7 +17,10 @@
 //! - Queries never change a repository: they take no optional lock, so they
 //!   never refresh the index of a worktree an agent is working in.
 //! - [`Git::remove_worktree`] never forces and refuses to remove anything
-//!   that would lose work; nothing in this crate ever deletes a branch.
+//!   that would lose work.
+//! - [`Git::delete_branch`] deletes one local branch, only while it points at
+//!   the commit the caller proved delivered (ADR 0035). Nothing else in this
+//!   crate deletes a branch, and nothing ever deletes a remote one.
 //! - git never waits for a person: standard input is closed, credential and
 //!   ssh prompts are disabled, and every command has a timeout after which
 //!   git and everything it started are stopped.
@@ -71,10 +74,13 @@ mod error;
 mod forge;
 mod parse;
 mod remote;
+pub mod sensitive;
 
 pub use cli::GitCli;
 pub use error::{GitError, MergeRefusal, RemovalRefusal};
-pub use forge::{BranchHead, Forge, ForgeStatus, GhCli, MergeMethod};
+pub use forge::{
+    BranchHead, Forge, ForgeStatus, GhCli, MERGED_READ, MergeMethod, MergedPullRequest,
+};
 pub use remote::RepoSlug;
 
 /// Everything volee asks of git.
@@ -124,6 +130,32 @@ pub trait Git: Send + Sync {
     /// Call this only once the cleanup rule
     /// allows it.
     fn remove_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError>;
+
+    /// The commit the local branch `branch` points at; `None` when there is
+    /// no such branch.
+    fn branch_tip(&self, repo: &Path, branch: &str) -> Result<Option<String>, GitError>;
+
+    /// When the local branch `branch` was created, in seconds since the Unix
+    /// epoch, as its reflog says. `None` without that entry (a reflog that is
+    /// off or expired), or when the reflog holds several creations.
+    fn branch_created_at(&self, repo: &Path, branch: &str) -> Result<Option<i64>, GitError>;
+
+    /// When the worktree at `path` was created, in seconds since the Unix
+    /// epoch, as the first line of its own `HEAD` log says. `None` without
+    /// that line (a log that is off or expired).
+    fn worktree_created_at(&self, path: &Path) -> Result<Option<i64>, GitError>;
+
+    /// Deletes the local branch `branch` if it still points at `tip`, in one
+    /// atomic step: a commit that lands in between keeps the branch.
+    ///
+    /// Refuses, with [`GitError::BranchKept`], a branch a worktree has
+    /// checked out, one that moved, and a `tip` that is not a full commit id.
+    /// Never forces and never touches a remote. The commits stay in the
+    /// repository until git collects them, so `git branch <branch> <tip>`
+    /// brings it back.
+    ///
+    /// Call this only with the proof ADR 0035 asks for.
+    fn delete_branch(&self, repo: &Path, branch: &str, tip: &str) -> Result<(), GitError>;
 
     /// The delivery evidence of an agent's branch, checked out in
     /// `worktree`, compared with its base branch (see
@@ -193,7 +225,10 @@ pub trait Git: Send + Sync {
     /// make (a conflict, an untracked file in the way) is abandoned with
     /// `git merge --abort`, so the checkout is as it was, and reported the
     /// same way. Never forces, never deletes a branch.
-    fn merge(&self, repo: &Path, branch: &str, base: &str) -> Result<String, GitError>;
+    ///
+    /// `tip` is the commit that was read and agreed to: a branch that has
+    /// moved since is refused.
+    fn merge(&self, repo: &Path, branch: &str, tip: &str, base: &str) -> Result<String, GitError>;
 
     /// The repository `origin` points to on its forge, as `owner/name` (from
     /// `git remote get-url origin`, which applies `url.*.insteadOf`); `None`

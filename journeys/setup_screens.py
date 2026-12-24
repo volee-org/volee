@@ -191,7 +191,7 @@ def run(j):
     j.check("no repository got a settings file of its own", not any(
         os.path.exists(os.path.join(path, ".claude", "settings.local.json"))
         for path in repositories))
-    j.check("the person's own account settings did not change", digest(J.ACCOUNT_SETTINGS) == real)
+    j.check("the person's own account settings did not change", J.account_left_alone(real))
     j.config()  # the journey's own config.lua says the hook port again
 
     # ---- the AIs --------------------------------------------------------------------------------------------
@@ -230,7 +230,7 @@ def run(j):
             sorted(v.get("path") for v in listed.values()) == sorted([alpha, beta, delta, zeta]),
             listed)
     j.check("config.lua is still without a project", "path =" not in (J.read_text(j.config_file) or ""))
-    j.check("the person's own account settings still did not change", digest(J.ACCOUNT_SETTINGS) == real)
+    j.check("the person's own account settings still did not change", J.account_left_alone(real))
 
     ui.keys("Enter")
     j.check("Enter closes the setup on the tree", ui.lacks("you're set") and ui.sees("no agent yet"))
@@ -268,7 +268,7 @@ def run(j):
             line_of(again, "repos.json"))
     j.check("and repos.json is exactly what it was", J.read_text(repos_json) == junk,
             J.read_text(repos_json))
-    j.check("the person's own account settings never changed", digest(J.ACCOUNT_SETTINGS) == real)
+    j.check("the person's own account settings never changed", J.account_left_alone(real))
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use volee_proto::ui::{Place, Subagent, UiAgent};
+use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 
 use super::{
     CARDS, Frame, age, boxed, changes_within, color, glyph, percent, place_of, put, role, since,
@@ -57,37 +57,50 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
-fn subagent_line(app: &App, subagent: &Subagent) -> (String, String, ratatui::style::Color) {
-    let what = subagent.task.clone().map_or_else(
-        || subagent.kind.clone(),
-        |task| format!("{}: {task}", subagent.kind),
+fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::Color) {
+    let what = drone.task.clone().map_or_else(
+        || drone.kind.clone(),
+        |task| format!("{}: {task}", drone.kind),
     );
-    match subagent.ended_at {
-        None => (
+    match (drone.ended_at, drone.end) {
+        (None, _) => (
             what,
-            format!(
-                "{} {}",
-                app.spinner("●"),
-                age(app.now - subagent.started_at)
-            ),
+            format!("{} {}", app.spinner("●"), age(app.now - drone.started_at)),
             theme::BLUE.into(),
         ),
-        Some(end) => (
+        (Some(end), DroneEnd::Done) => (
             what,
             format!("✓ {}", age(app.now - end)),
             theme::GREEN.into(),
         ),
+        (Some(end), DroneEnd::Failed) => {
+            (what, format!("✗ {}", age(app.now - end)), theme::RED.into())
+        }
     }
 }
 
-/// A running subagent blinks, each a step apart from its neighbour.
-fn subagent_mark(app: &App, subagent: &Subagent, line: usize) -> &'static str {
-    if subagent.ended_at.is_some() || !app.animates() {
-        return "◇";
+/// The mark of a drone, by what it is. A running one blinks, each a step
+/// apart from its neighbour.
+fn subagent_mark(app: &App, drone: &Drone, line: usize) -> &'static str {
+    let (idle, lit) = match drone.source {
+        DroneSource::Subagent => ("◇", "◆"),
+        DroneSource::Command => ("▷", "▶"),
+        DroneSource::Monitor => ("◎", "◉"),
+        DroneSource::Program => ("▫", "▪"),
+    };
+    if drone.ended_at.is_some() {
+        return if drone.end == DroneEnd::Failed {
+            "✗"
+        } else {
+            idle
+        };
+    }
+    if !app.animates() {
+        return idle;
     }
     app.moving(STEADY_FPS);
     let odd = (app.beat() / 4 + i64::try_from(line).unwrap_or(0)) % 2 == 1;
-    if odd { "◇" } else { "◆" }
+    if odd { idle } else { lit }
 }
 
 fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
@@ -179,9 +192,9 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
     app.hits.extend(hits);
 }
 
-fn subagent_of<'a>(app: &'a App, row: &Row) -> Option<&'a Subagent> {
+fn subagent_of<'a>(app: &'a App, row: &Row) -> Option<&'a Drone> {
     let (id, index) = row.subagent.as_ref()?;
-    app.agent(id)?.subagents.get(*index)
+    app.agent(id)?.drones.get(*index)
 }
 
 // ---- cards -----------------------------------------------------------------
@@ -189,7 +202,7 @@ fn subagent_of<'a>(app: &'a App, row: &Row) -> Option<&'a Subagent> {
 const GAP: i32 = 2;
 /// Rows between a card and its children: the links.
 const LINK: i32 = 3;
-/// Subagents listed under a card before "+N more".
+/// Drones listed under a card before "+N more".
 const SUBAGENTS: usize = 5;
 
 struct Node<'a> {
@@ -212,7 +225,7 @@ fn card_size(agent: &UiAgent) -> (i32, i32) {
 }
 
 fn below(app: &App, agent: &UiAgent) -> i32 {
-    let n = tree::subagents(app, agent).len();
+    let n = tree::drones(app, agent).len() + usize::from(tree::folded(app, agent) > 0);
     i32::try_from(n.min(SUBAGENTS + 1)).unwrap_or(0)
 }
 
@@ -704,6 +717,8 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             .map(|d| d.summary.clone())
             .or_else(|| agent.doing.clone())
             .or_else(|| agent.waiting_for.clone())
+            // Nothing in progress: what the agent is for.
+            .or_else(|| agent.description.as_ref().map(|d| d.text.clone()))
             .unwrap_or_default();
         line(&mut own, &doing, fg(theme::DIM));
     }
@@ -738,11 +753,25 @@ fn border(own: &mut Buffer, color: ratatui::style::Color) {
 }
 
 fn subagents_below(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
-    let listed = tree::subagents(app, node.agent);
+    let listed = tree::drones(app, node.agent);
+    let folded = tree::folded(app, node.agent);
     let width = u16::try_from(node.width).unwrap_or(0);
-    for (line, index) in listed.iter().take(SUBAGENTS + 1).enumerate() {
+    // The fold is a line of its own after the last drone listed.
+    let lines = listed.len() + usize::from(folded > 0);
+    for line in 0..lines.min(SUBAGENTS + 1) {
         let mut own = Buffer::empty(Rect::new(0, 0, width, 1));
-        if line == SUBAGENTS && listed.len() > SUBAGENTS + 1 {
+        let index = listed.get(line).unwrap_or(&0);
+        if line == listed.len() {
+            let text = format!("╰─ {folded} finished");
+            put(
+                &mut own,
+                2,
+                0,
+                width.saturating_sub(2),
+                &text,
+                fg(theme::DIM),
+            );
+        } else if line == SUBAGENTS && listed.len() > SUBAGENTS + 1 {
             let more = format!("╰─ +{} more", listed.len() - SUBAGENTS);
             put(
                 &mut own,
@@ -752,7 +781,7 @@ fn subagents_below(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
                 &more,
                 fg(theme::DIM),
             );
-        } else if let Some(subagent) = node.agent.subagents.get(*index) {
+        } else if let Some(subagent) = node.agent.drones.get(*index) {
             let (_, state, state_color) = subagent_line(app, subagent);
             // A card is narrow: the task says more than the kind.
             let what = subagent.task.as_deref().unwrap_or(&subagent.kind);

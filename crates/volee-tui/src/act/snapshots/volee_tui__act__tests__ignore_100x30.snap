@@ -12,7 +12,7 @@ expression: window
 ┃ ▾ MISSIONS ─────────── ┃ │   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  │
 ┃   ◆ auth-refactor    ● ┃ │ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  │
 ┃   ◆ checkout         ◉ ┃ │      │  ├─ ◇ Explore: cart totals                           ● 2 min   │
-┃                        ┃ │      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   │
+┃                        ┃ │      │  ├─ ◎ monitor: watch the build                       ● 4 min   │
 ┃ ▾┏━ ignore the project shop-api? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
 ┃  ┃  /work/shop-api                                                                            ┃  │
 ┃  ┃  2 session(s) of shop-api are hidden and their events are ignored: nothing is held for     ┃  │
@@ -21,7 +21,7 @@ expression: window
 ┃  ┃                                                                                            ┃  │
 ┃  ┃  y ignore   esc cancel                                                                     ┃  │
 ┃  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰──────────────────── 1 ended session, 1 old subagent hidden · . show ──╯
+┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰──────────────────── 1 ended session, 3 old launches hidden · . show ──╯
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │

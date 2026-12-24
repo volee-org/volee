@@ -1,5 +1,6 @@
-//! What closing a mission could lose that a clean `git status` does not show
-//! (ADR 0028, layer 3). A worktree can look clean and hold files git ignores
+//! What removing a worktree could lose that a clean `git status` does not show
+//! (ADR 0028, layer 3): the one rule of closing a mission, of the Worktrees
+//! view and of the daemon, which applies it right before it removes. A worktree can look clean and hold files git ignores
 //! that nothing else keeps: a lab, a database, notes. `git worktree remove`
 //! deletes them without a word. So volee reads them first and says what, how
 //! many and where, and keeps the worktree unless the person consents to that
@@ -9,8 +10,11 @@
 //! sensitive: they come back with a build.
 
 use std::fs;
-use std::path::Path;
-use std::process::Command;
+use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
+
+use crate::GitCli;
+use crate::command::Runner;
 
 /// Directories and files that a build or a tool makes again: not sensitive.
 const REBUILDABLE: &[&str] = &[
@@ -65,9 +69,28 @@ pub struct Sensitive {
     pub untracked_total: usize,
     /// What git ignores, other than what a build makes again.
     pub ignored: Vec<Ignored>,
+    /// git did not answer: what is ignored is unknown, not empty.
+    pub unread: bool,
 }
 
 impl Sensitive {
+    /// Why the worktree stays although it looks clean: what the person would
+    /// lose with it, said so that they can decide. `None` when nothing git
+    /// ignores would be lost.
+    #[must_use]
+    pub fn lost_words(&self) -> Option<String> {
+        if self.unread {
+            return Some("volee could not read what git ignores in it".to_owned());
+        }
+        (!self.ignored.is_empty()).then(|| {
+            format!(
+                "it holds files git ignores and nothing else keeps, which removing it would \
+                 lose: {}",
+                self.ignored_words()
+            )
+        })
+    }
+
     /// What the person would lose that no commit holds, in words: empty when
     /// there is nothing to say.
     #[must_use]
@@ -135,15 +158,13 @@ pub fn human(bytes: u64) -> String {
     }
 }
 
+/// What git answers in `dir`; `None` also when it does not in time.
 fn git(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
-    let out = Command::new("git")
-        .arg("--no-optional-locks")
-        .arg("-C")
-        .arg(dir)
+    Runner::git(PathBuf::from("git"), NonZeroUsize::MIN)
+        .request(dir, GitCli::DEFAULT_TIMEOUT)
         .args(args)
-        .output()
-        .ok()?;
-    out.status.success().then_some(out.stdout)
+        .stdout()
+        .ok()
 }
 
 /// Whether the path is something a build makes again: its last name is a known
@@ -182,8 +203,9 @@ fn measure(path: &Path) -> (u64, u64, bool) {
 }
 
 /// Reads what the worktree at `dir` holds that would be lost with it. `base`
-/// is the branch the work is compared with. What cannot be read is left out:
-/// the Worktrees rule is still what decides.
+/// is the branch the work is compared with; without one only the files are
+/// read. A count that cannot be read is left out: the Worktrees rule is still
+/// what decides.
 #[must_use]
 pub fn inspect(dir: &Path, base: Option<&str>) -> Sensitive {
     let mut found = Sensitive::default();
@@ -216,6 +238,7 @@ pub fn inspect(dir: &Path, base: Option<&str>) -> Sensitive {
             "-z",
         ],
     );
+    found.unread = listed.is_none();
     for path in listed
         .iter()
         .flat_map(|out| out.split(|b| *b == 0))

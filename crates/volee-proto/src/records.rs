@@ -9,6 +9,12 @@ use serde::{Deserialize, Serialize};
 use crate::methods::{Empty, Method};
 use crate::ui::Place;
 
+/// The variable volee sets, to the id of its record, in the environment of
+/// every agent it launches. What the agent starts keeps it, even a script
+/// detached from the agent: it is how volee finds the drones of an agent
+/// that have no hook and no parent left.
+pub const LAUNCH_VARIABLE: &str = "VOLEE_LAUNCH";
+
 /// One launch.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LaunchRecord {
@@ -27,8 +33,29 @@ pub struct LaunchRecord {
     pub objective: Option<String>,
     /// The session that asked for it.
     pub parent: Option<String>,
+    /// The task it was given when it was launched, when it was given one.
+    #[serde(default)]
+    pub task: Option<String>,
     /// The directory it was launched in.
     pub cwd: PathBuf,
+    /// The closed mission that left it behind: closing that mission again
+    /// takes it up (ADR 0028).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_by: Option<String>,
+    /// The branch this launch makes, when volee saw right before it that no
+    /// branch had that name (ADR 0035).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<NewBranch>,
+}
+
+/// A branch a launch makes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewBranch {
+    /// Its name.
+    pub name: String,
+    /// When volee saw that it did not exist, in milliseconds since the Unix
+    /// epoch.
+    pub absent_at: i64,
 }
 
 /// Remembers a launch.
@@ -71,6 +98,52 @@ impl Method for RecordsCloseMission {
     const NAME: &'static str = "records.close_mission";
     type Params = CloseMissionParams;
     type Output = Empty;
+}
+
+/// Says that the person, or an agent for them, ends sessions through volee,
+/// before the first one is stopped; or that it is over. An ended session is
+/// not started again to read a report (ADR 0030), and while a mission is being
+/// closed nobody is woken about its agents.
+#[derive(Debug, Clone, Copy)]
+pub struct RecordsEnding;
+
+impl Method for RecordsEnding {
+    const NAME: &'static str = "records.ending";
+    type Params = EndingParams;
+    type Output = Empty;
+}
+
+/// Parameters of [`RecordsEnding`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EndingParams {
+    /// The sessions ended.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sessions: Vec<String>,
+    /// The mission being closed, when they are ended for that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission: Option<String>,
+    /// True before they are ended; false when `mission` is no longer being
+    /// closed, or when `sessions` could not be ended.
+    pub ends: bool,
+}
+
+impl EndingParams {
+    /// The person ends `session`.
+    pub fn ends(session: &str) -> Self {
+        Self {
+            sessions: vec![session.to_owned()],
+            mission: None,
+            ends: true,
+        }
+    }
+
+    /// `session` could not be ended.
+    pub fn kept(session: &str) -> Self {
+        Self {
+            ends: false,
+            ..Self::ends(session)
+        }
+    }
 }
 
 /// Parameters of [`RecordsCloseMission`].

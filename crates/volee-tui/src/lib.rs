@@ -20,6 +20,7 @@
 #[allow(clippy::option_option, clippy::single_match_else)]
 pub mod act;
 pub mod app;
+mod chime;
 pub mod close;
 mod demo;
 pub mod draw;
@@ -48,5 +49,6 @@ mod fixture;
 #[cfg(test)]
 mod screen_tests;
 
+pub use chime::Setup as SoundSetup;
 pub use run::{Options, RunError, demo, run};
 pub use setup::{AgentLink, Launched, RoleChoice, SetupHost};

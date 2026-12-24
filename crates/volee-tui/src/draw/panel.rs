@@ -408,6 +408,19 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
             },
         ),
         (
+            "report",
+            agent
+                .report
+                .as_ref()
+                .map(volee_proto::report::ReportView::words)
+                .unwrap_or_default(),
+            match agent.report.as_ref().map(|r| r.state) {
+                Some(volee_proto::notice::NoticeState::Waiting) => theme::YELLOW.into(),
+                Some(volee_proto::notice::NoticeState::NotDelivered) => theme::RED.into(),
+                _ => theme::DIM.into(),
+            },
+        ),
+        (
             "changes",
             super::changes_within(agent, inside.width.saturating_sub(10)),
             theme::TEXT.into(),
@@ -444,7 +457,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         );
     }
     let mut y = inside.y + u16::try_from(lines.len()).unwrap_or(0) + 1;
-    for subagent in &agent.subagents {
+    for subagent in &agent.drones {
         if y >= inside.bottom() || subagent.ended_at.is_some() {
             continue;
         }
@@ -452,7 +465,14 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
             .task
             .clone()
             .unwrap_or_else(|| subagent.kind.clone());
-        put(buffer, inside.x + 1, y, 1, "◇", fg(theme::BLUE));
+        put(
+            buffer,
+            inside.x + 1,
+            y,
+            1,
+            super::windows::mark(subagent),
+            fg(theme::BLUE),
+        );
         put(
             buffer,
             inside.x + 3,

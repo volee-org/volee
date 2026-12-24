@@ -24,7 +24,7 @@ use volee_core::reconcile::ListedSession;
 use volee_core::state::AgentState;
 use volee_daemon::{
     AgentsViewConfig, Config, Daemon, EvidenceSources, FixSources, HoldSettings, HookServerConfig,
-    ManualClock,
+    ManualClock, UiFiles,
 };
 use volee_git::{Git, GitCli};
 use volee_harness::Harness;
@@ -35,15 +35,19 @@ use volee_proto::act::{
 };
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
+use volee_proto::records::{LaunchRecord, NewBranch};
+use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
+use volee_proto::ui::Place;
 use volee_store::{NewHookEvent, Store};
 
 const TOKEN: &str = "actions-test-token";
 const ID: &str = "11111111-2222-4333-8444-555555555555";
-/// The fake session's process id: this very process, so that the daemon's
-/// check that the process exists (it re-reads liveness when it sends a fix
-/// request) finds it.
+/// The fake session's process id: the first process of the machine, which
+/// always exists, so that the daemon's check that the process exists (it
+/// re-reads liveness when it sends a fix request) finds it. Not this process:
+/// its calls would be the agent's own, not the person's (ADR 0031).
 fn pid() -> u32 {
-    std::process::id()
+    1
 }
 
 struct Options<'a> {
@@ -59,6 +63,7 @@ struct Running {
     sockets: PathBuf,
     projects: PathBuf,
     root: PathBuf,
+    harness: Arc<FakeHarness>,
     _dir: tempfile::TempDir,
 }
 
@@ -160,12 +165,19 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
     );
     let mut settings = volee_config::Config::default();
     settings.review.enabled = false;
+    settings.repos.insert(
+        "alpha".to_owned(),
+        volee_config::Repo {
+            path: repo.clone(),
+            base: None,
+            merge: None,
+        },
+    );
     settings.claude.command = fake_claude.to_string_lossy().into_owned();
     let cli = GitCli::new()
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1");
     let config = Config {
-        paths,
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
@@ -176,6 +188,10 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
                 socket_dir: Some(sockets.clone()),
                 projects: Some(projects.clone()),
                 confirm_within: Some(confirm_within),
+            },
+            ui: UiFiles {
+                roles_file: Some(paths.state_dir.join("roles.json")),
+                ..UiFiles::default()
             },
             ..EvidenceSources::default()
         },
@@ -189,6 +205,7 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
             poll_interval: Duration::from_millis(100),
             database,
         }),
+        paths,
     };
     tokio::spawn(Daemon::serve(listener, config));
     for _ in 0..TRIES {
@@ -205,6 +222,7 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
         sockets,
         projects,
         root,
+        harness,
         _dir: dir,
     }
 }
@@ -279,6 +297,7 @@ async fn merge(daemon: &Running) -> Acted {
             session_id: ID.to_owned(),
             tip: work.tip.unwrap(),
             base: work.base,
+            ..MergeParams::default()
         })
         .await
         .unwrap()
@@ -650,6 +669,7 @@ async fn a_held_permission_is_decided_over_the_socket_and_journalled() {
 }
 
 #[tokio::test]
+#[allow(clippy::too_many_lines)] // One change, from the merge to the tidying.
 async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proof() {
     let daemon = start(Options {
         personal_rules: None,
@@ -681,6 +701,9 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
         .call::<WorktreesTidy>(TidyWorktree {
             repo: row.repo.clone(),
             path: row.path.clone(),
+            lose_ignored: false,
+            delete_branches: false,
+            ..TidyWorktree::default()
         })
         .await
         .unwrap();
@@ -693,6 +716,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
             session_id: ID.to_owned(),
             tip: before.clone(),
             base: None,
+            ..MergeParams::default()
         })
         .await
         .unwrap();
@@ -704,6 +728,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
             session_id: ID.to_owned(),
             tip: tip.clone(),
             base: Some("develop".to_owned()),
+            ..MergeParams::default()
         })
         .await
         .unwrap();
@@ -714,19 +739,43 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
             session_id: ID.to_owned(),
             tip,
             base: Some("main".to_owned()),
+            ..MergeParams::default()
         })
         .await
         .unwrap();
     assert!(done.ok, "{}", done.message);
     assert!(daemon.repo.join("docs/guide.md").is_file());
 
-    let removed = client
-        .call::<WorktreesTidy>(TidyWorktree {
-            repo: row.repo,
-            path: row.path,
-        })
-        .await
-        .unwrap();
+    // What git ignores is lost with a worktree, though it looks clean: it is
+    // listed with that reason, and the removal itself refuses.
+    let exclude = daemon.repo.join(".git/info/exclude");
+    std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    std::fs::write(exclude, "lab/\ntarget/\n").unwrap();
+    for (dir, file) in [("lab", "results.db"), ("target", "build")] {
+        std::fs::create_dir_all(daemon.worktree.join(dir)).unwrap();
+        std::fs::write(daemon.worktree.join(dir).join(file), "12345").unwrap();
+    }
+    let why = "it holds files git ignores and nothing else keeps, which removing it would lose: \
+               lab/ (1 file, 5 B)";
+    let list = client.call::<WorktreesList>(Empty {}).await.unwrap();
+    let held = list.rows.iter().find(|r| !r.main).unwrap();
+    assert_eq!(held.kept_because.as_deref(), Some(why), "{list:?}");
+    assert!(held.holds_ignored);
+    let mut tidy = TidyWorktree {
+        repo: row.repo,
+        path: row.path,
+        lose_ignored: false,
+        delete_branches: false,
+        ..TidyWorktree::default()
+    };
+    let kept = client.call::<WorktreesTidy>(tidy.clone()).await.unwrap();
+    assert!(!kept.ok);
+    assert_eq!(kept.message, format!("Kept: {why}"));
+    assert!(daemon.worktree.join("lab/results.db").is_file());
+
+    // Only the person's word for this worktree lets them go.
+    tidy.lose_ignored = true;
+    let removed = client.call::<WorktreesTidy>(tidy).await.unwrap();
     assert!(removed.ok, "{}", removed.message);
     assert!(!daemon.worktree.exists());
     // The branch is never deleted.
@@ -862,6 +911,7 @@ async fn work_read_after_a_new_commit_names_the_new_tip_and_that_tip_merges() {
             session_id: ID.to_owned(),
             tip: first_tip,
             base: Some("main".to_owned()),
+            ..MergeParams::default()
         })
         .await
         .unwrap();
@@ -872,9 +922,408 @@ async fn work_read_after_a_new_commit_names_the_new_tip_and_that_tip_merges() {
             session_id: ID.to_owned(),
             tip: new_tip,
             base: Some("main".to_owned()),
+            ..MergeParams::default()
         })
         .await
         .unwrap();
     assert!(done.ok, "{}", done.message);
     assert!(daemon.repo.join("docs/more.md").is_file());
+}
+
+/// Closing a mission deletes a branch only with every proof: volee recorded
+/// that it made it, its content is in the base, and nothing uses it.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One table, then what each line became.
+async fn closing_deletes_only_the_branches_volee_made_whose_work_landed() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    let repo = &daemon.repo;
+    let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
+    let now = || {
+        let since = std::time::UNIX_EPOCH.elapsed().unwrap();
+        i64::try_from(since.as_millis()).unwrap()
+    };
+    let tree = |name: &str| repo.join(".claude/worktrees").join(name);
+    let launch = |name: &str, recorded: bool, absent_at: i64, first_hook: i64| {
+        let branch = format!("worktree-{name}");
+        let path = tree(name);
+        let path = path.to_str().unwrap();
+        git(
+            repo,
+            &["worktree", "add", "-q", "-b", &branch, path, "main"],
+        );
+        std::fs::write(tree(name).join(name), "work\n").unwrap();
+        git(&tree(name), &["add", "."]);
+        git(&tree(name), &["commit", "-q", "-m", name]);
+        let body = serde_json::to_string(&LaunchRecord {
+            id: name.to_owned(),
+            kind: Place::Worker,
+            name: name.to_owned(),
+            session_id: Some(format!("s-{name}")),
+            mission: Some("m".to_owned()),
+            cwd: repo.clone(),
+            branch: recorded.then_some(NewBranch {
+                name: branch,
+                absent_at,
+            }),
+            ..LaunchRecord::default()
+        });
+        store.put_launch(name, &body.unwrap(), absent_at).unwrap();
+        store
+            .append_hook_event(&NewHookEvent {
+                received_at: first_hook,
+                event: "SessionStart".to_owned(),
+                session_id: Some(format!("s-{name}")),
+                cwd: Some(tree(name).to_string_lossy().into_owned()),
+                payload: "{}".to_owned(),
+            })
+            .unwrap();
+    };
+    let (before, after) = (now() - 2000, now() + 60_000);
+    launch("squashed", true, before, after);
+    launch("unmerged", true, before, after);
+    // Same name convention, no record that volee made it.
+    launch("byhand", false, before, after);
+    // Its branch was made again after the session had started.
+    launch("replaced", true, before - 60_000, before);
+    // The agent moved to a branch of its own: both were merged.
+    launch("moved", true, before, after);
+    git(&tree("moved"), &["switch", "-q", "-c", "feat/own"]);
+    // A base volee only guesses proves nothing: this one is said.
+    git(repo, &["branch", "-q", "-u", "main", "feat/own"]);
+    for name in ["squashed", "byhand", "replaced", "moved"] {
+        git(
+            repo,
+            &["merge", "-q", "--squash", &format!("worktree-{name}")],
+        );
+        // Another message: the same one could make the same commit.
+        git(repo, &["commit", "-q", "-m", &format!("land {name}")]);
+    }
+
+    let client = client(&daemon.socket).await;
+    let list = client.call::<WorktreesList>(Empty {}).await.unwrap();
+    let squashed = rev(repo, "worktree-squashed");
+    let mut told = Vec::new();
+    for name in ["squashed", "unmerged", "byhand", "replaced", "moved"] {
+        let row = list.rows.iter().find(|r| r.path.ends_with(name)).unwrap();
+        let tidied = client
+            .call::<WorktreesTidy>(TidyWorktree {
+                repo: row.repo.clone(),
+                path: row.path.clone(),
+                lose_ignored: false,
+                delete_branches: true,
+                ..TidyWorktree::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(tidied.ok, name != "unmerged", "{}", tidied.message);
+        assert_eq!(tidied.ok, !tree(name).exists());
+        if tidied.ok {
+            // What was announced is what was done.
+            assert_eq!(tidied.branches, row.branches);
+        }
+        for fate in tidied.branches {
+            told.push(format!("{} {}: {}", fate.goes, fate.name, fate.why));
+        }
+    }
+    assert_eq!(
+        told,
+        [
+            "true worktree-squashed: its changes are already in main",
+            "false worktree-byhand: volee has no record that it created it",
+            "false worktree-replaced: it is not the branch volee created",
+            "false feat/own: volee did not create it",
+            "true worktree-moved: its changes are already in main",
+        ]
+    );
+    let left = rev_list(repo);
+    for gone in ["worktree-squashed", "worktree-moved"] {
+        assert!(!left.contains(&gone.to_owned()), "{left:?}");
+    }
+    for stays in [
+        "worktree-unmerged",
+        "worktree-byhand",
+        "worktree-replaced",
+        "feat/own",
+    ] {
+        assert!(left.contains(&stays.to_owned()), "{left:?}");
+    }
+    // The journal has what brings one back.
+    let page = client
+        .call::<JournalList>(JournalParams {
+            before: None,
+            limit: 20,
+        })
+        .await
+        .unwrap();
+    let entry = page
+        .entries
+        .iter()
+        .find(|e| e.kind == "branch" && e.branch == "worktree-squashed")
+        .unwrap();
+    assert!(
+        entry
+            .message
+            .ends_with(&format!("git branch worktree-squashed {squashed}"))
+    );
+    git(repo, &["branch", "worktree-squashed", &squashed]);
+}
+
+fn rev_list(repo: &Path) -> Vec<String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    text.lines().map(str::to_owned).collect()
+}
+
+/// The interfaces are told a moment after a role changed. What the role allows
+/// follows at once, given or taken back.
+#[tokio::test]
+async fn a_role_gives_and_loses_its_rights_as_soon_as_it_is_linked() {
+    const BOSS: &str = "22222222-2222-4333-8444-555555555555";
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let tip = read_work(&daemon).await.tip.unwrap();
+    let boss = ListedSession {
+        alive: true,
+        pid: Some(pid()),
+        name: Some("boss".to_owned()),
+        ..ListedSession::new(SessionKey::claude(BOSS), &daemon.root, AgentState::Idle)
+    };
+    let mine = ListedSession {
+        alive: false,
+        name: Some("billing".to_owned()),
+        ..ListedSession::new(SessionKey::claude(ID), &daemon.worktree, AgentState::Done)
+    };
+    daemon.harness.set(vec![mine, boss]);
+    let client = client(&daemon.socket).await;
+    let link = async |role: Role| {
+        client
+            .call::<RolesLink>(LinkParams {
+                session: BOSS.to_owned(),
+                role,
+                source: RoleSource::Linked,
+                by: None,
+            })
+            .await
+    };
+    for _ in 0..TRIES {
+        if link(Role::Alone).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    for _ in 0..5 {
+        for (role, says) in [
+            (Role::Lead, "not under the lead boss"),
+            (Role::Alone, "boss is no lead"),
+        ] {
+            link(role).await.unwrap();
+            let done = client
+                .call::<Merge>(MergeParams {
+                    session_id: ID.to_owned(),
+                    tip: tip.clone(),
+                    base: Some("main".to_owned()),
+                    by: Some(BOSS.to_owned()),
+                    dry_run: false,
+                })
+                .await
+                .unwrap();
+            assert!(!done.ok && done.message.contains(says), "{done:?}");
+        }
+    }
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One lead, from its refusals to what it may do.
+async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
+    const BOSS: &str = "22222222-2222-4333-8444-555555555555";
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let work = read_work(&daemon).await;
+    let tip = work.tip.unwrap();
+    let listed = |id: &str, name: &str, cwd: &Path| ListedSession {
+        alive: false,
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), cwd, AgentState::Done)
+    };
+    let client = client(&daemon.socket).await;
+    let boss = ListedSession {
+        alive: true,
+        pid: Some(pid()),
+        ..listed(BOSS, "boss", &daemon.root)
+    };
+    daemon
+        .harness
+        .set(vec![listed(ID, "billing", &daemon.worktree), boss]);
+    let merge = |by: &str, dry_run: bool| {
+        client.call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: tip.clone(),
+            base: Some("main".to_owned()),
+            by: Some(by.to_owned()),
+            dry_run,
+        })
+    };
+    let tidy = |by: &str, dry_run: bool, lose_ignored: bool| {
+        client.call::<WorktreesTidy>(TidyWorktree {
+            repo: daemon.repo.clone(),
+            path: daemon.worktree.clone(),
+            lose_ignored,
+            by: Some(by.to_owned()),
+            dry_run,
+            ..TidyWorktree::default()
+        })
+    };
+    let link = async |session: &str, role: Role| {
+        for _ in 0..TRIES {
+            let link = LinkParams {
+                session: session.to_owned(),
+                role: role.clone(),
+                source: RoleSource::Linked,
+                by: None,
+            };
+            if client.call::<RolesLink>(link).await.is_ok() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("{session} is not listed");
+    };
+    let main = rev(&daemon.repo, "main");
+    link(BOSS, Role::Lead).await;
+    // An agent that says who it is does not make itself a lead, listed or not.
+    for by in [ID, "not-listed-yet"] {
+        let climb = client
+            .call::<RolesLink>(LinkParams {
+                session: ID.to_owned(),
+                role: Role::Lead,
+                source: RoleSource::Linked,
+                by: Some(by.to_owned()),
+            })
+            .await;
+        assert!(climb.is_err(), "{by}: {climb:?}");
+    }
+    // Neither the agent for its own work, nor an agent nobody lists.
+    for by in [ID, "nobody"] {
+        let done = merge(by, false).await.unwrap();
+        assert!(!done.ok && done.message.starts_with("refused"), "{done:?}");
+        let done = tidy(by, false, false).await.unwrap();
+        assert!(!done.ok && done.message.starts_with("refused"), "{done:?}");
+    }
+    // Nor a lead, for an agent that is not under it.
+    let done = merge(BOSS, false).await.unwrap();
+    assert!(
+        !done.ok && done.message.contains("not under the lead boss"),
+        "{done:?}"
+    );
+    let done = tidy(BOSS, false, false).await.unwrap();
+    assert!(
+        !done.ok && done.message.contains("no agent under the lead boss"),
+        "{done:?}"
+    );
+    assert_eq!(rev(&daemon.repo, "main"), main);
+
+    link(
+        ID,
+        Role::Worker {
+            mission: None,
+            lead: Some(BOSS.to_owned()),
+        },
+    )
+    .await;
+    let mut would = merge(BOSS, true).await.unwrap();
+    for _ in 0..TRIES {
+        if would.ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        would = merge(BOSS, true).await.unwrap();
+    }
+    assert!(
+        would.ok && would.message.starts_with("Would merge"),
+        "{would:?}"
+    );
+    assert_eq!(rev(&daemon.repo, "main"), main);
+    // Not landed: the key, not a way around.
+    let early = tidy(BOSS, false, false).await.unwrap();
+    assert!(
+        !early.ok && early.message.contains("no proof that its work landed"),
+        "{early:?}"
+    );
+    assert!(early.message.contains("`c` then `y`"), "{early:?}");
+    let done = merge(BOSS, false).await.unwrap();
+    assert!(done.ok, "{done:?}");
+    assert!(daemon.repo.join("docs/guide.md").is_file());
+
+    // Files git ignores: refused, and its own consent is not the person's.
+    let exclude = daemon.repo.join(".git/info/exclude");
+    std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    std::fs::write(exclude, "lab/\n").unwrap();
+    std::fs::create_dir_all(daemon.worktree.join("lab")).unwrap();
+    std::fs::write(daemon.worktree.join("lab/results.db"), "12345").unwrap();
+    for lose in [false, true] {
+        let kept = tidy(BOSS, false, lose).await.unwrap();
+        assert!(!kept.ok && kept.message.contains("git ignore"), "{kept:?}");
+    }
+    assert!(daemon.worktree.join("lab/results.db").is_file());
+    std::fs::remove_dir_all(daemon.worktree.join("lab")).unwrap();
+    let would = tidy(BOSS, true, false).await.unwrap();
+    assert!(would.ok && daemon.worktree.is_dir(), "{would:?}");
+    let gone = tidy(BOSS, false, false).await.unwrap();
+    assert!(gone.ok && !daemon.worktree.exists(), "{gone:?}");
+    let lines = journal(&daemon).await;
+    for says in [
+        "merged by agent boss: Merged",
+        "removed by agent boss: Removed",
+    ] {
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.ok && l.automatic && l.message.starts_with(says)),
+            "{lines:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_worktree_where_a_session_of_an_ignored_project_works_is_kept() {
+    use volee_proto::act::{IgnoreProject, ProjectsIgnore};
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: true,
+    })
+    .await;
+    let client = client(&daemon.socket).await;
+    let ignored = client
+        .call::<ProjectsIgnore>(IgnoreProject {
+            path: daemon.repo.clone(),
+            reason: None,
+        })
+        .await
+        .unwrap();
+    assert!(ignored.ok, "{}", ignored.message);
+    // It has no card any more, and it still works there.
+    let kept = client
+        .call::<WorktreesTidy>(TidyWorktree {
+            repo: daemon.repo.clone(),
+            path: daemon.worktree.clone(),
+            ..TidyWorktree::default()
+        })
+        .await
+        .unwrap();
+    assert!(kept.message.contains(" is in it"), "{}", kept.message);
 }

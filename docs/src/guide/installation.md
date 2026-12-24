@@ -76,7 +76,7 @@ Give that installation its own `hooks.port` in `config.lua`.
 
 | What | Default | Override |
 | --- | --- | --- |
-| Configuration: `config.lua`, `rules.lua`, `repos.json`, `tui.json` | `~/.config/volee` | `VOLEE_CONFIG_DIR`, `XDG_CONFIG_HOME` |
+| Configuration: `config.lua`, `rules.lua`, `repos.json`, `tui.json`, `sound.json` | `~/.config/volee` | `VOLEE_CONFIG_DIR`, `XDG_CONFIG_HOME` |
 | State: database, hook token, logs | `~/.local/state/volee/daemon` | `VOLEE_STATE_DIR`, `XDG_STATE_HOME` |
 | Daemon socket | `<state>/volee.sock` | `VOLEE_SOCKET` |
 
@@ -129,12 +129,34 @@ starts the new one. A terminal window that was open during the update keeps
 the old code and says so on its second line (`STALE`): press `q` and run
 `volee` again.
 
-## Uninstall
+### Going back to an older version
 
-In each repository where you added volee's hooks, remove them (the rest of the
-settings file stays):
+A newer volee may upgrade the database the first time it opens it (0.22.0
+does), and an older one then refuses to start: `the database schema is version
+10, newer than the version 9 this volee supports`. To be able to go back, copy
+the state **before** you install, with the daemon stopped and the windows of
+volee closed:
 
 ```sh
+volee daemon stop
+cp -Rp ~/.local/state/volee/daemon ~/volee-state-before
+cp -Rp ~/.config/volee ~/volee-config-before
+```
+
+To go back, stop the daemon, put both folders back in place of the current
+ones, and run the installer of the version you want
+(`https://github.com/volee-org/volee/releases/download/v0.21.0/volee-cli-installer.sh`).
+What volee recorded since the copy is lost; your agents, repositories and
+branches are not touched. An older volee also ignores a whole `config.lua` that
+has a key it does not know, such as `lead` or `sound` for 0.21.0.
+
+## Uninstall
+
+Take volee's hooks out of Claude Code's settings (everything else in the file
+stays), and out of each repository where you ran `volee doctor`:
+
+```sh
+volee agents remove                                # the account's settings
 volee doctor --remove                              # in the repository
 volee doctor --remove --project ~/code/api
 volee doctor --user --remove                       # only if you ever used --user

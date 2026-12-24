@@ -137,7 +137,7 @@ git cliff --bumped-version      # prints for example vX.Y.Z
 ```sh
 git switch -c release/vX.Y.Z
 cargo set-version --workspace X.Y.Z
-git cliff --tag vX.Y.Z -o CHANGELOG.md
+git cliff --unreleased --tag vX.Y.Z --strip all   # the new section, see below
 dist plan                       # optional: must announce vX.Y.Z
 ```
 
@@ -147,7 +147,13 @@ Then point the install instructions at the new version: the "latest release"
 sentence and the `cargo install --tag` line of `README.md` and
 `docs/src/guide/installation.md`. `git diff --stat` must list `Cargo.toml`,
 `Cargo.lock`, `CHANGELOG.md`, `README.md` and
-`docs/src/guide/installation.md`, and nothing else.
+`docs/src/guide/installation.md`, and nothing else. (Since 0.20.0 both pages
+use `releases/latest` and name no version: there is nothing to change there.)
+
+If the release changes the database (`crates/volee-store/src/migrations.rs`),
+an older volee refuses it afterwards. Say so in the changelog, and copy your own
+state before you install
+([going back](docs/src/guide/installation.md#going-back-to-an-older-version)).
 
 Read the new section of `CHANGELOG.md`. Each entry is the title of a pull
 request merged since the last release (pull requests are squash-merged, so the
@@ -165,9 +171,23 @@ title is the commit message), sorted into
 Breaking changes (`feat!:`, or a `BREAKING CHANGE:` footer) are marked
 **Breaking:**. Release pull requests and dependency updates are left out.
 
-Do not edit `CHANGELOG.md` by hand: every release regenerates the whole file
-from the history, which would silently undo the edit. Fix an entry in
-`cliff.toml` instead, then regenerate:
+**When one pull request carries the whole release** (0.19.1, 0.20.0 and later),
+its squash commit is `chore: release vX.Y.Z`, which git-cliff leaves out.
+Regenerating the whole file would then empty the sections of those versions:
+never run `git cliff -o CHANGELOG.md` over them. Render the new section alone
+and put it above the previous one, with its link at the bottom of the file:
+
+```sh
+git cliff --unreleased --tag vX.Y.Z --strip all      # prints the new section
+```
+
+It lists every commit of the branch. Keep one entry per thing a person can see,
+written for them, and drop the fixes of what no version ever shipped. Start the
+section with a short paragraph and what an upgrade asks for, as 0.19.1 does.
+`git diff CHANGELOG.md` must only add lines.
+
+When each change has its own pull request, do not edit `CHANGELOG.md` by hand;
+fix an entry in `cliff.toml` instead, then render the section again:
 
 - to reword a title, add a rule at the top of `commit_preprocessors`, for
   example
@@ -191,7 +211,7 @@ green.
 Merge nothing else between generating the changelog and tagging: a pull
 request merged in between would ship in the release without appearing in its
 notes. If one lands, rebase the release branch on `main` and rerun
-`git cliff --tag vX.Y.Z -o CHANGELOG.md` before merging.
+`git cliff --unreleased --tag vX.Y.Z --strip all` before merging.
 
 ### 4. Tag the merged commit
 
@@ -271,7 +291,7 @@ and the README still describe what was released.
 
 A version with a pre-release suffix, such as `X.Y.Z-rc.1`, follows the same
 procedure (`cargo set-version --workspace X.Y.Z-rc.1`,
-`git cliff --tag vX.Y.Z-rc.1 -o CHANGELOG.md`, tag `vX.Y.Z-rc.1`), and dist
+`git cliff --unreleased --tag vX.Y.Z-rc.1 --strip all`, tag `vX.Y.Z-rc.1`), and dist
 marks its GitHub release as a pre-release. The `releases/latest` download URL
 used in the documentation skips pre-releases. git-cliff only gives stable
 versions a section of their own (`tag_pattern` in `cliff.toml`), so the

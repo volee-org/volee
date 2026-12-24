@@ -111,6 +111,7 @@ pub(crate) fn check() -> Result<()> {
     if let Some(warning) = &config.repos_warning {
         println!("warning: {}", printable(warning));
     }
+    println!("  lead              {}", lead_line(&config));
     if config.repos.is_empty() {
         println!(
             "  repositories      none (add one with `{} repos add <path>`)",
@@ -121,6 +122,15 @@ pub(crate) fn check() -> Result<()> {
         println!("{line}");
     }
     Ok(())
+}
+
+/// Whether the lead answers for the person, in words.
+fn lead_line(config: &Config) -> &'static str {
+    if config.lead.answers {
+        "answers the questions of its agents for you (lead.answers = true)"
+    } else {
+        "answers nothing for you (lead.answers = false)"
+    }
 }
 
 /// One line per repository, its path aligned after the longest name, then the

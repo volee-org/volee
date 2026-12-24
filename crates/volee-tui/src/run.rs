@@ -27,6 +27,7 @@ use volee_proto::act::{
 };
 use volee_proto::blocking;
 use volee_proto::methods::{Empty, Method};
+use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
@@ -64,6 +65,10 @@ pub struct Options {
     pub settings: PathBuf,
     /// The `theme` of `config.lua`.
     pub theme: Option<String>,
+    /// `sound.json`, where the sound chosen is kept.
+    pub sound_file: PathBuf,
+    /// The `sound` of `config.lua`, which wins.
+    pub sound: volee_config::Sound,
     /// What the setup reads and writes; `None` in the demo, which has none.
     pub host: Option<Arc<dyn SetupHost>>,
     /// Open the setup at start, first run or not.
@@ -99,7 +104,7 @@ enum Message {
     /// Whether this session can be ended, and how.
     CanEnd(String, Result<end::Target, String>),
     /// What closing a mission would do, or why it cannot be closed.
-    CanClose(String, Result<crate::close::Plan, Vec<String>>),
+    CanClose(String, Box<Result<crate::close::Plan, Vec<String>>>),
     /// What the setup asked for.
     Setup(Box<SetupReply>),
     /// The repositories after a change of the list.
@@ -146,6 +151,8 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         launching: Setup::default(),
         settings,
         theme,
+        sound_file: PathBuf::new(),
+        sound: volee_config::Sound::default(),
         host: None,
         setup: false,
         finish: false,
@@ -177,6 +184,11 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         terminal_is,
     );
     app.note = app.look.refused();
+    app.sound = crate::SoundSetup {
+        config: options.sound.clone(),
+        chosen: volee_sound::load_chosen(&options.sound_file),
+        names: volee_sound::available(&home),
+    };
     // Shown over the interface while it is there.
     let mut demo = alone.then(|| over(&app));
 
@@ -314,7 +326,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     None
                 }
                 Message::CanClose(mission, found) => {
-                    app.can_close(&mission, found);
+                    app.can_close(&mission, *found);
                     None
                 }
                 Message::Saw(report) => {
@@ -406,7 +418,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::CheckEnd(session)) => {
                     check_end(&app, session, &options.socket, &home, &sender);
                 }
-                Some(Effect::End(session, target)) => finish(&app, &session, target, &sender),
+                Some(Effect::End(session, target)) => {
+                    finish(&app, &session, target, &options.socket, &sender);
+                }
                 Some(Effect::PlanClose(mission)) => {
                     plan_close(&app, mission, &options.socket, &home, &sender);
                 }
@@ -422,6 +436,31 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         ));
                     }
                 }
+                Some(Effect::KeepSound(chosen)) => {
+                    if let Err(error) = volee_sound::save_chosen(&options.sound_file, &chosen) {
+                        app.note = Some(format!(
+                            "sound not kept: {}: {error}",
+                            options.sound_file.display()
+                        ));
+                    } else {
+                        app.sound.chosen = chosen;
+                        app.note =
+                            Some("sound kept: the daemon uses it at the next one".to_owned());
+                    }
+                }
+                Some(Effect::PlaySound {
+                    name,
+                    volume,
+                    player,
+                }) => match volee_sound::play(player.as_deref(), &name, volume, &home) {
+                    Ok(()) => {}
+                    Err(volee_sound::PlayError::NoPlayer) => {
+                        // This is a terminal program: it may ring its terminal.
+                        let _ = Write::write_all(&mut io::stdout(), volee_sound::BELL.as_bytes());
+                        app.note = Some("no sound player: rang the terminal bell".to_owned());
+                    }
+                    Err(error) => app.note = Some(error.to_string()),
+                },
                 Some(Effect::Open(open)) => {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }
@@ -633,6 +672,7 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                         session_id,
                         tip,
                         base,
+                        ..MergeParams::default()
                     },
                     slow,
                 ),
@@ -675,6 +715,7 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     session,
                     role,
                     source: volee_proto::roles::RoleSource::Linked,
+                    by: None,
                 },
                 quick,
             )
@@ -726,7 +767,19 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             ),
             Call::Tidy(repo, path) => acted(
                 "tidy",
-                blocking::call::<WorktreesTidy>(&socket, TidyWorktree { repo, path }, slow),
+                blocking::call::<WorktreesTidy>(
+                    &socket,
+                    TidyWorktree {
+                        repo,
+                        path,
+                        ..TidyWorktree::default()
+                    },
+                    slow,
+                )
+                .map(|tidied| Acted {
+                    ok: tidied.ok,
+                    message: tidied.message,
+                }),
             ),
         };
         let reply = reply.unwrap_or_else(|error| Reply::Failed(error.to_string()));
@@ -903,6 +956,7 @@ fn reach(app: &App, socket: &Path, home: &Path) -> crate::close::Reach {
         home: home.to_owned(),
         claude: app.launching.claude.clone(),
         env: volee_mux::process_env(),
+        machine: crate::close::programs::read_machine,
     }
 }
 
@@ -915,7 +969,7 @@ fn plan_close(app: &App, mission: String, socket: &Path, home: &Path, sender: &S
     );
     thread::spawn(move || {
         let found = crate::close::plan_for(&snapshot, &mission, None, &[], &reach);
-        let _ = sender.send(Message::CanClose(mission, found));
+        let _ = sender.send(Message::CanClose(mission, Box::new(found)));
     });
 }
 
@@ -937,7 +991,7 @@ fn close_mission(
             // The window said it, and Enter confirmed.
             frozen: true,
         };
-        let acted = match crate::close::run(&plan, &closing, &reach) {
+        let acted = match crate::close::run(&plan, &closing, &reach, &|_| {}) {
             Ok(report) => Acted {
                 ok: true,
                 message: report.lines().join("\n"),
@@ -955,19 +1009,25 @@ fn close_mission(
 }
 
 /// Ends what was confirmed, off the loop.
-fn finish(app: &App, session: &str, target: end::Target, sender: &Sender<Message>) {
+fn finish(app: &App, session: &str, target: end::Target, socket: &Path, sender: &Sender<Message>) {
     let agent = app.agent(session);
     let cwd = agent.map(|agent| agent.cwd.clone()).unwrap_or_default();
     let name = agent.map_or_else(|| session.to_owned(), App::name);
     let (claude, session) = (app.launching.claude.clone(), session.to_owned());
-    let sender = sender.clone();
+    let (socket, sender) = (socket.to_owned(), sender.clone());
     thread::spawn(move || {
         // The confirmation may have waited: the process is read again, so
         // that nothing else is ever signalled.
         let still =
             end::listing(&claude).is_ok_and(|listed| end::still(&session, &listed, &target));
         let ended = if still {
-            end::end(&target, &claude, &cwd)
+            // The daemon must not start it again for a report (ADR 0030).
+            end::announce(&socket, EndingParams::ends(&session));
+            let ended = end::end(&target, &claude, &cwd);
+            if ended.is_err() {
+                end::announce(&socket, EndingParams::kept(&session));
+            }
+            ended
         } else {
             Err("it changed since you were asked: nothing was done.".to_owned())
         };

@@ -8,8 +8,8 @@ use volee_proto::act::{
     WorktreeRow,
 };
 use volee_proto::ui::{
-    Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, Subagent, Suggestion,
-    UiAgent,
+    Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
+    MissionCard, Place, Snapshot, Suggestion, UiAgent,
 };
 
 use std::collections::BTreeMap;
@@ -64,6 +64,26 @@ pub(super) fn task_of(session: &str) -> &'static str {
     }
 }
 
+/// What each session is for, as the daemon would have written it.
+fn about(session: &str) -> Option<Description> {
+    let (text, by) = match session {
+        "lead" => ("Ships the refunds and tidies the docs", DescribedBy::Model),
+        "refunds" => ("Lets customers get their money back", DescribedBy::Model),
+        "refunds-api" => ("Adds the refunds table and endpoint", DescribedBy::Model),
+        "refunds-web" => ("Adds a refund button to the order page", DescribedBy::Model),
+        "docs-fix" => (
+            "Fixes broken links in the getting started page",
+            DescribedBy::Model,
+        ),
+        "search-spike" => ("Try a search index on the orders", DescribedBy::Excerpt),
+        _ => return None,
+    };
+    Some(Description {
+        text: text.to_owned(),
+        by,
+    })
+}
+
 struct Sketch {
     id: &'static str,
     place: Place,
@@ -94,6 +114,7 @@ fn agent(sketch: Sketch, now: i64) -> UiAgent {
         base_source: Some("remote-default".to_owned()),
         model: Some(sketch.model.to_owned()),
         context_percent: Some(sketch.context),
+        description: about(sketch.id),
         ..UiAgent::default()
     }
 }
@@ -164,13 +185,50 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
     );
     api.doing = Some("Bash: make migrate".to_owned());
     api.changes = Some(changes(6, 184, 12, 2));
-    api.subagents = vec![Subagent {
-        id: "s1".to_owned(),
-        kind: "Explore".to_owned(),
-        task: Some("how orders are paid".to_owned()),
-        started_at: now - 3 * 60_000,
-        ended_at: None,
-    }];
+    api.drones = vec![
+        Drone {
+            id: "s1".to_owned(),
+            kind: "Explore".to_owned(),
+            task: Some("how orders are paid".to_owned()),
+            started_at: now - 3 * 60_000,
+            ..Drone::default()
+        },
+        Drone {
+            id: "c1".to_owned(),
+            kind: "bash".to_owned(),
+            task: Some("cargo test --workspace".to_owned()),
+            source: DroneSource::Command,
+            started_at: now - 2 * 60_000,
+            ..Drone::default()
+        },
+        Drone {
+            id: "m1".to_owned(),
+            kind: "monitor".to_owned(),
+            task: Some("watch the migration".to_owned()),
+            source: DroneSource::Monitor,
+            started_at: now - 90_000,
+            last: Some("applied 0042_refunds".to_owned()),
+            ..Drone::default()
+        },
+        Drone {
+            id: "4242".to_owned(),
+            kind: "gate.sh".to_owned(),
+            source: DroneSource::Program,
+            started_at: now - 40 * 60_000,
+            ..Drone::default()
+        },
+        Drone {
+            id: "c2".to_owned(),
+            kind: "bash".to_owned(),
+            task: Some("npm run lint".to_owned()),
+            source: DroneSource::Command,
+            started_at: now - 6 * 60_000,
+            ended_at: Some(now - 60_000),
+            end: DroneEnd::Failed,
+            last: Some("Background command \"npm run lint\" completed (exit code 2)".to_owned()),
+            command: None,
+        },
+    ];
     let mut web = agent(
         Sketch {
             id: "refunds-web",
@@ -236,6 +294,8 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         now,
     );
     Snapshot {
+        settled: Vec::new(),
+        lead_answers: false,
         revision: 1,
         updated_at: Some(now),
         error: None,
@@ -428,6 +488,9 @@ fn worktree(
         pull_request: None,
         agents: agent.into_iter().map(str::to_owned).collect(),
         delivered: delivered.map(str::to_owned),
+        holds_ignored: false,
+        unproven: None,
+        branches: Vec::new(),
         kept_because: match (main, delivered, agent) {
             (true, ..) => Some("it is the main checkout".to_owned()),
             (_, Some(_), None) => None,

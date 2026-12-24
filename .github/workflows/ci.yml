@@ -65,7 +65,7 @@ jobs:
       - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
           tool: cargo-nextest
-      - run: cargo nextest run --workspace --all-features --locked --no-tests=warn
+      - run: cargo nextest run --workspace --all-features --locked --no-tests=warn --no-fail-fast
       - run: cargo test --doc --workspace --locked
 
   msrv:

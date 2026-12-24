@@ -83,4 +83,4 @@ def run(j):
 
 
 if __name__ == "__main__":
-    J.main("no-multiplexer-rex", run, sandbox="gamma", description=__doc__)
+    J.main("no-multiplexer-rex", run, sandbox="gamma", description=__doc__, rex=True)

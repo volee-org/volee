@@ -420,7 +420,7 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
     let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
     let subagents = agents
         .iter()
-        .flat_map(|a| &a.subagents)
+        .flat_map(|a| &a.drones)
         .filter(|s| s.ended_at.is_none())
         .count();
     let own = agents.iter().filter(|a| a.place == Place::Own).count();
@@ -432,7 +432,7 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         ("leads", place(Place::Lead)),
         ("missions", place(Place::Mission)),
         ("workers", place(Place::Worker)),
-        ("subagents", subagents),
+        ("launched", subagents),
         ("on their own", own),
         ("PR", pull_requests),
     ]
@@ -684,12 +684,17 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     ("○", color(status))
                 };
                 put(buffer, inside.right() - 2, y, 1, badge, fg(badge_color));
-                if agent
-                    .role_notice
-                    .as_ref()
-                    .is_some_and(|n| n.state == volee_proto::notice::NoticeState::Waiting)
+                let waits = |state: Option<volee_proto::notice::NoticeState>| {
+                    state == Some(volee_proto::notice::NoticeState::Waiting)
+                };
+                if waits(agent.role_notice.as_ref().map(|n| n.state))
+                    || waits(agent.report.as_ref().map(|r| r.state))
                 {
                     put(buffer, inside.right() - 4, y, 1, "✉", fg(theme::YELLOW));
+                } else if agent.report.as_ref().map(|r| r.state)
+                    == Some(volee_proto::notice::NoticeState::NotDelivered)
+                {
+                    put(buffer, inside.right() - 4, y, 1, "✉", fg(theme::RED));
                 }
                 hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
             }
@@ -1070,6 +1075,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Themes(_))) => ("THEME".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::Sound(_))) => ("SOUND".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Leader(_))) => ("MENU".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Link(_))) => ("LINK".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Update(_))) => ("UPDATE".to_owned(), theme::YELLOW.into()),
@@ -1091,8 +1097,13 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         &format!(" {mode} "),
         badge(mode_color),
     ) + 2;
-    // An answer takes the line until the next key.
-    if let Some(note) = &app.note {
+    // An answer takes the line until the next key, and what volee is doing
+    // until it is done, unless a window already says it.
+    let doing = app
+        .act
+        .busy
+        .filter(|_| matches!(app.act.mode, act::Mode::None) && app.view != View::Worktrees);
+    if let Some(note) = app.note.as_deref().or(doing) {
         let room = area.right().saturating_sub(x);
         put(buffer, x, area.y, room, note, fg(theme::YELLOW));
         return;
@@ -1110,7 +1121,10 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         keys.push(hint.to_owned());
     } else if matches!(app.overlay, Some(crate::app::Overlay::Leader(_))) {
         keys.push("esc close   ⌫ back".to_owned());
-    } else if matches!(app.overlay, Some(crate::app::Overlay::Themes(_))) {
+    } else if matches!(
+        app.overlay,
+        Some(crate::app::Overlay::Themes(_) | crate::app::Overlay::Sound(_))
+    ) {
         keys.push("↵ keep   esc back".to_owned());
     } else if app.overlay.is_some() {
         keys.push("esc close".to_owned());

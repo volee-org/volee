@@ -30,7 +30,9 @@ use volee_proto::paths::Paths;
 use volee_proto::records::{CloseMissionParams, LaunchRecord, RecordsCloseMission, RecordsPut};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::rpc::Notification;
-use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiSubscribe};
+use volee_proto::ui::{
+    AgentPanes, Drone, DroneEnd, DroneSource, PaneParams, Place, Snapshot, UiSubscribe,
+};
 
 const TOKEN: &str = "ui-test-token";
 
@@ -192,14 +194,57 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
                "agent_id": "sub1", "agent_type": "Explore"})
     };
     post(addr, "SubagentStart", "", &subagent("SubagentStart")).await;
-    let started = |s: &Snapshot| s.agents.iter().flat_map(|a| &a.subagents).count() == 1;
+    let started = |s: &Snapshot| s.agents.iter().flat_map(|a| &a.drones).count() == 1;
     until(&mut updates, started).await;
     post(addr, "SubagentStop", "", &subagent("SubagentStop")).await;
     until(&mut updates, |s| {
         s.agents
             .iter()
-            .flat_map(|a| &a.subagents)
+            .flat_map(|a| &a.drones)
             .any(|s| s.ended_at.is_some())
+    })
+    .await;
+
+    // A command the agent runs in the background is a drone too, until the
+    // notification Claude Code hands the session says it ended.
+    post(
+        addr,
+        "PostToolUse",
+        "",
+        &json!({"hook_event_name": "PostToolUse", "session_id": "s-worker",
+                "tool_name": "Bash",
+                "tool_input": {"command": "sleep 45", "description": "Sleep a while",
+                               "run_in_background": true},
+                "tool_response": {"backgroundTaskId": "bg1"}}),
+    )
+    .await;
+    let command = |s: &Snapshot| {
+        s.agents
+            .iter()
+            .flat_map(|a| &a.drones)
+            .find(|d| d.source == DroneSource::Command)
+            .cloned()
+    };
+    let running = until(&mut updates, |s| {
+        command(s).is_some_and(|d| d.ended_at.is_none())
+    })
+    .await;
+    assert_eq!(
+        command(&running).unwrap().task.as_deref(),
+        Some("Sleep a while")
+    );
+    post(
+        addr,
+        "UserPromptSubmit",
+        "",
+        &json!({"hook_event_name": "UserPromptSubmit", "session_id": "s-worker",
+                "prompt": "<task-notification>\n<task-id>bg1</task-id>\n<status>completed</status>\n<summary>Background command \"x\" completed (exit code 0)</summary>\n</task-notification>"}),
+    )
+    .await;
+    until(&mut updates, |s| {
+        command(s).is_some_and(|d| d.ended_at.is_some() && d.end == DroneEnd::Done)
+            // The descriptions come on their own time: the last change.
+            && s.agents.iter().all(|a| a.description.is_some())
     })
     .await;
 
@@ -374,7 +419,10 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
                 mission: mission.map(str::to_owned),
                 objective: (kind == Place::Mission).then(|| "Give money back\nsafely".to_owned()),
                 parent: parent.map(str::to_owned),
+                task: None,
                 cwd: work.clone(),
+                left_by: None,
+                branch: None,
             })
             .await
             .unwrap();
@@ -504,9 +552,31 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
         name: "refunds".into(),
         summary: "  ".into(),
         by: None,
-        keep: vec![],
-        report: String::new(),
+        // The first close could not tidy the worker: it stays.
+        keep: vec!["s-worker".into()],
+        report: "kept cart".into(),
         frozen: false,
+    };
+    client
+        .call::<RecordsCloseMission>(close.clone())
+        .await
+        .unwrap();
+    let left = until(&mut updates, |s| {
+        s.missions.iter().any(|m| m.closed_on.is_some())
+            && s.agents.iter().any(|a| a.left_by.is_some())
+    })
+    .await;
+    let worker = left.agents.iter().find(|a| a.session_id == "s-worker");
+    let worker = worker.unwrap();
+    assert_eq!(worker.left_by.as_deref(), Some("refunds"));
+    assert_eq!(worker.mission, None);
+    assert_eq!(worker.parent.as_deref(), Some("s-lead"));
+    assert!(volee_proto::mission::resumed(&left, "refunds"));
+
+    // Closing it again takes the worker up, and closes no second mission.
+    let close = CloseMissionParams {
+        keep: vec![],
+        ..close
     };
     client
         .call::<RecordsCloseMission>(close.clone())
@@ -602,7 +672,10 @@ async fn finished_work_stays_listed_after_its_agent_ended() {
             mission: None,
             objective: None,
             parent: None,
+            task: None,
             cwd: work.clone(),
+            left_by: None,
+            branch: None,
         })
         .await
         .unwrap();
@@ -716,6 +789,7 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
         session: session.to_owned(),
         role,
         source: RoleSource::Linked,
+        by: None,
     };
     let said = client
         .call::<RolesLink>(link("alpha", Role::Lead))
@@ -813,4 +887,371 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
         (beta.unwrap().parent.clone(), beta.unwrap().role_source),
         (None, Some(RoleSource::Linked))
     );
+
+    // A linked mission outlives the session of its coordinator: only closing
+    // it takes it away.
+    client
+        .call::<RolesLink>(link(
+            "s-gamma",
+            Role::Coordinator {
+                mission: "payouts".to_owned(),
+                objective: Some("Pay people".to_owned()),
+                lead: Some("alpha".to_owned()),
+            },
+        ))
+        .await
+        .unwrap();
+    until(&mut updates, |s| {
+        s.missions.iter().any(|m| m.name == "payouts")
+    })
+    .await;
+    client
+        .call::<RolesLink>(link(
+            "s-beta",
+            Role::Worker {
+                mission: Some("payouts".to_owned()),
+                lead: None,
+            },
+        ))
+        .await
+        .unwrap();
+    harness.set(vec![listed("s-alpha", "alpha"), listed("s-beta", "beta")]);
+    let gone = until(&mut updates, |s| {
+        s.agents.iter().all(|a| a.session_id != "s-gamma")
+            && s.agents
+                .iter()
+                .any(|a| a.mission.as_deref() == Some("payouts"))
+    })
+    .await;
+    let open = gone.missions.iter().find(|m| m.name == "payouts");
+    assert_eq!(open.unwrap().closed_on, None);
+    client
+        .call::<RecordsCloseMission>(CloseMissionParams {
+            name: "payouts".into(),
+            summary: String::new(),
+            by: None,
+            keep: vec!["s-beta".into()],
+            report: String::new(),
+            frozen: false,
+        })
+        .await
+        .unwrap();
+    // Read right after the answer: it is closed, and says what it left.
+    let now = Client::connect(&socket)
+        .await
+        .unwrap()
+        .call::<UiSubscribe>(Empty {})
+        .await
+        .unwrap();
+    let payouts: Vec<_> = now
+        .missions
+        .iter()
+        .filter(|m| m.name == "payouts")
+        .collect();
+    assert_eq!(payouts.len(), 1);
+    assert!(payouts[0].closed_on.is_some());
+    assert_eq!(payouts[0].summary.as_deref(), Some("Pay people"));
+    let beta = now
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-beta")
+        .unwrap();
+    assert_eq!(beta.left_by.as_deref(), Some("payouts"));
+    assert_eq!(beta.mission, None);
+    assert_eq!(beta.parent.as_deref(), Some("s-alpha"));
+    let kept = std::fs::read_to_string(&roles_file).unwrap();
+    assert!(!kept.contains("payouts"), "{kept}");
+}
+
+/// An agent is told what it is for: the task of its launch goes to a model
+/// (a fake `claude` here), and the line comes back in the snapshot, in the
+/// language asked for. Without a model it is the first sentence.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn an_agent_is_described_from_its_launch_task() {
+    use std::os::unix::fs::PermissionsExt;
+    use volee_proto::ui::DescribedBy;
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let work = root.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    // A model that writes down what it was asked, and answers.
+    let asked = root.join("asked.txt");
+    let claude = root.join("claude");
+    std::fs::write(
+        &claude,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$2\" >> '{}'\necho '{{\"result\":\"\\\"Corrige le bug du paiement.\\\"\",\"is_error\":false}}'\n",
+            asked.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut evidence = EvidenceSources::default();
+    evidence.settings.claude.command = claude.to_string_lossy().into_owned();
+    evidence.settings.descriptions.language = Some("french".to_owned());
+
+    let listed = |id: &str, name: &str| ListedSession {
+        alive: true,
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), &work, AgentState::Working)
+    };
+    let harness = Arc::new(FakeHarness::default());
+    harness.set(vec![listed("s-pay", "pay"), listed("s-other", "scratch")]);
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence,
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    for _ in 0..TRIES {
+        if TcpStream::connect(addr).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    client
+        .call::<RecordsPut>(LaunchRecord {
+            id: "s-pay".to_owned(),
+            kind: Place::Worker,
+            name: "pay".to_owned(),
+            session_id: Some("s-pay".to_owned()),
+            task: Some("Fix the payment bug that charges a cart twice".to_owned()),
+            cwd: work.clone(),
+            ..LaunchRecord::default()
+        })
+        .await
+        .unwrap();
+    let described = until(&mut updates, |s| {
+        let has = |id: &str| {
+            s.agents
+                .iter()
+                .any(|a| a.session_id == id && a.description.is_some())
+        };
+        has("s-pay") && has("s-other")
+    })
+    .await;
+    let line = described
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-pay")
+        .and_then(|a| a.description.clone())
+        .unwrap();
+    assert_eq!(line.text, "Corrige le bug du paiement");
+    assert_eq!(line.by, DescribedBy::Model);
+    // The model read the task and was told the language.
+    let prompt = std::fs::read_to_string(&asked).unwrap();
+    assert!(prompt.contains("Fix the payment bug"), "{prompt}");
+    assert!(prompt.contains("Write it in french."), "{prompt}");
+
+    // An agent with only a name is not worth a call: its name is the line.
+    let other = described.agents.iter().find(|a| a.session_id == "s-other");
+    assert_eq!(other.unwrap().description.as_ref().unwrap().text, "scratch");
+    assert_eq!(
+        prompt.matches("<task>").count(),
+        1,
+        "one call, for the one agent with a task"
+    );
+}
+
+/// What a fake agent started, stopped with the test whatever its end: on
+/// success and on a panic by `drop`. A test that is killed drops nothing, so
+/// the script also ends alone, once the test's process is gone or its own
+/// deadline has passed.
+struct Launched {
+    agent: std::process::Child,
+    stop: std::path::PathBuf,
+    script: Option<String>,
+}
+
+fn runs(pid: &str) -> bool {
+    std::process::Command::new("kill")
+        .args(["-0", pid])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+impl Drop for Launched {
+    fn drop(&mut self) {
+        // The script stops what it runs, then ends.
+        std::fs::write(&self.stop, "").ok();
+        if let Some(script) = &self.script {
+            for _ in 0..50 {
+                if !runs(script) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+        self.agent.kill().ok();
+        self.agent.wait().ok();
+    }
+}
+
+/// What the journey does, without Claude: a fake agent (a process with the
+/// launch record of its session) detaches a real `/bin/bash` script that runs
+/// a copy of `sleep`, the only one to show the session. The daemon lists it under
+/// the agent while it runs, also once the agent is gone, then says it ended.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let paths = Paths::rooted(root.join("volee"));
+    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    let database = paths.database();
+    let work = root.join("shop");
+    common::repository(&work);
+    let tag = format!("test-{}", std::process::id());
+    // Under its own name: on some Linux systems one program is all of the
+    // system's, and its name says which.
+    let copy = root.join("sleep");
+    std::fs::copy("/bin/sleep", &copy).unwrap();
+    let mut launched = Launched {
+        agent: std::process::Command::new(&copy)
+            .arg("60")
+            .env("VOLEE_LAUNCH", &tag)
+            .spawn()
+            .unwrap(),
+        stop: root.join("stop"),
+        script: None,
+    };
+
+    let harness = Arc::new(FakeHarness::default());
+    let session = |alive: bool| ListedSession {
+        alive,
+        pid: alive.then_some(launched.agent.id()),
+        name: Some("pay".to_owned()),
+        ..ListedSession::new(SessionKey::claude("s-pay"), &work, AgentState::Working)
+    };
+    let (running, gone) = (session(true), session(false));
+    harness.set(vec![running]);
+    let listener = UnixListener::bind(&paths.socket).unwrap();
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let socket = paths.socket.clone();
+    let config = Config {
+        paths,
+        clock: Arc::new(ManualClock::at(10_000)),
+        harnesses: vec![],
+        harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
+        evidence: EvidenceSources::default(),
+        hook_server: Some(HookServerConfig {
+            addr,
+            token: TOKEN.into(),
+            database: database.clone(),
+            hold: HoldSettings {
+                permission_timeout: Duration::from_secs(600),
+            },
+        }),
+        agents_view: Some(AgentsViewConfig {
+            poll_interval: Duration::from_millis(100),
+            database,
+        }),
+    };
+    tokio::spawn(Daemon::serve(listener, config));
+    let mut client = Client::connect(&socket).await.unwrap();
+    let mut updates = client.take_notifications().unwrap();
+    client
+        .call::<RecordsPut>(LaunchRecord {
+            id: tag.clone(),
+            kind: Place::Worker,
+            name: "pay".to_owned(),
+            session_id: Some("s-pay".to_owned()),
+            cwd: work.clone(),
+            ..LaunchRecord::default()
+        })
+        .await
+        .unwrap();
+    let script = root.join("gate.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "'{2}' 60 &\nwhile [ ! -f '{0}/stop' ] && kill -0 {1} 2>/dev/null \
+             && [ $SECONDS -lt 60 ]; do\n  sleep 0.2\ndone\nkill $!\n",
+            root.display(),
+            std::process::id(),
+            copy.display()
+        ),
+    )
+    .unwrap();
+    let started = std::process::Command::new("sh")
+        .args(["-c", "nohup /bin/bash \"$0\" >/dev/null 2>&1 & echo $!"])
+        .arg(&script)
+        // The background service gave its session the record of another agent.
+        .env("VOLEE_LAUNCH", "another-launch")
+        .env("CLAUDE_CODE_SESSION_ID", "s-pay")
+        .output()
+        .unwrap();
+    let id = String::from_utf8(started.stdout).unwrap().trim().to_owned();
+    launched.script = Some(id.clone());
+    // An interface that opens while everything rests: nothing but its opening
+    // makes the daemon look at the programs. (The description of the agent is
+    // written by then.)
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    client.call::<UiSubscribe>(Empty {}).await.unwrap();
+
+    let drones = |s: &Snapshot| -> Vec<Drone> {
+        let pay = s.agents.iter().find(|a| a.session_id == "s-pay");
+        pay.map(|a| a.drones.clone()).unwrap_or_default()
+    };
+    let shown = tokio::time::timeout(
+        Duration::from_secs(15),
+        until(&mut updates, |s| !drones(s).is_empty()),
+    )
+    .await
+    .expect("the script is listed soon after the interface opened");
+    let only = &drones(&shown)[0];
+    assert_eq!((&only.id, only.kind.as_str()), (&id, "gate.sh"));
+    assert_eq!(only.source, DroneSource::Program);
+    assert_eq!(only.ended_at, None);
+    // It stays the only one, running, over two more readings of the table, the
+    // agent's end included.
+    let end = tokio::time::Instant::now() + Duration::from_secs(11);
+    launched.agent.kill().unwrap();
+    launched.agent.wait().unwrap();
+    harness.set(vec![gone]);
+    while tokio::time::Instant::now() < end {
+        if let Ok(Some(n)) = tokio::time::timeout(Duration::from_secs(1), updates.recv()).await {
+            let now = drones(&serde_json::from_value(n.params).unwrap());
+            assert_eq!(now.len(), 1, "{now:?}");
+            assert_eq!(now[0].ended_at, None, "{now:?}");
+        }
+    }
+    std::fs::write(root.join("stop"), "").unwrap();
+    until(&mut updates, |s| {
+        drones(s).iter().all(|d| d.ended_at.is_some())
+    })
+    .await;
+    assert!(!runs(&id), "the daemon says it ended while it runs");
 }

@@ -3,7 +3,7 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  subagents 1  ·  on their own 2
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
@@ -29,24 +29,24 @@ expression: "screen(&mut app, width, height)"
 │ role     worker              │ ┃                                    ┃ Opus 5.5              ┃  │ Haiku 4.5             │  │ Opus 5.5              │  ┃│                                    │
 │ changes  +212 −18 ↑3         │ ┃                                    ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │  ┃│                                    │
 │ where    a terminal          │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │  ┃│                                    │
-│                              │ ┃                                    ┃ Bash: pytest tests/o… ┃  │                       │  │ Edit: src/cart/CartP… │  ┃│                                    │
+│                              │ ┃                                    ┃ Bash: pytest tests/o… ┃  │ Documents the orders… │  │ Edit: src/cart/CartP… │  ┃│                                    │
 │ ◇ cart totals                │ ┃                                    ┃                       ┃  │                       │  │                       │  ┃│                                    │
-│                              │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
-│                              │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
+│ ◎ watch the build            │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
+│ ▫ gate.sh                    │ ┃                                      ╰─◎ watch the… ● 4 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▷ cargo tes… ● 5 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─▫ gate.sh    ● 30 min                                                        ┃│                                    │
 │                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
+│                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 1 old sub╭─ ␣ leader · esc closes ────────────────────────────────────╮╯
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old lau╭─ ␣ leader · esc closes ────────────────────────────────────╮╯
 ╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ a agents…        lead, worker, mission, link, end          │╮
 │ Bash  pytest tests/orders -q                                                                                                 │ g git…           changes, review, fix, merge               ││
 │       Run the order tests                                                                                                    │ o open           everything volee knows of it              ││
-│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                │ u interface…     theme, setup, demo                        ││
+│ y allow once  a always  n deny  r reason  t terminal  o whole                                                                │ u interface…     theme, sound, setup, demo                 ││
 │                                                                                                                              │ k keys           every key of this screen (also ?)         ││
 │ shop-api · feat/orders · worker of checkout                                                                                  │ n messages       your messages, questions first            ││
 │ ↵ View    L Link    o Open its card    / Filter                                                                              │ q quit           the daemon keeps running                  ││

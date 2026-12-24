@@ -175,4 +175,4 @@ def run(j):
 
 
 if __name__ == "__main__":
-    J.main("rex-paths", run, sandbox="alpha", description=__doc__)
+    J.main("rex-paths", run, sandbox="alpha", description=__doc__, rex=True)

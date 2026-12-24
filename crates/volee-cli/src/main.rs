@@ -61,6 +61,40 @@ enum Command {
         #[command(subcommand)]
         role: LinkRole,
     },
+    /// Merge the finished work of an agent, as `space g m` then `y` does. An
+    /// agent is refused, unless it is a lead, for an agent under it.
+    Merge {
+        /// The agent: its name, or the start of its session id.
+        agent: String,
+        /// Check everything, say what would happen, and merge nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Remove a worktree whose work landed, as `c` then `y` does in Worktrees.
+    /// Its branch stays. An agent is refused, unless it is a lead, for the
+    /// worktree of an agent under it.
+    Tidy {
+        /// The worktree: its path, its folder or its branch.
+        worktree: String,
+        /// Check everything, say what would happen, and remove nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Answer the question an agent asked with its question tool, held in
+    /// volee, as in the interface. An agent is refused, unless it is the lead
+    /// above the one that asks and you let it (`lead = { answers = true }` in
+    /// config.lua). Never a permission, which stays yours.
+    Answer {
+        /// The agent that asks: its name, or the start of its session id.
+        agent: String,
+        /// The question, by the id its report gives: an agent must say it.
+        #[arg(long)]
+        question: Option<String>,
+        /// One answer per question, in order: the words, or the number of the
+        /// choice.
+        #[arg(required = true)]
+        answers: Vec<String>,
+    },
     /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
@@ -135,6 +169,9 @@ enum Command {
     /// List the themes of the terminal interface, or choose one.
     #[command(subcommand)]
     Theme(ThemeCommand),
+    /// The sound played when an agent needs you: see it, choose it, try it.
+    #[command(subcommand)]
+    Sound(SoundCommand),
     /// Open a command in a pane beside this one, typed at a shell's prompt
     /// and not run: the person presses Enter. With `--project <path>` (and
     /// `--ignore <path> --because <why>`), the whole list of projects for the
@@ -195,6 +232,28 @@ enum ThemeCommand {
     Set {
         /// A theme of `theme ls`.
         name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum SoundCommand {
+    /// What plays, for what, and which player.
+    Status,
+    /// List the system sounds you can name.
+    Ls,
+    /// Play the sound of a kind once, whatever it is switched on or off.
+    Test {
+        /// `question` (default), `permission` or `finished`.
+        kind: Option<String>,
+    },
+    /// Choose a setting (`config.lua` wins over it): `enabled on|off`,
+    /// `volume 0..100`, `name <sound or file>`, and
+    /// `<question|permission|finished>.<enabled|name> <value>`.
+    Set {
+        /// The setting.
+        key: String,
+        /// Its value.
+        value: String,
     },
 }
 
@@ -448,7 +507,9 @@ enum MissionCommand {
     },
     /// Close a mission, as `space a c` does: refused while a worker of it is
     /// working or waits for you; its finished agents are stopped, a worker's
-    /// worktree is removed only when its work landed, branches stay.
+    /// worktree is removed only when its work landed, with the local branch
+    /// volee created for it; every other branch stays. The programs proven to
+    /// be left by its agents are asked to quit.
     Close {
         /// The mission's name.
         name: String,
@@ -536,6 +597,13 @@ fn main() -> ExitCode {
         Command::Propose { command } => cmd::launch::propose(&command),
         Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
         Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
+        Command::Sound(SoundCommand::Status) => report(cmd::sound::status()),
+        Command::Sound(SoundCommand::Ls) => {
+            cmd::sound::list();
+            ExitCode::SUCCESS
+        }
+        Command::Sound(SoundCommand::Test { kind }) => report(cmd::sound::test(kind.as_deref())),
+        Command::Sound(SoundCommand::Set { key, value }) => report(cmd::sound::set(&key, &value)),
         command => async_main(command),
     }
 }
@@ -574,6 +642,13 @@ fn async_main(command: Command) -> ExitCode {
             Command::Daemon(DaemonCommand::Install { print }) => cmd::login::install(print),
             Command::Daemon(DaemonCommand::Uninstall) => cmd::login::uninstall(),
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
+            Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
+            Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
+            Command::Answer {
+                agent,
+                question,
+                answers,
+            } => cmd::answer::run(agent, question, answers).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {
                 action: None,
@@ -618,6 +693,7 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Launch(_)
             | Command::Propose { .. }
             | Command::Theme(_)
+            | Command::Sound(_)
             | Command::Events { .. } => {
                 unreachable!("these commands run without the async runtime")
             }

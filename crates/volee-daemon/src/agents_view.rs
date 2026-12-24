@@ -142,6 +142,8 @@ struct Inner {
     /// Whether the last listing failed, so that a failure is logged once.
     failing: bool,
     memory: Memory,
+    /// The living agents with no card, because their project is ignored.
+    unseen: Vec<AgentCard>,
     /// How many readings succeeded, so that the first one always counts.
     read_count: u64,
 }
@@ -227,6 +229,12 @@ impl Agents {
         self.get(Duration::MAX).await
     }
 
+    /// The living agents of the last reading that have no card, because their
+    /// project is ignored: they work somewhere all the same.
+    pub(crate) async fn unseen(&self) -> Vec<AgentCard> {
+        self.inner.lock().await.unseen.clone()
+    }
+
     /// The agents, read again first when the last reading is older than
     /// `max_age`.
     pub(crate) async fn get(&self, max_age: Duration) -> AgentsView {
@@ -267,18 +275,21 @@ impl Agents {
             let mut cards = cards(&listing, &sources, &mut memory);
             let ended = ended_cards(&listing, &sources, &mut memory);
             // A directory no session is in any more costs nothing to forget.
-            memory.facts.retain(|cwd, _| {
-                listing.sessions.iter().any(|s| &s.cwd == cwd)
-                    || ended.iter().any(|c| &c.cwd == cwd)
-            });
+            memory
+                .facts
+                .retain(|cwd, _| cards.iter().chain(&ended).any(|card| &card.cwd == cwd));
             cards.extend(ended);
-            cards.retain(|card| !sources.ignored.covers(&card.cwd));
-            (cards, memory)
+            let (mut unseen, cards): (Vec<_>, Vec<_>) = cards
+                .into_iter()
+                .partition(|card| sources.ignored.covers(&card.cwd));
+            unseen.retain(|card| card.alive);
+            (cards, unseen, memory)
         })
         .await;
         match built {
-            Ok((mut cards, memory)) => {
+            Ok((mut cards, unseen, memory)) => {
                 sort(&mut cards);
+                inner.unseen = unseen;
                 inner.memory = memory;
                 let changed = inner.view.agents != cards || inner.view.error.is_some();
                 inner.view = AgentsView {
@@ -410,9 +421,58 @@ fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<Agent
     listing
         .sessions
         .iter()
-        .filter(|session| !crate::review::is_review_session(session.name.as_deref()))
-        .map(|session| card(session, sources, memory))
+        .filter(|session| {
+            !crate::review::is_review_session(session.name.as_deref())
+                && !crate::describe::is_description_session(session.name.as_deref())
+        })
+        .map(|session| card(&where_it_worked(session, sources), sources, memory))
         .collect()
+}
+
+/// How many of a session's last hooks are read to know where it worked.
+const RECENT: u32 = 10;
+
+/// An ended session with the directory it worked in. Claude Code (2.1.357)
+/// lists a background session that ended in the directory it was launched
+/// from, the main checkout, even when it worked in a worktree: read there,
+/// its branch is the base and its finished work cannot be seen or merged. Its
+/// last hook names the right one, taken only while it exists and belongs to
+/// the same project.
+fn where_it_worked<'a>(
+    session: &'a ListedSession,
+    sources: &Sources,
+) -> std::borrow::Cow<'a, ListedSession> {
+    use std::borrow::Cow;
+    if session.alive {
+        return Cow::Borrowed(session);
+    }
+    let last = sources.store.as_deref().and_then(|store| {
+        let store = store.lock().unwrap_or_else(PoisonError::into_inner);
+        store
+            .hook_events(&HookFilter {
+                session_id: Some(session.key.id.clone()),
+                limit: Some(RECENT),
+            })
+            .ok()?
+            .into_iter()
+            // A session resumed from elsewhere starts there, and works where
+            // it worked before.
+            .rfind(|event| event.event != "SessionStart")?
+            .cwd
+            .map(PathBuf::from)
+    });
+    match last {
+        Some(cwd)
+            if cwd != session.cwd
+                && cwd.is_dir()
+                && crate::ignored::project_of(&cwd) == crate::ignored::project_of(&session.cwd) =>
+        {
+            let mut session = session.clone();
+            session.cwd = cwd;
+            Cow::Owned(session)
+        }
+        _ => Cow::Borrowed(session),
+    }
 }
 
 /// How long a launched session that is not listed and said nothing has
@@ -772,7 +832,7 @@ fn git_facts(
         && facts.unique > 0
         && let Some(tip) = &delivery.tip
     {
-        match pull_request_state(sources, git, &info.main_checkout, branch, tip) {
+        match pull_request_state(sources, git, &info.main_checkout, branch, base, tip) {
             PrAnswer::Merged(pull_request) => {
                 facts.merged = true;
                 facts.merge_source = Some("pull-request".to_owned());
@@ -856,6 +916,7 @@ fn pull_request_state(
     git: &dyn Git,
     repo: &Path,
     branch: &str,
+    base: &str,
     tip: &str,
 ) -> PrAnswer {
     let Some(forge) = sources.forge.as_deref() else {
@@ -889,6 +950,10 @@ fn pull_request_state(
             tip,
         },
     );
+    // Merged into another branch, the base still lacks the work.
+    let asked = asked.map(|found| {
+        found.filter(|pr| pr.state != PrState::Merged || pr.base.as_deref() == Some(base))
+    });
     let cached = match asked {
         Ok(Some(pull_request)) => CachedPullRequest {
             state: pr_state_name(pull_request.state).to_owned(),

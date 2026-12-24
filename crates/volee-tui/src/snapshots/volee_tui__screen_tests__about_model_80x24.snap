@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: by_model
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ◉ 1 waits for you   ◇ 2 without a role  ·  L links them     leads 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TR┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━┓
+┃    ┃                                                                    ┃    ┃
+┃   ├┃  about      Rebuilds the checkout page                             ┃8%  ┃
+┃   ╰┃  role       worker                                                 ┃8%  ┃
+┃    ┃  state      ● working 3 min                                        ┃8%  ┃
+┃    ┃  mission    checkout                                               ┃n   ┃
+┃    ┃  repo       shop-web                                               ┃n   ┃
+┃    ┃  branch     feat/checkout                                          ┃n   ┃
+┃    ┃  base       main                                                   ┃in  ┃
+┃    ┃  changes    +96 −4 ↑1                                              ┃n   ┃
+┃    ┃  model      Opus 5.5                                               ┃8%  ┃
+┃ ▸  ┃  ctx        22%                                                    ┃2%  ┃
+┗━━━━┃  directory  /work/shop-web                                         ┃w ━━┛
+╭─ ▸ ┃  process    48000                                                  ┃in ─╮
+│ Edi┃  session    web-checkout                                           ┃    │
+│    ┃                                                                    ┃    │
+│    ┃  Edit: src/cart/CartPage.tsx                                       ┃    │
+│ sho┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
+│ ↵ View    L Link    o Open its card    / Filter                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   web-checkout                                                esc close

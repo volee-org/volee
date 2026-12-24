@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
 use volee_proto::blocking;
-use volee_proto::records::{CloseParams, LaunchRecord, RecordsClose, RecordsPut};
+use volee_proto::records::{
+    CloseParams, LAUNCH_VARIABLE, LaunchRecord, NewBranch, RecordsClose, RecordsPut,
+};
 
 use super::{Plan, Setup, Where};
 use crate::app::Report;
@@ -126,6 +128,9 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
         return failed(why);
     }
     let note = plan.fetch.as_deref().and_then(fetch);
+    let mut plan = plan.clone();
+    plan.record.branch = new_branch(&plan.record);
+    let plan = &plan;
     // Before the session starts, so that its first hook finds it linked.
     if let Err(why) = put(setup, plan.record.clone()) {
         return failed(format!("the daemon did not take the record: {why}"));
@@ -146,6 +151,25 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             failed(why)
         }
     }
+}
+
+/// The branch `claude -w` makes for a worker, when no branch has its name
+/// yet: a proof, written before the launch, that it is this launch's. When
+/// git does not answer, nothing is claimed.
+fn new_branch(record: &LaunchRecord) -> Option<NewBranch> {
+    use volee_git::Git;
+    if record.kind != volee_proto::ui::Place::Worker {
+        return None;
+    }
+    let name = format!("worktree-{}", record.name);
+    let absent = volee_git::GitCli::new()
+        .branch_tip(&record.cwd, &name)
+        .is_ok_and(|tip| tip.is_none());
+    let absent_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .and_then(|since| i64::try_from(since.as_millis()).ok())?;
+    absent.then_some(NewBranch { name, absent_at })
 }
 
 fn kind(plan: &Plan) -> &'static str {
@@ -195,9 +219,11 @@ pub(super) fn spoken(name: &str) -> &str {
 }
 
 /// The variables of a client that runs inside a Claude Code session are about
-/// that session, not about the one that starts.
+/// that session, not about the one that starts. So is the launch of the agent
+/// the client runs under.
 pub(crate) fn about_a_session(name: &str) -> bool {
-    name == "CLAUDECODE"
+    name == LAUNCH_VARIABLE
+        || name == "CLAUDECODE"
         || name == "CLAUDE_PID"
         || name == "CLAUDE_EFFORT"
         || name.starts_with("CLAUDE_CODE_")
@@ -212,18 +238,26 @@ pub(super) fn background(
     env: &[(String, String)],
     client: &volee_mux::Vars,
 ) -> Result<String, String> {
+    let out = exec::run(background_command(argv, cwd, env, client), "", BACKGROUND)?;
+    background_id(&out)
+        .ok_or_else(|| format!("claude did not say the session it started: {}", out.trim()))
+}
+
+/// The command of [`background`]. `env` is set last: it wins over what is
+/// removed from the client's variables.
+fn background_command(
+    argv: &[String],
+    cwd: &Path,
+    env: &[(String, String)],
+    client: &volee_mux::Vars,
+) -> Command {
     let mut command = Command::new(&argv[0]);
-    command
-        .arg("--bg")
-        .args(&argv[1..])
-        .current_dir(cwd)
-        .envs(env.iter().map(|(k, v)| (k, v)));
+    command.arg("--bg").args(&argv[1..]).current_dir(cwd);
     for name in client.keys().filter(|n| about_a_session(n)) {
         command.env_remove(name);
     }
-    let out = exec::run(command, "", BACKGROUND)?;
-    background_id(&out)
-        .ok_or_else(|| format!("claude did not say the session it started: {}", out.trim()))
+    command.envs(env.iter().map(|(k, v)| (k, v)));
+    command
 }
 
 fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
@@ -323,6 +357,8 @@ pub fn propose(
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsStr;
+
     use super::*;
 
     #[test]
@@ -335,10 +371,63 @@ mod tests {
     }
 
     #[test]
+    fn only_a_branch_that_does_not_exist_yet_is_claimed() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            let out = Command::new("git")
+                .arg("-C")
+                .arg(dir.path())
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(["-c", "commit.gpgsign=false"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+        };
+        let mut record = LaunchRecord {
+            kind: volee_proto::ui::Place::Worker,
+            name: "cart".to_owned(),
+            cwd: dir.path().to_owned(),
+            ..LaunchRecord::default()
+        };
+        // Not a repository: git cannot say.
+        assert_eq!(new_branch(&record), None);
+        git(&["init", "-q", "-b", "main"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "root"]);
+        let made = new_branch(&record).unwrap();
+        assert_eq!(made.name, "worktree-cart");
+        assert!(made.absent_at > 0);
+        git(&["branch", "worktree-cart"]);
+        assert_eq!(new_branch(&record), None, "it is somebody else's");
+        record.name = "other".to_owned();
+        record.kind = volee_proto::ui::Place::Mission;
+        assert_eq!(new_branch(&record), None);
+    }
+
+    #[test]
     fn the_background_id_is_read_from_what_claude_prints() {
         // As Claude Code 2.1.346 prints it.
         let out = "Starting background service…\nbackgrounded · 28ea197e · vt4-probe\n  claude attach 28ea197e    open in this terminal\n";
         assert_eq!(background_id(out).as_deref(), Some("28ea197e"));
         assert_eq!(background_id("error: no"), None);
+    }
+
+    #[test]
+    fn a_background_session_carries_its_own_launch_not_the_clients() {
+        let client = [("VOLEE_LAUNCH", "the-lead"), ("CLAUDECODE", "1")]
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .into();
+        let argv = ["claude".to_owned(), "--name".to_owned()];
+        let variables = |env: &[(String, String)]| {
+            background_command(&argv, Path::new("/"), env, &client)
+                .get_envs()
+                .map(|(k, v)| (k.to_owned(), v.map(ToOwned::to_owned)))
+                .collect::<std::collections::HashMap<_, _>>()
+        };
+        let own = variables(&[(LAUNCH_VARIABLE.to_owned(), "own".to_owned())]);
+        assert_eq!(own[OsStr::new("VOLEE_LAUNCH")], Some("own".into()));
+        assert_eq!(own[OsStr::new("CLAUDECODE")], None);
+        // A session that is no recorded launch carries none.
+        assert_eq!(variables(&[])[OsStr::new("VOLEE_LAUNCH")], None);
     }
 }

@@ -129,7 +129,7 @@ pub fn parse_listing(stdout: &[u8]) -> Result<Listing, ParseError> {
 ///
 /// | `state` | volee state |
 /// | --- | --- |
-/// | `working` | working |
+/// | `working` | working while the process is busy; idle when the process says `idle` (the session ended its turn without saying it was done: measured on 2.1.353, a coordinator showed `status: idle, state: working` for hours); stopped when no process runs |
 /// | `blocked` | needs input, with `input_request` of `waitingFor`; with no `waitingFor` it is a session at rest at its prompt: idle |
 /// | `done` | done while the process is alive ("ready for the next prompt"), stopped otherwise |
 /// | `failed` | failed |
@@ -167,7 +167,14 @@ pub fn session_state(
         )
     };
     match state.map(str::trim) {
-        Some("working") => AgentState::Working,
+        // `state` is what the session last said of its task; `status` is
+        // what its process does now. A process at rest runs no turn.
+        Some("working") => match status.map(str::trim) {
+            _ if !alive => AgentState::Stopped,
+            Some("idle") => AgentState::Idle,
+            Some("waiting") => needs_input(),
+            _ => AgentState::Working,
+        },
         Some("blocked") => needs_input(),
         Some("done") if alive => AgentState::Done,
         Some("done" | "stopped") => AgentState::Stopped,
@@ -341,6 +348,30 @@ mod tests {
         assert_eq!(
             session_state(Some("blocked"), None, None, false),
             AgentState::Stopped
+        );
+    }
+
+    #[test]
+    fn a_session_whose_process_rests_is_never_shown_working() {
+        assert_eq!(
+            session_state(Some("working"), Some("idle"), None, true),
+            AgentState::Idle
+        );
+        assert_eq!(
+            session_state(Some("working"), Some("busy"), None, true),
+            AgentState::Working
+        );
+        assert_eq!(
+            session_state(Some("working"), None, None, true),
+            AgentState::Working
+        );
+        assert_eq!(
+            session_state(Some("working"), None, None, false),
+            AgentState::Stopped
+        );
+        assert_eq!(
+            session_state(Some("working"), Some("waiting"), Some("input needed"), true),
+            needs(InputRequest::Question)
         );
     }
 

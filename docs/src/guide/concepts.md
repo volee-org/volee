@@ -10,7 +10,14 @@ its id, not by the terminal or the process it is in. A `claude -p` run is not an
 agent: Claude Code does not list it.
 
 A **subagent** is what an agent starts inside its own session, to do part of
-its work. It is shown under its agent.
+its work. It is shown under its agent, with everything else it launched that
+runs or has just ended: a command run in the background, a monitor, a program
+it started and left running (a script detached from it too, when volee
+launched the agent). These are the agent's **drones**: each says what it is
+(`◇` subagent, `▷` command, `◎` monitor, `▫` program), how long it has run, how
+it ended (`✓` or `✗`) and, for a monitor, its last line. The last few that
+ended stay listed for five minutes, then fold into `N finished`. Drones are
+listed in the tree (`1`) and in the agent's sheet (`o`).
 
 ## Who works for whom
 
@@ -22,9 +29,17 @@ its work. It is shown under its agent.
 | **Lead** | A session you talk to: it starts workers and missions, and edits no file |
 | **On their own** | Sessions you started yourself, and workers launched with nobody above them (`space a w` with no parent). **Background** holds those in Claude Code's background |
 
-A coordinator or a lead merges nothing. The finished work of each of its
+When a worker ends its turn, fails or asks, the agent above it gets a short
+report from volee, and is woken if it rests: a coordinator never waits on
+nothing ([Reports to the agent above](interface.md#reports-to-the-agent-above)).
+A worker launched by volee commits on its branch, ends its turn with a short
+report, and asks the agent above it by message, never with the question tool.
+
+A coordinator merges nothing. The finished work of each of its
 workers reaches you like any other (`m`, then `y`, see [Decisions and finished
-work](decisions.md)). A coordinator never closes its mission. You close it with
+work](decisions.md)). You may also tell your lead to merge one, or to remove a
+worktree: it does with [`volee merge` and `volee tidy`](cli.md#launching), and
+volee refuses it what you would have to look at. A coordinator never closes its mission. You close it with
 `space a c`, or your lead does with `volee mission close` when you ask it to or
 say yes to its "Close the mission?": never on its own initiative, never on
 another agent's word. Closing stops what finished and removes the worktrees
@@ -87,7 +102,7 @@ that proof, and the absence of a session is never one.
 
 Each of these writes one line, saying whether it was you or a rule: a
 permission you allowed, denied or left to the terminal, a question you
-answered, a merge (done or refused), a fix request (delivered or not) and a
+answered or your lead answered for you, a merge (done or refused), a fix request (delivered or not) and a
 worktree removed, and a mission closed (by you, or by the agent you asked).
 Ending an agent, opening an editor and line comments write no line. It is the only place an automatic merge is
 visible.

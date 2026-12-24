@@ -843,6 +843,91 @@ impl Git for GitCli {
         Ok(())
     }
 
+    fn branch_tip(&self, repo: &Path, branch: &str) -> Result<Option<String>, GitError> {
+        self.commit_of(repo, &format!("refs/heads/{branch}"))
+    }
+
+    fn branch_created_at(&self, repo: &Path, branch: &str) -> Result<Option<i64>, GitError> {
+        let completed = self
+            .git(repo)
+            .args([
+                "reflog",
+                "show",
+                "--date=unix",
+                "--format=%gd %gs",
+                &format!("refs/heads/{branch}"),
+            ])
+            .run()?;
+        if completed.code != Some(0) {
+            return Ok(None);
+        }
+        let text = completed.text()?;
+        // `refs/heads/x@{1798081609} branch: Created from ...`
+        let mut created = text.lines().filter_map(|line| {
+            let (when, _) = line.split_once(" branch: Created from ")?;
+            let seconds = when.rsplit_once("@{")?.1.strip_suffix('}')?;
+            seconds.parse::<i64>().ok()
+        });
+        Ok(created.next().filter(|_| created.next().is_none()))
+    }
+
+    fn worktree_created_at(&self, path: &Path) -> Result<Option<i64>, GitError> {
+        let log = self
+            .git(path)
+            .args(["rev-parse", "--git-path", "logs/HEAD"])
+            .run()?
+            .success()?
+            .text()?;
+        let Ok(text) = fs::read_to_string(path.join(log.trim())) else {
+            return Ok(None);
+        };
+        // `<old> <new> <name> <email> <seconds> <zone>\t<message>`: the first
+        // line of a new worktree comes from no commit.
+        let first = text.lines().next().unwrap_or_default();
+        let who = first.split('\t').next().unwrap_or_default();
+        let from_nothing = who
+            .split(' ')
+            .next()
+            .is_some_and(|old| old.len() >= 40 && old.bytes().all(|b| b == b'0'));
+        Ok(who
+            .rsplit(' ')
+            .nth(1)
+            .filter(|_| from_nothing)
+            .and_then(|seconds| seconds.parse().ok()))
+    }
+
+    fn delete_branch(&self, repo: &Path, branch: &str, tip: &str) -> Result<(), GitError> {
+        self.check_branch_name(repo, branch)?;
+        let kept = |reason: String| GitError::BranchKept {
+            branch: branch.to_owned(),
+            reason,
+        };
+        // An empty or short id would make git check nothing, or something else.
+        if !matches!(tip.len(), 40 | 64) || !tip.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(kept(format!("`{tip}` is not a full commit id")));
+        }
+        if let Some(worktree) = self
+            .worktrees(repo)?
+            .into_iter()
+            .find(|worktree| worktree.branch.as_deref() == Some(branch))
+        {
+            return Err(kept(format!(
+                "it is checked out in {}",
+                worktree.path.display()
+            )));
+        }
+        match self.branch_tip(repo, branch)? {
+            Some(now) if now == tip => {}
+            Some(now) => return Err(kept(format!("it moved to {now}"))),
+            None => return Err(kept("it is gone".to_owned())),
+        }
+        // git compares the old value again under its lock.
+        self.write(repo)
+            .args(["update-ref", "-d", &format!("refs/heads/{branch}"), tip])
+            .stdout()?;
+        Ok(())
+    }
+
     fn delivery(
         &self,
         worktree: &Path,
@@ -865,7 +950,7 @@ impl Git for GitCli {
         Ok(report)
     }
 
-    fn merge(&self, repo: &Path, branch: &str, base: &str) -> Result<String, GitError> {
+    fn merge(&self, repo: &Path, branch: &str, tip: &str, base: &str) -> Result<String, GitError> {
         self.check_branch_name(repo, branch)?;
         let info = self
             .repo_info(repo)?
@@ -878,11 +963,14 @@ impl Git for GitCli {
             checkout: checkout.clone(),
             reason,
         };
-        let tip = self
+        let now = self
             .commit_of(&checkout, &format!("refs/heads/{branch}"))?
             .ok_or_else(|| GitError::UnknownRevision {
                 revision: branch.to_owned(),
             })?;
+        if now != tip {
+            return Err(refused(MergeRefusal::Moved { now }));
+        }
         let status = self.status(&checkout)?;
         if status.branch.as_deref() != Some(base) {
             return Err(refused(MergeRefusal::NotOnBase {
@@ -900,7 +988,7 @@ impl Git for GitCli {
             .args(["merge", "--no-ff", "--no-edit", "--quiet", "--message"])
             .arg(format!("Merge branch '{branch}'"))
             .arg("--end-of-options")
-            .arg(&tip)
+            .arg(tip)
             .run()
             .and_then(Completed::success);
         if let Err(error) = merged {
@@ -913,7 +1001,12 @@ impl Git for GitCli {
                 }
                 other => other.to_string(),
             };
-            return Err(refused(MergeRefusal::Abandoned { detail }));
+            let reason = if self.commit_of(&checkout, "MERGE_HEAD")?.is_some() {
+                MergeRefusal::Unfinished { detail }
+            } else {
+                MergeRefusal::Abandoned { detail }
+            };
+            return Err(refused(reason));
         }
         self.commit_of(&checkout, "HEAD")?
             .ok_or_else(|| GitError::UnknownRevision {

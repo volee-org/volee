@@ -148,7 +148,10 @@ class Install:
         os.makedirs(bin_dir)
         self.volee_path = os.path.join(bin_dir, "volee")
         os.symlink(j.binary, self.volee_path)
-        self.env = dict(j.person, HOME=self.home)
+        # First on the PATH: an interface asks the `volee` it finds there for its version, and
+        # the one the person has installed must never be run.
+        self.env = dict(j.person, HOME=self.home,
+                        PATH=bin_dir + os.pathsep + j.person["PATH"])
 
     def run(self, *args, extra=None):
         env = dict(self.env, **(extra or {}))

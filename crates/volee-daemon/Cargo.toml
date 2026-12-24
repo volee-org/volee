@@ -26,6 +26,7 @@ volee-harness.workspace = true
 volee-mux.workspace = true
 volee-proto.workspace = true
 volee-rules.workspace = true
+volee-sound.workspace = true
 volee-store.workspace = true
 
 [dev-dependencies]

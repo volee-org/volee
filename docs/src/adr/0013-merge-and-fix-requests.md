@@ -15,15 +15,18 @@ runs in a terminal volee does not own, and volee types into no terminal
 
 ### Merge
 
-- The person confirms, the daemon merges. A repository whose `origin` is on a
+- The person confirms, the daemon merges (or a lead asks for it, when the
+  person told it to: [0036](0036-the-lead-merges-and-tidies-on-request.md)). A repository whose `origin` is on a
   forge gets its pull request merged through `gh` (a draft is marked ready,
   with the repository's `merge` method or the first one it allows). Any other
   gets a merge commit into its base in the main checkout, which must have the
   base checked out and be clean. Nothing is forced, no branch is deleted.
 - The merge names the commit the person read: it is refused if the branch
-  moved since.
-- The merge is checked afterwards. One that cannot be shown is reported as
-  failed.
+  moved since, on the forge too (`--match-head-commit`), and if the pull
+  request goes into another base than the one shown.
+- The merge is checked afterwards. "Not merged, nothing changed" is said only
+  when nothing did; otherwise volee says that the merge is not confirmed, and
+  what to look at.
 - **Automatic merge is opt-in per repository.** It happens when the rules say
   `auto_merge` (never at high risk) and the repository is listed in
   `auto_merge_repos` of the personal rules file, once per tip, and the journal
