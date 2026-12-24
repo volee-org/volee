@@ -21,8 +21,8 @@ expression: shown
 ╭┃    their effort ‹ medium ›                                                 ┃╮
 │┃    [x] remember the repositories added by their path                       ┃│
 │┃                                                                            ┃│
-│┃  WILL RUN  in a new Rex tab                                                ┃│
-│┃    '' --name name --session-id '…' --model sonnet --effort medium          ┃│
+│┃  WILL RUN  opens here, in volee: a Claude background session               ┃│
+│┃    '' --bg --name name --model sonnet --effort medium                      ┃│
 │┃  path of one more repository   ↵ launch   tab next field   esc cancel      ┃│
 ╰┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╯
   NEW   api-orders                                                   esc close

@@ -21,10 +21,10 @@ expression: shown
 │   ┃    their effort ‹ medium ›                                                               ┃   ┃
 │   ┃    [x] remember the repositories added by their path                                     ┃   ┃
 │   ┃                                                                                          ┃   ┃
-╰─ ?┃  WILL RUN  in a new Rex tab                                                              ┃ ━━┛
-╭─ ▸┃    '' --name name --session-id '…' --model sonnet --effort medium                        ┃n ─╮
-│ Ba┃    --append-system-prompt-file 'name-….md' --add-dir=/home/ada/code/one                  ┃   │
-│   ┃    --disallowedTools=Edit,Write,NotebookEdit -- '…'                                      ┃   │
+╰─ ?┃  WILL RUN  opens here, in volee: a Claude background session                             ┃ ━━┛
+╭─ ▸┃    '' --bg --name name --model sonnet --effort medium --append-system-prompt-file        ┃n ─╮
+│ Ba┃    'name-….md' --add-dir=/home/ada/code/one --disallowedTools=Edit,Write,NotebookEdit    ┃   │
+│   ┃    -- '…'                                                                                ┃   │
 │ y ┃                                                                                          ┃   │
 │   ┃                                                                                          ┃   │
 │   ┃  path of one more repository   ↵ launch   tab next field   esc cancel                    ┃   │

@@ -31,10 +31,10 @@ expression: shown
 │ where    a terminal          │ ┃               ┃    their effort ‹ medium ›                                                               ┃       │  ┃│                                    │
 │                              │ ┃               ┃    [x] remember the repositories added by their path                                     ┃CartP… │  ┃│                                    │
 │ ◇ cart totals                │ ┃               ┃                                                                                          ┃       │  ┃│                                    │
-│ ▷ cargo test --workspace     │ ┃               ┃  WILL RUN  in a new Rex tab                                                              ┃───────╯  ┃│                                    │
-│ ◎ watch the build            │ ┃               ┃    '' --name name --session-id '…' --model sonnet --effort medium                        ┃          ┃│                                    │
-│ ▫ gate.sh                    │ ┃               ┃    --append-system-prompt-file 'name-….md' --add-dir=/home/ada/code/one                  ┃          ┃│                                    │
-│                              │ ┃               ┃    --disallowedTools=Edit,Write,NotebookEdit -- '…'                                      ┃          ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃               ┃  WILL RUN  opens here, in volee: a Claude background session                             ┃───────╯  ┃│                                    │
+│ ◎ watch the build            │ ┃               ┃    '' --bg --name name --model sonnet --effort medium --append-system-prompt-file        ┃          ┃│                                    │
+│ ▫ gate.sh                    │ ┃               ┃    'name-….md' --add-dir=/home/ada/code/one --disallowedTools=Edit,Write,NotebookEdit    ┃          ┃│                                    │
+│                              │ ┃               ┃    -- '…'                                                                                ┃          ┃│                                    │
 │                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
 │                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
 │                              │ ┃               ┃  path of one more repository   ↵ launch   tab next field   esc cancel                    ┃          ┃│                                    │
