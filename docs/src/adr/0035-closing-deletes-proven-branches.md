@@ -78,20 +78,27 @@ come to do more than it did.
 ### Programs
 
 A program is **proven** to be the mission's when it descends from one of the
-agents being stopped, read before they are stopped, or when it carries the
-launch of one of the mission's agents (`VOLEE_LAUNCH`, which a detached program
-keeps). A program that only works inside a worktree about to be removed is not:
+agents being stopped, read before they are stopped, or when it carries both the
+launch of one of the mission's agents (`VOLEE_LAUNCH`) and the session of one of
+them (`CLAUDE_CODE_SESSION_ID`, which Claude Code sets in what a session
+starts). A detached program keeps both.
+
+The launch alone is not a proof. Claude Code keeps one background service for
+all `claude --bg` sessions, and hands the environment it was started with to
+those a person starts by hand: measured, such a session carried the launch of
+volee's worker. Once it is over, no living agent says that its script is not
+the mission's. The service does not carry a session, and each program names the
+one that started it. A program with only one of the two is shown, never
+stopped; so are those of an AI that sets no session.
+
+A program that only works inside a worktree about to be removed is not:
 it can be a person's shell.
 
 Being proven is not enough. These are only shown, whatever they carry:
 
 - Claude Code itself, volee, a multiplexer or a terminal, and what runs under
-  one of them short of the agent. They serve several sessions. Claude Code's
-  background service, for one, may carry the launch of the first agent that
-  started it, and pass it on;
+  one of them short of the agent. They serve several sessions;
 - what another living agent runs under, is, or runs;
-- anything that carries a launch another living agent carries too, outside the
-  agents being stopped: the mark was passed on by something they share;
 - the command that closes, and its ancestors.
 
 When Claude Code does not say which sessions run, nothing is proven. When one

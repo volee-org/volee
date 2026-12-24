@@ -103,7 +103,7 @@ enum Message {
     /// Whether this session can be ended, and how.
     CanEnd(String, Result<end::Target, String>),
     /// What closing a mission would do, or why it cannot be closed.
-    CanClose(String, Result<crate::close::Plan, Vec<String>>),
+    CanClose(String, Box<Result<crate::close::Plan, Vec<String>>>),
     /// What the setup asked for.
     Setup(Box<SetupReply>),
     /// The repositories after a change of the list.
@@ -325,7 +325,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     None
                 }
                 Message::CanClose(mission, found) => {
-                    app.can_close(&mission, found);
+                    app.can_close(&mission, *found);
                     None
                 }
                 Message::Saw(report) => {
@@ -964,7 +964,7 @@ fn plan_close(app: &App, mission: String, socket: &Path, home: &Path, sender: &S
     );
     thread::spawn(move || {
         let found = crate::close::plan_for(&snapshot, &mission, None, &[], &reach);
-        let _ = sender.send(Message::CanClose(mission, found));
+        let _ = sender.send(Message::CanClose(mission, Box::new(found)));
     });
 }
 

@@ -120,6 +120,8 @@ pub struct Plan {
     pub roots: Vec<u32>,
     /// The launches of the mission's agents that are stopped or ended.
     pub launches: Vec<String>,
+    /// The sessions of those agents.
+    pub sessions: Vec<String>,
     /// Programs tied to the mission, as far as the plan could see (set where
     /// the machine is read, `plan_for`), and whether each is stopped.
     pub programs: Vec<Program>,
@@ -272,11 +274,12 @@ pub fn plan(
         .filter(|a| plan.stop.iter().any(|s| s.session == a.session_id))
         .filter_map(|a| a.pid)
         .collect();
-    plan.launches = agents
+    let gone: Vec<&&UiAgent> = agents
         .iter()
         .filter(|a| !a.alive || plan.stop.iter().any(|s| s.session == a.session_id))
-        .filter_map(|a| a.launch.clone())
         .collect();
+    plan.launches = gone.iter().filter_map(|a| a.launch.clone()).collect();
+    plan.sessions = gone.iter().map(|a| a.session_id.clone()).collect();
     let stopping: Vec<&str> = plan.stop.iter().map(|s| s.name.as_str()).collect();
     // The worktrees already judged, and whether each stays.
     let mut seen: Vec<(&Path, bool)> = Vec::new();
@@ -417,6 +420,7 @@ impl Plan {
         Ties {
             roots: self.roots.clone(),
             launches: self.launches.clone(),
+            sessions: self.sessions.clone(),
             trees: self.trees(),
             others,
         }

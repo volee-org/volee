@@ -33,12 +33,31 @@ fn named_program(pid: u32, parent: u32, name: &str) -> Program {
 }
 
 /// The pids that seem left, and those of them that are proven.
+/// `marks` is the launch of each, from a session of the mission.
 fn judged(machine: &[Program], marks: &[(u32, &str)], ties: &Ties) -> (Vec<u32>, Vec<u32>) {
-    let marks = marks
-        .iter()
-        .map(|(pid, m)| (*pid, (*m).to_owned()))
-        .collect();
-    let found = tied(machine, &marks, ties, &HashSet::new());
+    let sessions: Vec<(u32, &str)> = marks.iter().map(|(pid, _)| (*pid, "session")).collect();
+    judged_from(machine, marks, &sessions, ties)
+}
+
+/// The same, with the session that started each.
+fn judged_from(
+    machine: &[Program],
+    marks: &[(u32, &str)],
+    sessions: &[(u32, &str)],
+    ties: &Ties,
+) -> (Vec<u32>, Vec<u32>) {
+    let read = |some: &[(u32, &str)]| -> HashMap<u32, String> {
+        some.iter()
+            .map(|(pid, v)| (*pid, (*v).to_owned()))
+            .collect()
+    };
+    let found = tied(
+        machine,
+        &read(marks),
+        &read(sessions),
+        ties,
+        &HashSet::new(),
+    );
     let pids = |only: bool| {
         let some = found.iter().filter(|p| !only || p.proven);
         some.map(|p| p.pid).collect()
@@ -87,28 +106,60 @@ fn descendants_and_programs_in_a_worktree_seem_left_and_nothing_else() {
         (vec![11, 12, 20, 40], vec![11, 12, 40])
     );
     // The caller's own line is never reported.
-    let found = tied(&machine, &HashMap::new(), &ties, &HashSet::from([20]));
+    let found = tied(
+        &machine,
+        &HashMap::new(),
+        &HashMap::new(),
+        &ties,
+        &HashSet::from([20]),
+    );
     assert!(found.iter().all(|p| p.pid != 20));
 }
 
 fn launched(launch: &str) -> Ties {
     Ties {
         launches: vec![launch.to_owned()],
+        sessions: vec!["session".to_owned()],
         ..Ties::default()
     }
 }
 
 #[test]
-fn the_mark_of_a_launch_proves_a_detached_program() {
+fn the_marks_of_a_launch_and_its_session_prove_a_detached_program() {
     let machine = [
         program(50, 1, None),
         program(51, 1, None),
         program(52, 1, None),
     ];
+    // 51 has the session of an agent, and not its launch: shown, not stopped.
     let marks = [(50, "ours"), (51, "another")];
     assert_eq!(
         judged(&machine, &marks, &launched("ours")),
-        (vec![50], vec![50])
+        (vec![50, 51], vec![50])
+    );
+}
+
+#[test]
+fn a_launch_handed_to_a_session_a_person_started_proves_nothing() {
+    // All three carry the launch, as Claude Code's background service hands it
+    // on. Only the first was started by a session of the mission; the session
+    // of the second is over, so no living agent says whose it is; the third
+    // names none.
+    let machine = [
+        program(50, 1, None),
+        program(51, 1, None),
+        program(52, 1, None),
+    ];
+    let marks = [(50, "ours"), (51, "ours"), (52, "ours")];
+    let sessions = [(50, "session"), (51, "by hand")];
+    assert_eq!(
+        judged_from(&machine, &marks, &sessions, &launched("ours")),
+        (vec![50, 51, 52], vec![50])
+    );
+    // Nor does the session without the launch.
+    assert_eq!(
+        judged_from(&machine, &[], &sessions, &launched("ours")),
+        (vec![50], vec![])
     );
 }
 
@@ -189,10 +240,6 @@ fn what_another_living_agent_runs_or_runs_under_is_not_proven() {
         judged(&machine, &marks, &ties),
         (vec![90, 92, 93], vec![93])
     );
-    // It carries the very mark: something they share passed it on, and the
-    // mark says nothing any more.
-    let marks = [(90, "ours"), (91, "ours"), (92, "ours"), (93, "ours")];
-    assert_eq!(judged(&machine, &marks, &ties), (vec![], vec![]));
 }
 
 #[test]

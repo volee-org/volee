@@ -3,9 +3,13 @@
 //! A program is tied to the mission in three ways:
 //!
 //! - it descends from one of the agents being stopped, read before they are;
-//! - it carries the launch of one of its agents (`VOLEE_LAUNCH`), which even a
-//!   program detached from its agent keeps;
+//! - it carries the launch of one of its agents (`VOLEE_LAUNCH`) and the
+//!   session of one of them (`CLAUDE_CODE_SESSION_ID`), which even a program
+//!   detached from its agent keeps;
 //! - it works inside a worktree volee is about to remove.
+//!
+//! The launch alone proves nothing: Claude Code's background service hands the
+//! one it was started with to sessions a person starts by hand (measured).
 //!
 //! The first two are proofs and the program is stopped, unless something says
 //! that it may be somebody else's: Claude Code, volee and the servers of the
@@ -137,6 +141,10 @@ pub fn own_line(machine: &[Program]) -> HashSet<u32> {
     line
 }
 
+/// Set by Claude Code, to its own session, in what an agent starts. Its
+/// background service does not carry it.
+const SESSION_VARIABLE: &str = "CLAUDE_CODE_SESSION_ID";
+
 /// What ties a program to a mission, and what unties it.
 #[derive(Clone, Debug, Default)]
 pub struct Ties {
@@ -144,6 +152,8 @@ pub struct Ties {
     pub roots: Vec<u32>,
     /// The launches of the mission's agents that are stopped or ended.
     pub launches: Vec<String>,
+    /// The sessions of those agents.
+    pub sessions: Vec<String>,
     /// The worktrees about to be removed.
     pub trees: Vec<PathBuf>,
     /// The processes of every other living agent.
@@ -200,29 +210,22 @@ fn of_others(machine: &[Program], others: &[u32]) -> HashSet<u32> {
 }
 
 /// The programs of `machine` tied to the mission, except what is in `skip`,
-/// each with whether that is proven. `marks` is the launch each carries, when
-/// it could be read.
+/// each with whether that is proven. `marks` is the launch each carries, and
+/// `sessions` the session that started it, when they could be read.
 #[must_use]
 #[allow(clippy::implicit_hasher)]
 pub fn tied(
     machine: &[Program],
     marks: &HashMap<u32, String>,
+    sessions: &HashMap<u32, String>,
     ties: &Ties,
     skip: &HashSet<u32>,
 ) -> Vec<Program> {
     let by_pid: HashMap<u32, &Program> = machine.iter().map(|p| (p.pid, p)).collect();
     let descends = under(machine, &ties.roots);
     let others = of_others(machine, &ties.others);
-    // A launch another living agent carries too was passed on by something
-    // they share: it says nothing any more.
-    let marked = |pid: u32| {
-        marks.get(&pid).is_some_and(|mark| {
-            ties.launches.contains(mark)
-                && !ties
-                    .others
-                    .iter()
-                    .any(|other| !descends.contains(other) && marks.get(other) == Some(mark))
-        })
+    let has = |read: &HashMap<u32, String>, pid: u32, ours: &[String]| {
+        read.get(&pid).is_some_and(|value| ours.contains(value))
     };
     // From the program up to its agent, or to nobody: nothing shared between.
     let own = |program: &Program| {
@@ -243,13 +246,15 @@ pub fn tied(
         .iter()
         .filter(|p| p.pid > 1 && !ties.roots.contains(&p.pid) && !skip.contains(&p.pid))
         .filter_map(|p| {
-            let linked = descends.contains(&p.pid) || marked(p.pid);
+            let under_agent = descends.contains(&p.pid);
+            let launch = has(marks, p.pid, &ties.launches);
+            let session = has(sessions, p.pid, &ties.sessions);
             let inside = p
                 .cwd
                 .as_deref()
                 .is_some_and(|cwd| ties.trees.iter().any(|tree| cwd.starts_with(tree)));
-            (linked || inside).then(|| Program {
-                proven: linked && own(p) && !others.contains(&p.pid),
+            (under_agent || launch || session || inside).then(|| Program {
+                proven: (under_agent || launch && session) && own(p) && !others.contains(&p.pid),
                 ..p.clone()
             })
         })
@@ -277,6 +282,10 @@ pub fn collect(ties: &Ties) -> Vec<Program> {
     let mut machine = read_machine();
     let pids: Vec<u32> = machine.iter().map(|p| p.pid).collect();
     let mut read = process::details(&pids, LAUNCH_VARIABLE);
+    let sessions = process::details(&pids, SESSION_VARIABLE)
+        .into_iter()
+        .filter_map(|(pid, details)| Some((pid, details.variable?)))
+        .collect();
     let mut marks = HashMap::new();
     for program in &mut machine {
         if let Some(details) = read.remove(&program.pid) {
@@ -287,7 +296,7 @@ pub fn collect(ties: &Ties) -> Vec<Program> {
         }
     }
     let skip = own_line(&machine);
-    tied(&machine, &marks, ties, &skip)
+    tied(&machine, &marks, &sessions, ties, &skip)
 }
 
 /// How long a program has to quit once it was told to.
