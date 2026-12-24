@@ -71,6 +71,7 @@
   - [0042. The daemon keeps one summary of each session's events](adr/0042-one-summary-per-session.md)
   - [0043. Hook events are erased after 14 days, once what they said is stored](adr/0043-old-events-are-erased.md)
   - [0044. The text of the messages between agents is shown, on demand](adr/0044-the-messages-between-agents.md)
+  - [0045. volee lists what is wrong by itself, when asked](adr/0045-volee-lists-its-anomalies.md)
   - [Template](adr/template.md)
 
 # Project

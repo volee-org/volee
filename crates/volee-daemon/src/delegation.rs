@@ -346,38 +346,65 @@ pub(crate) fn is_under(
 }
 
 /// Whether `caller` may say that these sessions, or the agents of this
-/// mission, are being ended on purpose (ADR 0030): the person, or a lead when
-/// they are its own.
+/// mission, are being ended on purpose (ADR 0030): by the rule of
+/// [`may_close`], so that a close never stops halfway.
 pub(crate) fn may_end(
     snapshot: &Snapshot,
     caller: &Caller,
     params: &EndingParams,
 ) -> Result<(), String> {
-    let Some(lead) = acting_lead(snapshot, caller, ENDS)? else {
+    let mission = params.mission.as_deref();
+    of_its_own(snapshot, caller, mission, &params.sessions, ENDS)
+}
+
+/// Whether `caller` may close this mission: the person, the lead it is under,
+/// or any lead when no running lead is above it (nobody, or one that ended).
+/// A coordinator never closes its own (ADR 0028).
+pub(crate) fn may_close(snapshot: &Snapshot, caller: &Caller, mission: &str) -> Result<(), String> {
+    of_its_own(snapshot, caller, Some(mission), &[], CLOSES)
+}
+
+fn of_its_own(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    mission: Option<&str>,
+    sessions: &[String],
+    what: &str,
+) -> Result<(), String> {
+    let Some(lead) = acting_lead(snapshot, caller, what)? else {
         return Ok(());
     };
-    let lead = &lead.session_id;
-    let members: Vec<&UiAgent> = snapshot
-        .agents
+    // Those a first close left behind are taken up by a second one.
+    let of_it = |a: &UiAgent| {
+        mission.is_some() && (a.mission.as_deref() == mission || a.left_by.as_deref() == mission)
+    };
+    let concerned = |a: &&UiAgent| a.place != Place::Lead && of_it(a);
+    let members: Vec<&UiAgent> = snapshot.agents.iter().filter(concerned).collect();
+    if let Some(other) = members
         .iter()
-        .filter(|a| a.place != Place::Lead && a.mission.is_some() && a.mission == params.mission)
-        .collect();
-    // A worker linked without a lead counts with the others of its mission.
-    let of = |a: &UiAgent| lead_above(snapshot, &a.session_id).map(|l| &l.session_id);
-    let its_own = members.is_empty()
-        || (members.iter().any(|a| of(a) == Some(lead))
-            && members.iter().all(|a| of(a).is_none_or(|id| id == lead)));
-    let may = its_own
-        && params.sessions.iter().all(|id| {
-            members.iter().any(|a| a.session_id == *id) || is_under(snapshot, lead, id, None)
-        });
-    if may {
+        .filter_map(|a| lead_above(snapshot, &a.session_id))
+        .find(|above| above.alive && above.session_id != lead.session_id)
+    {
+        return Err(format!(
+            "refused: this mission is under the lead {}. Only that lead, or the person, {what}",
+            display_name(other)
+        ));
+    }
+    let own = |id: &String| {
+        members.iter().any(|a| a.session_id == *id)
+            || is_under(snapshot, &lead.session_id, id, None)
+    };
+    if sessions.iter().all(own) {
         Ok(())
     } else {
-        Err("refused: these agents are not under the lead that asks".to_owned())
+        Err(format!(
+            "refused: these agents are not under the lead {}, nor in the mission it closes",
+            display_name(lead)
+        ))
     }
 }
 
+const CLOSES: &str = "closes a mission, and no lead one that is under another";
 const ENDS: &str = "says that an agent is ended on purpose, and a lead only of those under it";
 
 #[cfg(test)]
@@ -408,13 +435,63 @@ mod tests {
             }
             assert!(may_end(&tree, &Caller::Unknown, asked).is_err());
         }
-        // Another lead's agent slipped in with its own mission.
+        assert_eq!(may_close(&tree, &Caller::Person, "refunds"), Ok(()));
+        assert_eq!(may_close(&tree, &by("boss"), "refunds"), Ok(()));
+        for caller in [by("other"), by("coord"), by("api"), Caller::Unknown] {
+            let refused = may_close(&tree, &caller, "refunds").unwrap_err();
+            assert!(refused.contains("refused"), "{refused}");
+        }
+        // Another agent slipped in with its own mission.
         let mut mixed = mission.clone();
         mixed.sessions.push("solo".to_owned());
         assert!(may_end(&tree, &by("boss"), &mixed).is_err());
         // One linked to the mission with no agent above it.
         tree.agents[4].mission = Some("refunds".to_owned());
         assert_eq!(may_end(&tree, &by("boss"), &mixed), Ok(()));
+    }
+
+    /// Who may close `refunds`, and announce it: both answer the same.
+    fn closers(tree: &Snapshot) -> Vec<&'static str> {
+        let ending = EndingParams {
+            sessions: vec!["coord".to_owned(), "api".to_owned()],
+            mission: Some("refunds".to_owned()),
+            ends: true,
+            by: None,
+        };
+        ["boss", "other", "coord", "api", "solo"]
+            .into_iter()
+            .filter(|id| {
+                let caller = Caller::Agent((*id).to_owned());
+                let may = may_close(tree, &caller, "refunds").is_ok();
+                assert_eq!(may, may_end(tree, &caller, &ending).is_ok(), "{id}");
+                may
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_mission_no_running_lead_is_above_is_closed_by_any_lead() {
+        let mut tree = tree();
+        for agent in &mut tree.agents[1..3] {
+            agent.mission = Some("refunds".to_owned());
+        }
+        assert_eq!(closers(&tree), ["boss"]);
+        let why = may_close(&tree, &Caller::Agent("other".to_owned()), "refunds").unwrap_err();
+        assert!(why.contains("under the lead the-boss"), "{why}");
+        // Its lead ended.
+        tree.agents[0].alive = false;
+        assert_eq!(closers(&tree), ["boss", "other"]);
+        // Started under nobody.
+        tree.agents[0].alive = true;
+        tree.agents[1].parent = None;
+        assert_eq!(closers(&tree), ["boss", "other"]);
+        // Closed once: what it left moved under a lead.
+        for agent in &mut tree.agents[1..3] {
+            agent.mission = None;
+            agent.left_by = Some("refunds".to_owned());
+            agent.parent = Some("other".to_owned());
+        }
+        assert_eq!(closers(&tree), ["other"]);
     }
 
     fn agent(id: &str, place: Place, parent: Option<&str>, pid: u32) -> UiAgent {

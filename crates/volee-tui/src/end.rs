@@ -10,8 +10,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use volee_mux::{How, Multiplexer, Whereabouts, exec};
-use volee_proto::blocking;
+use volee_proto::blocking::{self, BlockingError};
 use volee_proto::records::{EndingParams, RecordsEnding};
+use volee_proto::rpc;
 use volee_proto::ui::PaneInfo;
 
 /// How long `claude` and `git` have to answer.
@@ -53,6 +54,19 @@ impl Target {
 pub(crate) fn announce(socket: &Path, params: EndingParams) {
     if let Err(error) = blocking::call::<RecordsEnding>(socket, params, ANSWER) {
         tracing::warn!(%error, "the daemon was not told what ends");
+    }
+}
+
+/// The same, when the daemon may say no: its refusal, in words. One that does
+/// not answer refuses nothing.
+pub(crate) fn allowed(socket: &Path, params: EndingParams) -> Result<(), String> {
+    match blocking::call::<RecordsEnding>(socket, params, ANSWER) {
+        Err(BlockingError::Rpc(error)) if error.code == rpc::INVALID_PARAMS => Err(error.message),
+        Err(error) => {
+            tracing::warn!(%error, "the daemon was not told what ends");
+            Ok(())
+        }
+        Ok(_) => Ok(()),
     }
 }
 

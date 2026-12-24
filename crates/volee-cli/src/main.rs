@@ -123,6 +123,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// List what volee finds wrong by itself: an agent that stopped with no
+    /// report, a message not delivered, a question without an answer, a state
+    /// something contradicts. It only looks: nothing is repaired.
+    Anomalies {
+        /// Print JSON, for a program or an agent that repairs.
+        #[arg(long)]
+        json: bool,
+    },
     /// List the Claude Code sessions the daemon sees: state, repository,
     /// branch, how far the branch is from its base, and finished work with
     /// its diff summary. `agents setup|status|remove` wires the agents' hooks.
@@ -671,6 +679,7 @@ fn async_main(command: Command) -> ExitCode {
                 question,
                 answers,
             } => cmd::answer::run(agent, question, answers).await,
+            Command::Anomalies { json } => cmd::anomalies::run(json).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {
                 action: None,

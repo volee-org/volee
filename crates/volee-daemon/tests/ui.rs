@@ -449,6 +449,20 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
             .any(|a| a.session_id == "s-worker" && a.state == Some(AgentState::Working))
     })
     .await;
+    // A coordinator never closes its own mission.
+    let refused = client
+        .call::<RecordsCloseMission>(CloseMissionParams {
+            name: "refunds".into(),
+            summary: String::new(),
+            by: Some("s-mission".into()),
+            keep: vec![],
+            report: String::new(),
+            frozen: true,
+        })
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("refunds is a coordinator"), "{refused}");
     let refused = client
         .call::<RecordsCloseMission>(CloseMissionParams {
             name: "refunds".into(),

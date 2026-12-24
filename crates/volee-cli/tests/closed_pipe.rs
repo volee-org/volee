@@ -154,6 +154,8 @@ fn what_a_command_prints_may_go_unread() {
         &["daemon", "status"],
         &["ls"],
         &["ls", "--json"],
+        &["anomalies"],
+        &["anomalies", "--json"],
         &["agents"],
         &["agents", "--json"],
         &["mission", "ls"],

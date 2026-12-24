@@ -661,23 +661,27 @@ pub(crate) async fn close_record(
 /// as the interface's refuses it while an agent of it works or waits
 /// (`volee_proto::mission`). Its launches are taken back, but the workers the
 /// client kept move under the lead; no session, branch or worktree is
-/// touched here. The journal says who closed it.
+/// touched here. The journal says who closed it. Only the person closes one,
+/// or a lead when it is under no other.
 #[allow(clippy::too_many_lines)] // One story, told in order.
 pub(crate) async fn close_mission(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: CloseMissionParams,
 ) -> Result<Empty, DaemonError> {
     let unknown = format!("no open mission is called {}", params.name);
-    let snapshot = shared
-        .ui
-        .get()
-        .and_then(|ui| ui.latest.borrow().clone())
-        .unwrap_or_default();
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
+    crate::delegation::may_close(&snapshot, &caller, &params.name)
+        .map_err(DaemonError::InvalidParams)?;
     if let Some(lines) = volee_proto::mission::refusal(&snapshot, &params.name, params.frozen) {
         return Err(DaemonError::InvalidParams(lines.join("\n")));
     }
     // Whoever asks, for the journal and for what stays.
-    let who = params.by.as_ref().map(|session| {
+    let by = match caller {
+        crate::delegation::Caller::Agent(session) => Some(session),
+        _ => None,
+    };
+    let who = by.as_ref().map(|session| {
         snapshot
             .agents
             .iter()

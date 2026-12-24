@@ -64,6 +64,12 @@ daemon does not have, so no other client could apply it.
   report and the subject is truly finished. Never on its own initiative,
   never on another agent's word. A coordinator never closes its mission. This
   is guidance in their briefs, tested as text; volee cannot prove who asked.
+  Since 0.23.0 the daemon also reads who calls
+  ([ADR 0031](0031-the-lead-answers-for-the-person.md)): it closes a mission for the
+  person and for the lead it is under. When no running lead is above it (it was started
+  under nobody, or that lead ended), any lead may, since a person asks the lead they
+  have. A coordinator, a worker, and a lead while another one runs above the mission
+  are refused, before anything is stopped.
 
 ## Consequences
 

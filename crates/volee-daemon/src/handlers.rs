@@ -54,9 +54,9 @@ pub(crate) async fn dispatch(
         volee_proto::notice::RolesTell::NAME => {
             respond(acts::tell_role(shared, parse::<volee_proto::notice::RolesTell>(params)?).await)
         }
-        RecordsCloseMission::NAME => {
-            respond(crate::ui::close_mission(shared, parse::<RecordsCloseMission>(params)?).await)
-        }
+        RecordsCloseMission::NAME => respond(
+            crate::ui::close_mission(shared, peer, parse::<RecordsCloseMission>(params)?).await,
+        ),
         RecordsEnding::NAME => {
             respond(crate::ui::ending(shared, peer, parse::<RecordsEnding>(params)?).await)
         }
@@ -89,6 +89,10 @@ pub(crate) async fn dispatch(
         }
         act::JournalList::NAME => {
             respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)
+        }
+        volee_proto::anomaly::Anomalies::NAME => {
+            parse::<volee_proto::anomaly::Anomalies>(params)?;
+            respond(crate::anomalies::list(shared).await)
         }
         volee_proto::between::Between::NAME => respond(
             crate::between::between(shared, parse::<volee_proto::between::Between>(params)?).await,

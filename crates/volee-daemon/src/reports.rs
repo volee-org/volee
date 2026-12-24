@@ -48,6 +48,11 @@ pub(crate) const FILE: &str = "child-reports.json";
 /// Code also starts the process of a session at rest, and nothing then makes
 /// the session read what the hook answered.
 pub(crate) const HOOKS: [&str; 3] = ["UserPromptSubmit", "PreToolUse", "PostToolUse"];
+/// The tools whose call waits for the person: what goes with their
+/// `PreToolUse` is read only with the answer, which `PostToolUse` proves.
+pub(crate) const ASKING: [&str; 2] = ["AskUserQuestion", "ExitPlanMode"];
+/// Why a report waits meanwhile.
+const ASKS: &str = "it asked a question, and reads it with the answer";
 /// The longest a wake carries its reports, after which a hook may hand
 /// them over again: more than a resume and its confirmation take.
 pub(crate) const SENDING_MS: i64 = 5 * 60_000;
@@ -1231,6 +1236,24 @@ impl File {
                 report.why = Some(why.to_owned());
             }
         }
+    }
+
+    /// `parent` starts a call that waits for an answer: nothing handed over
+    /// now would be read before it comes. Its reports wait for the hook of
+    /// the call's result, and say so. Whether that changed something.
+    pub(crate) fn hold_back(&mut self, parent: &str, now: i64) -> bool {
+        let mut changed = false;
+        for report in &mut self.reports {
+            if report.parent == parent
+                && report.state == NoticeState::Waiting
+                && !report.in_flight(now)
+                && report.why.as_deref() != Some(ASKS)
+            {
+                report.why = Some(ASKS.to_owned());
+                changed = true;
+            }
+        }
+        changed
     }
 
     /// What a hook of `parent` carries: every report that waits for it.

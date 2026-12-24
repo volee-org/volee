@@ -105,6 +105,8 @@ def run(j):
     j.daemon_status()
     expect("lists no agent", ["ls"], has=["No agents"])
     j.check("volee ls --json is an empty list", parsed(j.volee("ls", "--json")) == [])
+    expect("finds nothing wrong", ["anomalies"], has=["Nothing wrong found"])
+    j.check("volee anomalies --json is an empty list", parsed(j.volee("anomalies", "--json")) == [])
     expect("lists no session", ["agents"], has=["No agents are running"])
     listed = parsed(j.volee("agents", "--json", "--all")) or {}
     j.check("volee agents --json is read without error",
