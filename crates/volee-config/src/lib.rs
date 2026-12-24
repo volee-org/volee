@@ -122,6 +122,8 @@ pub struct Config {
     /// What the agent above another hears when it finishes, fails or asks
     /// (ADR 0030).
     pub reports: Reports,
+    /// How long hook events are kept (ADR 0043).
+    pub history: History,
     /// What the person lets their lead do for them (ADR 0031).
     pub lead: Lead,
     /// The person's editors, the first one first. When empty, the editors of
@@ -280,6 +282,20 @@ impl Default for Reports {
     }
 }
 
+/// How long the hook events Claude Code sent are kept (ADR 0043).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct History {
+    /// Days before an event is erased; 0 keeps every one.
+    pub days: u32,
+}
+
+impl Default for History {
+    fn default() -> Self {
+        Self { days: 14 }
+    }
+}
+
 /// What the person lets a lead do in their place (ADR 0031). Nothing, unless
 /// they say so.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -370,7 +386,7 @@ pub struct Hooks {
     /// [`DEFAULT_HOOK_PORT`] or, that being taken, a free one, and remembers it.
     pub port_configured: bool,
     /// How long, in seconds, a permission request is held for the person to
-    /// decide. `volee doctor` writes it as the hook's timeout;
+    /// decide. `volee agents setup` writes it as the hook's timeout;
     /// when it runs out, Claude Code asks in the terminal as usual.
     pub permission_timeout: u64,
 }
@@ -915,6 +931,16 @@ mod tests {
         let quiet = parse("return { reports = { wake = false } }").unwrap();
         assert!(quiet.reports.enabled && !quiet.reports.wake);
         assert!(parse("return { reports = { wakes = false } }").is_err());
+    }
+
+    #[test]
+    fn events_are_kept_two_weeks_unless_said_otherwise() {
+        assert_eq!(Config::default().history.days, 14);
+        let days = |text| parse(text).map(|config| config.history.days);
+        assert_eq!(days("return { history = { days = 90 } }").unwrap(), 90);
+        assert_eq!(days("return { history = { days = 0 } }").unwrap(), 0);
+        assert!(days("return { history = { days = -1 } }").is_err());
+        assert!(days("return { history = { weeks = 2 } }").is_err());
     }
 
     #[test]

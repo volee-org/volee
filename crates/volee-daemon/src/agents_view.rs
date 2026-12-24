@@ -16,9 +16,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{Notify, watch};
 use volee_core::delivery::PrState;
-use volee_core::finished::{Activity, BranchWork, HookKind, classify_hook, is_finished_work};
+use volee_core::finished::{BranchWork, is_finished_work};
 use volee_rules::FinishedFacts;
 
+use crate::digest::{Digest, Digests};
 use crate::rules::RulesService;
 use volee_core::reconcile::{ListedSession, Listing};
 use volee_core::state::{AgentState, InputRequest, StateCategory};
@@ -28,11 +29,7 @@ use volee_harness::Harness;
 use volee_proto::methods::{
     AgentCard, AgentsView, GitFacts, HookFacts, PullRequestFacts, RepoFacts,
 };
-use volee_store::{CachedPullRequest, HookFilter, Store};
-
-/// How many of a session's newest hook events are read to find its last
-/// activity and its last stop.
-const HOOK_WINDOW: u32 = 500;
+use volee_store::{CachedPullRequest, Store};
 
 /// How long a nudged poller waits before reading, so that the burst of hook
 /// events around a stop is read once.
@@ -101,6 +98,8 @@ struct Sources {
     /// The forge, for squash merges, which git cannot see.
     forge: Option<Arc<dyn Forge>>,
     store: Option<Arc<Mutex<Store>>>,
+    /// What the hook events of each session say, for every reader.
+    digests: Arc<Digests>,
     /// Whether the forge can be used, asked once: it may reach the network.
     forge_usable: OnceLock<bool>,
     /// The rules, which decide what finished work is. `None`: the built-in
@@ -110,6 +109,15 @@ struct Sources {
     settings: volee_config::Config,
     /// The projects the person asked volee to ignore: no card for them.
     ignored: Arc<crate::ignored::Ignored>,
+}
+
+impl Sources {
+    /// What the hook events of a session say; `None` without a database.
+    fn digest(&self, session: &str) -> Option<Arc<Digest>> {
+        let store = self.store.as_deref()?;
+        let store = store.lock().unwrap_or_else(PoisonError::into_inner);
+        Some(self.digests.of(&store, session))
+    }
 }
 
 /// The poller and its last reading.
@@ -171,6 +179,7 @@ impl Agents {
                 git,
                 forge,
                 store,
+                digests: Arc::default(),
                 forge_usable: OnceLock::new(),
                 rules,
                 settings,
@@ -182,6 +191,11 @@ impl Agents {
             hooked: watch::channel(0).0,
             published: Mutex::new(None),
         }
+    }
+
+    /// What the hook events of each session say.
+    pub(crate) fn digests(&self) -> &Arc<Digests> {
+        &self.sources.digests
     }
 
     /// The projects ignored.
@@ -317,6 +331,7 @@ impl Agents {
             git: None,
             forge: None,
             store: self.sources.store.clone(),
+            digests: Arc::clone(&self.sources.digests),
             forge_usable: OnceLock::new(),
             rules: None,
             settings: volee_config::Config::default(),
@@ -429,9 +444,6 @@ fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<Agent
         .collect()
 }
 
-/// How many of a session's last hooks are read to know where it worked.
-const RECENT: u32 = 10;
-
 /// An ended session with the directory it worked in. Claude Code (2.1.357)
 /// lists a background session that ended in the directory it was launched
 /// from, the main checkout, even when it worked in a worktree: read there,
@@ -446,22 +458,11 @@ fn where_it_worked<'a>(
     if session.alive {
         return Cow::Borrowed(session);
     }
-    let last = sources.store.as_deref().and_then(|store| {
-        let store = store.lock().unwrap_or_else(PoisonError::into_inner);
-        store
-            .hook_events(&HookFilter {
-                session_id: Some(session.key.id.clone()),
-                limit: Some(RECENT),
-            })
-            .ok()?
-            .into_iter()
-            // A session resumed from elsewhere starts there, and works where
-            // it worked before.
-            .rfind(|event| event.event != "SessionStart")?
-            .cwd
-            .map(PathBuf::from)
-    });
-    match last {
+    let worked = sources
+        .digest(&session.key.id)
+        .and_then(|digest| digest.worked_in.clone())
+        .map(PathBuf::from);
+    match worked {
         Some(cwd)
             if cwd != session.cwd
                 && cwd.is_dir()
@@ -509,20 +510,11 @@ fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec
         {
             continue;
         }
-        let last = {
-            let store = store.lock().unwrap_or_else(PoisonError::into_inner);
-            store
-                .hook_events(&HookFilter {
-                    session_id: Some(id.clone()),
-                    limit: Some(1),
-                })
-                .ok()
-                .and_then(|mut events| events.pop())
-        };
+        let last = sources.digest(&id).and_then(|digest| digest.last.clone());
         let over = memory.listed.contains(&id)
             || last
                 .as_ref()
-                .is_some_and(|e| e.event == "SessionEnd" || now - e.received_at > SILENT_MS);
+                .is_some_and(|e| e.event == "SessionEnd" || now - e.at > SILENT_MS);
         if !over {
             continue;
         }
@@ -549,9 +541,8 @@ fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec
 fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> AgentCard {
     let session_id = session.key.id.clone();
     let hooks = sources
-        .store
-        .as_deref()
-        .map_or_else(HookFacts::default, |store| hook_facts(store, &session_id));
+        .digest(&session_id)
+        .map_or_else(HookFacts::default, |digest| digest.facts());
     let mut card = AgentCard {
         waiting_for: waiting_for(&session.state),
         session_id,
@@ -619,50 +610,6 @@ fn waiting_for(state: &AgentState) -> Option<String> {
         InputRequest::Dialog => "a dialog".to_owned(),
         InputRequest::Other { detail } => detail.clone(),
     })
-}
-
-/// The hook events of `session_id`, reduced to when it last acted and when
-/// it last stopped.
-fn hook_facts(store: &Mutex<Store>, session_id: &str) -> HookFacts {
-    let events = {
-        let store = store.lock().unwrap_or_else(PoisonError::into_inner);
-        store.hook_events(&HookFilter {
-            session_id: Some(session_id.to_owned()),
-            limit: Some(HOOK_WINDOW),
-        })
-    };
-    let events = match events {
-        Ok(events) => events,
-        Err(error) => {
-            tracing::warn!(%error, session_id, "cannot read the hook events of a session");
-            return HookFacts::default();
-        }
-    };
-    let mut activity = Activity::default();
-    for event in &events {
-        let notification_type = (event.event == "Notification")
-            .then(|| notification_type(&event.payload))
-            .flatten();
-        match classify_hook(&event.event, notification_type.as_deref()) {
-            HookKind::Activity => activity.last_activity_at = Some(event.received_at),
-            HookKind::Completion => activity.last_stop_at = Some(event.received_at),
-            HookKind::Other => {}
-        }
-    }
-    HookFacts {
-        events: events.len() as u64,
-        last_event: events.last().map(|event| event.event.clone()),
-        last_event_at: events.last().map(|event| event.received_at),
-        activity,
-    }
-}
-
-fn notification_type(payload: &str) -> Option<String> {
-    serde_json::from_str::<serde_json::Value>(payload)
-        .ok()?
-        .get("notification_type")?
-        .as_str()
-        .map(str::to_owned)
 }
 
 /// The top of the git working tree that holds `dir`, found by looking for a
@@ -1069,6 +1016,7 @@ mod tests {
             git,
             forge: None,
             store: None,
+            digests: Arc::default(),
             forge_usable: OnceLock::new(),
             rules: None,
             settings: volee_config::Config::default(),

@@ -125,6 +125,10 @@ pub struct EndingParams {
     /// True before they are ended; false when `mission` is no longer being
     /// closed, or when `sessions` could not be ended.
     pub ends: bool,
+    /// The session of the agent that asks, as it says; empty for the person.
+    /// The daemon also reads the caller's process, and believes that first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
 }
 
 impl EndingParams {
@@ -134,6 +138,7 @@ impl EndingParams {
             sessions: vec![session.to_owned()],
             mission: None,
             ends: true,
+            by: None,
         }
     }
 

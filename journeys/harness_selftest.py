@@ -21,6 +21,7 @@ import time
 import common
 import fence
 import journey as J
+import run as R
 import nomux as N
 
 FAKE = "fake-selftest-token-0123456789abcdef"
@@ -406,6 +407,18 @@ def main():
     check("a second write merges and keeps what was there", set(data["projects"]) == {"/a/b", "/c", "/d"})
     check("the daemon key is the first 8 hex digits of sha256(directory)",
           len(J.daemon_key(config)) == 8 and J.daemon_key(config) != J.REAL_DAEMON_KEY and J.daemon_key("/x") == J.daemon_key("/x"))
+    check("the key of a daemon is read from its socket, whatever lies below the key",
+          [J.Guard.key_in(J.DAEMON_ROOT + rest) for rest in
+           ("/4802a9c6", "/4802a9c6/control.sock", "/4802a9c6/rv/1138df1e.sock")] == ["4802a9c6"] * 3
+          and J.Guard.key_in("/tmp/other/control.sock") is None)
+    names, left = R.chosen(None, True, False)
+    check("the short gate is in the list, with no journey of Rex",
+          sorted(names) == sorted(R.SHORT) and len(names) + len(left) == len(R.JOURNEYS), names)
+    names, left = R.chosen(None, False, False)
+    rex = {name for name, _ in left}
+    check("a full run names each journey of Rex it leaves out", "live-view-rex" in rex and all(
+        R.needs_rex(name) for name in rex) and not any(R.needs_rex(name) for name in names), rex)
+    check("the person's choice runs them all", R.chosen(None, False, True) == (R.JOURNEYS, []))
     guard = J.Guard()
     guard.done.set()
     check("the guard reads the daemons of the person's account without error", isinstance(guard.daemons_of_real_account(), set))

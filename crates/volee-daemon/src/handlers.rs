@@ -58,7 +58,7 @@ pub(crate) async fn dispatch(
             respond(crate::ui::close_mission(shared, parse::<RecordsCloseMission>(params)?).await)
         }
         RecordsEnding::NAME => {
-            respond(crate::ui::ending(shared, parse::<RecordsEnding>(params)?).await)
+            respond(crate::ui::ending(shared, peer, parse::<RecordsEnding>(params)?).await)
         }
         RecordsClose::NAME => {
             respond(crate::ui::close_record(shared, parse::<RecordsClose>(params)?).await)

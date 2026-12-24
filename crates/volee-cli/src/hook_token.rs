@@ -1,7 +1,7 @@
 //! The per-install token that authenticates Claude Code's `http` hooks.
 //!
 //! It is 32 random bytes in hex, kept in a file only its owner can read. The
-//! daemon reads it at start and `volee doctor` writes it into the hook
+//! daemon reads it at start and the earlier `volee doctor` wrote it into the hook
 //! settings: whoever lacks it cannot add events.
 
 use std::fmt::Write as _;

@@ -144,6 +144,29 @@ under an idle card in the tree. See
 | `enabled` | `true` | When a worker ends its turn, fails or asks, the agent above it (its coordinator or its lead) gets a short report, and a lead hears when a coordinator and all its workers rest ([ADR 0030](../adr/0030-reports-to-the-parent.md)). |
 | `wake` | `true` | A parent at rest is woken on its socket, or resumed when its session stopped, at most once a minute. `false`: the report waits for its next turn. |
 
+## history
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `days` | `14` | How long volee keeps the hook events Claude Code sends (what `volee events` prints). `0` keeps every one. The daemon reads it when it starts. |
+
+Hook events are nearly all of the database: a tool call carries what it wrote
+or read. The daemon erases the old ones a minute after it starts, then every six
+hours, and gives the space back to the disk
+([ADR 0043](../adr/0043-old-events-are-erased.md)).
+
+What is **kept**, whatever their age: the journal (every decision, merge and
+closing made through volee), missions and what they left to say, launches and
+roles, questions asked with `ask_human` and their answers, reviews, comments and
+descriptions. An agent idle for longer still says what it said: its summary (its
+first request, its last words, what it launched, its last activity) is stored
+before its events go, and stays while its session is listed or a launch names
+it.
+
+What is **lost**: the raw events themselves, so the text of old prompts, tool
+calls and answers, and the trace of a permission answered in the terminal and
+not through volee. Claude Code's own transcripts are not touched.
+
 ## lead
 
 | Key | Default | Meaning |

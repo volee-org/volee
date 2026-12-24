@@ -64,7 +64,7 @@ made. Without a `hooks.port`, volee takes `47835` or, when it is
 taken, a free port and remembers it (`volee doctor` says which, and why). When
 you set [`hooks.port`](configuration.md#hooks) yourself, `cannot listen for
 hooks on 127.0.0.1:...` means that port is taken: set another and run
-`volee agents setup` again only if you wrote the earlier `http` hooks (`volee doctor`). `cannot find a port` means no
+`volee agents setup` again only if you wrote the earlier `http` hooks (`volee doctor` says so). `cannot find a port` means no
 port at all could be bound on `127.0.0.1`.
 
 ## `config.lua` is ignored
@@ -101,8 +101,8 @@ first requests to it, to a small model; `descriptions = { model = false }` turns
 that off.
 
 **Does it change my Claude Code settings?** Only with `volee agents setup`
-or `volee doctor` (or when you agree to it in the setup), and only its own
-entries.
+(or when you agree to it in the setup), and only its own entries. `volee
+doctor` only looks.
 
 **Do agents have to be started by volee?** No. Every Claude Code session of the
 machine is listed. Those volee launched also know their place (worker, mission,

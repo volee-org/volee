@@ -78,7 +78,7 @@ def _run(j, sandbox, nomux, merged, branch):
     ui.keys("Enter")
     lead = j.wait(lambda: N.find_session(j, name, os.path.dirname(sandbox), before), 90, 2)
     ui.show("after the lead was created")
-    j.check("no tab was opened for it", [n for n, _ in j.windows()] == ["volee"], [n for n, _ in j.windows()])
+    j.check("no tab was opened for it", sorted(n for n, _ in j.windows()) == ["seen", "volee"], [n for n, _ in j.windows()])
     j.say("claude processes: {}".format([l[:150] for l in J.ps_lines() if "--name" in l and name in l]) if hasattr(J, "ps_lines") else "")
     j.require("Claude Code lists the lead session", lead)
     N.adopt_id(j, lead)

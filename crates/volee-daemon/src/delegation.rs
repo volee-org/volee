@@ -15,6 +15,7 @@ use std::time::SystemTime;
 use volee_core::state::AgentState;
 use volee_proto::mission::display_name;
 use volee_proto::notice::NoticeState;
+use volee_proto::records::EndingParams;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
 /// What turns it on, as the person writes it.
@@ -331,9 +332,77 @@ pub(crate) fn is_under(
     asked_by.is_some_and(|parent| parent == lead || is_lead(lead_above(snapshot, parent)))
 }
 
+/// Whether `caller` may say that these sessions, or the agents of this
+/// mission, are being ended on purpose (ADR 0030): the person, or a lead when
+/// they are its own.
+pub(crate) fn may_end(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    params: &EndingParams,
+) -> Result<(), String> {
+    let Some(lead) = acting_lead(snapshot, caller, ENDS)? else {
+        return Ok(());
+    };
+    let lead = &lead.session_id;
+    let members: Vec<&UiAgent> = snapshot
+        .agents
+        .iter()
+        .filter(|a| a.place != Place::Lead && a.mission.is_some() && a.mission == params.mission)
+        .collect();
+    // A worker linked without a lead counts with the others of its mission.
+    let of = |a: &UiAgent| lead_above(snapshot, &a.session_id).map(|l| &l.session_id);
+    let its_own = members.is_empty()
+        || (members.iter().any(|a| of(a) == Some(lead))
+            && members.iter().all(|a| of(a).is_none_or(|id| id == lead)));
+    let may = its_own
+        && params.sessions.iter().all(|id| {
+            members.iter().any(|a| a.session_id == *id) || is_under(snapshot, lead, id, None)
+        });
+    if may {
+        Ok(())
+    } else {
+        Err("refused: these agents are not under the lead that asks".to_owned())
+    }
+}
+
+const ENDS: &str = "says that an agent is ended on purpose, and a lead only of those under it";
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_person_or_the_lead_above_says_what_is_ended() {
+        let mut tree = tree();
+        for agent in &mut tree.agents {
+            if ["coord", "api"].contains(&agent.session_id.as_str()) {
+                agent.mission = Some("refunds".to_owned());
+            }
+        }
+        let by = |id: &str| Caller::Agent(id.to_owned());
+        let one = EndingParams::ends("api");
+        let mission = EndingParams {
+            sessions: vec!["coord".to_owned()],
+            mission: Some("refunds".to_owned()),
+            ends: true,
+            by: None,
+        };
+        for asked in [&one, &mission] {
+            assert_eq!(may_end(&tree, &Caller::Person, asked), Ok(()));
+            assert_eq!(may_end(&tree, &by("boss"), asked), Ok(()));
+            for caller in [by("other"), by("coord"), by("api"), by("solo")] {
+                assert!(may_end(&tree, &caller, asked).is_err(), "{caller:?}");
+            }
+            assert!(may_end(&tree, &Caller::Unknown, asked).is_err());
+        }
+        // Another lead's agent slipped in with its own mission.
+        let mut mixed = mission.clone();
+        mixed.sessions.push("solo".to_owned());
+        assert!(may_end(&tree, &by("boss"), &mixed).is_err());
+        // One linked to the mission with no agent above it.
+        tree.agents[4].mission = Some("refunds".to_owned());
+        assert_eq!(may_end(&tree, &by("boss"), &mixed), Ok(()));
+    }
 
     fn agent(id: &str, place: Place, parent: Option<&str>, pid: u32) -> UiAgent {
         UiAgent {

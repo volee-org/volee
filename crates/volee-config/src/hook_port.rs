@@ -41,6 +41,8 @@ pub struct HookPort {
     pub source: Source,
     /// Whether it was remembered from an earlier start, not chosen now.
     pub remembered: bool,
+    /// Whether nothing was written: the daemon chooses when it starts.
+    looked: bool,
     /// The default port, for the sentence that says why.
     default: u16,
 }
@@ -51,6 +53,8 @@ impl HookPort {
     pub fn why(&self) -> String {
         let when = if self.remembered {
             "remembered from an earlier start"
+        } else if self.looked {
+            "the daemon chooses when it starts"
         } else {
             "chosen now and remembered"
         };
@@ -90,8 +94,11 @@ pub enum PortError {
 pub enum Asker {
     /// The daemon, about to bind.
     Daemon,
-    /// Any other command: `volee doctor`, the setup, `volee launch`.
+    /// A command that writes hooks or launches: the setup, `volee launch`.
     Client,
+    /// A diagnosis (`volee doctor`, `volee agents status`): it says the port
+    /// that would be chosen and remembers nothing.
+    Look,
 }
 
 /// The hook port of `hooks`, the state directory being `state_dir`.
@@ -119,6 +126,7 @@ pub fn resolve_with(
             port: hooks.port,
             source: Source::Configured,
             remembered: false,
+            looked: false,
             default,
         });
     }
@@ -128,9 +136,10 @@ pub fn resolve_with(
             port,
             source,
             remembered: true,
+            looked: false,
             default,
         };
-        if asker == Asker::Client || wait_free(port) {
+        if asker != Asker::Daemon || wait_free(port) {
             return Ok(kept);
         }
     }
@@ -139,11 +148,14 @@ pub fn resolve_with(
     } else {
         (free().map_err(PortError::NoneFree)?, Source::Free)
     };
-    remember(&file, port, source)?;
+    if asker != Asker::Look {
+        remember(&file, port, source)?;
+    }
     Ok(HookPort {
         port,
         source,
         remembered: false,
+        looked: asker == Asker::Look,
         default,
     })
 }
@@ -268,6 +280,18 @@ mod tests {
         let by_client = resolve_with(&unset(), dir.path(), Asker::Client, default).unwrap();
         let by_daemon = resolve_with(&unset(), dir.path(), Asker::Daemon, default).unwrap();
         assert_eq!(by_client.port, by_daemon.port);
+    }
+
+    #[test]
+    fn a_look_says_the_port_and_remembers_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().join("state");
+        let (held, port) = taken();
+        drop(held);
+        let seen = resolve_with(&unset(), &state, Asker::Look, port).unwrap();
+        assert_eq!((seen.port, seen.source), (port, Source::Default));
+        assert!(seen.why().contains("when it starts"), "{}", seen.why());
+        assert!(!state.exists());
     }
 
     #[test]

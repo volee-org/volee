@@ -43,6 +43,11 @@ holds. Any doubt keeps it, and the account says why.
    commit is in the copy of that base from `origin`. volee reads the 100 pull
    requests merged last. When `gh` is missing or does not answer, or one point
    is uncertain, the worktree and its branch stay and the reason is said.
+   Since 0.23.0 the commits may also have been **replayed** in that head, by a
+   cherry-pick or a rebase: each commit of the branch the base does not have
+   must then make the same change, to the byte, as a commit of that head, and
+   the other points hold as they are. `git cherry` is not used for this, since
+   it ignores spaces. A merge or an empty commit in the branch keeps it.
 4. No worktree has it checked out.
 5. It still points at the commit that was proven. `git update-ref -d
    refs/heads/<branch> <commit>` compares and deletes in one step, so a commit

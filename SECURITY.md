@@ -48,8 +48,9 @@ give us a reasonable amount of time to ship a fix before you disclose publicly.
 - The daemon listens on a Unix socket that only the current user can open, and
   on the loopback interface for Claude Code's hooks, which carry a per-install
   token.
-- volee writes Claude Code settings only into the file you name with
-  `volee doctor`, or agree to in the guided start, and only its own entries.
+- volee writes Claude Code settings only with
+  `volee agents setup`, or when you agree to it in the guided start, and only
+  its own entries. `volee doctor` writes nothing.
 - The daemon starts no agent and types into no terminal. The client starts an
   agent when you, or a lead you started, ask. A command volee proposes is typed
   at a prompt and not run. In the live view, your keys go to the agent's pane

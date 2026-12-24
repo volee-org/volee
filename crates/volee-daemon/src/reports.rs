@@ -39,6 +39,7 @@ use volee_proto::report::ReportView;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
 
 use crate::delegation;
+use crate::digest::{Digest, Wrote};
 
 /// The name of the file, in the state directory.
 pub(crate) const FILE: &str = "child-reports.json";
@@ -78,9 +79,6 @@ const ENDED_KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// A session with no process is taken for dead in the middle of its turn only
 /// after this long without a hook: a resume shows none for a moment.
 pub(crate) const DEAD_MS: i64 = 60_000;
-/// How many of the newest events of a kind are read for the ones of the
-/// session itself, passing over its subagents'.
-const WINDOW: u32 = 20;
 /// How many reports are kept, delivered or not, as history.
 const KEPT_REPORTS: usize = 400;
 /// The longest quote of a child's last words.
@@ -281,15 +279,6 @@ pub(crate) struct StopFacts {
     pub(crate) wrote: Option<Wrote>,
     /// When it was last given a prompt.
     pub(crate) prompted: Option<i64>,
-}
-
-/// A message sent with `SendMessage`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Wrote {
-    pub(crate) seq: i64,
-    pub(crate) to: String,
-    pub(crate) words: String,
-    pub(crate) at: i64,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -1355,69 +1344,28 @@ pub(crate) fn program() -> String {
         })
 }
 
-/// What the hooks of `session` say of its last turn. A subagent's are passed
-/// over: they carry its `agent_id`.
-fn stop_facts(store: &volee_store::Store, session: &str) -> StopFacts {
-    let newest = |events: &[&str], containing: &str| {
-        store
-            .hook_events_named(session, events, containing, WINDOW)
-            .unwrap_or_default()
-            .into_iter()
-            .rev()
-            .find_map(|event| {
-                let value: serde_json::Value =
-                    serde_json::from_str(&event.payload).unwrap_or_default();
-                value
-                    .get("agent_id")
-                    .is_none_or(serde_json::Value::is_null)
-                    .then_some((event, value))
-            })
+/// What the hooks of a session say of its last turn.
+fn stop_facts(digest: &Digest) -> StopFacts {
+    let ended = digest.ended.clone();
+    let after = ended.as_ref().map(|ended| ended.seq);
+    let facts = StopFacts {
+        open: digest
+            .active
+            .filter(|(seq, _)| after.is_none_or(|ended| *seq > ended)),
+        wrote: digest.wrote.clone(),
+        prompted: digest.prompted,
+        ..StopFacts::default()
     };
-    let stop = newest(&["Stop", "StopFailure"], "");
-    let active = newest(&["UserPromptSubmit", "PreToolUse", "PostToolUse"], "");
-    let prompted = newest(&["UserPromptSubmit"], "").map(|(event, _)| event.received_at);
-    let wrote =
-        newest(&["PreToolUse"], "\"tool_name\":\"SendMessage\"").and_then(|(event, value)| {
-            let input = value.get("tool_input")?;
-            let text = |key: &str| input.get(key).and_then(serde_json::Value::as_str);
-            Some(Wrote {
-                seq: event.seq,
-                to: text("to")?.to_owned(),
-                words: text("message").or_else(|| text("summary"))?.to_owned(),
-                at: event.received_at,
-            })
-        });
-    let ended = stop.as_ref().map(|(event, _)| event.seq);
-    let open = active
-        .map(|(event, _)| (event.seq, event.received_at))
-        .filter(|(seq, _)| ended.is_none_or(|ended| *seq > ended));
-    let Some((stop, value)) = stop else {
-        return StopFacts {
-            open,
-            wrote,
-            prompted,
-            ..StopFacts::default()
-        };
-    };
-    let text = |key: &str| {
-        value
-            .get(key)
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_owned)
+    let Some(ended) = ended else {
+        return facts;
     };
     StopFacts {
-        last_words: text("last_assistant_message"),
-        background_tasks: value
-            .get("background_tasks")
-            .and_then(serde_json::Value::as_array)
-            .map_or(0, Vec::len),
-        turn: Some(stop.seq),
-        at: Some(stop.received_at),
-        error: (stop.event == "StopFailure")
-            .then(|| text("error").unwrap_or_else(|| "unknown".to_owned())),
-        open,
-        wrote,
-        prompted,
+        last_words: ended.words,
+        background_tasks: ended.background,
+        turn: Some(ended.seq),
+        at: Some(ended.at),
+        error: ended.error,
+        ..facts
     }
 }
 
@@ -1654,14 +1602,8 @@ fn round(
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
         let last = |session: &str| {
-            store
-                .hook_events(&volee_store::HookFilter {
-                    session_id: Some(session.to_owned()),
-                    limit: Some(1),
-                })
-                .ok()?
-                .pop()
-                .map(|event| (event.event, event.received_at))
+            let last = agents.digests().of(&store, session).last.clone()?;
+            Some((last.event, last.at))
         };
         let mut whole = snapshot.clone();
         whole
@@ -1671,7 +1613,12 @@ fn round(
             .agents
             .iter()
             .filter(|a| a.parent.is_some() || a.place == Place::Lead)
-            .map(|a| (a.session_id.clone(), stop_facts(&store, &a.session_id)))
+            .map(|a| {
+                (
+                    a.session_id.clone(),
+                    stop_facts(&agents.digests().of(&store, &a.session_id)),
+                )
+            })
             .collect();
         let with_workers: HashSet<String> = launches
             .into_iter()

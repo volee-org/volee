@@ -55,6 +55,43 @@ fn build_outputs_are_not_sensitive_but_an_ignored_lab_is() {
 }
 
 #[test]
+fn the_pages_mdbook_builds_are_not_sensitive_but_another_book_is() {
+    let dir = repo();
+    let at = |path: &str| dir.path().join(path);
+    fs::write(at(".gitignore"), "book/\nsite/\n").unwrap();
+    for folder in ["docs/book", "novel/book", "guide/book", "guide/site"] {
+        fs::create_dir_all(at(folder)).unwrap();
+        fs::write(at(folder).join("index.html"), "x").unwrap();
+    }
+    fs::write(at("docs/book.toml"), "[book]\ntitle = \"volee\"\n").unwrap();
+    fs::write(at("novel/notes.md"), "x").unwrap();
+    let elsewhere = "[build]\nbuild-dir = \"site\" # not book\n";
+    fs::write(at("guide/book.toml"), elsewhere).unwrap();
+    git(dir.path(), &["add", "."]);
+    git(dir.path(), &["commit", "-q", "-m", "books"]);
+    let found = inspect(dir.path(), None);
+    let paths: Vec<_> = found.ignored.iter().map(|i| i.path.as_str()).collect();
+    assert_eq!(paths, ["guide/book/", "novel/book/"]);
+}
+
+#[test]
+fn commits_the_remote_base_has_are_not_counted_when_the_local_one_is_behind() {
+    let dir = repo();
+    git(dir.path(), &["switch", "-q", "-c", "work"]);
+    for name in ["a", "b"] {
+        fs::write(dir.path().join(name), "x").unwrap();
+        git(dir.path(), &["add", name]);
+        git(dir.path(), &["commit", "-q", "-m", name]);
+    }
+    assert_eq!(inspect(dir.path(), Some("main")).ahead, 2);
+    git(
+        dir.path(),
+        &["update-ref", "refs/remotes/origin/main", "HEAD~1"],
+    );
+    assert_eq!(inspect(dir.path(), Some("main")).ahead, 1);
+}
+
+#[test]
 fn what_is_not_committed_is_counted_and_its_first_files_named() {
     let dir = repo();
     fs::write(dir.path().join(".gitignore"), "target/\nlab/\n.env\nmore\n").unwrap();

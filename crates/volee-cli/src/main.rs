@@ -4,6 +4,28 @@
 //! printing is allowed in this crate and only here.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+/// Prints as the standard macros do, but goes on when nobody reads any more
+/// (`volee ls | head`): they panic, and a command would stop halfway through
+/// what it does. Declared before the modules, so that all of them use these.
+macro_rules! println {
+    ($($said:tt)*) => {{
+        use ::std::io::Write as _;
+        crate::text::printed(::std::writeln!(::std::io::stdout(), $($said)*))
+    }};
+}
+macro_rules! print {
+    ($($said:tt)*) => {{
+        use ::std::io::Write as _;
+        crate::text::printed(::std::write!(::std::io::stdout(), $($said)*))
+    }};
+}
+macro_rules! eprintln {
+    ($($said:tt)*) => {{
+        use ::std::io::Write as _;
+        crate::text::printed(::std::writeln!(::std::io::stderr(), $($said)*))
+    }};
+}
+
 mod cmd;
 mod connect;
 mod hook_token;
@@ -115,18 +137,18 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// Write the hook settings that make Claude Code post its events to the
-    /// daemon, and check that the daemon answers.
+    /// Check what volee needs: the programs, the configuration, Claude Code's
+    /// hooks and the daemon. Writes nothing; `agents setup` writes the hooks.
     Doctor {
-        /// The git repository to write `.claude/settings.local.json` in;
-        /// when absent, the current directory if it is a repository's root.
+        /// The git repository whose hooks are checked; when absent, the one
+        /// the current directory is in, if any.
         #[arg(long, value_name = "DIR", conflicts_with = "user")]
         project: Option<std::path::PathBuf>,
-        /// Write `~/.claude/settings.json` instead: every Claude Code session
-        /// of this user then reports to the daemon.
+        /// Only the account's hooks (`~/.claude/settings.json`), no project's.
         #[arg(long)]
         user: bool,
-        /// Remove volee's hooks from that file instead of writing them.
+        /// Take volee's hooks out of the project's settings (the account's
+        /// with `--user`). The only thing `doctor` writes, when asked.
         #[arg(long)]
         remove: bool,
     },

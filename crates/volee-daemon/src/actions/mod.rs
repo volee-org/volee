@@ -148,7 +148,7 @@ impl Actions {
             .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
             .filter_map(|record| {
                 let session = record.session_id?;
-                let first = store.first_hook_at(&session).ok()??;
+                let first = self.agents.digests().of(&store, &session).first_at?;
                 let branch = record.branch?;
                 Some(Made {
                     cwd: record.cwd,

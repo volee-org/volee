@@ -62,6 +62,37 @@ fn a_program_of_the_agent_is_listed_but_its_wrappers_and_helpers_are_not() {
     assert_eq!(found[0].started_at, 1_000_000 - 39_000);
 }
 
+/// How Claude Code watches a repository, read on macOS (2.1.358).
+#[test]
+fn the_git_claude_code_runs_for_itself_is_not_a_program_of_the_agent() {
+    let git = "/opt/homebrew/bin/git -c protocol.ext.allow=never -c \
+               core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref; }; f \
+               -c gc.auto=0 fsmonitor--daemon run";
+    let watch = format!(
+        "/bin/sh -c exec 3<&0; \"$@\" & watcher=$!; (read -r _ <&3; kill 0) & stopper=$!; \
+         wait $watcher; kill $stopper sh {git}"
+    );
+    let procs = [
+        proc(100, 1, 600, "claude", None),
+        proc(110, 100, 300, &watch, None),
+        proc(111, 110, 300, git, None),
+        proc(112, 110, 300, &watch, None),
+        proc(113, 111, 299, "git-remote-https origin", None),
+        // The agent's own git, and its own script that reads its input twice.
+        proc(120, 100, 40, "git clone https://example.org/big", None),
+        proc(121, 100, 40, "/bin/bash -c exec 3<&0; ./serve", None),
+        proc(122, 121, 40, "./serve", None),
+    ];
+    assert_eq!(kinds(&found(&procs, None, &[])), ["git", "serve"]);
+    // Left behind by a session that ended, still not the agent's.
+    let left = [
+        proc(100, 1, 600, "claude", None),
+        of_session("s-1", proc(110, 1, 300, &watch, None)),
+        of_session("s-1", proc(111, 110, 300, git, None)),
+    ];
+    assert_eq!(found(&left, None, &[]), Vec::new());
+}
+
 #[test]
 fn a_command_the_hooks_told_of_is_not_listed_twice() {
     let shell = "/bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval \
