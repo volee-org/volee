@@ -128,7 +128,7 @@ pub(crate) async fn caller_of(
     let snapshot = shared
         .ui
         .get()
-        .and_then(|ui| ui.newest())
+        .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
     let line = match peer {
         Some(pid) => blocking(move || {

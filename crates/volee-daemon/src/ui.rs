@@ -149,6 +149,17 @@ impl Ui {
         self.latest.borrow().clone()
     }
 
+    /// The newest snapshot, with the roles as they are recorded now: a role
+    /// just linked, or taken back, counts before the next snapshot shows it.
+    pub(crate) fn with_roles(&self) -> Option<Arc<Snapshot>> {
+        let mut snapshot = self.newest()?;
+        if let Some(path) = self.sources.files.roles_file.as_deref() {
+            let now = Arc::make_mut(&mut snapshot);
+            roles::apply(&roles::read(path), &mut now.agents, &mut now.missions);
+        }
+        Some(snapshot)
+    }
+
     /// The snapshots, as they are published.
     pub(crate) fn snapshots(&self) -> watch::Receiver<Option<Arc<Snapshot>>> {
         self.latest.clone()
@@ -474,12 +485,8 @@ pub(crate) async fn link_role(
         .roles_file
         .clone()
         .ok_or_else(unavailable)?;
-    let snapshot = ui.latest.borrow().clone().ok_or_else(unavailable)?;
-    // What is already linked counts, even before the next snapshot shows it.
-    let mut agents = snapshot.agents.clone();
-    let mut missions = snapshot.missions.clone();
-    roles::apply(&roles::read(&path), &mut agents, &mut missions);
-    let agents = &agents;
+    let snapshot = ui.with_roles().ok_or_else(unavailable)?;
+    let (agents, missions) = (&snapshot.agents, &snapshot.missions);
     let bad = |why: String| DaemonError::InvalidParams(why);
     let session = roles::session_of(&params.session, agents).map_err(bad)?;
     let (caller, now) = crate::acts::caller_of(shared, peer, params.by.clone()).await;

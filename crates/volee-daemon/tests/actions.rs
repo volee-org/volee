@@ -1083,6 +1083,67 @@ fn rev_list(repo: &Path) -> Vec<String> {
     text.lines().map(str::to_owned).collect()
 }
 
+/// The interfaces are told a moment after a role changed. What the role allows
+/// follows at once, given or taken back.
+#[tokio::test]
+async fn a_role_gives_and_loses_its_rights_as_soon_as_it_is_linked() {
+    const BOSS: &str = "22222222-2222-4333-8444-555555555555";
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let tip = read_work(&daemon).await.tip.unwrap();
+    let boss = ListedSession {
+        alive: true,
+        pid: Some(pid()),
+        name: Some("boss".to_owned()),
+        ..ListedSession::new(SessionKey::claude(BOSS), &daemon.root, AgentState::Idle)
+    };
+    let mine = ListedSession {
+        alive: false,
+        name: Some("billing".to_owned()),
+        ..ListedSession::new(SessionKey::claude(ID), &daemon.worktree, AgentState::Done)
+    };
+    daemon.harness.set(vec![mine, boss]);
+    let client = client(&daemon.socket).await;
+    let link = async |role: Role| {
+        client
+            .call::<RolesLink>(LinkParams {
+                session: BOSS.to_owned(),
+                role,
+                source: RoleSource::Linked,
+                by: None,
+            })
+            .await
+    };
+    for _ in 0..TRIES {
+        if link(Role::Alone).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    for _ in 0..5 {
+        for (role, says) in [
+            (Role::Lead, "not under the lead boss"),
+            (Role::Alone, "boss is no lead"),
+        ] {
+            link(role).await.unwrap();
+            let done = client
+                .call::<Merge>(MergeParams {
+                    session_id: ID.to_owned(),
+                    tip: tip.clone(),
+                    base: Some("main".to_owned()),
+                    by: Some(BOSS.to_owned()),
+                    dry_run: false,
+                })
+                .await
+                .unwrap();
+            assert!(!done.ok && done.message.contains(says), "{done:?}");
+        }
+    }
+}
+
 #[tokio::test]
 #[allow(clippy::too_many_lines)] // One lead, from its refusals to what it may do.
 async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
