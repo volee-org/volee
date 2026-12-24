@@ -3,7 +3,7 @@ they launched goes on.
 
 A lead (haiku) is started from `+`, then a mission under it from the same dialog, whose
 one worker works for a while. X on the coordinator and X on the lead each open a window
-that names the process and says what they launched goes on; `n` and `esc` change
+that names the session and says what they launched goes on; `n` and `esc` change
 nothing. `y` on the lead ends the lead's process only: the coordinator and the worker
 live on. `y` on the coordinator ends it: the worker still works, finishes its task and
 leaves its file; its worktree and branch stay. Proved by process ids and the disk, never
@@ -12,15 +12,10 @@ by what an agent says.
     python3 journeys/end_lead.py
 """
 import os
-import re
 import time
 
 import journey as J
-from common import claude_line, listed, new_lead, new_mission, session_id, state
-
-
-def pid_of(line):
-    return int(line.split()[0]) if line else None
+from common import launch, listed, listed_session, new_lead, new_mission, pid_of, state
 
 
 def run(j):
@@ -32,13 +27,7 @@ def run(j):
     j.require("the Tree is up", ui.sees("1 Tree"))
 
     new_lead(j, ui, lead, "")
-    ui.keys("Enter")
-    line = j.wait(lambda: claude_line(lead), 60)
-    j.require("the lead's claude process runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
-    j.check("volee says it started in a new tab", ui.sees("started in a new"))
-    ui.keys("Escape")
+    launch(j, ui, lead)
     j.require("volee follows it as a lead",
               j.wait(lambda: listed(j).get(lead, {}).get("place") == "lead", 60))
 
@@ -47,13 +36,7 @@ def run(j):
             "then create the file trials/{}.txt containing ok. Nothing else."
             ).format(worker, sandbox, worker)
     new_mission(j, ui, mission, goal, sandbox)
-    ui.keys("Enter")
-    j.check("volee says it started in a new tab", ui.sees("started in a new"))
-    ui.keys("Escape")
-    line = j.wait(lambda: claude_line(mission), 60)
-    j.require("the coordinator's claude process runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
+    launch(j, ui, mission)
 
     def tree():
         agents = listed(j)
@@ -66,7 +49,8 @@ def run(j):
               j.wait(lambda: state(listed(j).get(worker)) == "working", 120))
     pids = {}
     for name in (lead, mission, worker):
-        pids[name] = pid_of(j.wait(lambda n=name: claude_line(n), 60))
+        pids[name] = j.wait(lambda n=name: pid_of(j, n), 60)
+    shorts = {n: listed_session(j, n).get("id") or "?" for n in pids}
     j.require("each has a process of its own", all(pids.values()) and len(set(pids.values())) == 3,
               pids)
 
@@ -79,37 +63,33 @@ def run(j):
         return ui.sees(name)
 
     def end_dialog(name):
-        """Presses X on `name`; returns the pid the window names, or None."""
+        """Presses X on `name`; returns whether the window names its own background session."""
         j.require(name + " is selected", select(name))
         ui.keys("Space", "a", "k")
-        if not ui.sees("is told to quit", timeout=20):
-            return None
-        found = re.search(r"pid (\d+)", ui.screen())
-        return int(found.group(1)) if found else None
+        return ui.sees("background session is stopped: claude stop " + shorts[name], timeout=20)
 
     # ---- the coordinator: n and esc change nothing ---------------------------------
     named = end_dialog(mission)
-    j.check("X on the coordinator names its own process", named == pids[mission],
-            (named, pids[mission]))
+    j.check("X on the coordinator names its own session", named)
     j.check("it says what it launched goes on",
             ui.sees("What it launched goes on", "worktree and branch stay"))
     ui.show("X on the coordinator")
     time.sleep(1.2)
     ui.keys("n")
-    j.check("n closes the window", ui.lacks("is told to quit"))
+    j.check("n closes the window", ui.lacks("session is stopped"))
     time.sleep(2)
     j.check("n: nothing ended", all(J.alive(p) for p in pids.values()))
 
     # ---- the lead: esc changes nothing, y ends only the lead ------------------------
     named = end_dialog(lead)
-    j.check("X on the lead names its own process", named == pids[lead], (named, pids[lead]))
+    j.check("X on the lead names its own session", named)
     j.check("it says what it launched goes on", ui.sees("What it launched goes on"))
     ui.show("X on the lead")
     ui.keys("Escape")
-    j.check("esc closes the window", ui.lacks("is told to quit"))
+    j.check("esc closes the window", ui.lacks("session is stopped"))
     time.sleep(2)
     j.check("esc: nothing ended", all(J.alive(p) for p in pids.values()))
-    j.require("the window opens again", end_dialog(lead) == pids[lead])
+    j.require("the window opens again", end_dialog(lead))
     time.sleep(1.2)
     ui.keys("y")
     j.check("y: the lead's process ends", j.wait(lambda: not J.alive(pids[lead]), 30))
@@ -126,7 +106,7 @@ def run(j):
     ui.keys("Escape")
 
     # ---- the coordinator: y ends it, the worker goes on -------------------------------
-    j.require("the window opens on the coordinator", end_dialog(mission) == pids[mission])
+    j.require("the window opens on the coordinator", end_dialog(mission))
     time.sleep(1.2)
     ui.keys("y")
     j.check("y: the coordinator's process ends", j.wait(lambda: not J.alive(pids[mission]), 30))

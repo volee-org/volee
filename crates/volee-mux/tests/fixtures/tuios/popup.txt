@@ -1,0 +1,1 @@
+{"height":"60%","name":"Terminal fba067f5","pty_id":"4c9f1a53-b3e6-4b43-8545-41b35c36e3b8","type":"popup_opened","width":"80%","window_id":"fba067f5-5e56-482d-9815-0a994cd9fdce","workspace":1}

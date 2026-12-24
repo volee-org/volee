@@ -17,7 +17,7 @@ import json
 import os
 
 import journey as J
-from common import Rest, claude_line, listed, new_lead, session_id, state
+from common import REST, Rest, launch, listed, new_lead, state
 
 
 def run(j):
@@ -37,12 +37,7 @@ def run(j):
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
             ).format(j.binary, mission, worker, sandbox, worker, worker, sandbox)
     new_lead(j, ui, lead, task)
-    ui.keys("Enter")
-    line = j.wait(lambda: claude_line(lead), 60)
-    j.require("the lead's claude process runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
-    ui.keys("Escape")
+    launch(j, ui, lead)
 
     def agents():
         found = listed(j)
@@ -71,7 +66,7 @@ def run(j):
     j.require("the worker committed on its branch", j.wait(
         lambda: git("rev-list", "--count", "main.." + branch).stdout.strip() == "1", 240, 2),
         git("log", "--oneline", "-3", branch).stdout)
-    j.require("the worker rests", j.wait(lambda: state(listed(j).get(worker)) == "idle", 120, 2),
+    j.require("the worker rests", j.wait(lambda: state(listed(j).get(worker)) in REST, 120, 2),
               state(listed(j).get(worker)))
     # Told of its worker, the coordinator rests for good, unless this Claude Code lists it as
     # working for ever: that is the next check, so nothing is required here.

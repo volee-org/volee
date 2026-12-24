@@ -57,6 +57,10 @@ pub const PANE_VARIABLES: &[&str] = &[
     "ZELLIJ_PANE_ID",
     "HERDR_PANE_ID",
     "HERDR_SOCKET_PATH",
+    "TUIOS_PANE_ID",
+    "TUIOS_SERVER",
+    "TUIOS_SESSION",
+    "TUIOS_SOCKET",
     "PPID",
 ];
 

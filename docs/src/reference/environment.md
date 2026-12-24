@@ -28,7 +28,8 @@ descriptions.
 
 It sets `VOLEE_LAUNCH` to the id of its launch record in every agent it
 launches. What the agent starts inherits it, even a script detached from the
-agent. It is a hint, not a proof of which agent a running program comes from:
+agent. A session started in Claude Code's background gets it from a settings
+file of its own, in volee's state directory. It is a hint, not a proof of which agent a running program comes from:
 Claude Code's background service can hand it to a session you start yourself.
 Do not set it yourself. The daemon never carries it.
 
@@ -41,6 +42,7 @@ Do not set it yourself. The daemon never carries it.
 | `REX_BLOCK`, `REX_SERVER` | The Rex pane and server a command runs in. |
 | `REX_BIN` | Another Rex command. |
 | `TMUX`, `TMUX_PANE` | The tmux server and pane. |
+| `TUIOS_PANE_ID`, `TUIOS_SESSION`, `TUIOS_SERVER`, `TUIOS_SOCKET` | The tuios pane, session and server. A tuios pane also has `HERDR_*` variables that lead back to tuios: volee knows it and takes the pane for a tuios one. |
 | `HERDR_PANE_ID`, `HERDR_SOCKET_PATH` and the other `HERDR_*` | The herdr pane, workspace and socket. |
 | `COLORFGBG` | The background of the terminal, when it does not answer the query. |
 | `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `HOME`, `PATH` | As usual. |

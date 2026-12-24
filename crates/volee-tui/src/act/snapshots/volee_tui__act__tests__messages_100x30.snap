@@ -5,7 +5,7 @@ expression: screen(&mut app)
   VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ MESSAGES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────╮ ┏━ MESSAGES  [For you]  Between agents ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃ ◉ WAITING FOR YOU · 1                                                 ┃
 │   ◆ lead-shop        ◉ │ ┃ ▸ api-orders         12 min  shop-api       Bash: pytest tests/ord…   ┃
 │                        │ ┃                                                                       ┃

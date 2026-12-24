@@ -5,7 +5,7 @@ expression: "said.join(\"\\n\")"
 Not in your multiplexer: volee-dev runs in tmux, the agent is in Rex. ↵ views it here.
 volee-dev runs in no multiplexer: it cannot switch to Rex. ↵ views it here.
 Not in your multiplexer: the agent is on another tmux server. ↵ views it here.
-Not in your multiplexer: volee-dev runs in Rex, the agent is in herdr. ↵ goes to its pane.
+Not in your multiplexer: volee-dev runs in Rex, the agent is in herdr. ↵ views it here.
 Its Rex pane is only a guess (same directory). ↵ says where it is.
 A multiplexer did not answer: the pane is not found. ↵ tries again.
 It runs in Claude Code's background, with no pane. ↵ opens it here, in volee.

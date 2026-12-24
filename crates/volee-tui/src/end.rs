@@ -24,7 +24,7 @@ const QUIT: Duration = Duration::from_secs(10);
 pub enum Target {
     /// A process in a pane of this multiplexer.
     Pane {
-        /// `Rex`, `tmux` or `herdr`.
+        /// `Rex`, `tmux`, `tuios` or `herdr`.
         multiplexer: &'static str,
         /// The Claude Code process.
         pid: u32,

@@ -65,6 +65,7 @@
   - [0034. What an agent launched is shown under it, as drones](adr/0034-drones.md)
   - [0035. Closing a mission deletes the branches and stops the programs it left, by proof](adr/0035-closing-deletes-proven-branches.md)
   - [0036. A lead merges and tidies when the person asks it to](adr/0036-the-lead-merges-and-tidies-on-request.md)
+  - [0037. An agent opens inside volee, whatever runs it](adr/0037-an-agent-opens-inside-volee.md)
   - [0039. The diff opens in a popup over volee](adr/0039-a-popup-for-the-diff.md)
   - [Template](adr/template.md)
 

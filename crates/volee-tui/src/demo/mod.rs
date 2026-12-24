@@ -314,6 +314,11 @@ impl App {
                 let journal = self.demo.as_ref()?.journal.clone();
                 self.reply(Reply::Journal(journal))
             }
+            Call::Between(_) => {
+                let said = scene::between(self.now);
+                let shifts = Vec::new();
+                self.reply(Reply::Between(Ok(crate::talk::Page { said, shifts })))
+            }
             Call::Worktrees => {
                 let rows = self.demo.as_ref()?.worktrees.clone();
                 self.reply(Reply::Worktrees(WorktreeList {

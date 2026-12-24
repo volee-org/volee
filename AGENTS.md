@@ -31,8 +31,8 @@ before changing anything structural, and the decisions in
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
 | `crates/volee-harness` | The Claude Code profile and the hook settings |
 | `crates/volee-tui` | The terminal interface (ratatui), a client of the daemon: state, drawing, `see` |
-| `crates/volee-live` | The live view: one pane (Rex, tmux) or a terminal of volee's own (a program on a pseudo-terminal): reads its screen and relays keys while it is open (ADRs 0017, 0024) |
-| `crates/volee-mux` | The terminal multiplexer adapters (Rex, tmux, herdr): find a pane, show it, float a command, open a tab |
+| `crates/volee-live` | The live view: one pane (Rex, tmux) or a terminal of volee's own (a program on a pseudo-terminal: `claude attach`, or the viewer tuios and herdr have for one pane): reads its screen and relays keys while it is open (ADRs 0017, 0024, 0037) |
+| `crates/volee-mux` | The terminal multiplexer adapters (Rex, tmux, tuios, herdr): find a pane, show it, float a command, open a tab |
 | `crates/volee-core`, `volee-proto` | The domain types and the socket protocol |
 | `crates/volee-mcp` | The MCP server (`ask_human`) |
 | `crates/volee-cli` | The `volee` binary: argument parsing and wiring only |

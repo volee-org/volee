@@ -33,7 +33,8 @@ view should be the agent at the size of the view.
   or its layout, which other clients and panes share, and giving it back needs
   more than a size. A tmux pane keeps today's behaviour: framed when smaller,
   cut around its cursor when larger, with a note that says volee does not resize
-  it. herdr and the terminal of volee's own are unchanged (the latter is
+  it. tuios and herdr resize the pane
+  themselves ([0037](0037-an-agent-opens-inside-volee.md)); the terminal of volee's own is unchanged (it is
   already the size of the view, ADR 0024).
 - With no multiplexer nothing changes: there is no pane.
 - A pane is still never moved, and the daemon still reads no screen and holds no

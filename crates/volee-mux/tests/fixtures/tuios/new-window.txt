@@ -1,0 +1,1 @@
+{"focused":false,"host":"","name":"fx","pty_id":"094fa6ce-3821-4767-8706-8499b1113fe8","type":"window_created","unplaced":true,"window_id":"1c0c12f6-7c85-4b59-bed7-acc5e2381e47","workspace":3}

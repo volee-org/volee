@@ -46,7 +46,7 @@ short report to the agent above a worker that ends, fails or asks, which wakes
 it ([ADR 0030](adr/0030-reports-to-the-parent.md)). Nothing leaves your machine but what Claude Code, git and `gh`
 send themselves.
 
-volee works in a plain terminal. Rex, tmux and herdr are optional adapters, at
+volee works in a plain terminal. Rex, tmux, tuios and herdr are optional adapters, at
 the same rank, that add a way to reach an agent's pane. It is built around
 Claude Code today, but not for it alone: an agent of any other harness can
 already [ask you a question](reference/mcp.md), and `volee link` places any

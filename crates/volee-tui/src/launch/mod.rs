@@ -20,8 +20,8 @@ use volee_proto::records::{LAUNCH_VARIABLE, LaunchRecord};
 use volee_proto::ui::Place;
 
 pub use form::{Form, FormKey, Parents};
-pub(crate) use run::about_a_session;
 pub use run::{Done, launch, new_session_id, propose};
+pub(crate) use run::{SETTLE, about_a_session};
 pub use setup::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
 pub(crate) use view::draw;
 
@@ -253,8 +253,17 @@ pub enum Where {
     /// A new tab of the multiplexer volee runs in.
     Tab(&'static str),
     /// Claude Code's background: the session lives there, and volee opens it
-    /// in a terminal of its own (ADR 0036).
+    /// in a terminal of its own (ADR 0024).
     Background,
+}
+
+impl Where {
+    /// Where `volee launch` starts a session, typed in the multiplexer
+    /// `inside`: in a new tab there, and in Claude Code's background in no
+    /// multiplexer. The interface always uses the background, and opens it.
+    pub fn typed_in(inside: Option<&'static str>) -> Self {
+        inside.map_or(Self::Background, Self::Tab)
+    }
 }
 
 /// A launch, before anything happens.
@@ -280,10 +289,7 @@ impl Plan {
     /// The words of a new tab: the variables first, through `env`, so that
     /// every multiplexer gives the same ones.
     pub fn tab_argv(&self) -> Vec<String> {
-        let mut words = vec!["/usr/bin/env".to_owned()];
-        words.extend(self.env.iter().map(|(k, v)| format!("{k}={v}")));
-        words.extend(self.argv.iter().cloned());
-        words
+        through_env(&self.env, &self.argv)
     }
 
     /// The command as the dialog shows it: without the variables, the long
@@ -334,6 +340,19 @@ fn forwarded(env: &Vars) -> Vec<(String, String)> {
         })
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect()
+}
+
+/// `words` in a new tab, with the variables Claude Code and volee need: a tab
+/// gets the variables of the multiplexer's server, not the client's.
+pub(crate) fn in_a_tab(env: &Vars, words: &[String]) -> Vec<String> {
+    through_env(&forwarded(env), words)
+}
+
+fn through_env(env: &[(String, String)], words: &[String]) -> Vec<String> {
+    let mut all = vec!["/usr/bin/env".to_owned()];
+    all.extend(env.iter().map(|(k, v)| format!("{k}={v}")));
+    all.extend(words.iter().cloned());
+    all
 }
 
 /// The command an agent types to launch a worker.

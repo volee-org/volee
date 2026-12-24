@@ -345,6 +345,10 @@ pub struct App {
     pub(crate) there: Option<(String, &'static str)>,
     /// The multiplexer of each session whose pane was found for sure.
     pub(crate) panes: BTreeMap<String, &'static str>,
+    /// The second tab of Messages.
+    pub(crate) talk: crate::talk::Talk,
+    /// Where a click chooses a message of it, by its place in the page.
+    pub(crate) talk_hits: Vec<(Rect, usize)>,
     /// One line to say in the bottom bar, until the next key.
     pub(crate) note: Option<String>,
     /// What was said while the person was typing, oldest first.
@@ -432,6 +436,7 @@ impl App {
         self.launching.busy = launch::Busy::of(&snapshot);
         self.snapshot = snapshot;
         self.connection = Connection::Online;
+        self.talk_is_old();
         // Before the selection of an agent that is gone moves elsewhere.
         self.follow_lines();
         let asked = self
@@ -879,7 +884,8 @@ impl App {
         }
     }
 
-    /// `p`: go to the agent in the multiplexer where that applies, and
+    /// `p` and `shift+enter`: go to the agent in the multiplexer volee runs in,
+    /// to its pane or else to a tab of its own, where that applies, and
     /// otherwise find out why not, to say it.
     pub(crate) fn go_there(&mut self) -> Option<Effect> {
         let why = match self.can_press(Do::There) {
@@ -893,11 +899,6 @@ impl App {
         }
         self.say(why);
         None
-    }
-
-    /// Where a launched agent goes.
-    pub(crate) fn launches_in(&self) -> Where {
-        crate::terminal::Way::for_new(self.inside).place()
     }
 
     /// The dialog of `+`, on the selection's repository.
@@ -1187,7 +1188,6 @@ impl App {
     }
 
     pub(crate) fn form_key(&mut self, key: KeyCode) -> Option<Effect> {
-        let place = self.launches_in();
         let Some(Overlay::New(form)) = &mut self.overlay else {
             return None;
         };
@@ -1248,7 +1248,8 @@ impl App {
                     form.refuse_name(taken);
                     return None;
                 }
-                if let Err(why) = launch::plan(&request, &self.launching, "…", place) {
+                if let Err(why) = launch::plan(&request, &self.launching, "…", Where::Background)
+                {
                     form.refuse(why);
                     return None;
                 }
@@ -1278,12 +1279,31 @@ impl App {
             if self.now >= self.note_until {
                 self.note = None;
             }
-            let effect = self.press(key);
+            // `shift+enter` is `p` wherever `enter` opens the agent.
+            let there = key.code == KeyCode::Enter
+                && key.modifiers.contains(KeyModifiers::SHIFT)
+                && self.on_an_agent();
+            let effect = self.press(if there {
+                KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)
+            } else {
+                key
+            });
             self.arm();
             self.played(effect)
         };
         self.catch_up();
         effect
+    }
+
+    /// Whether the keys are those of an agent: no window, no text to type.
+    fn on_an_agent(&self) -> bool {
+        self.setup.is_none()
+            && self.overlay.is_none()
+            && !self.filtering
+            && matches!(
+                self.act.mode,
+                crate::act::Mode::None | crate::act::Mode::Request(_) | crate::act::Mode::Work(_)
+            )
     }
 
     // One key per line, read from top to bottom.
@@ -1493,10 +1513,16 @@ impl App {
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 let at = Position::new(mouse.column, mouse.row);
+                let hit = self.talk_hits.iter().find(|(r, _)| r.contains(at));
+                if let Some(place) = hit.map(|(_, place)| *place) {
+                    self.talk_choose(place);
+                }
                 if let Some((_, id)) = self.hits.iter().rev().find(|(r, _)| r.contains(at)) {
                     self.selected = Some(id.clone());
                 }
             }
+            MouseEventKind::ScrollUp if self.on_the_talk() => self.talk_step(-1),
+            MouseEventKind::ScrollDown if self.on_the_talk() => self.talk_step(1),
             MouseEventKind::ScrollUp => self.step(-1),
             MouseEventKind::ScrollDown => self.step(1),
             _ => {}

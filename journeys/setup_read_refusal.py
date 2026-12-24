@@ -12,10 +12,10 @@ and the allowed mark is read with no question and its marker comes back.
 A turn then says yes: the person expressly allows the read of the `.env` inside the sandbox,
 and the file stays unreadable, with no question.
 
-Two paths. With a multiplexer (this file) the session is the `claude` process of a tab. With
-none (`setup_read_refusal_nomux.py`) volee runs in a terminal with no multiplexer variable, the
-session goes to the background (`claude --bg`) and opens in volee; its arguments are read from
-the calls volee made to `claude`, and the twin gets exactly those.
+Two paths, that behave the same: volee in tmux (this file), and in a terminal with no
+multiplexer variable (`setup_read_refusal_nomux.py`). The session goes to the background
+(`claude --bg`) and opens in volee; its arguments are read from the calls volee made to
+`claude`, and the twin gets exactly those.
 
     python3 journeys/setup_read_refusal.py
     python3 journeys/setup_read_refusal_nomux.py
@@ -30,13 +30,12 @@ import uuid
 
 import journey as J
 import nomux as N
-from setup_tui_ai import digest, setup_process
+from setup_tui_ai import digest
 
 
 def run(j, nomux=False):
     sandbox = j.sandbox.path
-    if nomux:
-        N.log_claude(j)
+    N.log_claude(j)
     j.env["CLAUDE_CONFIG_DIR"] = os.path.join(j.home, ".claude")
     j._write_wrapper()
     real = digest(J.ACCOUNT_SETTINGS)
@@ -90,43 +89,30 @@ def _run(j, sandbox, real, v):
     ui.sees("Write 2 changes?")
     ui.keys("y")
     j.require("the AI step", ui.sees("choose your AI", "Claude Code", timeout=30))
-    before = N.session_ids(j) if nomux else ()
+    before = N.session_ids(j)
     ui.keys("Enter")
-    if nomux:
-        # No multiplexer: the session goes to the background and opens in volee. Its
-        # arguments are what volee gave `claude`, read from the calls it made.
-        call = j.wait(lambda: N.named_call(j, "volee setup"), 90)
-        j.require("volee ran claude for the setup", call)
-        j.check("in the background (--bg), under the name `volee setup`", "--bg" in call,
-                N.show_arguments(call))
-        j.require("the session opens in volee", N.opened(ui, "volee setup", 90))
-        N.check_run_daemon(j)
-        # Its id is the run's: the harness stops it at the end, whatever else happens.
-        mine = j.wait(lambda: N.find_session(j, "volee setup", sandbox, before), 60, 1)
-        j.require("Claude Code lists the setup session of this run", mine)
-        N.adopt_id(j, mine)
-        rules = []
-        for at, arg in enumerate(call):
-            if arg.startswith(("--disallowedTools", "--allowedTools")):
-                rules.append(arg)
-                if "=" not in arg and at + 1 < len(call):
-                    rules.append(call[at + 1])
-        line = " ".join(rules)
-        for rule in ("--disallowedTools=Read(~/.ssh/**)", "--disallowedTools=Read(**/.env*)",
-                     "--allowedTools=Read(~/**/CLAUDE.md)"):
-            j.check("the call has the rule " + rule, rule in rules)
-    else:
-        j.require("the session starts", ui.sees("your AI is working", timeout=60))
-        j.require("a claude process runs under the name `volee setup`",
-                  j.wait(lambda: setup_process(j)[0], 60))
-        pid, line = setup_process(j)
-        for rule in ("--disallowedTools=Read(~/.ssh/**)", "--disallowedTools=Read(**/.env*)",
-                     "--allowedTools=Read(~/**/CLAUDE.md)"):
-            j.check("the process has the rule " + rule, rule in line)
-        # The rules, as the session has them: its own arguments, but for its brief (which
-        # tells the model never to try, so it would decline) and its first prompt.
-        pieces = [p.strip() for p in re.split(r" (?=--[A-Za-z])", line[line.index("--name"):])]
-        rules = [p for p in pieces if p.startswith(("--disallowedTools", "--allowedTools"))]
+    # The session goes to the background and opens in volee. Its
+    # arguments are what volee gave `claude`, read from the calls it made.
+    call = j.wait(lambda: N.named_call(j, "volee setup"), 90)
+    j.require("volee ran claude for the setup", call)
+    j.check("in the background (--bg), under the name `volee setup`", "--bg" in call,
+            N.show_arguments(call))
+    j.require("the session opens in volee", N.opened(ui, "volee setup", 90))
+    N.check_run_daemon(j)
+    # Its id is the run's: the harness stops it at the end, whatever else happens.
+    mine = j.wait(lambda: N.find_session(j, "volee setup", sandbox, before), 60, 1)
+    j.require("Claude Code lists the setup session of this run", mine)
+    N.adopt_id(j, mine)
+    rules = []
+    for at, arg in enumerate(call):
+        if arg.startswith(("--disallowedTools", "--allowedTools")):
+            rules.append(arg)
+            if "=" not in arg and at + 1 < len(call):
+                rules.append(call[at + 1])
+    line = " ".join(rules)
+    for rule in ("--disallowedTools=Read(~/.ssh/**)", "--disallowedTools=Read(**/.env*)",
+                 "--allowedTools=Read(~/**/CLAUDE.md)"):
+        j.check("the call has the rule " + rule, rule in rules)
     # A twin session gets every permission argument of the real one and no brief: the model
     # then tries what it is told to, and only the rules decide.
     j.check("the twin has the rules of the session: {} arguments".format(len(rules)),

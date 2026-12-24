@@ -128,9 +128,10 @@ when a live lead has it. The message ends with a free name, such as `cart-2`,
 to run again with.
 
 The session opens in a new tab of the multiplexer the command runs in, else as
-a background session (`claude attach <id>` opens it; from the interface it opens
-inside volee). A lead and a coordinator are told to launch with these
-commands, so that what they start lands beside them.
+a background session (`claude attach <id>` opens it; `↵` in volee too). A lead
+and a coordinator are told to launch with these commands: what they start lands
+in a tab beside them when they run in one, and in the background when they do.
+From the interface a launch always opens inside volee.
 
 ```sh
 volee answer <agent> [--question <id>] "<answer>" ["<answer>" ...]

@@ -2402,6 +2402,7 @@ dependencies = [
 name = "volee-tui"
 version = "0.22.0"
 dependencies = [
+ "chrono",
  "insta",
  "ratatui",
  "serde_json",

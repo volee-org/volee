@@ -8,7 +8,6 @@ use std::process::ExitCode;
 use anyhow::{Context, Result, bail};
 use volee_proto::paths::Paths;
 use volee_tui::launch::{self, Done, Kind, Repo, Request, Setup};
-use volee_tui::terminal::Way;
 
 use super::agent_hooks;
 use crate::connect::{connect_or_start, paths};
@@ -138,17 +137,16 @@ fn perform(asked: Asked) -> Result<()> {
         worker_effort: asked.worker_effort,
     };
     let adapters = adapters(&setup);
-    let place =
-        Way::for_new(volee_mux::current(&adapters, &setup.env).map(volee_mux::Multiplexer::name))
-            .place();
+    let place = launch::Where::typed_in(
+        volee_mux::current(&adapters, &setup.env).map(volee_mux::Multiplexer::name),
+    );
     let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
         .map_err(anyhow::Error::msg)?;
     say(&launch::launch(&plan, &setup, &adapters))
 }
 
-/// The lead `name`, started in `dir` for the guided start: in a new tab of
-/// the multiplexer this runs in, else in Claude Code's background, which the
-/// interface opens in a terminal of its own.
+/// The lead `name`, started in `dir` for the guided start: in Claude Code's
+/// background, which the interface opens in a terminal of its own.
 pub(crate) fn start_lead(
     name: &str,
     dir: &Path,
@@ -166,11 +164,13 @@ pub(crate) fn start_lead(
         ..Request::default()
     };
     let adapters = adapters(&setup);
-    let place =
-        Way::for_new(volee_mux::current(&adapters, &setup.env).map(volee_mux::Multiplexer::name))
-            .place();
-    let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
-        .map_err(anyhow::Error::msg)?;
+    let plan = launch::plan(
+        &request,
+        &setup,
+        &launch::new_session_id(),
+        launch::Where::Background,
+    )
+    .map_err(anyhow::Error::msg)?;
     let done = launch::launch(&plan, &setup, &adapters);
     if !done.ok {
         bail!("{}", done.report.lines.join(" "));

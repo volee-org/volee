@@ -7,8 +7,8 @@
 //! only says where an agent is.
 //!
 //! Programs are run with an argument list, never through a shell, and every
-//! call has a timeout. The adapters are [`tmux::Tmux`], [`herdr::Herdr`] and
-//! [`rex::Rex`]. They also open panes and tabs of their own (launching agents,
+//! call has a timeout. The adapters are [`tmux::Tmux`], [`herdr::Herdr`],
+//! [`tuios::Tuios`] and [`rex::Rex`]. They also open panes and tabs of their own (launching agents,
 //! proposing a command), and close nothing they did not open.
 
 pub mod exec;
@@ -18,6 +18,7 @@ pub mod process;
 pub mod rex;
 pub mod shell;
 pub mod tmux;
+pub mod tuios;
 
 use std::collections::BTreeMap;
 use std::fmt::Debug;
@@ -111,6 +112,19 @@ pub enum Endpoint {
         /// The server's socket; empty for the default one.
         socket: String,
     },
+    /// A multiplexer whose own command shows one pane in a terminal: volee
+    /// runs it on a terminal of its own, while the view is open (tuios,
+    /// herdr).
+    Viewer {
+        /// The command, then its arguments.
+        argv: Vec<String>,
+        /// Variables it needs, on top of the client's.
+        env: Vec<(String, String)>,
+        /// Variables of the client it must not get.
+        unset: Vec<String>,
+        /// A process on the pane's terminal: its shell, or its program.
+        process: u32,
+    },
 }
 
 /// Why an adapter could not do what was asked. Shown to the person as it is.
@@ -191,7 +205,8 @@ pub trait Multiplexer: Send + Sync + Debug {
 
 /// The adapters this machine has, for a client with the variables `env`. The
 /// order is from the innermost likely multiplexer to the outermost: a tmux or
-/// a herdr runs inside a terminal, and Rex is the terminal.
+/// a herdr keeps the variables of the tuios it runs in, tuios clears theirs,
+/// and Rex is the terminal.
 pub fn detect(home: &Path, env: &Vars) -> Vec<Box<dyn Multiplexer>> {
     let mut found: Vec<Box<dyn Multiplexer>> = Vec::new();
     if let Some(tmux) = tmux::Tmux::detect(env) {
@@ -199,6 +214,9 @@ pub fn detect(home: &Path, env: &Vars) -> Vec<Box<dyn Multiplexer>> {
     }
     if let Some(herdr) = herdr::Herdr::detect(home, env) {
         found.push(Box::new(herdr));
+    }
+    if let Some(tuios) = tuios::Tuios::detect(env) {
+        found.push(Box::new(tuios));
     }
     if let Some(rex) = rex::Rex::detect(home, &|name| env.get(name).cloned()) {
         found.push(Box::new(rex));

@@ -2,6 +2,7 @@
 //! `volee-live`, and tell whether "view in Rex/tmux" applies. All off the
 //! interface's loop.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
@@ -12,7 +13,7 @@ use ratatui::crossterm::event::{
 };
 use ratatui::crossterm::execute;
 use volee_live::Update;
-use volee_mux::{How, Multiplexer, MuxError, Vars, Whereabouts};
+use volee_mux::{How, Multiplexer, MuxError, Whereabouts};
 use volee_proto::blocking;
 use volee_proto::ui::{AgentPanes, PaneInfo, PaneParams};
 
@@ -20,9 +21,10 @@ use super::{Said, Sight, label};
 use crate::app::Report;
 use crate::see;
 
-/// Asks the terminal to tell `shift+enter` and the like from `enter` while a
-/// view is open. A terminal that cannot ignores it.
-pub(crate) fn tell_keys_apart(on: bool) {
+/// Asks the terminal to tell `shift+enter` and the like from `enter`. A
+/// terminal that cannot ignores it. tmux has its own way, asked for only when
+/// `tmux` says it passes such a key on in a form volee reads.
+pub(crate) fn tell_keys_apart(on: bool, tmux: bool) {
     let mut out = std::io::stdout();
     let _ = if on {
         execute!(
@@ -32,6 +34,11 @@ pub(crate) fn tell_keys_apart(on: bool) {
     } else {
         execute!(out, PopKeyboardEnhancementFlags)
     };
+    if tmux {
+        // xterm's modifyOtherKeys, at its first level.
+        let ask: &[u8] = if on { b"\x1b[>4;1m" } else { b"\x1b[>4;0m" };
+        let _ = out.write_all(ask).and_then(|()| out.flush());
+    }
 }
 
 fn ask(socket: &Path, session: &str) -> Result<PaneInfo, String> {
@@ -79,7 +86,6 @@ fn target(
     opening: &Opening,
     info: &PaneInfo,
     adapters: &[Box<dyn Multiplexer>],
-    env: &Vars,
 ) -> Result<(volee_live::Target, &'static str), Not> {
     let (name, session) = (opening.name.as_str(), opening.session.as_str());
     let instead = |lines: Vec<String>| {
@@ -90,7 +96,7 @@ fn target(
     };
     // Without a pane, or in one volee cannot read, today's answer: go there
     // (herdr), or say where the agent is.
-    let go = || see::see(name, session, info, adapters, env, &see::terminal_of);
+    let go = || see::see(name, session, info, adapters, &see::terminal_of);
     // A session of Claude Code's background has no pane: it is opened here, as
     // a client of the session (ADR 0024), with or without a multiplexer. No
     // adapter is asked: a pane found by directory is a guess, and the session
@@ -168,7 +174,7 @@ pub(crate) fn open(
                     lines: vec![error],
                 })
             })
-            .and_then(|info| target(&opening, &info, &adapters, &env));
+            .and_then(|info| target(&opening, &info, &adapters));
         match found {
             Err(Not::Attach(program)) => {
                 said(Said::Own);
@@ -178,7 +184,9 @@ pub(crate) fn open(
             }
             Ok((target, multiplexer)) => {
                 said(Said::Found(multiplexer));
-                volee_live::run(inbox, &target, &mut |update| said(Said::Update(update)));
+                volee_live::run(inbox, &target, opening.size, &mut |update| {
+                    said(Said::Update(update));
+                });
             }
             Err(Not::Unreachable(why)) => said(Said::Update(Update::Unreachable(why))),
             Err(Not::Instead(report)) => said(Said::Instead(report)),
@@ -209,36 +217,32 @@ const REST: Duration = Duration::from_millis(150);
 
 /// Looks for the pane of `session`: where it is, and whether it can be gone to
 /// in the multiplexer volee runs in.
-pub(crate) fn look(socket: &Path, home: &Path, session: &str) -> Result<Sight, String> {
+pub(crate) fn look(
+    socket: &Path,
+    home: &Path,
+    session: &str,
+    tabs: &see::Tabs,
+) -> Result<Sight, String> {
     let env = volee_mux::process_env();
     let adapters = volee_mux::detect(home, &env);
     let info = ask(socket, session)?;
-    if info.background {
-        // No pane to look for: it opens in volee, by `claude attach`.
-        return Ok(Sight {
-            background: true,
-            ..Sight::default()
-        });
-    }
-    let (found, failures) = volee_mux::locate(&adapters, &whereabouts(&info));
-    let mut sight = Sight {
-        silent: failures
-            .iter()
-            .any(|why| matches!(why, MuxError::Program(_))),
-        background: info.background,
-        ..Sight::default()
+    let going = see::Going {
+        name: "",
+        session,
+        info: &info,
+        adapters: &adapters,
+        env: &env,
+        claude: "claude",
+        tabs,
     };
-    if let Some((adapter, found)) = found {
-        sight.there = volee_mux::reachable(&adapters, &env, adapter, &found);
-        sight.found = label(adapter.name()).map(|name| (name, found.how != How::Directory));
-    }
-    Ok(sight)
+    Ok(going.look())
 }
 
 /// Looks, for the agent selected last. It sleeps until asked.
 pub(crate) fn locator(
     socket: &Path,
     home: &Path,
+    tabs: see::Tabs,
     said: impl Fn(String, Sight) + Send + 'static,
 ) -> Sender<String> {
     let (asks, asked) = mpsc::channel::<String>();
@@ -248,7 +252,7 @@ pub(crate) fn locator(
             while let Ok(newer) = asked.recv_timeout(REST) {
                 session = newer;
             }
-            if let Ok(sight) = look(&socket, &home, &session) {
+            if let Ok(sight) = look(&socket, &home, &session, &tabs) {
                 said(session, sight);
             }
         }
@@ -260,7 +264,7 @@ pub(crate) fn locator(
 mod tests {
     use std::collections::BTreeMap;
 
-    use volee_mux::{Found, Pane};
+    use volee_mux::{Found, Pane, Vars};
 
     use super::*;
 
@@ -321,13 +325,13 @@ mod tests {
     #[test]
     fn a_background_session_opens_by_attach_even_when_a_pane_is_found_by_directory() {
         let adapters: Vec<Box<dyn Multiplexer>> = vec![Box::new(Guess)];
-        let result = target(&opening(), &info(true), &adapters, &Vars::new());
+        let result = target(&opening(), &info(true), &adapters);
         let Err(Not::Attach(program)) = result else {
             panic!("a background session must open by claude attach");
         };
         assert_eq!(program.argv, ["/bin/claude", "attach", "7c31e0b2"]);
         // A session that is not in the background keeps the guess refused.
-        let result = target(&opening(), &info(false), &adapters, &Vars::new());
+        let result = target(&opening(), &info(false), &adapters);
         assert!(matches!(result, Err(Not::Instead(_))));
     }
 }

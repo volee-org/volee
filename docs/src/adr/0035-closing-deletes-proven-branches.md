@@ -99,10 +99,9 @@ the mission's. The service does not carry a session, and each program names the
 one that started it. A program with only one of the two is shown, never
 stopped; so are those of an AI that sets no session.
 
-One case is missed on the safe side. The background service also hands the
-launch of its first agent to the workers volee starts after it: when that first
-one belongs to another mission, what a later worker detached is shown, and left
-for the person to stop.
+So volee gives each background session it starts a settings file of its own,
+which sets its launch: otherwise it would carry the launch of the first agent
+the service ran, and what it detached would only be shown.
 
 A program that only works inside a worktree about to be removed is not:
 it can be a person's shell.

@@ -24,7 +24,7 @@ import subprocess
 import time
 
 import journey as J
-from common import claude_line, listed, new_lead, rest_for_good, session_id
+from common import launch, listed, new_lead, rest_for_good
 
 FILES = 3
 
@@ -82,7 +82,7 @@ def closed_listed(j, mission):
     j.say("{} listed as closed {:.1f} s after the command returned".format(mission, time.time() - started))
 
 
-def launch(j, mission, names, sandbox):
+def order(j, mission, names, sandbox):
     """The one command a lead runs to start a mission with these workers."""
     tasks = " and ".join(names)
     return ('{} launch mission {} "Launch exactly {} workers, one each named {} in the '
@@ -98,15 +98,10 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
     task = ("Run exactly these two shell commands, one after the other, then stop and do "
-            "nothing else:\n1. " + launch(j, m1, [w1, w2], sandbox) + "\n2. "
-            + launch(j, m2, [w3, w4], sandbox))
+            "nothing else:\n1. " + order(j, m1, [w1, w2], sandbox) + "\n2. "
+            + order(j, m2, [w3, w4], sandbox))
     new_lead(j, ui, lead, task)
-    ui.keys("Enter")
-    line = j.wait(lambda: claude_line(lead), 60)
-    j.require("the lead's claude process runs", line)
-    j.ids.append(session_id(line))
-    j._write_allowed()
-    ui.keys("Escape")
+    launch(j, ui, lead)
 
     names = [lead, m1, m2] + workers
 

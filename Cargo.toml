@@ -54,6 +54,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 ulid = "3.0.0"
 unicode-width = "0.2.3"
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -10,7 +10,7 @@
   volee never sees a token.
 - Optional: [delta](https://github.com/dandavison/delta) for reading diffs
   (`less` otherwise).
-- Optional: Rex, tmux or herdr, see [Multiplexers](multiplexers.md).
+- Optional: Rex, tmux, tuios or herdr, see [Multiplexers](multiplexers.md).
 
 `volee doctor` prints what a first run needs (Claude Code, `git`, `gh`, the
 configuration) and what is missing, then **writes volee's hooks** into

@@ -1,0 +1,1 @@
+{"error":{"code":"window_not_found","message":"no pane on this daemon runs session 0 or any of the pids given"}}

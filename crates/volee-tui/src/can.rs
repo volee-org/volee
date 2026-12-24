@@ -310,6 +310,9 @@ impl App {
     /// [`App::can`], for the key pressed on this screen: the lists of Journal
     /// and Worktrees have keys of their own.
     pub(crate) fn can_press(&self, what: Do) -> Result<(), String> {
+        if self.on_the_talk() && what.needs_the_agent_in_front() {
+            return no("These messages are only read here: ← goes back to what waits for you.");
+        }
         if self.on_a_list() && what.needs_the_agent_in_front() {
             return no(format!(
                 "Not from the list of {}: 1 Tree, or tab, goes back to the agents.",
@@ -358,7 +361,7 @@ impl App {
     /// Whether the arrows and letters are those of Journal or Worktrees.
     pub(crate) fn on_a_list(&self) -> bool {
         self.zone == Zone::View
-            && matches!(self.view, View::Journal | View::Worktrees)
+            && (matches!(self.view, View::Journal | View::Worktrees) || self.talking())
             && self.open_work_of().is_none()
             && !matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. })
     }

@@ -42,6 +42,7 @@ mod run;
 pub mod see;
 pub mod setup;
 pub mod stale;
+mod talk;
 mod teach;
 pub mod terminal;
 pub mod theme;

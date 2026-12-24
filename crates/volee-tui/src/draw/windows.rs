@@ -90,8 +90,7 @@ pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             rail(app, buffer, at);
         }
         Some(Overlay::New(form)) => {
-            let place = app.launches_in();
-            crate::launch::draw(&form, &app.launching, place, buffer, area);
+            crate::launch::draw(&form, &app.launching, buffer, area);
         }
         Some(Overlay::Told(report)) => {
             let width: u16 = 90;
@@ -169,7 +168,7 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
             text,
         ),
         (
-            "  ↵  p         view the agent here; p: view in Rex or tmux",
+            "  ↵  p  ⇧↵     view the agent here; p ⇧↵: in your multiplexer",
             text,
         ),
         (back.as_str(), text),
@@ -178,7 +177,7 @@ fn help(buffer: &mut Buffer, area: Rect, back: &str, scroll: usize) {
             text,
         ),
         (
-            "  1-5          Tree, All, Messages, Journal, Worktrees",
+            "  1-5          Tree, All, Messages (← → its tabs), Journal, Worktrees",
             text,
         ),
         (

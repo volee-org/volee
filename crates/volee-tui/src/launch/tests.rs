@@ -542,3 +542,9 @@ fn the_briefs_say_whose_yes_counts() {
     assert!(on.contains("- A yes to losing something"), "{on}");
     assert!(on.contains("`--remove` or `--frozen`"), "{on}");
 }
+
+#[test]
+fn a_typed_launch_opens_a_tab_in_a_multiplexer_and_nowhere_else() {
+    assert_eq!(Where::typed_in(Some("tuios")), Where::Tab("tuios"));
+    assert_eq!(Where::typed_in(None), Where::Background);
+}

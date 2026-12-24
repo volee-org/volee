@@ -30,11 +30,13 @@ its limits have to be exact.
   the screen emulator. The daemon reads no screen.
 - Redraws follow events (Rex's data connection, tmux's control mode). Nothing
   is polled, and with no view open volee holds no connection to a pane.
-- Rex and tmux only. Elsewhere `Enter` goes to the pane.
+- Rex and tmux only at first; tuios and herdr since
+  [0037](0037-an-agent-opens-inside-volee.md).
 
 ## Consequences
 
 - What the person types in the view is the one thing that reaches a running
   session by keys. A paste stays one bracketed paste; volee composes nothing.
-- tmux delivers `Shift+Enter` only with `extended-keys on`.
+- tmux delivers `Shift+Enter` only with `extended-keys on` and
+  `extended-keys-format csi-u`.
 - A multiplexer that hangs is noticed at the next key or change.
