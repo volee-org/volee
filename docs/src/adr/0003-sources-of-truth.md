@@ -20,8 +20,8 @@ No single source knows everything about an agent:
 - Each source is authoritative for one kind of fact; a conflict is resolved
   by that rule, not by which answer came last.
 - Hooks are `http` hooks (a `curl` command for `SessionStart`, which does not
-  take `http`). `volee doctor` writes them into the one settings file the
-  person names, and only when run; sessions volee launches get them through
+  take `http`). `volee agents setup` writes them into the one settings file
+  the person names, and only when run ([0022](0022-agents-hooks-at-account-level.md)); sessions volee launches get them through
   `--settings`. Hooks add to the person's own.
 - `claude agents --json --all` is read every few seconds (`agents.poll_interval`)
   and reconciled with the events by session id.

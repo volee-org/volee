@@ -370,7 +370,7 @@ pub struct Hooks {
     /// [`DEFAULT_HOOK_PORT`] or, that being taken, a free one, and remembers it.
     pub port_configured: bool,
     /// How long, in seconds, a permission request is held for the person to
-    /// decide. `volee doctor` writes it as the hook's timeout;
+    /// decide. `volee agents setup` writes it as the hook's timeout;
     /// when it runs out, Claude Code asks in the terminal as usual.
     pub permission_timeout: u64,
 }

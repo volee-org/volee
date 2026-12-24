@@ -115,18 +115,18 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// Write the hook settings that make Claude Code post its events to the
-    /// daemon, and check that the daemon answers.
+    /// Check what volee needs: the programs, the configuration, Claude Code's
+    /// hooks and the daemon. Writes nothing; `agents setup` writes the hooks.
     Doctor {
-        /// The git repository to write `.claude/settings.local.json` in;
-        /// when absent, the current directory if it is a repository's root.
+        /// The git repository whose hooks are checked; when absent, the one
+        /// the current directory is in, if any.
         #[arg(long, value_name = "DIR", conflicts_with = "user")]
         project: Option<std::path::PathBuf>,
-        /// Write `~/.claude/settings.json` instead: every Claude Code session
-        /// of this user then reports to the daemon.
+        /// Only the account's hooks (`~/.claude/settings.json`), no project's.
         #[arg(long)]
         user: bool,
-        /// Remove volee's hooks from that file instead of writing them.
+        /// Take volee's hooks out of the project's settings (the account's
+        /// with `--user`). The only thing `doctor` writes, when asked.
         #[arg(long)]
         remove: bool,
     },

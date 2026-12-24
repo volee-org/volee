@@ -1128,13 +1128,13 @@ class Journey:
 
     def hook_settings(self):
         """A settings file that makes a session report to the journey's daemon, as
-        `volee doctor` writes it, made in a throwaway repository: a session started
+        `volee agents setup --project` writes it, made in a throwaway repository: a session started
         with `--settings` needs nothing in the sandbox."""
         if self.hooks_json is None:
             path = self.scratch_repository("hooks")
-            done = self.volee("doctor", "--project", path)
+            done = self.volee("agents", "setup", "--agent", "claude", "--project", path)
             if done.returncode != 0:
-                raise RuntimeError("doctor: " + done.stdout + done.stderr)
+                raise RuntimeError("agents setup: " + done.stdout + done.stderr)
             self.hooks_json = os.path.join(path, ".claude", "settings.local.json")
         return self.hooks_json
 

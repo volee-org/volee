@@ -13,9 +13,8 @@
 - Optional: Rex, tmux or herdr, see [Multiplexers](multiplexers.md).
 
 `volee doctor` prints what a first run needs (Claude Code, `git`, `gh`, the
-configuration) and what is missing, then **writes volee's hooks** into
-`.claude/settings.local.json` of the repository you are in, and checks that
-the daemon answers. See [Hooks](#hooks).
+configuration) and what is missing, says whether volee's hooks are in place and
+whether the daemon answers. It writes nothing. See [Hooks](#hooks).
 
 ## With the installer
 
@@ -153,7 +152,8 @@ has a key it does not know, such as `lead` or `sound` for 0.21.0.
 ## Uninstall
 
 Take volee's hooks out of Claude Code's settings (everything else in the file
-stays), and out of each repository where you ran `volee doctor`:
+stays), and out of each repository where you ran `volee agents setup --project`
+(or `volee doctor` before 0.23, which wrote them there):
 
 ```sh
 volee agents remove                                # the account's settings

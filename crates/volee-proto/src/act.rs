@@ -148,7 +148,7 @@ method!(
 );
 
 /// How long past its delay a held question may be kept while the person
-/// types. `volee doctor` gives the hook that much more time than the delay.
+/// types. `volee agents setup` gives the hook that much more time than the delay.
 pub const QUESTION_EXTENSION_SECS: u64 = 600;
 
 /// How much one [`Extend`] gives, from now.

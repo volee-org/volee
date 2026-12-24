@@ -1,19 +1,12 @@
-//! `volee doctor`: sets up the hooks that make Claude Code relay its events to
-//! the daemon, and checks that the daemon answers. It is `volee agents setup`
-//! for Claude Code, with the checks of a first run (ADR 0022).
+//! `volee doctor`: says what a first run needs, what is missing and whether
+//! Claude Code's hooks reach the daemon. A diagnosis writes nothing, neither
+//! in a settings file nor in volee's own directories: it names the command
+//! that would (`volee agents setup`, ADR 0022).
 //!
-//! The entries go to one settings file and nowhere else: the main checkout's
-//! `.claude/settings.local.json` of a project (`--project`), or
-//! `~/.claude/settings.json` with `--user`. Everything else in the file is
-//! left as it is, and so is any hook that is not volee's; running the command
-//! again changes nothing, and `--remove` takes volee's entries out.
-//!
-//! A project's file is written only inside a git repository, and without
-//! `--project` only from the repository's own root: anywhere else the person
-//! says which project. The files volee creates are written down in its state
-//! directory, so that `--remove` can delete one that holds nothing else.
+//! `--remove` is the one exception, and it is asked for by name: it takes
+//! volee's entries out of one settings file, `~/.claude/settings.json` with
+//! `--user`, else the project's `.claude/settings.local.json`.
 
-use std::fs;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
@@ -24,7 +17,7 @@ use volee_config::hook_port::{Asker, HookPort};
 use volee_harness::Version;
 use volee_harness::claude::MINIMUM_VERSION;
 use volee_proto::paths::Paths;
-use volee_setup::agents::{self, Agent, Scope};
+use volee_setup::agents::{self, Agent, Change, Hooks, Report, Scope, Wiring};
 
 use super::agent_hooks;
 use crate::connect::paths;
@@ -32,56 +25,28 @@ use crate::connect::paths;
 /// What `volee doctor` was asked.
 #[derive(Debug)]
 pub(crate) struct Options {
-    /// The project whose `.claude/settings.local.json` is written; the
-    /// current directory, when it is a repository's root, if absent.
+    /// The project whose hooks are checked; the repository of the current
+    /// directory, if any, when absent.
     pub(crate) project: Option<PathBuf>,
-    /// Write `~/.claude/settings.json` instead.
+    /// Only the account's settings, no project's.
     pub(crate) user: bool,
-    /// Remove volee's hooks from that file instead of writing them.
+    /// Remove volee's hooks from that file.
     pub(crate) remove: bool,
 }
 
 pub(crate) fn run(options: &Options) -> Result<()> {
     let paths = paths()?;
+    if options.remove {
+        return remove(options, &paths);
+    }
+    let project = project(options)?;
+    let wiring = agent_hooks::look(&paths)?;
     let hook_port = hook_port(&paths)?;
     let port = hook_port.port;
-    let cwd = std::env::current_dir().context("cannot read the current directory")?;
-    let target = settings_file(options, &cwd);
-    let scope: Option<Scope> = target.as_ref().ok().map(|target| {
-        if options.user {
-            Scope::Account
-        } else {
-            // Claude Code reads the main checkout's file, whichever work tree
-            // the session is in.
-            let root = target
-                .parent()
-                .and_then(Path::parent)
-                .unwrap_or(target.as_path());
-            Scope::Project(agent_hooks::main_checkout(root).unwrap_or_else(|| root.to_owned()))
-        }
-    });
-    let env = agent_hooks::env();
-    if options.remove {
-        let Some(scope) = scope else {
-            return target.map(drop);
-        };
-        let wiring = agent_hooks::wiring(&paths)?;
-        for outcome in agents::remove(&env, &scope, &wiring, Some(Agent::Claude), false) {
-            println!("{}", agent_hooks::say(&outcome, false, false));
-            agent_hooks::tidy(&paths, &outcome)?;
-        }
-        return Ok(());
-    }
-    // The checks are worth reading even when there is nowhere to write.
     report_environment(&paths);
     println!("  port     {port}: {}", hook_port.why());
-    // The rules are reported: the project's own, then the personal one. A
-    // user-wide file has no project.
-    let project = match &scope {
-        Some(Scope::Project(root)) => Some(root.as_path()),
-        _ => None,
-    };
-    let rules = volee_rules::Rules::load(project, Some(&paths.config_dir));
+    // The rules are reported: the project's own, then the personal one.
+    let rules = volee_rules::Rules::load(project.as_deref(), Some(&paths.config_dir));
     report_rules(&rules);
     if let Some(legacy) = volee_config::legacy_file(&paths.config_dir) {
         println!(
@@ -89,45 +54,129 @@ pub(crate) fn run(options: &Options) -> Result<()> {
             volee_config::legacy_warning(&legacy, &super::name())
         );
     }
-    let Some(scope) = scope.clone() else {
-        report_daemon(port);
-        return target.map(drop);
-    };
-    let wiring = agent_hooks::wiring(&paths)?;
-    let outcomes = agents::setup(&env, &scope, &wiring, Some(Agent::Claude), false);
-    agent_hooks::note_created(&paths, &outcomes, false)?;
-    for outcome in &outcomes {
-        println!("{}", agent_hooks::say(outcome, false, true));
-        if let agents::Change::Skipped(why) = &outcome.change {
-            bail!("{why}");
-        }
-    }
-    println!(
-        "  command  {} hook <Event>: finds the daemon of this home itself, exits 0 when there is none",
-        wiring.program.display()
-    );
-    println!(
-        "  held     a permission request or a question for up to {} s, until you decide in volee; \
-         the terminal shows its own dialog meanwhile",
-        wiring.permission_timeout
-    );
-    if options.user {
-        println!(
-            "  scope    every Claude Code session of this user; a running one takes the hooks at \
-             its next turn. `{} doctor --user --remove` takes them out.",
-            super::name()
-        );
-    } else {
-        println!(
-            "  scope    sessions of this project, in any of its work trees; a running one takes \
-             the hooks at its next turn."
-        );
-    }
+    report_hooks(&wiring, project);
     report_daemon(port);
     Ok(())
 }
 
-/// The port the daemon of this home receives hooks on.
+/// Takes volee's entries out of the one file the person means. Any directory
+/// is taken, so that nothing written can be left behind.
+fn remove(options: &Options, paths: &Paths) -> Result<()> {
+    let scope = if options.user {
+        Scope::Account
+    } else {
+        let here = Path::new(".");
+        agent_hooks::scope(Some(options.project.as_deref().unwrap_or(here)), true)?
+    };
+    let env = agent_hooks::env();
+    let wiring = agent_hooks::look(paths)?;
+    for outcome in agents::remove(&env, &scope, &wiring, Some(Agent::Claude), false) {
+        println!("{}", agent_hooks::say(&outcome, false, false));
+        agent_hooks::tidy(paths, &outcome)?;
+        if let Change::Skipped(why) = &outcome.change {
+            bail!("{why}");
+        }
+    }
+    Ok(())
+}
+
+/// The main checkout of the project to check: Claude Code reads that one's
+/// file, whichever work tree a session is in. A project the person named must
+/// be in a repository; the current directory need not be.
+fn project(options: &Options) -> Result<Option<PathBuf>> {
+    if options.user {
+        return Ok(None);
+    }
+    let cwd = std::env::current_dir().context("cannot read the current directory")?;
+    let Some(asked) = &options.project else {
+        return Ok(agent_hooks::main_checkout(&cwd));
+    };
+    let directory = cwd.join(asked);
+    if !directory.is_dir() {
+        bail!("{} is not a directory", directory.display());
+    }
+    match agent_hooks::main_checkout(&directory) {
+        Some(root) => Ok(Some(root)),
+        None => bail!("{} is not in a git repository", directory.display()),
+    }
+}
+
+/// Says whether volee hears the sessions, by the account's hooks or by the
+/// project's, and the command that changes it.
+fn report_hooks(wiring: &Wiring, project: Option<PathBuf>) {
+    let look = |scope: &Scope| {
+        agents::status(&agent_hooks::env(), scope, wiring, Some(Agent::Claude)).remove(0)
+    };
+    for line in hook_lines(
+        &look(&Scope::Account),
+        project.map(|root| look(&Scope::Project(root))).as_ref(),
+        &super::name(),
+    ) {
+        println!("  hooks    {line}");
+    }
+}
+
+/// The lines about the hooks, `project` being the report of the repository,
+/// when there is one.
+fn hook_lines(account: &Report, project: Option<&Report>, name: &str) -> Vec<String> {
+    let file = |report: &Report| {
+        report
+            .file
+            .as_ref()
+            .map_or_else(String::new, |file| format!(" ({})", file.display()))
+    };
+    let mut lines = Vec::new();
+    let covered = account.hooks == Hooks::Current;
+    lines.push(match &account.hooks {
+        Hooks::Current => format!("the account's hooks cover every session{}", file(account)),
+        Hooks::Outdated => format!(
+            "the account's hooks were written by another version{}: `{name} agents setup` updates them",
+            file(account)
+        ),
+        Hooks::Unreadable(why) => format!("the account's settings were not read: {why}"),
+        Hooks::Missing | Hooks::Unsupported => {
+            format!("not set up for the account{}", file(account))
+        }
+    });
+    let of_project = project.map(|report| (&report.hooks, report));
+    match of_project {
+        Some((Hooks::Unreadable(why), _)) => {
+            lines.push(format!("this repository's settings were not read: {why}"));
+        }
+        Some((Hooks::Current | Hooks::Outdated, report)) if covered && report.earlier > 0 => {
+            lines.push(format!(
+                "this repository also has {} earlier entries{}, so each event arrives twice: \
+                 `{name} doctor --remove` takes them out",
+                report.earlier,
+                file(report)
+            ));
+        }
+        Some((Hooks::Current | Hooks::Outdated, report)) if covered => lines.push(format!(
+            "this repository has them too{}, which is not needed: `{name} doctor --remove` \
+             takes them out",
+            file(report)
+        )),
+        Some((Hooks::Current, report)) => {
+            lines.push(format!("set up for this repository{}", file(report)));
+        }
+        Some((Hooks::Outdated, report)) => lines.push(format!(
+            "this repository's hooks were written by another version{}: \
+             `{name} agents setup --project .` updates them",
+            file(report)
+        )),
+        Some((Hooks::Missing | Hooks::Unsupported, _)) | None => {}
+    }
+    let heard = covered || project.is_some_and(|report| report.hooks == Hooks::Current);
+    if !heard && matches!(account.hooks, Hooks::Missing | Hooks::Unsupported) {
+        lines.push(format!(
+            "without them volee only sees that a session runs. `{name} agents setup` writes them \
+             for every session, `{name} agents setup --project <repository>` for one repository"
+        ));
+    }
+    lines
+}
+
+/// The port the daemon of this home receives hooks on. Nothing is remembered.
 fn hook_port(paths: &Paths) -> Result<HookPort> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -138,7 +187,7 @@ fn hook_port(paths: &Paths) -> Result<HookPort> {
     Ok(volee_config::hook_port::resolve(
         &hooks,
         &paths.state_dir,
-        Asker::Client,
+        Asker::Look,
     )?)
 }
 
@@ -232,62 +281,6 @@ fn report_rules(rules: &volee_rules::Rules) {
     }
 }
 
-/// The settings file the person means. A project's file holds the token: it
-/// is never written outside a git repository, and a project that is not the
-/// directory the person stands at the root of is named, not guessed. Removing
-/// takes any directory, so that nothing written can be left behind.
-fn settings_file(options: &Options, cwd: &Path) -> Result<PathBuf> {
-    if options.user {
-        let home = std::env::var_os("HOME").context("HOME is not set")?;
-        return Ok(PathBuf::from(home).join(".claude/settings.json"));
-    }
-    let asked = options.project.as_deref();
-    let project = asked.map_or_else(|| cwd.to_path_buf(), |project| cwd.join(project));
-    if !project.is_dir() {
-        bail!("{} is not a directory", project.display());
-    }
-    let project =
-        fs::canonicalize(&project).with_context(|| format!("cannot read {}", project.display()))?;
-    let file = project.join(".claude/settings.local.json");
-    if options.remove {
-        return Ok(file);
-    }
-    let name = super::name();
-    let Some(root) = repository_root(&project) else {
-        bail!(
-            "no hooks written: {} is not in a git repository. Say which project: `{name} doctor \
-             --project <repository>` (or `--user` for every session)",
-            project.display()
-        );
-    };
-    if asked.is_none() && root != project {
-        bail!(
-            "no hooks written: {} is inside the repository {root}. To write {root}/.claude/\
-             settings.local.json, run `{name} doctor --project {root}`",
-            project.display(),
-            root = root.display()
-        );
-    }
-    Ok(file)
-}
-
-/// The root of the git work tree `directory` is in.
-fn repository_root(directory: &Path) -> Option<PathBuf> {
-    let output = std::process::Command::new("git")
-        .arg("-C")
-        .arg(directory)
-        .args(["rev-parse", "--show-toplevel"])
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let root = String::from_utf8(output.stdout).ok()?;
-    fs::canonicalize(root.trim_end_matches('\n')).ok()
-}
-
 /// Says whether the daemon's hook server answers.
 fn report_daemon(port: u16) {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
@@ -329,47 +322,38 @@ pub(crate) fn health(addr: SocketAddr) -> std::result::Result<(), String> {
 mod tests {
     use super::*;
 
+    fn found(hooks: Hooks, earlier: usize) -> Report {
+        Report {
+            agent: Agent::Claude,
+            found: true,
+            found_how: String::new(),
+            file: Some(PathBuf::from("/settings")),
+            hooks,
+            earlier,
+            other_volee: 0,
+            others: 0,
+        }
+    }
+
     #[test]
-    fn hooks_go_into_a_repository_the_person_named_or_stands_in() {
-        let dir = tempfile::tempdir().unwrap();
-        let outside = fs::canonicalize(dir.path()).unwrap();
-        let repository = outside.join("shop");
-        let inside = repository.join("src");
-        fs::create_dir_all(&inside).unwrap();
-        let init = std::process::Command::new("git")
-            .args(["init", "--quiet"])
-            .arg(&repository)
-            .status()
-            .unwrap();
-        assert!(init.success());
-        let ask = |project: Option<&Path>, cwd: &Path, remove| {
-            let options = Options {
-                project: project.map(Path::to_path_buf),
-                user: false,
-                remove,
-            };
-            settings_file(&options, cwd)
+    fn the_hooks_are_said_with_the_command_that_changes_them() {
+        let said = |account: Hooks, project: Option<Report>| {
+            hook_lines(&found(account, 0), project.as_ref(), "volee").join("\n")
         };
-        let file = repository.join(".claude/settings.local.json");
-        assert_eq!(ask(None, &repository, false).unwrap(), file);
-        assert_eq!(ask(Some(Path::new("shop")), &outside, false).unwrap(), file);
-
-        let refused = ask(None, &outside, false).unwrap_err().to_string();
-        assert!(refused.contains("not in a git repository"), "{refused}");
-        assert!(refused.contains("--project"), "{refused}");
-        let refused = ask(Some(&outside), &repository, false).unwrap_err();
-        assert!(refused.to_string().contains("not in a git repository"));
-
-        let refused = ask(None, &inside, false).unwrap_err().to_string();
+        let alone = said(Hooks::Current, Some(found(Hooks::Missing, 0)));
+        assert_eq!(alone, "the account's hooks cover every session (/settings)");
+        let twice = said(Hooks::Current, Some(found(Hooks::Outdated, 16)));
+        assert!(twice.contains("arrives twice"), "{twice}");
+        assert!(twice.contains("`volee doctor --remove`"), "{twice}");
+        let none = said(Hooks::Missing, None);
+        assert!(none.contains("`volee agents setup`"), "{none}");
+        let project = said(Hooks::Missing, Some(found(Hooks::Current, 0)));
+        assert!(project.contains("set up for this repository"), "{project}");
+        assert!(!project.contains("only sees"), "{project}");
+        let old = said(Hooks::Outdated, None);
         assert!(
-            refused.contains(&format!("--project {}", repository.display())),
-            "{refused}"
-        );
-        assert!(ask(Some(&inside), &outside, false).is_ok(), "named");
-
-        assert!(
-            ask(None, &outside, true).is_ok(),
-            "removing is never refused"
+            old.contains("updates them") && !old.contains("only sees"),
+            "{old}"
         );
     }
 
