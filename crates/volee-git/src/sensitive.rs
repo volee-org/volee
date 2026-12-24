@@ -6,7 +6,8 @@
 //! many and where, and keeps the worktree unless the person consents to that
 //! worktree by name. A "yes, close the mission" is not that consent.
 //!
-//! Build outputs git ignores on purpose (`target`, `node_modules`...) are not
+//! Build outputs git ignores on purpose (`target`, `node_modules`, the pages of
+//! mdBook beside their `book.toml`...) are not
 //! sensitive: they come back with a build.
 
 use std::fs;
@@ -167,6 +168,25 @@ fn git(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
         .ok()
 }
 
+/// Whether the path is what mdBook builds from the `book.toml` beside it:
+/// `book`, or the folder its `build-dir` names.
+fn built_by_mdbook(dir: &Path, path: &str) -> bool {
+    let output = dir.join(path);
+    let (Some(parent), Some(name)) = (output.parent(), output.file_name()) else {
+        return false;
+    };
+    let Ok(settings) = fs::read_to_string(parent.join("book.toml")) else {
+        return false;
+    };
+    let configured = settings.lines().find_map(|line| {
+        let value = line.trim().strip_prefix("build-dir")?.trim_start();
+        let value = value.strip_prefix('=')?.trim_start();
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        value[1..].split(quote).next()
+    });
+    name == configured.unwrap_or("book")
+}
+
 /// Whether the path is something a build makes again: its last name is a known
 /// one.
 fn rebuildable(path: &str) -> bool {
@@ -209,8 +229,21 @@ fn measure(path: &Path) -> (u64, u64, bool) {
 #[must_use]
 pub fn inspect(dir: &Path, base: Option<&str>) -> Sensitive {
     let mut found = Sensitive::default();
-    if let Some(base) = base
-        && let Some(out) = git(dir, &["rev-list", "--count", &format!("{base}..HEAD")])
+    // The remote's copy too: the local base is often behind it.
+    let remote = base
+        .map(|base| format!("refs/remotes/origin/{base}"))
+        .filter(|name| git(dir, &["rev-parse", "--quiet", "--verify", name]).is_some());
+    let without = |name: &str| format!("^{name}");
+    let mut count = vec![
+        "rev-list".to_owned(),
+        "--count".to_owned(),
+        "HEAD".to_owned(),
+    ];
+    count.extend(base.map(without));
+    count.extend(remote.as_deref().map(without));
+    let count: Vec<&str> = count.iter().map(String::as_str).collect();
+    if base.is_some()
+        && let Some(out) = git(dir, &count)
     {
         found.ahead = String::from_utf8_lossy(&out).trim().parse().unwrap_or(0);
     }
@@ -244,7 +277,7 @@ pub fn inspect(dir: &Path, base: Option<&str>) -> Sensitive {
         .flat_map(|out| out.split(|b| *b == 0))
         .filter(|p| !p.is_empty())
         .map(|p| String::from_utf8_lossy(p).into_owned())
-        .filter(|p| !rebuildable(p))
+        .filter(|p| !rebuildable(p) && !built_by_mdbook(dir, p))
     {
         let (files, bytes, capped) = measure(&dir.join(&path));
         found.ignored.push(Ignored {
