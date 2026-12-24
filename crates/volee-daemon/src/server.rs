@@ -394,6 +394,7 @@ async fn start_hook_server(
             methods,
             resumer: Arc::new(crate::actions::fix::ClaudeCli {
                 program: shared.settings.claude.command.clone(),
+                patience: crate::actions::fix::PATIENCE,
             }),
             timing: {
                 let mut timing = crate::actions::fix::Timing::default();

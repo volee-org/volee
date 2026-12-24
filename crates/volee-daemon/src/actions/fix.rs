@@ -37,11 +37,19 @@ use std::process::Command;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use volee_mux::exec;
+
 /// Where the sockets of Claude Code sessions are.
 pub(crate) const SOCKET_DIR: &str = "/tmp/cc-socks";
 
 /// How long a delivery waits to see the agent take the message.
 pub(crate) const CONFIRM_WITHIN: Duration = Duration::from_secs(10);
+
+/// How long one `claude` command may take.
+pub(crate) const PATIENCE: Duration = Duration::from_secs(60);
+
+/// How long a session may take to read what is written on its socket.
+const WRITE_WITHIN: Duration = Duration::from_secs(5);
 
 /// The session a fix is for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,12 +136,11 @@ pub(crate) trait Resumer: Send + Sync {
 
 /// Whether a process with this id exists.
 fn process_exists(pid: u32) -> bool {
-    Command::new("ps")
-        .args(["-p", &pid.to_string(), "-o", "pid="])
-        .output()
-        .is_ok_and(|output| {
-            output.status.success() && !String::from_utf8_lossy(&output.stdout).trim().is_empty()
-        })
+    let mut ps = Command::new("ps");
+    ps.args(["-p", &pid.to_string(), "-o", "pid="]);
+    exec::output(ps, "", exec::TIMEOUT).is_ok_and(|output| {
+        output.status.success() && !String::from_utf8_lossy(&output.stdout).trim().is_empty()
+    })
 }
 
 /// What `claude agents --json --all` says about a session.
@@ -189,6 +196,9 @@ fn copy_of(output: &str, session: &str) -> Option<String> {
 #[derive(Clone, Debug)]
 pub(crate) struct ClaudeCli {
     pub(crate) program: String,
+    /// How long one command may take. One that hangs is stopped: it would
+    /// hold back every report and every request after it.
+    pub(crate) patience: Duration,
 }
 
 impl Resumer for ClaudeCli {
@@ -199,14 +209,12 @@ impl Resumer for ClaudeCli {
                 cwd.display()
             )));
         }
-        let output = Command::new(&self.program)
+        let mut command = Command::new(&self.program);
+        command
             .current_dir(cwd)
             // Nothing else: another option makes `claude` start a copy.
-            .args(["--bg", "--resume", session, text])
-            .output()
-            .map_err(|error| {
-                ResumeFailure::Failed(format!("cannot run {}: {error}", self.program))
-            })?;
+            .args(["--bg", "--resume", session, text]);
+        let output = exec::output(command, "", self.patience).map_err(ResumeFailure::Failed)?;
         let stdout = String::from_utf8_lossy(&output.stdout);
         if output.status.success() {
             return copy_of(&stdout, session).map_or(Ok(()), |id| Err(ResumeFailure::Copied(id)));
@@ -223,10 +231,9 @@ impl Resumer for ClaudeCli {
     }
 
     fn stop(&self, id: &str) -> Result<(), String> {
-        let output = Command::new(&self.program)
-            .args(["stop", id])
-            .output()
-            .map_err(|error| format!("cannot run {}: {error}", self.program))?;
+        let mut command = Command::new(&self.program);
+        command.args(["stop", id]);
+        let output = exec::output(command, "", self.patience)?;
         if output.status.success() {
             return Ok(());
         }
@@ -234,9 +241,9 @@ impl Resumer for ClaudeCli {
     }
 
     fn liveness(&self, subject: &Subject) -> (bool, Option<u32>) {
-        let listing = Command::new(&self.program)
-            .args(["agents", "--json", "--all"])
-            .output()
+        let mut command = Command::new(&self.program);
+        command.args(["agents", "--json", "--all"]);
+        let listing = exec::output(command, "", self.patience)
             .ok()
             .filter(|output| output.status.success())
             .map(|output| String::from_utf8_lossy(&output.stdout).into_owned());
@@ -422,7 +429,8 @@ fn by_socket(
     let mut stream = UnixStream::connect(&path)
         .map_err(|error| format!("cannot reach the session's socket: {error}"))?;
     if let Err(error) = stream
-        .write_all(socket_line(text).as_bytes())
+        .set_write_timeout(Some(WRITE_WITHIN))
+        .and_then(|()| stream.write_all(socket_line(text).as_bytes()))
         .and_then(|()| stream.flush())
     {
         return Err(format!("cannot write to the session's socket: {error}"));
@@ -890,6 +898,7 @@ mod tests {
         let gone = dir.path().join("removed");
         let said = ClaudeCli {
             program: "no-such-program".into(),
+            patience: PATIENCE,
         }
         .resume("s", &gone, "fix")
         .unwrap_err();
@@ -911,6 +920,7 @@ mod tests {
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
         let said = ClaudeCli {
             program: program.display().to_string(),
+            patience: PATIENCE,
         }
         .resume("s", &session_dir, "fix")
         .unwrap_err();
@@ -946,5 +956,37 @@ mod tests {
             1,
             "a failure is not retried"
         );
+    }
+
+    /// A `claude` that never answers, and what it would have said.
+    fn hanging(dir: &Path) -> ClaudeCli {
+        let program = dir.join("claude");
+        std::fs::write(&program, "#!/bin/sh\nexec sleep 30\n").unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        ClaudeCli {
+            program: program.to_string_lossy().into_owned(),
+            patience: Duration::from_millis(300),
+        }
+    }
+
+    #[test]
+    fn a_claude_that_hangs_is_stopped_and_said() {
+        let dir = tempfile::tempdir().unwrap();
+        let claude = hanging(dir.path());
+        let start = Instant::now();
+        let Err(ResumeFailure::Failed(why)) = claude.resume("s1", dir.path(), "go on") else {
+            panic!("it cannot have resumed");
+        };
+        assert!(why.contains("did not answer"), "{why}");
+        assert!(claude.stop("abc").unwrap_err().contains("did not answer"));
+        // Nothing said: what the daemon knew stands.
+        let subject = Subject {
+            session_id: "s1".to_owned(),
+            cwd: dir.path().to_path_buf(),
+            pid: Some(std::process::id()),
+            alive: true,
+        };
+        assert_eq!(claude.liveness(&subject), (true, Some(std::process::id())));
+        assert!(start.elapsed() < Duration::from_secs(15), "{start:?}");
     }
 }
