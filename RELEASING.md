@@ -274,7 +274,8 @@ gh release view vX.Y.Z --repo volee-org/volee
 
 Check the title (`X.Y.Z - <date>`), the notes (the changelog section, then the
 install instructions) and the files listed above. Then install it as a user
-would. On macOS:
+would. On macOS, on a machine where volee runs, not before you followed
+[Install while agents work](#install-while-agents-work): this is its step 5.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/download/vX.Y.Z/volee-cli-installer.sh | sh
@@ -309,18 +310,23 @@ reviews, and another one can start beside it. In this order:
    hooks fail without blocking an agent, and what they would have told is lost.
 3. `~/.local/bin/volee-before daemon stop`, then wait until
    `ps -p <pid>` shows nothing. Not `kill -9`: it may be merging.
-   `pgrep -fl 'volee.* daemon run'` must show no other one of yours.
+   `pgrep -fl 'volee[^ ]* daemon run'` must show no other one of yours.
 4. Copy the state and the configuration
    ([going back](docs/src/guide/installation.md#going-back-to-an-older-version)),
    and only now write in `config.lua` the keys the old version does not know.
-5. Install, then `volee --version`, `volee daemon start` and
+5. Install (the command above), then `volee --version`, `volee daemon start` and
    `volee daemon status`: the new version, no `config   not used`, and as many
    agents as before.
 6. In each open window, `q`, then `volee`. Remove `volee-before` once the new
    version has served.
 
-If something fails before step 5, put the program back
-(`mv ~/.local/bin/volee-before ~/.local/bin/volee`): nothing changed.
+If something fails, or the installer does, nothing of the new version ran yet:
+put the program back (`mv ~/.local/bin/volee-before ~/.local/bin/volee`), and the
+copy of the configuration too if you had changed `config.lua` (an older volee
+ignores the whole file when it has a key it does not know). Once the new daemon
+has started, going back takes the copy of the state as well, in the same order:
+the new program aside, its daemon gone, both copies in place, then the old
+program.
 A daemon started at login (`volee daemon install`) only starts at login, so it
 does not come in between.
 
