@@ -37,7 +37,9 @@ impl Work {
     }
 
     fn merge(&self) -> Result<String, GitError> {
-        self.sandbox.cli().merge(&self.repo, "feat", "main")
+        self.sandbox
+            .cli()
+            .merge(&self.repo, "feat", &self.tip, "main")
     }
 
     fn refusal(&self) -> MergeRefusal {
@@ -96,7 +98,7 @@ fn merging_from_the_agent_s_worktree_merges_in_the_main_checkout() {
     let merged = work
         .sandbox
         .cli()
-        .merge(&work.worktree, "feat", "main")
+        .merge(&work.worktree, "feat", &work.tip, "main")
         .unwrap();
     assert_eq!(merged, work.main());
     assert!(work.repo.join("invoices.rs").is_file());
@@ -222,12 +224,23 @@ fn a_branch_that_does_not_exist_or_has_no_name_is_an_error() {
     let work = Work::new();
     let cli = work.sandbox.cli();
     assert!(matches!(
-        cli.merge(&work.repo, "nowhere", "main"),
+        cli.merge(&work.repo, "nowhere", &work.tip, "main"),
         Err(GitError::UnknownRevision { .. })
     ));
     assert!(matches!(
-        cli.merge(&work.repo, "--force", "main"),
+        cli.merge(&work.repo, "--force", &work.tip, "main"),
         Err(GitError::InvalidBranchName { .. })
     ));
     assert_eq!(work.sandbox.git(&work.repo, &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_branch_that_moved_since_it_was_read_is_not_merged() {
+    let work = Work::new();
+    let before = work.main();
+    let now = work
+        .sandbox
+        .commit(&work.worktree, "more.rs", "pub fn more() {}\n", "Add more");
+    assert_eq!(work.refusal(), MergeRefusal::Moved { now });
+    assert_eq!(work.main(), before);
 }

@@ -69,8 +69,8 @@ impl Git for CountingGit {
     ) -> Result<DeliveryReport, GitError> {
         self.inner.delivery(worktree, query)
     }
-    fn merge(&self, repo: &Path, branch: &str, base: &str) -> Result<String, GitError> {
-        self.inner.merge(repo, branch, base)
+    fn merge(&self, repo: &Path, branch: &str, tip: &str, base: &str) -> Result<String, GitError> {
+        self.inner.merge(repo, branch, tip, base)
     }
     fn origin(&self, repo: &Path) -> Result<Option<RepoSlug>, GitError> {
         self.inner.origin(repo)
@@ -102,6 +102,7 @@ struct FakeForge {
 enum Answer {
     NoPullRequest,
     Pull(PrState),
+    MergedInto(&'static str),
     Fails,
 }
 
@@ -151,6 +152,15 @@ impl Forge for FakeForge {
                 state,
                 checks: ChecksState::Passing,
                 head: Some(head.tip.to_owned()),
+                base: Some("main".into()),
+            })),
+            Answer::MergedInto(base) => Ok(Some(PullRequest {
+                number: 7,
+                url: "https://github.com/acme/alpha/pull/7".into(),
+                state: PrState::Merged,
+                checks: ChecksState::Passing,
+                head: Some(head.tip.to_owned()),
+                base: Some(base.into()),
             })),
             Answer::Fails => Err(GitError::Failed {
                 command: "gh pr list".into(),
@@ -788,6 +798,14 @@ async fn a_squash_merge_is_seen_through_the_pull_request_and_the_answer_is_cache
     only_card(&daemon).await;
     only_card(&daemon).await;
     assert_eq!(forge.calls_in(&daemon.repo), 1, "a merged answer is cached");
+}
+
+#[tokio::test]
+async fn a_pull_request_merged_into_another_base_leaves_the_work_to_merge() {
+    let (daemon, _forge) = forge_ready(Answer::MergedInto("develop"));
+    let card = only_card(&daemon).await;
+    assert!(!card.git.unwrap().merged);
+    assert!(card.finished_work, "main does not have it");
 }
 
 #[tokio::test]

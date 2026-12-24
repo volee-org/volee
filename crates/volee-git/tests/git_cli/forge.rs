@@ -63,7 +63,7 @@ fn a_pull_request_is_looked_up_in_the_repository() {
     let sandbox = Sandbox::new();
     let repo = sandbox.repo("volee");
     let answer = format!(
-        r#"[{{"number":7,"url":"https://github.com/volee-org/volee/pull/7","state":"OPEN","isDraft":true,"statusCheckRollup":[{{"__typename":"CheckRun","status":"IN_PROGRESS","conclusion":null}}],"headRefOid":"{TIP}","headRepository":{{"id":"R_1","name":"volee"}},"headRepositoryOwner":{{"id":"O_1","login":"volee-org"}}}}]"#
+        r#"[{{"number":7,"url":"https://github.com/volee-org/volee/pull/7","state":"OPEN","isDraft":true,"statusCheckRollup":[{{"__typename":"CheckRun","status":"IN_PROGRESS","conclusion":null}}],"headRefOid":"{TIP}","baseRefName":"next","headRepository":{{"id":"R_1","name":"volee"}},"headRepositoryOwner":{{"id":"O_1","login":"volee-org"}}}}]"#
     );
     let (gh, log) = fake_gh(&sandbox, 0, &answer);
 
@@ -79,13 +79,14 @@ fn a_pull_request_is_looked_up_in_the_repository() {
             state: PrState::Draft,
             checks: ChecksState::Pending,
             head: Some(TIP.into()),
+            base: Some("next".into()),
         })
     );
     let calls = fs::read_to_string(&log).unwrap();
     assert_eq!(
         calls.trim(),
         format!(
-            "{} pr list --head=feat/x --state all --json number,url,state,isDraft,statusCheckRollup,headRefOid,headRepository,headRepositoryOwner --limit 10",
+            "{} pr list --head=feat/x --state all --json number,url,state,isDraft,statusCheckRollup,headRefOid,baseRefName,headRepository,headRepositoryOwner --limit 10",
             repo.display()
         )
     );
@@ -199,6 +200,7 @@ fn read(state: PrState) -> PullRequest {
         state,
         checks: ChecksState::Passing,
         head: Some(TIP.into()),
+        base: Some("main".into()),
     }
 }
 
@@ -235,10 +237,13 @@ fn a_pull_request_is_merged_with_the_method_asked_for_and_its_branch_is_kept() {
         .unwrap();
     assert_eq!(used, MergeMethod::Squash);
     // One command: no question about the repository, the branch is not
-    // deleted, nothing is forced past the forge's rules.
+    // deleted, nothing is forced past the forge's rules, and only the commit
+    // that was read is merged.
     assert_eq!(
         fs::read_to_string(&log).unwrap().trim(),
-        "pr merge https://github.com/volee-org/volee/pull/7 --squash"
+        format!(
+            "pr merge https://github.com/volee-org/volee/pull/7 --squash --match-head-commit {TIP}"
+        )
     );
 }
 
@@ -259,14 +264,17 @@ fn without_a_method_the_first_one_the_repository_allows_is_used() {
         [
             "repo view github.com/volee-org/volee --json \
              mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed",
-            "pr merge https://github.com/volee-org/volee/pull/7 --merge",
+            &format!(
+                "pr merge https://github.com/volee-org/volee/pull/7 --merge --match-head-commit \
+                 {TIP}"
+            ),
         ]
     );
     let (used, calls) = merge_with(
         r#"{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":true}"#,
     );
     assert_eq!(used.unwrap(), MergeMethod::Squash);
-    assert!(calls.ends_with("--squash\n"), "{calls}");
+    assert!(calls.contains(" --squash "), "{calls}");
     let (used, _) = merge_with(
         r#"{"mergeCommitAllowed":false,"squashMergeAllowed":false,"rebaseMergeAllowed":true}"#,
     );
@@ -292,7 +300,10 @@ fn a_draft_is_marked_ready_before_it_is_merged() {
             .collect::<Vec<_>>(),
         [
             "pr ready https://github.com/volee-org/volee/pull/7",
-            "pr merge https://github.com/volee-org/volee/pull/7 --merge",
+            &format!(
+                "pr merge https://github.com/volee-org/volee/pull/7 --merge --match-head-commit \
+                 {TIP}"
+            ),
         ]
     );
 }

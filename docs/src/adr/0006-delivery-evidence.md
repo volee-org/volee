@@ -15,7 +15,9 @@ restarts, which says nothing about its work.
 ## Decision
 
 - **Delivery evidence** is computed from git and the forge: the branch is part
-  of its base, its pull request is merged, or volee merged it. The base is
+  of its base, or its pull request is merged into that very base (one merged
+  into another branch says nothing here). That volee merged it once is not
+  evidence: somebody may have undone it, so git is asked again. The base is
   the local branch or its copy on `origin`, where work merged on the forge
   arrives first. The absence of
   a session is never evidence.
@@ -24,11 +26,14 @@ restarts, which says nothing about its work.
   it, git ignores nothing in it that nothing else keeps
   ([0028](0028-closing-a-mission-tidies.md)), it is not locked and it is not the main checkout. Otherwise the screen
   says why it stays. Nothing is forced.
-- A base volee only guessed is no proof ([0018](0018-base-of-a-branch.md)).
+- A base volee only guessed is no proof ([0018](0018-base-of-a-branch.md)),
+  unless volee merged this very commit into it on the person's word: the
+  journal then says which base it is, and git that the work is in it.
 - volee never deletes a branch (since 0.22.0: except as
   [0035](0035-closing-deletes-proven-branches.md) says).
-- A merge is checked afterwards: git or the forge must show it, or it is
-  reported as failed.
+- A merge is checked afterwards: git or the forge must show it. What was
+  refused before anything changed and what failed on the way (a draft marked
+  ready, a merge queue, a forge that does not answer) are said apart.
 
 ## Consequences
 

@@ -14,8 +14,7 @@ use crate::parse::ParseError;
 use crate::remote::RepoSlug;
 
 /// The fields `gh pr list --json` is asked for.
-const PR_FIELDS: &str =
-    "number,url,state,isDraft,statusCheckRollup,headRefOid,headRepository,headRepositoryOwner";
+const PR_FIELDS: &str = "number,url,state,isDraft,statusCheckRollup,headRefOid,baseRefName,headRepository,headRepositoryOwner";
 
 /// How many pull requests named after the branch are read, most recent
 /// first, to find the one that is the branch's.
@@ -323,6 +322,14 @@ impl Forge for GhCli {
             .args(["pr", "merge"])
             .arg(&pull_request.url)
             .arg(format!("--{}", method.name()))
+            // Only what was read and agreed to: the forge refuses a branch
+            // that got a commit since.
+            .args(
+                pull_request
+                    .head
+                    .iter()
+                    .flat_map(|head| ["--match-head-commit", head.as_str()]),
+            )
             .run()?
             .success()?;
         Ok(method)
@@ -393,6 +400,9 @@ struct GhPullRequest {
     /// The commit at the head of the pull request.
     #[serde(default)]
     head_ref_oid: Option<String>,
+    /// The branch it goes into.
+    #[serde(default)]
+    base_ref_name: Option<String>,
     /// The repository the head branch lives in; `null` once it is deleted.
     #[serde(default)]
     head_repository: Option<GhRepository>,
@@ -474,6 +484,7 @@ fn parse_pull_requests(
         checks: checks_state(found.status_check_rollup.as_deref().unwrap_or_default()),
         url: found.url,
         head: found.head_ref_oid,
+        base: found.base_ref_name,
     }))
 }
 
@@ -662,6 +673,7 @@ mod tests {
                 state: PrState::Open,
                 checks: ChecksState::Passing,
                 head: Some(TIP.into()),
+                base: None,
             })
         );
     }

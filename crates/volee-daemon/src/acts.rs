@@ -959,7 +959,7 @@ struct Facts {
     repos: BTreeMap<PathBuf, Option<String>>,
     /// Live sessions: their directory and name.
     live: Vec<(PathBuf, String)>,
-    /// Tips volee merged.
+    /// Tips volee merged: they say into which base, not that it still has them.
     merged: BTreeSet<String>,
     /// Branches the launches made.
     made: Vec<Made>,
@@ -1233,8 +1233,8 @@ fn worktree_row(
         let pull_request = pull_request_of(forge, at.origin.as_ref(), root, branch, tip);
         row.pull_request = pull_request.as_ref().map(|pr| pr.number);
         // A guessed base proves nothing about delivery.
-        let base = (!guessed).then_some(base.as_str());
-        row.delivered = delivery_proof(root, base, tip, facts, pull_request.as_ref());
+        let base = proving(Some(base), guessed, tip, facts);
+        row.delivered = delivery_proof(root, base, tip, pull_request.as_ref());
         if row.delivered.is_none() {
             let judged = worktree_is_ours(git, &row, worktree.head.as_deref(), facts)
                 .map_err(|why| why.map(str::to_owned))
@@ -1420,10 +1420,13 @@ fn branch_fates(
                 let base = git
                     .base_of(&row.repo, Some(&made.branch), configured)
                     .ok()
-                    .flatten()
-                    .filter(|base| base.source != volee_git::BaseSource::Guess);
+                    .flatten();
+                let guessed = base
+                    .as_ref()
+                    .is_some_and(|base| base.source == volee_git::BaseSource::Guess);
                 let base = base.as_ref().map(|base| base.branch.as_str());
-                delivery_proof(&row.repo, base, &tip, facts, None).map_or_else(
+                let base = proving(base, guessed, &tip, facts);
+                delivery_proof(&row.repo, base, &tip, None).map_or_else(
                     || {
                         merged(base, &tip)
                             .map_err(|why| format!("no proof that its work landed: {why}"))
@@ -1464,17 +1467,23 @@ fn would_lose(path: &Path) -> Option<String> {
     volee_git::sensitive::inspect(path, None).lost_words()
 }
 
+/// The base that can prove something: a known one, or a guessed one volee
+/// merged this very `tip` into, on the person's word. The journal only says
+/// which base it is, never that the work is still there.
+fn proving<'a>(base: Option<&'a str>, guessed: bool, tip: &str, facts: &Facts) -> Option<&'a str> {
+    base.filter(|_| !guessed || facts.merged.contains(tip))
+}
+
 /// Why the work at `tip` counts as delivered, when it does.
 fn delivery_proof(
     root: &Path,
     base: Option<&str>,
     tip: &str,
-    facts: &Facts,
     pull_request: Option<&PullRequest>,
 ) -> Option<String> {
-    if facts.merged.contains(tip) {
-        Some("merged by volee".to_owned())
-    } else if let Some(pr) = pull_request.filter(|pr| pr.state == PrState::Merged) {
+    let into = pull_request
+        .filter(|pr| pr.state == PrState::Merged && base.is_some() && pr.base.as_deref() == base);
+    if let Some(pr) = into {
         Some(format!("pull request #{} is merged", pr.number))
     } else {
         // The local base can be behind: work merged on the forge is in the
@@ -1773,7 +1782,7 @@ mod delivery_tests {
         let dir = repo();
         git(dir.path(), &["branch", "work"]);
         let tip = git(dir.path(), &["rev-parse", "work"]);
-        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, None);
         assert_eq!(proof.as_deref(), Some("merged into main"));
     }
 
@@ -1785,7 +1794,7 @@ mod delivery_tests {
         let tip = git(dir.path(), &["rev-parse", "work"]);
         git(dir.path(), &["switch", "-q", "main"]);
         git(dir.path(), &["merge", "-q", "--ff-only", "work"]);
-        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, None);
         assert!(proof.is_some());
     }
 
@@ -1801,11 +1810,11 @@ mod delivery_tests {
         let tip = git(dir.path(), &["rev-parse", "work"]);
         git(dir.path(), &["switch", "-q", "main"]);
         // Not merged yet.
-        assert!(delivery_proof(dir.path(), Some("main"), &tip, &facts(), None).is_none());
+        assert!(delivery_proof(dir.path(), Some("main"), &tip, None).is_none());
         git(dir.path(), &["merge", "--squash", "work"]);
         git(dir.path(), &["commit", "-q", "-m", "work, squashed"]);
         // The squash has no link to the branch, only the same changes.
-        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, None);
         assert_eq!(proof.as_deref(), Some("its changes are already in main"));
         // The branch then gets one more commit: that one is not in main.
         git(dir.path(), &["switch", "-q", "work"]);
@@ -1814,7 +1823,7 @@ mod delivery_tests {
         git(dir.path(), &["commit", "-q", "-m", "more"]);
         let tip = git(dir.path(), &["rev-parse", "work"]);
         git(dir.path(), &["switch", "-q", "main"]);
-        assert!(delivery_proof(dir.path(), Some("main"), &tip, &facts(), None).is_none());
+        assert!(delivery_proof(dir.path(), Some("main"), &tip, None).is_none());
     }
 
     /// A forge that knows these merged pull requests, or fails.
@@ -2026,7 +2035,7 @@ mod delivery_tests {
             dir.path(),
             &["update-ref", "refs/remotes/origin/main", "HEAD"],
         );
-        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, None);
         assert_eq!(
             proof.as_deref(),
             Some("its changes are already in origin/main")
@@ -2035,8 +2044,62 @@ mod delivery_tests {
             dir.path(),
             &["update-ref", "refs/remotes/origin/main", &tip],
         );
-        let proof = delivery_proof(dir.path(), Some("main"), &tip, &facts(), None);
+        let proof = delivery_proof(dir.path(), Some("main"), &tip, None);
         assert_eq!(proof.as_deref(), Some("merged into origin/main"));
+    }
+
+    #[test]
+    fn a_pull_request_merged_into_another_base_delivers_nothing_here() {
+        let dir = repo();
+        git(dir.path(), &["switch", "-q", "-c", "work"]);
+        git(dir.path(), &["commit", "-q", "--allow-empty", "-m", "work"]);
+        let tip = git(dir.path(), &["rev-parse", "work"]);
+        let pr = |base: Option<&str>| PullRequest {
+            number: 7,
+            url: "u".to_owned(),
+            state: PrState::Merged,
+            checks: volee_core::delivery::ChecksState::Passing,
+            head: Some(tip.clone()),
+            base: base.map(str::to_owned),
+        };
+        let proof =
+            |into: Option<&str>, base| delivery_proof(dir.path(), base, &tip, Some(&pr(into)));
+        assert_eq!(
+            proof(Some("main"), Some("main")).as_deref(),
+            Some("pull request #7 is merged")
+        );
+        assert_eq!(proof(Some("develop"), Some("main")), None);
+        assert_eq!(proof(None, Some("main")), None);
+        // A guessed base proves nothing, even when the names match.
+        assert_eq!(proof(Some("main"), None), None);
+    }
+
+    #[test]
+    fn a_merge_volee_made_and_somebody_undid_delivers_nothing() {
+        let dir = repo();
+        let root = dir.path().canonicalize().unwrap();
+        let tree = root.join(".claude/worktrees/api");
+        git(
+            &root,
+            &["worktree", "add", "-q", "-b", "api", tree.to_str().unwrap()],
+        );
+        std::fs::write(tree.join("a.txt"), "one\n").unwrap();
+        git(&tree, &["add", "a.txt"]);
+        git(&tree, &["commit", "-q", "-m", "one"]);
+        let tip = git(&tree, &["rev-parse", "HEAD"]);
+        git(&root, &["merge", "-q", "--no-ff", "--no-edit", "api"]);
+        // The base is only a guess here: that volee merged it there on the
+        // person's word says which base it is, and git that it holds it.
+        let mut facts = facts();
+        facts.repos.insert(root.clone(), None);
+        facts.merged.insert(tip);
+        let row = |facts: &Facts| {
+            let list = worktree_rows(&volee_git::GitCli::new(), None, facts, None);
+            list.rows.into_iter().find(|row| !row.main).unwrap()
+        };
+        assert_eq!(row(&facts).delivered.as_deref(), Some("merged into main"));
+        git(&root, &["reset", "-q", "--keep", "HEAD~1"]);
+        assert_eq!(row(&facts).delivered, None);
     }
 
     #[test]
@@ -2046,8 +2109,8 @@ mod delivery_tests {
         git(dir.path(), &["commit", "-q", "--allow-empty", "-m", "work"]);
         let tip = git(dir.path(), &["rev-parse", "work"]);
         git(dir.path(), &["switch", "-q", "main"]);
-        assert!(delivery_proof(dir.path(), Some("main"), &tip, &facts(), None).is_none());
+        assert!(delivery_proof(dir.path(), Some("main"), &tip, None).is_none());
         // A guessed base proves nothing.
-        assert!(delivery_proof(dir.path(), None, &tip, &facts(), None).is_none());
+        assert!(delivery_proof(dir.path(), None, &tip, None).is_none());
     }
 }

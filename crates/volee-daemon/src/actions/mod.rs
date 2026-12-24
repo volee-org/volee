@@ -269,7 +269,7 @@ impl Actions {
                     ok: true,
                     message: merged.message,
                 },
-                Err(why) => fail(why),
+                Err(why) => fail(why.to_string()),
             };
         }
         match outcome {
@@ -290,7 +290,14 @@ impl Actions {
                     By::Lead(name) => format!(" (asked by agent {name})"),
                     _ => String::new(),
                 };
-                let message = format!("Not merged{who}, nothing changed: {why}");
+                let message = match why {
+                    merge::NotMerged::Refused(why) => {
+                        format!("Not merged{who}, nothing changed: {why}")
+                    }
+                    merge::NotMerged::Unconfirmed(why) => {
+                        format!("The merge is not confirmed{who}: {why}")
+                    }
+                };
                 self.write(&target, &tip, "merge", false, automatic, &message);
                 fail(message)
             }

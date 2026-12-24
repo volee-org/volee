@@ -225,7 +225,10 @@ pub trait Git: Send + Sync {
     /// make (a conflict, an untracked file in the way) is abandoned with
     /// `git merge --abort`, so the checkout is as it was, and reported the
     /// same way. Never forces, never deletes a branch.
-    fn merge(&self, repo: &Path, branch: &str, base: &str) -> Result<String, GitError>;
+    ///
+    /// `tip` is the commit that was read and agreed to: a branch that has
+    /// moved since is refused.
+    fn merge(&self, repo: &Path, branch: &str, tip: &str, base: &str) -> Result<String, GitError>;
 
     /// The repository `origin` points to on its forge, as `owner/name` (from
     /// `git remote get-url origin`, which applies `url.*.insteadOf`); `None`

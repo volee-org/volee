@@ -950,7 +950,7 @@ impl Git for GitCli {
         Ok(report)
     }
 
-    fn merge(&self, repo: &Path, branch: &str, base: &str) -> Result<String, GitError> {
+    fn merge(&self, repo: &Path, branch: &str, tip: &str, base: &str) -> Result<String, GitError> {
         self.check_branch_name(repo, branch)?;
         let info = self
             .repo_info(repo)?
@@ -963,11 +963,14 @@ impl Git for GitCli {
             checkout: checkout.clone(),
             reason,
         };
-        let tip = self
+        let now = self
             .commit_of(&checkout, &format!("refs/heads/{branch}"))?
             .ok_or_else(|| GitError::UnknownRevision {
                 revision: branch.to_owned(),
             })?;
+        if now != tip {
+            return Err(refused(MergeRefusal::Moved { now }));
+        }
         let status = self.status(&checkout)?;
         if status.branch.as_deref() != Some(base) {
             return Err(refused(MergeRefusal::NotOnBase {
@@ -985,7 +988,7 @@ impl Git for GitCli {
             .args(["merge", "--no-ff", "--no-edit", "--quiet", "--message"])
             .arg(format!("Merge branch '{branch}'"))
             .arg("--end-of-options")
-            .arg(&tip)
+            .arg(tip)
             .run()
             .and_then(Completed::success);
         if let Err(error) = merged {
@@ -998,7 +1001,12 @@ impl Git for GitCli {
                 }
                 other => other.to_string(),
             };
-            return Err(refused(MergeRefusal::Abandoned { detail }));
+            let reason = if self.commit_of(&checkout, "MERGE_HEAD")?.is_some() {
+                MergeRefusal::Unfinished { detail }
+            } else {
+                MergeRefusal::Abandoned { detail }
+            };
+            return Err(refused(reason));
         }
         self.commit_of(&checkout, "HEAD")?
             .ok_or_else(|| GitError::UnknownRevision {

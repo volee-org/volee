@@ -89,6 +89,10 @@ pub struct PullRequest {
     /// something about; `None` in evidence recorded before volee read heads.
     #[serde(default)]
     pub head: Option<String>,
+    /// The branch it goes into: it proves nothing about any other. `None` in
+    /// evidence recorded before volee read it.
+    #[serde(default)]
+    pub base: Option<String>,
 }
 
 /// What volee can prove about an agent's work.
@@ -207,6 +211,7 @@ mod tests {
             state: PrState::Merged,
             checks: ChecksState::Passing,
             head: Some(TIP.into()),
+            base: Some("main".into()),
         }
     }
 

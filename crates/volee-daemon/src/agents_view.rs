@@ -820,7 +820,7 @@ fn git_facts(
         && facts.unique > 0
         && let Some(tip) = &delivery.tip
     {
-        match pull_request_state(sources, git, &info.main_checkout, branch, tip) {
+        match pull_request_state(sources, git, &info.main_checkout, branch, base, tip) {
             PrAnswer::Merged(pull_request) => {
                 facts.merged = true;
                 facts.merge_source = Some("pull-request".to_owned());
@@ -904,6 +904,7 @@ fn pull_request_state(
     git: &dyn Git,
     repo: &Path,
     branch: &str,
+    base: &str,
     tip: &str,
 ) -> PrAnswer {
     let Some(forge) = sources.forge.as_deref() else {
@@ -937,6 +938,10 @@ fn pull_request_state(
             tip,
         },
     );
+    // Merged into another branch, the base still lacks the work.
+    let asked = asked.map(|found| {
+        found.filter(|pr| pr.state != PrState::Merged || pr.base.as_deref() == Some(base))
+    });
     let cached = match asked {
         Ok(Some(pull_request)) => CachedPullRequest {
             state: pr_state_name(pull_request.state).to_owned(),

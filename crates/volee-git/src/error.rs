@@ -104,6 +104,16 @@ pub enum GitError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MergeRefusal {
+    /// The branch is not at the commit that was agreed to.
+    Moved {
+        /// The commit it points to now.
+        now: String,
+    },
+    /// git could not make the merge, nor put the checkout back as it was.
+    Unfinished {
+        /// What git said.
+        detail: String,
+    },
     /// The checkout does not have the base branch checked out.
     NotOnBase {
         /// The base branch the merge goes into.
@@ -127,6 +137,16 @@ pub enum MergeRefusal {
 impl fmt::Display for MergeRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Moved { now } => write!(
+                f,
+                "the branch moved to {} since it was read: read it again",
+                now.get(..7).unwrap_or(now)
+            ),
+            Self::Unfinished { detail } => write!(
+                f,
+                "git could not make the merge and left it unfinished there: `git merge --abort` \
+                 ends it ({detail})"
+            ),
             Self::NotOnBase {
                 base,
                 checked_out: Some(branch),

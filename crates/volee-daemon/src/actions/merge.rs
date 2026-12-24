@@ -8,11 +8,12 @@
 //! - Any other repository: a merge commit of the branch into the base branch
 //!   in the main checkout, which must have the base checked out and be clean.
 //!
-//! A merge that fails changes nothing and says why. A merge that went
-//! through is checked afterwards: git (or the forge) must show the tip in
-//! the base. The branch is never deleted.
+//! A merge that is refused changes nothing and says why. One that failed on
+//! the way is said apart ([`NotMerged::Unconfirmed`]): something may have
+//! changed. A merge that went through is checked afterwards: git (or the
+//! forge) must show the tip in the base. The branch is never deleted.
 
-use volee_core::delivery::{ChecksState, PrState};
+use volee_core::delivery::{ChecksState, PrState, PullRequest};
 use volee_git::{BranchHead, DeliveryQuery, Forge, Git, GitError, MergeMethod, MergeRefusal};
 
 use crate::review::Target;
@@ -34,6 +35,28 @@ pub(crate) struct Ask {
     pub(crate) dry_run: bool,
 }
 
+/// Why a merge is not reported as done.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum NotMerged {
+    /// Refused, and nothing changed.
+    Refused(String),
+    /// Something was done, or may have been: only looking tells.
+    Unconfirmed(String),
+}
+
+impl std::fmt::Display for NotMerged {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (Self::Refused(why) | Self::Unconfirmed(why)) = self;
+        f.write_str(why)
+    }
+}
+
+impl From<String> for NotMerged {
+    fn from(why: String) -> Self {
+        Self::Refused(why)
+    }
+}
+
 /// Merges `target`'s branch into its base. Blocking (git, the forge).
 pub(crate) fn merge(
     git: &dyn Git,
@@ -41,7 +64,7 @@ pub(crate) fn merge(
     method: Option<MergeMethod>,
     target: &Target,
     ask: Ask,
-) -> Result<Merged, String> {
+) -> Result<Merged, NotMerged> {
     let would = |where_: &str| Merged {
         message: format!(
             "Would merge {} into {}{where_}.",
@@ -81,76 +104,129 @@ pub(crate) fn merge(
                 target.branch
             )
         })?;
-    if ask.checks_passed {
-        let what = match pull_request.checks {
-            ChecksState::Failing => Some("fail"),
-            ChecksState::Pending => Some("still run"),
-            ChecksState::None | ChecksState::Passing => None,
-        };
-        if let Some(what) = what {
-            return Err(format!(
-                "the checks of the pull request #{} {what}",
-                pull_request.number
-            ));
-        }
-    }
+    may_merge(&pull_request, target, ask)?;
     if ask.dry_run {
         return Ok(would(&format!(
             " on the forge (pull request #{})",
             pull_request.number
         )));
     }
-    let used = forge
-        .merge(&target.repo_root, &pull_request, method)
-        .map_err(|error| error.to_string())?;
-    // The evidence: the forge now says the pull request is merged.
-    let after = forge
-        .pull_request(&target.repo_root, &head)
-        .map_err(|error| format!("merged, but the forge cannot confirm it: {error}"))?;
-    match after {
-        Some(pr) if pr.state == PrState::Merged => Ok(Merged {
-            message: format!(
-                "Merged {} into {} on the forge ({}, pull request #{}). Evidence: the forge says it is merged.",
-                target.branch,
-                target.base,
-                used.name(),
-                pr.number
-            ),
-        }),
-        _ => Err(format!(
-            "the forge accepted the merge of #{} but does not show it merged yet: check the pull request",
-            pull_request.number
-        )),
+    let done = forge.merge(&target.repo_root, &pull_request, method);
+    // The evidence, also after an error: what the forge says now.
+    let after = forge.pull_request(&target.repo_root, &head);
+    let number = pull_request.number;
+    match (done, after) {
+        (done, Ok(Some(pr))) if pr.state == PrState::Merged => {
+            let how = done.map_or_else(|_| String::new(), |used| format!("{}, ", used.name()));
+            Ok(Merged {
+                message: format!(
+                    "Merged {} into {} on the forge ({how}pull request #{}). Evidence: the forge says it is merged.",
+                    target.branch, target.base, pr.number
+                ),
+            })
+        }
+        (Ok(_), Ok(_)) => Err(NotMerged::Unconfirmed(format!(
+            "the forge accepted the merge of #{number} but does not show it merged yet (it may \
+             wait in a merge queue): check the pull request"
+        ))),
+        (Ok(_), Err(error)) => Err(NotMerged::Unconfirmed(format!(
+            "the forge accepted the merge of #{number}, but cannot confirm it: {error}"
+        ))),
+        (Err(why), Ok(Some(pr))) if pr.state == pull_request.state => {
+            Err(NotMerged::Refused(why.to_string()))
+        }
+        (Err(why), Ok(Some(pr)))
+            if (pull_request.state, pr.state) == (PrState::Draft, PrState::Open) =>
+        {
+            Err(NotMerged::Unconfirmed(format!(
+                "the draft #{number} was marked ready for review, then the merge failed: {why}"
+            )))
+        }
+        (Err(why), _) => Err(NotMerged::Unconfirmed(format!(
+            "{why}; the forge does not say what became of #{number}: check the pull request"
+        ))),
     }
 }
 
-fn local(git: &dyn Git, target: &Target, tip: &str, short: &str) -> Result<Merged, String> {
+/// Whether this pull request is what was asked for: into the base that was
+/// announced, and for a lead with checks that pass.
+fn may_merge(pull_request: &PullRequest, target: &Target, ask: Ask) -> Result<(), String> {
+    let number = pull_request.number;
+    match pull_request.base.as_deref() {
+        Some(base) if base == target.base => {}
+        Some(base) => {
+            return Err(format!(
+                "the pull request #{number} goes into {base}, not into {}: change its base on \
+                 the forge, or the base of this repository in config.lua",
+                target.base
+            ));
+        }
+        None => {
+            return Err(format!(
+                "the forge does not say which branch the pull request #{number} goes into"
+            ));
+        }
+    }
+    let what = match pull_request.checks {
+        ChecksState::Failing => "fail",
+        ChecksState::Pending => "still run",
+        ChecksState::None | ChecksState::Passing => return Ok(()),
+    };
+    if ask.checks_passed {
+        return Err(format!("the checks of the pull request #{number} {what}"));
+    }
+    Ok(())
+}
+
+fn local(git: &dyn Git, target: &Target, tip: &str, short: &str) -> Result<Merged, NotMerged> {
+    // The local branch by its full name: `origin`'s copy does not move here.
+    let base = format!("refs/heads/{}", target.base);
+    let base_tip = || {
+        git.branch_tip(&target.repo_root, &target.base)
+            .ok()
+            .flatten()
+    };
+    let before = base_tip();
     let commit = git
-        .merge(&target.repo_root, &target.branch, &target.base)
+        .merge(&target.repo_root, &target.branch, tip, &target.base)
         .map_err(|error| match error {
             // Never "check it out there first" for a base volee made up.
             GitError::MergeRefused {
                 reason: MergeRefusal::NotOnBase { base, .. },
                 ..
-            } if target.guessed => guessed_base_refusal(&target.repo_name, &base),
-            other => other.to_string(),
+            } if target.guessed => {
+                NotMerged::Refused(guessed_base_refusal(&target.repo_name, &base))
+            }
+            GitError::MergeRefused {
+                reason: MergeRefusal::Unfinished { .. },
+                ..
+            } => NotMerged::Unconfirmed(error.to_string()),
+            error if before.is_some() && base_tip() == before => {
+                NotMerged::Refused(error.to_string())
+            }
+            error => NotMerged::Unconfirmed(format!(
+                "{error}; {} moved meanwhile: check the repository",
+                target.base
+            )),
         })?;
     let report = git
         .delivery(
             &target.cwd,
             &DeliveryQuery {
                 branch: &target.branch,
-                base: &target.base,
+                base: &base,
                 unmerged_tip: Some(tip),
             },
         )
-        .map_err(|error| format!("merged, but the evidence cannot be read: {error}"))?;
+        .map_err(|error| {
+            NotMerged::Unconfirmed(format!("merged, but the evidence cannot be read: {error}"))
+        })?;
     if !report.delivery.merged_into_base {
-        return Err(format!(
+        return Err(NotMerged::Unconfirmed(format!(
             "git made the merge commit {} but the tip {short} is not in {}: check the repository",
             &commit[..commit.len().min(7)],
             target.base
-        ));
+        )));
     }
     Ok(Merged {
         message: format!(
@@ -178,7 +254,6 @@ mod tests {
     use std::process::Command;
     use std::sync::Mutex;
 
-    use volee_core::delivery::{ChecksState, PullRequest};
     use volee_git::{ForgeStatus, GitCli};
 
     use super::*;
@@ -265,10 +340,7 @@ mod tests {
             .unwrap()
             .stdout;
         let error = merge(&GitCli::new(), None, None, &target, Ask::default()).unwrap_err();
-        assert!(
-            error.to_lowercase().contains("uncommitted") || error.contains("changes"),
-            "{error}"
-        );
+        assert!(error.to_string().contains("uncommitted"), "{error}");
         let after = Command::new("git")
             .current_dir(&target.repo_root)
             .args(["rev-parse", "main"])
@@ -291,6 +363,9 @@ mod tests {
         merges: Mutex<Vec<(PathBuf, Option<MergeMethod>)>>,
         refuse: bool,
         silent: bool,
+        base: &'static str,
+        /// Marks a draft ready, then fails.
+        half: bool,
     }
 
     impl FakeForge {
@@ -301,6 +376,8 @@ mod tests {
                 merges: Mutex::new(Vec::new()),
                 refuse: false,
                 silent: false,
+                base: "main",
+                half: false,
             }
         }
     }
@@ -325,6 +402,7 @@ mod tests {
                 state: *self.state.lock().unwrap(),
                 checks: self.checks,
                 head: Some(head.tip.to_owned()),
+                base: Some(self.base.to_owned()),
             }))
         }
         fn merged(&self, _repo: &Path) -> Result<Vec<volee_git::MergedPullRequest>, GitError> {
@@ -337,7 +415,10 @@ mod tests {
             _pull_request: &PullRequest,
             method: Option<MergeMethod>,
         ) -> Result<MergeMethod, GitError> {
-            if self.refuse {
+            if self.half {
+                *self.state.lock().unwrap() = PrState::Open;
+            }
+            if self.refuse || self.half {
                 return Err(GitError::Failed {
                     command: "gh pr merge".into(),
                     code: Some(1),
@@ -397,7 +478,7 @@ mod tests {
         ] {
             forge.checks = checks;
             let error = merge(&GitCli::new(), Some(&forge), None, &target, lead).unwrap_err();
-            assert!(error.contains(says), "{error}");
+            assert!(error.to_string().contains(says), "{error}");
         }
         forge.checks = ChecksState::Passing;
         let dry = Ask {
@@ -422,7 +503,10 @@ mod tests {
         let mut forge = FakeForge::new(PrState::Open);
         forge.refuse = true;
         let error = merge(&GitCli::new(), Some(&forge), None, &target, Ask::default()).unwrap_err();
-        assert!(error.contains("required checks are failing"), "{error}");
+        assert!(
+            error.to_string().contains("required checks are failing"),
+            "{error}"
+        );
         assert_eq!(*forge.state.lock().unwrap(), PrState::Open);
     }
 
@@ -433,7 +517,76 @@ mod tests {
         let mut forge = FakeForge::new(PrState::Open);
         forge.silent = true;
         let error = merge(&GitCli::new(), Some(&forge), None, &target, Ask::default()).unwrap_err();
-        assert!(error.contains("does not show it merged"), "{error}");
+        assert!(
+            error.to_string().contains("does not show it merged"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_pull_request_into_another_base_is_never_merged() {
+        let (_dir, target) = fixture();
+        with_origin(&target);
+        let mut forge = FakeForge::new(PrState::Open);
+        forge.base = "develop";
+        for ask in [
+            Ask::default(),
+            Ask {
+                dry_run: true,
+                ..Ask::default()
+            },
+        ] {
+            let error = merge(&GitCli::new(), Some(&forge), None, &target, ask).unwrap_err();
+            assert_eq!(
+                error,
+                NotMerged::Refused(
+                    "the pull request #7 goes into develop, not into main: change its base on the \
+                     forge, or the base of this repository in config.lua"
+                        .to_owned()
+                )
+            );
+        }
+        assert!(forge.merges.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_failure_after_something_changed_is_not_a_refusal() {
+        let (_dir, target) = fixture();
+        with_origin(&target);
+        let ask = |forge: &FakeForge| {
+            merge(&GitCli::new(), Some(forge), None, &target, Ask::default()).unwrap_err()
+        };
+        // Refused outright: nothing changed.
+        let mut forge = FakeForge::new(PrState::Draft);
+        forge.refuse = true;
+        assert!(matches!(ask(&forge), NotMerged::Refused(_)));
+        // The draft was marked ready, then the merge failed.
+        let mut forge = FakeForge::new(PrState::Draft);
+        forge.half = true;
+        let NotMerged::Unconfirmed(why) = ask(&forge) else {
+            panic!("the draft is ready now");
+        };
+        assert!(why.contains("ready for review"), "{why}");
+        // Accepted, not merged: a merge queue.
+        let mut forge = FakeForge::new(PrState::Open);
+        forge.silent = true;
+        assert!(matches!(ask(&forge), NotMerged::Unconfirmed(_)));
+    }
+
+    /// An `origin` that is a path has no forge, and its copy of the base does
+    /// not move with a local merge.
+    #[test]
+    fn a_local_merge_is_judged_on_the_local_base() {
+        let (dir, target) = fixture();
+        let bare = dir.path().join("origin.git");
+        run(dir.path(), &["init", "-q", "--bare", "origin.git"]);
+        run(
+            &target.repo_root,
+            &["remote", "add", "origin", bare.to_str().unwrap()],
+        );
+        run(&target.repo_root, &["push", "-q", "origin", "main"]);
+        let merged = merge(&GitCli::new(), None, None, &target, Ask::default()).unwrap();
+        assert!(merged.message.contains("Evidence"), "{}", merged.message);
     }
 
     #[test]
@@ -441,9 +594,12 @@ mod tests {
         let (_dir, target) = fixture();
         with_origin(&target);
         let error = merge(&GitCli::new(), None, None, &target, Ask::default()).unwrap_err();
-        assert!(error.contains("no forge client"), "{error}");
+        assert!(error.to_string().contains("no forge client"), "{error}");
         let forge = FakeForge::new(PrState::Merged);
         let error = merge(&GitCli::new(), Some(&forge), None, &target, Ask::default()).unwrap_err();
-        assert!(error.contains("no open pull request"), "{error}");
+        assert!(
+            error.to_string().contains("no open pull request"),
+            "{error}"
+        );
     }
 }
