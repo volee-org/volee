@@ -4,17 +4,28 @@
 //! Time is counted in ticks, ten a second. Nothing moves that is not told by [`Scene::update`],
 //! [`Scene::message`] or [`Scene::publish`]; a working bird weaves because its agent works.
 
+use std::collections::VecDeque;
+
 use super::flock::{Flock, Member, State, chief, coat};
 use super::layout::{Place, Plan, Seat, plan};
 use super::look::{Eye, LAMP_FLYING, Look, Plumage, Pose, Rank, Size};
-use super::paint::{Ink, WHITE, hash, hue, mix, round};
+use super::paint::{Ink, hash, hue, mix, round};
 
 type P = (f64, f64);
 
 /// Ticks in a second.
 pub const TICKS: u32 = 10;
-/// How long a whole question is shown over a bird that is not selected.
-const ASKED: i32 = 100;
+/// How many letters fly at once: more would be a crowd nobody can follow.
+const LETTERS: usize = 3;
+/// How long a letter waits for its writer or its reader to be on a branch.
+const PATIENCE: i32 = 300;
+/// The egg cracks, then opens.
+const CRACKS: i32 = 14;
+const OPENS: i32 = 26;
+/// The V is formed, goes, and is gone.
+const FORMED: i32 = 24;
+const GOES: i32 = 56;
+const GONE: i32 = 106;
 
 /// One bird.
 #[derive(Debug, Clone)]
@@ -42,8 +53,10 @@ pub(crate) struct Bird {
     turned: Option<(i32, i32)>,
     /// It hops until then.
     cheers: i32,
-    pub(crate) hatched: Option<i32>,
-    pub(crate) cracked: bool,
+    /// When its egg began to hatch.
+    hatching: Option<i32>,
+    /// It left the list while it was flying off: it goes with the V.
+    gone: bool,
 }
 
 /// Words over a bird.
@@ -52,9 +65,6 @@ pub(crate) struct Bubble {
     pub(crate) text: String,
     /// Said to the person: red.
     pub(crate) call: bool,
-    /// A question said a while ago: only its mark stays, not to hide the others for ever.
-    pub(crate) old: bool,
-    since: i32,
     until: i32,
 }
 
@@ -67,7 +77,7 @@ pub(crate) enum Flight {
         to: P,
         t: i32,
         n: i32,
-        reader: usize,
+        reader: String,
         text: String,
     },
     /// Beside the reader, while it speaks.
@@ -95,13 +105,21 @@ pub(crate) struct Paper {
     age: i32,
 }
 
-/// A version is out: the eggs hatch, then the birds leave.
+/// A mission is over: its birds leave in a V.
 #[derive(Debug, Clone)]
 struct Party {
     t: i32,
-    birds: Vec<usize>,
+    birds: usize,
     words: String,
-    returns: bool,
+}
+
+/// A message whose birds are not free yet.
+#[derive(Debug, Clone)]
+struct Letter {
+    from: String,
+    to: String,
+    text: String,
+    until: i32,
 }
 
 /// The tree and everybody in it.
@@ -112,6 +130,7 @@ pub struct Scene {
     pub(crate) now: i32,
     pub(crate) papers: Vec<Paper>,
     party: Option<Party>,
+    letters: VecDeque<Letter>,
     flock: Flock,
     /// The bird the keys are on.
     pub(crate) selected: Option<String>,
@@ -127,6 +146,7 @@ impl Scene {
             now: 0,
             papers: Vec::new(),
             party: None,
+            letters: VecDeque::new(),
             flock,
             selected: None,
         };
@@ -168,10 +188,13 @@ impl Scene {
     pub fn is_lively(&self) -> bool {
         self.party.is_some()
             || !self.papers.is_empty()
-            || self
-                .birds
-                .iter()
-                .any(|b| b.flight.is_some() || b.state == State::Waiting)
+            || !self.letters.is_empty()
+            || self.birds.iter().any(|b| {
+                let hatching = b
+                    .hatching
+                    .is_some_and(|since| self.now - since < OPENS + 40);
+                b.flight.is_some() || b.state == State::Waiting || hatching
+            })
     }
 
     /// Whether anything moves at all.
@@ -180,7 +203,7 @@ impl Scene {
             && self
                 .birds
                 .iter()
-                .all(|b| b.state == State::Awake && b.bubble.is_none())
+                .all(|b| matches!(b.state, State::Awake | State::Published) && b.bubble.is_none())
     }
 
     fn find(&self, id: &str) -> Option<usize> {
@@ -216,7 +239,7 @@ impl Scene {
             let (coat_of_chief, scarf) = chief(n);
             if let Some(c) = &mission.coordinator {
                 let mut b = seat(c, Rank::Coordinator, coat_of_chief, &self.plan);
-                b.name.clone_from(&mission.name);
+                b.name = clean(&mission.name);
                 b.scarf = Some(scarf);
                 out.push(b);
             }
@@ -236,27 +259,56 @@ impl Scene {
             }
         }
         self.flock = flock;
-        // Who reads a letter is told by its place in the list, which has just changed.
-        for b in &mut out {
-            if let Some(Flight::Carry { reader, .. }) = &mut b.flight {
-                *reader = usize::MAX;
+        for mut b in before {
+            if matches!(b.flight, Some(Flight::Formation { .. })) {
+                b.gone = true;
+                b.mission = None;
+                out.push(b);
             }
         }
         self.birds = out;
     }
 
     /// A message: the bird flies to the other with an envelope, then a bubble shows `text`.
+    ///
+    /// It waits for both to be on their branch.
     pub fn message(&mut self, from: &str, to: &str, text: &str) {
-        let (Some(a), Some(b)) = (self.find(from), self.find(to)) else {
-            return;
-        };
+        self.letters.push_back(Letter {
+            from: from.to_owned(),
+            to: to.to_owned(),
+            text: clean(text),
+            until: self.now + PATIENCE,
+        });
+    }
+
+    /// The letters whose birds are both there leave.
+    fn post(&mut self) {
+        let flying =
+            |b: &&Bird| matches!(b.flight, Some(Flight::Carry { .. } | Flight::Hover { .. }));
+        let mut room = LETTERS.saturating_sub(self.birds.iter().filter(flying).count());
+        for letter in std::mem::take(&mut self.letters) {
+            let known = self.find(&letter.from).zip(self.find(&letter.to));
+            let Some((a, b)) = known.filter(|(a, b)| a != b && letter.until > self.now) else {
+                continue;
+            };
+            let (writer, reader) = (&self.birds[a], &self.birds[b]);
+            if writer.home.is_none() || reader.home.is_none() {
+                continue;
+            }
+            if room == 0 || writer.flight.is_some() || reader.flight.is_some() {
+                self.letters.push_back(letter);
+                continue;
+            }
+            room -= 1;
+            self.send(a, b, letter);
+        }
+    }
+
+    fn send(&mut self, a: usize, b: usize, letter: Letter) {
         let (writer, reader) = (&self.birds[a], &self.birds[b]);
         let (Some((ax, ay)), Some((bx, by))) = (writer.home, reader.home) else {
             return;
         };
-        if a == b || writer.flight.is_some() || reader.flight.is_some() {
-            return;
-        }
         let s = if ax >= bx { 1. } else { -1. };
         let (ua, ub) = (self.size(writer.rank).u(), self.size(reader.rank).u());
         let near = (ax - bx).abs() < 13. * ub + 14. * ua;
@@ -275,8 +327,8 @@ impl Scene {
             to: (x, y),
             t: 0,
             n,
-            reader: b,
-            text: text.to_owned(),
+            reader: letter.to,
+            text: letter.text,
         });
     }
 
@@ -290,53 +342,55 @@ impl Scene {
                 self.now + ticks as i32
             };
             self.birds[i].bubble = Some(Bubble {
-                text: text.to_owned(),
-                old: false,
-                since: self.now,
+                text: clean(text),
                 call,
                 until,
             });
         }
     }
 
-    /// A version is out: the eggs of a mission hatch and it flies off in a V. With no mission, it
-    /// is everybody, behind the lead. They come back only when `returns`.
-    pub fn publish(&mut self, mission: Option<usize>, words: &str, returns: bool) {
+    /// A mission is over: its birds fly off in a V. Those the next updates no longer list never
+    /// come back; the others do.
+    pub fn leave(&mut self, mission: &str, words: &str) {
+        let Some(m) = self.flock.missions.iter().position(|m| m.name == mission) else {
+            return;
+        };
         let mut birds: Vec<usize> = (0..self.birds.len())
             .filter(|&i| {
                 let b = &self.birds[i];
-                b.rank != Rank::Chick
-                    && b.home.is_some()
-                    && b.flight.is_none()
-                    && mission.is_none_or(|m| b.mission == Some(m))
+                b.rank != Rank::Chick && b.home.is_some() && b.mission == Some(m)
             })
             .collect();
-        birds.sort_by_key(|&i| match self.birds[i].rank {
-            Rank::Lead => 0,
-            Rank::Coordinator => 1,
-            _ => 2,
-        });
-        if !birds.is_empty() {
-            self.party = Some(Party {
-                t: 0,
-                birds,
-                words: words.to_owned(),
-                returns,
-            });
+        birds.sort_by_key(|&i| self.birds[i].rank != Rank::Coordinator);
+        if birds.is_empty() {
+            return;
         }
+        // Two missions that end together leave together.
+        let first = self.party.as_ref().map_or(0, |p| p.birds);
+        for (n, &i) in birds.iter().enumerate() {
+            let rank = first + n;
+            let b = &mut self.birds[i];
+            b.bubble = None;
+            b.flight = b.home.map(|from| Flight::Formation { from, t: 0, rank });
+        }
+        let party = self.party.get_or_insert_with(|| Party {
+            t: 0,
+            birds: 0,
+            words: clean(words),
+        });
+        party.birds += birds.len();
+        party.t = party.t.min(FORMED);
     }
 
     /// One tenth of a second.
     pub fn tick(&mut self) {
         self.now += 1;
         let now = self.now;
+        self.post();
         let mut arrived = Vec::new();
         for (i, b) in self.birds.iter_mut().enumerate() {
-            if let Some(w) = &mut b.bubble {
-                w.old = w.call && now - w.since > ASKED;
-                if w.until <= now {
-                    b.bubble = None;
-                }
+            if b.bubble.as_ref().is_some_and(|w| w.until <= now) {
+                b.bubble = None;
             }
             match &mut b.flight {
                 Some(Flight::Carry { t, n, .. }) => {
@@ -387,12 +441,10 @@ impl Scene {
         self.birds[i].flight = Some(Flight::Hover { at: to, until });
         self.birds[i].bubble = Some(Bubble {
             text,
-            old: false,
-            since: self.now,
             call: false,
             until: until - 2,
         });
-        if let Some(r) = self.birds.get_mut(reader) {
+        if let Some(r) = self.find(&reader).map(|r| &mut self.birds[r]) {
             let toward = if r.home.is_some_and(|(x, _)| x <= to.0) {
                 1
             } else {
@@ -407,68 +459,57 @@ impl Scene {
         }
     }
 
-    /// The steps of a publication: cracks, hatchlings, words, the V, the way back.
+    /// The eggs that open and the V that goes.
     fn celebrate(&mut self) {
+        let now = self.now;
+        for i in 0..self.birds.len() {
+            let b = &self.birds[i];
+            if b.hatching.is_some_and(|since| now - since == OPENS)
+                && let Some((x, y)) = self.nest(b)
+            {
+                let inks = [hue::YELLOW, hue::PINK, hue::TEAL, hue::PEACH, b.coat];
+                for q in 0..7 {
+                    let seed = i as i32 * 9 + q;
+                    self.papers.push(Paper {
+                        at: (x, y - 5.),
+                        speed: ((hash(seed) - 0.5) * 2.6, -1.2 - hash(seed + 71) * 1.6),
+                        ink: inks[q as usize % inks.len()],
+                        age: 0,
+                    });
+                }
+                self.birds[i].cheers = now + 40;
+            }
+        }
         let Some(mut party) = self.party.take() else {
             return;
         };
         party.t += 1;
-        let (t, now) = (party.t, self.now);
-        for (n, &i) in party.birds.iter().enumerate() {
-            let n = n as i32;
-            let nest = self.birds.get(i).and_then(|b| self.nest(b));
-            let Some(b) = self.birds.get_mut(i) else {
-                continue;
-            };
-            if b.rank == Rank::Worker {
-                b.cracked |= t == 14 + n % 4;
-                if t == 26 + (n * 3) % 9 {
-                    b.hatched = Some(now);
-                    b.cheers = now + 200;
-                    let (x, y) = nest.unwrap_or_default();
-                    for q in 0..7 {
-                        let speed = ((hash(n * 9 + q) - 0.5) * 2.6, -1.2 - hash(n + q * 7) * 1.6);
-                        let inks = [hue::YELLOW, hue::PINK, hue::TEAL, hue::PEACH, b.coat];
-                        let ink = inks[q as usize % inks.len()];
-                        self.papers.push(Paper {
-                            at: (x, y - 5.),
-                            speed,
-                            ink,
-                            age: 0,
-                        });
-                    }
-                }
-            }
-            if t == 36 && n == 0 {
-                let text = party.words.clone();
+        let t = party.t;
+        if t == FORMED && !party.words.is_empty() {
+            let head = |b: &&mut Bird| matches!(b.flight, Some(Flight::Formation { rank: 0, .. }));
+            if let Some(b) = self.birds.iter_mut().find(head) {
                 b.bubble = Some(Bubble {
-                    text,
-                    old: false,
-                    since: now,
+                    text: party.words.clone(),
                     call: false,
-                    until: now + 24,
+                    until: now + GOES - FORMED,
                 });
-            }
-            if t == 62 {
-                b.bubble = None;
-                b.flight = b.home.map(|from| Flight::Formation {
-                    from,
-                    t: 0,
-                    rank: n as usize,
-                });
-            }
-            if t == 168 {
-                b.hatched = None;
-                b.cracked = false;
-                if party.returns {
-                    let y = b.home.map_or(0., |h| h.1 - 14.);
-                    let from = (-20. - f64::from(n) * 5., y);
-                    b.flight = Some(Flight::Home { from, t: -n, n: 24 });
-                }
             }
         }
-        if t < 226 {
+        if t < GONE {
             self.party = Some(party);
+            return;
+        }
+        self.birds.retain(|b| !b.gone);
+        for b in &mut self.birds {
+            if let (Some(Flight::Formation { rank, .. }), Some(home)) = (&b.flight, b.home) {
+                let rank = *rank as i32;
+                let from = (-20. - f64::from(rank) * 5., home.1 - 14.);
+                b.flight = Some(Flight::Home {
+                    from,
+                    t: -rank,
+                    n: 24,
+                });
+            }
         }
     }
 
@@ -492,7 +533,7 @@ impl Scene {
         // With no room beside the bird, the nest is under it; an egg pushes them apart.
         let away = if self.plan.nest > 0. {
             self.plan.nest
-        } else if b.state == State::Finished {
+        } else if b.has_egg() {
             if self.plan.sizes.worker.0 < 50 {
                 2.
             } else {
@@ -587,28 +628,27 @@ impl Scene {
         })
     }
 
-    /// The place of the `rank`th bird of the V, whose head goes faster and faster to the right.
+    /// The place of the `rank`th bird of the V, in the sky on the right of the lead, where nobody
+    /// sits. It holds a moment, then goes faster and faster.
     fn in_the_v(&self, rank: usize) -> P {
-        let t = self.party.as_ref().map_or(0, |p| p.t - 62);
-        let (w, h) = (f64::from(self.plan.w), f64::from(self.plan.h));
-        let gone = f64::from(t - 46).max(0.);
-        let head = (
-            w * 0.7 + gone.powf(1.6) * w / 420.,
-            h * 0.53 - gone * 0.2 * h / 100.,
-        );
+        let (t, birds) = self.party.as_ref().map_or((0, 1), |p| (p.t, p.birds));
+        let u = self.plan.sizes.worker.u();
+        let w = f64::from(self.plan.w);
+        let branches = self.plan.branches.iter().map(|b| b.y);
+        let floor = branches.fold(self.plan.crown.1 + 10., f64::min) - 14. * u;
+        let rows = (birds / 2).max(1) as f64;
+        let gone = f64::from(t - GOES).max(0.);
+        let head = w - 13. * u + gone.powf(1.6) * w / 420.;
+        let start = self.plan.crown.0 + 16. * self.plan.sizes.lead.u();
+        // A long V would leave the sky: its arms close up.
+        let step = (15. * u + 1.).min((w - 13. * u - start).max(rows) / rows);
+        let top = 18. * u;
+        let open = (7. * u + 0.4).min((floor - top).max(rows) / (2. * rows));
         let row = rank.div_ceil(2) as f64;
         let side = if rank % 2 == 1 { -1. } else { 1. };
-        let u = self.plan.sizes.worker.u();
-        let first = if rank == 0 {
-            0.
-        } else {
-            7. * self.plan.sizes.lead.u()
-        };
-        // A long V would leave the window: its arms close up.
-        let step = (15. * u + 1.).min(w * 0.62 / (self.birds.len() as f64 / 2.).max(1.));
         (
-            head.0 - row * step - first,
-            head.1 + side * row * (7. * u + 0.4) + 6. * u,
+            head - row * step,
+            top + rows * open + side * row * open - gone * 0.1,
         )
     }
 
@@ -617,7 +657,7 @@ impl Scene {
         let mut y = home.1 + f64::from(self.hop(b));
         let mut x = home.0;
         if self.plan.nest == 0. && b.rank == Rank::Worker {
-            if b.state == State::Finished {
+            if b.has_egg() {
                 x -= f64::from(b.side) * if look.size.0 < 50 { 2. } else { 4. };
             } else if look.size.0 < 50 {
                 // The smallest drawings are made character by character: on whole rows only.
@@ -666,7 +706,7 @@ impl Scene {
             ruffled: false,
         };
         match b.state {
-            State::Awake => {}
+            State::Awake | State::Published => {}
             State::Working => {
                 o.beat = (now >> 1) % 4;
                 o.twig = beat < 18;
@@ -728,24 +768,17 @@ impl Scene {
         }
         o
     }
+}
 
-    /// The hatchling of a bird whose egg opened.
-    pub(crate) fn hatchling(&self, b: &Bird) -> Look {
-        Look {
-            size: Size(self.plan.sizes.chick.0.max(60)),
-            coat: mix(b.coat, WHITE, 0.2),
-            pose: Pose::Sit,
-            eye: Eye::Open,
-            lamp: State::Finished.lamp(),
-            rank: Rank::Chick,
-            scarf: None,
-            dir: if (self.now >> 4) % 2 == 1 { 1 } else { -1 },
-            beat: (self.now >> 1) % 4,
-            air: false,
-            twig: false,
-            ruffled: false,
-        }
-    }
+/// What is in a nest beside its twigs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Brood {
+    Nothing,
+    Egg {
+        cracked: bool,
+    },
+    /// Open for this many ticks.
+    Hatched(i32),
 }
 
 impl Bird {
@@ -755,7 +788,7 @@ impl Bird {
                 .fold(7i32, |n, c| n.wrapping_mul(31).wrapping_add(i32::from(c)));
         Self {
             id: m.id.clone(),
-            name: m.name.clone(),
+            name: clean(&m.name),
             rank,
             state: m.state,
             coat,
@@ -770,8 +803,28 @@ impl Bird {
             bubble: None,
             turned: None,
             cheers: 0,
-            hatched: None,
-            cracked: false,
+            // Merged before this screen looked: it hatched long ago.
+            hatching: (m.state == State::Published).then_some(-1_000),
+            gone: false,
+        }
+    }
+
+    /// Whether something in the nest pushes it aside.
+    fn has_egg(&self) -> bool {
+        matches!(self.state, State::Finished | State::Published)
+    }
+
+    /// What its nest holds, `now`.
+    pub(crate) fn brood(&self, now: i32) -> Brood {
+        match (self.state, self.hatching) {
+            (State::Published, Some(since)) => match now - since {
+                age if age >= OPENS => Brood::Hatched(age - OPENS),
+                age => Brood::Egg {
+                    cracked: age >= CRACKS,
+                },
+            },
+            (State::Finished, _) => Brood::Egg { cracked: false },
+            _ => Brood::Nothing,
         }
     }
 
@@ -780,8 +833,13 @@ impl Bird {
         self.flight = old.flight;
         self.turned = old.turned;
         self.cheers = old.cheers;
-        self.cracked = old.cracked;
-        self.hatched = old.hatched;
+        if self.state == State::Published {
+            self.hatching = if old.state == State::Published {
+                old.hatching
+            } else {
+                Some(now)
+            };
+        }
         // A question goes away with its answer.
         let answered = old.state == State::Waiting && self.state != State::Waiting;
         self.bubble = old.bubble.filter(|_| !answered);
@@ -805,6 +863,13 @@ fn seats(flock: &Flock) -> Vec<Vec<Seat>> {
             out
         })
         .collect()
+}
+
+/// `text` on one line, with nothing a terminal would obey: it was written by an agent.
+fn clean(text: &str) -> String {
+    let plain = |c: char| if c.is_control() { ' ' } else { c };
+    let text: String = text.chars().map(plain).collect();
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// How long a flight lasts.
@@ -922,22 +987,124 @@ mod tests {
         s.update(flock);
         s.say(id, "Which one?", 0);
         run(&mut s, 1000);
-        let said = bird(&s, id).bubble.clone().expect("still asked");
-        assert!(said.call && said.old);
+        assert!(bird(&s, id).bubble.as_ref().expect("still asked").call);
         s.update(small_flock());
         assert!(bird(&s, id).bubble.is_none());
     }
 
     #[test]
-    fn a_published_mission_leaves_and_stays_away() {
+    fn merged_work_hatches_once_and_stays_hatched() {
         let mut s = scene();
-        s.publish(Some(0), "Out.", false);
-        run(&mut s, 30);
-        assert!(bird(&s, "basket/basket-api").hatched.is_some());
+        let id = "basket/basket-tests";
+        assert_eq!(bird(&s, id).brood(s.now), Brood::Egg { cracked: false });
+        let mut flock = small_flock();
+        flock.missions[0].workers[1].member.state = State::Published;
+        s.update(flock.clone());
+        assert_eq!(bird(&s, id).brood(s.now), Brood::Egg { cracked: false });
+        run(&mut s, CRACKS);
+        assert_eq!(bird(&s, id).brood(s.now), Brood::Egg { cracked: true });
         run(&mut s, 200);
-        let gone = |id| s.posture(bird(&s, id), Plumage::Swallow).is_none();
-        assert!(gone("basket/basket-api") && gone("coord-basket"));
-        assert!(!gone("search/index") && !gone("lead"));
+        flock.missions[1].workers[0].member.commits += 1;
+        s.update(flock.clone());
+        assert!(matches!(bird(&s, id).brood(s.now), Brood::Hatched(n) if n > 100));
+        // Merged before the screen opened: nothing hatches again.
+        let late = Scene::new(190, 50, flock).expect("a tree");
+        assert!(matches!(bird(&late, id).brood(0), Brood::Hatched(n) if n > 100));
+    }
+
+    #[test]
+    fn a_closed_mission_flies_off_in_the_sky_even_once_it_left_the_list() {
+        for (cols, rows) in [(80, 24), (100, 30), (190, 50)] {
+            let mut s = Scene::new(cols, rows, small_flock()).expect("a tree");
+            s.leave("basket", "Closed.");
+            s.tick();
+            let mut flock = small_flock();
+            flock.missions.remove(0);
+            s.update(flock);
+            run(&mut s, 40);
+            let sitting: Vec<P> = s
+                .birds
+                .iter()
+                .filter(|b| b.flight.is_none())
+                .filter_map(|b| b.home)
+                .collect();
+            let flying: Vec<P> = s
+                .birds
+                .iter()
+                .filter(|b| b.flight.is_some())
+                .filter_map(|b| s.posture(b, Plumage::Swallow))
+                .map(|p| p.at)
+                .collect();
+            assert_eq!(flying.len(), 3);
+            for (x, y) in flying {
+                let near = |h: &&P| (h.0 - x).abs() < 6. && h.1 > y - 2. && h.1 - y < 6.;
+                assert!(x > s.plan.crown.0, "{cols}x{rows}: over the lead");
+                assert!(
+                    sitting.iter().find(near).is_none(),
+                    "{cols}x{rows}: over a bird"
+                );
+            }
+            run(&mut s, 200);
+            assert_eq!(s.birds.len(), 11);
+            assert!(s.birds.iter().all(|b| b.flight.is_none()));
+        }
+    }
+
+    #[test]
+    fn a_mission_that_is_still_listed_comes_back() {
+        let mut s = scene();
+        s.leave("basket", "");
+        run(&mut s, 200);
+        assert_eq!(s.birds.len(), 14);
+        assert!(s.birds.iter().all(|b| b.flight.is_none()));
+    }
+
+    #[test]
+    fn letters_wait_for_their_birds_and_for_one_another() {
+        let mut s = scene();
+        s.message("basket/basket-api", "coord-basket", "One.");
+        s.message("basket/basket-api", "coord-basket", "Two.");
+        for id in [
+            "search/index",
+            "search/filters",
+            "sign-in/sessions",
+            "docs/guide",
+        ] {
+            s.message(id, "lead", "Done.");
+        }
+        let mut said = std::collections::BTreeSet::new();
+        for _ in 0..PATIENCE {
+            s.tick();
+            let up = s.birds.iter().filter(|b| b.flight.is_some()).count();
+            assert!(up <= LETTERS + 3, "{up} in the air");
+            said.extend(
+                s.birds
+                    .iter()
+                    .filter_map(|b| Some(b.bubble.as_ref()?.text.clone())),
+            );
+        }
+        assert!(said.contains("One.") && said.contains("Two.") && said.contains("Done."));
+    }
+
+    #[test]
+    fn a_reader_who_leaves_during_the_flight_does_not_stop_the_letter() {
+        let mut s = scene();
+        s.message("basket/basket-api", "basket/basket-tests", "Look.");
+        run(&mut s, 3);
+        let mut flock = small_flock();
+        flock.missions[0].workers.remove(1);
+        s.update(flock);
+        assert!(s.resize(80, 24));
+        run(&mut s, 200);
+        assert!(bird(&s, "basket/basket-api").flight.is_none());
+    }
+
+    #[test]
+    fn what_agents_write_cannot_drive_the_terminal() {
+        let mut s = scene();
+        s.say("search/index", "a\x1b[2Jb\n\tc", 10);
+        let said = &bird(&s, "search/index").bubble.as_ref().expect("said").text;
+        assert_eq!(said, "a [2Jb c");
     }
 
     #[test]

@@ -7,10 +7,22 @@ use super::canvas::{Canvas, Cell};
 use super::flock::State;
 use super::look::{self, Look, Plumage, Rank, Size};
 use super::paint::{Fineness, Grid, Ink, WHITE, WOOD, hue, mix, round};
-use super::scene::{Bird, Bubble, Flight, Posture, Scene};
-use super::{nest, sky};
+use super::scene::{Bird, Brood, Bubble, Flight, Posture, Scene};
+use super::{hatch, nest, sky};
+use unicode_width::{UnicodeWidthChar as _, UnicodeWidthStr as _};
 
 const BAR: Ink = 0x181825;
+/// The ground of the name the keys are on.
+const PICKED: Ink = 0xf5e0dc;
+
+/// What the bottom line says. The counts come from who opens the screen: the birds never count.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Line {
+    /// On the left, when no question needs the place.
+    pub said: String,
+    /// On the right, the most urgent first.
+    pub counts: Vec<(String, Ink)>,
+}
 
 /// Draws a scene, and keeps every drawing it made: a bird is painted once for each of its looks.
 #[derive(Debug)]
@@ -23,6 +35,7 @@ pub struct Painter {
     birds: HashMap<Look, Rc<Grid>>,
     nests: HashMap<(Size, i32, i32), Rc<Grid>>,
     eggs: HashMap<(Size, Ink, bool), Rc<Grid>>,
+    hatchlings: HashMap<(Size, Ink, i32), Rc<Grid>>,
     /// The envelope.
     letter: Rc<Grid>,
 }
@@ -47,6 +60,7 @@ impl Painter {
             birds: HashMap::new(),
             nests: HashMap::new(),
             eggs: HashMap::new(),
+            hatchlings: HashMap::new(),
             letter: Rc::new(look::letter(fine)),
         }
     }
@@ -58,7 +72,7 @@ impl Painter {
     }
 
     /// The characters of the scene as it is now, row by row.
-    pub fn frame(&mut self, scene: &Scene) -> Vec<Cell> {
+    pub fn frame(&mut self, scene: &Scene, line: &Line) -> Vec<Cell> {
         let mut canvas = match self.canvas.take() {
             Some(mut c) if self.painted.as_ref() == Some(&scene.plan) => {
                 c.clear();
@@ -71,6 +85,7 @@ impl Painter {
             }
         };
         let shown = self.shown(scene);
+        let labels = labels(scene);
         self.lights(&mut canvas, scene, &shown);
         let beside = scene.plan.nest > 0.;
         if beside {
@@ -83,7 +98,7 @@ impl Painter {
             if !beside {
                 self.nest(&mut canvas, scene, &scene.birds[s.index]);
             }
-            mark(&mut canvas, scene, &scene.birds[s.index], s);
+            mark(&mut canvas, scene, &labels, s);
         }
         if !beside {
             for b in scene.birds.iter().filter(|b| b.flight.is_some()) {
@@ -103,14 +118,23 @@ impl Painter {
                 canvas.blit(&self.letter, x + ahead, y + s.grid.beak.1 + 2.);
             }
         }
-        // Names come after the wings: a name never disappears.
-        names(&mut canvas, scene);
+        // A bubble hides nobody: with no free place, its words go to the bottom line.
+        let mut untold: Vec<&Shown> = Vec::new();
+        let mut bubbles = Vec::new();
         for s in &shown {
-            if let Some(b) = &scene.birds[s.index].bubble {
-                bubble(&mut canvas, scene, b, s, &shown);
+            if let Some(words) = &scene.birds[s.index].bubble {
+                match balloon(scene, words, s, &shown, &labels) {
+                    Some(b) => bubbles.push((s, words, b)),
+                    None => untold.push(s),
+                }
             }
         }
-        bottom(&mut canvas, scene);
+        // Names come after the wings: a name never disappears.
+        names(&mut canvas, scene, &labels);
+        for (s, words, b) in bubbles {
+            bubble(&mut canvas, scene, words, s, &b);
+        }
+        bottom(&mut canvas, scene, line, &untold);
         let cells = canvas.cells().collect();
         self.canvas = Some(canvas);
         cells
@@ -190,28 +214,39 @@ impl Painter {
         let fine = self.fine;
         let small = size.small();
         let now = scene.now;
-        if let Some(since) = b.hatched {
-            let age = now - since;
-            let hop = age >= 4 && (now >> 2) % 5 == 0;
-            let chick = self.bird(&scene.hatchling(b));
-            canvas.blit(&chick, x, y - if small { 2. } else { 5. } - f64::from(hop));
-            if age < 9 {
-                let a = f64::from(age);
-                canvas.blit(
-                    &look::shell(fine, size),
-                    x + a * 0.7,
-                    y - 9. - a * 1.6 + a * a * 0.26,
-                );
+        match b.brood(now) {
+            Brood::Nothing => {}
+            Brood::Hatched(age) => {
+                let hop = (4..200).contains(&age) && (now >> 2) % 5 == 0;
+                let dir = if (now >> 5) % 2 == 1 { 1 } else { -1 };
+                let chick = self
+                    .hatchlings
+                    .entry((size, b.coat, dir))
+                    .or_insert_with(|| Rc::new(hatch::draw(fine, size, b.coat, dir)));
+                let deep = if size.0 < 50 {
+                    1.
+                } else if small {
+                    2.
+                } else {
+                    4.
+                };
+                canvas.blit(chick, x, y - deep - f64::from(hop));
+                if age < 9 {
+                    // The other half of the shell jumps away.
+                    let a = f64::from(age);
+                    let (x, y) = (x + a * 0.7, y - 9. - a * 1.6 + a * a * 0.26);
+                    canvas.blit(&look::shell(fine, size), x, y);
+                }
             }
-        } else if b.state == State::Finished || b.cracked {
-            let shake = b.cracked && now % 4 < 2;
-            let egg = Rc::clone(
-                self.eggs
-                    .entry((size, b.coat, b.cracked))
-                    .or_insert_with(|| Rc::new(look::egg(fine, size, b.coat, b.cracked))),
-            );
-            canvas.blit(&egg, x + f64::from(shake), y - if small { 2. } else { 4. });
-            glint(canvas, now + b.phase, x, y, small);
+            Brood::Egg { cracked } => {
+                let shake = cracked && now % 4 < 2;
+                let egg = self
+                    .eggs
+                    .entry((size, b.coat, cracked))
+                    .or_insert_with(|| Rc::new(look::egg(fine, size, b.coat, cracked)));
+                canvas.blit(egg, x + f64::from(shake), y - if small { 2. } else { 4. });
+                glint(canvas, now + b.phase, x, y, small);
+            }
         }
         let twigs = b.twigs.min(nest::full(size));
         let key = (size, twigs, b.phase + 3);
@@ -245,12 +280,15 @@ fn glint(canvas: &mut Canvas, beat: i32, x: f64, y: f64, small: bool) {
     }
 }
 
-/// What floats over a bird: the z of a sleeper, the mark of one that is stuck.
-fn mark(canvas: &mut Canvas, scene: &Scene, b: &Bird, s: &Shown) {
+/// What floats over a bird: the z of a sleeper, the mark of one that is stuck. Over it or not at
+/// all: among the names of the branch above, it would belong to nobody.
+fn mark(canvas: &mut Canvas, scene: &Scene, labels: &[Label<'_>], s: &Shown) {
+    let b = &scene.birds[s.index];
     let (x, y) = (s.posture.at.0, b.home.map_or(0., |h| h.1) + s.grid.top);
     let small = s.posture.look.size.small();
     let dir = f64::from(s.posture.look.dir);
-    match b.state {
+    let fine = f64::from(canvas.fine.grain());
+    let (rows, step, x, y, ink): (&[&str], f64, f64, f64, Ink) = match b.state {
         State::Resting => {
             let q = (scene.now + b.phase).rem_euclid(30);
             if q >= 24 {
@@ -258,54 +296,75 @@ fn mark(canvas: &mut Canvas, scene: &Scene, b: &Bird, s: &Shown) {
             }
             if small {
                 // Fine pixels: at this size a bigger one hides the neighbour.
-                let step = 1. / f64::from(canvas.fine.grain());
-                let (x, y) = (
-                    x + dir * (3. + f64::from(q) / 10.),
-                    y - 2. - f64::from(q >> 3),
-                );
-                for (j, row) in ["####", "..#.", ".#..", "####"].iter().enumerate() {
-                    for (i, _) in row.chars().enumerate().filter(|(_, c)| *c == '#') {
-                        canvas.pixel(x + i as f64 * step, y + j as f64 * step, hue::LAVENDER);
-                    }
-                }
-                return;
-            }
-            let rows: &[&str] = if q < 9 {
-                &["##", ".#", "##"]
+                let rows = &["####", "..#.", ".#..", "####"];
+                (
+                    rows,
+                    1. / fine,
+                    x + dir,
+                    y - 4. - f64::from(q >> 3),
+                    hue::LAVENDER,
+                )
             } else {
-                &["###", "..#", ".#.", "###"]
-            };
-            let (x, y) = (
-                round(x + dir * (4. + f64::from(q) / 8.)),
-                y - 4. - f64::from(q >> 2),
-            );
-            for (j, row) in rows.iter().enumerate() {
-                for (i, c) in row.chars().enumerate() {
-                    if c == '#' {
-                        canvas.dot(x + i as f64, y + j as f64, hue::LAVENDER);
-                    }
-                }
+                let rows = &["###", "..#", ".#.", "###"];
+                let x = round(x + dir * (1. + f64::from(q) / 8.));
+                (rows, 1., x, y - 6. - f64::from(q >> 2), hue::LAVENDER)
             }
         }
         State::Blocked if scene.now % 12 < 7 => {
-            let y = y - if small { 5. } else { 9. };
-            for j in [0., 1., 3.] {
-                canvas.dot(x - dir, y + j, hue::PEACH);
-                if !small {
-                    canvas.dot(x - dir + 1., y + j, hue::PEACH);
-                }
+            if small {
+                (
+                    &["#", "#", ".", "#"],
+                    1.,
+                    round(x - dir),
+                    round(y - 5.),
+                    hue::PEACH,
+                )
+            } else {
+                (
+                    &["##", "##", "..", "##"],
+                    1.,
+                    round(x - dir),
+                    round(y - 9.),
+                    hue::PEACH,
+                )
             }
         }
-        _ => {}
+        _ => return,
+    };
+    let (w, h) = (rows[0].len() as f64 * step, rows.len() as f64 * step);
+    let named = labels.iter().any(|l| {
+        let (left, top) = (f64::from(l.x), f64::from(l.row * 2));
+        left < x + w && left + l.text.width() as f64 > x && top < y + h && top + 2. > y
+    });
+    if named || y < 0. || x < 1. || x + w > f64::from(scene.plan.w) - 1. {
+        return;
+    }
+    for (j, row) in rows.iter().enumerate() {
+        for (i, _) in row.chars().enumerate().filter(|(_, c)| *c == '#') {
+            let (x, y) = (x + i as f64 * step, y + j as f64 * step);
+            if step < 1. {
+                canvas.pixel(x, y, ink);
+            } else {
+                canvas.dot(x, y, ink);
+            }
+        }
     }
 }
 
-/// `text` in at most `most` characters.
+/// `text` in at most `most` columns.
 fn shorten(text: &str, most: usize) -> String {
-    if text.chars().count() <= most {
+    if text.width() <= most {
         return text.to_owned();
     }
-    let mut out: String = text.chars().take(most.saturating_sub(1)).collect();
+    let mut out = String::new();
+    let mut used = 1;
+    for c in text.chars() {
+        used += c.width().unwrap_or(0);
+        if used > most {
+            break;
+        }
+        out.push(c);
+    }
     out.push('…');
     out
 }
@@ -345,7 +404,7 @@ fn labels(scene: &Scene) -> Vec<Label<'_>> {
             }
         }
         let text = shorten(&b.name, most);
-        let n = text.chars().count() as i32;
+        let n = text.width() as i32;
         let x = (round(x - f64::from(n) / 2.) as i32).clamp(0, (scene.plan.w - n).max(0));
         out.push(Label {
             bird: b,
@@ -357,9 +416,10 @@ fn labels(scene: &Scene) -> Vec<Label<'_>> {
     out
 }
 
-/// Write the names, each in the colour of what its bird needs.
-fn names(canvas: &mut Canvas, scene: &Scene) {
-    for l in labels(scene) {
+/// Write the names, each in the colour of what its bird needs. Who waits for the person is on a red
+/// ground: it is seen first, whatever the size of the birds.
+fn names(canvas: &mut Canvas, scene: &Scene, labels: &[Label<'_>]) {
+    for l in labels {
         let b = l.bird;
         let ink = match (b.rank, b.state) {
             (_, State::Waiting) => hue::RED,
@@ -369,10 +429,11 @@ fn names(canvas: &mut Canvas, scene: &Scene) {
             (Rank::Chick, _) | (_, State::Resting) => hue::FAINT,
             _ => hue::SOFT,
         };
-        if scene.selected.as_deref() == Some(b.id.as_str()) {
-            canvas.text(l.x, l.row, &l.text, BAR, Some(ink));
-        } else {
-            canvas.text(l.x, l.row, &l.text, ink, None);
+        let picked = scene.selected.as_deref() == Some(b.id.as_str());
+        match (picked, b.state) {
+            (true, _) => canvas.text(l.x, l.row, &l.text, BAR, Some(PICKED)),
+            (_, State::Waiting) => canvas.text(l.x, l.row, &l.text, BAR, Some(ink)),
+            _ => canvas.text(l.x, l.row, &l.text, ink, None),
         }
     }
 }
@@ -383,10 +444,10 @@ fn wrap(text: &str, most: usize, lines: usize) -> Vec<String> {
     for word in text.split_whitespace() {
         let word = shorten(word, most);
         let last = out.len() - 1;
-        let n = out[last].chars().count();
+        let n = out[last].width();
         if n == 0 {
             out[last] = word;
-        } else if n + 1 + word.chars().count() <= most {
+        } else if n + 1 + word.width() <= most {
             out[last].push(' ');
             out[last].push_str(&word);
         } else {
@@ -396,7 +457,7 @@ fn wrap(text: &str, most: usize, lines: usize) -> Vec<String> {
     if out.len() > lines {
         out.truncate(lines);
         let last = &mut out[lines - 1];
-        while last.chars().count() + 1 > most {
+        while last.width() + 1 > most {
             last.pop();
         }
         last.push('…');
@@ -409,8 +470,6 @@ fn wrap(text: &str, most: usize, lines: usize) -> Vec<String> {
 enum Tail {
     /// The bubble is over the bird.
     Under,
-    /// It is under the bird.
-    Over,
     /// It is on its left or on its right.
     Beside,
 }
@@ -434,8 +493,15 @@ fn still(b: &Bird, s: &Shown) -> (f64, f64) {
     }
 }
 
-/// Put a bubble where it hides the fewest birds.
-fn balloon(scene: &Scene, words: &Bubble, s: &Shown, shown: &[Shown]) -> Option<Balloon> {
+/// A free place for a bubble, near its bird: it hides neither a bird nor a name. `None` when there
+/// is no such place.
+fn balloon(
+    scene: &Scene,
+    words: &Bubble,
+    s: &Shown,
+    shown: &[Shown],
+    labels: &[Label<'_>],
+) -> Option<Balloon> {
     let (wide, high) = (scene.plan.w, scene.plan.h - 2);
     let widths: &[usize] = if wide < 100 {
         &[34, 22, 16]
@@ -444,97 +510,91 @@ fn balloon(scene: &Scene, words: &Bubble, s: &Shown, shown: &[Shown]) -> Option<
     };
     let (x, y) = still(&scene.birds[s.index], s);
     let u = s.posture.look.size.u();
-    let bodies: Vec<(f64, f64, f64)> = shown
+    // What must stay in sight: left, top, right, bottom.
+    let mut kept: Vec<(i32, i32, i32, i32)> = shown
         .iter()
         .map(|o| {
             let (x, y) = still(&scene.birds[o.index], o);
-            (x, y, o.posture.look.size.u())
+            let half = 8. * o.posture.look.size.u();
+            let head = (o.grid.top + 1.).max(-22. * o.posture.look.size.u());
+            let at = |v: f64| round(v) as i32;
+            (at(x - half), at(y + head), at(x + half), at(y))
         })
         .collect();
-    let names = labels(scene);
-    let picked = scene.selected.as_deref() == Some(scene.birds[s.index].id.as_str());
-    let text = if words.old && !picked {
-        "?"
-    } else {
-        &words.text
+    kept.extend(
+        labels
+            .iter()
+            .map(|l| (l.x, l.row * 2, l.x + l.text.width() as i32, l.row * 2 + 2)),
+    );
+    let free = |left: i32, top: i32, right: i32, bottom: i32| {
+        kept.iter()
+            .all(|k| left >= k.2 || right <= k.0 || top >= k.3 || bottom <= k.1)
     };
-    let mut best: Option<(f64, Balloon)> = None;
+    let foot = round(x) as i32;
+    let head = round(y + s.grid.top.max(-20. * u)) as i32 - 1;
+    let level = round(y - 8. * u) as i32;
+    let reach = 11. * u + 2.;
+    let mut best: Option<(i32, Balloon)> = None;
+    let mut offer = |cost: i32, balloon: Balloon| {
+        if best.as_ref().is_none_or(|(c, _)| cost < *c) {
+            best = Some((cost, balloon));
+        }
+    };
     for (n, &most) in widths.iter().enumerate() {
-        let lines = wrap(text, most, 2 + n);
-        let w = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0) as i32 + 4;
+        let lines = wrap(&words.text, most, 2 + n);
+        let w = lines.iter().map(|l| l.width()).max().unwrap_or(0) as i32 + 4;
         let h = lines.len() as i32 * 2 + 2;
-        let along = (round(x - f64::from(w) / 2.) as i32).clamp(1, (wide - w - 1).max(1));
-        let over = round(y - 17. * u) as i32 - h - 2;
-        let level = round(y - 8. * u) as i32 - lines.len() as i32;
-        let reach = 13. * u + 3.;
-        for (order, (left, top, tail)) in [
-            (along, over, Tail::Under),
-            (round(x - reach) as i32 - w, level, Tail::Beside),
-            (round(x + reach) as i32, level, Tail::Beside),
-            (along, round(y) as i32 + 5, Tail::Over),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            // Text needs a whole row: the first of two steps.
-            let top = (top - (top & 1)).max(2);
-            if left < 1 || left + w >= wide || top + h > high {
-                continue;
+        let make = |left, top, tail| Balloon {
+            lines: lines.clone(),
+            left,
+            top,
+            w,
+            h,
+            tail,
+        };
+        // Over it, near or far: a thread then links the two.
+        for top in (2..=head - h).rev().step_by(1).filter(|t| t & 1 == 0) {
+            let bottom = top + h;
+            if !free(foot, bottom, foot + 1, head) {
+                break;
             }
-            let hidden: f64 = bodies
-                .iter()
-                .map(|&(bx, by, bu)| {
-                    let across = (f64::from(left + w).min(bx + 9. * bu)
-                        - f64::from(left).max(bx - 9. * bu))
-                    .max(0.);
-                    let down = (f64::from(top + h).min(by) - f64::from(top - 1).max(by - 15. * bu))
-                        .max(0.);
-                    // A small bird counts as much as a big one.
-                    across * down / (bu * bu)
-                })
-                .sum();
-            let covered = names
-                .iter()
-                .filter(|n| {
-                    let end = n.x + n.text.chars().count() as i32;
-                    let row = n.row * 2;
-                    n.x < left + w && end > left && row < top + h && row + 2 > top - 1
-                })
-                .count() as f64;
-            let cost = hidden + covered * 40. + n as f64 * 12. + order as f64 * 4.;
-            if best.as_ref().is_none_or(|(c, _)| cost < *c) {
-                let lines = lines.clone();
-                best = Some((
-                    cost,
-                    Balloon {
-                        lines,
-                        left,
-                        top,
-                        w,
-                        h,
-                        tail,
-                    },
-                ));
+            for left in (foot - w + 3).max(1)..=(foot - 2).min(wide - w - 1) {
+                if free(left, top - 1, left + w, bottom) {
+                    let aside = (left + w / 2 - foot).abs();
+                    offer(
+                        aside + (head - bottom) * 3 + n as i32 * 8,
+                        make(left, top, Tail::Under),
+                    );
+                }
+            }
+        }
+        // At its side.
+        for left in [round(x - reach) as i32 - w, round(x + reach) as i32] {
+            let top = (level - lines.len() as i32).max(2) & !1;
+            if left >= 1
+                && left + w < wide
+                && top + h <= high
+                && free(left, top - 1, left + w, top + h)
+            {
+                offer(20 + n as i32 * 8, make(left, top, Tail::Beside));
             }
         }
     }
     best.map(|(_, b)| b)
 }
 
-fn bubble(canvas: &mut Canvas, scene: &Scene, words: &Bubble, s: &Shown, shown: &[Shown]) {
-    let Some(Balloon {
+fn bubble(canvas: &mut Canvas, scene: &Scene, words: &Bubble, s: &Shown, balloon: &Balloon) {
+    let Balloon {
         lines,
         left,
         top,
         w,
         h,
         tail,
-    }) = balloon(scene, words, s, shown)
-    else {
-        return;
-    };
+    } = balloon;
+    let (left, top, w, h) = (*left, *top, *w, *h);
     let b = &scene.birds[s.index];
-    let (x, _) = still(b, s);
+    let (x, y) = still(b, s);
     let (back, ink, edge) = if words.call {
         (0x4a1f33, 0xffe3ea, hue::RED)
     } else {
@@ -563,10 +623,10 @@ fn bubble(canvas: &mut Canvas, scene: &Scene, words: &Bubble, s: &Shown, shown: 
             dot(foot, up + h, back);
             dot(foot + 1, up + h, edge);
             dot(foot, up + h + 1, edge);
-        }
-        Tail::Over => {
-            dot(foot, up, back);
-            dot(foot, up - 1, edge);
+            let head = round(y + s.grid.top) as i32 - 1;
+            for y in (up + h + 3..head).step_by(2) {
+                dot(foot, y, edge);
+            }
         }
         Tail::Beside => {
             let (side, end) = if f64::from(left) > x {
@@ -581,7 +641,7 @@ fn bubble(canvas: &mut Canvas, scene: &Scene, words: &Bubble, s: &Shown, shown: 
     }
     canvas.unwrite(left, up.div_euclid(2), w, (h + 1) / 2 + 1);
     for (i, l) in lines.iter().enumerate() {
-        let n = l.chars().count() as i32;
+        let n = l.width() as i32;
         canvas.text(left + 2, top / 2 + i as i32, l, ink, Some(back));
         // The line is a block: nothing of the drawing shows between two words.
         for q in n..w - 4 {
@@ -590,51 +650,43 @@ fn bubble(canvas: &mut Canvas, scene: &Scene, words: &Bubble, s: &Shown, shown: 
     }
 }
 
-/// The bottom line: who is selected, and what needs the person.
-fn bottom(canvas: &mut Canvas, scene: &Scene) {
+/// The bottom line: a question that had no room over its bird, or what the line says, and what
+/// needs the person.
+fn bottom(canvas: &mut Canvas, scene: &Scene, line: &Line, untold: &[&Shown]) {
     let (row, wide) = (canvas.rows - 1, canvas.cols);
     for x in 0..wide {
         canvas.text(x, row, " ", hue::SOFT, Some(BAR));
     }
     canvas.text(0, row, " BIRDS ", BAR, Some(hue::MAUVE));
     let mut right = wide - 1;
-    let counts = [
-        (State::Blocked, "blocked", hue::PEACH),
-        (State::Finished, "to read", hue::YELLOW),
-        (State::Waiting, "waiting", hue::RED),
-    ];
-    for (state, words, ink) in counts {
-        let n = scene.birds.iter().filter(|b| b.state == state).count();
-        if n > 0 {
-            let s = format!("{n} {words}");
-            right -= s.chars().count() as i32 + 2;
-            canvas.text(right, row, &s, ink, Some(BAR));
-        }
+    for (words, ink) in line.counts.iter().rev() {
+        right -= words.width() as i32 + 2;
+        canvas.text(right, row, words, *ink, Some(BAR));
     }
-    let picked = scene
-        .birds
-        .iter()
-        .find(|b| scene.selected.as_deref() == Some(b.id.as_str()));
-    let left = picked.map_or_else(
-        || {
-            let unseen = scene.birds.iter().filter(|b| b.home.is_none()).count();
-            let n = scene.birds.len();
-            if unseen > 0 {
-                format!("{n} agents, {unseen} out of sight")
-            } else {
-                format!("{n} agents")
-            }
-        },
-        |b| format!("{}  {}", b.name, b.state.words()),
-    );
+    let bird = |s: &&&Shown| &scene.birds[s.index];
+    let picked = scene.selected.as_deref();
+    let told = match picked {
+        Some(id) => untold.iter().find(|s| scene.birds[s.index].id == id),
+        // Who waits first, then who speaks.
+        None => untold
+            .iter()
+            .min_by_key(|s| scene.birds[s.index].state != State::Waiting),
+    };
+    let told = told.and_then(|s| {
+        let b = bird(&s);
+        let words = b.bubble.as_ref()?;
+        let ink = if words.call { hue::RED } else { hue::SOFT };
+        Some((format!("{}: {}", b.name, words.text), ink))
+    });
+    let (said, ink) = told.unwrap_or_else(|| (line.said.clone(), hue::SOFT));
     let room = usize::try_from(right - 10).unwrap_or(0);
-    canvas.text(8, row, &shorten(&left, room), hue::SOFT, Some(BAR));
+    canvas.text(8, row, &shorten(&said, room), ink, Some(BAR));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::birds::demo::{STORY, crowd, small_flock, story};
+    use crate::birds::demo::{STORY, crowd, line, small_flock, story};
     use crate::birds::flock::Flock;
 
     fn rows(cells: &[Cell], cols: usize) -> Vec<String> {
@@ -648,7 +700,7 @@ mod tests {
     fn every_name_can_be_read_at_80x24_with_thirty_birds() {
         for fine in [Fineness::Half, Fineness::Octant] {
             let scene = Scene::new(80, 24, crowd()).expect("a tree");
-            let cells = Painter::new(Plumage::Swallow, fine).frame(&scene);
+            let cells = Painter::new(Plumage::Swallow, fine).frame(&scene, &line(&scene));
             assert_eq!(cells.len(), 80 * 24);
             let text = rows(&cells, 80).join("\n");
             for m in &crowd().missions {
@@ -669,9 +721,10 @@ mod tests {
         for t in 0..STORY {
             story(&mut scene, &mut flock, t);
             scene.tick();
-            let cells = kept.frame(&scene);
+            let cells = kept.frame(&scene, &line(&scene));
             if t % 47 == 0 {
-                let fresh = Painter::new(Plumage::Swallow, Fineness::Octant).frame(&scene);
+                let fresh =
+                    Painter::new(Plumage::Swallow, Fineness::Octant).frame(&scene, &line(&scene));
                 assert!(cells == fresh, "something was left behind at {t}");
             }
         }
@@ -681,35 +734,90 @@ mod tests {
     fn a_still_tree_paints_the_same_cells() {
         let mut scene = Scene::new(80, 24, Flock::default()).expect("a tree");
         let mut painter = Painter::new(Plumage::Swallow, Fineness::Octant);
-        let before = painter.frame(&scene);
+        let before = painter.frame(&scene, &line(&scene));
         for _ in 0..50 {
             scene.tick();
         }
-        assert_eq!(painter.frame(&scene), before);
+        assert_eq!(painter.frame(&scene, &line(&scene)), before);
+    }
+
+    /// Every name is readable, whoever speaks: a bubble never hides one.
+    #[test]
+    fn a_question_is_read_whole_without_hiding_anybody() {
+        for (cols, rows_) in [(80, 24), (100, 30), (190, 50)] {
+            for flock in [small_flock(), crowd()] {
+                let ids: Vec<String> = flock
+                    .missions
+                    .iter()
+                    .flat_map(|m| m.workers.iter().map(|w| w.member.id.clone()))
+                    .collect();
+                for id in ids {
+                    let mut flock = flock.clone();
+                    let all = flock.missions.iter_mut().flat_map(|m| &mut m.workers);
+                    for w in all.filter(|w| w.member.id == id) {
+                        w.member.state = State::Waiting;
+                    }
+                    let mut scene = Scene::new(cols, rows_, flock).expect("a tree");
+                    let mut painter = Painter::new(Plumage::Swallow, Fineness::Octant);
+                    let quiet = labels(&scene).len();
+                    scene.say(&id, "Which index?", 0);
+                    let cells = painter.frame(&scene, &line(&scene));
+                    let text = rows(&cells, usize::from(cols)).join("\n");
+                    assert!(text.contains("Which index?"), "{id} at {cols}: {text}");
+                    let read = labels(&scene)
+                        .iter()
+                        .filter(|l| {
+                            let start: String = l.text.chars().take(2).collect();
+                            let at = (l.row * scene.plan.w + l.x) as usize;
+                            let there: String = cells[at..at + 2].iter().map(|c| c.ch).collect();
+                            there == start
+                        })
+                        .count();
+                    assert_eq!(read, quiet, "{id} at {cols}: a name is hidden\n{text}");
+                }
+            }
+        }
     }
 
     #[test]
-    fn a_question_is_shown_in_full_then_leaves_its_mark() {
-        let mut flock = small_flock();
-        flock.missions[1].workers[0].member.state = State::Waiting;
-        let mut scene = Scene::new(190, 50, flock).expect("a tree");
-        scene.say("search/index", "Which index?", 0);
-        let mut painter = Painter::new(Plumage::Swallow, Fineness::Octant);
-        let mut shown = |s: &Scene| {
-            rows(&painter.frame(s), 190)
-                .join("\n")
-                .contains("Which index?")
-        };
-        assert!(shown(&scene));
-        for _ in 0..120 {
-            scene.tick();
+    fn who_waits_has_a_red_name() {
+        for fine in [Fineness::Half, Fineness::Octant] {
+            let mut flock = crowd();
+            flock.missions[2].workers[1].member.state = State::Waiting;
+            let scene = Scene::new(80, 24, flock).expect("a tree");
+            let cells = Painter::new(Plumage::Swallow, fine).frame(&scene, &line(&scene));
+            let red = cells
+                .iter()
+                .filter(|c| c.bg == hue::RED && c.ch.is_alphabetic());
+            assert!(red.count() >= 4);
         }
-        assert!(!shown(&scene));
-        scene.select(Some("search/index"));
+    }
+
+    #[test]
+    fn what_is_merged_is_not_to_read() {
+        let mut flock = small_flock();
+        let scene = Scene::new(80, 24, flock.clone()).expect("a tree");
+        assert!(line(&scene).counts.iter().any(|(s, _)| s == "1 to read"));
+        flock.missions[0].workers[1].member.state = State::Published;
+        let scene = Scene::new(80, 24, flock).expect("a tree");
         assert!(
-            shown(&scene),
-            "the whole question comes back with the keys on it"
+            !line(&scene)
+                .counts
+                .iter()
+                .any(|(s, _)| s.contains("to read"))
         );
+    }
+
+    #[test]
+    fn wide_characters_take_two_columns() {
+        let mut flock = small_flock();
+        flock.missions[0].workers[0].member.name = "检索服务的测试任务".into();
+        let scene = Scene::new(190, 50, flock).expect("a tree");
+        let mut painter = Painter::new(Plumage::Swallow, Fineness::Octant);
+        let cells = painter.frame(&scene, &line(&scene));
+        let at = cells.iter().position(|c| c.ch == '检').expect("the name");
+        assert_eq!((cells[at + 1].ch, cells[at + 2].ch), ('\0', '索'));
+        assert_eq!(shorten("检索服务", 5), "检索…");
     }
 
     #[test]

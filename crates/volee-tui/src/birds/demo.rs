@@ -3,6 +3,7 @@
 use super::flock::{Flock, Member, Mission, State, Worker};
 use super::look::{Eye, Look, Plumage, Pose, Rank, Size, draw};
 use super::paint::{CLEAR, Fineness, Ink, WOOD, hue, mix};
+use super::painter::Line;
 use super::scene::Scene;
 
 fn member(id: &str, name: &str, state: State, commits: u32) -> Member {
@@ -99,6 +100,35 @@ fn worker<'a>(flock: &'a mut Flock, id: &str) -> Option<&'a mut Member> {
         .find(|m| m.id == id)
 }
 
+/// The bottom line of the demo: who is selected, or how many they are.
+pub fn line(scene: &Scene) -> Line {
+    let count = |state: State, words: &str, ink: Ink| {
+        let n = scene.birds.iter().filter(|b| b.state == state).count();
+        (n > 0).then(|| (format!("{n} {words}"), ink))
+    };
+    let picked = scene
+        .birds
+        .iter()
+        .find(|b| scene.selected.as_deref() == Some(b.id.as_str()));
+    let unseen = scene.birds.iter().filter(|b| b.home.is_none()).count();
+    let n = scene.birds.len();
+    Line {
+        said: match picked {
+            Some(b) => format!("{}  {}", b.name, b.state.words()),
+            None if unseen > 0 => format!("{n} agents, {unseen} out of sight"),
+            None => format!("{n} agents"),
+        },
+        counts: [
+            count(State::Waiting, "waiting", hue::RED),
+            count(State::Finished, "to read", hue::YELLOW),
+            count(State::Blocked, "blocked", hue::PEACH),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+    }
+}
+
 /// How long the little story lasts, in ticks.
 pub const STORY: u32 = 520;
 
@@ -156,7 +186,17 @@ pub fn story(scene: &mut Scene, flock: &mut Flock, t: u32) {
             }
             scene.update(flock.clone());
         }
-        300 => scene.publish(Some(0), "Basket is out. Off we go!", true),
+        // Its work is in the base: the eggs hatch. Then the mission is closed.
+        300 => {
+            for w in &mut flock.missions[0].workers {
+                w.member.state = State::Published;
+            }
+            scene.update(flock.clone());
+        }
+        345 => {
+            let name = flock.missions[0].name.clone();
+            scene.leave(&name, "Basket is out. Off we go!");
+        }
         468 => {
             for w in &mut flock.missions[0].workers {
                 w.member.state = State::Working;

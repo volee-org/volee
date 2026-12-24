@@ -17,6 +17,8 @@ pub enum State {
     Finished,
     /// It is stuck: feathers on end.
     Blocked,
+    /// Its work is in the base: the egg hatched.
+    Published,
 }
 
 impl State {
@@ -29,6 +31,7 @@ impl State {
             Self::Waiting => hue::RED,
             Self::Finished => hue::YELLOW,
             Self::Blocked => hue::PEACH,
+            Self::Published => hue::TEAL,
         }
     }
 
@@ -41,6 +44,7 @@ impl State {
             Self::Waiting => "waiting for you",
             Self::Finished => "to read",
             Self::Blocked => "blocked",
+            Self::Published => "merged",
         }
     }
 }

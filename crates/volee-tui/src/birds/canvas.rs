@@ -1,13 +1,14 @@
 //! From pixels to characters: two colours for each, chosen to change the drawing least.
 
 use ratatui::symbols::pixel::OCTANTS;
+use unicode_width::UnicodeWidthChar as _;
 
 use super::paint::{CLEAR, DARK, Fineness, Grid, Ink, WHITE, round};
 
 /// One character of the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
-    /// The character.
+    /// The character; `\0` for the second half of a wide one.
     pub ch: char,
     /// Its colour.
     pub fg: Ink,
@@ -95,17 +96,24 @@ impl Canvas {
 
     /// Write on one row. With no background, the scenery shows behind, never a wing.
     pub(crate) fn text(&mut self, x: i32, row: i32, s: &str, fg: Ink, bg: Option<Ink>) {
-        for (i, ch) in s.chars().enumerate() {
-            let x = x + i as i32;
-            if x < 0 || x >= self.cols || row < 0 || row >= self.rows {
+        let mut x = x;
+        for ch in s.chars() {
+            let wide = ch.width().unwrap_or(0) as i32;
+            let at = x;
+            x += wide;
+            // What takes no room, or half of a character at the edge, is not written.
+            if wide == 0 || at < 0 || x > self.cols || row < 0 || row >= self.rows {
                 continue;
             }
-            let i = (row * self.cols + x) as usize;
             if bg.is_none() && ch == ' ' {
                 continue;
             }
-            let behind = bg.unwrap_or(self.base_cells[i].bg);
-            self.text[i] = Some(Cell { ch, fg, bg: behind });
+            for q in 0..wide {
+                let i = (row * self.cols + at + q) as usize;
+                let bg = bg.unwrap_or(self.base_cells[i].bg);
+                let ch = if q == 0 { ch } else { '\0' };
+                self.text[i] = Some(Cell { ch, fg, bg });
+            }
         }
     }
 

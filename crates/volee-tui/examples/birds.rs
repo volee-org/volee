@@ -59,7 +59,11 @@ fn main() -> io::Result<()> {
             scene.tick();
         }
         let mut before = Vec::new();
-        let text = changes(&mut before, &painter.frame(&scene), cols);
+        let text = changes(
+            &mut before,
+            &painter.frame(&scene, &demo::line(&scene)),
+            cols,
+        );
         println!("\x1b[2J{text}\x1b[0m\x1b[{rows};1H");
         return Ok(());
     }
@@ -68,18 +72,34 @@ fn main() -> io::Result<()> {
         for t in 0..n {
             demo::story(&mut scene, &mut flock, t % demo::STORY);
             scene.tick();
-            print!("{}\x0c", changes(&mut before, &painter.frame(&scene), cols));
+            print!(
+                "{}\x0c",
+                changes(
+                    &mut before,
+                    &painter.frame(&scene, &demo::line(&scene)),
+                    cols
+                )
+            );
         }
         return Ok(());
     }
     if let Some(n) = value("--time").and_then(|n| n.parse::<u32>().ok()) {
         let (mut before, mut bytes) = (Vec::new(), 0);
-        changes(&mut before, &painter.frame(&scene), cols);
+        changes(
+            &mut before,
+            &painter.frame(&scene, &demo::line(&scene)),
+            cols,
+        );
         let start = Instant::now();
         for t in 0..n {
             demo::story(&mut scene, &mut flock, t % demo::STORY);
             scene.tick();
-            bytes += changes(&mut before, &painter.frame(&scene), cols).len();
+            bytes += changes(
+                &mut before,
+                &painter.frame(&scene, &demo::line(&scene)),
+                cols,
+            )
+            .len();
         }
         let each = start.elapsed().as_secs_f64() * 1000. / f64::from(n);
         println!("{each:.2} ms and {} bytes a frame", bytes / n as usize);
@@ -106,7 +126,7 @@ fn play(
         let next = Instant::now() + Duration::from_millis(1000 / u64::from(TICKS));
         demo::story(scene, flock, t % demo::STORY);
         scene.tick();
-        let text = changes(&mut before, &painter.frame(scene), cols);
+        let text = changes(&mut before, &painter.frame(scene, &demo::line(scene)), cols);
         let mut out = io::stdout();
         write!(out, "\x1b[?2026h{text}\x1b[0m\x1b[?2026l")?;
         out.flush()?;
@@ -161,7 +181,10 @@ fn changes(before: &mut Vec<Cell>, now: &[Cell], cols: u16) -> String {
                 c.bg & 255
             );
         }
-        out.push(c.ch);
+        // The second half of a wide character is already there.
+        if c.ch != '\0' {
+            out.push(c.ch);
+        }
     }
     before.clear();
     before.extend_from_slice(now);

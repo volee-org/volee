@@ -248,7 +248,7 @@ mod tests {
     /// One bird at rest for each state, as the scene draws them, without their colour.
     fn posture(size: Size, state: State, fine: Fineness) -> Grid {
         let (pose, eye) = match state {
-            State::Awake => (Pose::Sit, Eye::Open),
+            State::Awake | State::Published => (Pose::Sit, Eye::Open),
             State::Working => (Pose::Reach, Eye::Open),
             State::Resting => (Pose::Sleep, Eye::Closed),
             State::Waiting => (Pose::Up, Eye::Wide),
