@@ -44,6 +44,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0036](0036-the-lead-merges-and-tidies-on-request.md) | A lead merges and tidies when the person asks it to |
 | [0042](0042-one-summary-per-session.md) | The daemon keeps one summary of each session's events |
 | [0043](0043-old-events-are-erased.md) | Hook events are erased after 14 days, once what they said is stored |
+| [0044](0044-the-messages-between-agents.md) | The text of the messages between agents is shown, on demand |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

@@ -29,6 +29,7 @@ const PAUSE: Duration = Duration::from_millis(20);
 /// Zero keeps every event.
 pub(crate) async fn keep_short(
     database: PathBuf,
+    reports: Option<PathBuf>,
     days: u32,
     agents: Arc<Agents>,
     clock: Arc<dyn Clock>,
@@ -45,6 +46,13 @@ pub(crate) async fn keep_short(
         }
         wait = EVERY;
         let before = clock.now().as_millis() - i64::from(days) * 24 * 60 * 60 * 1000;
+        if let Some(path) = reports.clone() {
+            match blocking(move || crate::reports::forget_old(&path, before)).await {
+                Ok(Ok(_)) => {}
+                Ok(Err(error)) => tracing::warn!(%error, "cannot forget old reports, will retry"),
+                Err(error) => tracing::warn!(%error, "cannot forget old reports, will retry"),
+            }
+        }
         let living = living(&agents).await;
         let digests = Arc::clone(agents.digests());
         let database = database.clone();

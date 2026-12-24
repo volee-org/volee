@@ -28,6 +28,7 @@ use volee_harness::Harness;
 use volee_proto::act::{
     AnswerAgent, AnswerParams, Decide, DecideParams, Decision, JournalList, JournalParams,
 };
+use volee_proto::between::{Between, BetweenParams};
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::notice::NoticeState;
@@ -995,6 +996,29 @@ async fn a_report_that_cannot_be_marked_as_sent_does_not_leave() {
     assert!(woken.is_err(), "woken with nothing to remember it by");
     std::fs::remove_dir(&blocked).unwrap();
     assert!(wake(&listener).await.contains("worker \"api\""));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_agents_write_to_one_another_is_read_when_asked() {
+    let running = start(AgentState::Working, false).await;
+    let mut sent = hook(&running, "s-api", "PreToolUse");
+    sent["tool_name"] = json!("SendMessage");
+    sent["tool_input"] = json!({"to": "refunds", "message": "Which currency?\nEuros?"});
+    post(running.addr, "PreToolUse", &sent).await;
+    let page = running
+        .client
+        .call::<Between>(BetweenParams::default())
+        .await
+        .unwrap();
+    assert_eq!((page.messages.len(), page.more, page.days), (1, false, 14));
+    let message = &page.messages[0];
+    assert_eq!(
+        (message.from.name.as_str(), message.to.name.as_str()),
+        ("api", "refunds")
+    );
+    assert_eq!(message.to.session_id.as_deref(), Some("s-coord"));
+    assert_eq!(message.mission.as_deref(), Some("refunds"));
+    assert_eq!(message.text, "Which currency?\nEuros?");
 }
 
 fn files_named(dir: &std::path::Path, name: &str) -> Vec<std::path::PathBuf> {

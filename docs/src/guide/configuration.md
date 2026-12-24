@@ -155,6 +155,10 @@ or read. The daemon erases the old ones a minute after it starts, then every six
 hours, and gives the space back to the disk
 ([ADR 0043](../adr/0043-old-events-are-erased.md)).
 
+The text of the messages between agents, which the interface shows, comes from
+these events and goes with them. So do the reports volee gave to agents, but the
+last one of each ([ADR 0044](../adr/0044-the-messages-between-agents.md)).
+
 What is **kept**, whatever their age: the journal (every decision, merge and
 closing made through volee), missions and what they left to say, launches and
 roles, questions asked with `ask_human` and their answers, reviews, comments and
