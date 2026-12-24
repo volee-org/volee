@@ -105,6 +105,8 @@ CI, so do not use language or library features newer than it.
 - Lua (`volee-rules`) only decides: Rust owns the facts and the effects. Keep
   the sandbox limits in Rust, and keep the safest answer as the fallback (ADR
   0009).
+- The person merges and tidies, or a lead does when they ask it to, through
+  the same daemon call and only for what is under it (ADR 0036).
 - Destructive operations need delivery evidence (ADR 0006). The only branch
   volee deletes is a local one it recorded creating, proven in its base, when a
   mission is closed (ADR 0035). The only programs it stops are those closing a

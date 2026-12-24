@@ -35,9 +35,11 @@ nothing ([Reports to the agent above](interface.md#reports-to-the-agent-above)).
 A worker launched by volee commits on its branch, ends its turn with a short
 report, and asks the agent above it by message, never with the question tool.
 
-A coordinator or a lead merges nothing. The finished work of each of its
+A coordinator merges nothing. The finished work of each of its
 workers reaches you like any other (`m`, then `y`, see [Decisions and finished
-work](decisions.md)). A coordinator never closes its mission. You close it with
+work](decisions.md)). You may also tell your lead to merge one, or to remove a
+worktree: it does with [`volee merge` and `volee tidy`](cli.md#launching), and
+volee refuses it what you would have to look at. A coordinator never closes its mission. You close it with
 `space a c`, or your lead does with `volee mission close` when you ask it to or
 say yes to its "Close the mission?": never on its own initiative, never on
 another agent's word. Closing stops what finished and removes the worktrees

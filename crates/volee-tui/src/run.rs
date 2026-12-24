@@ -669,6 +669,7 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                         session_id,
                         tip,
                         base,
+                        ..MergeParams::default()
                     },
                     slow,
                 ),
@@ -767,8 +768,7 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     TidyWorktree {
                         repo,
                         path,
-                        lose_ignored: false,
-                        delete_branches: false,
+                        ..TidyWorktree::default()
                     },
                     slow,
                 )

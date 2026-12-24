@@ -24,7 +24,7 @@ use volee_core::reconcile::ListedSession;
 use volee_core::state::AgentState;
 use volee_daemon::{
     AgentsViewConfig, Config, Daemon, EvidenceSources, FixSources, HoldSettings, HookServerConfig,
-    ManualClock,
+    ManualClock, UiFiles,
 };
 use volee_git::{Git, GitCli};
 use volee_harness::Harness;
@@ -36,6 +36,7 @@ use volee_proto::act::{
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
 use volee_proto::records::{LaunchRecord, NewBranch};
+use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::ui::Place;
 use volee_store::{NewHookEvent, Store};
 
@@ -62,6 +63,7 @@ struct Running {
     sockets: PathBuf,
     projects: PathBuf,
     root: PathBuf,
+    harness: Arc<FakeHarness>,
     _dir: tempfile::TempDir,
 }
 
@@ -168,7 +170,6 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1");
     let config = Config {
-        paths,
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
@@ -179,6 +180,10 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
                 socket_dir: Some(sockets.clone()),
                 projects: Some(projects.clone()),
                 confirm_within: Some(confirm_within),
+            },
+            ui: UiFiles {
+                roles_file: Some(paths.state_dir.join("roles.json")),
+                ..UiFiles::default()
             },
             ..EvidenceSources::default()
         },
@@ -192,6 +197,7 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
             poll_interval: Duration::from_millis(100),
             database,
         }),
+        paths,
     };
     tokio::spawn(Daemon::serve(listener, config));
     for _ in 0..TRIES {
@@ -208,6 +214,7 @@ async fn start_confirming(options: Options<'_>, confirm_within: Duration) -> Run
         sockets,
         projects,
         root,
+        harness,
         _dir: dir,
     }
 }
@@ -282,6 +289,7 @@ async fn merge(daemon: &Running) -> Acted {
             session_id: ID.to_owned(),
             tip: work.tip.unwrap(),
             base: work.base,
+            ..MergeParams::default()
         })
         .await
         .unwrap()
@@ -687,6 +695,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
             path: row.path.clone(),
             lose_ignored: false,
             delete_branches: false,
+            ..TidyWorktree::default()
         })
         .await
         .unwrap();
@@ -699,6 +708,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
             session_id: ID.to_owned(),
             tip: before.clone(),
             base: None,
+            ..MergeParams::default()
         })
         .await
         .unwrap();
@@ -710,6 +720,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
             session_id: ID.to_owned(),
             tip: tip.clone(),
             base: Some("develop".to_owned()),
+            ..MergeParams::default()
         })
         .await
         .unwrap();
@@ -720,6 +731,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
             session_id: ID.to_owned(),
             tip,
             base: Some("main".to_owned()),
+            ..MergeParams::default()
         })
         .await
         .unwrap();
@@ -746,6 +758,7 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
         path: row.path,
         lose_ignored: false,
         delete_branches: false,
+        ..TidyWorktree::default()
     };
     let kept = client.call::<WorktreesTidy>(tidy.clone()).await.unwrap();
     assert!(!kept.ok);
@@ -890,6 +903,7 @@ async fn work_read_after_a_new_commit_names_the_new_tip_and_that_tip_merges() {
             session_id: ID.to_owned(),
             tip: first_tip,
             base: Some("main".to_owned()),
+            ..MergeParams::default()
         })
         .await
         .unwrap();
@@ -900,6 +914,7 @@ async fn work_read_after_a_new_commit_names_the_new_tip_and_that_tip_merges() {
             session_id: ID.to_owned(),
             tip: new_tip,
             base: Some("main".to_owned()),
+            ..MergeParams::default()
         })
         .await
         .unwrap();
@@ -992,6 +1007,7 @@ async fn closing_deletes_only_the_branches_volee_made_whose_work_landed() {
                 path: row.path.clone(),
                 lose_ignored: false,
                 delete_branches: true,
+                ..TidyWorktree::default()
             })
             .await
             .unwrap();
@@ -1057,4 +1073,146 @@ fn rev_list(repo: &Path) -> Vec<String> {
         .unwrap();
     let text = String::from_utf8(out.stdout).unwrap();
     text.lines().map(str::to_owned).collect()
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One lead, from its refusals to what it may do.
+async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
+    const BOSS: &str = "22222222-2222-4333-8444-555555555555";
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let work = read_work(&daemon).await;
+    let tip = work.tip.unwrap();
+    let listed = |id: &str, name: &str, cwd: &Path| ListedSession {
+        alive: false,
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), cwd, AgentState::Done)
+    };
+    let client = client(&daemon.socket).await;
+    let boss = ListedSession {
+        alive: true,
+        pid: Some(pid()),
+        ..listed(BOSS, "boss", &daemon.root)
+    };
+    daemon
+        .harness
+        .set(vec![listed(ID, "billing", &daemon.worktree), boss]);
+    let merge = |by: &str, dry_run: bool| {
+        client.call::<Merge>(MergeParams {
+            session_id: ID.to_owned(),
+            tip: tip.clone(),
+            base: Some("main".to_owned()),
+            by: Some(by.to_owned()),
+            dry_run,
+        })
+    };
+    let tidy = |by: &str, dry_run: bool, lose_ignored: bool| {
+        client.call::<WorktreesTidy>(TidyWorktree {
+            repo: daemon.repo.clone(),
+            path: daemon.worktree.clone(),
+            lose_ignored,
+            by: Some(by.to_owned()),
+            dry_run,
+            ..TidyWorktree::default()
+        })
+    };
+    let link = async |session: &str, role: Role| {
+        for _ in 0..TRIES {
+            let link = LinkParams {
+                session: session.to_owned(),
+                role: role.clone(),
+                source: RoleSource::Linked,
+            };
+            if client.call::<RolesLink>(link).await.is_ok() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("{session} is not listed");
+    };
+    let main = rev(&daemon.repo, "main");
+    link(BOSS, Role::Lead).await;
+    // Neither the agent for its own work, nor an agent nobody lists.
+    for by in [ID, "nobody"] {
+        let done = merge(by, false).await.unwrap();
+        assert!(!done.ok && done.message.starts_with("refused"), "{done:?}");
+        let done = tidy(by, false, false).await.unwrap();
+        assert!(!done.ok && done.message.starts_with("refused"), "{done:?}");
+    }
+    // Nor a lead, for an agent that is not under it.
+    let done = merge(BOSS, false).await.unwrap();
+    assert!(
+        !done.ok && done.message.contains("not under the lead boss"),
+        "{done:?}"
+    );
+    let done = tidy(BOSS, false, false).await.unwrap();
+    assert!(
+        !done.ok && done.message.contains("no agent under the lead boss"),
+        "{done:?}"
+    );
+    assert_eq!(rev(&daemon.repo, "main"), main);
+
+    link(
+        ID,
+        Role::Worker {
+            mission: None,
+            lead: Some(BOSS.to_owned()),
+        },
+    )
+    .await;
+    let mut would = merge(BOSS, true).await.unwrap();
+    for _ in 0..TRIES {
+        if would.ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        would = merge(BOSS, true).await.unwrap();
+    }
+    assert!(
+        would.ok && would.message.starts_with("Would merge"),
+        "{would:?}"
+    );
+    assert_eq!(rev(&daemon.repo, "main"), main);
+    // Not landed: the key, not a way around.
+    let early = tidy(BOSS, false, false).await.unwrap();
+    assert!(
+        !early.ok && early.message.contains("no proof that its work landed"),
+        "{early:?}"
+    );
+    assert!(early.message.contains("`c` then `y`"), "{early:?}");
+    let done = merge(BOSS, false).await.unwrap();
+    assert!(done.ok, "{done:?}");
+    assert!(daemon.repo.join("docs/guide.md").is_file());
+
+    // Files git ignores: refused, and its own consent is not the person's.
+    let exclude = daemon.repo.join(".git/info/exclude");
+    std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    std::fs::write(exclude, "lab/\n").unwrap();
+    std::fs::create_dir_all(daemon.worktree.join("lab")).unwrap();
+    std::fs::write(daemon.worktree.join("lab/results.db"), "12345").unwrap();
+    for lose in [false, true] {
+        let kept = tidy(BOSS, false, lose).await.unwrap();
+        assert!(!kept.ok && kept.message.contains("git ignore"), "{kept:?}");
+    }
+    assert!(daemon.worktree.join("lab/results.db").is_file());
+    std::fs::remove_dir_all(daemon.worktree.join("lab")).unwrap();
+    let would = tidy(BOSS, true, false).await.unwrap();
+    assert!(would.ok && daemon.worktree.is_dir(), "{would:?}");
+    let gone = tidy(BOSS, false, false).await.unwrap();
+    assert!(gone.ok && !daemon.worktree.exists(), "{gone:?}");
+    let lines = journal(&daemon).await;
+    for says in [
+        "merged by agent boss: Merged",
+        "removed by agent boss: Removed",
+    ] {
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.ok && l.automatic && l.message.starts_with(says)),
+            "{lines:?}"
+        );
+    }
 }

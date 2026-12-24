@@ -37,8 +37,9 @@ refused a yes it could not check.
   says it is only counts when no ancestor is an agent, as for an agent whose
   commands run elsewhere. The interface's own way to decide
   (`decisions.decide`) is closed to agents altogether.
-- **A role cannot be taken to get the right.** While the setting is on, only
-  the person and a lead change a role (`volee link`), and a lead never takes a
+- **A role cannot be taken to get the right.** Only
+  the person and a lead change a role, with the setting on or off since
+  [0036](0036-the-lead-merges-and-tidies-on-request.md) (`volee link`), and a lead never takes a
   session another lead has: a coordinator cannot make itself the lead of its
   workers.
 - **The question reaches the lead.** On, the report of

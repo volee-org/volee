@@ -113,11 +113,18 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
     let work = root.join("shop");
     common::repository(&work);
     let harness = Arc::new(FakeHarness::default());
-    harness.set(vec![
+    let sessions = vec![
         listed(&work, "s-lead", "boss", AgentState::Idle),
         listed(&work, "s-coord", "refunds", coordinator),
         listed(&work, "s-api", "api", AgentState::Working),
-    ]);
+    ];
+    // The person links them: no session has this process yet, else its calls
+    // would be that agent's.
+    let without_pid = |s: &ListedSession| ListedSession {
+        pid: None,
+        ..s.clone()
+    };
+    harness.set(sessions.iter().map(without_pid).collect());
     let listener = UnixListener::bind(&paths.socket).unwrap();
     let addr = std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()
@@ -224,6 +231,13 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
         s.agents
             .iter()
             .any(|a| a.session_id == "s-api" && a.parent.as_deref() == Some("s-coord"))
+    })
+    .await;
+    running.harness.set(sessions);
+    until(&mut running.updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-coord" && a.pid.is_some())
     })
     .await;
     running

@@ -830,6 +830,8 @@ pub fn run(
             path: tidy.path.clone(),
             lose_ignored: tidy.consented,
             delete_branches: true,
+            closing: Some(plan.mission.clone()),
+            ..TidyWorktree::default()
         };
         // Read again right before: what is in a worktree may have changed
         // since the plan, and only the person's word lets ignored files go.

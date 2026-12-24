@@ -475,6 +475,18 @@ fn a_lead_closes_a_mission_only_when_the_person_asks_and_a_coordinator_never() {
     ] {
         assert!(lead.contains(needed), "{needed}: {lead}");
     }
+    // Merging and tidying: the person's own request, by volee's command only.
+    for needed in [
+        " merge <agent>",
+        " tidy <worktree>",
+        "only when the person asks you directly to",
+        "never get the same result with git",
+        "is not the person's: show it to them and do not do it",
+    ] {
+        assert!(lead.contains(needed), "{needed}: {lead}");
+    }
+    assert!(!told(Kind::Mission, false).contains(" merge <agent>"));
+    assert!(told(Kind::Mission, false).contains("You merge nothing"));
     // Nothing in either brief lets an agent decide to close on its own.
     assert!(!lead.contains("a mission ends when they say so"));
 }

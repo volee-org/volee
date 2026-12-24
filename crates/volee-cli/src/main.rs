@@ -61,6 +61,25 @@ enum Command {
         #[command(subcommand)]
         role: LinkRole,
     },
+    /// Merge the finished work of an agent, as `space g m` then `y` does. An
+    /// agent is refused, unless it is a lead, for an agent under it.
+    Merge {
+        /// The agent: its name, or the start of its session id.
+        agent: String,
+        /// Check everything, say what would happen, and merge nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Remove a worktree whose work landed, as `c` then `y` does in Worktrees.
+    /// Its branch stays. An agent is refused, unless it is a lead, for the
+    /// worktree of an agent under it.
+    Tidy {
+        /// The worktree: its path, its folder or its branch.
+        worktree: String,
+        /// Check everything, say what would happen, and remove nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Answer the question an agent asked with its question tool, held in
     /// volee, as in the interface. An agent is refused, unless it is the lead
     /// above the one that asks and you let it (`lead = { answers = true }` in
@@ -619,6 +638,8 @@ fn async_main(command: Command) -> ExitCode {
             Command::Daemon(DaemonCommand::Install { print }) => cmd::login::install(print),
             Command::Daemon(DaemonCommand::Uninstall) => cmd::login::uninstall(),
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
+            Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
+            Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
             Command::Answer { agent, answers } => cmd::answer::run(agent, answers).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {

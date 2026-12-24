@@ -52,6 +52,18 @@ fn now() -> i64 {
         })
 }
 
+/// Who a merge is for.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum By<'a> {
+    /// The person, with a key.
+    Person,
+    /// volee by itself, for this reason of the rules.
+    Rule(&'a str),
+    /// The lead of this name, as the person asked it (ADR 0036). Nobody reads
+    /// a confirmation: what a person could still decide to pass is refused.
+    Lead(&'a str),
+}
+
 /// A branch volee recorded that a launch made.
 #[derive(Clone, Debug)]
 pub(crate) struct Made {
@@ -59,6 +71,9 @@ pub(crate) struct Made {
     pub(crate) cwd: PathBuf,
     /// The worker, which names its worktree.
     pub(crate) worker: String,
+    pub(crate) session: String,
+    /// The session that launched it.
+    pub(crate) asked_by: Option<String>,
     pub(crate) branch: String,
     /// When it was created, in seconds since the Unix epoch.
     pub(crate) within: std::ops::RangeInclusive<i64>,
@@ -132,11 +147,14 @@ impl Actions {
             .iter()
             .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
             .filter_map(|record| {
-                let first = store.first_hook_at(record.session_id.as_deref()?).ok()??;
+                let session = record.session_id?;
+                let first = store.first_hook_at(&session).ok()??;
                 let branch = record.branch?;
                 Some(Made {
                     cwd: record.cwd,
                     worker: record.name,
+                    session,
+                    asked_by: record.parent,
                     branch: branch.name,
                     within: (branch.absent_at / 1000)..=(first / 1000),
                 })
@@ -204,10 +222,11 @@ impl Actions {
             .map(|(_, method)| *method)
     }
 
-    /// Merges the agent's finished work. `rule` is `Some(reason)` when volee
-    /// does it by itself because a rule said so. Blocking.
-    pub(crate) fn merge(&self, agent: &AgentCard, rule: Option<&str>) -> Done {
-        let automatic = rule.is_some();
+    /// Merges the agent's finished work, or with `dry_run` only checks that
+    /// it can be. Blocking.
+    pub(crate) fn merge(&self, agent: &AgentCard, by: By<'_>, dry_run: bool) -> Done {
+        // What the Journal does not say the person did themselves.
+        let automatic = !matches!(by, By::Person);
         let fail = |message: String| Done { ok: false, message };
         let Some(target) = Target::of(agent) else {
             return fail("this agent has no branch and base to merge".to_owned());
@@ -221,6 +240,15 @@ impl Actions {
                     .to_owned(),
             );
         }
+        if matches!(by, By::Lead(_)) {
+            if target.guessed {
+                return fail(merge::guessed_base_refusal(&target.repo_name, &target.base));
+            }
+            let work = crate::work::build(agent, self.projects.as_deref(), Some(&tip));
+            if work.tests.last == "failed" {
+                return fail("the last test run of this agent failed".to_owned());
+            }
+        }
         let Some(git) = self.git.clone() else {
             return fail("git is not available to this daemon".to_owned());
         };
@@ -230,21 +258,39 @@ impl Actions {
             self.forge.as_deref(),
             self.method_of(&target),
             &target,
+            merge::Ask {
+                checks_passed: matches!(by, By::Lead(_)),
+                dry_run,
+            },
         );
+        if dry_run {
+            return match outcome {
+                Ok(merged) => Done {
+                    ok: true,
+                    message: merged.message,
+                },
+                Err(why) => fail(why),
+            };
+        }
         match outcome {
             Ok(merged) => {
-                let message = match rule {
-                    Some(reason) => format!(
+                let message = match by {
+                    By::Rule(reason) => format!(
                         "Merged automatically by your rules ({reason}). {}",
                         merged.message
                     ),
-                    None => merged.message,
+                    By::Lead(name) => format!("merged by agent {name}: {}", merged.message),
+                    By::Person => merged.message,
                 };
                 self.write(&target, &tip, "merge", true, automatic, &message);
                 Done { ok: true, message }
             }
             Err(why) => {
-                let message = format!("Not merged, nothing changed: {why}");
+                let who = match by {
+                    By::Lead(name) => format!(" (asked by agent {name})"),
+                    _ => String::new(),
+                };
+                let message = format!("Not merged{who}, nothing changed: {why}");
                 self.write(&target, &tip, "merge", false, automatic, &message);
                 fail(message)
             }
@@ -282,7 +328,7 @@ impl Actions {
             {
                 continue;
             }
-            let done = self.merge(agent, Some(&view.auto_merge.reason));
+            let done = self.merge(agent, By::Rule(&view.auto_merge.reason), false);
             tracing::info!(branch = %target.branch, ok = done.ok, "automatic merge");
         }
     }

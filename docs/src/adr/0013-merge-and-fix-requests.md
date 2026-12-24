@@ -15,7 +15,8 @@ runs in a terminal volee does not own, and volee types into no terminal
 
 ### Merge
 
-- The person confirms, the daemon merges. A repository whose `origin` is on a
+- The person confirms, the daemon merges (or a lead asks for it, when the
+  person told it to: [0036](0036-the-lead-merges-and-tidies-on-request.md)). A repository whose `origin` is on a
   forge gets its pull request merged through `gh` (a draft is marked ready,
   with the repository's `merge` method or the first one it allows). Any other
   gets a merge commit into its base in the main checkout, which must have the

@@ -11,6 +11,7 @@ pub(crate) mod doctor;
 pub(crate) mod events;
 pub(crate) mod hook;
 pub(crate) mod launch;
+pub(crate) mod lead_acts;
 pub(crate) mod link;
 pub(crate) mod login;
 pub(crate) mod ls;

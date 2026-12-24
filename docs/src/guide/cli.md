@@ -140,9 +140,24 @@ answers the question an agent asked, held in volee, as you would in the
 interface: one answer per question, in order. Typed by an agent, it is
 refused, unless that agent is the lead above the one that asks and you let it
 ([`lead.answers`](configuration.md#lead)). It never answers a permission, and a
-question that waits in its own terminal is answered there. While that setting
-is on, `volee link` typed by an agent is refused too, unless it is a lead and
+question that waits in its own terminal is answered there.
+
+`volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.
+
+```sh
+volee merge <agent> [--dry-run]
+volee tidy <worktree> [--dry-run]
+```
+
+merge the finished work of an agent, and remove a worktree whose work landed,
+exactly as `space g m` and `c` (in Worktrees) do: the same checks, and the
+branch stays. A worktree is given by its path, its folder or its branch. You
+can ask your lead to do it: typed by an agent, they are refused unless it is a
+lead and the agent, or the worktree, is under it. A lead is also refused what
+you would have to look at (a guessed base, failing tests or checks, files git
+ignores), with the key to do it yourself. The Journal names the lead
+([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
 
 ```sh
 volee propose -- git push -u origin my-branch

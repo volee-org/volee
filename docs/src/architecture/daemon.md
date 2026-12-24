@@ -137,6 +137,9 @@ listed agents. No agent is the person. The lead above the agent that asks
 passes when `lead.answers` is set, read again each time `config.lua` changes;
 any other agent is refused.
 
+The same module says who may merge and tidy besides the person: a lead, for
+what is under it ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
+
 ## Leads and missions
 
 What volee launches is recorded: who is a lead, a coordinator or a worker, for

@@ -12,7 +12,7 @@
 //! through is checked afterwards: git (or the forge) must show the tip in
 //! the base. The branch is never deleted.
 
-use volee_core::delivery::PrState;
+use volee_core::delivery::{ChecksState, PrState};
 use volee_git::{BranchHead, DeliveryQuery, Forge, Git, GitError, MergeMethod, MergeRefusal};
 
 use crate::review::Target;
@@ -24,13 +24,30 @@ pub(crate) struct Merged {
     pub(crate) message: String,
 }
 
+/// How a merge is asked for.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Ask {
+    /// Refuse a pull request whose checks fail or still run, whatever the
+    /// forge would accept.
+    pub(crate) checks_passed: bool,
+    /// Check, and merge nothing.
+    pub(crate) dry_run: bool,
+}
+
 /// Merges `target`'s branch into its base. Blocking (git, the forge).
 pub(crate) fn merge(
     git: &dyn Git,
     forge: Option<&dyn Forge>,
     method: Option<MergeMethod>,
     target: &Target,
+    ask: Ask,
 ) -> Result<Merged, String> {
+    let would = |where_: &str| Merged {
+        message: format!(
+            "Would merge {} into {}{where_}.",
+            target.branch, target.base
+        ),
+    };
     let tip = target
         .tip()
         .ok_or_else(|| "the branch has no commit to merge".to_owned())?;
@@ -39,6 +56,11 @@ pub(crate) fn merge(
         .origin(&target.repo_root)
         .map_err(|error| error.to_string())?;
     let Some(slug) = origin else {
+        if ask.dry_run {
+            return Ok(would(
+                " in the main checkout, which must have it checked out and be clean",
+            ));
+        }
         return local(git, target, &tip, short);
     };
     let forge = forge.ok_or_else(|| {
@@ -59,6 +81,25 @@ pub(crate) fn merge(
                 target.branch
             )
         })?;
+    if ask.checks_passed {
+        let what = match pull_request.checks {
+            ChecksState::Failing => Some("fail"),
+            ChecksState::Pending => Some("still run"),
+            ChecksState::None | ChecksState::Passing => None,
+        };
+        if let Some(what) = what {
+            return Err(format!(
+                "the checks of the pull request #{} {what}",
+                pull_request.number
+            ));
+        }
+    }
+    if ask.dry_run {
+        return Ok(would(&format!(
+            " on the forge (pull request #{})",
+            pull_request.number
+        )));
+    }
     let used = forge
         .merge(&target.repo_root, &pull_request, method)
         .map_err(|error| error.to_string())?;
@@ -197,7 +238,7 @@ mod tests {
     #[test]
     fn a_repository_without_a_remote_merges_locally_with_evidence() {
         let (_dir, target) = fixture();
-        let merged = merge(&GitCli::new(), None, None, &target).unwrap();
+        let merged = merge(&GitCli::new(), None, None, &target, Ask::default()).unwrap();
         assert!(merged.message.contains("locally"), "{}", merged.message);
         assert!(merged.message.contains("Evidence"));
         assert!(
@@ -223,7 +264,7 @@ mod tests {
             .output()
             .unwrap()
             .stdout;
-        let error = merge(&GitCli::new(), None, None, &target).unwrap_err();
+        let error = merge(&GitCli::new(), None, None, &target, Ask::default()).unwrap_err();
         assert!(
             error.to_lowercase().contains("uncommitted") || error.contains("changes"),
             "{error}"
@@ -246,6 +287,7 @@ mod tests {
     /// A forge with one pull request, which a merge turns merged.
     struct FakeForge {
         state: Mutex<PrState>,
+        checks: ChecksState,
         merges: Mutex<Vec<(PathBuf, Option<MergeMethod>)>>,
         refuse: bool,
         silent: bool,
@@ -255,6 +297,7 @@ mod tests {
         fn new(state: PrState) -> Self {
             Self {
                 state: Mutex::new(state),
+                checks: ChecksState::Passing,
                 merges: Mutex::new(Vec::new()),
                 refuse: false,
                 silent: false,
@@ -280,7 +323,7 @@ mod tests {
                 number: 7,
                 url: "https://github.com/acme/alpha/pull/7".into(),
                 state: *self.state.lock().unwrap(),
-                checks: ChecksState::Passing,
+                checks: self.checks,
                 head: Some(head.tip.to_owned()),
             }))
         }
@@ -329,6 +372,7 @@ mod tests {
             Some(&forge),
             Some(MergeMethod::Squash),
             &target,
+            Ask::default(),
         )
         .unwrap();
         assert!(merged.message.contains("squash"), "{}", merged.message);
@@ -339,12 +383,45 @@ mod tests {
     }
 
     #[test]
+    fn a_lead_merges_no_pull_request_whose_checks_fail_or_still_run() {
+        let (_dir, target) = fixture();
+        with_origin(&target);
+        let lead = Ask {
+            checks_passed: true,
+            dry_run: false,
+        };
+        let mut forge = FakeForge::new(PrState::Open);
+        for (checks, says) in [
+            (ChecksState::Failing, "#7 fail"),
+            (ChecksState::Pending, "#7 still run"),
+        ] {
+            forge.checks = checks;
+            let error = merge(&GitCli::new(), Some(&forge), None, &target, lead).unwrap_err();
+            assert!(error.contains(says), "{error}");
+        }
+        forge.checks = ChecksState::Passing;
+        let dry = Ask {
+            dry_run: true,
+            ..lead
+        };
+        let would = merge(&GitCli::new(), Some(&forge), None, &target, dry).unwrap();
+        assert!(
+            would.message.starts_with("Would merge"),
+            "{}",
+            would.message
+        );
+        assert!(forge.merges.lock().unwrap().is_empty());
+        merge(&GitCli::new(), Some(&forge), None, &target, lead).unwrap();
+        assert_eq!(forge.merges.lock().unwrap().len(), 1);
+    }
+
+    #[test]
     fn a_forge_that_refuses_leaves_everything_as_it_was() {
         let (_dir, target) = fixture();
         with_origin(&target);
         let mut forge = FakeForge::new(PrState::Open);
         forge.refuse = true;
-        let error = merge(&GitCli::new(), Some(&forge), None, &target).unwrap_err();
+        let error = merge(&GitCli::new(), Some(&forge), None, &target, Ask::default()).unwrap_err();
         assert!(error.contains("required checks are failing"), "{error}");
         assert_eq!(*forge.state.lock().unwrap(), PrState::Open);
     }
@@ -355,7 +432,7 @@ mod tests {
         with_origin(&target);
         let mut forge = FakeForge::new(PrState::Open);
         forge.silent = true;
-        let error = merge(&GitCli::new(), Some(&forge), None, &target).unwrap_err();
+        let error = merge(&GitCli::new(), Some(&forge), None, &target, Ask::default()).unwrap_err();
         assert!(error.contains("does not show it merged"), "{error}");
     }
 
@@ -363,10 +440,10 @@ mod tests {
     fn no_pull_request_and_no_forge_are_said() {
         let (_dir, target) = fixture();
         with_origin(&target);
-        let error = merge(&GitCli::new(), None, None, &target).unwrap_err();
+        let error = merge(&GitCli::new(), None, None, &target, Ask::default()).unwrap_err();
         assert!(error.contains("no forge client"), "{error}");
         let forge = FakeForge::new(PrState::Merged);
-        let error = merge(&GitCli::new(), Some(&forge), None, &target).unwrap_err();
+        let error = merge(&GitCli::new(), Some(&forge), None, &target, Ask::default()).unwrap_err();
         assert!(error.contains("no open pull request"), "{error}");
     }
 }

@@ -20,7 +20,7 @@ use volee_proto::mission::display_name;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_store::{JournalEntry, NewJournalEntry};
 
-use crate::actions::{Actions, Made};
+use crate::actions::{Actions, By, Made};
 use crate::delegation::{self, Caller};
 use crate::error::DaemonError;
 use crate::questions::CARD_PREFIX;
@@ -607,7 +607,24 @@ pub(crate) async fn set_risk(
 }
 
 /// `work.merge`: only the commit the person read.
-pub(crate) async fn merge(shared: &Arc<Shared>, params: MergeParams) -> Result<Acted, DaemonError> {
+pub(crate) async fn merge(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: MergeParams,
+) -> Result<Acted, DaemonError> {
+    let (caller, snapshot) = caller_of(shared, peer, params.by).await;
+    let lead = match delegation::acting_lead(&snapshot, &caller, MERGES) {
+        Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
+        Err(why) => return Ok(acted(false, why)),
+    };
+    if let Some((id, name)) = &lead
+        && !delegation::is_under(&snapshot, id, &params.session_id, None)
+    {
+        return Ok(acted(
+            false,
+            format!("refused: this agent is not under the lead {name}. {MERGE_KEY}"),
+        ));
+    }
     let agent = agent(shared, &params.session_id).await?;
     let actions = actions(shared)?;
     blocking(move || {
@@ -628,7 +645,13 @@ pub(crate) async fn merge(shared: &Arc<Shared>, params: MergeParams) -> Result<A
                 "Not merged, nothing changed: the base changed since you read the work, read it again",
             );
         }
-        let done = actions.merge(&agent, None);
+        let by = lead
+            .as_ref()
+            .map_or(By::Person, |(_, name)| By::Lead(name));
+        let done = actions.merge(&agent, by, params.dry_run);
+        if lead.is_some() && !done.ok {
+            return acted(false, format!("{}. {MERGE_KEY}", done.message));
+        }
         acted(done.ok, done.message)
     })
     .await
@@ -1220,7 +1243,7 @@ fn worktree_is_ours(
     head: Option<&str>,
     facts: &Facts,
 ) -> Result<(), Option<&'static str>> {
-    let made = made_for(facts, row).ok_or(None)?;
+    let made = made_for(facts, &row.repo, &row.path).ok_or(None)?;
     match git.worktree_created_at(&row.path).ok().flatten() {
         None => return Err(Some("nothing says when its worktree was created")),
         Some(at) if !made.within.contains(&at) => {
@@ -1240,12 +1263,10 @@ fn worktree_is_ours(
 }
 
 /// The branch the launch of the worker of this worktree made.
-fn made_for<'a>(facts: &'a Facts, row: &WorktreeRow) -> Option<&'a Made> {
+fn made_for<'a>(facts: &'a Facts, repo: &Path, path: &Path) -> Option<&'a Made> {
     facts.made.iter().rev().find(|made| {
-        inside_dir(&made.cwd, &row.repo)
-            && row
-                .path
-                .ends_with(Path::new(".claude/worktrees").join(&made.worker))
+        inside_dir(&made.cwd, repo)
+            && path.ends_with(Path::new(".claude/worktrees").join(&made.worker))
     })
 }
 
@@ -1322,7 +1343,7 @@ fn branch_fates(
     facts: &Facts,
     merged: &MergedProof<'_>,
 ) -> Vec<BranchFate> {
-    let made = made_for(facts, row);
+    let made = made_for(facts, &row.repo, &row.path);
     let fate = |name: &str, tip: &str, judged: Result<String, String>| {
         let goes = judged.is_ok();
         let (Ok(why) | Err(why)) = judged;
@@ -1464,17 +1485,87 @@ pub(crate) async fn worktrees(shared: &Arc<Shared>) -> Result<WorktreeList, Daem
     read_worktrees(shared, None).await
 }
 
+const MERGES: &str = "merges finished work, and a lead only what is under it";
+const TIDIES: &str = "removes a worktree, and a lead only those of the agents under it";
+/// How the person does what a lead was refused.
+const MERGE_KEY: &str = "The person can look and merge it from their interface: select the \
+                         agent, `space g m`, then `y`";
+const TIDY_KEY: &str = "The person sees it in their Worktrees view, where `c` then `y` removes \
+                        what is safe to remove";
+
+/// Whether an agent under the lead `lead` works or worked in this worktree:
+/// one listed there, or the worker volee made it for.
+async fn worked_under(
+    shared: &Arc<Shared>,
+    snapshot: &Snapshot,
+    lead: &str,
+    asked: &TidyWorktree,
+) -> Result<bool, DaemonError> {
+    if snapshot.agents.iter().any(|agent| {
+        inside_dir(&agent.cwd, &asked.path)
+            && delegation::is_under(snapshot, lead, &agent.session_id, None)
+    }) {
+        return Ok(true);
+    }
+    let facts = facts(shared).await?;
+    Ok(
+        made_for(&facts, &asked.repo, &asked.path).is_some_and(|made| {
+            delegation::is_under(snapshot, lead, &made.session, made.asked_by.as_deref())
+        }),
+    )
+}
+
 /// `worktrees.tidy`: judged again from git right before it is removed, never
 /// forced. Its branches stay, unless `delete_branches` asks for those volee
 /// created and whose content is proven in the base (ADR 0035).
+#[allow(clippy::too_many_lines)] // One story, told in order.
 pub(crate) async fn tidy(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: TidyWorktree,
 ) -> Result<Tidied, DaemonError> {
     let acted = |ok: bool, message: &str| Tidied {
         ok,
         message: message.to_owned(),
         branches: Vec::new(),
+    };
+    // Closing a mission has its own rule, already passed (ADR 0028).
+    let lead = if params.closing.is_some() {
+        None
+    } else {
+        let (caller, snapshot) = caller_of(shared, peer, params.by.clone()).await;
+        let lead = match delegation::acting_lead(&snapshot, &caller, TIDIES) {
+            Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
+            Err(why) => return Ok(acted(false, &why)),
+        };
+        if let Some((id, name)) = &lead {
+            if params.lose_ignored || params.delete_branches {
+                return Ok(acted(
+                    false,
+                    "refused: only the person agrees to lose files git ignores, and a branch \
+                     goes only when its mission is closed",
+                ));
+            }
+            if !worked_under(shared, &snapshot, id, &params).await? {
+                return Ok(acted(
+                    false,
+                    &format!(
+                        "refused: no agent under the lead {name} worked in this worktree. \
+                         {TIDY_KEY}"
+                    ),
+                ));
+            }
+        }
+        lead.map(|(_, name)| name)
+    };
+    // The person's way, for what a lead may not do.
+    let kept = |why: &dyn std::fmt::Display| {
+        let key = if lead.is_some() {
+            format!(". {TIDY_KEY}")
+        } else {
+            String::new()
+        };
+        acted(false, &format!("Kept: {why}{key}"))
     };
     let list = read_worktrees(shared, Some(params.clone())).await?;
     let Some(row) = list
@@ -1486,23 +1577,37 @@ pub(crate) async fn tidy(
     };
     let agreed = params.lose_ignored && row.holds_ignored;
     if let Some(why) = row.kept_because.as_ref().filter(|_| !agreed) {
-        return Ok(acted(false, &format!("Kept: {why}")));
+        return Ok(kept(why));
     }
     let actions = actions(shared)?;
     let git = crate::support::git(shared)?;
+    let by = lead
+        .as_ref()
+        .map_or_else(String::new, |name| format!("removed by agent {name}: "));
+    let key = lead.map_or_else(String::new, |_| format!(". {TIDY_KEY}"));
     blocking(move || {
         // Reading every repository took a moment: a file may have come since.
         if !params.lose_ignored
             && let Some(why) = would_lose(&row.path)
         {
-            return acted(false, &format!("Kept: {why}"));
+            return acted(false, &format!("Kept: {why}{key}"));
+        }
+        if params.dry_run {
+            return acted(
+                true,
+                &format!(
+                    "Would remove the worktree {} ({}); its branch is kept",
+                    row.path.display(),
+                    row.delivered.as_deref().unwrap_or_default()
+                ),
+            );
         }
         if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
-            return acted(false, &format!("Kept: {error}"));
+            return acted(false, &format!("Kept: {error}{key}"));
         }
         let branch = row.branch.clone().unwrap_or_default();
         let mut message = format!(
-            "Removed the worktree {} ({})",
+            "{by}Removed the worktree {} ({})",
             row.path.display(),
             row.delivered.as_deref().unwrap_or_default()
         );
@@ -1516,7 +1621,7 @@ pub(crate) async fn tidy(
             tip: "",
             kind: "tidy",
             ok: true,
-            automatic: false,
+            automatic: !by.is_empty(),
             message: &message,
         });
         let branches = if params.delete_branches {
@@ -1731,6 +1836,8 @@ mod delivery_tests {
         facts.made.push(Made {
             cwd: root.clone(),
             worker: "api".to_owned(),
+            session: "s-api".to_owned(),
+            asked_by: None,
             branch: "worktree-api".to_owned(),
             within: 0..=i64::MAX,
         });
@@ -1794,6 +1901,8 @@ mod delivery_tests {
             made: vec![Made {
                 cwd: root.clone(),
                 worker: "api".to_owned(),
+                session: "s-api".to_owned(),
+                asked_by: None,
                 branch: "worktree-api".to_owned(),
                 within,
             }],

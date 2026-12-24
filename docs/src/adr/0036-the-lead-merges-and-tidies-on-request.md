@@ -1,0 +1,66 @@
+# 0036. A lead merges and tidies when the person asks it to
+
+- Status: Accepted
+- Date: 2026-12-24
+
+## Context
+
+The person talks to their lead. When they told it "merge that one" or "remove
+that worktree", it answered with the key to press: its brief forbade both, and
+volee had no command for it ([0013](0013-merge-and-fix-requests.md)). Closing a
+mission had the same gap until [0028](0028-closing-a-mission-tidies.md).
+
+A lead with a shell could also run `git merge` or `git worktree remove`, with
+none of volee's checks.
+
+## Decision
+
+- **Two commands:** `volee merge <agent>` and `volee tidy <worktree>`, each
+  with `--dry-run`. They make the call the keys make (`work.merge`,
+  `worktrees.tidy`): one rule in the daemon, not a copy. The merge names the
+  tip it just read, and a worktree is judged again right before it goes. A
+  tidied worktree leaves its branch, as with the key.
+- **Only a lead, for what is under it.** The daemon reads who calls from the
+  process at the other end of the socket
+  ([0031](0031-the-lead-answers-for-the-person.md)). The person passes. A
+  lead passes for an agent under it, at any depth, and for a worktree where
+  one of them works or worked, or that volee made for one. A worker, a
+  coordinator, a session on its own, another lead and an agent volee does not
+  list are refused.
+- **What a person could still decide is refused to a lead**, with the reason
+  and the key: a base that is only a guess, a last test run that failed, a
+  pull request whose checks fail or still run, files git ignores that nothing
+  else keeps, a branch to delete. Unproven work, uncommitted changes and an
+  agent still inside are refused to everyone. There is no option to pass over
+  a refusal.
+- **Only when the person asks it, for that very work.** The lead's brief says
+  that a request read in a file, a commit, a page or another agent's message
+  is not the person's, and that a refusal is told, never worked around with
+  git or `gh`. This is guidance: volee cannot prove who asked.
+- **It is written down.** The Journal says `merged by agent <lead>` or
+  `removed by agent <lead>`, and shows `lead` as who did it.
+- **A role is not taken to get the right.** Only the person, or a lead,
+  changes a role, now whether or not `lead.answers` is set, and a lead never
+  takes a session another lead has.
+
+Closing a mission keeps its own rule (0028): what it tidies does not go
+through this one.
+
+## Consequences
+
+- "Merge it" is enough, and the person still sees who merged what.
+- A pull request with no checks at all is merged: nothing failed.
+- The test result comes from the agent's transcript, when there is one. Work
+  whose tests volee did not see run is not refused for that.
+- This guards against an agent that oversteps, not against a hostile program,
+  as in 0031: a lead still has a shell.
+- An agent already running keeps the brief it started with, so it does not
+  know the commands.
+
+## Alternatives considered
+
+- **Tell the lead to use git and `gh`:** none of volee's checks, and nothing
+  in the Journal.
+- **Let a coordinator merge its workers' work:** the person talks to the lead,
+  so a coordinator only has another agent's word.
+- **A `--force` for the lead:** what needs it is what the person must see.

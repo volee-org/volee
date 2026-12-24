@@ -75,7 +75,7 @@ pub(crate) async fn dispatch(
         act::ReviewRequest::NAME => {
             respond(acts::review_request(shared, parse::<act::ReviewRequest>(params)?).await)
         }
-        act::Merge::NAME => respond(acts::merge(shared, parse::<act::Merge>(params)?).await),
+        act::Merge::NAME => respond(acts::merge(shared, peer, parse::<act::Merge>(params)?).await),
         act::Fix::NAME => respond(acts::fix(shared, parse::<act::Fix>(params)?).await),
         act::EditorCommand::NAME => {
             respond(acts::editor_command(shared, parse::<act::EditorCommand>(params)?).await)
@@ -104,7 +104,7 @@ pub(crate) async fn dispatch(
             &parse::<act::ProjectsRestore>(params)?,
         )),
         act::WorktreesTidy::NAME => {
-            respond(acts::tidy(shared, parse::<act::WorktreesTidy>(params)?).await)
+            respond(acts::tidy(shared, peer, parse::<act::WorktreesTidy>(params)?).await)
         }
         other => Err(RpcError::new(
             rpc::METHOD_NOT_FOUND,

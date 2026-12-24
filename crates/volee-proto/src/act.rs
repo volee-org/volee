@@ -278,7 +278,7 @@ pub struct RiskParams {
 }
 
 /// Parameters of [`Merge`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeParams {
     /// The session id.
     pub session_id: String,
@@ -288,6 +288,14 @@ pub struct MergeParams {
     /// merged into.
     #[serde(default)]
     pub base: Option<String>,
+    /// The session of the agent that asks, when an agent does: only a lead
+    /// merges, what is under it (ADR 0036). The daemon also reads who calls
+    /// from the process.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// Check everything and merge nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry_run: bool,
 }
 
 /// Parameters of [`Fix`].
@@ -605,7 +613,7 @@ pub struct WorktreeList {
 }
 
 /// Parameters of [`WorktreesTidy`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TidyWorktree {
     /// The repository's main checkout.
     pub repo: PathBuf,
@@ -619,6 +627,16 @@ pub struct TidyWorktree {
     /// proven in the base (ADR 0035).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub delete_branches: bool,
+    /// The mission being closed, when this tidies what it leaves: who may
+    /// close it is ADR 0028's rule, not the lead's of ADR 0036.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing: Option<String>,
+    /// The session of the agent that asks, when an agent does (ADR 0036).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// Check everything and remove nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry_run: bool,
 }
 
 /// What [`WorktreesTidy`] did.

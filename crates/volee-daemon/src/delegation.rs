@@ -216,9 +216,9 @@ pub(crate) fn may_answer<'a>(
     }
 }
 
-/// Whether `caller` may change the role of `session` while a lead answers for
-/// the person: the role is what gives that right, so only the person changes
-/// any, and a lead only those no other lead has.
+/// Whether `caller` may change the role of `session`: the role is what gives a
+/// lead its rights (to answer, ADR 0031, to merge and to tidy, ADR 0036), so
+/// only the person changes any, and a lead only those no other lead has.
 pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> Result<(), String> {
     let id = match caller {
         Caller::Person => return Ok(()),
@@ -227,19 +227,68 @@ pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> R
     };
     let is_lead = |a: &&UiAgent| a.session_id == *id && a.place == Place::Lead;
     if !snapshot.agents.iter().any(|a| is_lead(&a)) {
-        return Err(format!(
-            "refused: while the lead answers for the person ({LINE}), only the person or a lead \
-             changes a role"
-        ));
+        return Err("refused: only the person or a lead changes a role".to_owned());
     }
     match lead_above(snapshot, session) {
         Some(lead) if lead.session_id != *id => Err(format!(
-            "refused: that session is under the lead {}, and while the lead answers for the \
-             person ({LINE}) only the person moves it",
+            "refused: that session is under the lead {}, and only the person moves it",
             display_name(lead)
         )),
         _ => Ok(()),
     }
+}
+
+/// The lead that `caller` is, when it asks to do in the person's place what
+/// they do with a key (ADR 0036). `Ok(None)`: it is the person. `what` is the
+/// act, for the refusal of any other agent.
+pub(crate) fn acting_lead<'a>(
+    snapshot: &'a Snapshot,
+    caller: &Caller,
+    what: &str,
+) -> Result<Option<&'a UiAgent>, String> {
+    let id = match caller {
+        Caller::Person => return Ok(None),
+        Caller::Unknown => {
+            return Err(format!(
+                "refused: this command comes from an agent volee does not list, and only the \
+                 person, or a lead they asked, {what}"
+            ));
+        }
+        Caller::Agent(id) => id,
+    };
+    let who = snapshot.agents.iter().find(|a| a.session_id == *id);
+    match who {
+        Some(lead) if lead.place == Place::Lead => Ok(Some(lead)),
+        Some(agent) => {
+            let name = display_name(agent);
+            let place = match agent.place {
+                Place::Mission => "a coordinator",
+                Place::Worker => "a worker",
+                _ => "no lead",
+            };
+            Err(format!(
+                "refused: {name} is {place}. Only the person, or a lead they asked, {what}"
+            ))
+        }
+        None => Err(format!(
+            "refused: only the person, or a lead they asked, {what}"
+        )),
+    }
+}
+
+/// Whether `session` is under the lead `lead`, at any depth. A session no
+/// longer listed is where `asked_by`, who launched it, is.
+pub(crate) fn is_under(
+    snapshot: &Snapshot,
+    lead: &str,
+    session: &str,
+    asked_by: Option<&str>,
+) -> bool {
+    let is_lead = |found: Option<&UiAgent>| found.is_some_and(|a| a.session_id == lead);
+    if snapshot.agents.iter().any(|a| a.session_id == session) {
+        return is_lead(lead_above(snapshot, session));
+    }
+    asked_by.is_some_and(|parent| parent == lead || is_lead(lead_above(snapshot, parent)))
 }
 
 #[cfg(test)]
@@ -330,6 +379,58 @@ mod tests {
         let mut ended = tree;
         ended.agents[2].alive = false;
         assert_eq!(caller(&ended, &[30], None), Caller::Person);
+    }
+
+    #[test]
+    fn only_a_lead_acts_for_the_person_and_only_on_what_is_under_it() {
+        let mut snapshot = tree();
+        snapshot.agents.push(agent("alone", Place::Own, None, 70));
+        let act = |caller: &Caller| {
+            acting_lead(&snapshot, caller, "merges").map(|l| l.map(|a| a.session_id.clone()))
+        };
+        assert_eq!(act(&Caller::Person), Ok(None));
+        for found in &snapshot.agents {
+            let id = found.session_id.clone();
+            let done = act(&Caller::Agent(id.clone()));
+            if found.place == Place::Lead {
+                assert_eq!(done, Ok(Some(id)));
+            } else {
+                assert!(done.unwrap_err().contains("Only the person"), "{id}");
+            }
+        }
+        assert!(act(&Caller::Unknown).is_err());
+        assert!(act(&Caller::Agent("gone".to_owned())).is_err());
+        // What is listed is where the tree puts it, whoever launched it.
+        for found in &snapshot.agents {
+            let id = &found.session_id;
+            let above = lead_above(&snapshot, id).map(|a| a.session_id.clone());
+            for lead in snapshot.agents.iter().filter(|a| a.place == Place::Lead) {
+                assert_eq!(
+                    is_under(&snapshot, &lead.session_id, id, Some(&lead.session_id)),
+                    above.as_ref() == Some(&lead.session_id),
+                    "{id}"
+                );
+            }
+        }
+        // What ended and left the list is where its launcher is.
+        let lead = snapshot
+            .agents
+            .iter()
+            .find(|a| a.place == Place::Lead)
+            .unwrap();
+        assert!(is_under(
+            &snapshot,
+            &lead.session_id,
+            "ended",
+            Some(&lead.session_id)
+        ));
+        assert!(!is_under(
+            &snapshot,
+            &lead.session_id,
+            "ended",
+            Some("alone")
+        ));
+        assert!(!is_under(&snapshot, &lead.session_id, "ended", None));
     }
 
     #[test]
