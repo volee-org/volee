@@ -180,6 +180,19 @@ are, `--take-back` withdraws one volee still holds.
 Typed by an agent, the message is signed by that agent, says that you did not
 write it, and goes only to the agents under it.
 
+```sh
+volee resume [--json]
+volee resume <agent>
+volee resume --all [--yes]
+```
+
+lists the agents that a restart or a cut ended, with the reason of each, and
+starts them again where they were
+([which ones, and how](interface.md#resuming-the-agents-that-were-cut)).
+`--all` takes only those volee is sure you did not end: it names them, says how
+many, and asks (`--yes` does not ask). Its exit code is not zero when one of them
+was not resumed. Refused when an agent types it.
+
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.
 

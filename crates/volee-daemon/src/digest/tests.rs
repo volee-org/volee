@@ -533,3 +533,25 @@ fn a_summary_says_every_place_or_none() {
     let many: Vec<_> = (1..60).map(|n| at(n, "Stop", &format!("/{n}"))).collect();
     assert_eq!(of(&many).worked_at, None);
 }
+
+/// Measured on 2.1.358: Claude Code's background service wakes a session of a
+/// worktree from its repository, and only the hooks after say the worktree.
+#[test]
+fn a_session_woken_in_the_background_is_still_of_its_worktree() {
+    let at = |seq, name, source, cwd: &str| HookEvent {
+        cwd: Some(cwd.to_owned()),
+        ..event(seq, name, &json!({ "source": source, "reason": "other" }))
+    };
+    let tree = "/w/shop/.claude/worktrees/api";
+    let mut events = vec![
+        at(1, "SessionStart", "startup", tree),
+        at(2, "SessionEnd", "", tree),
+        at(3, "SessionStart", "resume", "/w/shop"),
+    ];
+    let digest = of(&events);
+    assert_eq!(digest.started_in.as_deref(), Some(tree));
+    assert_eq!((digest.left, digest.cuts), (None, vec![2000]));
+    // Resumed elsewhere by the person, it is there.
+    events.push(at(4, "SessionStart", "resume", "/w/web"));
+    assert_eq!(of(&events).started_in.as_deref(), Some("/w/web"));
+}

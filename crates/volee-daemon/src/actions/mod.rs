@@ -5,12 +5,12 @@ pub(crate) mod editor;
 pub(crate) mod fix;
 pub(crate) mod merge;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 use volee_core::state::AgentState;
@@ -112,9 +112,25 @@ pub(crate) struct Actions {
 /// One hand at a time on each session.
 #[derive(Debug, Default)]
 struct Handing {
-    held: Mutex<HashSet<String>>,
+    held: Mutex<InHand>,
     freed: Condvar,
 }
+
+#[derive(Debug, Default)]
+struct InHand {
+    /// The sessions the daemon hands something to.
+    held: HashSet<String>,
+    /// The sessions a client starts again (ADR 0052), and since when.
+    claimed: HashMap<String, Instant>,
+    /// Those it just started: Claude Code may not list them yet.
+    started: HashMap<String, Instant>,
+}
+
+/// A client that said nothing for this long about the session it starts again
+/// is gone.
+const CLAIM: Duration = Duration::from_secs(150);
+/// How long a session just started may be missing from the listing.
+const STARTED: Duration = Duration::from_secs(60);
 
 /// The session is this caller's until this is dropped.
 struct Held<'a>(&'a Handing, String);
@@ -123,21 +139,54 @@ impl Handing {
     /// Waits until nobody hands anything to `session`. Blocking.
     fn take(&self, session: &str) -> Held<'_> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        while held.contains(session) {
+        loop {
+            held.claimed.retain(|_, since| since.elapsed() < CLAIM);
+            if !held.held.contains(session) && !held.claimed.contains_key(session) {
+                break;
+            }
+            // A claim nobody ends is over by itself: look again.
             held = self
                 .freed
-                .wait(held)
-                .unwrap_or_else(PoisonError::into_inner);
+                .wait_timeout(held, Duration::from_secs(1))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
         }
-        held.insert(session.to_owned());
+        held.held.insert(session.to_owned());
         Held(self, session.to_owned())
+    }
+
+    /// Keeps `session` for a client that starts it again, unless somebody
+    /// already does or just did.
+    fn claim(&self, session: &str) -> Result<(), String> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.claimed.retain(|_, since| since.elapsed() < CLAIM);
+        held.started.retain(|_, since| since.elapsed() < STARTED);
+        if held.held.contains(session) || held.claimed.contains_key(session) {
+            return Err("it is being started right now".to_owned());
+        }
+        if held.started.contains_key(session) {
+            return Err("it was started a moment ago".to_owned());
+        }
+        held.claimed.insert(session.to_owned(), Instant::now());
+        Ok(())
+    }
+
+    /// The client is done with `session`; whether it had it.
+    fn release(&self, session: &str, started: bool) -> bool {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let had = held.claimed.remove(session).is_some();
+        if had && started {
+            held.started.insert(session.to_owned(), Instant::now());
+        }
+        self.freed.notify_all();
+        had
     }
 }
 
 impl Drop for Held<'_> {
     fn drop(&mut self) {
         let mut held = self.0.held.lock().unwrap_or_else(PoisonError::into_inner);
-        held.remove(&self.1);
+        held.held.remove(&self.1);
         self.0.freed.notify_all();
     }
 }
@@ -479,7 +528,7 @@ impl Actions {
             .and_then(|path| std::fs::metadata(path).ok())
             .map_or(0, |meta| meta.len());
         let (agents, id, marker) = (Arc::clone(&self.agents), id.to_owned(), nonce);
-        let mut last_state_check = std::time::Instant::now();
+        let mut last_state_check = Instant::now();
         move || {
             if let Some(path) = &transcript
                 && tail_has(path, before, &marker)
@@ -489,7 +538,7 @@ impl Actions {
             // The agent turning to working is the other sign, for an agent
             // that was not working when the message was sent.
             if !was_working && last_state_check.elapsed() >= Duration::from_secs(1) {
-                last_state_check = std::time::Instant::now();
+                last_state_check = Instant::now();
                 let view = handle.block_on(agents.get(Duration::from_millis(500)));
                 return view.agents.iter().any(|card| {
                     card.session_id == id && matches!(card.state, AgentState::Working)
@@ -550,6 +599,16 @@ impl Actions {
         claim().then(|| fix::hand(subject, text, &self.timing, self.resumer.as_ref()))
     }
 
+    /// Keeps `session` for a client that starts it again (ADR 0052).
+    pub(crate) fn claim(&self, session: &str) -> Result<(), String> {
+        self.handing.claim(session)
+    }
+
+    /// The client is done with `session`; whether it had it.
+    pub(crate) fn release(&self, session: &str, started: bool) -> bool {
+        self.handing.release(session, started)
+    }
+
     /// Whether the transcript of `session` shows that the agent took the text
     /// that carries `nonce`.
     pub(crate) fn transcript_took(&self, cwd: &Path, session: &str, nonce: &str) -> bool {
@@ -587,7 +646,7 @@ impl Actions {
             fix::Outcome::Delivered(fix::Via::Resume, said) => {
                 // A resume that exits well started the session with the
                 // text: its transcript shows it within seconds.
-                let start = std::time::Instant::now();
+                let start = Instant::now();
                 while start.elapsed() < self.timing.confirm_within * 3 {
                     if confirmed() {
                         return Ok("its stopped session resumed".to_owned());

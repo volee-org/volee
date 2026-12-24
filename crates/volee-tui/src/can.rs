@@ -66,6 +66,8 @@ pub(crate) enum Do {
     TellRole,
     /// `w`: a message, without opening the conversation.
     Write,
+    /// `A`: start again those that were cut.
+    Again,
     CloseMission,
     EndAgent,
     /// `Z`: hide the project of the selection.
@@ -298,6 +300,9 @@ impl App {
                     _ => no("No role waits to be told to this session."),
                 }
             }
+            Do::Again if self.snapshot.again.is_empty() => {
+                no("Nothing to resume: no agent was cut.")
+            }
             Do::Write => self.can_write(self.agent_here()?),
             Do::CloseMission => self
                 .closable()
@@ -310,7 +315,7 @@ impl App {
                 }
                 Ok(())
             }
-            Do::Projects | Do::RowsRemove => Ok(()),
+            Do::Projects | Do::RowsRemove | Do::Again => Ok(()),
             Do::Setup => match self.host {
                 Some(_) => Ok(()),
                 None => no("The setup is not available here."),
@@ -669,6 +674,7 @@ mod tests {
             &["o Open its card", "o whole", "o answer here"],
             Do::Open,
         ),
+        ('A', &["A to resume"], Do::Again),
         ('p', &["p view in"], Do::There),
         ('.', &[". show"], Do::Hidden),
         ('/', &["/ Filter"], Do::Filter),

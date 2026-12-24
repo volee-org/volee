@@ -161,6 +161,26 @@ enum Command {
         #[arg(long, value_name = "NUMBER", conflicts_with = "to")]
         take_back: Option<i64>,
     },
+    /// Resume the agents a restart of the machine or a cut ended, each on its
+    /// own conversation, in its directory. Nothing resumes by itself: without
+    /// an agent, this lists them and says why each one ended. An agent you
+    /// ended, one of a closed mission and finished work that landed are not
+    /// there. Only you can call it, not an agent.
+    Resume {
+        /// The agent: its name, or the start of its session id.
+        #[arg(conflicts_with = "all")]
+        agent: Option<String>,
+        /// Resume all those that were cut for sure; it says how many, and
+        /// asks.
+        #[arg(long)]
+        all: bool,
+        /// With --all: do not ask.
+        #[arg(long, requires = "all")]
+        yes: bool,
+        /// Without an agent: print JSON.
+        #[arg(long, conflicts_with_all = ["all", "agent"])]
+        json: bool,
+    },
     /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
@@ -735,6 +755,12 @@ fn async_main(command: Command) -> ExitCode {
             Command::Tell {
                 to, message, wait, ..
             } => cmd::tell::send(to.unwrap_or_default(), message, wait).await,
+            Command::Resume {
+                agent,
+                all,
+                yes,
+                json,
+            } => cmd::resume::run(agent, all, yes, json).await,
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {

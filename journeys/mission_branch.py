@@ -8,7 +8,9 @@ settling the conflict of whoever is second. volee tells both, once, that the oth
 same file. Both lines end up on the one branch, with one commit each and no merge commit. The
 coordinator releases its workers: both leave the list, and the second's worktree and branch go.
 The person reads the work on the coordinator, merges it and closes the mission by keyboard: no
-worktree and no branch is left. Proved by git, the disk and the Journal, never by an agent's
+worktree and no branch is left. Before that, the coordinator and a third worker, at rest in the
+worktree of the mission, are cut and resumed there; the released ones are not proposed (ADR
+0052). Proved by git, the disk and the Journal, never by an agent's
 words.
 
     python3 journeys/mission_branch.py
@@ -19,6 +21,7 @@ import time
 
 import journey as J
 from common import REST, launch, listed, new_lead, state
+from resume import cut, running, to_resume
 
 
 def journal(j, kind):
@@ -134,6 +137,32 @@ def run(j):
         ui.keys("1")
     j.tmux("resize-window", "-t", ui.window, "-x", "200", "-y", "50")
     time.sleep(1)
+
+    # ---- a cut, and the resume ------------------------------------------------------------
+    three = j.prefix + "-three"
+    done = j.volee("launch", "worker", sandbox, three, "Reply with the single word ready.",
+                   "--mission", mission, "--model", "haiku", "--effort", "low")
+    j.require("a third worker is launched", done.returncode == 0, done.stdout + done.stderr)
+    j.require("it rests in the worktree of the mission", j.wait(
+        lambda: state(listed(j).get(three)) in REST, 120, 1), listed(j).get(three))
+    met = {name: listed(j)[name]["session_id"] for name in (mission, three)}
+    j.ids.append(met[three])
+    j._write_allowed()
+    cut(j, met.values())
+    j.require("both are to resume, and no released worker is", j.wait(
+        lambda: set(to_resume(j)) == set(met), 60, 1), to_resume(j))
+    j.check("the worker in its place", to_resume(j)[three]["cwd"] == shared, to_resume(j)[three])
+    done = j.volee("resume", "--all", "--yes")
+    j.require("both are resumed", done.returncode == 0, done.stdout + done.stderr)
+    j.check("on their own conversation, once each", j.wait(
+        lambda: all(len(running(j, session)) == 1 for session in met.values()), 60, 1),
+        [running(j, session) for session in met.values()])
+    j.check("the worker is on the branch of the mission", j.wait(
+        lambda: (listed(j).get(three) or {}).get("branch") == branch, 60), listed(j).get(three))
+    j.check("nothing was made beside it", not os.path.exists(
+        os.path.join(sandbox, ".claude", "worktrees", three)))
+    j.require("they rest", j.wait(lambda: all(
+        state(row) in REST for name, row in listed(j).items() if name in met), 240, 2), listed(j))
 
     # ---- the person reads, merges and closes ---------------------------------------------
     ui.keys("/")

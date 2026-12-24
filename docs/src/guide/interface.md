@@ -272,6 +272,34 @@ A message is never sent twice, even when the daemon stops in the middle. An
 agent of a closed mission gets nothing. The Journal says how each message
 went, without its words. From a shell: [`volee tell`](cli.md).
 
+## Resuming the agents that were cut
+
+A restart of the machine, a closed terminal application or Claude Code itself
+(it stops a background session after some hours of rest) can end agents in the
+middle of their work. The header then says `↺ N to resume`, and `A` (or
+`space a r`) opens the list, with how each one ended and when. **Nothing starts
+by itself.**
+
+| Group | What it means |
+| --- | --- |
+| Cut | volee is sure that you did not end it: the machine stopped, its process was killed, it ended together with others or after an hour of rest |
+| You choose | you may have ended it (`claude stop`, a closed tab), or volee did not run then, or git does not say where its work is |
+| Cannot go on | its directory is gone, its conversation is not found, or another session of its name runs there |
+
+`enter` resumes the selected one. `a` resumes those that were cut, after it said
+how many sessions will start. `x` leaves one ended: it is not proposed again.
+
+An agent goes on in the same conversation and directory, with its name, role,
+mission, model, permission mode and effort. It starts in Claude Code's
+background, wherever it ran before, and rests at its prompt: `enter` opens it,
+`w` writes to it. volee never puts two sessions on one conversation: only one
+window of volee can start an agent, and one that runs already is left alone.
+
+Not in the list: an agent you ended (`/exit`, or `space a k` in volee), one of a
+closed mission, a worker whose work is merged with nothing left in its worktree,
+one that ended more than 30 days ago, and a session with no role: `L` gives it
+one. From a shell: [`volee resume`](cli.md).
+
 ## Between agents
 
 The second tab of Messages (`3`, then `→`) shows what the agents wrote to one

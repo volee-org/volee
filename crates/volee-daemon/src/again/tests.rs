@@ -1,0 +1,358 @@
+use volee_proto::roles::{RoleRecord, RoleSource};
+use volee_proto::ui::Changes;
+
+use super::*;
+use crate::digest::{Ended, Last, Left};
+
+const HOUR: i64 = 60 * 60_000;
+const NOW: i64 = 1000 * HOUR;
+
+/// The machine and the daemon run since long before `NOW`.
+const UP: Lifetime = Lifetime {
+    at: NOW,
+    before_boot: Some(NOW - 201 * HOUR),
+    boot: Some(NOW - 200 * HOUR),
+    since: NOW - 200 * HOUR,
+};
+
+/// The machine started an hour ago, and the daemon last ran two hours ago.
+const RESTARTED: Lifetime = Lifetime {
+    at: NOW,
+    before_boot: Some(NOW - 2 * HOUR),
+    boot: Some(NOW - HOUR),
+    since: NOW - HOUR + 60_000,
+};
+
+fn left(at: i64, reason: &str, rested: Option<i64>) -> Facts {
+    Facts {
+        last: Some(at),
+        left: Some((at, Some(reason.to_owned()))),
+        rested,
+        ..Facts::default()
+    }
+}
+
+#[test]
+fn what_the_person_ended_is_never_proposed() {
+    for reason in ON_PURPOSE {
+        let facts = left(NOW - 2 * HOUR, reason, None);
+        assert_eq!(end_of(&facts, &RESTARTED), End::OnPurpose, "{reason}");
+    }
+    let facts = Facts {
+        ended_in_volee: true,
+        together: true,
+        ..left(NOW - 2 * HOUR, "other", None)
+    };
+    assert_eq!(end_of(&facts, &RESTARTED), End::OnPurpose);
+}
+
+#[test]
+fn a_cut_is_proven_by_what_is_around_it() {
+    let cut = |facts: &Facts, life: &Lifetime| match end_of(facts, life) {
+        End::Cut(how) => how,
+        other => panic!("{other:?}"),
+    };
+    let shutdown = left(NOW - 2 * HOUR - 30_000, "other", None);
+    assert_eq!(cut(&shutdown, &RESTARTED), "the machine stopped");
+    // The power went: no hook said anything.
+    let silent = Facts {
+        last: Some(NOW - 3 * HOUR),
+        ..Facts::default()
+    };
+    assert_eq!(cut(&silent, &RESTARTED), "the machine stopped");
+    assert_eq!(cut(&silent, &UP), "its process was killed");
+    let together = Facts {
+        together: true,
+        ..left(NOW - HOUR, "other", Some(NOW - HOUR - 1))
+    };
+    assert_eq!(cut(&together, &UP), "it ended together with others");
+    let rested = left(NOW - HOUR, "other", Some(NOW - 9 * HOUR));
+    assert_eq!(cut(&rested, &UP), "it ended after 8 h of rest");
+}
+
+#[test]
+fn an_end_nothing_explains_is_asked() {
+    let unclear = |facts: &Facts, life: &Lifetime| match end_of(facts, life) {
+        End::Unclear(_) => {}
+        other => panic!("{other:?}"),
+    };
+    // `claude stop` or a closed tab, a few minutes after its turn.
+    let stopped = left(NOW - HOUR, "other", Some(NOW - HOUR - 60_000));
+    unclear(&stopped, &UP);
+    // The same, long before the machine stopped.
+    let earlier = left(NOW - 5 * HOUR, "other", Some(NOW - 5 * HOUR - 60_000));
+    unclear(&earlier, &RESTARTED);
+    unclear(&left(NOW - HOUR, "other", None), &UP);
+    unclear(&Facts::default(), &UP);
+    // The daemon did not run when it ended: it may have said why to nobody.
+    let unheard = Facts {
+        last: Some(NOW - 300 * HOUR),
+        ..Facts::default()
+    };
+    let later = Lifetime { boot: None, ..UP };
+    unclear(&unheard, &later);
+}
+
+#[test]
+fn the_end_before_a_restart_is_kept_by_the_daemons_after_it() {
+    let before = Lifetime {
+        at: 1_000,
+        ..Lifetime::default()
+    };
+    let first = Lifetime::follow(before, Some(5_000), 6_000);
+    assert_eq!(first.before_boot, Some(1_000));
+    // The daemon alone restarts.
+    let second = Lifetime::follow(first, Some(5_000), 9_000);
+    assert_eq!((second.before_boot, second.since), (Some(1_000), 9_000));
+    let new = Lifetime::follow(Lifetime::default(), Some(5_000), 6_000);
+    assert_eq!(new.before_boot, None);
+}
+
+#[test]
+fn this_machine_says_when_it_started() {
+    let boot = boot().unwrap();
+    assert!(boot > 1_000_000_000_000 && boot < now_ms(), "{boot}");
+}
+
+struct World {
+    dir: tempfile::TempDir,
+    launches: Vec<LaunchRecord>,
+    roles: RolesFile,
+    missions: Vec<MissionCard>,
+    agents: Vec<UiAgent>,
+    digest: Digest,
+    conversation: Option<bool>,
+    life: Lifetime,
+}
+
+impl World {
+    // The fields of a summary are not all visible here.
+    #[allow(clippy::field_reassign_with_default)]
+    /// A worker `api` of the open mission `refunds`, cut by a restart.
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path().to_path_buf();
+        let mut digest = Digest::default();
+        digest.last = Some(Last {
+            event: "SessionEnd".to_owned(),
+            at: NOW - 2 * HOUR,
+            cwd: None,
+        });
+        digest.left = Some(Left {
+            at: NOW - 2 * HOUR,
+            reason: Some("other".to_owned()),
+        });
+        digest.started_in = Some(cwd.display().to_string());
+        digest.effort = Some("high".to_owned());
+        digest.ended = Some(Ended {
+            at: NOW - 3 * HOUR,
+            ..Ended::default()
+        });
+        Self {
+            launches: vec![LaunchRecord {
+                id: "l1".to_owned(),
+                kind: Place::Worker,
+                name: "api".to_owned(),
+                session_id: Some("s-api".to_owned()),
+                mission: Some("refunds".to_owned()),
+                cwd: cwd.clone(),
+                ..LaunchRecord::default()
+            }],
+            roles: RolesFile::default(),
+            missions: vec![MissionCard {
+                name: "refunds".to_owned(),
+                ..MissionCard::default()
+            }],
+            agents: Vec::new(),
+            digest,
+            conversation: Some(true),
+            life: RESTARTED,
+            dir,
+        }
+    }
+
+    fn rows(&self) -> Vec<(Again, Start)> {
+        let digest = Arc::new(self.digest.clone());
+        Scene {
+            launches: &self.launches,
+            roles: &self.roles,
+            missions: &self.missions,
+            agents: &self.agents,
+            digest: &|_| Arc::clone(&digest),
+            ended: &|_, _| false,
+            conversation: &|_, _| self.conversation,
+            life: self.life,
+            now: NOW,
+        }
+        .again()
+    }
+
+    fn agent(&self, id: &str, alive: bool) -> UiAgent {
+        UiAgent {
+            session_id: id.to_owned(),
+            name: Some("api".to_owned()),
+            alive,
+            cwd: self.dir.path().to_path_buf(),
+            ..UiAgent::default()
+        }
+    }
+
+    fn cannot(&self) -> String {
+        match self.rows().remove(0).0.hold {
+            Some(Hold::Cannot(why)) => why,
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
+fn an_agent_the_restart_cut_is_ready_with_what_it_was() {
+    let world = World::new();
+    let (row, start) = world.rows().remove(0);
+    assert!(row.ready(), "{row:?}");
+    assert_eq!(
+        (row.name.as_str(), row.mission.as_deref(), &*row.how),
+        ("api", Some("refunds"), "the machine stopped")
+    );
+    assert_eq!(row.cwd, world.dir.path());
+    assert_eq!(start.effort.as_deref(), Some("high"));
+    assert_eq!(start.record.unwrap().id, "l1");
+}
+
+#[test]
+fn one_that_runs_is_done_or_is_of_a_closed_mission_is_not_there() {
+    let mut world = World::new();
+    world.agents = vec![world.agent("s-api", true)];
+    assert!(world.rows().is_empty(), "it runs");
+
+    world.agents = vec![UiAgent {
+        changes: Some(Changes {
+            merged: true,
+            ..Changes::default()
+        }),
+        ..world.agent("s-api", false)
+    }];
+    assert!(world.rows().is_empty(), "its work landed");
+    world.agents[0].changes = Some(Changes {
+        merged: true,
+        dirty: true,
+        ..Changes::default()
+    });
+    assert_eq!(world.rows().len(), 1, "something is left in its worktree");
+
+    let mut world = World::new();
+    world.missions[0].closed_on = Some("2026-12-24".to_owned());
+    assert!(world.rows().is_empty(), "its mission is closed");
+    let mut world = World::new();
+    world.launches[0].left_by = Some("old".to_owned());
+    assert!(world.rows().is_empty(), "a closed mission left it");
+    let mut world = World::new();
+    world.digest.left.as_mut().unwrap().reason = Some("prompt_input_exit".to_owned());
+    assert!(world.rows().is_empty(), "the person typed /exit");
+}
+
+#[test]
+fn what_cannot_go_on_says_why() {
+    let mut world = World::new();
+    world.conversation = Some(false);
+    assert_eq!(world.cannot(), "its conversation is not found");
+    world.conversation = Some(true);
+    world.agents = vec![world.agent("s-other", true)];
+    assert_eq!(world.cannot(), "another session of its name runs there");
+    world.agents.clear();
+    world.digest.started_in = Some("/nowhere/api".to_owned());
+    assert_eq!(
+        world.cannot(),
+        "its directory /nowhere/api no longer exists"
+    );
+}
+
+#[test]
+fn a_linked_session_goes_on_too_and_an_unlinked_one_does_not() {
+    let mut world = World::new();
+    world.launches.clear();
+    let mut link = RoleRecord {
+        session_id: "s-lead".to_owned(),
+        name: Some("boss".to_owned()),
+        role: Role::Lead,
+        source: RoleSource::Linked,
+        at: 1,
+    };
+    world.roles.set(link.clone());
+    let rows = world.rows();
+    assert_eq!(
+        (rows[0].0.name.as_str(), rows[0].0.place),
+        ("boss", Place::Lead)
+    );
+    assert!(rows[0].0.ready());
+    link.role = Role::Alone;
+    world.roles.set(link);
+    assert_eq!(world.rows(), []);
+}
+
+#[test]
+fn a_worker_git_says_nothing_of_is_asked() {
+    let world = World::new();
+    std::fs::create_dir(world.dir.path().join(".git")).unwrap();
+    let row = world.rows().remove(0).0;
+    assert!(matches!(row.hold, Some(Hold::Ask(_))), "{row:?}");
+}
+
+#[test]
+fn only_the_person_starts_one_again() {
+    assert!(person_only(&Caller::Person).is_ok());
+    assert!(person_only(&Caller::Agent("s-lead".to_owned())).is_err());
+    assert!(person_only(&Caller::Unknown).is_err());
+}
+
+#[test]
+fn one_that_runs_again_still_tells_of_those_that_ended_with_it() {
+    let mut world = World::new();
+    world.launches.push(LaunchRecord {
+        id: "l2".to_owned(),
+        name: "web".to_owned(),
+        session_id: Some("s-web".to_owned()),
+        cwd: world.dir.path().to_path_buf(),
+        ..LaunchRecord::default()
+    });
+    world.life = UP;
+    world.digest.cuts = vec![NOW - 2 * HOUR];
+    let hows = |world: &World| -> Vec<String> {
+        let rows = world.rows();
+        rows.into_iter().map(|(row, _)| row.how).collect()
+    };
+    let together = "it ended together with others";
+    assert_eq!(hows(&world), [together, together]);
+    let mut web = world.agent("s-web", true);
+    web.name = Some("web".to_owned());
+    world.agents = vec![web];
+    assert_eq!(hows(&world), [together]);
+}
+
+#[test]
+fn a_worker_of_the_branch_of_its_mission_goes_on_in_its_place_until_it_is_done() {
+    let mut world = World::new();
+    let folder = world.dir.path().join("tests");
+    std::fs::create_dir_all(folder.join(".git")).unwrap();
+    world.launches[0].seat = Some(volee_proto::records::Seat {
+        folder: folder.clone(),
+        own: true,
+        ..volee_proto::records::Seat::default()
+    });
+    // Delivered, and at rest: it may get another task.
+    world.agents = vec![UiAgent {
+        changes: Some(Changes {
+            merged: true,
+            ..Changes::default()
+        }),
+        ..world.agent("s-api", false)
+    }];
+    let row = world.rows().remove(0).0;
+    assert_eq!(row.cwd, folder);
+    assert!(row.ready(), "{row:?}");
+    // Its place is never made again.
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert!(world.cannot().contains("no longer exists"));
+    world.launches[0].done_at = Some(NOW);
+    assert_eq!(world.rows(), []);
+}

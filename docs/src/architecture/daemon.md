@@ -124,6 +124,18 @@ written in volee for an agent. A message is a row of the database: it goes from
 written, and every second while one is on its way. What to do is decided by pure
 functions (`step`, `doubt`, `may_write`).
 
+## Agents to resume
+
+`again.rs` ([ADR 0052](../adr/0052-resuming-the-agents-that-were-cut.md)) says
+which agents ended without the person asking for it. It joins the open launches
+and the links with the summary of each session's hooks (its `SessionEnd` and the
+reason, its last turn, its effort), what was ended through volee, and
+`alive.json`, where the daemon writes every 30 seconds that it runs: with the
+start time of the machine, that tells a shutdown. `end_of` and `held` decide,
+and are pure. The daemon starts none: `again.claim` gives one to a client of the
+person, under the lock that messages and reports take, and `again.done` ends
+that. The client starts it (`volee-tui/src/again.rs`).
+
 ## Reports to the parent
 
 `reports.rs` ([ADR 0030](../adr/0030-reports-to-the-parent.md)) reads each

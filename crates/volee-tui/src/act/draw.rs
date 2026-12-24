@@ -518,6 +518,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             );
         }
         Mode::Write { session, .. } => write_window(app, buffer, area, &session),
+        Mode::Again { on, ask } => super::again::window(app, buffer, area, on.as_deref(), &ask),
         Mode::TidyAll { go, stay } => super::trees::ask(app, buffer, area, &go, &stay),
         Mode::Tidy {
             path,
@@ -1440,7 +1441,11 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
-        Mode::Merge { .. }
+        Mode::Again { ask, .. } if ask.is_empty() => {
+            ("RESUME", theme::LAVENDER.into(), "esc close")
+        }
+        Mode::Again { .. }
+        | Mode::Merge { .. }
         | Mode::Tidy { .. }
         | Mode::TidyAll { .. }
         | Mode::End { .. }

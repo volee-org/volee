@@ -27,13 +27,17 @@ use volee_daemon::{
 };
 use volee_harness::Harness;
 use volee_proto::act::{Fix, FixParams, JournalList, JournalParams};
+use volee_proto::again::{AgainClaim, AgainDone, ClaimParams, DoneParams};
 use volee_proto::client::Client;
 use volee_proto::letters::{
     Letter, LetterRef, LetterSent, LetterState, LettersList, LettersSend, LettersTakeBack,
     ListLetters, SendLetter,
 };
+use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
+use volee_proto::records::{EndingParams, RecordsEnding};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
+use volee_proto::ui::UiSubscribe;
 use volee_store::{NewLetter, Store};
 
 const TOKEN: &str = "letters-test-token";
@@ -530,4 +534,92 @@ async fn what_cannot_be_sent_is_refused_and_kept_nowhere() {
     let gone = send("api", "Hello").await.unwrap().refused.unwrap();
     assert!(gone.contains("no longer exists"), "{gone}");
     assert_eq!(running.letters().await.len(), 0);
+}
+
+fn claim(all: bool, by: Option<&str>) -> ClaimParams {
+    ClaimParams {
+        session_id: "s-api".to_owned(),
+        all,
+        by: by.map(str::to_owned),
+    }
+}
+
+/// Two sessions on one conversation would not see each other's work.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_is_started_again_by_one_client_only() {
+    let running = start(AgentState::Working, |_| ()).await;
+    running.prompt_hook("s-api", "go").await;
+    let call = |params| running.client.call::<AgainClaim>(params);
+    let refused = call(claim(false, None)).await.unwrap();
+    assert!(refused.start.is_none(), "it runs: {refused:?}");
+    running.set(AgentState::Stopped);
+    let mut row = None;
+    for _ in 0..TRIES {
+        let snapshot = running.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        row = snapshot.again.into_iter().find(|r| r.session_id == "s-api");
+        if row.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(row.unwrap().how, "its process was killed");
+
+    // An agent is not the person, whatever it says.
+    let agent = call(claim(false, Some("s-lead"))).await.unwrap();
+    assert!(agent.refused.unwrap().contains("only the person"));
+
+    let mut asked = tokio::task::JoinSet::new();
+    for _ in 0..8 {
+        let socket = running.root.join("volee");
+        let socket = Paths::rooted(socket).socket;
+        asked.spawn(async move {
+            let client = Client::connect(&socket).await.unwrap();
+            client.call::<AgainClaim>(claim(false, None)).await.unwrap()
+        });
+    }
+    let answers = asked.join_all().await;
+    let given: Vec<_> = answers.iter().filter(|a| a.start.is_some()).collect();
+    assert_eq!(given.len(), 1, "{answers:?}");
+
+    // A message written meanwhile does not resume it a second time.
+    running.send("k1", None).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(running.resumed().is_empty(), "{:?}", running.resumed());
+
+    let done = |ok: bool| DoneParams {
+        session_id: "s-api".to_owned(),
+        ok,
+        said: "back".to_owned(),
+        by: None,
+    };
+    let acted = running.client.call::<AgainDone>(done(true)).await.unwrap();
+    assert!(acted.ok, "{acted:?}");
+    let soon = call(claim(false, None)).await.unwrap();
+    assert!(soon.start.is_none(), "{soon:?}");
+    let acted = running.client.call::<AgainDone>(done(true)).await.unwrap();
+    assert!(!acted.ok, "nobody holds it any more");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_left_ended_is_no_longer_to_resume() {
+    let running = start(AgentState::Working, |_| ()).await;
+    running.prompt_hook("s-api", "go").await;
+    running.set(AgentState::Stopped);
+    let listed = async |wanted: bool| {
+        for _ in 0..TRIES {
+            let snapshot = running.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+            if snapshot.again.iter().any(|r| r.session_id == "s-api") == wanted {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        false
+    };
+    assert!(listed(true).await);
+    let since = std::time::Instant::now();
+    let ending = EndingParams::ends("s-api");
+    running.client.call::<RecordsEnding>(ending).await.unwrap();
+    assert!(listed(false).await);
+    // Said for itself, not when something else of the snapshot moves.
+    assert!(since.elapsed() < Duration::from_secs(20));
 }

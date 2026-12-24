@@ -934,7 +934,7 @@ impl File {
 
     /// Whether the person ended `session` and it did nothing since; `sign` is
     /// the last its hooks said.
-    fn ended_by_person(&self, session: &str, sign: Option<i64>) -> bool {
+    pub(crate) fn ended_by_person(&self, session: &str, sign: Option<i64>) -> bool {
         self.ended
             .get(session)
             .is_some_and(|at| sign.is_none_or(|sign| sign < at + ENDING_MS))

@@ -127,6 +127,7 @@ impl App {
             | Mode::Write { session, .. }
             | Mode::End { session, .. } => session.clone(),
             Mode::TidyAll { go, .. } => format!("{go:?}"),
+            Mode::Again { ask, .. } => format!("again {ask:?}"),
             Mode::Tidy { path, .. } | Mode::Ignore { path, .. } => path.display().to_string(),
             Mode::CloseMission { name, .. } => name.clone(),
             Mode::Projects => {

@@ -3,6 +3,7 @@
 //! the journal, tidy a worktree. State and keys only, no IO: what has to
 //! happen outside is an [`crate::app::Effect`].
 
+mod again;
 pub(crate) mod diff;
 pub(crate) mod draw;
 pub(crate) mod trees;
@@ -20,6 +21,8 @@ use volee_proto::act::{
 };
 use volee_proto::letters::LetterSent;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
+
+pub(crate) use again::Named;
 
 use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
 use crate::can::Do;
@@ -70,6 +73,8 @@ pub enum Call {
     TellRole(String),
     /// Write to a session: the words, and the key of this message.
     Write(String, String, String),
+    /// Leave a session ended: it is no longer proposed.
+    LeaveEnded(String),
     /// Take back a message volee holds: the session, its number, its words.
     TakeBack(String, i64, String),
     /// The projects, ignored and with sessions.
@@ -206,6 +211,8 @@ pub(crate) enum Mode {
         go: Vec<trees::Going>,
         stay: Vec<(String, String)>,
     },
+    /// The agents that can be resumed; `ask` are those a yes resumes.
+    Again { on: Option<String>, ask: Vec<Named> },
     /// `y` ignores the project; `back` returns to the projects window.
     Ignore {
         path: PathBuf,
@@ -317,6 +324,8 @@ pub struct Act {
     pub(crate) tidying: Option<trees::Tidying>,
     /// The worktree being removed, until the daemon answers.
     pub(crate) removing: Option<PathBuf>,
+    /// Agents are being resumed.
+    pub(crate) resuming: bool,
     /// A worktree removed while a read was on its way, which may still list it.
     removed: Option<PathBuf>,
     /// The line of Messages the selection was on, and its place.
@@ -1296,6 +1305,7 @@ impl App {
                 }
                 return Some(None);
             }
+            Mode::Again { on, ask } => return Some(self.again_key(code, on, ask)),
             Mode::TidyAll { go, .. } => {
                 match code {
                     KeyCode::Char('y') if !offline => {
@@ -1656,6 +1666,9 @@ impl App {
         refused: Option<String>,
     ) -> Option<Effect> {
         self.act.busy = None;
+        if title == "resume" {
+            self.act.resuming = false;
+        }
         if title == "tidy"
             && let Some(path) = self.act.removing.take()
             && acted.ok

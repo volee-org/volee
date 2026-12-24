@@ -144,7 +144,7 @@ fn release() {
     let _ = execute!(io::stdout(), DisableMouseCapture, DisableBracketedPaste);
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -474,6 +474,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 Some(Effect::End(session, target)) => {
                     finish(&app, &session, target, &options.socket, &home, &sender);
+                }
+                Some(Effect::Again(these, all)) => {
+                    let (setup, sender) = (app.launching.clone(), sender.clone());
+                    thread::spawn(move || {
+                        let acted = crate::again::resume_all(&setup, &these, all);
+                        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+                            title: "resume",
+                            acted,
+                        })));
+                    });
                 }
                 Some(Effect::PlanClose(mission)) => {
                     plan_close(&app, mission, &options.socket, &home, &sender);
@@ -1028,6 +1038,7 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 blocking::call::<LettersTakeBack>(&socket, LetterRef { id, by: None }, quick)
                     .map(|acted| Reply::LetterBack(session, text, acted))
             }
+            Call::LeaveEnded(session) => acted("leave", Ok(crate::again::leave(&socket, &session))),
             Call::Projects => {
                 blocking::call::<volee_proto::act::ProjectsList>(&socket, Empty {}, quick)
                     .map(Reply::Projects)

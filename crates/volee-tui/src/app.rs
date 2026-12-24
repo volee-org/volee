@@ -267,6 +267,8 @@ pub enum Effect {
     CheckEnd(String),
     /// End this session, as confirmed.
     End(String, crate::end::Target),
+    /// Resume these, each with its name; true for all that were cut.
+    Again(Vec<crate::act::Named>, bool),
     /// Look at what closing this mission would do.
     PlanClose(String),
     /// Close the mission as planned and confirmed, keeping this line.
@@ -1137,6 +1139,7 @@ impl App {
                 return Some(Effect::Call(Call::TellRole(session)));
             }
             Act::Write => self.open_write(),
+            Act::Again => self.open_again(),
             Act::CloseMission => return self.close_key(),
             Act::EndAgent => return self.end_key(),
             Act::Work(c) => return self.work_key(c),
@@ -1564,6 +1567,10 @@ impl App {
                 self.overlay = Some(Overlay::Help);
             }
             KeyCode::Char('b') => return self.open_birds(),
+            KeyCode::Char('A') => match self.can_press(Do::Again) {
+                Ok(()) => self.open_again(),
+                Err(why) => self.say(why),
+            },
             KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
             code if crate::gestures::LINK.is(code) => match self.can_press(Do::Link) {
                 Ok(()) => self.open_link(),

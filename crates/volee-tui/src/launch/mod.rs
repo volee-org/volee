@@ -16,13 +16,14 @@ mod view;
 
 use std::path::{Path, PathBuf};
 
+use crate::again;
 use volee_mux::Vars;
 use volee_proto::records::{LAUNCH_VARIABLE, LaunchRecord};
 use volee_proto::ui::Place;
 
 pub use form::{Form, FormKey, Parents};
 pub use run::{Done, launch, new_session_id, propose};
-pub(crate) use run::{SETTLE, about_a_session};
+pub(crate) use run::{SETTLE, about_a_session, background, with_own_settings};
 use seat::seat_words;
 pub use setup::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
 pub(crate) use view::draw;
@@ -38,6 +39,9 @@ pub const LEAD_MODELS: [&str; 4] = [ITS_CHOICE, "sonnet", "opus", "haiku"];
 pub const LEAD_EFFORTS: [&str; 4] = [ITS_CHOICE, "medium", "low", "high"];
 /// The lead picks, launch by launch.
 pub const ITS_CHOICE: &str = "its choice";
+
+/// What a lead and a coordinator may not do: a worker does it.
+pub(crate) const HANDS_OUT: &str = "--disallowedTools=Edit,Write,NotebookEdit";
 
 /// What is launched.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -355,7 +359,7 @@ pub fn check_name(name: &str) -> Result<(), String> {
 /// run stays isolated), its `PATH`, and where volee keeps its things, so that
 /// the agent reaches the same daemon. Not the launch of the agent the client
 /// itself runs under (a lead that launches a worker).
-fn forwarded(env: &Vars) -> Vec<(String, String)> {
+pub(crate) fn forwarded(env: &Vars) -> Vec<(String, String)> {
     env.iter()
         .filter(|(name, _)| {
             *name == "HOME"
@@ -785,9 +789,10 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
         );
         // A lead and a coordinator hand out the work; a worker does it.
         if request.kind != Kind::Worker {
-            argv.push("--disallowedTools=Edit,Write,NotebookEdit".to_owned());
+            argv.push(HANDS_OUT.to_owned());
         }
     }
+    let options = again::options(&argv);
     if !task.is_empty() {
         argv.extend(["--".to_owned(), task.to_owned()]);
     }
@@ -817,6 +822,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             parent: request.parent.clone(),
             task: (!task.is_empty()).then(|| task.to_owned()),
             cwd: first.path.clone(),
+            options,
             // Its branches are made with the first worker of each repository.
             trees: (request.kind == Kind::Mission).then(Vec::new),
             ..LaunchRecord::default()

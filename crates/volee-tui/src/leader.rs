@@ -24,6 +24,7 @@ pub(crate) enum Act {
     Unlink,
     TellRole,
     Write,
+    Again,
     CloseMission,
     EndAgent,
     /// One of the keys of the work screen: `d`, `r`, `f`, `m`, `e`, `E`.
@@ -42,7 +43,10 @@ pub(crate) enum Act {
 impl Act {
     /// Whether it acts on the session selected.
     pub(crate) fn on_the_selection(self) -> bool {
-        !matches!(self.needs(), None | Some(Do::New | Do::Setup | Do::Demo))
+        !matches!(
+            self.needs(),
+            None | Some(Do::New | Do::Again | Do::Setup | Do::Demo)
+        )
     }
 
     /// The action [`App::can`] answers for; `None` for what can always be
@@ -54,6 +58,7 @@ impl Act {
             Self::Unlink => Do::Unlink,
             Self::TellRole => Do::TellRole,
             Self::Write => Do::Write,
+            Self::Again => Do::Again,
             Self::CloseMission => Do::CloseMission,
             Self::EndAgent => Do::EndAgent,
             Self::Work('r') => Do::Review,
@@ -147,6 +152,12 @@ const AGENTS: &[Entry] = &[
         "write to it",
         "without opening it, and followed (also w)",
         Act::Write,
+    ),
+    go(
+        'r',
+        "resume…",
+        "those a restart or a cut ended (also A)",
+        Act::Again,
     ),
     go('a', "link…", "put the selected one under a lead", Act::Link),
     go('u', "unlink", "back to: on its own", Act::Unlink),

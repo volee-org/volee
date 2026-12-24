@@ -297,6 +297,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         now,
     );
     Snapshot {
+        again: Vec::new(),
         settled: Vec::new(),
         lead_answers: false,
         lead_first: BTreeMap::new(),

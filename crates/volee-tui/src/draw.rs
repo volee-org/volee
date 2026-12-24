@@ -8,8 +8,6 @@ mod table;
 pub(crate) mod windows;
 pub(crate) mod zoom;
 
-use std::fmt::Write as _;
-
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -458,13 +456,26 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         );
         return;
     }
+    let again = app.to_resume();
+    if again > 0 {
+        let mut band = format!("↺ {again} to resume");
+        if app.can_press(Do::Again).is_ok() {
+            band.push_str(" · A");
+        }
+        x = put(buffer, x + 3, area.y, area.width, &band, bold(theme::PEACH));
+    }
     // Outside the first start, the sessions nobody ranked are counted, with
     // the key that ranks them.
     let without = app.without_role().len();
     if without > 0 && !app.newcomer() {
         let mut band = format!("◇ {without} without a role");
+        let room = usize::from(area.right().saturating_sub(x + 3));
         if app.can_press(Do::Link).is_ok() {
-            let _ = write!(band, "  ·  {} links them", crate::gestures::LINK.label());
+            let links = format!("{band}  ·  {} links them", crate::gestures::LINK.label());
+            // Whole or not at all: next to the agents to resume, it is long.
+            if links.chars().count() <= room {
+                band = links;
+            }
         }
         x = put(buffer, x + 3, area.y, area.width, &band, fg(theme::MAUVE));
     }

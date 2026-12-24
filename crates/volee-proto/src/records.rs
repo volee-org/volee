@@ -59,6 +59,10 @@ pub struct LaunchRecord {
     /// epoch: its place is free.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_at: Option<i64>,
+    /// The options of `claude` it was launched with that a resume gives again
+    /// (ADR 0052).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
 }
 
 /// The branch of a mission in one repository, and its worktree.

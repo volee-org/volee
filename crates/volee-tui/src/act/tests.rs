@@ -15,7 +15,7 @@ use crate::draw::draw;
 use crate::end::Target as EndTarget;
 use crate::fixture::{NOW, snapshot};
 
-fn screen(app: &mut App) -> String {
+pub(crate) fn screen(app: &mut App) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, 100, 30));
     draw(app, &mut buffer);
     (0..30)
@@ -47,7 +47,7 @@ fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
     effect
 }
 
-fn keys(app: &mut App, typed: &str) -> Option<Effect> {
+pub(crate) fn keys(app: &mut App, typed: &str) -> Option<Effect> {
     typed.chars().fold(None, |_, c| key(app, KeyCode::Char(c)))
 }
 

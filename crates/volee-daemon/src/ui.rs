@@ -19,6 +19,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::Value;
 use tokio::sync::{Notify, mpsc, watch};
 use volee_core::state::AgentState;
+use volee_proto::again::{Again, Start};
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
@@ -135,6 +136,8 @@ struct Sources {
     processes: Mutex<(Option<std::time::Instant>, programs::Table)>,
     /// The programs each session's agent launched, running and ended.
     programs: Mutex<HashMap<String, Vec<Drone>>>,
+    /// When this machine and the daemon started and stopped (ADR 0052).
+    life: crate::again::Lifetime,
 }
 
 #[derive(Clone)]
@@ -145,8 +148,9 @@ struct CachedMeta {
 }
 
 impl Ui {
-    /// A message to an agent moved (ADR 0051): the snapshot shows it.
-    pub(crate) fn letters_moved(&self) {
+    /// Something the snapshot shows moved outside the hooks: a message
+    /// (ADR 0051), an agent resumed or left ended (ADR 0052).
+    pub(crate) fn look_again(&self) {
         self.launched.send_modify(|count| *count += 1);
     }
 
@@ -198,7 +202,22 @@ pub(crate) fn start(
             None
         }
     });
+    let state = files.roles_file.as_deref().and_then(Path::parent);
+    let life = state.map_or_else(Default::default, crate::again::Lifetime::start);
+    if let Some(dir) = state.map(Path::to_path_buf) {
+        let mut stop = stop.clone();
+        tokio::spawn(async move {
+            while tokio::time::timeout(crate::again::BEAT, stop.changed())
+                .await
+                .is_err()
+            {
+                life.beat(&dir);
+            }
+            life.beat(&dir);
+        });
+    }
     let sources = Arc::new(Sources {
+        life,
         files,
         store,
         digests: Arc::clone(agents.digests()),
@@ -346,6 +365,7 @@ async fn feed(
                         && a.error == b.error
                         && a.missions == b.missions
                         && a.settled == b.settled
+                        && a.again == b.again
                         && a.lead_answers == b.lead_answers
                         && a.lead_first == b.lead_first
                 };
@@ -926,6 +946,23 @@ pub(crate) async fn close_mission(
     Ok(Empty {})
 }
 
+/// What starts `session` again, read now: `None` when it runs, or when
+/// nothing is left to start.
+pub(crate) async fn startable(shared: &Arc<Shared>, session: String) -> Option<Start> {
+    let ui = Arc::clone(shared.ui.get()?);
+    let snapshot = ui.with_roles()?;
+    snapshot.updated_at?;
+    tokio::task::spawn_blocking(move || {
+        ui.sources
+            .again(&snapshot.agents, &snapshot.missions)
+            .into_iter()
+            .map(|(_, start)| start)
+            .find(|start| start.agent.session_id == session)
+    })
+    .await
+    .ok()?
+}
+
 pub(crate) fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
     shared.services.get()?.reports_file.clone()
 }
@@ -951,6 +988,10 @@ pub(crate) async fn ending(
     crate::reports::ending(path, params, snapshot)
         .await
         .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))?;
+    // What the person leaves ended is no longer to resume.
+    if let Some(ui) = shared.ui.get() {
+        ui.look_again();
+    }
     Ok(Empty {})
 }
 
@@ -1200,6 +1241,13 @@ impl Sources {
                 agent.since = Some(held.created_at);
             }
         }
+        // Before the first listing, nobody knows who runs.
+        let again = if view.updated_at.is_some() && view.error.is_none() {
+            let rows = self.again(&agents, &missions);
+            rows.into_iter().map(|(row, _)| row).collect()
+        } else {
+            Vec::new()
+        };
         Snapshot {
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
@@ -1210,7 +1258,38 @@ impl Sources {
             settled,
             lead_answers: false,
             lead_first: BTreeMap::new(),
+            again,
         }
+    }
+
+    /// The agents that ended and can go on where they were (ADR 0052).
+    fn again(&self, agents: &[UiAgent], missions: &[MissionCard]) -> Vec<(Again, Start)> {
+        let Some(roles_file) = self.files.roles_file.as_deref() else {
+            return Vec::new();
+        };
+        let launches: Vec<LaunchRecord> = self
+            .store()
+            .and_then(|store| store.open_launches().ok())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|body| serde_json::from_str(body).ok())
+            .collect();
+        let reports = crate::reports::read(&roles_file.with_file_name(crate::reports::FILE));
+        crate::again::Scene {
+            launches: &launches,
+            roles: &roles::read(roles_file),
+            missions,
+            agents,
+            digest: &|session| self.digest(session),
+            ended: &|session, sign| reports.ended_by_person(session, sign),
+            conversation: &|session, cwd| {
+                let projects = self.files.projects.as_deref()?;
+                Some(transcript::locate(projects, cwd, session).is_some())
+            },
+            life: self.life,
+            now: crate::acts::now_ms(),
+        }
+        .again()
     }
 
     /// What each agent is for, as written (ADR 0033).

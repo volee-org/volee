@@ -6,6 +6,7 @@ use std::time::Duration;
 use serde_json::Value;
 use volee_proto::PROTOCOL_VERSION;
 use volee_proto::act;
+use volee_proto::again::{AgainClaim, AgainDone};
 use volee_proto::letters;
 use volee_proto::methods::{
     AgentsView, Empty, Method, Shutdown, Status, StatusInfo, StatusParams, ViewAgents, ViewParams,
@@ -108,6 +109,12 @@ pub(crate) async fn dispatch(
             crate::letters::take_back(shared, peer, parse::<letters::LettersTakeBack>(params)?)
                 .await,
         ),
+        AgainClaim::NAME => {
+            respond(crate::again::claim(shared, peer, parse::<AgainClaim>(params)?).await)
+        }
+        AgainDone::NAME => {
+            respond(crate::again::done(shared, peer, parse::<AgainDone>(params)?).await)
+        }
         act::EditorCommand::NAME => {
             respond(acts::editor_command(shared, parse::<act::EditorCommand>(params)?).await)
         }

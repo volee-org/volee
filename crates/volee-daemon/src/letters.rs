@@ -347,7 +347,7 @@ impl Post {
             automatic: false,
             message: &format!("message to {}{from}: {said}", letter.name),
         });
-        self.ui.letters_moved();
+        self.ui.look_again();
     }
 
     fn lost(&self, letter: &StoredLetter, why: &str) -> Result<(), StoreError> {
@@ -400,7 +400,7 @@ impl Post {
             Step::Hand => {}
             Step::Hold(why) => {
                 if self.store().explain_letter(letter.id, None, Some(&why))? {
-                    self.ui.letters_moved();
+                    self.ui.look_again();
                 }
                 return Ok(false);
             }
@@ -455,7 +455,7 @@ impl Post {
         }
         let said = |via: Option<&str>, why: Option<&str>| {
             let changed = self.store().explain_letter(letter.id, via, why);
-            self.ui.letters_moved();
+            self.ui.look_again();
             changed
         };
         match handed {
@@ -509,7 +509,7 @@ impl Post {
                 Doubt::None => {}
                 Doubt::Say(why) => {
                     if self.store().explain_letter(letter.id, None, Some(why))? {
-                        self.ui.letters_moved();
+                        self.ui.look_again();
                     }
                 }
                 Doubt::Lost(why) => self.lost(&letter, why)?,
@@ -666,7 +666,7 @@ pub(crate) async fn send(
     };
     let letter = stored(kept)?;
     post.knock.notify_one();
-    post.ui.letters_moved();
+    post.ui.look_again();
     Ok(LetterSent {
         letter: Some(view(letter)),
         refused: None,

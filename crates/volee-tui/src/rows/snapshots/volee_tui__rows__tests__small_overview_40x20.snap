@@ -3,7 +3,7 @@ source: crates/volee-tui/src/rows/tests.rs
 expression: "screen(&mut app, width, height)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages
- ✓ 3 to read   ◇ 2 without a role  ·  L…
+ ✓ 3 to read   ◇ 2 without a role
 ────────────────────────────────────────
 ┏━ TREE · lead-shop · overview ━━━━━━━━┓
 ┃      NAME              STATE         ┃

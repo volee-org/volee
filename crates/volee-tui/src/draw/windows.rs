@@ -266,7 +266,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  w  L         write to the agent; link it to a lead, a mission",
+            "  w  L  A      write to the agent; link it; resume the cut ones",
             text,
         ),
         (

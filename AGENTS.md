@@ -12,7 +12,8 @@ transcripts, git); a terminal interface shows every agent, puts what needs a
 decision in front of you (permissions, questions, finished work) and does the
 actions (merge, fix request, editor). Rules and configuration are Lua. The
 daemon never starts an agent, holds a terminal or types into one; the client
-starts one only when the person, or a lead they started, asks (ADR 0015). The
+starts one only when the person, or a lead they started, asks (ADR 0015), and
+resumes one that was cut only when the person asks (ADR 0052). The
 one exception to typing and reading screens is the live view (ADR 0017).
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, and the decisions in

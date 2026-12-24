@@ -80,6 +80,7 @@
   - [0049. The worktrees show before they are read, and what shows is no proof](adr/0049-worktrees-show-before-they-are-read.md)
   - [0050. A mission has one branch per repository, and its workers deliver into it](adr/0050-one-branch-per-mission.md)
   - [0051. A message to an agent is stored first, handed over once, and proven](adr/0051-writing-to-an-agent.md)
+  - [0052. The agents that were cut are resumed when the person says so](adr/0052-resuming-the-agents-that-were-cut.md)
   - [0054. The birds are a screen of their own, and draw only facts](adr/0054-the-birds.md)
   - [Template](adr/template.md)
 

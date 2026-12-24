@@ -300,7 +300,7 @@ fn about_a_pane(name: &str) -> bool {
 /// Starts `argv` (a `claude` command) with `--bg` and returns the short id
 /// Claude Code gives the session. `client` is volee's own environment: what
 /// is about the session volee runs in is not passed on.
-pub(super) fn background(
+pub(crate) fn background(
     argv: &[String],
     cwd: &Path,
     env: &[(String, String)],
@@ -339,7 +339,7 @@ fn background_command(
 /// Without the copy it would carry the launch of another agent, so it does not
 /// start: closing its mission could not prove what it left running, and
 /// nothing would say so.
-fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> {
+pub(crate) fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> {
     let mut argv = plan.argv.clone();
     let Some(shared) = &setup.settings else {
         return Ok(argv);
