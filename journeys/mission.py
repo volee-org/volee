@@ -163,7 +163,11 @@ def run(j):
     data = json.loads(j.volee("mission", "ls", "--all", "--json").stdout or "[]")
     j.check("and so does its JSON", any(m.get("name") == mission and m.get("closed_on")
                                         for m in data), data)
-    j.check("`volee ls` still names the mission", mission in j.volee("ls").stdout)
+    # Since 0.21.0 closing stops the mission's agents that are not at work: its idle coordinator
+    # ends (and leaves the list a minute later), so `volee ls` no longer shows it at work.
+    j.check("closing stopped the idle coordinator: it is gone or ended",
+            j.wait(lambda: not listed(j).get(mission, {}).get("alive", False), 60),
+            j.volee("ls").stdout[:400])
     ui.keys("Escape", "Escape")
     ui.keys("1")
     j.check("the rail folds it into closed (1)", ui.sees("closed (1)"))
