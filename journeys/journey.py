@@ -18,6 +18,7 @@ import re
 import shlex
 import shutil
 import signal
+import sqlite3
 import io
 import socket
 import stat
@@ -917,6 +918,30 @@ class Journey:
             with open(log, errors="replace") as handle:
                 self.say("----- {}: the end of the interface log\n{}".format(
                     when, "".join(handle.readlines()[-60:])))
+        self.show_daemon_state(when)
+
+    def show_daemon_state(self, when):
+        """Prints what the daemon knew: the reports to parents, the last hook events and the
+        last Journal lines. The run's directory goes away with it."""
+        reports = os.path.join(self.state_dir, "child-reports.json")
+        if os.path.exists(reports):
+            with open(reports, errors="replace") as handle:
+                self.say("----- {}: child-reports.json\n{}".format(when, handle.read()))
+        database = os.path.join(self.state_dir, "volee.db")
+        if not os.path.exists(database):
+            return
+        try:
+            store = sqlite3.connect("file:" + database + "?mode=ro", uri=True, timeout=5)
+            for title, query in (
+                    ("hook events", "SELECT seq, received_at, event, session_id FROM hook_events "
+                                    "ORDER BY seq DESC LIMIT 60"),
+                    ("Journal", "SELECT at, kind, ok, message FROM journal ORDER BY id DESC LIMIT 40")):
+                self.say("----- {}: the last {}".format(when, title))
+                for row in reversed(store.execute(query).fetchall()):
+                    self.say("  " + "  ".join(str(cell) for cell in row))
+            store.close()
+        except sqlite3.Error as error:  # must not hide the failure
+            self.say("{}: the database is unreadable ({})".format(when, error))
 
     def require(self, what, passed, seen=""):
         """A check the rest of the journey rests on: the journey ends if it fails."""
