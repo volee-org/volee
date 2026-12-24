@@ -10,6 +10,7 @@ and the stored events, never by what the agent says.
 """
 import os
 import stat
+import time
 
 import journey as J
 
@@ -65,9 +66,13 @@ def run(j):
             and open(marker, encoding="utf-8").read().split()[:2] == ["main", branch],
             os.path.exists(marker) and open(marker, encoding="utf-8").read())
 
-    # The tool runs in the terminal volee suspends, then volee comes back.
+    # The tool runs in a popup and ends by itself, then volee comes back.
     j.check("and the diff of the file shows in the terminal", ui.sees("+first", name))
     j.require("volee comes back to the work", ui.sees("SUMMARY", "COMMITS", timeout=30))
+
+    # A key typed within 0.3 s of the end of the tool was meant for it, and volee drops
+    # it (ADR 0039): nobody reads the screen that came back that fast.
+    time.sleep(0.6)
 
     # r: the review, an opinion.
     ui.keys("r")
