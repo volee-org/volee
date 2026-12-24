@@ -29,6 +29,7 @@ use volee_proto::act::{
     AnswerAgent, AnswerParams, Decide, DecideParams, Decision, IgnoreProject, JournalList,
     JournalParams, ProjectsIgnore,
 };
+use volee_proto::anomaly::{Anomalies, Anomaly, AnomalyKind};
 use volee_proto::between::{Between, BetweenParams};
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
@@ -1107,6 +1108,19 @@ async fn the_reports_on_a_project_ignored_since_are_not_shown() {
         messages.iter().filter(|m| m.by_volee).count()
     };
     assert_eq!(told().await, 1);
+    // And one that failed, for `volee anomalies`.
+    let state = running.work.parent().unwrap().join("volee");
+    let file = files_named(&state, "child-reports.json").pop().unwrap();
+    let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    kept["reports"][0]["state"] = json!("not-delivered");
+    std::fs::write(&file, kept.to_string()).unwrap();
+    let wrong = async || {
+        let call = running.client.call::<Anomalies>(Empty {});
+        let found = call.await.unwrap().anomalies;
+        let failed = |a: &&Anomaly| a.kind == AnomalyKind::NotDelivered;
+        found.iter().filter(failed).count()
+    };
+    assert_eq!(wrong().await, 1);
     let ignored = IgnoreProject {
         path: running.work.clone(),
         reason: None,
@@ -1117,6 +1131,7 @@ async fn the_reports_on_a_project_ignored_since_are_not_shown() {
         .await
         .unwrap();
     assert_eq!(told().await, 0);
+    assert_eq!(wrong().await, 0);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
