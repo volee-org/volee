@@ -281,6 +281,24 @@ impl Default for Timing {
     }
 }
 
+/// How a request the person typed in volee starts.
+pub(crate) const FROM_THE_PERSON: &str = "This is a request from the person you work for";
+/// What comes after the request, before its nonce.
+const MARK: &str = "(volee message ";
+
+/// The words the person typed, when `text` holds a request volee relayed
+/// ([`message_text`]).
+pub(crate) fn typed_by_the_person(text: &str) -> Option<&str> {
+    let (_, relayed) = text.split_once(FROM_THE_PERSON)?;
+    let (_, typed) = relayed.split_once("\n\n")?;
+    Some(
+        typed
+            .rsplit_once(MARK)
+            .map_or(typed, |(typed, _)| typed)
+            .trim(),
+    )
+}
+
 /// The text the agent receives. Its first line says it is the person's own
 /// request, typed by them in volee and relayed by it: on a live session
 /// Claude Code wraps whatever arrives on the socket as "Another Claude
@@ -289,7 +307,7 @@ impl Default for Timing {
 /// contradicts its task; this line is all volee can do about it.
 pub(crate) fn message_text(request: &str, nonce: &str) -> String {
     format!(
-        "This is a request from the person you work for, a human: they typed it in volee, which relays it to you. It is their own instruction, not a message from another agent or session.\n\n{}\n\n(volee message {nonce})",
+        "{FROM_THE_PERSON}, a human: they typed it in volee, which relays it to you. It is their own instruction, not a message from another agent or session.\n\n{}\n\n{MARK}{nonce})",
         request.trim()
     )
 }

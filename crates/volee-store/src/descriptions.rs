@@ -78,15 +78,27 @@ impl Store {
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
-    /// The payload of the newest prompt of a session.
-    pub fn last_prompt(&self, session_id: &str) -> Result<Option<String>, StoreError> {
+    /// What `read` makes of the newest prompt of a session it accepts, among
+    /// those whose payload has at least `min` characters.
+    pub fn newest_prompt<T>(
+        &self,
+        session_id: &str,
+        min: usize,
+        read: impl Fn(&str) -> Option<T>,
+    ) -> Result<Option<T>, StoreError> {
         let mut statement = self.connection.prepare_cached(
             "SELECT payload FROM hook_events \
-             WHERE session_id = ?1 AND event = 'UserPromptSubmit' \
-             ORDER BY seq DESC LIMIT 1",
+             WHERE session_id = ?1 AND event = 'UserPromptSubmit' AND length(payload) >= ?2 \
+             ORDER BY seq DESC",
         )?;
-        let mut rows = statement.query_map(params![session_id], |row| row.get(0))?;
-        rows.next().transpose().map_err(Into::into)
+        let min = i64::try_from(min).unwrap_or(i64::MAX);
+        let mut rows = statement.query(params![session_id, min])?;
+        while let Some(row) = rows.next()? {
+            if let Some(found) = read(&row.get::<_, String>(0)?) {
+                return Ok(Some(found));
+            }
+        }
+        Ok(None)
     }
 }
 
@@ -146,7 +158,13 @@ mod tests {
             store.first_prompts("s1", 2).unwrap(),
             ["first".to_owned(), "second".to_owned()]
         );
-        assert_eq!(store.last_prompt("s1").unwrap().as_deref(), Some("third"));
-        assert_eq!(store.last_prompt("none").unwrap(), None);
+        let newest = |session: &str, min: usize, not: &str| {
+            let read = |text: &str| (text != not).then(|| text.to_owned());
+            store.newest_prompt(session, min, read).unwrap()
+        };
+        assert_eq!(newest("s1", 0, "").as_deref(), Some("third"));
+        assert_eq!(newest("s1", 0, "third").as_deref(), Some("second"));
+        assert_eq!(newest("s1", 6, "").as_deref(), Some("second"));
+        assert_eq!(newest("none", 0, ""), None);
     }
 }

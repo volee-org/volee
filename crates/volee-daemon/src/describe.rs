@@ -19,7 +19,8 @@
 //! * One call per agent, then one more only when what the line was written
 //!   from changed (a new long request, a language asked for), and never twice
 //!   within [`REWRITE_AFTER`].
-//! * A call that failed is retried after [`RETRY_AFTER`], and meanwhile the
+//! * A call that failed is tried again after [`RETRY_AFTER`], then twice as
+//!   long each time, [`CALLS_MAX`] calls at most for one task. Meanwhile the
 //!   excerpt is shown.
 //! * The run carries no tools and no hooks, the name prefix
 //!   [`SESSION_PREFIX`] (the agents view never lists it) and works in a
@@ -45,8 +46,11 @@ pub(crate) const SESSION_PREFIX: &str = "volee-describe";
 
 /// A line is written again no sooner than this after the last one.
 const REWRITE_AFTER: i64 = 30 * 60 * 1000;
-/// A line that fell back to the excerpt is tried again after this.
+/// A line that fell back to the excerpt is tried again after this, then after
+/// twice as long each time.
 const RETRY_AFTER: i64 = 10 * 60 * 1000;
+/// How many calls may fail for one task before volee keeps the excerpt.
+const CALLS_MAX: usize = 5;
 /// How long after a change the agents are read, so that a burst of hooks is
 /// read once.
 const SETTLE: Duration = Duration::from_secs(1);
@@ -66,7 +70,8 @@ const ASKED: usize = 50;
 const FIRST_PROMPTS: u32 = 8;
 /// The prefix of a basis whose line is a name, not a task.
 const NAMED: &str = "n:";
-/// The suffix of a basis whose line is an excerpt because the call failed.
+/// The suffix of a basis whose line is an excerpt because the call failed,
+/// once for each call that did.
 const FAILED: char = '!';
 
 /// Whether a session is a description run of the daemon's own.
@@ -102,8 +107,8 @@ pub(crate) struct Inputs {
     pub(crate) launch_task: Option<String>,
     /// The raw payloads of its oldest prompts.
     pub(crate) first_prompts: Vec<String>,
-    /// The raw payload of its newest prompt.
-    pub(crate) last_prompt: Option<String>,
+    /// Its newest long request ([`brief_in`]), whatever was said since.
+    pub(crate) last_brief: Option<String>,
     /// The name of the session.
     pub(crate) name: Option<String>,
     /// Its place in the tree of work, when volee launched it as part of it.
@@ -127,9 +132,20 @@ fn request_in(payload: &str) -> Option<String> {
     request_text(text)
 }
 
-/// `text` when it is a request: not a notification, a reminder, or a bare
-/// command, and long enough to say something.
+/// The text of a prompt payload, when it is a request long enough to be a new
+/// brief.
+fn brief_in(payload: &str) -> Option<String> {
+    request_in(payload).filter(|text| text.chars().count() >= NEW_BRIEF)
+}
+
+/// `text` when it is a request: not a notification, a reminder, a report of
+/// volee's or a bare command, and long enough to say something. Of a request
+/// volee relayed, only what the person typed counts.
 fn request_text(text: &str) -> Option<String> {
+    let text = crate::actions::fix::typed_by_the_person(text).unwrap_or(text);
+    if text.contains(crate::reports::LETTER) {
+        return None;
+    }
     let text = text.trim();
     let lowered = text.to_lowercase();
     let machine = [
@@ -163,15 +179,14 @@ pub(crate) fn source_of(inputs: &Inputs) -> Option<Source> {
     let first = inputs.first_prompts.iter().find_map(|p| request_in(p));
     if let Some(first) = first {
         let latest = inputs
-            .last_prompt
-            .as_deref()
-            .and_then(request_in)
-            .filter(|latest| latest.chars().count() >= NEW_BRIEF && *latest != first);
+            .last_brief
+            .as_ref()
+            .filter(|latest| **latest != first);
         return Some(task(match latest {
             Some(latest) => format!(
                 "{}\n\nLatest request:\n{}",
                 clip_chars(&first, TASK_MAX / 2),
-                clip_chars(&latest, TASK_MAX / 2)
+                clip_chars(latest, TASK_MAX / 2)
             ),
             None => first,
         }));
@@ -463,6 +478,9 @@ impl Writer for ClaudeWriter {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Looked {
     events: u64,
+    /// The count stops at the newest events the daemon reads: past them only
+    /// the time says that something happened.
+    last_event_at: Option<i64>,
     launch_task: Option<String>,
 }
 
@@ -476,6 +494,8 @@ pub(crate) struct Descriptions {
     /// Grows when a line was written.
     changed: watch::Sender<u64>,
     looked: Mutex<HashMap<String, Looked>>,
+    /// When the first line that waits for its time is due.
+    next: Mutex<Option<i64>>,
 }
 
 impl std::fmt::Debug for Descriptions {
@@ -507,6 +527,7 @@ impl Descriptions {
             claude_settings,
             changed: watch::channel(0).0,
             looked: Mutex::default(),
+            next: Mutex::default(),
         })
     }
 
@@ -548,7 +569,10 @@ impl Descriptions {
             first_prompts: store
                 .first_prompts(&card.session_id, FIRST_PROMPTS)
                 .unwrap_or_default(),
-            last_prompt: store.last_prompt(&card.session_id).ok().flatten(),
+            last_brief: store
+                .newest_prompt(&card.session_id, NEW_BRIEF, brief_in)
+                .ok()
+                .flatten(),
             name: card.name.clone(),
             place: launch.map(|record| record.kind),
         }
@@ -571,6 +595,7 @@ impl Descriptions {
         let stored = self.lock().descriptions().unwrap_or_default();
         let language = self.language();
         let mut written = 0;
+        let mut next: Option<i64> = None;
         for card in cards.iter().filter(|card| card.alive) {
             if crate::review::is_review_session(card.name.as_deref())
                 || is_description_session(card.name.as_deref())
@@ -583,6 +608,7 @@ impl Descriptions {
                 .and_then(|record| record.task.clone());
             let looked = Looked {
                 events: card.hooks.events,
+                last_event_at: card.hooks.last_event_at,
                 launch_task,
             };
             let unchanged = self
@@ -601,12 +627,21 @@ impl Descriptions {
             };
             let basis = basis_of(&source, language.key());
             let stored = stored.get(&card.session_id);
-            if !due(stored, &basis, now()) {
-                self.looked
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .insert(card.session_id.clone(), looked);
-                continue;
+            match due(stored, &basis) {
+                Due::Now => {}
+                Due::At(at) if at <= now() => {}
+                // Looked at again when its time comes, with or without a hook.
+                Due::At(at) => {
+                    next = Some(next.map_or(at, |next| next.min(at)));
+                    continue;
+                }
+                Due::Never => {
+                    self.looked
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .insert(card.session_id.clone(), looked);
+                    continue;
+                }
             }
             let line = self.line(&source, &language);
             let by = if line.by_model { "model" } else { "excerpt" };
@@ -614,15 +649,24 @@ impl Descriptions {
                 text: line.text,
                 by: by.to_owned(),
                 basis: if line.failed {
-                    format!("{basis}{FAILED}")
+                    let before = stored
+                        .map(|stored| failures(&stored.basis))
+                        .filter(|(failed, _)| *failed == basis)
+                        .map_or(0, |(_, calls)| calls);
+                    format!("{basis}{}", FAILED.to_string().repeat(before + 1))
                 } else {
                     basis
                 },
                 written_at: now(),
             };
+            let again = due(Some(&kept), &kept.basis.replace(FAILED, ""));
             match self.lock().put_description(&card.session_id, &kept) {
                 Ok(()) => {
                     written += 1;
+                    if let Due::At(at) = again {
+                        next = Some(next.map_or(at, |next| next.min(at)));
+                        continue;
+                    }
                     self.looked
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner)
@@ -631,10 +675,21 @@ impl Descriptions {
                 Err(error) => tracing::warn!(%error, "cannot keep a description"),
             }
         }
+        *self.next.lock().unwrap_or_else(PoisonError::into_inner) = next;
         if written > 0 {
             self.changed.send_modify(|count| *count += 1);
         }
         written
+    }
+
+    /// Waits until a line that waited is due; for ever when none does.
+    async fn wait(&self) {
+        let next = *self.next.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(at) = next else {
+            return std::future::pending().await;
+        };
+        let left = u64::try_from(at - now()).unwrap_or(0);
+        tokio::time::sleep(Duration::from_millis(left)).await;
     }
 
     /// The line for a source: the model's, or the excerpt.
@@ -674,21 +729,38 @@ impl Descriptions {
     }
 }
 
-/// Whether a line must be written now, given the one stored.
-fn due(stored: Option<&StoredDescription>, basis: &str, at: i64) -> bool {
+/// When a line must be written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Due {
+    Now,
+    At(i64),
+    /// Not before what it is written from changes.
+    Never,
+}
+
+/// A basis without its marks of failure, and how many calls failed for it.
+fn failures(basis: &str) -> (&str, usize) {
+    let task = basis.trim_end_matches(FAILED);
+    (task, basis.len() - task.len())
+}
+
+/// When the line of `basis` must be written, given the one stored.
+fn due(stored: Option<&StoredDescription>, basis: &str) -> Due {
     let Some(stored) = stored else {
-        return true;
+        return Due::Now;
     };
     if stored.basis.starts_with(NAMED) && !basis.starts_with(NAMED) {
-        return true;
+        return Due::Now;
     }
-    let age = at.saturating_sub(stored.written_at);
-    if let Some(wanted) = stored.basis.strip_suffix(FAILED) {
+    match failures(&stored.basis) {
+        (written, 0) if written == basis => Due::Never,
+        (_, 0) => Due::At(stored.written_at.saturating_add(REWRITE_AFTER)),
         // The call failed: the excerpt stands in, and a call is tried again
         // later, or at once for a new task.
-        return wanted != basis || age >= RETRY_AFTER;
+        (failed, _) if failed != basis => Due::Now,
+        (_, calls) if calls >= CALLS_MAX => Due::Never,
+        (_, calls) => Due::At(stored.written_at.saturating_add(RETRY_AFTER << (calls - 1))),
     }
-    stored.basis != basis && age >= REWRITE_AFTER
 }
 
 /// A line and how it was made.
@@ -724,6 +796,7 @@ pub(crate) async fn watch(
             moved = readings.changed() => if moved.is_err() { return },
             moved = hooks.changed() => if moved.is_err() { return },
             moved = launches.changed() => if moved.is_err() { return },
+            () = descriptions.wait() => {}
             _ = stop.changed() => return,
         }
         // A burst of hooks is read once.
@@ -803,12 +876,12 @@ mod tests {
         let long = format!("Now also rewrite the whole {}", "documentation ".repeat(20));
         let mut inputs = Inputs {
             first_prompts: vec![prompt_payload("Write the migration guide for the protocol")],
-            last_prompt: Some(prompt_payload(&long)),
+            last_brief: brief_in(&prompt_payload(&long)),
             ..Inputs::default()
         };
         let source = source_of(&inputs).unwrap();
         assert!(source.text.contains("Latest request"), "{}", source.text);
-        inputs.last_prompt = Some(prompt_payload("go on with the second part please"));
+        inputs.last_brief = brief_in(&prompt_payload("go on with the second part please"));
         assert!(!source_of(&inputs).unwrap().text.contains("Latest request"));
     }
 
@@ -1184,6 +1257,114 @@ mod tests {
         let rig = self::rig(off, fake.clone());
         rig.prompt("s1", "Fix the login redirect for good");
         assert_eq!(rig.service.refresh(&[card("s1", "w", 1)]), 0);
+    }
+
+    #[test]
+    fn the_words_of_volee_are_not_a_task_the_persons_inside_them_are() {
+        let report = crate::reports::letter(&[], Some("ab12"), "volee");
+        assert_eq!(request_text(&report), None);
+        let relayed = |text: &str| crate::actions::fix::message_text(text, "ab12");
+        assert_eq!(request_text(&relayed("go on")), None);
+        let asked = "Fix the login redirect, then the docs";
+        assert_eq!(request_text(&relayed(asked)).as_deref(), Some(asked));
+        // Claude Code writes words of its own around what comes from another session.
+        let wrapped = format!("Another session sent a message:\n{}", relayed(asked));
+        assert_eq!(request_text(&wrapped).as_deref(), Some(asked));
+    }
+
+    #[test]
+    fn a_short_prompt_after_a_new_brief_does_not_bring_the_first_task_back() {
+        let fake = Fake::saying("Reprend la documentation");
+        let rig = rig(volee_config::Descriptions::default(), fake.clone());
+        rig.prompt("s1", "Write the migration guide for the new protocol");
+        rig.prompt(
+            "s1",
+            &format!("Now rewrite {}", "the whole documentation ".repeat(12)),
+        );
+        assert_eq!(rig.service.refresh(&[card("s1", "w", 2)]), 1);
+        assert!(fake.prompts.lock().unwrap()[0].contains("the whole documentation"));
+        for (n, short) in ["go on", "yes, do the second part too please"]
+            .into_iter()
+            .enumerate()
+        {
+            rig.prompt("s1", short);
+            rig.age("s1", REWRITE_AFTER + 1);
+            let events = 3 + n as u64;
+            assert_eq!(
+                rig.service.refresh(&[card("s1", "w", events)]),
+                0,
+                "{short}"
+            );
+        }
+        assert_eq!(fake.calls(), 1);
+    }
+
+    #[test]
+    fn a_new_brief_is_seen_when_the_count_of_hooks_no_longer_grows() {
+        let fake = Fake::saying("Reprend la documentation");
+        let rig = rig(volee_config::Descriptions::default(), fake.clone());
+        // The daemon reads the newest 500 events of a session: it counts no further.
+        let full = |at: i64| {
+            let mut card = card("s1", "w", 500);
+            card.hooks.last_event_at = Some(at);
+            [card]
+        };
+        rig.prompt("s1", "Write the migration guide for the new protocol");
+        assert_eq!(rig.service.refresh(&full(1)), 1);
+        rig.age("s1", REWRITE_AFTER + 1);
+        assert_eq!(rig.service.refresh(&full(1)), 0);
+        rig.prompt(
+            "s1",
+            &format!("Now rewrite {}", "the whole documentation ".repeat(12)),
+        );
+        assert_eq!(rig.service.refresh(&full(2)), 1);
+    }
+
+    #[test]
+    fn what_waits_for_its_time_is_done_without_a_new_hook() {
+        // A call that failed.
+        let fake = Fake::failing();
+        let failing = rig(volee_config::Descriptions::default(), fake.clone());
+        failing.prompt("s1", "Fix the login redirect. Then the docs.");
+        let cards = [card("s1", "w", 1)];
+        assert_eq!(failing.service.refresh(&cards), 1);
+        assert_eq!(failing.service.refresh(&cards), 0);
+        let next = failing.service.next.lock().unwrap().unwrap();
+        assert!((next - now() - RETRY_AFTER).abs() < 5000, "it wakes for it");
+        failing.age("s1", RETRY_AFTER + 1);
+        assert_eq!(failing.service.refresh(&cards), 1);
+        assert_eq!(fake.calls(), 2);
+        // A brief that came too soon after the last line.
+        let fake = Fake::saying("Reprend la documentation");
+        let early = rig(volee_config::Descriptions::default(), fake.clone());
+        early.prompt("s1", "Write the migration guide for the new protocol");
+        assert_eq!(early.service.refresh(&cards), 1);
+        early.prompt(
+            "s1",
+            &format!("Now rewrite {}", "the whole documentation ".repeat(12)),
+        );
+        let cards = [card("s1", "w", 2)];
+        assert_eq!(early.service.refresh(&cards), 0);
+        early.age("s1", REWRITE_AFTER + 1);
+        assert_eq!(early.service.refresh(&cards), 1);
+    }
+
+    #[test]
+    fn a_call_that_keeps_failing_is_given_up_until_the_task_changes() {
+        let fake = Fake::failing();
+        let rig = rig(volee_config::Descriptions::default(), fake.clone());
+        rig.prompt("s1", "Fix the login redirect. Then the docs.");
+        for hook in 1..30 {
+            rig.service.refresh(&[card("s1", "w", hook)]);
+            rig.age("s1", 24 * 60 * 60 * 1000);
+        }
+        assert_eq!(fake.calls(), CALLS_MAX);
+        rig.prompt(
+            "s1",
+            &format!("Now rewrite {}", "the whole documentation ".repeat(12)),
+        );
+        rig.service.refresh(&[card("s1", "w", 40)]);
+        assert_eq!(fake.calls(), CALLS_MAX + 1);
     }
 
     // -- what a good line is -----------------------------------------------

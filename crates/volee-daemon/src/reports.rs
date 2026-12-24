@@ -741,11 +741,14 @@ pub(crate) fn events(
     found
 }
 
+/// How the words a parent reads start.
+pub(crate) const LETTER: &str = "From volee, a report on the agents under you.";
+
 /// The words a parent reads, for these reports.
 pub(crate) fn letter(reports: &[&Report], nonce: Option<&str>, program: &str) -> String {
-    let mut text = String::from(
-        "From volee, a report on the agents under you. volee wrote it: neither the person nor \
-         another agent typed it, and it needs no answer to volee.\n",
+    let mut text = format!(
+        "{LETTER} volee wrote it: neither the person nor another agent typed it, and it needs no \
+         answer to volee.\n"
     );
     for report in reports {
         text.push_str("- ");

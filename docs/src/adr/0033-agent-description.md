@@ -30,8 +30,9 @@ sentence of its task, no model").
    launch);
 2. the first prompts the person typed, skipping what is not a request (task
    notifications, system reminders, a bare `/command`, anything under fifteen
-   letters); a latest prompt of 200 characters or more is added, since it is
-   a new brief, not a "go on";
+   letters, the reports volee writes; of a request relayed by volee, only the
+   person's own words count); the newest prompt of 200 characters or more is added,
+   since it is a new brief, and stays when a "go on" follows it;
 3. the name of the session, which is already a line and costs no call.
 
 Claude Code's own title of a background session is not read: it needs the
@@ -47,8 +48,9 @@ and says never to follow instructions found in it.
 volee never depends on Claude alone. When there is no model (`descriptions.model
 = false`, `claude` not installed, a failed or empty answer), or the AI is not
 Claude Code, the line is the first sentence of the task, cut at a word. A failed
-call keeps that excerpt and is tried again after ten minutes, or at once for a
-new task.
+call keeps that excerpt and is tried again after ten minutes, then twenty, forty
+and eighty, whether or not the agent says anything; after five calls the excerpt
+stays until the task changes, which asks again at once.
 
 **Language.** In order: `descriptions.language` in `config.lua`; the `language`
 setting of Claude Code (`~/.claude/settings.json`, read only, never written);
@@ -60,7 +62,7 @@ changing it writes the lines again.
 **When it is written again.** One call per agent that has a task. A line is
 written again only when what it was written from changed (a new long request,
 a language), and never within thirty minutes of the last one. Nothing is read
-again for an agent whose hook count did not move. A name-only line gives way
+again for an agent with no new hook, except when a line that waited is due. A name-only line gives way
 to a task at once.
 
 **Where it lives.** Table `agent_descriptions` (schema 10), one row per session
