@@ -1,0 +1,240 @@
+//! Invented agents: nothing here comes from a real machine.
+
+use super::flock::{Flock, Member, Mission, State, Worker};
+use super::look::{Eye, Look, Plumage, Pose, Rank, Size, draw};
+use super::paint::{CLEAR, Fineness, Ink, WOOD, hue, mix};
+use super::scene::Scene;
+
+fn member(id: &str, name: &str, state: State, commits: u32) -> Member {
+    Member {
+        id: id.into(),
+        name: name.into(),
+        state,
+        commits,
+    }
+}
+
+fn mission(name: &str, workers: &[(&str, State, u32)]) -> Mission {
+    Mission {
+        name: name.into(),
+        coordinator: Some(member(&format!("coord-{name}"), name, State::Awake, 0)),
+        workers: workers
+            .iter()
+            .map(|&(n, s, c)| Worker {
+                member: member(&format!("{name}/{n}"), n, s, c),
+                launched: Vec::new(),
+            })
+            .collect(),
+    }
+}
+
+/// Four missions, thirteen birds: the flock of the first drawings.
+pub fn small_flock() -> Flock {
+    use State::{Blocked, Finished, Resting, Working};
+    let mut docs = mission("docs", &[("guide", Working, 11)]);
+    docs.workers[0].launched = vec![
+        member("docs/guide/1", "proofread", State::Awake, 0),
+        member("docs/guide/2", "screenshots", Resting, 0),
+    ];
+    Flock {
+        leads: vec![member("lead", "lead", State::Awake, 0)],
+        missions: vec![
+            mission(
+                "basket",
+                &[("basket-api", Working, 9), ("basket-tests", Finished, 18)],
+            ),
+            mission("search", &[("index", Working, 6), ("filters", Resting, 12)]),
+            mission(
+                "sign-in",
+                &[("sessions", Blocked, 7), ("second-factor", Working, 14)],
+            ),
+            docs,
+        ],
+    }
+}
+
+/// Six missions, thirty birds.
+pub fn crowd() -> Flock {
+    use State::{Blocked, Finished, Resting, Working};
+    let states = [
+        Working, Working, Finished, Resting, Working, Working, Blocked, Working, Finished,
+    ];
+    let missions = [
+        ("basket", &["api", "tests", "prices", "stock"][..]),
+        ("search", &["index", "filters", "sorting", "synonyms"]),
+        ("sign-in", &["sessions", "text-code", "email", "rights"]),
+        ("docs", &["guide", "captures", "english", "examples"]),
+        ("payment", &["cards", "invoices", "taxes", "credits"]),
+        ("mobile", &["menu", "photos", "offline"]),
+    ];
+    Flock {
+        leads: vec![member("lead", "lead", State::Awake, 0)],
+        missions: missions
+            .iter()
+            .enumerate()
+            .map(|(i, (name, workers))| {
+                let workers: Vec<(&str, State, u32)> = workers
+                    .iter()
+                    .enumerate()
+                    .map(|(j, w)| {
+                        (
+                            *w,
+                            states[(i * 4 + j * 5) % 9],
+                            3 + (i as u32 * 5 + j as u32 * 3) % 8,
+                        )
+                    })
+                    .collect();
+                mission(name, &workers)
+            })
+            .collect(),
+    }
+}
+
+fn worker<'a>(flock: &'a mut Flock, id: &str) -> Option<&'a mut Member> {
+    flock
+        .missions
+        .iter_mut()
+        .flat_map(|m| &mut m.workers)
+        .map(|w| &mut w.member)
+        .find(|m| m.id == id)
+}
+
+/// How long the little story lasts, in ticks.
+pub const STORY: u32 = 520;
+
+/// What happens at tick `t` of the story: a message, a question, a commit, a finished work, a
+/// version. `flock` is what the scene was told last.
+pub fn story(scene: &mut Scene, flock: &mut Flock, t: u32) {
+    let ids: Vec<String> = flock
+        .missions
+        .iter()
+        .flat_map(|m| m.workers.iter().map(|w| w.member.id.clone()))
+        .collect();
+    let working = |flock: &mut Flock, skip: usize| {
+        ids.iter()
+            .filter(|id| worker(flock, id).is_some_and(|m| m.state == State::Working))
+            .nth(skip)
+            .cloned()
+    };
+    match t {
+        10 => {
+            let to = format!("coord-{}", flock.missions[0].name);
+            scene.message(&ids[0], &to, "The route is ready, three tests added.");
+        }
+        105 => {
+            let from = format!("coord-{}", flock.missions[1].name);
+            scene.message(&from, "lead", "The index is four times faster.");
+        }
+        200 => {
+            if let Some(id) = working(flock, 2) {
+                if let Some(m) = worker(flock, &id) {
+                    m.state = State::Waiting;
+                }
+                scene.update(flock.clone());
+                scene.select(Some(&id));
+                scene.say(&id, "Text message or application for the code?", 0);
+            }
+        }
+        270 => {
+            let waiting: Vec<String> = ids
+                .iter()
+                .filter(|id| worker(flock, id).is_some_and(|m| m.state == State::Waiting))
+                .cloned()
+                .collect();
+            for id in waiting {
+                if let Some(m) = worker(flock, &id) {
+                    m.state = State::Working;
+                }
+                scene.update(flock.clone());
+                scene.say(&id, "Thank you, I go on.", 28);
+            }
+            scene.select(None);
+        }
+        284 => {
+            for w in &mut flock.missions[0].workers {
+                w.member.state = State::Finished;
+            }
+            scene.update(flock.clone());
+        }
+        300 => scene.publish(Some(0), "Basket is out. Off we go!", true),
+        468 => {
+            for w in &mut flock.missions[0].workers {
+                w.member.state = State::Working;
+                w.member.commits = 1;
+            }
+            scene.update(flock.clone());
+        }
+        _ if t % 40 == 24 => {
+            if let Some(id) = working(flock, (t / 40) as usize % 3)
+                && let Some(m) = worker(flock, &id)
+            {
+                m.commits += 1;
+                scene.update(flock.clone());
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Every state of a plumage at every size, on a plain ground: width, height and pixels. To look at
+/// the drawings themselves, before any terminal.
+pub fn sheet(plumage: Plumage, fine: Fineness) -> (usize, usize, Vec<Ink>) {
+    let k = fine.grain();
+    let (w, h) = (270 * k, 178 * k);
+    let mut px = vec![0x1e1e36; (w * h) as usize];
+    let rows = [
+        (100, Rank::Worker, 30),
+        (120, Rank::Coordinator, 66),
+        (150, Rank::Lead, 108),
+        (74, Rank::Worker, 132),
+        (60, Rank::Worker, 154),
+        (40, Rank::Worker, 170),
+    ];
+    let columns = [
+        (Pose::Sit, Eye::Open, State::Awake, hue::BLUE),
+        (Pose::Reach, Eye::Open, State::Working, hue::YELLOW),
+        (Pose::Peck, Eye::Open, State::Working, hue::YELLOW),
+        (Pose::Sleep, Eye::Closed, State::Resting, hue::MAUVE),
+        (Pose::Proud, Eye::Happy, State::Finished, hue::GREEN),
+        (Pose::Low, Eye::Cross, State::Blocked, hue::TEAL),
+        (Pose::Up, Eye::Wide, State::Waiting, hue::RED),
+    ];
+    for (size, rank, y) in rows {
+        for (i, (pose, eye, state, coat)) in columns.into_iter().enumerate() {
+            let coat = match state {
+                State::Resting => mix(coat, 0x565a92, 0.5),
+                State::Blocked => mix(coat, 0x7f8198, 0.6),
+                _ => coat,
+            };
+            let look = Look {
+                size: Size(size),
+                coat,
+                pose,
+                eye,
+                lamp: state.lamp(),
+                rank,
+                scarf: (rank == Rank::Coordinator).then_some(hue::PEACH),
+                dir: 1,
+                beat: 0,
+                air: false,
+                twig: state == State::Working,
+                ruffled: state == State::Blocked,
+            };
+            let x = 22 + i as i32 * 38;
+            for q in -10 * k..10 * k {
+                for j in 0..k {
+                    px[((y * k + j) * w + x * k + q) as usize] = WOOD[2];
+                }
+            }
+            let g = draw(plumage, &look, fine);
+            for (q, &c) in g.px.iter().enumerate() {
+                let (i, j) = (q as i32 % g.w, q as i32 / g.w);
+                let (px_x, px_y) = (x * k - g.ax + i, y * k - g.ay + j);
+                if c != CLEAR && px_x >= 0 && px_x < w && px_y >= 0 && px_y < h {
+                    px[(px_y * w + px_x) as usize] = c;
+                }
+            }
+        }
+    }
+    (w as usize, h as usize, px)
+}
