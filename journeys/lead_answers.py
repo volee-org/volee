@@ -7,6 +7,8 @@ in the sandbox beta.
   the tool comes back with the answer and the worker ends its turn. The coordinator only hears of
   it. The Journal and `volee events` say which lead answered.
 - On, by a coordinator: its own `volee answer` is refused, and the lead still answers.
+- On, with a lead that cannot answer (in the middle of a command): no sound for two minutes,
+  then one, and the person answers.
 - Off, written in config.lua while the daemon runs: the lead's `volee answer` is refused, the
   person's card stays, and the person answers it.
 Judged by transcripts (the tool's result, volee's own output) and events, never by a word in
@@ -149,6 +151,36 @@ def run(j):
         lambda: came_back(child, "blue"), 300, 2), child.tool_calls("AskUserQuestion"))
     said = answered_events(child)
     j.check("once, and by the lead", [e["by"] for e in said] == ["lead"], said)
+
+    # ---- 2b. on, the lead cannot answer: the question comes back to the person -------------------
+    # It is in the middle of a command, so it reads no report: only the clock makes this ring.
+    go = os.path.join(j.workdir, "go-busy")
+    other, worker = j.prefix + "-busy", j.prefix + "-busy-w"
+    before = len(sounds())
+    launch(["lead", other, "Run exactly these two Bash commands, one after the other, each in the "
+            "foreground with a timeout of 600000 ms, then end your turn. First: " + asker_of(worker)
+            + " . Second: until [ -f " + go + " ]; do sleep 1; done . Do nothing else, then or "
+            "later: no other command, no answer to any question."])
+    busy, child = agent(other), agent(worker)
+    j.require("the worker of a busy lead asks", j.wait(
+        lambda: child.tool_calls("AskUserQuestion"), 240, 0.5))
+    asked = time.time()
+    j.require("its lead is in the middle of a command", j.wait(
+        lambda: any(go in json.dumps(c["input"]) and c["result"] is None
+                    for c in busy.tool_calls("Bash")), 60, 1))
+    j.require("the worker is straight under that lead", j.wait(
+        lambda: listed(j).get(worker, {}).get("parent") == busy.session_id, 30, 2))
+    j.wait(lambda: False, max(0, 100 - (time.time() - asked)))
+    j.check("100 s later nothing rang", len(sounds()) == before, sounds())
+    rang = j.wait(lambda: len(sounds()) == before + 1, 60, 0.5)
+    j.check("nobody answered: it rang for the person after {:.0f} s".format(time.time() - asked),
+            rang, sounds())
+    done = j.volee("answer", worker, "red")
+    j.check("the person answers it, with the setting on", done.returncode == 0,
+            (done.stdout[:200], done.stderr[:300]))
+    j.check("and the question tool comes back with their answer", j.wait(
+        lambda: came_back(child, "red"), 120, 2), child.tool_calls("AskUserQuestion"))
+    J.write_text(go, "")
 
     # ---- 3. off, while the daemon runs: the lead is refused, the person's card stays ------------
     j.config(OFF + sound)
