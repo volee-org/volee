@@ -335,6 +335,8 @@ pub struct App {
     pub(crate) note: Option<String>,
     /// What was said while the person was typing, oldest first.
     pub(crate) unheard: std::collections::VecDeque<Report>,
+    /// Until when `note` outlives the keys typed: it was said by itself.
+    pub(crate) note_until: i64,
     /// The multiplexer volee runs in, for the top bar.
     pub inside: Option<&'static str>,
     /// The invented machine of the demo, when this interface is one.
@@ -1238,7 +1240,9 @@ impl App {
         let effect = if self.live.is_some() {
             self.live_key(key)
         } else {
-            self.note = None;
+            if self.now >= self.note_until {
+                self.note = None;
+            }
             let effect = self.press(key);
             self.arm();
             self.played(effect)

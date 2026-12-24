@@ -7,7 +7,17 @@ use crate::act::Mode;
 use crate::app::{App, Effect, Overlay, Report};
 use crate::terminal::Attach;
 
+/// How long a word said by itself stays while the person types on.
+const HEARD_MS: i64 = 5_000;
+
 impl App {
+    /// Says `words` in the bottom line, long enough to be read by someone who
+    /// goes on typing.
+    fn mention(&mut self, words: String) {
+        self.note = Some(words);
+        self.note_until = self.now + HEARD_MS;
+    }
+
     /// Whether the person is typing, choosing or reading something that a
     /// window, or a view opened by itself, would take from them.
     pub(crate) fn hands_full(&self) -> bool {
@@ -23,7 +33,7 @@ impl App {
     /// soon as nothing is, with its first line at the bottom meanwhile.
     pub(crate) fn hear(&mut self, report: Report) {
         if self.hands_full() || !self.unheard.is_empty() {
-            self.note = Some(match report.lines.first() {
+            self.mention(match report.lines.first() {
                 Some(line) => format!("{}: {line}", report.title),
                 None => report.title.clone(),
             });
@@ -68,7 +78,7 @@ impl App {
         if self.waits_for_launch(&attach.name) {
             return Some(self.open_terminal(attach, None));
         }
-        self.note = Some(format!("{} started: ↵ on it opens it.", attach.name));
+        self.mention(format!("{} started: ↵ on it opens it.", attach.name));
         None
     }
 }
@@ -171,7 +181,12 @@ mod tests {
         assert_eq!(app.launched_here(attach()), None);
         assert!(app.live.is_none());
         assert_eq!(typed(&app).as_deref(), Some("second"));
+        // Said long enough to be read while the letters go on.
+        keys(&mut app, "-two");
         assert!(screen(&mut app, 100, 30).contains("first started"));
+        app.now += HEARD_MS;
+        keys(&mut app, "x");
+        assert!(!screen(&mut app, 100, 30).contains("first started"));
     }
 
     #[test]
