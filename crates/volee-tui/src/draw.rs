@@ -15,7 +15,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::letters::LetterState;
-use volee_proto::ui::{DecisionKind, Place, UiAgent};
+use volee_proto::ui::{DecisionKind, OnMission, Place, UiAgent};
 
 use crate::act;
 use crate::app::{App, CLOSED, Connection, Section, Status, View, Zone};
@@ -866,6 +866,13 @@ pub(crate) fn changes(agent: &UiAgent) -> String {
     let Some(changes) = agent.changes else {
         return String::new();
     };
+    // The numbers of the branch are the mission's, and shown there.
+    match agent.on_mission {
+        Some(OnMission::Delivered) if agent.alive => return "delivered, can end".to_owned(),
+        Some(OnMission::Shared) if changes.dirty => return "not committed".to_owned(),
+        Some(OnMission::Shared) => return String::new(),
+        _ => {}
+    }
     // Merged, it has nothing left against its base: say that, not that it
     // did nothing. A pull request merged by squash leaves commits ahead.
     let merged = changes

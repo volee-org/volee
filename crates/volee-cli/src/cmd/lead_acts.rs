@@ -91,6 +91,20 @@ pub(crate) async fn deliver() -> Result<()> {
     said(done.ok, &done.message)
 }
 
+pub(crate) async fn release(worker: String, dry_run: bool) -> Result<()> {
+    let client = connect_or_start().await?;
+    let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
+    let session = session(&snapshot.agents, &worker)?;
+    let reach = super::launch::reach(&crate::connect::paths()?);
+    let asked = volee_tui::release::Asked { by: by(), dry_run };
+    let lines =
+        tokio::task::spawn_blocking(move || volee_tui::release::release(&session, &asked, &reach))
+            .await?
+            .map_err(|why| anyhow::anyhow!("{}", printable(&why)))?;
+    println!("{}", printable(&lines.join("\n")));
+    Ok(())
+}
+
 fn said(ok: bool, message: &str) -> Result<()> {
     if !ok {
         bail!("{}", printable(message));

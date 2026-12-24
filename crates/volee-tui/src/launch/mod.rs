@@ -670,6 +670,9 @@ fn brief(request: &Request, setup: &Setup) -> String {
              Write paths relative to the repository, never the path of its main folder.\n\
              - A worker that rests keeps its folder and what it knows: give it the next task by \
              message rather than launch another one.\n\
+             - As soon as a worker rests, delivered and with no task left, release it: \
+             `{volee} release <name>` ends its session and removes its worktree. It refuses, and \
+             says why, when something would be lost.\n\
              - When two workers want the same file, or a conflict lasts, you decide, never the \
              person.\n\
              {follow}\

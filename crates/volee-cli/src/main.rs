@@ -107,6 +107,18 @@ enum Command {
     /// else delivers, and never into another branch. Refused, with what to
     /// do, when somebody delivered before you or is changing the same file.
     Deliver,
+    /// Say that a worker of a mission is done: its session ends and its own
+    /// worktree goes, with the branch volee made for it. Only when everything
+    /// it did is in the branch of the mission, it rests, it asks nothing and
+    /// nobody looks at it; else nothing is ended, and the reason is said. Its
+    /// coordinator, the lead above it or you.
+    Release {
+        /// The worker: its name, or the start of its session id.
+        worker: String,
+        /// Only say whether it could be, and what would go.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Answer the question an agent asked with its question tool, held in
     /// volee, as in the interface. An agent is refused, unless it is the lead
     /// above the one that asks and you let it (`lead = { answers = true }` in
@@ -706,6 +718,7 @@ fn async_main(command: Command) -> ExitCode {
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
             Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
+            Command::Release { worker, dry_run } => cmd::lead_acts::release(worker, dry_run).await,
             Command::Deliver => cmd::lead_acts::deliver().await,
             Command::Answer {
                 agent,

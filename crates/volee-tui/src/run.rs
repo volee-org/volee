@@ -299,8 +299,17 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let mut pending = first;
     let mut here_queue: Option<Here> = None;
     let mut refreshed = now();
+    // Which agent the live view shows, as the daemon was told (ADR 0050).
+    let mut looked: Option<String> = None;
     let result = 'interface: loop {
         app.now = now();
+        let shown = app.live.as_ref().map(|view| view.session.clone());
+        let shown = shown.filter(|session| !session.is_empty());
+        if shown != looked {
+            looked.clone_from(&shown);
+            let socket = options.socket.clone();
+            thread::spawn(move || crate::release::look(&socket, shown));
+        }
         for message in pending.into_iter().chain(receiver.try_iter()) {
             let app_now = now();
             app.now = app_now;
@@ -464,7 +473,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     check_end(&app, session, &options.socket, &home, &sender);
                 }
                 Some(Effect::End(session, target)) => {
-                    finish(&app, &session, target, &options.socket, &sender);
+                    finish(&app, &session, target, &options.socket, &home, &sender);
                 }
                 Some(Effect::PlanClose(mission)) => {
                     plan_close(&app, mission, &options.socket, &home, &sender);
@@ -1364,13 +1373,21 @@ fn close_mission(
 }
 
 /// Ends what was confirmed, off the loop.
-fn finish(app: &App, session: &str, target: end::Target, socket: &Path, sender: &Sender<Message>) {
+fn finish(
+    app: &App,
+    session: &str,
+    target: end::Target,
+    socket: &Path,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
     let agent = app.agent(session);
     let cwd = agent.map(|agent| agent.cwd.clone()).unwrap_or_default();
     let name = agent.map_or_else(|| session.to_owned(), App::name);
     let (claude, session) = (app.launching.claude.clone(), session.to_owned());
-    let (socket, sender) = (socket.to_owned(), sender.clone());
+    let (reach, sender) = (reach(app, socket, home), sender.clone());
     thread::spawn(move || {
+        let socket = reach.socket.clone();
         // The confirmation may have waited: the process is read again, so
         // that nothing else is ever signalled.
         let still =
@@ -1389,11 +1406,19 @@ fn finish(app: &App, session: &str, target: end::Target, socket: &Path, sender: 
         let acted = match ended {
             Ok(said) => Acted {
                 ok: true,
-                message: format!(
-                    "✓ ended {name}. {said}\nIts worktree and branch stay. To take the \
+                message: if let Some(lines) = crate::release::after_the_end(&session, &reach) {
+                    format!(
+                        "✓ ended {name}. {said}\n{}\nIts conversation stays: claude --resume \
+                         {session}",
+                        lines.join("\n")
+                    )
+                } else {
+                    format!(
+                        "✓ ended {name}. {said}\nIts worktree and branch stay. To take the \
                      conversation up again, in {}:\n  claude --resume {session}",
-                    cwd.display()
-                ),
+                        cwd.display()
+                    )
+                },
             },
             Err(why) => Acted {
                 ok: false,

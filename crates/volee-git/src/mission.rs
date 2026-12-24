@@ -288,6 +288,32 @@ impl GitCli {
         Ok(names(&changed).into_iter().chain(names(&new)).collect())
     }
 
+    /// Takes off the lock of the worktree at `path`.
+    ///
+    /// # Errors
+    ///
+    /// When git refuses.
+    pub fn unlock_worktree(&self, repo: &Path, path: &Path) -> Result<(), GitError> {
+        self.git(repo)
+            .args(["worktree", "unlock", "--"])
+            .arg(path)
+            .stdout()
+            .map(|_| ())
+    }
+
+    /// Whether `branch` has every commit of `worktree`.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn delivered(&self, worktree: &Path, branch: &str) -> Result<bool, GitError> {
+        let Some(tip) = self.head(worktree)? else {
+            return Ok(true);
+        };
+        let common = self.merge_base(worktree, &tip, &format!("refs/heads/{branch}"))?;
+        Ok(common.as_ref() == Some(&tip))
+    }
+
     /// The files a worker changed in `worktree` and that `branch` does not have
     /// from it: since the commit both have.
     ///

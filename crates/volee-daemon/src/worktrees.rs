@@ -222,6 +222,7 @@ async fn follow(shared: Arc<Shared>, git: Arc<dyn Git>) {
                         only: None,
                         pulls: &|repo| shared.worktrees.pulls(repo),
                         occupants: Some(Occupants::new(shared.programs)),
+                        machine: Occupants::new(shared.programs),
                     };
                     reading.run(&shared.worktrees.table);
                 })
@@ -247,23 +248,37 @@ pub(crate) async fn read(
     let mut facts = acts::facts(shared).await?;
     let git = crate::support::git(shared)?;
     let forge = shared.forge_client.clone();
+    let programs = shared.programs;
     blocking(move || {
         if let Some(only) = &only {
             facts.repos.retain(|root, _| acts::same(root, &only.repo));
         }
         let only = only.as_ref().map(|only| only.path.as_path());
-        worktree_rows(git.as_ref(), forge.as_deref(), &facts, only)
+        rows_with(git.as_ref(), forge.as_deref(), &facts, only, programs)
     })
     .await
 }
 
 /// The worktrees of every repository, or only the one at `only`, as git and
-/// the forge say now. The programs in them are not looked at.
+/// the forge say now, on a machine where nothing runs.
+#[cfg(test)]
 pub(crate) fn worktree_rows(
     git: &dyn Git,
     forge: Option<&dyn Forge>,
     facts: &Facts,
     only: Option<&Path>,
+) -> WorktreeList {
+    rows_with(git, forge, facts, only, || Ok(Vec::new()))
+}
+
+/// The same, with the programs read by `machine`: only to tell whether a lock
+/// is left, not what works in the worktrees.
+fn rows_with(
+    git: &dyn Git,
+    forge: Option<&dyn Forge>,
+    facts: &Facts,
+    only: Option<&Path>,
+    machine: volee_mux::programs::ReadMachine,
 ) -> WorktreeList {
     let table = Mutex::new(Table::default());
     let one = only.is_some();
@@ -278,6 +293,7 @@ pub(crate) fn worktree_rows(
             Arc::clone(lock(&pulls).entry(repo.to_owned()).or_insert_with(new))
         },
         occupants: None,
+        machine: Occupants::new(machine),
     }
     .run(&table);
     table
@@ -373,6 +389,8 @@ struct Reading<'a> {
     pulls: &'a (dyn Fn(&Path) -> Arc<Pulls> + Sync),
     /// The programs in them, looked at when it is some.
     occupants: Option<Occupants>,
+    /// Whether the process that locked a worktree is gone.
+    machine: Occupants,
 }
 
 impl Reading<'_> {
@@ -447,6 +465,26 @@ impl Reading<'_> {
             && worktree.path.is_dir()
     }
 
+    /// The lock of `worktree`, unless Claude Code left it: the process it names
+    /// is gone (ADR 0050).
+    fn lock_of<'w>(&self, worktree: &'w WorktreeInfo) -> Option<&'w str> {
+        let reason = worktree.locked.as_deref()?;
+        let left = locked_by_claude(reason).is_some_and(|pid| self.machine.gone(pid));
+        (!left).then_some(reason)
+    }
+
+    /// Why nothing is lost with a worktree on no branch: its commit is in the
+    /// base, or in the branch of a mission.
+    fn held_detached(&self, root: &Path, base: Option<&str>, tip: &str) -> Option<String> {
+        let missions = self.facts.bases.trees();
+        let missions = missions.filter(|(_, tree)| tree.repo == root);
+        base.into_iter()
+            .chain(missions.map(|(_, tree)| tree.branch.as_str()))
+            .find_map(|branch| {
+                acts::has_commit(root, branch, tip).map(|at| format!("its commit is in {at}"))
+            })
+    }
+
     /// The rows of a repository, with what is known without reading them.
     fn list(&self, repo: &Repository<'_>, into: &Mutex<Table>) {
         let found = match self.git.worktrees(repo.root) {
@@ -468,9 +506,9 @@ impl Reading<'_> {
                 let sure = row.main
                     || !row.agents.is_empty()
                     || row.branch.is_none()
-                    || worktree.locked.is_some();
+                    || self.lock_of(worktree).is_some();
                 row.kept_because = if sure {
-                    row.why_kept(worktree.locked.as_deref(), &[])
+                    row.why_kept(self.lock_of(worktree), &[])
                 } else {
                     Some(UNREAD.to_owned())
                 };
@@ -513,7 +551,7 @@ impl Reading<'_> {
             Err(why) => {
                 let mut row = self.bare_row(repo, n);
                 row.kept_because = row
-                    .why_kept(worktree.locked.as_deref(), &[])
+                    .why_kept(self.lock_of(worktree), &[])
                     .filter(|_| row.main || !row.agents.is_empty())
                     .or_else(|| Some(format!("git could not read it: {why}")));
                 let error = format!("{}: {why}", worktree.path.display());
@@ -529,7 +567,7 @@ impl Reading<'_> {
                     tip,
                     base,
                     head: worktree.head.clone(),
-                    locked: worktree.locked.clone(),
+                    locked: self.lock_of(worktree).map(str::to_owned),
                 };
                 if let Err(unsent) = next.send(half) {
                     // Nobody completes it: it stays unread, and stays.
@@ -588,6 +626,12 @@ impl Reading<'_> {
             row.dirty = report.delivery.dirty;
             tip = report.delivery.tip.or(tip);
         }
+        if let (false, None, Some(tip)) = (row.main, branch, &tip) {
+            let changed = volee_git::GitCli::new().uncommitted(&worktree.path);
+            row.dirty = !changed.map_err(|error| failed(&error))?.is_empty();
+            let base = acts::proving(row.base.as_deref(), guessed, tip, self.facts);
+            row.delivered = self.held_detached(repo.root, base, tip);
+        }
         let mut waits = None;
         if let (false, Some(tip), Some(_), Some(base)) = (row.main, tip, branch, &row.base) {
             // A guessed base proves nothing about delivery.
@@ -595,7 +639,7 @@ impl Reading<'_> {
             row.delivered = acts::delivery_proof(repo.root, base.as_deref(), &tip, None);
             waits = Some((tip, base));
         }
-        self.judge(&mut row, worktree.locked.as_deref());
+        self.judge(&mut row, self.lock_of(worktree));
         if waits.is_some() {
             row.unread = true;
             // Only the proof is missing: nothing else keeps it.
@@ -603,8 +647,7 @@ impl Reading<'_> {
                 delivered: Some(String::new()),
                 ..row.clone()
             };
-            if row.delivered.is_none() && proven.why_kept(worktree.locked.as_deref(), &[]).is_none()
-            {
+            if row.delivered.is_none() && proven.why_kept(self.lock_of(worktree), &[]).is_none() {
                 row.kept_because = Some(NO_PROOF_YET.to_owned());
             }
         }
@@ -760,6 +803,14 @@ impl Reading<'_> {
         }
         row
     }
+}
+
+/// The process Claude Code locked a worktree for: `claude session … (pid 12
+/// start …)`.
+pub(crate) fn locked_by_claude(reason: &str) -> Option<u32> {
+    let rest = reason.strip_prefix("claude ")?.split_once("(pid ")?.1;
+    let pid = rest.split([' ', ')']).next()?.parse().ok()?;
+    (pid > 1).then_some(pid)
 }
 
 /// Runs `work` on each item, `at_once` of them at a time.

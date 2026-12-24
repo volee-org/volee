@@ -339,7 +339,7 @@ pub(crate) async fn give_seat(
 
 /// The launch of the agent that calls, by its session or, for one whose
 /// session was not noted yet, by what the view linked.
-fn launch_of<'a>(
+pub(crate) fn launch_of<'a>(
     launches: &'a [LaunchRecord],
     snapshot: &Snapshot,
     session: &str,

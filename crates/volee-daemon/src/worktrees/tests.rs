@@ -231,6 +231,7 @@ fn a_row_keeps_what_was_said_of_it_until_it_is_read_again_unless_it_moved() {
         only: None,
         pulls: &|_| Arc::new(Pulls::all()),
         occupants: None,
+        machine: Occupants::new(|| Ok(Vec::new())),
     };
     let table = Mutex::new(Table::default());
     reading.run(&table);

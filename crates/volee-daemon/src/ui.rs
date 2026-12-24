@@ -534,6 +534,15 @@ impl LaunchStore {
             .collect())
     }
 
+    /// Whether a message written to `session` did not reach it yet.
+    pub(crate) fn has_unread(&self, session: &str) -> Result<bool, String> {
+        use volee_store::LetterState::{Sent, Waiting};
+        let open = self.with(|store| store.open_letters(crate::acts::now_ms()))?;
+        Ok(open
+            .iter()
+            .any(|l| l.session_id == session && matches!(l.state, Waiting | Sent)))
+    }
+
     pub(crate) fn put(&self, record: &LaunchRecord) -> Result<(), String> {
         let body = serde_json::to_string(record).map_err(|error| error.to_string())?;
         self.with(|store| store.put_launch(&record.id, &body, crate::acts::now_ms()))
@@ -917,7 +926,7 @@ pub(crate) async fn close_mission(
     Ok(Empty {})
 }
 
-fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
+pub(crate) fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
     shared.services.get()?.reports_file.clone()
 }
 

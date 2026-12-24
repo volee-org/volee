@@ -1,0 +1,291 @@
+//! `mission.release` (ADR 0050): a worker is done. The daemon says whether it
+//! may be, and remembers it; the client ends the session and asks for the
+//! worktree to be removed by the rule of closing a mission.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use volee_core::AgentState;
+use volee_git::GitCli;
+use volee_proto::methods::Empty;
+use volee_proto::records::{EndingParams, LaunchRecord, Seat};
+use volee_proto::trees::{Looking, Release, ReleaseParams, ReleaseStep};
+use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_store::NewJournalEntry;
+
+use crate::delegation::{self, Caller};
+use crate::error::DaemonError;
+use crate::server::Shared;
+use crate::support::blocking;
+
+/// The sessions shown in live views, by the process of the interface.
+#[derive(Debug, Default)]
+pub(crate) struct Views(Mutex<BTreeMap<u32, String>>);
+
+impl Views {
+    fn note(&self, looking: Looking) {
+        let mut views = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match looking.session_id {
+            Some(session) => views.insert(looking.pid, session),
+            None => views.remove(&looking.pid),
+        };
+    }
+
+    /// The interfaces that show `session`.
+    fn of(&self, session: &str) -> Vec<u32> {
+        let views = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let shows = |(_, shown): &(&u32, &String)| shown.as_str() == session;
+        views.iter().filter(shows).map(|(pid, _)| *pid).collect()
+    }
+}
+
+/// `live.looking`.
+pub(crate) fn looking(shared: &Shared, params: Looking) -> Empty {
+    shared.views.note(params);
+    Empty {}
+}
+
+/// Whether `caller` may release the worker of `record`: the person, the
+/// coordinator of its mission, or the lead above it.
+fn may(snapshot: &Snapshot, caller: &Caller, record: &LaunchRecord) -> Result<(), String> {
+    let session = match caller {
+        Caller::Person => return Ok(()),
+        Caller::Agent(session) => session,
+        Caller::Unknown => {
+            return Err("refused: volee cannot tell who asks".to_owned());
+        }
+    };
+    let asks = snapshot.agents.iter().find(|a| a.session_id == *session);
+    let coordinates = asks.is_some_and(|a| {
+        a.place == Place::Mission && a.mission.is_some() && a.mission == record.mission
+    });
+    let worker = record.session_id.as_deref().unwrap_or_default();
+    let leads = asks.is_some_and(|a| a.place == Place::Lead)
+        && delegation::is_under(snapshot, session, worker, record.parent.as_deref());
+    if coordinates || leads {
+        Ok(())
+    } else {
+        Err(format!(
+            "refused: only the coordinator of its mission, the lead above it or the person \
+             releases {}",
+            record.name
+        ))
+    }
+}
+
+/// Why the session must not be ended now, from what the interfaces show.
+fn busy(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
+    let asked = snapshot
+        .decisions
+        .iter()
+        .any(|card| card.session_id == agent.session_id);
+    let state = agent.state.as_ref();
+    if asked || matches!(state, Some(AgentState::NeedsInput { .. })) {
+        Some("it asks something that nobody answered yet".to_owned())
+    } else if matches!(state, Some(AgentState::Working | AgentState::Launching)) {
+        Some("it is working".to_owned())
+    } else if agent.runs_a_subagent() {
+        Some("a subagent of it is working".to_owned())
+    } else {
+        None
+    }
+}
+
+/// Why what it did would be lost, from its folder.
+fn undelivered(git: &GitCli, seat: &Seat) -> Result<(), String> {
+    if !seat.folder.is_dir() {
+        return Ok(());
+    }
+    let said = |error: volee_git::GitError| format!("git did not answer: {error}");
+    if let Some(what) = git.under_way(&seat.folder).map_err(said)? {
+        return Err(format!("{what} is under way in its worktree"));
+    }
+    let files = git.uncommitted(&seat.folder).map_err(said)?;
+    if let Some(first) = files.first() {
+        let more = match files.len() {
+            1 => String::new(),
+            many => format!(" and {} more", many - 1),
+        };
+        return Err(format!("not committed in its worktree: {first}{more}"));
+    }
+    if !seat.own {
+        return Ok(());
+    }
+    if git.delivered(&seat.folder, &seat.branch).map_err(said)? {
+        Ok(())
+    } else {
+        Err(format!(
+            "it has commits that are not in {}: ask it to deliver them",
+            seat.branch
+        ))
+    }
+}
+
+/// `mission.release`.
+pub(crate) async fn release(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: ReleaseParams,
+) -> Result<Release, DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
+    let store = crate::ui::launch_store(shared)?;
+    let session = params.session_id.clone();
+    let launches = blocking(move || store.open()).await?;
+    let launches = launches.map_err(DaemonError::Unavailable)?;
+    let refused = |message: String| {
+        Ok(Release {
+            message,
+            ..Release::default()
+        })
+    };
+    let Some(record) = crate::trees::launch_of(&launches, &snapshot, &session)
+        .filter(|record| record.kind == Place::Worker && record.seat.is_some())
+        .cloned()
+    else {
+        return refused(
+            "refused: only a worker of a mission with a branch of its own is released. The \
+             others leave when the mission is closed"
+                .to_owned(),
+        );
+    };
+    if let Err(why) = may(&snapshot, &caller, &record) {
+        return refused(why);
+    }
+    let person = caller == Caller::Person;
+    let name = record.name.clone();
+    if params.step == ReleaseStep::Kept {
+        tell_reports(shared, &session, false, &snapshot).await?;
+    } else {
+        if let Some(why) = holds(shared, &snapshot, &session, &record, params.step, person).await? {
+            return refused(format!("{name} is not released, nothing was ended: {why}"));
+        }
+        match params.step {
+            ReleaseStep::Ends => tell_reports(shared, &session, true, &snapshot).await?,
+            ReleaseStep::Done => done(shared, &caller, &snapshot, &session, &record).await?,
+            _ => {}
+        }
+    }
+    Ok(Release {
+        ok: true,
+        message: String::new(),
+        record: Some(record),
+    })
+}
+
+/// What holds the worker back. Once its session ended, only its work does.
+async fn holds(
+    shared: &Arc<Shared>,
+    snapshot: &Snapshot,
+    session: &str,
+    record: &LaunchRecord,
+    step: ReleaseStep,
+    person: bool,
+) -> Result<Option<String>, DaemonError> {
+    let agent = snapshot.agents.iter().find(|a| a.session_id == session);
+    let running = agent.filter(|agent| agent.alive && step != ReleaseStep::Done);
+    if let Some(agent) = running {
+        if let Some(why) = busy(snapshot, agent) {
+            return Ok(Some(why));
+        }
+        let views = if person {
+            Vec::new()
+        } else {
+            shared.views.of(session)
+        };
+        let (store, id) = (crate::ui::launch_store(shared)?, session.to_owned());
+        let machine = shared.programs;
+        let why = blocking(move || {
+            if store.has_unread(&id)? {
+                return Err("a message to it did not reach it yet".to_owned());
+            }
+            if views.is_empty() {
+                return Ok(());
+            }
+            let runs = machine()?;
+            if runs.iter().any(|program| views.contains(&program.pid)) {
+                return Err("somebody looks at it in volee".to_owned());
+            }
+            Ok(())
+        })
+        .await?;
+        if let Err(why) = why {
+            return Ok(Some(why));
+        }
+    }
+    let Some(seat) = record.seat.clone() else {
+        return Ok(None);
+    };
+    blocking(move || undelivered(&GitCli::new(), &seat).err()).await
+}
+
+/// The reports must not start it again (ADR 0030).
+async fn tell_reports(
+    shared: &Arc<Shared>,
+    session: &str,
+    ends: bool,
+    snapshot: &Arc<Snapshot>,
+) -> Result<(), DaemonError> {
+    let Some(path) = crate::ui::reports_file(shared) else {
+        return Ok(());
+    };
+    let params = EndingParams {
+        ends,
+        ..EndingParams::ends(session)
+    };
+    crate::reports::ending(path, params, Arc::clone(snapshot))
+        .await
+        .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))
+}
+
+/// Remembers that the worker is done, and says it in the Journal.
+async fn done(
+    shared: &Arc<Shared>,
+    caller: &Caller,
+    snapshot: &Snapshot,
+    session: &str,
+    record: &LaunchRecord,
+) -> Result<(), DaemonError> {
+    if record.done_at.is_some() {
+        return Ok(());
+    }
+    let store = crate::ui::launch_store(shared)?;
+    let now = crate::acts::now_ms();
+    let written = LaunchRecord {
+        done_at: Some(now),
+        ..record.clone()
+    };
+    blocking(move || store.put(&written))
+        .await?
+        .map_err(DaemonError::Unavailable)?;
+    crate::ui::launches_changed(shared);
+    let by = match caller {
+        Caller::Agent(id) => snapshot
+            .agents
+            .iter()
+            .find(|a| a.session_id == *id)
+            .and_then(|a| a.name.clone())
+            .unwrap_or_else(|| id.clone()),
+        _ => "you".to_owned(),
+    };
+    if let Some(actions) = shared.services.get().and_then(|s| s.actions.clone())
+        && let Some(seat) = &record.seat
+    {
+        actions.note(&NewJournalEntry {
+            at: now,
+            repo: &record.cwd.to_string_lossy(),
+            branch: &seat.branch,
+            tip: "",
+            kind: "release",
+            ok: true,
+            automatic: *caller != Caller::Person,
+            message: &format!(
+                "{} released by {by}: its work is in {}. Its conversation stays: in {}, claude \
+                 --resume {session}",
+                record.name,
+                seat.branch,
+                seat.folder.display()
+            ),
+        });
+    }
+    Ok(())
+}

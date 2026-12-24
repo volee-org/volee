@@ -3,22 +3,33 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use volee_proto::records::LaunchRecord;
-use volee_proto::ui::{MissionCard, Place, UiAgent};
+use volee_core::AgentState;
+use volee_proto::records::{LaunchRecord, Seat};
+use volee_proto::ui::{MissionCard, OnMission, Place, UiAgent};
+
+/// Whether a worker is done and left nothing: released, its worktree gone
+/// (ADR 0050).
+fn left(record: &LaunchRecord) -> bool {
+    let folder = record.seat.as_ref().filter(|seat| seat.own);
+    record.done_at.is_some() && folder.is_none_or(|seat| !seat.folder.is_dir())
+}
 
 /// The open records that must still be shown once their session ended: those
 /// of a mission, those a closed one left, and those of who asked for one or for
 /// a worker (its worker reports to it, and that brings it back).
 pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchRecord> {
     let asked: BTreeSet<&str> = records.iter().filter_map(|r| r.parent.as_deref()).collect();
-    records.iter().filter(move |record| {
-        record.mission.is_some()
-            || record.left_by.is_some()
-            || record
-                .session_id
-                .as_deref()
-                .is_some_and(|id| asked.contains(id))
-    })
+    records
+        .iter()
+        .filter(|record| !left(record))
+        .filter(move |record| {
+            record.mission.is_some()
+                || record.left_by.is_some()
+                || record
+                    .session_id
+                    .as_deref()
+                    .is_some_and(|id| asked.contains(id))
+        })
 }
 
 /// Marks the agents that stay listed after their session ended.
@@ -75,6 +86,19 @@ fn agent_of<'a>(record: &LaunchRecord, agents: &'a [UiAgent]) -> Option<&'a UiAg
     }
 }
 
+/// Whether a worker has something left to deliver.
+fn on_mission(seat: &Seat, agent: &UiAgent) -> OnMission {
+    let rests = matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
+    let delivered = agent
+        .changes
+        .is_some_and(|changes| !changes.dirty && (!seat.own || changes.ahead == 0));
+    match (rests && delivered, seat.own) {
+        (true, _) => OnMission::Delivered,
+        (false, true) => OnMission::Beside,
+        (false, false) => OnMission::Shared,
+    }
+}
+
 /// Sets the place, the mission, its objective and the parent of each agent
 /// volee launched. `records` are the open ones, the oldest first: a later
 /// one wins.
@@ -96,6 +120,7 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
                 agent.branch = Some(seat.branch.clone());
                 agent.base = Some(seat.branch.clone());
             }
+            agent.on_mission = record.seat.as_ref().map(|seat| on_mission(seat, agent));
             agent.parent = None;
         }
     }

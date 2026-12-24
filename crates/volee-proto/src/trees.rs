@@ -40,6 +40,78 @@ pub struct DeliverParams {
     pub by: Option<String>,
 }
 
+/// Says that a worker is done (ADR 0050). The client ends its session and has
+/// its worktree removed between the steps; the daemon judges, tells nobody to
+/// start it again, and remembers that it is done.
+#[derive(Debug, Clone, Copy)]
+pub struct MissionRelease;
+
+impl Method for MissionRelease {
+    const NAME: &'static str = "mission.release";
+    type Params = ReleaseParams;
+    type Output = Release;
+}
+
+/// Where a release is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReleaseStep {
+    /// Only says whether the worker may be released.
+    #[default]
+    Check,
+    /// Judged again, right before its session is ended.
+    Ends,
+    /// Its session could not be ended: it goes on.
+    Kept,
+    /// Its session ended: it is done.
+    Done,
+}
+
+/// Parameters of [`MissionRelease`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReleaseParams {
+    /// The worker's session.
+    pub session_id: String,
+    /// The step.
+    pub step: ReleaseStep,
+    /// The session of the agent that asks, as it says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+/// Whether a worker may be released, and what it leaves.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Release {
+    /// Whether it may, or is.
+    pub ok: bool,
+    /// Why not; or what was done.
+    pub message: String,
+    /// The launch of the worker, with its place, when it is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<LaunchRecord>,
+}
+
+/// Says which agent an interface shows in its live view: nobody ends it
+/// meanwhile but the person.
+#[derive(Debug, Clone, Copy)]
+pub struct LiveLooking;
+
+impl Method for LiveLooking {
+    const NAME: &'static str = "live.looking";
+    type Params = Looking;
+    type Output = crate::methods::Empty;
+}
+
+/// Parameters of [`LiveLooking`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Looking {
+    /// The process of the interface: what it said holds while it runs.
+    pub pid: u32,
+    /// The session shown, or none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+}
+
 /// What a delivery did.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Delivered {

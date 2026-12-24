@@ -670,7 +670,7 @@ impl WorktreeRow {
             Some("uncommitted changes".to_owned())
         } else if let Some(reason) = locked {
             Some(format!("locked {reason}").trim().to_owned())
-        } else if self.branch.is_none() {
+        } else if self.branch.is_none() && self.delivered.is_none() {
             Some("no branch: nothing would keep its commits".to_owned())
         } else if let (None, Some(proof)) = (&self.delivered, &self.if_agreed) {
             Some(format!(

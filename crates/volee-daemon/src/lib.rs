@@ -36,6 +36,7 @@ mod overlap;
 mod project_acts;
 mod questions;
 mod reach;
+mod release;
 mod reports;
 mod review;
 mod rules;

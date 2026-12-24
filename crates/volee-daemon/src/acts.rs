@@ -1440,6 +1440,20 @@ pub(crate) fn held_at(root: &Path, at: &str, tip: &str) -> Option<&'static str> 
     }
 }
 
+/// Where the commit `tip` is, of `branch` and what the remote has of it.
+pub(crate) fn has_commit(root: &Path, branch: &str, tip: &str) -> Option<String> {
+    [
+        (format!("refs/heads/{branch}"), branch.to_owned()),
+        (
+            format!("refs/remotes/origin/{branch}"),
+            format!("origin/{branch}"),
+        ),
+    ]
+    .into_iter()
+    .find(|(reference, _)| part_of_base(root, reference, tip))
+    .map(|(_, name)| name)
+}
+
 /// Why the work at `tip` counts as delivered, when it does.
 pub(crate) fn delivery_proof(
     root: &Path,
@@ -1599,15 +1613,16 @@ pub(crate) async fn tidy(
             return acted(false, &format!("Kept: {why}{key}"));
         }
         if params.dry_run {
+            let branch = row.branch.as_ref().map_or("", |_| "; its branch is kept");
             return acted(
                 true,
                 &format!(
-                    "Would remove the worktree {} ({}); its branch is kept",
-                    row.path.display(),
-                    landed
+                    "Would remove the worktree {} ({landed}){branch}",
+                    row.path.display()
                 ),
             );
         }
+        unlock(&row, programs);
         if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
             return acted(false, &format!("Kept: {error}{key}"));
         }
@@ -1617,7 +1632,7 @@ pub(crate) async fn tidy(
             row.path.display(),
             landed
         );
-        if !params.delete_branches {
+        if !params.delete_branches && !branch.is_empty() {
             let _ = write!(message, "; the branch {branch} is kept");
         }
         actions.note(&NewJournalEntry {
@@ -1648,6 +1663,24 @@ pub(crate) async fn tidy(
         shared.worktrees.forget(&path);
     }
     Ok(tidied)
+}
+
+/// Takes off the lock Claude Code left on a worktree when its process is gone;
+/// any other lock stays, and git then refuses.
+fn unlock(row: &WorktreeRow, programs: volee_mux::programs::ReadMachine) {
+    let git = volee_git::GitCli::new();
+    let reason = volee_git::Git::worktrees(&git, &row.repo)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|worktree| same(&worktree.path, &row.path))
+        .and_then(|worktree| worktree.locked);
+    let left = reason
+        .as_deref()
+        .and_then(crate::worktrees::locked_by_claude)
+        .is_some_and(|pid| volee_mux::programs::Occupants::new(programs).gone(pid));
+    if left && let Err(error) = git.unlock_worktree(&row.repo, &row.path) {
+        tracing::warn!(%error, "cannot unlock a worktree Claude Code left");
+    }
 }
 
 /// Deletes a branch whose fate says so, at the commit it was judged at, and

@@ -53,6 +53,14 @@ pub(crate) async fn dispatch(
             let params = parse::<volee_proto::trees::MissionDeliver>(params)?;
             respond(crate::trees::deliver(shared, peer, params).await)
         }
+        volee_proto::trees::MissionRelease::NAME => {
+            let params = parse::<volee_proto::trees::MissionRelease>(params)?;
+            respond(crate::release::release(shared, peer, params).await)
+        }
+        volee_proto::trees::LiveLooking::NAME => {
+            let params = parse::<volee_proto::trees::LiveLooking>(params)?;
+            respond(Ok(crate::release::looking(shared, params)))
+        }
         volee_proto::roles::RolesLink::NAME => respond(
             crate::ui::link_role(
                 shared,

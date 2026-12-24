@@ -233,6 +233,15 @@ impl Occupants {
         }
     }
 
+    /// Whether the process `pid` is gone, for sure: not when the machine could
+    /// not be read, nor when another process has this number now.
+    #[must_use]
+    pub fn gone(&self, pid: u32) -> bool {
+        let read = || (self.machine)().unwrap_or_default();
+        let first = self.first.get_or_init(read);
+        !first.is_empty() && !first.iter().any(|program| program.pid == pid)
+    }
+
     /// The program that works in `path`, in words. Nothing is said when the
     /// machine could not be read.
     #[must_use]

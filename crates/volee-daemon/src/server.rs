@@ -70,6 +70,8 @@ pub(crate) struct Shared {
     pub(crate) forge_client: Option<Arc<dyn volee_git::Forge>>,
     /// How the running programs are read.
     pub(crate) programs: volee_mux::programs::ReadMachine,
+    /// What the interfaces show in their live views.
+    pub(crate) views: crate::release::Views,
     /// The list of the worktrees, as far as it is read.
     pub(crate) worktrees: crate::worktrees::Board,
     pub(crate) settings: volee_config::Config,
@@ -176,6 +178,7 @@ impl Daemon {
             git: config.evidence.git.clone(),
             forge_client: config.evidence.forge.clone(),
             programs: config.evidence.programs,
+            views: crate::release::Views::default(),
             worktrees: crate::worktrees::Board::default(),
             settings: config.evidence.settings.clone(),
             delegation: Arc::new(crate::delegation::Setting::new(config.paths.config_file())),

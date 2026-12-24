@@ -40,7 +40,10 @@ use volee_proto::records::{
     CloseMissionParams, LaunchRecord, NewBranch, RecordsCloseMission, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
-use volee_proto::trees::{DeliverParams, MissionDeliver, MissionSeat};
+use volee_proto::trees::{
+    DeliverParams, LiveLooking, Looking, MissionDeliver, MissionRelease, MissionSeat,
+    ReleaseParams, ReleaseStep,
+};
 use volee_proto::ui::Place;
 use volee_store::{NewHookEvent, Store};
 
@@ -1652,9 +1655,12 @@ fn of_mission(daemon: &Running, kind: Place, name: &str, session: &str) -> Launc
 #[tokio::test]
 #[allow(clippy::too_many_lines)] // One story, told in order.
 async fn two_workers_share_the_branch_of_their_mission() {
-    let daemon = start(Options {
+    let options = Options {
         personal_rules: None,
         alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), |sources| {
+        sources.programs = volee_mux::programs::read_machine;
     })
     .await;
     let session = |id: &str, dir: &Path| ListedSession {
@@ -1791,11 +1797,68 @@ async fn two_workers_share_the_branch_of_their_mission() {
         &["commit", "-q", "--allow-empty", "-m", "more"],
     );
     cards(&[("s-coord", false)]).await;
+    // Nor is its worker released, whoever asks, and nothing is noted.
+    let release = async |by: Option<&str>, step: ReleaseStep| {
+        client
+            .call::<MissionRelease>(ReleaseParams {
+                session_id: "s-two".to_owned(),
+                step,
+                by: by.map(str::to_owned),
+            })
+            .await
+            .unwrap()
+    };
+    for by in [None, Some("s-coord")] {
+        for step in [ReleaseStep::Check, ReleaseStep::Done] {
+            let refused = release(by, step).await;
+            assert!(!refused.ok);
+            assert!(
+                refused
+                    .message
+                    .contains("commits that are not in mission/refunds"),
+                "{}",
+                refused.message
+            );
+        }
+    }
     git(
         &second.folder,
         &["reset", "-q", "--keep", "mission/refunds"],
     );
     cards(&[("s-coord", true)]).await;
+    std::fs::write(second.folder.join("left.txt"), "x").unwrap();
+    let refused = release(None, ReleaseStep::Check).await;
+    assert!(
+        refused
+            .message
+            .contains("not committed in its worktree: left.txt")
+    );
+    std::fs::remove_file(second.folder.join("left.txt")).unwrap();
+    // Another worker does not release it; nor anybody while it is looked at.
+    let refused = release(Some("s-one"), ReleaseStep::Check).await;
+    assert!(
+        refused.message.starts_with("refused: only the coordinator"),
+        "{refused:?}"
+    );
+    let look = async |session: Option<&str>| {
+        let shown = Looking {
+            pid: std::process::id(),
+            session_id: session.map(str::to_owned),
+        };
+        client.call::<LiveLooking>(shown).await.unwrap();
+    };
+    look(Some("s-two")).await;
+    let refused = release(Some("s-coord"), ReleaseStep::Ends).await;
+    assert!(!refused.ok, "{refused:?}");
+    look(None).await;
+    let may = release(Some("s-coord"), ReleaseStep::Check).await;
+    assert!(may.ok, "{may:?}");
+    assert_eq!(may.record.unwrap().done_at, None, "a check notes nothing");
+    assert!(release(Some("s-coord"), ReleaseStep::Done).await.ok);
+    let lines = journal(&daemon).await;
+    let line = lines.iter().find(|l| l.kind == "release").unwrap();
+    assert!(line.message.contains("two released by"), "{line:?}");
+    assert!(line.message.contains("claude --resume s-two"), "{line:?}");
 
     let work = client
         .call::<WorkGet>(AgentRef {
@@ -1819,16 +1882,37 @@ async fn two_workers_share_the_branch_of_their_mission() {
     // Each worktree is judged by what it delivers into, and goes with its
     // branch.
     daemon.harness.set(vec![session("s-coord", &daemon.repo)]);
+    // Claude Code left a lock, and its process is gone.
+    let two = second.folder.to_str().unwrap();
+    let reason = "claude session two (pid 4194303 start 1)";
+    git(&daemon.repo, &["worktree", "lock", "--reason", reason, two]);
+    // Somebody checks the merged branch, on no branch.
+    let looked = daemon.root.join("looked");
+    let folder = looked.to_str().unwrap();
+    git(
+        &daemon.repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            folder,
+            "mission/refunds",
+        ],
+    );
     let mut left = Vec::new();
     for _ in 0..TRIES {
         let rows = listed_now(&client, true).await.rows;
         left = rows.into_iter().filter(|row| !row.main).collect();
         left.retain(|row: &WorktreeRow| row.path != daemon.worktree);
-        if left.len() == 2 && left.iter().all(|row| row.kept_because.is_none()) {
+        if left.len() == 3 && left.iter().all(|row| row.kept_because.is_none()) {
             break;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+    let detached = left.iter().position(|row| row.branch.is_none()).unwrap();
+    let detached = left.remove(detached);
+    assert_eq!(detached.delivered.as_deref(), Some("its commit is in main"));
     left.sort_by(|a, b| a.path.cmp(&b.path));
     let said: Vec<_> = left
         .iter()
@@ -1855,6 +1939,20 @@ async fn two_workers_share_the_branch_of_their_mission() {
         assert_eq!(row.kept_because, None, "{row:?}");
         assert!(row.branches.iter().all(|b| b.goes), "{row:?}");
     }
+    // The lock goes with the worktree, and a commit on no branch loses nothing.
+    for row in [&detached, &left[1]] {
+        let gone = client
+            .call::<WorktreesTidy>(TidyWorktree {
+                repo: row.repo.clone(),
+                path: row.path.clone(),
+                ..TidyWorktree::default()
+            })
+            .await
+            .unwrap();
+        assert!(gone.ok, "{gone:?}");
+        assert!(!row.path.exists());
+    }
+    assert!(!detached.path.exists());
 
     let line = journal(&daemon)
         .await
@@ -1903,6 +2001,15 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
     };
     let given = client.call::<MissionSeat>(more.clone()).await.unwrap();
     assert_eq!(given, more, "launched as before");
+    // Its workers leave when it is closed, as before.
+    let refused = client
+        .call::<MissionRelease>(ReleaseParams {
+            session_id: ID.to_owned(),
+            ..ReleaseParams::default()
+        })
+        .await
+        .unwrap();
+    assert!(!refused.ok, "{refused:?}");
     assert!(!daemon.repo.join(".claude/worktrees").exists());
     // The work is still on its worker, and the person merges it there.
     assert!(finished_work(&daemon).await.tip.is_some());
