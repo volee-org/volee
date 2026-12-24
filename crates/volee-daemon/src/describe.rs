@@ -445,6 +445,11 @@ pub(crate) struct WriteRequest {
 pub(crate) trait Writer: Send + Sync {
     /// Runs the model to the end, or fails with a reason.
     fn write(&self, request: &WriteRequest) -> Result<String, String>;
+
+    /// Whether the daemon stops: nothing more is asked then.
+    fn stopped(&self) -> bool {
+        false
+    }
 }
 
 /// Claude Code's `-p`, run as a child process.
@@ -453,14 +458,17 @@ pub(crate) struct ClaudeWriter {
     timeout: Duration,
     /// Where the run happens: a directory that holds no project.
     directory: PathBuf,
+    stop: watch::Receiver<bool>,
 }
 
 impl ClaudeWriter {
-    pub(crate) fn new(command: String, timeout: Duration) -> Self {
+    /// A line does not keep the daemon there once `stop` says so.
+    pub(crate) fn new(command: String, timeout: Duration, stop: watch::Receiver<bool>) -> Self {
         Self {
             command,
             timeout,
             directory: std::env::temp_dir(),
+            stop,
         }
     }
 
@@ -485,6 +493,10 @@ impl ClaudeWriter {
 }
 
 impl Writer for ClaudeWriter {
+    fn stopped(&self) -> bool {
+        *self.stop.borrow()
+    }
+
     fn write(&self, request: &WriteRequest) -> Result<String, String> {
         let mut child = Command::new(&self.command)
             .args(Self::args(request))
@@ -502,6 +514,11 @@ impl Writer for ClaudeWriter {
         let status = loop {
             match child.try_wait() {
                 Ok(Some(status)) => break status,
+                Ok(None) if self.stopped() => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err("the daemon stops".to_owned());
+                }
                 Ok(None) if Instant::now() >= deadline => {
                     let _ = child.kill();
                     let _ = child.wait();
@@ -697,6 +714,10 @@ impl Descriptions {
                 }
             }
             let line = self.line(&source, &language);
+            if self.writer.stopped() {
+                // Not a failure of the model: the next daemon writes it.
+                return written;
+            }
             let by = if line.by_model { "model" } else { "excerpt" };
             let kept = StoredDescription {
                 text: line.text,
@@ -1540,6 +1561,35 @@ mod tests {
         assert!(!prompt(&alone, &Language::Named("french".into())).contains("The agent is"));
     }
 
+    /// An agent each, one after the other: a daemon that stops waited for all
+    /// of them, 90 s at most each.
+    #[test]
+    fn a_daemon_that_stops_waits_for_no_line_and_counts_no_failure() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let slow = dir.path().join("claude");
+        std::fs::write(&slow, "#!/bin/sh\nexec sleep 30\n").unwrap();
+        std::fs::set_permissions(&slow, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let (tell, stop) = watch::channel(false);
+        let writer = Arc::new(ClaudeWriter::new(
+            slow.display().to_string(),
+            Duration::from_secs(25),
+            stop,
+        ));
+        let rig = rig(volee_config::Descriptions::default(), writer);
+        rig.prompt("s1", "Repair the login page of the shop, with a test");
+        let asked = Instant::now();
+        std::thread::scope(|scope| {
+            let done = scope.spawn(|| rig.service.refresh(&[card("s1", "w", 1)]));
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(!done.is_finished(), "it asked nothing");
+            tell.send_replace(true);
+            assert_eq!(done.join().unwrap(), 0);
+        });
+        assert!(asked.elapsed() < Duration::from_secs(5));
+        assert!(rig.service.lock().descriptions().unwrap().is_empty());
+    }
+
     /// Asks the real model, for the person to read. Not run by default: it
     /// needs a Claude Code on a test account (`CLAUDE_CODE_OAUTH_TOKEN`,
     /// `CLAUDE_CONFIG_DIR`), never the person's own.
@@ -1551,7 +1601,11 @@ mod tests {
                 && std::env::var_os("CLAUDE_CONFIG_DIR").is_some(),
             "run it on a test account"
         );
-        let writer = ClaudeWriter::new("claude".to_owned(), Duration::from_secs(120));
+        let writer = ClaudeWriter::new(
+            "claude".to_owned(),
+            Duration::from_secs(120),
+            watch::channel(false).1,
+        );
         let rules = "- Never use the question tool. Any question goes to me.\n".repeat(40);
         let long = format!(
             "COMMON RULES (mission release)\n{rules}\nYOUR TASK\nLet the agents of volee talk to \

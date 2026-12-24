@@ -69,7 +69,11 @@ volee daemon uninstall
 ```
 
 A permission or a question held when the daemon stops goes back to the
-terminal.
+terminal. `volee daemon stop` returns once the daemon is gone: it cuts the
+descriptions and reviews short, and finishes a merge first. A daemon that
+starts meanwhile waits for it, so there are never two on one database. Any
+command that needs the daemon starts it, an agent's too: `stop` says so when
+one is back already.
 
 ## What volee sees
 

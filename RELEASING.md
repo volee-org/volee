@@ -291,6 +291,39 @@ docker run --rm ubuntu:24.04 sh -c '
   ~/.local/bin/volee --version'
 ```
 
+#### Install while agents work
+
+An agent's command (`volee ls`, `volee launch`, `volee mcp`...) and a window
+that opens start a daemon when there is none; hooks and windows already open do
+not. So a daemon stopped to install may be back a second later, with the old
+program. And up to 0.22.0, `volee daemon stop` says `Stopped` while the daemon
+still finishes what it was doing, minutes when it writes descriptions or
+reviews, and another one can start beside it. In this order:
+
+1. Nothing half done: no merge, tidying or mission being closed, and no
+   permission or question that waits (`volee ls`); one held when the daemon
+   stops goes back to the agent's terminal. Note the daemon's pid
+   (`volee daemon status`).
+2. Put the program aside, so that nobody starts it again:
+   `mv ~/.local/bin/volee ~/.local/bin/volee-before`. Until step 5, volee's
+   hooks fail without blocking an agent, and what they would have told is lost.
+3. `~/.local/bin/volee-before daemon stop`, then wait until
+   `ps -p <pid>` shows nothing. Not `kill -9`: it may be merging.
+   `pgrep -fl 'volee.* daemon run'` must show no other one of yours.
+4. Copy the state and the configuration
+   ([going back](docs/src/guide/installation.md#going-back-to-an-older-version)),
+   and only now write in `config.lua` the keys the old version does not know.
+5. Install, then `volee --version`, `volee daemon start` and
+   `volee daemon status`: the new version, no `config   not used`, and as many
+   agents as before.
+6. In each open window, `q`, then `volee`. Remove `volee-before` once the new
+   version has served.
+
+If something fails before step 5, put the program back
+(`mv ~/.local/bin/volee-before ~/.local/bin/volee`): nothing changed.
+A daemon started at login (`volee daemon install`) only starts at login, so it
+does not come in between.
+
 Finally, check that the [installation guide](docs/src/guide/installation.md)
 and the README still describe what was released.
 

@@ -186,6 +186,74 @@ fn the_status_says_that_a_broken_configuration_is_not_used() {
     assert!(status.contains("no history is erased"), "{status}");
 }
 
+/// A daemon that waits for a slow `claude agents` when it is asked to stop.
+#[test]
+fn a_stopped_daemon_is_gone_and_the_next_one_waits_for_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = Home::new();
+    let bin = home.root.path().join("bin");
+    std::fs::create_dir(&bin).unwrap();
+    let slow = home.root.path().join("slow");
+    let asked = home.root.path().join("asked");
+    std::fs::write(
+        bin.join("claude"),
+        format!(
+            "#!/bin/sh\n[ \"$1\" = --version ] && echo '9.9.9 (Claude Code)' && exit\n\
+             [ -e '{slow}' ] || {{ echo '[]'; exit; }}\n: > '{asked}'\nexec sleep 10\n",
+            slow = slow.display(),
+            asked = asked.display()
+        ),
+    )
+    .unwrap();
+    let mode = std::fs::Permissions::from_mode(0o755);
+    std::fs::set_permissions(bin.join("claude"), mode).unwrap();
+    let said = |args: &[&str]| {
+        let path = format!("{}:/usr/bin:/bin", bin.display());
+        let out = home.volee(args).env("PATH", path).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        (
+            out.status.success(),
+            text + &String::from_utf8_lossy(&out.stderr),
+        )
+    };
+    let runs = |pid: &str| {
+        let ps = Command::new("ps").args(["-p", pid]).output().unwrap();
+        ps.status.success()
+    };
+    let pid = || {
+        let (_, status) = said(&["daemon", "status"]);
+        let pid = status
+            .split_once("(pid ")
+            .and_then(|(_, rest)| rest.split_once(')'));
+        pid.map(|(pid, _)| pid.to_owned()).expect("a pid")
+    };
+    said(&["daemon", "start"]);
+    let first = pid();
+    std::fs::write(&slow, "").unwrap();
+    while !asked.exists() {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    std::thread::scope(|scope| {
+        let stopped = scope.spawn(|| {
+            let (ok, text) = said(&["daemon", "stop"]);
+            assert!(ok && text.contains("Stopped"), "{text}");
+            assert!(!runs(&first), "it said so too early");
+            assert!(text.contains("Another one runs"), "{text}");
+        });
+        // Meanwhile an agent runs a command: never two daemons at once.
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        std::fs::remove_file(&slow).unwrap();
+        assert!(runs(&first), "the test proves nothing");
+        let (ok, text) = said(&["repos", "ls"]);
+        assert!(ok, "{text}");
+        let (ok, text) = said(&["daemon", "start"]);
+        assert!(ok, "{text}");
+        assert!(!runs(&first), "two daemons on one database");
+        stopped.join().unwrap();
+    });
+    assert_ne!(pid(), first);
+}
+
 #[test]
 fn a_command_with_an_effect_goes_to_its_end_unread() {
     let home = Home::new();
