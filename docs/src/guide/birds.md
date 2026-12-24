@@ -5,6 +5,11 @@ a small bird. It is there for the pleasure of it, and it says nothing the other
 views do not. volee never opens it by itself, and nothing of it runs once it is
 closed.
 
+<figure class="tour">
+  <img src="../images/tour/birds.gif" alt="volee demo: the birds, then the film of a night, from a mission at work to the dawn">
+  <figcaption><kbd>b</kbd> opens the birds of <code>volee demo</code>, <kbd>r</kbd> plays its night.</figcaption>
+</figure>
+
 Everything that moves is a fact. A bird that weaves is an agent at work, an
 envelope is a message that was sent.
 

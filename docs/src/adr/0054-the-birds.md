@@ -47,6 +47,23 @@ window was last closed is in `seen`, beside the view file.
 **An agent before what it launched.** When room is short the chicks leave first,
 then the birds shrink. What does not fit is counted on the bottom line.
 
+## What it costs
+
+Measured on 2026-12-24 with release builds (an M1 Max, a terminal of 190x50, three agents
+out of five at work, 20 seconds each), 0.23.1 before, this screen after:
+
+| Agents | Tree, before | Tree, after | Birds | Daemon, before and after |
+| --- | --- | --- | --- | --- |
+| 5 | 1.7 kB/s, 1.1 % of a core | 1.7 kB/s, 0.6 % | 7.3 kB/s, 0.5 % | 0.2 %, 0.2 % |
+| 15 | 4.1 kB/s, 0.5 % | 4.0 kB/s, 0.7 % | 22 kB/s, 0.7 % | 0.3 %, 0.4 % |
+| 30 | 6.2 kB/s, 0.6 % | 6.2 kB/s, 0.8 % | 47 kB/s, 1.0 % | 0.6 %, 0.7 % |
+
+At 80x24 the birds write 2, 6 and 13 kB/s. Closed, the screen costs nothing: the Tree is
+as before, and with everybody at rest not a byte is written in ten seconds. The film
+is the most expensive: 125 kB/s and 5 % of a core for its half minute, nothing once it
+ends. For it the daemon reads a day in 12 ms out of 20,000 stored events, and a week in
+0.6 s out of 200,000.
+
 ## Consequences
 
 - The badge and the window of the requests work over the tree as over an agent
