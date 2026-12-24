@@ -57,7 +57,8 @@ Measured on Claude Code 2.1.352, on a test account, with hooks that only log:
   `VOLEE_LAUNCH=<launch id>`, which volee sets on every agent it launches (in the
   environment of the command, or of the tab). Only the top-most program is shown, tool wrappers
   (`sh -c` run by the agent, the shell snapshot), the agent's helpers (started
-  with the session, `caffeinate`) and anything younger than three seconds are
+  with the session, `caffeinate`), the git Claude Code runs for itself to watch
+  the repository (`git -c protocol.ext.allow=never`) with all that is under it and anything younger than three seconds are
   not. A program that stops running ended: the exit code is not in the
   process table, so it is `done`.
 - **Said once.** The process of a command or a monitor the hooks told of is not
