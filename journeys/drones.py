@@ -14,7 +14,7 @@ A second worker, started with `claude --bg`, detaches a script too. Then a sessi
 with `claude --bg` BY HAND, on the same background service of Claude Code: what it detaches
 must not be shown under volee's worker, even once that session ended, whether or not the
 service handed it that worker's launch variable, which is measured and said. A second worker
-of volee tells whether each carries its own.
+of volee tells whether each carries its own; its script is shown under it all the same.
 
 What lasts is held by files the journey creates, never by a fixed delay. Every script the
 agents start ends when the journey says so, is stopped by the journey whatever its end, and
@@ -271,7 +271,7 @@ def background(j, ui, release):
 
     second = j.prefix + "-drone-second"
     made = j.run([j.command, "launch", "worker", j.sandbox.path, second,
-                  "Reply with the word ready and do nothing else.",
+                  detach_task(release, "second"),
                   "--model", j.model, "--effort", "low"], env=env)
     j.require("volee launches a second background worker", made.returncode == 0,
               made.stdout + made.stderr)
@@ -279,10 +279,18 @@ def background(j, ui, release):
     j.say("MEASURE: the second background worker of volee carries {}".format(
         "no launch variable" if not carried else
         "THE FIRST ONE'S launch variable" if carried == own else "one of its own"))
-    for script in ("bgdet", "hand"):
+    select(j, ui, second)
+    j.require("its detached script runs too",
+              j.wait(lambda: release.running("second"), 120, 1), str(release.rows()))
+    j.check("it is listed under the second worker, whatever launch variable it carries",
+            j.wait(lambda: program(j, second, "second"), 30, 1), evidence(j, release, second))
+    j.check("and not under the first one", not program(j, name, "second")
+            and program(j, name, "bgdet"), evidence(j, release, name))
+    ui.show("the second background worker's drones")
+    for script in ("bgdet", "hand", "second"):
         release.go(script)
-    j.check("both scripts end",
-            j.wait(lambda: not release.running("bgdet") and not release.running("hand"), 60, 1),
+    j.check("the three scripts end",
+            j.wait(lambda: not any(map(release.running, ("bgdet", "hand", "second"))), 60, 1),
             str(release.rows()))
 
 
