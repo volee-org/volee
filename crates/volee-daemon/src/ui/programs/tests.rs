@@ -261,6 +261,25 @@ fn the_session_says_whose_a_detached_script_is_whatever_launch_it_carries() {
 }
 
 #[test]
+fn a_program_detached_at_once_is_found_under_the_reaper_of_a_linux_session() {
+    // What loses its parent goes to the user's service manager, not to pid 1.
+    let procs = [
+        proc(50, 1, 9000, "/usr/lib/systemd/systemd --user", None),
+        proc(100, 90, 60, "claude", None),
+        of_session("s-1", proc(200, 50, 58, "node server.js", None)),
+        // Below the agent, what starts with it is a helper of its own.
+        proc(300, 100, 58, "node mcp.js", None),
+    ];
+    let agent = Launcher {
+        pid: Some(100),
+        session: "s-1",
+        ..Launcher::default()
+    };
+    let machine = Machine::new(&procs, [100]);
+    assert_eq!(kinds(&machine.launched_by(agent, &[], 0)), ["node"]);
+}
+
+#[test]
 fn a_shell_that_runs_text_is_called_by_that_text() {
     let procs = [
         proc(100, 1, 600, "claude", None),

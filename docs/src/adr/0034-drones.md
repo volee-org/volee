@@ -27,7 +27,7 @@ Measured on Claude Code 2.1.352, on a test account, with hooks that only log:
 - `Stop` carries `background_tasks`, the exact list of what still runs when
   the turn ended (empty when all ended).
 - A script detached with `nohup`, `setsid` or a trailing `&` has no hook at all
-  and is reparented to launchd, but it keeps its environment. `ps eww` shows it
+  and is reparented to launchd (on Linux, to pid 1 or the service manager of the user), but it keeps its environment. `ps eww` shows it
   for programs that are not Apple's own: it hides the environment of the system's
   `sh`, `bash`, `zsh`, `sleep` (measured: a copy of `sleep` shows it, `/bin/sleep`
   does not). On Linux `/proc/<pid>/environ` would be read the same way.

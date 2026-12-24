@@ -178,6 +178,17 @@ fn program_of(p: &Proc) -> &str {
         .unwrap_or_default()
 }
 
+/// Whether `p` lost its parent: it went to pid 1, or, in a Linux session, to
+/// the service manager of the user.
+fn left_alone(p: &Proc, by_pid: &HashMap<u32, &Proc>) -> bool {
+    p.ppid == 1 || by_pid.get(&p.ppid).is_some_and(|parent| is_reaper(parent))
+}
+
+/// Pid 1, or what takes the programs left alone in its place.
+fn is_reaper(p: &Proc) -> bool {
+    p.pid == 1 || matches!(program_of(p), "systemd" | "init")
+}
+
 /// A shell an agent runs a tool call in.
 fn is_wrapper(p: &Proc, agent: Option<u32>) -> bool {
     let mut words = p.command.split_whitespace();
@@ -278,7 +289,7 @@ impl<'a> Machine<'a> {
     fn detached_root(&self, p: &'a Proc, agent_age: Option<u64>) -> u32 {
         self.above(p)
             .take_while(|parent| {
-                parent.pid != 1
+                !is_reaper(parent)
                     && agent_age.map_or_else(
                         || is_shell(parent.command.split_whitespace().next().unwrap_or("")),
                         |age| parent.age_s <= age,
@@ -331,7 +342,10 @@ impl<'a> Machine<'a> {
             }
             match self.agent_above(p) {
                 Some(above) => Some(above) == agent.pid && born_later(p),
-                None => (tagged.contains(&p.pid) || was_kept(p)) && (p.ppid == 1 || born_later(p)),
+                None => {
+                    (tagged.contains(&p.pid) || was_kept(p))
+                        && (left_alone(p, &self.by_pid) || born_later(p))
+                }
             }
         };
         let told = |p: &Proc| {
