@@ -15,19 +15,24 @@ const BODY: usize = 120;
 /// The program that shows a notification.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Notifier {
-    program: &'static str,
+    program: String,
 }
 
 impl Notifier {
     /// The system's: `osascript` on macOS, `notify-send` elsewhere, found on
     /// the daemon's `PATH`.
     pub fn system() -> Self {
+        Self::with(if cfg!(target_os = "macos") {
+            "osascript"
+        } else {
+            "notify-send"
+        })
+    }
+
+    /// Another program, called as `notify-send` is: `-- title body`.
+    pub fn with(program: impl Into<String>) -> Self {
         Self {
-            program: if cfg!(target_os = "macos") {
-                "osascript"
-            } else {
-                "notify-send"
-            },
+            program: program.into(),
         }
     }
 
@@ -36,7 +41,7 @@ impl Notifier {
     fn argv(&self, title: &str, body: &str) -> Vec<String> {
         let words: Vec<&str> = if self.program == "osascript" {
             vec![
-                self.program,
+                &self.program,
                 "-e",
                 "on run argv",
                 "-e",
@@ -48,7 +53,7 @@ impl Notifier {
                 title,
             ]
         } else {
-            vec![self.program, "--", title, body]
+            vec![&self.program, "--", title, body]
         };
         words.into_iter().map(str::to_owned).collect()
     }
@@ -162,7 +167,7 @@ mod tests {
         assert_eq!(title, "volee: an agent waits for a permission");
         assert_eq!(body, "echo \"x\" do shell script");
         let notifier = Notifier {
-            program: "osascript",
+            program: "osascript".to_owned(),
         };
         let argv = notifier.argv(&title, &body);
         assert_eq!(argv[argv.len() - 3..], ["--", &body, &title]);

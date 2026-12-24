@@ -80,6 +80,9 @@ struct Running {
     work: std::path::PathBuf,
     harness: Arc<FakeHarness>,
     sockets: std::path::PathBuf,
+    socket: std::path::PathBuf,
+    /// Where the stand-in for the system's notifications writes.
+    notified: std::path::PathBuf,
     /// How many sounds the daemon made.
     rung: Arc<std::sync::atomic::AtomicUsize>,
     _dir: tempfile::TempDir,
@@ -157,6 +160,17 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
             counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         },
     ));
+    // Never the machine's own notifications.
+    let (notified, notifier) = (root.join("notified"), root.join("notify"));
+    std::fs::write(
+        &notifier,
+        format!("#!/bin/sh\necho \"$@\" >> '{}'\n", notified.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(&notifier, std::fs::Permissions::from_mode(0o755)).unwrap();
+    evidence.notifier = Some(volee_daemon::Notifier::with(
+        notifier.to_string_lossy().into_owned(),
+    ));
     // Never the machine's own `claude`: a stopped parent is resumed with it.
     "/nonexistent/claude".clone_into(&mut evidence.settings.claude.command);
     let config = Config {
@@ -196,6 +210,8 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
         work,
         harness,
         sockets,
+        socket,
+        notified,
         rung,
         _dir: dir,
     };
@@ -759,4 +775,45 @@ async fn a_question_the_lead_has_first_rings_only_when_it_stays_unanswered() {
     // Nothing changes on the screen: the clock alone makes it ring.
     let due = due.expect("nobody answered: it rings");
     assert!(due > Duration::from_secs(6), "{due:?}");
+}
+
+/// Asks to run `command` as `s-api`; the request stays held.
+fn asks_to_run(running: &Running, command: &str) -> tokio::task::JoinHandle<String> {
+    let request = json!({
+        "hook_event_name": "PermissionRequest",
+        "session_id": "s-api",
+        "cwd": running.work,
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+    });
+    let addr = running.addr;
+    tokio::spawn(async move { post(addr, "PermissionRequest", &request).await })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_system_notifies_when_no_interface_is_open_and_only_then() {
+    let mut running = start(AgentState::Working, true).await;
+    // The reports to parents read the snapshots too: they are no interface.
+    let seen = asks_to_run(&running, "make seen");
+    until(&mut running.updates, |s| s.decisions.len() == 1).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(!running.notified.exists(), "an interface shows it");
+    let other = Client::connect(&running.socket).await.unwrap();
+    // The interface closes.
+    running.client = other;
+    running.updates.close();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let unseen = asks_to_run(&running, "make unseen");
+    let mut said = String::new();
+    for _ in 0..TRIES {
+        said = std::fs::read_to_string(&running.notified).unwrap_or_default();
+        if said.contains("unseen") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(said.contains("make unseen"), "no notification: {said:?}");
+    assert!(!said.contains("make seen"), "{said}");
+    seen.abort();
+    unseen.abort();
 }

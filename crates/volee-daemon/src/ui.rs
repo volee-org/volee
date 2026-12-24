@@ -13,6 +13,7 @@ mod roles;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
@@ -75,6 +76,31 @@ pub struct UiFiles {
     pub hook_port: Option<u16>,
 }
 
+/// How many interfaces are open. Counted by hand: parts of the daemon read
+/// the snapshots too, and nobody looks at those.
+#[derive(Clone, Default)]
+struct Open(Arc<AtomicUsize>);
+
+impl Open {
+    /// One more, until what this returns is dropped.
+    fn enter(&self) -> OpenGuard {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        OpenGuard(self.clone())
+    }
+
+    fn any(&self) -> bool {
+        self.0.load(Ordering::SeqCst) > 0
+    }
+}
+
+struct OpenGuard(Open);
+
+impl Drop for OpenGuard {
+    fn drop(&mut self) {
+        self.0.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// What the connections read.
 pub(crate) struct Ui {
     latest: watch::Receiver<Option<Arc<Snapshot>>>,
@@ -83,6 +109,8 @@ pub(crate) struct Ui {
     launched: watch::Sender<u64>,
     /// Told when an interface opens: only then are the programs looked at.
     opened: Arc<Notify>,
+    /// The interfaces open now.
+    open: Open,
 }
 
 impl Ui {
@@ -164,6 +192,7 @@ pub(crate) fn start(
     let (sender, latest) = watch::channel(None);
     let (launched, seen_launches) = watch::channel(0);
     let opened = Arc::new(Notify::new());
+    let open = Open::default();
     let task = tokio::spawn(feed(
         Arc::clone(shared),
         agents,
@@ -175,6 +204,7 @@ pub(crate) fn start(
         notifier,
         chime,
         Arc::clone(&opened),
+        open.clone(),
         stop.clone(),
     ));
     Some((
@@ -183,6 +213,7 @@ pub(crate) fn start(
             sources,
             launched,
             opened,
+            open,
         }),
         task,
     ))
@@ -228,6 +259,7 @@ async fn feed(
     notifier: Option<Notifier>,
     chime: Option<Chime>,
     opened: Arc<Notify>,
+    open: Open,
     mut stop: watch::Receiver<bool>,
 ) {
     let mut readings = Some(agents.subscribe());
@@ -268,8 +300,7 @@ async fn feed(
             .map(|decisions| decisions.settled())
             .unwrap_or_default();
         let reader = Arc::clone(&sources);
-        // One receiver is the daemon's own; the others are interfaces.
-        let watched = sender.receiver_count() > 1;
+        let watched = open.any();
         let built =
             tokio::task::spawn_blocking(move || reader.snapshot(&view, cards, settled, watched))
                 .await;
@@ -356,6 +387,7 @@ pub(crate) async fn subscribe(
         return;
     };
     let mut latest = ui.latest.clone();
+    let _open = ui.open.enter();
     ui.opened.notify_one();
     let Ok(first) = latest.wait_for(Option::is_some).await.map(|v| v.clone()) else {
         return;
