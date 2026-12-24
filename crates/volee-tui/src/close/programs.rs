@@ -5,10 +5,12 @@
 //! - it descends from one of the agents being stopped, read before they are;
 //! - it carries the launch of one of its agents (`VOLEE_LAUNCH`) and the
 //!   session of one of them (`CLAUDE_CODE_SESSION_ID`), which even a program
-//!   detached from its agent keeps;
+//!   detached from its agent keeps, and works in a worktree of the mission;
 //! - it works inside a worktree volee is about to remove.
 //!
-//! The launch alone proves nothing: Claude Code's background service hands the
+//! Both marks, elsewhere, prove nothing: a command of an agent can start a
+//! service of the person's on demand (`gpg-agent`, `adb`, a build daemon), or
+//! open their browser, which keeps them. The launch alone proves nothing: Claude Code's background service hands the
 //! one it was started with to sessions a person starts by hand (measured).
 //!
 //! The first two are proofs and the program is stopped, unless something says
@@ -105,25 +107,62 @@ pub fn parse_cwds(text: &str) -> HashMap<u32, PathBuf> {
     found
 }
 
-/// What the machine runs now, with working directories. Empty when `ps`
-/// cannot be run.
-#[must_use]
-pub fn read_machine() -> Vec<Program> {
-    let cwds = Command::new("lsof")
-        .args(["-a", "-d", "cwd", "-Fpn"])
-        .output()
-        .map(|o| parse_cwds(&String::from_utf8_lossy(&o.stdout)))
-        .unwrap_or_default();
-    let mut programs: Vec<Program> = process::list(true)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(named)
-        .collect();
-    for program in &mut programs {
-        program.cwd = cwds.get(&program.pid).cloned();
-    }
-    programs
+/// What the machine runs now, with working directories.
+///
+/// # Errors
+///
+/// Why it could not be read, which is not the same as nothing running.
+pub fn read_machine() -> Result<Vec<Program>, String> {
+    joined(process::list(true), cwds())
 }
+
+/// Where each program works. On Linux the system says it, and `lsof` is often
+/// missing.
+#[cfg(target_os = "linux")]
+fn cwds() -> Result<HashMap<u32, PathBuf>, String> {
+    let entries = std::fs::read_dir("/proc").map_err(|why| format!("/proc: {why}"))?;
+    Ok(entries
+        .flatten()
+        .filter_map(|entry| {
+            let pid = entry.file_name().to_str()?.parse().ok()?;
+            Some((pid, std::fs::read_link(entry.path().join("cwd")).ok()?))
+        })
+        .collect())
+}
+
+/// Where each program works.
+#[cfg(not(target_os = "linux"))]
+fn cwds() -> Result<HashMap<u32, PathBuf>, String> {
+    // It gives up by itself on a mount that does not answer after fifteen
+    // seconds. Its exit code only says that something was not found.
+    const LSOF: Duration = Duration::from_secs(20);
+    let mut command = Command::new("lsof");
+    command.args(["-w", "-a", "-d", "cwd", "-Fpn"]);
+    exec::answer(command, "", LSOF).map(|said| parse_cwds(&said.out))
+}
+
+/// The programs `ps` listed, each with its directory.
+fn joined(
+    rows: Option<Vec<Row>>,
+    cwds: Result<HashMap<u32, PathBuf>, String>,
+) -> Result<Vec<Program>, String> {
+    let rows = rows
+        .filter(|rows| !rows.is_empty())
+        .ok_or("ps did not say which programs run")?;
+    let mut cwds = cwds?;
+    // This very process has one: without it, the rest is not to be believed.
+    if !cwds.contains_key(&std::process::id()) {
+        return Err("the system did not say where the programs work".to_owned());
+    }
+    let mut programs: Vec<Program> = rows.into_iter().filter_map(named).collect();
+    for program in &mut programs {
+        program.cwd = cwds.remove(&program.pid);
+    }
+    Ok(programs)
+}
+
+/// How the machine is read: [`read_machine`], but in tests.
+pub type ReadMachine = fn() -> Result<Vec<Program>, String>;
 
 /// The process ids of this process and of every ancestor: the caller and what
 /// runs it are never reported.
@@ -156,6 +195,8 @@ pub struct Ties {
     pub sessions: Vec<String>,
     /// The worktrees about to be removed.
     pub trees: Vec<PathBuf>,
+    /// The worktrees of the mission's agents, those that stay too.
+    pub places: Vec<PathBuf>,
     /// The processes of every other living agent.
     pub others: Vec<u32>,
 }
@@ -249,12 +290,17 @@ pub fn tied(
             let under_agent = descends.contains(&p.pid);
             let launch = has(marks, p.pid, &ties.launches);
             let session = has(sessions, p.pid, &ties.sessions);
-            let inside = p
-                .cwd
-                .as_deref()
-                .is_some_and(|cwd| ties.trees.iter().any(|tree| cwd.starts_with(tree)));
+            let works_in = |dirs: &[PathBuf]| {
+                p.cwd
+                    .as_deref()
+                    .is_some_and(|cwd| dirs.iter().any(|dir| cwd.starts_with(dir)))
+            };
+            let inside = works_in(&ties.trees);
+            // Elsewhere, it can be a service of the person's that a command
+            // of the agent started on demand.
+            let marked = launch && session && works_in(&ties.places);
             (under_agent || launch || session || inside).then(|| Program {
-                proven: (under_agent || launch && session) && own(p) && !others.contains(&p.pid),
+                proven: (under_agent || marked) && own(p) && !others.contains(&p.pid),
                 ..p.clone()
             })
         })
@@ -274,12 +320,15 @@ pub fn survivors(before: &[Program], now: &[Program]) -> Vec<Program> {
 }
 
 /// Reads the machine and says which programs are tied to the mission.
-#[must_use]
-pub fn collect(ties: &Ties) -> Vec<Program> {
+///
+/// # Errors
+///
+/// Why the machine could not be read.
+pub fn collect(ties: &Ties, machine: ReadMachine) -> Result<Vec<Program>, String> {
     if ties.roots.is_empty() && ties.launches.is_empty() && ties.trees.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let mut machine = read_machine();
+    let mut machine = machine()?;
     let pids: Vec<u32> = machine.iter().map(|p| p.pid).collect();
     let mut read = process::details(&pids, LAUNCH_VARIABLE);
     let sessions = process::details(&pids, SESSION_VARIABLE)
@@ -296,7 +345,7 @@ pub fn collect(ties: &Ties) -> Vec<Program> {
         }
     }
     let skip = own_line(&machine);
-    tied(&machine, &marks, &sessions, ties, &skip)
+    Ok(tied(&machine, &marks, &sessions, ties, &skip))
 }
 
 /// How long a program has to quit once it was told to.
@@ -310,10 +359,10 @@ const QUIT: Duration = Duration::from_secs(5);
 /// Why it still runs, or why nothing was sent.
 pub fn stop(program: &Program, others: &[u32]) -> Result<(), String> {
     let table = || -> Result<Vec<Program>, String> {
-        let rows = process::list(true).ok_or("ps did not answer: nothing was done")?;
+        let rows = process::list(true).ok_or("ps did not answer")?;
         Ok(rows.into_iter().filter_map(named).collect())
     };
-    let now = table()?;
+    let now = table().map_err(|why| format!("{why}: nothing was done"))?;
     if !now.iter().any(|p| p.is(program)) {
         return Ok(());
     }
@@ -330,10 +379,20 @@ pub fn stop(program: &Program, others: &[u32]) -> Result<(), String> {
     let asked = Instant::now();
     loop {
         // Dead but not waited for by its parent is gone too.
-        if !crate::end::alive(program.pid) || !table()?.iter().any(|p| p.is(program)) {
+        let runs = match crate::end::alive(program.pid) {
+            Ok(false) => return Ok(()),
+            Ok(true) => table().map(|now| now.iter().any(|p| p.is(program))),
+            Err(why) => Err(why),
+        };
+        if runs == Ok(false) {
             return Ok(());
         }
         if asked.elapsed() > QUIT {
+            if let Err(why) = runs {
+                return Err(format!(
+                    "it was told to quit, and nothing says whether it did ({why})"
+                ));
+            }
             return Err(format!(
                 "it was told to quit and still runs after {} s; volee forces nothing",
                 QUIT.as_secs()

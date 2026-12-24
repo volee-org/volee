@@ -82,7 +82,14 @@ A program is **proven** to be the mission's when it descends from one of the
 agents being stopped, read before they are stopped, or when it carries both the
 launch of one of the mission's agents (`VOLEE_LAUNCH`) and the session of one of
 them (`CLAUDE_CODE_SESSION_ID`, which Claude Code sets in what a session
-starts). A detached program keeps both.
+starts) and works in a worktree of the mission. A detached program keeps both
+marks.
+
+The place counts because a command of an agent can start a service of the
+person's on demand: `gpg-agent` for a signed commit, `adb`, `watchman`, a build
+daemon, a browser through `open`. It keeps both marks and serves everybody.
+Those work in `/`, in the home or in a folder of their own: they are shown, not
+stopped. So is a server an agent started and moved out of its worktree.
 
 The launch alone is not a proof. Claude Code keeps one background service for
 all `claude --bg` sessions, and hands the environment it was started with to
@@ -106,6 +113,16 @@ Being proven is not enough. These are only shown, whatever they carry:
   one of them short of the agent. They serve several sessions;
 - what another living agent runs under, is, or runs;
 - the command that closes, and its ancestors.
+
+When `ps` or `lsof` does not answer (each has a deadline), that is not "nothing
+runs": no program is stopped, every worktree stays, and the account says why.
+
+The plan can be minutes old when the person confirms. Right before the first
+agent is stopped, the refusal of [0028](0028-closing-a-mission-tidies.md) is
+judged again: an agent that went back to work ends the close, with nothing done.
+
+The daemon may take ten minutes to remove a large worktree. When it does not
+say what it did, the account says "not known", never "kept".
 
 When Claude Code does not say which sessions run, nothing is proven. When one
 of the mission's agents could not be stopped, no program is stopped either.

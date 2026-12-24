@@ -140,24 +140,49 @@ pub(crate) fn still(session: &str, listed: &str, target: &Target) -> bool {
 }
 
 /// Whether a process is still there; a dead one not yet waited for is not.
-pub(crate) fn alive(pid: u32) -> bool {
+///
+/// # Errors
+///
+/// When `ps` did not say, which is not the same as gone.
+pub(crate) fn alive(pid: u32) -> Result<bool, String> {
     let mut command = Command::new("/bin/ps");
     command.args(["-o", "stat=", "-p", &pid.to_string()]);
-    exec::run(command, "", ANSWER).is_ok_and(|stat| {
-        let stat = stat.trim();
-        !stat.is_empty() && !stat.starts_with('Z')
-    })
+    runs(exec::answer(command, "", ANSWER))
 }
 
-fn gone(pid: u32) -> bool {
+/// Reads what `ps -o stat= -p <pid>` answered: a pid that does not exist is an
+/// exit code, with nothing printed anywhere.
+fn runs(said: Result<exec::Answer, String>) -> Result<bool, String> {
+    let said = said?;
+    let stat = said.out.trim();
+    match (stat.is_empty(), said.code) {
+        (false, _) => Ok(!stat.starts_with('Z')),
+        (true, Some(1)) if said.err.is_empty() => Ok(false),
+        (true, _) => Err(format!("ps did not answer: {}", said.err)),
+    }
+}
+
+/// Waits until a process told to quit is gone.
+fn gone(pid: u32) -> Result<(), String> {
     let asked = Instant::now();
-    while alive(pid) {
+    loop {
+        let now = alive(pid);
+        if now == Ok(false) {
+            return Ok(());
+        }
         if asked.elapsed() > QUIT {
-            return false;
+            return Err(match now {
+                Err(why) => {
+                    format!("It was told to quit, and nothing says whether it did ({why}).")
+                }
+                Ok(_) => format!(
+                    "It was told to quit and still runs after {} s: look at its terminal.",
+                    QUIT.as_secs()
+                ),
+            });
         }
         thread::sleep(Duration::from_millis(100));
     }
-    true
 }
 
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
@@ -219,12 +244,7 @@ pub(crate) fn end(target: &Target, claude: &str, cwd: &Path) -> Result<String, S
         }
     }
     if let Some(pid) = target.pid() {
-        if !gone(pid) {
-            return Err(format!(
-                "It was told to quit and still runs after {} s: look at its terminal.",
-                QUIT.as_secs()
-            ));
-        }
+        gone(pid)?;
         unlock(cwd, pid);
     }
     Ok(match target {

@@ -13,6 +13,17 @@ pub const TIMEOUT: Duration = Duration::from_secs(3);
 /// behind may hold the pipe open for ever.
 const TAIL: Duration = Duration::from_secs(2);
 
+/// What a program that ran to its end said.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answer {
+    /// Its exit code; `None` when a signal ended it.
+    pub code: Option<i32>,
+    /// Its standard output.
+    pub out: String,
+    /// Its standard error, without the blanks around it.
+    pub err: String,
+}
+
 /// Runs `command`, writes `input` on its standard input and returns its
 /// standard output. A program still running after `timeout` is killed.
 pub fn run(command: Command, input: &str, timeout: Duration) -> Result<String, String> {
@@ -105,6 +116,18 @@ impl Drained {
     }
 }
 
+/// The same as [`run`] for a program whose exit code is an answer too: `Err`
+/// only when it could not be run or did not end in time.
+pub fn answer(command: Command, input: &str, timeout: Duration) -> Result<Answer, String> {
+    let said = output(command, input, timeout)?;
+    let words = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    Ok(Answer {
+        code: said.status.code(),
+        out: words(&said.stdout),
+        err: words(&said.stderr).trim().to_owned(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,5 +155,16 @@ mod tests {
         let out = run(command, "", Duration::from_secs(60)).unwrap();
         assert_eq!(out, "started\n");
         assert!(start.elapsed() < Duration::from_secs(15));
+    }
+
+    #[test]
+    fn a_program_that_fails_still_says_what_it_printed() {
+        let mut command = Command::new("sh");
+        command.args(["-c", "echo out; echo err >&2; exit 3"]);
+        let said = answer(command, "", Duration::from_secs(60)).unwrap();
+        assert_eq!(
+            (said.code, said.out.as_str(), said.err.as_str()),
+            (Some(3), "out\n", "err")
+        );
     }
 }

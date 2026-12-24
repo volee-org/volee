@@ -136,3 +136,25 @@ fn ending_quits_the_process_and_leaves_the_worktree_unlocked_with_its_branch() {
     assert!(!listed.contains("locked"), "{listed}");
     assert!(tree.is_dir());
 }
+
+#[test]
+fn a_process_ps_says_nothing_of_is_not_a_dead_one() {
+    let said = |code, out: &str, err: &str| {
+        Ok(exec::Answer {
+            code,
+            out: out.to_owned(),
+            err: err.to_owned(),
+        })
+    };
+    assert_eq!(runs(said(Some(0), "S+\n", "")), Ok(true));
+    assert_eq!(runs(said(Some(0), "Z\n", "")), Ok(false));
+    assert_eq!(runs(said(Some(1), "", "")), Ok(false));
+    assert!(runs(said(Some(1), "", "ps: fork: no more processes")).is_err());
+    assert!(runs(said(None, "", "")).is_err());
+    assert!(runs(Err("ps did not answer within 10 s".to_owned())).is_err());
+    // For real: this process, and one that was waited for.
+    assert_eq!(alive(std::process::id()), Ok(true));
+    let mut over = Command::new("true").spawn().unwrap();
+    over.wait().unwrap();
+    assert_eq!(alive(over.id()), Ok(false));
+}

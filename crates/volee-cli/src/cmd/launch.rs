@@ -52,6 +52,7 @@ pub(crate) fn reach(paths: &Paths) -> volee_tui::close::Reach {
         claude: claude_program(&load(paths, &home), &env),
         home,
         env,
+        machine: volee_tui::close::programs::read_machine,
     }
 }
 

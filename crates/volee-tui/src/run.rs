@@ -955,6 +955,7 @@ fn reach(app: &App, socket: &Path, home: &Path) -> crate::close::Reach {
         home: home.to_owned(),
         claude: app.launching.claude.clone(),
         env: volee_mux::process_env(),
+        machine: crate::close::programs::read_machine,
     }
 }
 

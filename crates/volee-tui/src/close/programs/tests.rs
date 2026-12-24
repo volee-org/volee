@@ -120,6 +120,7 @@ fn launched(launch: &str) -> Ties {
     Ties {
         launches: vec![launch.to_owned()],
         sessions: vec!["session".to_owned()],
+        places: vec![PathBuf::from("/r/.wt/api")],
         ..Ties::default()
     }
 }
@@ -127,9 +128,9 @@ fn launched(launch: &str) -> Ties {
 #[test]
 fn the_marks_of_a_launch_and_its_session_prove_a_detached_program() {
     let machine = [
-        program(50, 1, None),
-        program(51, 1, None),
-        program(52, 1, None),
+        program(50, 1, Some("/r/.wt/api")),
+        program(51, 1, Some("/r/.wt/api")),
+        program(52, 1, Some("/r/.wt/api")),
     ];
     // 51 has the session of an agent, and not its launch: shown, not stopped.
     let marks = [(50, "ours"), (51, "another")];
@@ -146,9 +147,9 @@ fn a_launch_handed_to_a_session_a_person_started_proves_nothing() {
     // of the second is over, so no living agent says whose it is; the third
     // names none.
     let machine = [
-        program(50, 1, None),
-        program(51, 1, None),
-        program(52, 1, None),
+        program(50, 1, Some("/r/.wt/api")),
+        program(51, 1, Some("/r/.wt/api")),
+        program(52, 1, Some("/r/.wt/api")),
     ];
     let marks = [(50, "ours"), (51, "ours"), (52, "ours")];
     let sessions = [(50, "session"), (51, "by hand")];
@@ -226,10 +227,10 @@ fn what_runs_under_something_shared_is_not_proven() {
 #[test]
 fn what_another_living_agent_runs_or_runs_under_is_not_proven() {
     let machine = [
-        program(90, 1, None),  // what the other agent runs under
-        program(91, 90, None), // the other agent
-        program(92, 91, None), // what it runs
-        program(93, 1, None),  // nobody else's
+        program(90, 1, None),               // what the other agent runs under
+        program(91, 90, None),              // the other agent
+        program(92, 91, None),              // what it runs
+        program(93, 1, Some("/r/.wt/api")), // nobody else's
     ];
     let marks = [(90, "ours"), (92, "ours"), (93, "ours")];
     let ties = Ties {
@@ -270,10 +271,14 @@ fn a_real_program_in_a_worktree_is_seen_and_left_alone() {
     // lsof needs a moment to see the new process.
     let mut found = Vec::new();
     for _ in 0..50 {
-        found = collect(&Ties {
-            trees: vec![tree.clone()],
-            ..Ties::default()
-        });
+        found = collect(
+            &Ties {
+                trees: vec![tree.clone()],
+                ..Ties::default()
+            },
+            read_machine,
+        )
+        .unwrap();
         if found.iter().any(|p| p.pid == pid) {
             break;
         }
@@ -284,7 +289,7 @@ fn a_real_program_in_a_worktree_is_seen_and_left_alone() {
     assert_eq!(seen.cwd.as_deref(), Some(tree.as_path()));
     assert!(seen.line().contains(&format!("pid {pid}")));
     // Reading it again finds it alive, and nothing signalled it.
-    let now = read_machine();
+    let now = read_machine().unwrap();
     assert_eq!(survivors(&found, &now).len(), found.len());
     drop(started);
 }
@@ -300,10 +305,14 @@ fn a_real_descendant_of_an_agent_process_is_seen() {
     let root = agent.id();
     let mut found = Vec::new();
     for _ in 0..50 {
-        found = collect(&Ties {
-            roots: vec![root],
-            ..Ties::default()
-        });
+        found = collect(
+            &Ties {
+                roots: vec![root],
+                ..Ties::default()
+            },
+            read_machine,
+        )
+        .unwrap();
         if !found.is_empty() {
             break;
         }
@@ -319,7 +328,7 @@ fn a_real_descendant_of_an_agent_process_is_seen() {
         (
             stop(sleep, &[sleep.pid]),
             stop(&other, &[]),
-            crate::end::alive(sleep.pid),
+            crate::end::alive(sleep.pid).unwrap(),
         )
     });
     let stopped = sleeper.as_ref().map(|sleep| stop(sleep, &[]));
@@ -355,16 +364,73 @@ fn a_program_that_does_not_quit_is_said_and_never_forced() {
     let started = Started(child);
     // Until the trap is set.
     thread::sleep(Duration::from_millis(500));
-    let stubborn = read_machine().into_iter().find(|p| p.pid == pid).unwrap();
+    let stubborn = read_machine()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.pid == pid)
+        .unwrap();
     let why = stop(&stubborn, &[]).unwrap_err();
     assert!(why.contains("still runs after 5 s"), "{why}");
-    assert!(crate::end::alive(pid));
+    assert!(crate::end::alive(pid).unwrap());
     drop(started);
 }
 
 #[test]
 fn the_line_of_the_caller_is_never_stopped() {
     let own = std::process::id();
-    let me = read_machine().into_iter().find(|p| p.pid == own).unwrap();
+    let me = read_machine()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.pid == own)
+        .unwrap();
     assert!(stop(&me, &[]).unwrap_err().contains("this very command"));
+}
+
+/// An agent's command can start a service of the person's on demand: it keeps
+/// the marks of the agent, and is nobody's in particular.
+#[test]
+fn a_detached_program_out_of_the_worktrees_of_the_mission_is_only_shown() {
+    let machine = [
+        program(50, 1, Some("/r/.wt/api/sub")),
+        program(51, 1, Some("/")),            // gpg-agent, adb, watchman
+        program(52, 1, Some("/r")),           // the main checkout
+        program(53, 1, None),                 // lsof does not say
+        program(54, 1, Some("/r/.wt/api-2")), // a name that only starts the same
+    ];
+    let marks = [50, 51, 52, 53, 54].map(|pid| (pid, "ours"));
+    assert_eq!(
+        judged(&machine, &marks, &launched("ours")),
+        (vec![50, 51, 52, 53, 54], vec![50])
+    );
+    // What still runs under the agent is its own, wherever it works.
+    let machine = [program(60, 1, None), program(61, 60, Some("/"))];
+    let ties = Ties {
+        roots: vec![60],
+        ..Ties::default()
+    };
+    assert_eq!(judged(&machine, &[], &ties), (vec![61], vec![61]));
+}
+
+#[test]
+fn a_table_that_was_not_read_is_not_an_empty_one() {
+    let own = std::process::id();
+    let row = Row {
+        pid: own,
+        ppid: 1,
+        age_s: 1,
+        since: "Sat Dec 20 10:11:12 2026".to_owned(),
+        path: "/bin/test".to_owned(),
+    };
+    let rows = || Some(vec![row.clone()]);
+    let cwds = || Ok(HashMap::from([(own, PathBuf::from("/w"))]));
+    assert_eq!(joined(rows(), cwds()).unwrap().len(), 1);
+    assert!(joined(None, cwds()).unwrap_err().contains("ps"));
+    assert!(joined(Some(Vec::new()), cwds()).is_err());
+    assert_eq!(joined(rows(), Err("late".to_owned())).unwrap_err(), "late");
+    // Not even this very process: lsof said nothing.
+    assert!(
+        joined(rows(), Ok(HashMap::new()))
+            .unwrap_err()
+            .contains("where")
+    );
 }

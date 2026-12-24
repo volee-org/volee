@@ -283,6 +283,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         frozen: Vec::new(),
         ended: Vec::new(),
         left: Vec::new(),
+        unknown: Vec::new(),
     };
     assert_eq!(
         report.lines(),
@@ -420,6 +421,7 @@ fn a_closed_mission_that_left_nothing_says_so_and_asks_the_daemon_nothing() {
         home: PathBuf::from("/nonexistent"),
         claude: "/nonexistent/claude".to_owned(),
         env: std::collections::BTreeMap::default(),
+        machine: programs::read_machine,
     };
     let said = std::sync::Mutex::new(Vec::new());
     let say = |line: &str| said.lock().unwrap().push(line.to_owned());
@@ -432,9 +434,10 @@ fn a_closed_mission_that_left_nothing_says_so_and_asks_the_daemon_nothing() {
 }
 
 #[test]
-fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_is_gone() {
+fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_fails() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("none.sock"), |method, _| at_rest(method));
     // Lists three background sessions, refuses to stop the last one.
     let claude = dir.path().join("claude");
     let session = |n: u32| format!(r#"{{"sessionId":"w{n}","kind":"background","id":"id{n}"}}"#);
@@ -453,6 +456,7 @@ fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_is_gone() {
         home: dir.path().to_owned(),
         claude: claude.to_string_lossy().into_owned(),
         env: std::collections::BTreeMap::default(),
+        machine: programs::read_machine,
     };
     let stop = |n: u32, name: &str| Stop {
         name: name.to_owned(),
@@ -581,6 +585,7 @@ impl Drop for Outliving {
 fn what_an_agent_left_is_stopped_even_with_a_worktree_kept_but_not_with_an_agent_left() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("none.sock"), |method, _| at_rest(method));
     let claude = dir.path().join("claude");
     // It cannot stop the session `id2`.
     fs::write(
@@ -596,6 +601,7 @@ fn what_an_agent_left_is_stopped_even_with_a_worktree_kept_but_not_with_an_agent
         home: dir.path().to_owned(),
         claude: claude.to_string_lossy().into_owned(),
         env: std::collections::BTreeMap::default(),
+        machine: programs::read_machine,
     };
     let agent = Outliving(
         std::process::Command::new("sh")
@@ -623,7 +629,8 @@ fn what_an_agent_left_is_stopped_even_with_a_worktree_kept_but_not_with_an_agent
         ..Plan::default()
     };
     for _ in 0..50 {
-        found.programs = programs::collect(&found.ties(Vec::new()));
+        found.programs =
+            programs::collect(&found.ties(Vec::new()), programs::read_machine).unwrap();
         if !found.programs.is_empty() {
             break;
         }
@@ -636,7 +643,7 @@ fn what_an_agent_left_is_stopped_even_with_a_worktree_kept_but_not_with_an_agent
         why.contains("an agent of the mission still runs: nothing was done"),
         "{why}"
     );
-    assert!(end::alive(pid));
+    assert!(end::alive(pid).unwrap());
     found.stop.pop();
     let why = close(&found);
     assert!(
@@ -646,7 +653,7 @@ fn what_an_agent_left_is_stopped_even_with_a_worktree_kept_but_not_with_an_agent
         "{why}"
     );
     assert_eq!(
-        programs::survivors(&found.programs, &programs::read_machine()),
+        programs::survivors(&found.programs, &programs::read_machine().unwrap()),
         []
     );
 }
@@ -875,6 +882,7 @@ fn a_coordinator_that_ended_its_turn_needs_the_confirmation() {
         home: PathBuf::from("/nonexistent"),
         claude: "/nonexistent/claude".to_owned(),
         env: std::collections::BTreeMap::default(),
+        machine: programs::read_machine,
     };
     let refused = run(&found, &Closing::default(), &reach, &|_| {}).unwrap_err();
     assert!(refused.starts_with("Not closed, nothing changed:"));
@@ -969,4 +977,183 @@ fn the_dry_run_lists_what_seems_left_without_stopping_it() {
     let lines = plan.expected().lines();
     let line = "Would stop, if it outlives its agent: sleep (pid 4242, ";
     assert!(lines.iter().any(|l| l.starts_with(line)), "{lines:?}");
+}
+
+/// A daemon that answers each request with what `answer` says of its method:
+/// a result, an error, or nothing at all.
+fn fake_daemon(
+    socket: &Path,
+    answer: impl Fn(&str, &Value) -> Option<Result<Value, String>> + Send + Sync + 'static,
+) {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::os::unix::net::UnixListener::bind(socket).unwrap();
+    let answer = std::sync::Arc::new(answer);
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let answer = std::sync::Arc::clone(&answer);
+            thread::spawn(move || {
+                let mut line = String::new();
+                BufReader::new(&stream).read_line(&mut line).ok();
+                let asked: Value = serde_json::from_str(&line).unwrap_or_default();
+                let method = asked["method"].as_str().unwrap_or_default();
+                let reply = match answer(method, &asked["params"]) {
+                    Some(Ok(result)) => json!({"jsonrpc": "2.0", "id": 1, "result": result}),
+                    Some(Err(why)) => json!({"jsonrpc": "2.0", "id": 1,
+                        "error": {"code": -32000, "message": why}}),
+                    // The caller gives up long before.
+                    None => return thread::sleep(Duration::from_secs(60)),
+                };
+                writeln!(&stream, "{reply}").ok();
+            });
+        }
+    });
+}
+
+/// No agent works, and the rest fails.
+fn at_rest(method: &str) -> Option<Result<Value, String>> {
+    Some(if method == "ui.subscribe" {
+        Ok(serde_json::to_value(snapshot(Vec::new())).unwrap())
+    } else {
+        Err("no such luck".to_owned())
+    })
+}
+
+fn reach_of(dir: &Path) -> Reach {
+    Reach {
+        socket: dir.join("d.sock"),
+        home: dir.to_owned(),
+        claude: "/usr/bin/false".to_owned(),
+        env: std::collections::BTreeMap::default(),
+        machine: || Ok(Vec::new()),
+    }
+}
+
+fn tidy_of(path: &Path) -> Tidy {
+    Tidy {
+        name: "api".to_owned(),
+        repo: PathBuf::from("/r"),
+        path: path.to_owned(),
+        branch: "worktree-api".to_owned(),
+        consented: true,
+        ..Tidy::default()
+    }
+}
+
+#[test]
+fn a_daemon_that_does_not_say_what_it_did_is_not_said_to_have_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("d.sock"), |_, _| None);
+    let reach = reach_of(dir.path());
+    let tree = dir.path().join("api");
+    fs::create_dir(&tree).unwrap();
+    let ask = |path: &Path| {
+        let wait = Duration::from_millis(200);
+        match tidy_one(&tidy_of(path), "m", &reach, &|_| {}, wait) {
+            Outcome::Unknown(note) => note.why,
+            other => panic!("nobody knows: {other:?}"),
+        }
+    };
+    assert!(ask(&tree).contains("may still be at it"));
+    // Removed meanwhile: what became of the branch is not known.
+    assert!(ask(&dir.path().join("gone")).contains("is gone"));
+    let report = Report {
+        mission: "m".to_owned(),
+        unknown: vec![Note {
+            name: "api".to_owned(),
+            why: ask(&tree),
+            ..Note::default()
+        }],
+        ..Report::default()
+    };
+    let lines = report.lines();
+    assert!(
+        lines[1].starts_with("Not known: the worktree of api: "),
+        "{lines:?}"
+    );
+    assert!(
+        lines[2].starts_with("What stays can be taken up later"),
+        "{lines:?}"
+    );
+    // One that cannot be reached was asked nothing.
+    let mut reach = reach.clone();
+    reach.socket = dir.path().join("nobody.sock");
+    assert!(matches!(
+        tidy_one(&tidy_of(&tree), "m", &reach, &|_| {}, SLOW),
+        Outcome::Kept(_)
+    ));
+}
+
+#[test]
+fn a_machine_that_cannot_be_read_keeps_the_worktrees_and_says_why() {
+    let dir = tempfile::tempdir().unwrap();
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&asked);
+    fake_daemon(&dir.path().join("d.sock"), move |method, _| {
+        seen.lock().unwrap().push(method.to_owned());
+        Some(Ok(if method == "ui.subscribe" {
+            serde_json::to_value(snapshot(Vec::new())).unwrap()
+        } else {
+            json!({})
+        }))
+    });
+    let mut reach = reach_of(dir.path());
+    reach.machine = || Err("ps did not answer".to_owned());
+    let plan = Plan {
+        mission: "m".to_owned(),
+        tidy: vec![tidy_of(dir.path())],
+        programs: vec![Program {
+            pid: 4_000_000,
+            name: "server".to_owned(),
+            proven: true,
+            ..Program::default()
+        }],
+        ..Plan::default()
+    };
+    let report = run(&plan, &Closing::default(), &reach, &|_| {}).unwrap();
+    assert!(
+        report.ended.is_empty() && report.tidied.is_empty(),
+        "{report:?}"
+    );
+    assert!(
+        report.kept[0].why.contains("ps did not answer"),
+        "{report:?}"
+    );
+    assert!(
+        report.left[0]
+            .failed
+            .as_ref()
+            .unwrap()
+            .contains("ps did not answer"),
+        "{report:?}"
+    );
+    let asked = asked.lock().unwrap();
+    assert!(!asked.iter().any(|m| m == "worktrees.tidy"), "{asked:?}");
+}
+
+#[test]
+fn an_agent_that_went_back_to_work_since_the_plan_is_not_stopped() {
+    let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("d.sock"), |_, _| {
+        let mut worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
+        worker.state = Some(AgentState::Working);
+        Some(Ok(serde_json::to_value(snapshot(vec![worker])).unwrap()))
+    });
+    let plan = Plan {
+        mission: "m".to_owned(),
+        stop: vec![Stop {
+            name: "api".to_owned(),
+            session: "w1".to_owned(),
+            cwd: dir.path().to_owned(),
+            target: Target::Background {
+                id: "id1".to_owned(),
+                pid: None,
+            },
+        }],
+        ..Plan::default()
+    };
+    let said = std::sync::Mutex::new(Vec::new());
+    let say = |line: &str| said.lock().unwrap().push(line.to_owned());
+    let why = run(&plan, &Closing::default(), &reach_of(dir.path()), &say).unwrap_err();
+    assert!(why.contains("api is working"), "{why}");
+    assert!(said.lock().unwrap().is_empty(), "nothing was touched");
 }
