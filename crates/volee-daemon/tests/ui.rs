@@ -857,6 +857,18 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
     })
     .await;
     assert!(mission.missions.iter().any(|m| m.name == "refunds"));
+
+    // Nobody is put under what it leads: neither would be on top.
+    let worker = |mission: Option<&str>, lead: Option<&str>| Role::Worker {
+        mission: mission.map(ToOwned::to_owned),
+        lead: lead.map(ToOwned::to_owned),
+    };
+    for role in [worker(Some("refunds"), None), worker(None, Some("alpha"))] {
+        let refused = client.call::<RolesLink>(link("alpha", role)).await;
+        let why = refused.unwrap_err().to_string();
+        assert!(why.contains("this session"), "{why}");
+        assert!(!why.contains('\n'), "{why}");
+    }
     client
         .call::<RolesLink>(link("s-gamma", Role::Alone))
         .await

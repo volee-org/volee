@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 │  ┃                                                                                            ┃  ┃
 │  ┃  ↵ close   ^u clear   esc cancel                                                           ┃  ┃
 │  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━ 1 ended session hidden · . show ━━┛
 ╭─ ▸ mission · checkout · idle ─────────────────────────────────────────────────────────── 12 min ─╮
 │ Waits for its next instruction.                                                                  │
 │ Mission: Sell more than one thing per cart                                                       │

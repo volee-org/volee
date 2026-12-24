@@ -92,6 +92,7 @@ def run(j):
     j.require("the lead closes at once, or asks \"Close the mission?\" in volee", asked)
     if not closes(boss):
         ui.show("the lead's question")
+        time.sleep(1)  # Keys wait for half a second when the selection moves by itself.
         ui.keys("o")
         j.require("o opens the question", ui.sees("Close the mission?"))
         ui.keys("1")
@@ -99,6 +100,10 @@ def run(j):
     j.require("the lead ran `volee mission close`", j.wait(lambda: bool(closes(boss)), 120, 2))
     j.require("and the mission is closed", j.wait(
         lambda: mission not in j.volee("mission", "ls").stdout, 90, 2))
+    # The mission is closed just before the command ends, and Claude Code writes the result
+    # a moment later: read too early, there is none yet.
+    j.require("and the command came back to the lead", j.wait(
+        lambda: closes(boss)[-1]["result"] is not None, 60, 1), closes(boss)[-1]["input"])
 
     # ---- what happened, from files and commands -------------------------------------
     every = j.volee("mission", "ls", "--all")

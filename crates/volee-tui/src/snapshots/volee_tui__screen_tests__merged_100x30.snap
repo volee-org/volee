@@ -21,7 +21,7 @@ expression: shown
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · docs-api · merged ────────────────────────────────────────────────────────── 26 min ─╮
 │ merged → main 7f1939b                                                                            │
 │ Waits for its next instruction.                                                                  │

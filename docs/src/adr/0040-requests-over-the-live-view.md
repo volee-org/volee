@@ -28,7 +28,7 @@ command, and an answer could be typed to the agent.
   typed to the agent.
 - **No key reaches the agent while the window is open**, pastes and the wheel
   included. What was typed before the key is the agent's. A key typed within
-  0.3 s of the closing is dropped. The guards of a request stand: half a second
+  0.3 s of the closing is dropped, unless `f2` closed it. The guards of a request stand: half a second
   before a key answers, and a permission must have been seen whole.
 - **The key is `f2`** by default (`view.requests`). Claude Code's documentation
   gives it no use, tmux, tuios and herdr bind it to nothing by default, and

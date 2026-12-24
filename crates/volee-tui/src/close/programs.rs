@@ -30,6 +30,7 @@ use std::time::{Duration, Instant};
 
 use volee_mux::exec;
 use volee_mux::process::{self, Row};
+use volee_proto::act::WorktreeRow;
 use volee_proto::records::LAUNCH_VARIABLE;
 
 /// A running program, as `ps` and `lsof` give it.
@@ -349,6 +350,77 @@ pub fn collect(ties: &Ties, machine: ReadMachine) -> Result<Vec<Program>, String
     }
     let skip = own_line(&machine);
     Ok(tied(&machine, &marks, &sessions, ties, &skip))
+}
+
+/// How long after the first look a program must still be there: volee's own
+/// git, reading a worktree, works in it for an instant.
+const STILL: Duration = Duration::from_millis(300);
+
+/// The programs that work inside one of `trees`, and stay there.
+fn working_in(trees: &[&Path], machine: ReadMachine) -> Result<Vec<Program>, String> {
+    // The system gives real paths.
+    let trees: Vec<PathBuf> = trees
+        .iter()
+        .map(|tree| tree.canonicalize().unwrap_or_else(|_| tree.to_path_buf()))
+        .collect();
+    let mut found = machine()?;
+    found.retain(|program| {
+        let cwd = program.cwd.as_deref();
+        cwd.is_some_and(|cwd| trees.iter().any(|tree| cwd.starts_with(tree)))
+    });
+    if !found.is_empty() {
+        thread::sleep(STILL);
+        found = survivors(&found, &machine()?);
+    }
+    Ok(found)
+}
+
+/// Says of each worktree of `rows` that could go when a program still works in
+/// it: removing it would pull the floor from under that program. When the
+/// machine cannot be read nothing is said here: [`why_occupied`] is asked
+/// again before anything is removed.
+pub(crate) fn keep_occupied(rows: &mut [WorktreeRow], machine: ReadMachine) {
+    let mut free: Vec<&mut WorktreeRow> = rows
+        .iter_mut()
+        .filter(|row| row.kept_because.is_none())
+        .collect();
+    if free.is_empty() {
+        return;
+    }
+    let trees: Vec<&Path> = free.iter().map(|row| row.path.as_path()).collect();
+    let Ok(programs) = working_in(&trees, machine) else {
+        return;
+    };
+    for row in &mut free {
+        let real = row.path.canonicalize();
+        let real = real.as_deref().unwrap_or(&row.path);
+        row.kept_because = programs
+            .iter()
+            .find(|p| p.cwd.as_deref().is_some_and(|cwd| cwd.starts_with(real)))
+            .map(occupant);
+    }
+}
+
+/// Why the worktree at `path` must stay for a program, read right before it
+/// would go. Programs that could not be read keep it too.
+#[must_use]
+pub fn why_occupied(path: &Path, machine: ReadMachine) -> Option<String> {
+    match working_in(&[path], machine) {
+        Ok(programs) => programs.first().map(occupant),
+        Err(why) => Some(format!(
+            "volee could not read which programs run in it: {why}"
+        )),
+    }
+}
+
+fn occupant(program: &Program) -> String {
+    // The name of its program is a version number.
+    let name = if program.path.contains("/claude/versions/") {
+        "Claude Code"
+    } else {
+        &program.name
+    };
+    format!("{name} (pid {}) runs in it", program.pid)
 }
 
 /// How long a program has to quit once it was told to.

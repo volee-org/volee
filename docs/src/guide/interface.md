@@ -58,8 +58,8 @@ See [the decision](../adr/0029-stale-window-warning.md).
 
 | Key | View | Holds |
 | --- | --- | --- |
-| `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen |
-| `2` | **All** | One line per agent, the most urgent first: state, since when, repository, model, context, changes |
+| `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen: [closer or whole](#closer-or-the-whole-tree) with `+` and `-` |
+| `2` | **All** | [Every agent under the one that leads it](#all-as-a-tree), the most urgent first among its neighbours: state, since when, repository, model, context, changes |
 | `3` | **Messages** | Two tabs, `←` `→` go from one to the other: what waits for you, then the finished work to read; and [what the agents wrote to one another](#between-agents) |
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
 | `5` | **Worktrees** | The worktrees of your repositories |
@@ -109,9 +109,50 @@ that leaves the list), a key that would act on it is dropped for half a second,
 with the letters that follow it, longer in the middle of a sentence. The bottom
 line says so: none acts on what you have not seen. In the views, moving, `/`,
 `?`, the menu and changing view always work. The back key, `ctrl+c`
-and `esc` still work, but `esc` waits like the others where it would interrupt an
-agent. A text you were writing stays in a window that says why; `esc` closes it.
+and `esc` still work, but where the keys go to an agent `ctrl+c` and `esc` wait like the
+others: they would interrupt it. A text you were writing stays in a window that says why; `esc` closes it.
 The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
+
+## Closer, or the whole tree
+
+The Tree has three levels. The keys that can act are on its lower edge.
+
+| Level | What it shows |
+| --- | --- |
+| Overview | One line per agent: name, state, since when, changes, and how many things it launched (`5 · 2 run`: five, two of them running). It never goes sideways |
+| Cards | A card per agent with the last things it launched. Under 100 columns, an indented list |
+| Zoom | The selected mission or agent alone, over the whole area: its goal and its task, what it does, its branch, changes and context, and **all** it launched, running and ended. A mission shows its coordinator, then each worker the same way |
+
+- `+` goes closer: from the overview to the cards, then into the selected mission or
+  worker. In the zoom of a mission, `+` on one of its workers shows that worker alone.
+- `-` goes back out. `esc` leaves a zoom too.
+- When the cards do not fit in the width, volee shows the overview by itself (`+` and `-`
+  wait half a second after that). Once you press `+`
+  or `-` between the two, your choice holds, from one start to the next. `0` lets
+  volee choose again.
+- In a zoom, `↑` and `↓` go through what does not fit, then to the next agent.
+
+A lead is not zoomed on: the overview is its whole.
+
+## All, as a tree
+
+`2` lists the leads with their missions and workers under them, then the
+sessions ON THEIR OWN. Only the name moves with the depth: the columns stay.
+
+- `←` folds a row, `→` unfolds it. On a row with nothing under it, `←` goes to
+  the one above. The heading ON THEIR OWN folds too.
+- A folded row says how many agents it hides (`· 3 agents`, or `+3` without
+  room). When one of them waits for you, the row turns red and says it.
+- Among neighbours the most urgent comes first, and a branch where someone waits
+  before the others. The sessions on their own come up too when one of them waits.
+- In a narrow terminal the columns go one by one, the name last.
+- The selected agent is never hidden: a fold that holds it is shown open while it
+  is selected.
+- `/` shows each match with what is above it, greyed, even inside a fold; `←` and
+  `→` change no fold meanwhile.
+
+What is folded is kept in `view.json`, in volee's
+[state directory](installation.md), from one start to the next.
 
 ## The menu
 
@@ -258,7 +299,7 @@ you are where you were, typing to your agent.
   and never closes by itself: a request answered elsewhere leaves it open, and
   it says so.
 - A key typed within 0.3 s of the closing is dropped, so that a second `↵` is
-  not sent to the agent.
+  not sent to the agent. After `f2`, which only closes, nothing is dropped.
 - A request volee does not hold is asked in the agent's own terminal: `↵` opens
   that agent.
 - While the badge shows, `f2` is volee's. The rest of the time it goes to the
@@ -420,8 +461,11 @@ why it stays or why it can go.
 | `c`, then `y` | Remove it |
 
 A worktree is removed only when its work is proven to have landed, its tree is
-clean, no agent is in it and git ignores nothing in it that nothing else holds,
-the same rule as closing a mission. The row then says what and where
+clean, no agent is in it, no program runs in it and git ignores nothing in it
+that nothing else holds, the same rule as closing a mission. A program is named
+(`sh (pid 4242) runs in it`), looked for again right before the removal, and
+never stopped here: end it yourself, then press `c` again. When volee cannot
+read which programs run, nothing is removed. The row then says what and where
 (`lab/ (3 files, 6.1 KB)`): move or delete those files yourself, then press `c`
 again. Nothing is forced and the branch is kept. The list
 is read again when an agent ends, moves or changes branch, and when you open

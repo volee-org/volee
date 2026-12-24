@@ -217,6 +217,9 @@ pub struct UiAgent {
     /// still points at it.
     #[serde(default)]
     pub merged_commit: Option<String>,
+    /// The branch it was merged into, when that is not `base`.
+    #[serde(default)]
+    pub merged_into: Option<String>,
     /// It stopped and left commits its base does not have.
     pub finished: bool,
     /// The model's short name, such as `Opus 5.5`.

@@ -20,6 +20,7 @@ use crate::draw::put;
 use crate::live::is;
 use crate::setup::Step;
 use crate::theme::{self, bold};
+use crate::zoom::Level;
 
 /// A key this recent means that the person is typing.
 const TYPING_MS: i64 = 1_000;
@@ -48,6 +49,8 @@ enum Surface {
     /// The menu, and the session it is about.
     Menu(Option<String>),
     Overlay(Discriminant<Overlay>),
+    /// The rail over a narrow screen, and the session it selects.
+    Rail(Option<String>),
     Window(Window),
     /// The views: the session selected, and the row under the cursor.
     Views(Option<String>, Option<String>),
@@ -61,6 +64,8 @@ type Window = (Discriminant<Mode>, String);
 pub(crate) struct Before {
     surface: Surface,
     text: bool,
+    /// The level of the Tree.
+    depth: Option<(Level, Option<String>)>,
 }
 
 /// What is held after a change, from the least to the most.
@@ -86,6 +91,9 @@ pub(crate) struct Guard {
     burst: i64,
     /// The end of the longest wait.
     longest: i64,
+    /// `esc` closed what a sentence was typed in: the rest of it is still
+    /// held, on what is there now.
+    carried: bool,
     /// The last key typed, and when.
     last: Option<(KeyEvent, i64)>,
     /// What was dropped last, and when.
@@ -100,6 +108,7 @@ fn same_place(old: &Surface, new: &Surface) -> bool {
         (Surface::Views(..), Surface::Views(..))
         | (Surface::Filter(_), Surface::Filter(_) | Surface::Views(..))
         | (Surface::Menu(_), Surface::Menu(_))
+        | (Surface::Rail(_), Surface::Rail(_))
         | (Surface::Asks(None, _), Surface::Asks(None, _)) => true,
         (Surface::Setup(old, _), Surface::Setup(new, _)) => old == new,
         (Surface::Window(was), Surface::Window(is)) => was == is || (projects(was) && projects(is)),
@@ -151,6 +160,7 @@ impl App {
             (None, Some(wizard)) => Surface::Setup(wizard.step, wizard.line()),
             _ if self.filtering => Surface::Filter(self.selected.clone()),
             (Some(Overlay::Leader(_)), _) => Surface::Menu(self.selected.clone()),
+            (Some(Overlay::Rail), _) => Surface::Rail(self.selected.clone()),
             (Some(overlay), _) => Surface::Overlay(discriminant(overlay)),
             _ => open.map_or_else(
                 || {
@@ -176,7 +186,7 @@ impl App {
                 self.act.typing()
                     || matches!(self.act.mode, Mode::Fix { .. } | Mode::CloseMission { .. })
             }
-            Surface::Setup(..) | Surface::Views(..) | Surface::Menu(_) => false,
+            Surface::Setup(..) | Surface::Views(..) | Surface::Menu(_) | Surface::Rail(_) => false,
         }
     }
 
@@ -185,18 +195,24 @@ impl App {
         Before {
             surface: self.surface(),
             text: self.writes(),
+            depth: self.depth(),
         }
     }
 
     /// To call after it.
     pub(crate) fn arrived(&mut self, before: &Before) {
         let after = self.surface();
+        let depths = before.depth.as_ref().zip(self.depth());
+        if depths.is_some_and(|(old, new)| *old != new) {
+            self.zoom.waits = self.now + GUARD_MS;
+        }
         // What is read for the first time takes nobody's place.
         let row = |old: &Option<String>, new: &Option<String>| old.is_none() || old == new;
         let same = match (&before.surface, &after) {
             (Surface::Views(session, at), Surface::Views(now, there)) => {
                 row(session, now) && row(at, there)
             }
+            (Surface::Rail(session), Surface::Rail(now)) => row(session, now),
             // Nothing was taken while the machine was read, and the first screen
             // only goes on: it writes nothing.
             (Surface::Setup(Step::Looking, _), Surface::Setup(Step::Found, _)) => true,
@@ -260,6 +276,8 @@ impl App {
         }
         self.guard.last = Some((key, self.now));
         if self.leaves(key) {
+            self.guard.carried =
+                key.code == KeyCode::Esc && self.guard.held == Held::Text && self.guarded();
             self.guard.burst = 0;
             return false;
         }
@@ -270,13 +288,25 @@ impl App {
             .at
             .as_ref()
             .is_some_and(|at| same_place(at, &surface));
-        let held = self.now < self.guard.until && same && !self.passes(key, self.guard.held);
+        let level = matches!(surface, Surface::Views(..)) && self.zoom_waits(key);
+        let held =
+            level || self.now < self.guard.until && same && !self.passes(key, self.guard.held);
         if !held && !in_burst {
             return false;
         }
         let sentence = same && self.guard.held == Held::Text;
         self.hold_the_burst(key, if sentence { GUARD_MS } else { BURST_MS });
         self.dropped("key")
+    }
+
+    /// To call after a key: an `esc` in the middle of a sentence closes what
+    /// had just ended under it, and does not make commands of the rest.
+    pub(crate) fn carry_the_hold(&mut self) {
+        if std::mem::take(&mut self.guard.carried) {
+            self.guard.at = Some(self.surface());
+            self.guard.until = self.now + GUARD_MS;
+            self.guard.longest = self.now + LONGEST_MS;
+        }
     }
 
     /// The keys that follow `key`, just dropped, for `pause` without a key, go
@@ -318,30 +348,33 @@ impl App {
             return false;
         }
         let in_views = matches!(now, Surface::Views(..));
+        let in_rail = matches!(now, Surface::Rail(_));
         match key.code {
             KeyCode::Up | KeyCode::Down => true,
             // In a text they are its letters, held or taken with the others.
             KeyCode::Char('j' | 'k' | '?') => !self.writes(),
             // Elsewhere than in the views, some of these change a value.
-            KeyCode::Left
-            | KeyCode::Right
-            | KeyCode::Tab
+            KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l') => in_views || in_rail,
+            KeyCode::Tab
             | KeyCode::BackTab
-            | KeyCode::Char('h' | 'l' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '1'..='5') => in_views,
+            | KeyCode::Char(
+                'g' | 'G' | '/' | ' ' | '.' | 'P' | '0'..='5' | '+' | '-' | '=' | '_',
+            ) => in_views,
             // It closed the window that went, if one did.
             KeyCode::Char('q') => held == Held::Row,
             _ => false,
         }
     }
 
-    /// Whether `key` only leaves: it is never dropped. `esc` interrupts an
-    /// agent, so it is not one of them where the keys go to an agent.
+    /// Whether `key` only leaves: it is never dropped. `esc` and `ctrl+c`
+    /// interrupt an agent, so they are not where the keys go to an agent.
     fn leaves(&self, key: KeyEvent) -> bool {
         let to_an_agent = matches!(self.surface(), Surface::Live(_, true));
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         is(self.back_key(), key)
-            || (control && key.code == KeyCode::Char('c'))
-            || (key.code == KeyCode::Esc && !to_an_agent)
+            || (self.asks.is_some() && is(self.requests_key(), key))
+            || (!to_an_agent
+                && (key.code == KeyCode::Esc || (control && key.code == KeyCode::Char('c'))))
     }
 
     /// Notes that a key or a paste was dropped, for the bottom line.

@@ -33,6 +33,7 @@ use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe
 
 use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Report};
+use crate::close::programs;
 use crate::launch::{self, Repo, Setup};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
 use crate::terminal::Attach;
@@ -67,6 +68,8 @@ pub struct Options {
     pub theme: Option<String>,
     /// `sound.json`, where the sound chosen is kept.
     pub sound_file: PathBuf,
+    /// `view.json`, where what is folded is kept.
+    pub view_file: PathBuf,
     /// The `sound` of `config.lua`, which wins.
     pub sound: volee_config::Sound,
     /// What the setup reads and writes; `None` in the demo, which has none.
@@ -156,6 +159,7 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         settings,
         theme,
         sound_file: PathBuf::new(),
+        view_file: PathBuf::new(),
         sound: volee_config::Sound::default(),
         host: None,
         setup: false,
@@ -195,6 +199,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         chosen: volee_sound::load_chosen(&options.sound_file),
         names: volee_sound::available(&home),
     };
+    app.kept = crate::kept::load(&options.view_file);
+    let mut kept = app.kept.clone();
     // Shown over the interface while it is there.
     let mut demo = alone.then(|| over(&app));
 
@@ -473,6 +479,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }
                 None => {}
+            }
+            if app.kept != kept {
+                app.prune_folds();
+                kept.clone_from(&app.kept);
+                if let Err(error) = crate::kept::save(&options.view_file, &kept) {
+                    app.note = Some(format!(
+                        "view not kept: {}: {error}",
+                        options.view_file.display()
+                    ));
+                }
             }
             // A view that was left closes, with its connection.
             if app.live.is_none() && view.take().is_some() {
@@ -759,8 +775,8 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
         };
         let session = |session_id| AgentRef { session_id };
         let writing = match &asked {
-            Call::Decide(..) => Some("decision"),
-            Call::Fix(..) => Some("fix request"),
+            Call::Decide(id, _) => Some(("decision", id.clone())),
+            Call::Fix(_, text) => Some(("fix request", text.clone())),
             _ => None,
         };
         let reply = match asked {
@@ -828,7 +844,10 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
-                blocking::call::<WorktreesList>(&socket, Empty {}, slow).map(Reply::Worktrees)
+                blocking::call::<WorktreesList>(&socket, Empty {}, slow).map(|mut list| {
+                    programs::keep_occupied(&mut list.rows, programs::read_machine);
+                    Reply::Worktrees(list)
+                })
             }
             Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
                 &socket,
@@ -886,36 +905,55 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     quick,
                 ),
             ),
-            Call::Tidy(repo, path) => acted(
-                "tidy",
-                blocking::call::<WorktreesTidy>(
-                    &socket,
-                    TidyWorktree {
-                        repo,
-                        path,
-                        ..TidyWorktree::default()
-                    },
-                    slow,
-                )
-                .map(|tidied| Acted {
-                    ok: tidied.ok,
-                    message: tidied.message,
-                }),
-            ),
+            Call::Tidy(repo, path) => acted("tidy", tidied(&socket, repo, path, slow)),
         };
-        let reply = reply.unwrap_or_else(|error| match writing {
+        let reply = match (writing, reply) {
             // What was written is given back with the reason.
-            Some(title) => Reply::Acted {
+            (Some((title, about)), reply) => Reply::Sent {
                 title,
-                acted: Acted {
-                    ok: false,
-                    message: error.to_string(),
+                about,
+                acted: match reply {
+                    Ok(Reply::Acted { acted, .. }) => acted,
+                    Ok(other) => {
+                        let _ = sender.send(Message::Reply(Box::new(other)));
+                        return;
+                    }
+                    Err(error) => Acted {
+                        ok: false,
+                        message: error.to_string(),
+                    },
                 },
             },
-            None => Reply::Failed(error.to_string()),
-        });
+            (None, Ok(reply)) => reply,
+            (None, Err(error)) => Reply::Failed(error.to_string()),
+        };
         let _ = sender.send(Message::Reply(Box::new(reply)));
     });
+}
+
+/// Removes a worktree, unless a program works in it: the daemon does not look
+/// at programs.
+fn tidied(
+    socket: &Path,
+    repo: PathBuf,
+    path: PathBuf,
+    slow: Duration,
+) -> Result<Acted, blocking::BlockingError> {
+    if let Some(why) = programs::why_occupied(&path, programs::read_machine) {
+        return Ok(Acted {
+            ok: false,
+            message: format!("Kept: {why}"),
+        });
+    }
+    let params = TidyWorktree {
+        repo,
+        path,
+        ..TidyWorktree::default()
+    };
+    blocking::call::<WorktreesTidy>(socket, params, slow).map(|tidied| Acted {
+        ok: tidied.ok,
+        message: tidied.message,
+    })
 }
 
 /// The messages between agents, with the clock of this machine.
@@ -1105,7 +1143,7 @@ fn reach(app: &App, socket: &Path, home: &Path) -> crate::close::Reach {
         home: home.to_owned(),
         claude: app.launching.claude.clone(),
         env: volee_mux::process_env(),
-        machine: crate::close::programs::read_machine,
+        machine: programs::read_machine,
     }
 }
 
@@ -1133,6 +1171,7 @@ fn close_mission(
     sender: &Sender<Message>,
 ) {
     let (reach, sender) = (reach(app, socket, home), sender.clone());
+    let mission = plan.mission.clone();
     thread::spawn(move || {
         let closing = crate::close::Closing {
             summary: text,
@@ -1150,8 +1189,9 @@ fn close_mission(
                 message: why,
             },
         };
-        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+        let _ = sender.send(Message::Reply(Box::new(Reply::Sent {
             title: "close",
+            about: mission,
             acted,
         })));
     });
@@ -1478,6 +1518,35 @@ mod tests {
 
     use super::*;
     use crate::fixture::{NOW, snapshot};
+
+    /// Asked right before the removal: the list may be minutes old. No daemon
+    /// is there to ask, and none is.
+    #[test]
+    fn a_worktree_where_a_program_runs_is_not_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sleep = Command::new("sleep")
+            .arg("60")
+            .current_dir(dir.path())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let socket = dir.path().join("none.sock");
+        let tidy = || {
+            let tree = dir.path().to_owned();
+            tidied(&socket, tree.clone(), tree, Duration::from_secs(1))
+        };
+        // lsof needs a moment to see the new process.
+        let kept = (0..50).find_map(|_| {
+            thread::sleep(Duration::from_millis(100));
+            tidy().ok()
+        });
+        sleep.kill().unwrap();
+        sleep.wait().unwrap();
+        let kept = kept.expect("the program was not seen");
+        assert!(!kept.ok);
+        assert!(kept.message.contains("runs in it"), "{}", kept.message);
+        assert!(tidy().is_err(), "then the daemon is asked");
+    }
 
     fn viewing() -> App {
         let mut app = App::new("volee");

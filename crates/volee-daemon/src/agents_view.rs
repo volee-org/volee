@@ -11,7 +11,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{Notify, watch};
@@ -20,11 +20,15 @@ use volee_core::finished::{BranchWork, is_finished_work};
 use volee_rules::FinishedFacts;
 
 use crate::digest::{Digest, Digests};
+use crate::forge_ready::{ForgeReady, READING_WAIT};
+use crate::landed::{Landed, Work};
 use crate::rules::RulesService;
 use volee_core::reconcile::{ListedSession, Listing};
 use volee_core::state::{AgentState, InputRequest, StateCategory};
 use volee_core::time::Timestamp;
-use volee_git::{BranchHead, DeliveryQuery, Fingerprint, Forge, Git, base_and_comparison};
+use volee_git::{
+    BaseSource, BranchHead, DeliveryQuery, Fingerprint, Forge, Git, base_and_comparison,
+};
 use volee_harness::Harness;
 use volee_proto::methods::{
     AgentCard, AgentsView, GitFacts, HookFacts, PullRequestFacts, RepoFacts,
@@ -100,8 +104,10 @@ struct Sources {
     store: Option<Arc<Mutex<Store>>>,
     /// What the hook events of each session say, for every reader.
     digests: Arc<Digests>,
-    /// Whether the forge can be used, asked once: it may reach the network.
-    forge_usable: OnceLock<bool>,
+    /// Whether the forge can be used.
+    forge_ready: Arc<ForgeReady>,
+    /// Which ended agents left work that landed.
+    landed: Landed,
     /// The rules, which decide what finished work is. `None`: the built-in
     /// rule ([`is_finished_work`]).
     rules: Option<Arc<RulesService>>,
@@ -134,7 +140,8 @@ pub(crate) struct Agents {
     /// The last reading, readable at any time: a reading can take seconds
     /// (the listing and git), and whoever only wants the last one must not
     /// wait for it.
-    published: Mutex<Option<AgentsView>>,
+    /// With whether git was read for it, not only the sessions listed.
+    published: Mutex<Option<(AgentsView, bool)>>,
 }
 
 impl std::fmt::Debug for Agents {
@@ -180,7 +187,8 @@ impl Agents {
                 forge,
                 store,
                 digests: Arc::default(),
-                forge_usable: OnceLock::new(),
+                forge_ready: Arc::default(),
+                landed: Landed::new(database.parent().map(|dir| dir.join(crate::landed::FILE))),
                 rules,
                 settings,
                 ignored,
@@ -225,17 +233,23 @@ impl Agents {
     /// The last reading, if there is one, without waiting for a reading in
     /// progress.
     pub(crate) fn peek(&self) -> Option<AgentsView> {
+        self.peek_read().map(|(view, _)| view)
+    }
+
+    /// The same, with whether git was read once: before that, no work is
+    /// known, which does not mean that there is none.
+    pub(crate) fn peek_read(&self) -> Option<(AgentsView, bool)> {
         self.published
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     }
 
-    fn publish(&self, view: &AgentsView) {
+    fn publish(&self, view: &AgentsView, read: bool) {
         *self
             .published
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(view.clone());
+            .unwrap_or_else(PoisonError::into_inner) = Some((view.clone(), read));
     }
 
     /// The last reading, without reading again unless there is none yet.
@@ -312,7 +326,7 @@ impl Agents {
                     agents: cards,
                 };
                 inner.read_at = Some(Instant::now());
-                self.publish(&inner.view);
+                self.publish(&inner.view, true);
                 if changed || inner.read_count == 0 {
                     self.revision.send_modify(|revision| *revision += 1);
                 }
@@ -332,7 +346,8 @@ impl Agents {
             forge: None,
             store: self.sources.store.clone(),
             digests: Arc::clone(&self.sources.digests),
-            forge_usable: OnceLock::new(),
+            forge_ready: Arc::default(),
+            landed: Landed::default(),
             rules: None,
             settings: volee_config::Config::default(),
             ignored: Arc::clone(&self.sources.ignored),
@@ -344,11 +359,12 @@ impl Agents {
         })
         .await;
         if let Ok(agents) = built {
-            self.publish(&AgentsView {
+            let view = AgentsView {
                 updated_at: Some(now()),
                 error: None,
                 agents,
-            });
+            };
+            self.publish(&view, false);
             self.revision.send_modify(|revision| *revision += 1);
         }
     }
@@ -365,7 +381,7 @@ impl Agents {
             self.revision.send_modify(|revision| *revision += 1);
         }
         inner.view.error = Some(why);
-        self.publish(&inner.view);
+        self.publish(&inner.view, inner.read_count > 0);
         // Try again at the next request or tick, not at every request.
         inner.read_at = Some(Instant::now());
     }
@@ -458,10 +474,11 @@ fn where_it_worked<'a>(
     if session.alive {
         return Cow::Borrowed(session);
     }
-    let worked = sources
-        .digest(&session.key.id)
-        .and_then(|digest| digest.worked_in.clone())
-        .map(PathBuf::from);
+    let worked = worked_in(session, sources).map(|worked| {
+        // The directory it was in last may be gone, and not its worktree.
+        let worktree = (!worked.is_dir()).then(|| worktree_of(&worked, &session.cwd));
+        worktree.flatten().unwrap_or(worked)
+    });
     match worked {
         Some(cwd)
             if cwd != session.cwd
@@ -474,6 +491,46 @@ fn where_it_worked<'a>(
         }
         _ => Cow::Borrowed(session),
     }
+}
+
+/// Where the session worked, by its hooks.
+fn worked_in(session: &ListedSession, sources: &Sources) -> Option<PathBuf> {
+    let digest = sources.digest(&session.key.id)?;
+    digest.worked_in.clone().map(PathBuf::from)
+}
+
+/// The worktree Claude Code made that holds `worked`, by its path alone: it
+/// may be gone. `launched` is a directory of the same project.
+fn worktree_of(worked: &Path, launched: &Path) -> Option<PathBuf> {
+    let project = crate::ignored::project_of(launched);
+    [git_root(launched), Some(project)]
+        .into_iter()
+        .flatten()
+        .find_map(|root| {
+            let worktrees = root.join(".claude/worktrees");
+            let name = worked.strip_prefix(&worktrees).ok()?.components().next()?;
+            Some(worktrees.join(name))
+        })
+}
+
+/// Whether the worktree of an ended session is gone, and the session worked
+/// nowhere else: git then says nothing of its work, and what it says of the
+/// directory the session was launched from is about something else. One that
+/// was elsewhere too, or may have been, can have left commits there.
+fn worktree_is_gone(session: &ListedSession, sources: &Sources) -> bool {
+    if session.alive {
+        return false;
+    }
+    let digest = sources.digest(&session.key.id);
+    let Some(places) = digest.as_ref().and_then(|digest| digest.worked_at.as_ref()) else {
+        return false;
+    };
+    let mut worktrees = places
+        .iter()
+        .map(|place| worktree_of(Path::new(place), &session.cwd));
+    worktrees.next().flatten().is_some_and(|worktree| {
+        !worktree.is_dir() && worktrees.all(|other| other.as_ref() == Some(&worktree))
+    })
 }
 
 /// How long a launched session that is not listed and said nothing has
@@ -559,8 +616,20 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         hooks,
         finished_work: false,
     };
+    if worktree_is_gone(session, sources) {
+        let root = crate::ignored::project_of(&session.cwd);
+        card.repo = Some(RepoFacts {
+            name: root
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+            root,
+            worktree: None,
+            branch: None,
+            base: None,
+            base_source: None,
+        });
     // Only a directory inside a git repository is worth a git command.
-    if let Some(git) = sources.git.as_deref()
+    } else if let Some(git) = sources.git.as_deref()
         && let Some(top) = git_root(&session.cwd)
     {
         match cached_git_facts(sources, git, &top, &session.cwd, memory) {
@@ -571,6 +640,9 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
             Ok(None) => {}
             Err(error) => card.git_error = Some(error),
         }
+    }
+    if !card.alive {
+        note_landed(&mut card, sources, memory);
     }
     if let Some(facts) = &card.git {
         let work = BranchWork {
@@ -596,6 +668,42 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         };
     }
     card
+}
+
+/// Says that the work an ended agent left is merged when a proof says so. With
+/// uncommitted changes there is still something to look at, and a guessed base
+/// proves nothing.
+fn note_landed(card: &mut AgentCard, sources: &Sources, memory: &mut Memory) {
+    let (Some(repo), Some(facts)) = (&card.repo, &mut card.git) else {
+        return;
+    };
+    if facts.merged || facts.dirty || facts.ahead == 0 {
+        return;
+    }
+    let guessed = repo.base_source.as_deref() == Some(BaseSource::Guess.label());
+    let Some(base) = repo.base.as_deref().filter(|_| !guessed) else {
+        return;
+    };
+    let Some(tip) = memory
+        .facts
+        .get(&card.cwd)
+        .and_then(|cached| cached.key.fingerprint.head.clone())
+    else {
+        return;
+    };
+    let work = Work {
+        repo: repo.root.clone(),
+        base: base.to_owned(),
+        tip: tip.clone(),
+    };
+    let (forge, ready) = (sources.forge.as_ref(), &sources.forge_ready);
+    if let Some(proof) = sources.landed.proof(&work, forge, ready) {
+        facts.merged = true;
+        facts.merged_commit = Some(tip.chars().take(7).collect());
+        facts.merge_source = Some("proof".to_owned());
+        facts.merged_into = Some(proof.into).filter(|into| into != base);
+        facts.merge_unknown = None;
+    }
 }
 
 /// What a session waits for, in words.
@@ -651,7 +759,7 @@ fn index_modified(top: &Path) -> Option<SystemTime> {
 /// When the refs of the base branch last changed: the local branch, its copy
 /// on `origin` and the packed refs. Moves when work is merged into the base
 /// or the base is fetched, which leaves the agent's worktree untouched.
-fn base_refs_modified(top: &Path, base: Option<&str>) -> Vec<Option<SystemTime>> {
+pub(crate) fn base_refs_modified(top: &Path, base: Option<&str>) -> Vec<Option<SystemTime>> {
     let Some((_, common)) = git_dirs(top) else {
         return Vec::new();
     };
@@ -766,6 +874,7 @@ fn git_facts(
         dirty: delivery.dirty,
         merged: delivery.merged_into_base,
         merged_commit: None,
+        merged_into: None,
         diff: delivery.diff,
         push: delivery.push,
         merge_source: delivery.merged_into_base.then(|| "history".to_owned()),
@@ -866,15 +975,9 @@ fn pull_request_state(
     base: &str,
     tip: &str,
 ) -> PrAnswer {
-    let Some(forge) = sources.forge.as_deref() else {
+    let Some(forge) = &sources.forge else {
         return PrAnswer::Unknown("no forge client (gh) is configured".to_owned());
     };
-    if !*sources
-        .forge_usable
-        .get_or_init(|| forge.status().available)
-    {
-        return PrAnswer::Unknown("gh is missing or not signed in".to_owned());
-    }
     let slug = match git.origin(repo) {
         Ok(Some(slug)) => slug,
         Ok(None) => return PrAnswer::Unknown("the repository has no GitHub remote".to_owned()),
@@ -888,6 +991,10 @@ fn pull_request_state(
     });
     if let Some(cached) = cached.filter(|cached| fresh(cached, at)) {
         return answer_of(&cached);
+    }
+    // After the stored answer, which a slow or missing gh does not change.
+    if !sources.forge_ready.ready(forge, READING_WAIT) {
+        return PrAnswer::Unknown("gh is missing, not signed in or not answering".to_owned());
     }
     let asked = forge.pull_request(
         repo,
@@ -1017,7 +1124,8 @@ mod tests {
             forge: None,
             store: None,
             digests: Arc::default(),
-            forge_usable: OnceLock::new(),
+            forge_ready: Arc::default(),
+            landed: Landed::default(),
             rules: None,
             settings: volee_config::Config::default(),
             ignored: Arc::new(crate::ignored::Ignored::in_memory()),

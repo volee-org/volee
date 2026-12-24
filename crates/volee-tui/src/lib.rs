@@ -29,6 +29,7 @@ pub mod draw;
 mod end;
 mod gestures;
 mod hear;
+pub mod kept;
 mod leader;
 pub mod link;
 
@@ -39,6 +40,7 @@ mod live;
 mod motion;
 mod picker;
 mod popup;
+mod rows;
 mod run;
 pub mod see;
 pub mod setup;
@@ -48,6 +50,7 @@ mod teach;
 pub mod terminal;
 pub mod theme;
 mod tree;
+mod zoom;
 
 #[cfg(test)]
 mod fixture;

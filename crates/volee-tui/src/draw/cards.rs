@@ -5,13 +5,13 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 
-use super::{
-    CARDS, Frame, age, boxed, changes_within, color, glyph, percent, place_of, put, role, since,
-};
+use super::{Frame, age, boxed, changes_within, color, glyph, percent, place_of, put, role, since};
 use crate::app::{App, Status, Zone};
+use crate::can::Do;
 use crate::motion::{EDGE_MS, FAST_FPS, PACKET_MS, Packet, REVEAL_MS, STEADY_FPS};
 use crate::theme::{self, bold, fg};
 use crate::tree::{self, Row};
+use crate::zoom::Level;
 
 pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let frame = if app.zone == Zone::View {
@@ -25,26 +25,35 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         [] => "TREE".to_owned(),
         _ => "TREE · on their own".to_owned(),
     };
-    app.outline = area.width < CARDS;
+    app.zoom.area = area;
+    let level = app.level();
+    let title = match (level, app.zoom.on.last().and_then(|id| app.agent(id))) {
+        (Level::Zoom, Some(on)) => format!("TREE · {} · zoom", App::name(on)),
+        (Level::Overview, _) => format!("{title} · overview"),
+        _ => title,
+    };
     let inside = boxed(buffer, area, &title, frame);
     if inside.width < 10 || inside.height < 2 {
         return;
     }
-    if app.outline {
-        outline(app, buffer, inside);
-    } else {
-        cards(app, buffer, inside);
+    match level {
+        Level::Overview => super::table::overview(app, buffer, inside),
+        Level::Outline => outline(app, buffer, inside),
+        Level::Cards => cards(app, buffer, inside),
+        Level::Zoom => super::zoom::draw(app, buffer, inside),
     }
+    let left = levels(app, buffer, area, level);
     crate::demo::notes(app, buffer, inside);
     let hidden = app.hidden();
-    if hidden > 0 {
+    // A zoom hides nothing.
+    if hidden > 0 && level != Level::Zoom {
         let words = app.hidden_words();
         let mut text = format!(" {words} hidden · . show ");
         if area.width <= u16::try_from(text.len()).unwrap_or(0) + 4 {
             text = format!(" {hidden} hidden · . show ");
         }
         let width = u16::try_from(text.len()).unwrap_or(0);
-        if area.width > width + 4 {
+        if area.width > width + 4 + left {
             put(
                 buffer,
                 area.right() - width - 2,
@@ -57,7 +66,42 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
-fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::Color) {
+/// The keys that show more or less, on the lower edge; returns their width.
+fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level) -> u16 {
+    // A new person's screen teaches few keys.
+    if app.newcomer() || app.demo.is_some() {
+        return 0;
+    }
+    let (more, less) = match level {
+        Level::Overview => ("+ cards", ""),
+        // The first `esc` ends the filter.
+        Level::Zoom if app.filter.is_empty() => ("+ zoom", "esc back"),
+        Level::Zoom => ("+ zoom", "- back"),
+        Level::Cards | Level::Outline => ("+ zoom", "- overview"),
+    };
+    let keys = [
+        (more, Do::ZoomIn),
+        (less, Do::ZoomOut),
+        ("0 auto", Do::ZoomAuto),
+    ];
+    let offered = app.offered(&keys);
+    let text = format!(" {} ", offered.join(" · "));
+    let width = u16::try_from(text.chars().count()).unwrap_or(0);
+    if offered.is_empty() || area.width < width + 4 {
+        return 0;
+    }
+    put(
+        buffer,
+        area.x + 2,
+        area.bottom() - 1,
+        width,
+        &text,
+        fg(theme::DIM),
+    );
+    width + 2
+}
+
+pub(super) fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::Color) {
     let what = drone.task.clone().map_or_else(
         || drone.kind.clone(),
         |task| format!("{}: {task}", drone.kind),
@@ -81,7 +125,7 @@ fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::C
 
 /// The mark of a drone, by what it is. A running one blinks, each a step
 /// apart from its neighbour.
-fn subagent_mark(app: &App, drone: &Drone, line: usize) -> &'static str {
+pub(super) fn subagent_mark(app: &App, drone: &Drone, line: usize) -> &'static str {
     let (idle, lit) = match drone.source {
         DroneSource::Subagent => ("◇", "◆"),
         DroneSource::Command => ("▷", "▶"),
@@ -227,6 +271,14 @@ fn card_size(agent: &UiAgent) -> (i32, i32) {
 fn below(app: &App, agent: &UiAgent) -> i32 {
     let n = tree::drones(app, agent).len() + usize::from(tree::folded(app, agent) > 0);
     i32::try_from(n.min(SUBAGENTS + 1)).unwrap_or(0)
+}
+
+/// The width the cards of the tree take, 0 when they wrap to any width.
+pub(crate) fn width(app: &App) -> i32 {
+    match tree::roots(app).as_slice() {
+        [root] => span(app, root, 0),
+        _ => 0,
+    }
 }
 
 /// The width of the subtree under `agent`.
@@ -613,7 +665,7 @@ fn reveal(app: &App, window: &Window, buffer: &mut Buffer, node: &Node, age: i64
     }
 }
 
-fn gauge(percent: Option<u8>, cells: usize) -> String {
+pub(super) fn gauge(percent: Option<u8>, cells: usize) -> String {
     let filled = percent.map_or(0, |p| (usize::from(p) * cells + 50) / 100);
     format!("{}{}", "▰".repeat(filled), "▱".repeat(cells - filled))
 }

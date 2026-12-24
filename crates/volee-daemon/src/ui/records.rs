@@ -23,7 +23,8 @@ pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchR
 
 /// Marks the agents that stay listed after their session ended.
 /// One a closed mission left does only while `in_worktree` says it still has
-/// one: after that, nothing of it is left to tidy.
+/// one, and until its work is proven merged with nothing uncommitted: after
+/// that, nothing of it is left to look at. Worktrees still lists the worktree.
 pub(super) fn keep(
     records: &[LaunchRecord],
     agents: &mut [UiAgent],
@@ -31,7 +32,10 @@ pub(super) fn keep(
 ) {
     let kept: BTreeSet<String> = lasting(records)
         .filter_map(|record| Some((record, agent_of(record, agents)?)))
-        .filter(|(record, agent)| record.left_by.is_none() || in_worktree(agent))
+        .filter(|(record, agent)| {
+            let landed = agent.changes.is_some_and(|c| c.merged && !c.dirty);
+            record.left_by.is_none() || (in_worktree(agent) && !landed)
+        })
         .map(|(_, agent)| agent.session_id.clone())
         .collect();
     for agent in agents {
@@ -227,6 +231,18 @@ mod tests {
         keep(&records, &mut agents, &|_| true);
         assert!(agents[0].kept);
         keep(&records, &mut agents, &|_| false);
+        assert!(!agents[0].kept);
+        // Its work landed: only what it did not commit keeps it.
+        let changes = |dirty| volee_proto::ui::Changes {
+            merged: true,
+            dirty,
+            ..volee_proto::ui::Changes::default()
+        };
+        agents[0].changes = Some(changes(true));
+        keep(&records, &mut agents, &|_| true);
+        assert!(agents[0].kept);
+        agents[0].changes = Some(changes(false));
+        keep(&records, &mut agents, &|_| true);
         assert!(!agents[0].kept);
     }
 

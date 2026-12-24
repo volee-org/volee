@@ -6,17 +6,17 @@ expression: "screen(&mut app, width, height)"
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ ALL · 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-┃    NAME              STATE        SINCE   REPOSITORY      CTX   CHANGES      ┃
+┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
 ┃                                                                              ┃
-┃▸ ◉ api-orders        permission   12 min  shop-api        38%   +212 −18 ↑3  ┃
-┃  ✓ docs-api          finished     26 min  shop-docs       38%   +40 −0 ↑1    ┃
-┃  ● web-checkout      working      3 min   shop-web        22%   +96 −4 ↑1    ┃
-┃  ● auth-refactor     working      7 min   shop-api        38%                ┃
-┃  ● nightly-deps      working      1 h     shop            38%                ┃
-┃  ◉ checkout          1 waits      12 min  shop            38%                ┃
-┃  ◉ lead-shop         1 waits      41 min  shop            38%                ┃
-┃  ○ try-ratatui       idle         52 min  sandbox         ?                  ┃
-┃                                                                              ┃
+┃  ▾ ◆ lead-shop         1 waits      41 min  shop       38%                   ┃
+┃    ▾ ◆ checkout        1 waits      12 min  shop       38%                   ┃
+┃▸       ◉ api-orders    permission   12 min  shop-api   38%   +212 −18 ↑3     ┃
+┃        ✓ docs-api      finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
+┃        ● web-checkout  working      3 min   shop-web   22%   +96 −4 ↑1       ┃
+┃      ◆ auth-refactor   working      7 min   shop-api   38%                   ┃
+┃  ▾ ON THEIR OWN                                                              ┃
+┃      ● nightly-deps    working      1 h     shop       38%                   ┃
+┃      ○ try-ratatui     idle         52 min  sandbox    ?                     ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                 │

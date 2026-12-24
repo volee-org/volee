@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/zoom/tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
+ ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · mission-search · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃▎ ◆ mission-search  mission                                        idle 9 min ┃
+┃▎   task      Coordinates search                                              ┃
+┃▎   now       Waits for its next instruction.                                 ┃
+┃▎   branch    shop · main                                                     ┃
+┃▎   context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                      ┃
+┃                                                                              ┃
+┃  ● index  worker                                               working 2 min ┃
+┃    task      Builds the index of search                                      ┃
+┃    now       working                                                         ┃
+┃    branch    shop-search · feat/index → main                                 ┃
+┃    changes   +212 −18 ↑2                                                     ▾
+┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ mission · mission-search · idle ────────────────────────────────── 9 min ─╮
+│ Waits for its next instruction.                                              │
+│                                                                              │
+│                                                                              │
+│ shop · main · mission                                                        │
+│ ↵ View    L Link    o Open its card    / Filter                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   mission-search             ↵ view   o open   ␣ menu   ? help   q quit

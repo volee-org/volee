@@ -26,6 +26,29 @@ between versions.
   uncommitted changes.
 - **The diff is read in the person's own tool** (`delta` by default); volee
   draws none.
+- **What an ended agent left stays to read until it is proven in its base**
+  (since 0.23.1). Its commits often go in through another branch, a release
+  squashed on the forge, which neither the history nor its own pull request
+  says. The proofs of Worktrees serve here too: its tip or its changes are in
+  the base, or a merged pull request holds its commits, taken in or replayed,
+  and not taken back there. So does a pull request of exactly these commits
+  merged into the default branch, whatever branch they started from: they were
+  released, which is enough to leave the list and never to delete. That volee made the branch matters only to delete
+  it ([0035](0035-closing-deletes-proven-branches.md)), so it is not asked. A
+  closed mission proves nothing. A guessed base, a forge that does not answer
+  or uncommitted changes leave the work to read. A proof holds while the tip
+  is the same and the branch it landed in, its base or the default branch, only
+  goes forward, here or on `origin`, where it was proven. It is kept in `landed.json` of the state directory: the forge
+  lists its last hundred merged pull requests, so an old proof could not be
+  found again. A file that is missing or broken proves nothing. Proofs are looked for one at a
+  time, beside the reading of the agents, which never waits for them; the lack
+  of one is kept five minutes, and an hour while neither the base nor the merged
+  pull requests changed. One search looks at pull requests for five seconds at
+  most, the next one goes on where it stopped, and for replayed commits in the thirty newest.
+- **An ended agent whose worktree is gone has no work to read**: what git says
+  of the directory it was launched from is not about it. Only when its hooks
+  never came from anywhere else: a session of the main checkout that went into
+  a worktree since tidied may have left commits where it started.
 
 ## Consequences
 

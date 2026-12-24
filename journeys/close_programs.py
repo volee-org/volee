@@ -11,7 +11,9 @@ inside the worker's worktree, as a person would have one open. The person merges
 the shell only seem left, with the command that stops them, and does not name the other;
 nothing is stopped. The close stops the first and only it: the second and the shell live,
 its worktree is kept and the report names both; no Claude Code process is among what it
-stopped. The person ends their shell and closes again, by `space a c` on the worker: the
+stopped. The worker's work landed, so it leaves the list; Worktrees names the shell that keeps
+its worktree, and neither `c` nor `volee tidy` removes it. The person ends their shell, shows
+the worker again with `.`, and closes again by `space a c` on it: the
 worktree goes. Proved by the process table, the disk and the command's report, never by an
 agent's words.
 
@@ -25,6 +27,7 @@ import time
 
 import journey as J
 from common import launch, listed, new_lead, pid_of, rest_for_good
+from worktrees import row_of, select
 
 # Built here, because macOS hides the environment of Apple's own programs. It ends by
 # itself after fifteen minutes, whatever happens to the journey.
@@ -162,13 +165,37 @@ def _run(j, program, pids, shells):
             and "sh (pid {}".format(shell.pid) in done.stdout, done.stdout[:1500])
     j.check("the lead still runs", pid_of(j, lead) is not None)
 
+    # ---- its work landed: the agent leaves the list, Worktrees says why the rest stayed ----
+    j.check("the worker leaves the list", j.wait(lambda: worker not in listed(j), 30), listed(j).get(worker))
+    named = "sh (pid {}) runs in it".format(shell.pid)
+    ui.keys("5")
+    j.require("Worktrees lists its worktree, and names the shell that keeps it",
+              j.wait(lambda: named in row_of(ui, branch), 30), ui.screen()[:3000])
+    ui.show("Worktrees, with the shell inside")
+    j.require("the cursor goes to its row", select(ui, branch))
+    ui.keys("c")
+    j.check("`c` does not remove it, and names the shell",
+            ui.sees("Not removed: " + named, timeout=10), ui.screen()[-900:])
+    refused = j.volee("tidy", worker)
+    j.check("nor does `volee tidy`, for the same reason",
+            refused.returncode != 0 and named in refused.stderr, refused.stdout + refused.stderr)
+    j.check("the shell and the worktree are still there", shell.poll() is None and os.path.isdir(tree))
+
     # ---- the person ends their shell ------------------------------------------------------
     shell.terminate()
     shell.wait(timeout=10)
-    ui.keys("1", "/")
+    ui.keys("c")  # Refused by what was read before; that reads the list again.
+    j.check("Worktrees then says that it can go",
+            j.wait(lambda: "can go: merged into main" in row_of(ui, branch), 30), row_of(ui, branch))
+    ready = j.volee("tidy", worker, "--dry-run")
+    j.check("and `volee tidy --dry-run` that it would remove it",
+            ready.returncode == 0 and os.path.isdir(tree), ready.stdout + ready.stderr)
+    ui.keys("Escape", "1", ".")
+    ui.keys("/")
     ui.type(worker)
     ui.keys("Enter")
-    j.require("the worker that stayed is selected", ui.sees("▸ worker · " + worker), ui.screen()[:3000])
+    j.require("`.` brings the worker back, and it is selected",
+              ui.sees("▸ worker · " + worker), ui.screen()[:3000])
     ui.keys("Space", "a", "c")
     j.require("`space a c` on it offers to tidy what the mission left",
               ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + worker, timeout=60),

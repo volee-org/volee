@@ -25,6 +25,7 @@ import time
 
 import journey as J
 from common import launch, listed, new_lead, rest_for_good
+from worktrees import row_of, select
 
 FILES = 3
 
@@ -182,9 +183,34 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
     # ---- mission 1 again: what stayed is taken up once its reason is gone ----------------
     j.check("the report names the command that takes up what stays",
             "taken up later" in done.stdout and "mission close " + m1 in done.stdout, done.stdout[-600:])
-    left = j.wait(lambda: all(listed(j).get(w, {}).get("left_by") == m1 for w in (w1, w2)), 20)
-    j.check("both workers are listed as left by the mission", bool(left),
-            {w: listed(j).get(w) for w in (w1, w2)})
+    # Its work is still to read, so its agent stays; the other's landed, so its agent leaves
+    # the list, and its worktree stays in Worktrees with the reason (ADR 0028).
+    left = j.wait(lambda: listed(j).get(w2, {}).get("left_by") == m1 and w1 not in listed(j), 30)
+    j.check("the worker whose work did not land stays listed as left by the mission, the one whose "
+            "work landed leaves the list", bool(left), {w: listed(j).get(w) for w in (w1, w2)})
+    ui.keys("5")
+    j.require("Worktrees lists the worktree with the lab, and says why it stays",
+              j.wait(lambda: "lab/ ({} files".format(FILES) in row_of(ui, branch_of(w1)), 30),
+              ui.screen()[:3000])
+    j.check("and the one whose work did not land, with its own reason",
+            "no proof that its work landed" in row_of(ui, branch_of(w2)), row_of(ui, branch_of(w2)))
+    ui.show("Worktrees, after the close")
+    j.require("the cursor goes to the worktree with the lab", select(ui, branch_of(w1)))
+    ui.keys("c")
+    j.check("`c` does not remove it, and names the lab",
+            ui.sees("Not removed: ", "lab/ ({} files".format(FILES), timeout=10)
+            and os.path.isdir(labs[w1]), ui.screen()[-900:])
+    ui.keys("1", ".")
+    ui.keys("/")
+    ui.type(w1)
+    ui.keys("Enter")
+    j.check("`.` brings back the agent whose work landed", ui.sees("▸ worker · " + w1), ui.screen()[:3000])
+    ui.keys("Space", "a", "c")
+    j.check("`space a c` on it offers to tidy what the mission left, and says that the lab stays",
+            ui.sees("tidy what " + m1 + " left?", "lab/ ({} files".format(FILES), timeout=60),
+            ui.screen()[:3000])
+    ui.show("the window that takes up what stayed")
+    ui.keys("Escape", "Escape", ".")
     merged = git("merge", "--no-ff", "-m", "chore: merge " + w2, branch_of(w2))
     j.require("the person merges the fourth branch", merged.returncode == 0, merged.stderr)
     # The worktree moves to a branch volee did not create, with a base that is said.
@@ -251,6 +277,21 @@ def _run(j, sandbox, lead, m1, m2, w1, w2, w3, w4, workers, tree, branch_of, bra
     closed_listed(j, m2)
     sleeper.send_signal(signal.SIGTERM)
     j.check("the journey stops its sleep", j.wait(lambda: sleeper.poll() is not None, 10))
+
+    # ---- what stayed can also go from Worktrees, by keyboard ------------------------------
+    ui.keys("5")
+    j.require("Worktrees says that the worktree the sleep was in can go",
+              j.wait(lambda: "can go: merged into main" in row_of(ui, branch_of(w4)), 30),
+              ui.screen()[:3000])
+    j.require("the cursor goes to its row", select(ui, branch_of(w4)))
+    ui.keys("c")
+    j.require("`c` asks", ui.sees("remove", timeout=5), ui.screen()[-900:])
+    time.sleep(1)  # A decision key is ignored for half a second after a window opens.
+    ui.keys("y")
+    j.check("`y` removes the worktree, and its branch stays",
+            j.wait(lambda: not os.path.isdir(tree(w4)), 60) and branch_of(w4) in branches(),
+            ui.screen()[:3000])
+    ui.keys("Escape", "1")
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
 

@@ -78,19 +78,40 @@ impl Notifier {
     }
 }
 
+/// Whether `card` calls the person for the first time. `seen` holds the
+/// requests of the last snapshot. Before the first one, what was asked before
+/// the daemon `started` already called: a question of `ask_human` outlives it.
+pub(crate) fn is_news(seen: Option<&HashSet<String>>, card: &DecisionCard, started: i64) -> bool {
+    match seen {
+        Some(seen) => !seen.contains(&card.id),
+        None => card.created_at >= started,
+    }
+}
+
 /// Which requests were already seen.
 #[derive(Debug, Default)]
-pub(crate) struct Told(HashSet<String>);
+pub(crate) struct Told {
+    /// When the daemon started, in milliseconds since the Unix epoch.
+    started: i64,
+    seen: Option<HashSet<String>>,
+}
 
 impl Told {
+    pub(crate) fn new(started: i64) -> Self {
+        Self {
+            started,
+            seen: None,
+        }
+    }
+
     /// The requests of `cards` that are new. All are remembered, so that one
     /// seen while an interface was open is not told after it closed.
     fn fresh<'a>(&mut self, cards: &'a [DecisionCard]) -> Vec<&'a DecisionCard> {
         let fresh = cards
             .iter()
-            .filter(|card| !self.0.contains(&card.id))
+            .filter(|card| is_news(self.seen.as_ref(), card, self.started))
             .collect();
-        self.0 = cards.iter().map(|card| card.id.clone()).collect();
+        self.seen = Some(cards.iter().map(|card| card.id.clone()).collect());
         fresh
     }
 
@@ -159,6 +180,19 @@ mod tests {
         assert_eq!(told.fresh(&one).len(), 0);
         let two = [card("a", "ls"), card("b", "rm")];
         assert_eq!(told.fresh(&two)[0].id, "b");
+    }
+
+    #[test]
+    fn a_request_from_before_the_daemon_started_was_told_then() {
+        let mut told = Told::new(100);
+        let mut old = card("old", "?");
+        old.created_at = 99;
+        let mut new = card("new", "?");
+        new.created_at = 100;
+        let cards = [old, new];
+        let fresh = told.fresh(&cards);
+        assert_eq!(fresh.len(), 1);
+        assert_eq!(fresh[0].id, "new");
     }
 
     #[test]

@@ -551,7 +551,8 @@ class Terminal:
 
     def card(self, *needles, timeout=90):
         """Whether a card showing every needle comes up, then waits as a person would:
-        volee ignores a decision key for half a second after a card appears."""
+        volee ignores a decision key for half a second after a card, a question or a
+        step of the setup appears by itself."""
         if not self.sees(*needles, timeout=timeout):
             return False
         time.sleep(1.0)

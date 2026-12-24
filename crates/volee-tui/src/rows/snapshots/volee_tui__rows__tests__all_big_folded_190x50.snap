@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/rows/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
+ ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9  ·  launched 18  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ ALL · 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ──────────────────── │ ┃      NAME                         ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES                            ┃
+│   ◆ lead-shop              ● │ ┃                                                                                                                                                           ┃
+│                              │ ┃  ▾ ◆ lead-shop                    lead       working      12 min  shop            main                Opus 5.5   38%                                      ┃
+│ ▾ MISSIONS ───────────────── │ ┃    ▸ ◆ mission-billing · 3 agents mission    idle         9 min   shop            main                Opus 5.5   38%                                      ┃
+│   ◆ mission-billing        ○ │ ┃    ▾ ◆ mission-mobile             mission    idle         9 min   shop            main                Opus 5.5   38%                                      ┃
+│   ◆ mission-mobile         ○ │ ┃        ✓ push-notices             worker     finished     6 min   shop-api        feat/push-notices   Opus 5.5   38%   +172 −18 ↑2                        ┃
+│▸  ◆ mission-search         ○ │ ┃        ● onboarding               worker     working      2 min   shop-ios        feat/onboarding     Opus 5.5   38%   +212 −18 ↑2                        ┃
+│                              │ ┃        ● offline-cart             worker     working      10 min  shop-ios        feat/offline-cart   Opus 5.5   38%   +132 −18 ↑2                        ┃
+│ ▾ ON THEIR OWN ───────────── │ ┃▸   ▸ ◆ mission-search · 3 agents  mission    idle         9 min   shop            main                Opus 5.5   38%                                      ┃
+│   ○ nightly-deps           ○ │ ┃  ▾ ON THEIR OWN                                                                                                                                           ┃
+│   ○ try-ratatui            ○ │ ┃      ○ nightly-deps               on its own idle         52 min  sandbox         main                Opus 5.5   38%                                      ┃
+│                              │ ┃      ○ try-ratatui                on its own idle         52 min  sandbox         main                Opus 5.5   38%                                      ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
+╭─ mission · mission-search ───╮ ┃                                                                                                                                                           ┃
+│ repo     shop                │ ┃                                                                                                                                                           ┃
+│ branch   main                │ ┃                                                                                                                                                           ┃
+│ model    Opus 5.5            │ ┃                                                                                                                                                           ┃
+│ ctx      38%                 │ ┃                                                                                                                                                           ┃
+│ state    ○ idle 9 min        │ ┃                                                                                                                                                           ┃
+│ mission  search              │ ┃                                                                                                                                                           ┃
+│ role     mission             │ ┃                                                                                                                                                           ┃
+│ where    a terminal          │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ mission · mission-search · idle ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 9 min ─╮
+│ Waits for its next instruction.                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│ shop · main · mission                                                                                                                                                                      │
+│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL   mission-search                                                                                                                 ↵ view   o open   / filter   ␣ menu   ? help   q quit

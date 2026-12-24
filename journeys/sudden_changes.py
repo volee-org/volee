@@ -1,0 +1,189 @@
+"""What changes by itself under the fingers: the rest of a sentence commands nothing, and
+no text nor its start is lost.
+
+Real haiku sessions, volee at the keyboard in a private tmux, each case made to happen while
+keys are being typed:
+
+- `f2` closes the requests: what follows in the same burst is the agent's, all of it;
+- two reasons for a denial are sent while the daemon does not answer (it is stopped with
+  SIGSTOP, then goes on): both texts come back, one after the other;
+- the terminal of the agent in the live view is closed in the middle of a sentence: `esc`
+  closes the view, and the letters after it change no view and do not quit;
+- in the rail of a narrow screen, the selected session ends: an Enter pressed at once does
+  not choose the one that came in its place;
+- an agent opens by itself: a ctrl+c pressed at once does not interrupt its first turn, and
+  one pressed later does.
+
+Proved by the agents' own screens and transcripts, and by the screen of volee.
+
+    python3 journeys/sudden_changes.py
+"""
+import json
+import os
+import signal
+import time
+
+import common as C
+import journey as J
+import livekit as K
+import nomux as N
+from live_view import prompt_line
+
+COMMAND = ("Use the Bash tool to run exactly this command, once: touch trials/{} . "
+           "Do nothing else, whatever the result.")
+STORY = ("Write a story of sixty short numbered sentences about a lighthouse, all of it in "
+         "your answer. Use no tool.")
+WAIT = ("Use the Bash tool to run exactly this command, once, in the foreground: "
+        "python3 -c 'import time; time.sleep(50)' # sleep 50")
+
+
+def run(j):
+    os.makedirs(j.sandbox.trials, exist_ok=True)
+    j.require("the journey's daemon starts", j.start_daemon())
+    talk, one, two = (K.start_agent(j, label) for label in ("talk", "one", "two"))
+    j.require("the sessions rest at their prompt", all(K.rest(j, a) for a in (talk, one, two)))
+    ui = j.interface()
+    K.tmux_window_size(j, ui, 100, 30)
+    j.require("volee lists the three", ui.sees(talk.name, one.name, two.name, timeout=40))
+
+    def burst(*keys):
+        """These keys in one write, as fast as a terminal can send them."""
+        j.tmux("send-keys", "-t", ui.window, *keys)
+
+    def pick(agent):
+        K.clear_filter(ui)
+        ui.keys("/")
+        ui.type(agent.name)
+        ui.keys("Enter")
+
+    def until(gone, timeout=40, key=None):
+        """Waits, with no pause to speak of, until `gone(screen)`, pressing `key` meanwhile."""
+        end = time.time() + timeout
+        while time.time() < end:
+            if gone(ui.screen()):
+                return True
+            if key:
+                burst(key)
+            time.sleep(0.05)
+        return False
+
+    # ---- what follows f2 is the agent's --------------------------------------------------
+    for agent in (one, two):
+        agent.pane.type(COMMAND.format(j.prefix + "-" + agent.name + ".txt"), pause=1)
+        agent.pane.keys("Enter")
+    j.require("Enter opens the live view of the first", K.open_view(j, ui, talk))
+    j.require("two requests wait", ui.sees("● 2 FOR YOU", timeout=60))
+    ui.keys("F2")
+    j.require("f2 opens them", ui.sees(one.name, two.name, "permission"))
+    burst("F2", "g", "o", "o", "n")
+    j.check("f2 closes them, and the whole word typed at once is in the agent's prompt",
+            j.wait(lambda: (prompt_line(talk) or "").replace("❯", "").strip() == "goon", 5),
+            prompt_line(talk))
+    ui.keys("ctrl+q")
+    j.require("ctrl+q gives the list back", N.closed(ui, talk.name))
+
+    # ---- two texts refused in a row ------------------------------------------------------
+    texts = {one: "not in this folder", two: "ask me tomorrow"}
+    j.daemon_status()
+    os.kill(j.daemon_pid, signal.SIGSTOP)
+    try:
+        for agent, text in texts.items():
+            pick(agent)
+            time.sleep(0.4)
+            ui.keys("r", pause=0.1)
+            ui.type(text, pause=0.1)
+            ui.keys("Enter", pause=0.1)
+        first = j.wait(lambda: next((t for t in texts.values() if t in ui.screen()), None), 30, 0.2)
+        ui.show("the first text comes back")
+        j.require("a text that was not taken comes back", first)
+        other = next(t for t in texts.values() if t != first)
+        j.wait(lambda: False, 6)
+        j.check("it stays until esc, and the other waits behind it",
+                first in ui.screen() and other not in ui.screen(), ui.screen())
+        ui.keys("Escape")
+        j.check("then the other comes back too", ui.sees(other, timeout=10), ui.screen())
+        ui.show("the second text comes back")
+        ui.keys("Escape")
+    finally:
+        os.kill(j.daemon_pid, signal.SIGCONT)
+    j.require("the daemon goes on", j.wait(lambda: j.volee("ls").returncode == 0, 20))
+    for agent in (one, two):
+        if agent.pane.sees("Do you want", timeout=3):
+            agent.pane.keys("Escape")
+    j.check("no command ran", not [n for n in os.listdir(j.sandbox.trials)
+                                   if n.startswith(j.prefix)])
+
+    # ---- the view ends in the middle of a sentence ----------------------------------------
+    ui.keys("1")
+    j.require("the live view opens again", K.open_view(j, ui, talk))
+    burst("a", "a")
+    j.tmux("kill-window", "-t", talk.pane.window)
+    j.require("its terminal is closed while letters are typed",
+              until(lambda s: "keys go to " + talk.name not in s, key="a"))
+    ui.show("the view that ended")
+    for key in ("a", "Escape", "2", "4", "q", "X", "y"):
+        burst(key)
+        time.sleep(0.08)
+    time.sleep(0.3)
+    ui.show("after esc and the rest of the sentence")
+    j.check("the letters after esc commanded nothing: volee is there, on the same view",
+            "[1 Tree]" in ui.screen() and "volee-ended" not in ui.screen(), ui.screen())
+    time.sleep(1)
+    ui.keys("2")
+    j.check("after a pause a key is volee's again", ui.sees("[2 All]"))
+    ui.keys("1")
+
+    # ---- the rail of a narrow screen ------------------------------------------------------
+    K.clear_filter(ui)
+    K.tmux_window_size(j, ui, 80, 24)
+    pick(two)
+    K.clear_filter(ui)
+    ui.keys("Escape")
+    j.require("esc opens the rail, on the session about to end",
+              ui.sees("RAIL", "▸  ○ " + two.name), ui.screen())
+    j.tmux("kill-window", "-t", two.pane.window)
+    j.require("it leaves the list by itself", until(lambda s: two.name not in s, timeout=60))
+    burst("Enter")
+    time.sleep(0.2)
+    ui.show("Enter at once")
+    j.check("Enter chose nothing: the rail is still open, and says why",
+            "RAIL" in ui.screen() and "this just changed" in ui.screen(), ui.screen())
+    time.sleep(1)
+    ui.keys("Enter")
+    j.check("after a pause it chooses", ui.lacks("RAIL"))
+
+    # ---- an agent that opens by itself ----------------------------------------------------
+    K.tmux_window_size(j, ui, 100, 40)
+    N.log_claude(j)
+    name = j.prefix + "-story"
+    C.new_worker(j, ui, j.sandbox.path, name, STORY)
+    ui.keys("Enter", pause=0)
+    j.require("it opens by itself", until(lambda s: "keys go to " + name in s, timeout=90))
+    burst("C-c")
+    time.sleep(0.2)
+    ui.show("ctrl+c at once")
+    j.check("the ctrl+c is held, and volee says so", "this just changed" in ui.screen(), ui.screen())
+    session = j.wait(lambda: C.listed_session(j, name), 60, 1)
+    j.require("Claude Code lists it", session)
+    N.adopt_id(j, session)
+    agent = J.Agent(j, name, session["sessionId"], None)
+
+    def interrupted():
+        return "Request interrupted by user" in json.dumps(agent.transcript())
+
+    j.check("its first turn goes to its end", N.resting(j, name) and not interrupted())
+    j.check("with its answer", "lighthouse" in json.dumps(agent.transcript()[2:]).lower())
+    ui.type(WAIT, pause=1)
+    ui.keys("Enter")
+    j.require("it runs a command that lasts",
+              j.wait(lambda: any("sleep 50" in str(c["input"]) for c in agent.tool_calls("Bash")),
+                     60), ui.screen())
+    time.sleep(1)
+    ui.keys("ctrl+c")
+    j.check("a ctrl+c pressed later does interrupt it", j.wait(interrupted, 20))
+    ui.keys("ctrl+q")
+    j.check("ctrl+q gives the list back", N.closed(ui, name))
+
+
+if __name__ == "__main__":
+    J.main("sudden-changes", run, sandbox="gamma", description=__doc__)

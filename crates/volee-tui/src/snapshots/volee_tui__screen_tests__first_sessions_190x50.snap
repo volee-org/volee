@@ -6,11 +6,11 @@ expression: "screen(&mut app, width, height)"
  ◉ 1 waits for you     launched 4  ·  on their own 3
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ ALL · 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
-│ ▾ ON THEIR OWN ───────────── │ ┃    NAME                           ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE               ┃
+│ ▾ ON THEIR OWN ───────────── │ ┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE                ┃
 │▸  ◉ api-orders             ◉ │ ┃                                                                                                                                                           ┃
-│   ○ try-ratatui            ○ │ ┃▸ ◉ api-orders                     on its own permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3                        ┃
-│   ● web-checkout           ● │ ┃  ● web-checkout                   on its own working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1                          ┃
-│                              │ ┃  ○ try-ratatui                    on its own idle         52 min  sandbox         main                           ?                                        ┃
+│   ○ try-ratatui            ○ │ ┃▸   ◉ api-orders                  on its own permission   12 min  shop-api        feat/orders         Opus 5.5   38%   +212 −18 ↑3                         ┃
+│   ● web-checkout           ● │ ┃    ● web-checkout                on its own working      3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1                           ┃
+│                              │ ┃    ○ try-ratatui                 on its own idle         52 min  sandbox         main                           ?                                         ┃
 │                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃  These are your Claude Code sessions, started as usual. When one needs you it turns red:                                                                  ┃
 │                              │ ┃  answer in the panel below, or ↵ to see its screen.                                                                                                       ┃

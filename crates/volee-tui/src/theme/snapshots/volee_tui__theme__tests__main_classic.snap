@@ -21,7 +21,7 @@ expression: colored(&buffer)
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
-{585b70/1e1e2e}╰─ {9399b2/1e1e2e}? keys {585b70/1e1e2e}───────────────╯ {b4befe/1e1e2e}┗━━━━━━━━━━━━━━━━━━━━ {9399b2/1e1e2e}1 ended session, 3 old launches hidden · . show {b4befe/1e1e2e}━━┛
+{585b70/1e1e2e}╰─ {9399b2/1e1e2e}? keys {585b70/1e1e2e}───────────────╯ {b4befe/1e1e2e}┗━ {9399b2/1e1e2e}+ zoom · - overview {b4befe/1e1e2e}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 {f38ba8/1e1e2e}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {f38ba8/1e1e2e}│ {cdd6f4/1e1e2e}Bash  pytest tests/orders -q                                                                     {f38ba8/1e1e2e}│
 {f38ba8/1e1e2e}│       {9399b2/1e1e2e}Run the order tests                                                                        {f38ba8/1e1e2e}│

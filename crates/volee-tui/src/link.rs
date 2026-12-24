@@ -6,7 +6,7 @@
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
-use volee_proto::roles::Role;
+use volee_proto::roles::{Role, circles};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 
 use crate::draw::{put, windows};
@@ -84,7 +84,10 @@ impl LinkForm {
         let leads: Vec<&UiAgent> = snapshot
             .agents
             .iter()
-            .filter(|a| a.place == Place::Lead && a.session_id != agent.session_id)
+            .filter(|a| {
+                a.place == Place::Lead
+                    && !circles(&agent.session_id, &a.session_id, &snapshot.agents)
+            })
             .collect();
         for lead in &leads {
             let lead_name = crate::app::App::name(lead);
@@ -102,8 +105,14 @@ impl LinkForm {
             let coordinator = snapshot
                 .agents
                 .iter()
-                .find(|a| a.place == Place::Mission && a.mission.as_ref() == Some(&mission.name))
-                .map(crate::app::App::name);
+                .find(|a| a.place == Place::Mission && a.mission.as_ref() == Some(&mission.name));
+            // Not under a mission it leads.
+            if coordinator
+                .is_some_and(|c| circles(&agent.session_id, &c.session_id, &snapshot.agents))
+            {
+                continue;
+            }
+            let coordinator = coordinator.map(crate::app::App::name);
             choices.push(Choice {
                 label: format!("worker of mission {}", mission.name),
                 detail: coordinator.map_or_else(
@@ -421,6 +430,24 @@ mod tests {
             ]
         );
         assert!(form.header.contains("not linked"));
+    }
+
+    #[test]
+    fn a_session_is_not_offered_a_place_under_what_it_leads() {
+        let mut snapshot = snapshot();
+        snapshot.agents[1].parent = Some("lead".to_owned());
+        snapshot.agents[1].mission = Some("refunds".to_owned());
+        // A lead linked under the mission.
+        let mut second = agent("second", "second-lead", Place::Lead);
+        second.parent = Some("coord".to_owned());
+        snapshot.agents.push(second);
+        let labels = |of: usize| -> Vec<String> {
+            let form = LinkForm::new(&snapshot.agents[of], &snapshot, "a terminal tab");
+            form.choices.into_iter().map(|c| c.label).collect()
+        };
+        assert_eq!(labels(0), ["make it a lead", "on its own"]);
+        assert!(labels(2).contains(&"worker of mission refunds".to_owned()));
+        assert!(!labels(1).contains(&"worker of mission refunds".to_owned()));
     }
 
     #[test]
