@@ -11,7 +11,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{Notify, watch};
@@ -20,6 +20,7 @@ use volee_core::finished::{BranchWork, is_finished_work};
 use volee_rules::FinishedFacts;
 
 use crate::digest::{Digest, Digests};
+use crate::forge_ready::{ForgeReady, READING_WAIT};
 use crate::landed::{Landed, Work};
 use crate::rules::RulesService;
 use volee_core::reconcile::{ListedSession, Listing};
@@ -105,8 +106,8 @@ struct Sources {
     store: Option<Arc<Mutex<Store>>>,
     /// What the hook events of each session say, for every reader.
     digests: Arc<Digests>,
-    /// Whether the forge can be used, asked once: it may reach the network.
-    forge_usable: OnceLock<bool>,
+    /// Whether the forge can be used.
+    forge_ready: Arc<ForgeReady>,
     /// The rules, which decide what finished work is. `None`: the built-in
     /// rule ([`is_finished_work`]).
     rules: Option<Arc<RulesService>>,
@@ -186,7 +187,7 @@ impl Agents {
                 forge,
                 store,
                 digests: Arc::default(),
-                forge_usable: OnceLock::new(),
+                forge_ready: Arc::default(),
                 rules,
                 settings,
                 ignored,
@@ -344,7 +345,7 @@ impl Agents {
             forge: None,
             store: self.sources.store.clone(),
             digests: Arc::clone(&self.sources.digests),
-            forge_usable: OnceLock::new(),
+            forge_ready: Arc::default(),
             rules: None,
             settings: volee_config::Config::default(),
             ignored: Arc::clone(&self.sources.ignored),
@@ -688,11 +689,8 @@ fn note_landed(card: &mut AgentCard, sources: &Sources, memory: &mut Memory) {
     else {
         return;
     };
-    let forge = sources.forge.as_ref().filter(|forge| {
-        *sources
-            .forge_usable
-            .get_or_init(|| forge.status().available)
-    });
+    let forge = sources.forge.as_ref();
+    let forge = forge.filter(|forge| sources.forge_ready.ready(forge, READING_WAIT));
     let work = Work {
         repo: repo.root.clone(),
         base: base.to_owned(),
@@ -975,14 +973,11 @@ fn pull_request_state(
     base: &str,
     tip: &str,
 ) -> PrAnswer {
-    let Some(forge) = sources.forge.as_deref() else {
+    let Some(forge) = &sources.forge else {
         return PrAnswer::Unknown("no forge client (gh) is configured".to_owned());
     };
-    if !*sources
-        .forge_usable
-        .get_or_init(|| forge.status().available)
-    {
-        return PrAnswer::Unknown("gh is missing or not signed in".to_owned());
+    if !sources.forge_ready.ready(forge, READING_WAIT) {
+        return PrAnswer::Unknown("gh is missing, not signed in or not answering".to_owned());
     }
     let slug = match git.origin(repo) {
         Ok(Some(slug)) => slug,
@@ -1126,7 +1121,7 @@ mod tests {
             forge: None,
             store: None,
             digests: Arc::default(),
-            forge_usable: OnceLock::new(),
+            forge_ready: Arc::default(),
             rules: None,
             settings: volee_config::Config::default(),
             ignored: Arc::new(crate::ignored::Ignored::in_memory()),

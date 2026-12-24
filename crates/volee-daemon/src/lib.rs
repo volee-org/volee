@@ -21,6 +21,7 @@ mod describe;
 mod digest;
 mod error;
 mod evidence;
+mod forge_ready;
 mod handlers;
 mod history;
 pub mod hook_server;
