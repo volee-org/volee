@@ -1,0 +1,122 @@
+//! Whether the commits of a branch were replayed, unchanged, among those of
+//! another (ADR 0035): a cherry-pick or a rebase leaves other commits with the
+//! same changes, and a squash of those hides them from history.
+
+use std::collections::HashSet;
+use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
+
+use crate::GitCli;
+use crate::command::Runner;
+
+/// More commits than this on either side are not compared.
+const COMMITS_MAX: usize = 500;
+
+/// The changes of a branch, to look for among the commits of others.
+#[derive(Clone, Debug)]
+pub struct Replay {
+    repo: PathBuf,
+    tip: String,
+    own: Vec<Vec<u8>>,
+}
+
+impl Replay {
+    /// The changes of the commits of `tip` that `base` does not have. `None`
+    /// when they cannot be compared one by one: there is none, one is a merge
+    /// or changes nothing (it may be there for its message), or git did not
+    /// answer.
+    #[must_use]
+    pub fn of(repo: &Path, base: &str, tip: &str) -> Option<Self> {
+        let own = changes(repo, &format!("{base}..{tip}"))?
+            .into_iter()
+            .map(|change| change.diff.filter(|_| !change.merge))
+            .collect::<Option<Vec<_>>>()?;
+        (!own.is_empty()).then(|| Self {
+            repo: repo.to_owned(),
+            tip: tip.to_owned(),
+            own,
+        })
+    }
+
+    /// Whether each of them is, to the byte, the change of a commit of `head`:
+    /// the same files, the same lines around it, the same spaces. Only its
+    /// place in the file may differ. `git cherry` is not enough of a proof to
+    /// delete a branch: it ignores spaces, and says nothing of a merge.
+    #[must_use]
+    pub fn is_in(&self, head: &str) -> bool {
+        let taken = || {
+            let fork = git(&self.repo, &["merge-base", head, &self.tip])?;
+            let fork = String::from_utf8(fork).ok()?;
+            changes(&self.repo, &format!("{}..{head}", fork.trim()))
+        };
+        let taken: HashSet<Vec<u8>> = taken()
+            .into_iter()
+            .flatten()
+            .filter_map(|change| change.diff)
+            .collect();
+        self.own.iter().all(|diff| taken.contains(diff))
+    }
+}
+
+/// What a commit changes.
+struct Change {
+    merge: bool,
+    /// Without the places in the files; `None` when it changes nothing.
+    diff: Option<Vec<u8>>,
+}
+
+fn changes(repo: &Path, range: &str) -> Option<Vec<Change>> {
+    let limit = format!("--max-count={}", COMMITS_MAX + 1);
+    let out = git(
+        repo,
+        &[
+            "log",
+            &limit,
+            // A line of a diff never starts with a NUL.
+            "--format=%x00%P",
+            "--patch",
+            "--binary",
+            "--full-index",
+            "--no-color",
+            "--no-renames",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-show-signature",
+            "--no-notes",
+            "--ignore-submodules=none",
+            "--end-of-options",
+            range,
+            "--",
+        ],
+    )?;
+    let mut found: Vec<Change> = Vec::new();
+    for line in out.split_inclusive(|b| *b == b'\n') {
+        if let Some(parents) = line.strip_prefix(b"\0") {
+            found.push(Change {
+                merge: parents.contains(&b' '),
+                diff: None,
+            });
+            continue;
+        }
+        let change = found.last_mut()?;
+        if line == b"\n" && change.diff.is_none() {
+            continue;
+        }
+        let diff = change.diff.get_or_insert_default();
+        if line.starts_with(b"@@ ") {
+            diff.extend_from_slice(b"@@\n");
+        } else if !line.starts_with(b"index ") {
+            diff.extend_from_slice(line);
+        }
+    }
+    (found.len() <= COMMITS_MAX).then_some(found)
+}
+
+/// What git answers in `repo`; `None` also when it does not in time.
+fn git(repo: &Path, args: &[&str]) -> Option<Vec<u8>> {
+    Runner::git(PathBuf::from("git"), NonZeroUsize::MIN)
+        .request(repo, GitCli::DEFAULT_TIMEOUT)
+        .args(args)
+        .stdout()
+        .ok()
+}

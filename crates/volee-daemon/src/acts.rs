@@ -1339,12 +1339,25 @@ fn held_by_merged(
     merged: &Merged,
 ) -> Result<String, String> {
     let base = base.ok_or("its base is only a guess")?;
-    let holding: Vec<&MergedPullRequest> = merged
-        .as_ref()
-        .map_err(Clone::clone)?
-        .iter()
-        .filter(|pr| pr.state == PrState::Merged && part_of_base(repo, &pr.head, tip))
+    let remote = format!("refs/remotes/origin/{base}");
+    let pulls = || {
+        let pulls = merged.as_ref().map_err(Clone::clone)?.iter();
+        Ok::<_, String>(pulls.filter(|pr| pr.state == PrState::Merged))
+    };
+    let mut how = "held by";
+    let mut holding: Vec<&MergedPullRequest> = pulls()?
+        .filter(|pr| part_of_base(repo, &pr.head, tip))
         .collect();
+    if holding.is_empty()
+        && let Some(own) = volee_git::Replay::of(repo, &remote, tip)
+    {
+        // Its commits may have been cherry-picked there instead.
+        how = "its commits are in";
+        holding = pulls()?
+            .find(|pr| pr.base == base && own.is_in(&pr.head))
+            .into_iter()
+            .collect();
+    }
     let Some(pr) = holding.iter().find(|pr| pr.base == base) else {
         return Err(holding.first().map_or_else(
             || "no merged pull request holds it".to_owned(),
@@ -1356,10 +1369,9 @@ fn held_by_merged(
             },
         ));
     };
-    let remote = format!("refs/remotes/origin/{base}");
     if part_of_base(repo, &remote, &pr.merge_commit) {
         Ok(format!(
-            "held by pull request #{}, merged into {base}",
+            "{how} pull request #{}, merged into {base}",
             pr.number
         ))
     } else {
@@ -1854,6 +1866,71 @@ mod delivery_tests {
 
     /// A worker's branch went into an integration branch, which changed the
     /// same lines again and was squashed on the forge: git alone sees nothing.
+    /// A worker's commits were cherry-picked onto a release branch, which was
+    /// squashed on the forge: seen on volee 0.20.1.
+    #[test]
+    fn commits_replayed_in_a_merged_pull_request_prove_it_and_any_difference_does_not() {
+        let dir = repo();
+        let root = dir.path().canonicalize().unwrap();
+        let commit = |file: &str, text: &str| {
+            std::fs::write(root.join(file), text).unwrap();
+            git(&root, &["add", "."]);
+            git(&root, &["commit", "-q", "-m", file]);
+            git(&root, &["rev-parse", "HEAD"])
+        };
+        commit("code.py", "if a:\n    b()\n");
+        git(&root, &["switch", "-q", "-c", "work"]);
+        commit("one", "one\n");
+        let tip = commit("code.py", "if a:\n    b()\n    c()\n");
+        git(&root, &["switch", "-q", "-c", "release", "main"]);
+        commit("version", "2\n");
+        git(&root, &["cherry-pick", "work~1", "work"]);
+        let head = commit("notes", "said\n");
+        git(&root, &["switch", "-q", "main"]);
+        commit("other", "x\n");
+        git(&root, &["merge", "-q", "--squash", "release"]);
+        let landed = commit("changelog", "2\n");
+        git(&root, &["update-ref", "refs/remotes/origin/main", "main"]);
+        let judged = |tip: &str, head: &str| {
+            let pull = MergedPullRequest {
+                number: 13,
+                state: PrState::Merged,
+                head: head.to_owned(),
+                base: "main".to_owned(),
+                merge_commit: landed.clone(),
+            };
+            held_by_merged(&root, Some("main"), tip, &Ok(vec![pull]))
+        };
+        assert_eq!(
+            judged(&tip, &head).unwrap(),
+            "its commits are in pull request #13, merged into main"
+        );
+        // Without the pull request's own commit here, nothing can be compared.
+        assert!(judged(&tip, &"a".repeat(40)).is_err());
+        // One of them is not there.
+        assert!(judged(&tip, "release~2").is_err());
+        // The same change but for the indentation, which git's own patch id
+        // (`git cherry`) takes for the same.
+        git(&root, &["switch", "-q", "-c", "indented", "work~1"]);
+        let indented = commit("code.py", "if a:\n    b()\nc()\n");
+        assert!(git(&root, &["cherry", "release", "indented"]).starts_with('-'));
+        assert!(judged(&indented, &head).is_err());
+        // A commit more, an empty one, a merge: each may say something the
+        // pull request does not.
+        git(&root, &["switch", "-q", "-c", "more", "work"]);
+        let more = commit("two", "two\n");
+        assert!(judged(&more, &head).is_err());
+        git(&root, &["switch", "-q", "-c", "empty", "work"]);
+        git(
+            &root,
+            &["commit", "-q", "--allow-empty", "-m", "a decision"],
+        );
+        assert!(judged("empty", &head).is_err());
+        git(&root, &["switch", "-q", "-c", "merged", "work"]);
+        git(&root, &["merge", "-q", "--no-ff", "-m", "merge", "main~1"]);
+        assert!(judged("merged", &head).is_err());
+    }
+
     #[test]
     #[allow(clippy::too_many_lines)] // One history, then one doubt at a time.
     fn a_branch_a_merged_pull_request_held_goes_and_any_doubt_keeps_it() {

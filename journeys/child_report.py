@@ -166,8 +166,10 @@ def run(j):
     linked = j.volee("link", asker.session_id, "worker", "--mission", mission)
     j.require("the person links the session as a worker of the mission", linked.returncode == 0,
               linked.stderr[:300])
+    # The model writes the choice as it likes: blue, or Blue.
     j.check("the question reaches the coordinator with its choices", j.wait(
-        lambda: turns_with(coordinator, "Which color?") and turns_with(coordinator, "2. blue"),
+        lambda: turns_with(coordinator, "Which color?") and (
+            turns_with(coordinator, "2. blue") or turns_with(coordinator, "2. Blue")),
         240, 2))
 
     def answered():

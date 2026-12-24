@@ -123,7 +123,7 @@ CI, so do not use language or library features newer than it.
   Code installation. Use fakes behind the crate's traits.
 - The [journeys](journeys/README.md) are the exception, and they are not
   tests: scripts that do what a person does, with a real Claude Code. They
-  never run in CI, and no version is released unless they pass
+  never run in CI, and a regression they find blocks a release
   ([RELEASING.md](RELEASING.md)). When you change what a person does in the
   interface, run a real trial in a sandbox repository before you say the change
   is done, and say what you saw in the pull request.

@@ -74,7 +74,11 @@ Measured on 2026-12-16 with real Claude Code sessions (`journeys/command_hooks.p
   those of its own port, out of the project settings of the repositories volee
   knows (`config.lua`, `repos.json`), says so line by line, and `status`
   reports them. A project not in that list keeps its entries until `volee
-  agents setup --project` or `volee doctor --project` is run there.
+  agents setup --project` is run there.
+- Since 0.23, `volee doctor` is a diagnosis only: it says whether the account's
+  and the repository's hooks are in place and names the command that writes them.
+  Before, it wrote them in the repository, even when the account's covered it
+  already. Only `--remove` changes a file.
 - One module per agent. Only Claude Code is wired in this version: `status`
   says Codex and OpenCode found or not, and `unsupported`.
 - **volee writes into the settings file of an agent's account only through

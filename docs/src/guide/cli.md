@@ -48,11 +48,13 @@ session goes: a session takes the hooks at its next turn.
 volee doctor [--project DIR | --user] [--remove]
 ```
 
-`volee doctor` is the same for Claude Code, after checking Claude Code, git,
-`gh` and the configuration. A repository's file is written only inside a git
-repository, and without `--project` only at its root. `--remove` deletes a file
-it had created when nothing else is left in it, and takes out the entries of
-the earlier `http` format of this daemon too.
+`volee doctor` checks Claude Code, git, `gh`, the sound, the configuration, the
+rules, the hooks (the account's, and those of the repository you are in or name)
+and the daemon. It is a diagnosis: it writes nothing, and names the command
+that would. Only `--remove`, asked for by name, changes a file: it takes volee's
+hooks out of the repository's settings (the account's with `--user`), the
+entries of the earlier `http` format of this daemon included, and deletes a
+file volee had created when nothing else is left in it.
 
 ## The daemon
 
@@ -80,7 +82,8 @@ volee events [--session <id>] [--limit <n>] [--json]
 ```
 
 An answer given through volee is an `Answered` event, by you or by the lead.
-`volee events` reads the database, so it works with the daemon stopped.
+`volee events` reads the database, so it works with the daemon stopped. It has the
+last 14 days unless [`history.days`](configuration.md#history) says otherwise.
 
 `volee mission close` closes a mission exactly as `space a c` does, with the
 same refusal and the same tidying ([Closing a

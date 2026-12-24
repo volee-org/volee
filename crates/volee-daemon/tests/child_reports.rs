@@ -867,6 +867,22 @@ async fn ends_under_a_stopped_coordinator(running: &mut Running) {
     ]);
 }
 
+/// The coordinator has no process any more: what calls from here is the
+/// person's.
+async fn the_person_calls(running: &mut Running) {
+    let mut coordinator = listed(&running.work, "s-coord", "refunds", AgentState::Working);
+    coordinator.pid = None;
+    running.harness.set(vec![
+        listed(&running.work, "s-lead", "boss", AgentState::Working),
+        coordinator,
+        listed(&running.work, "s-api", "api", AgentState::Working),
+    ]);
+    until(&mut running.updates, |s| {
+        s.agents.iter().all(|a| a.pid.is_none())
+    })
+    .await;
+}
+
 fn resumes(running: &Running) -> String {
     std::fs::read_to_string(&running.resumed).unwrap_or_default()
 }
@@ -874,12 +890,14 @@ fn resumes(running: &Running) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_coordinator_the_person_ended_stays_ended_and_its_lead_hears() {
     let mut running = start(AgentState::Working, true).await;
+    the_person_calls(&mut running).await;
     running
         .client
         .call::<RecordsEnding>(EndingParams {
             sessions: vec!["s-coord".to_owned()],
             mission: None,
             ends: true,
+            by: None,
         })
         .await
         .unwrap();
@@ -897,12 +915,34 @@ async fn a_coordinator_the_person_ended_stays_ended_and_its_lead_hears() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_cannot_say_that_the_person_ended_its_coordinator() {
+    let mut running = start(AgentState::Working, true).await;
+    // This process is the coordinator's, whatever it says of itself.
+    let refused = running
+        .client
+        .call::<RecordsEnding>(EndingParams::ends("s-coord"))
+        .await
+        .unwrap_err();
+    assert!(refused.to_string().contains("Only the person"), "{refused}");
+    ends_under_a_stopped_coordinator(&mut running).await;
+    for _ in 0..TRIES {
+        if !resumes(&running).is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(resumes(&running).lines().next(), Some("s-coord"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_mission_being_closed_starts_no_coordinator_again() {
     let mut running = start(AgentState::Working, true).await;
+    the_person_calls(&mut running).await;
     let closing = |ends| EndingParams {
         sessions: Vec::new(),
         mission: Some("refunds".to_owned()),
         ends,
+        by: None,
     };
     running
         .client

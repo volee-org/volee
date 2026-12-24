@@ -327,7 +327,7 @@ Closing tidies, and only by proof (ADR 0028):
   the command that ends one yourself (`kill <pid>`). A worktree where a program
   still runs is kept, and the reason names it.
 - **What git does not show** also keeps a worktree: files it ignores that
-  nothing else holds (a lab, a database, notes: not `target`, `node_modules` or
+  nothing else holds (a lab, a database, notes: not `target`, `node_modules`, the pages mdBook builds beside a `book.toml` or
   other build outputs). The window says what, how many and where
   (`lab/ (1204 files, 19.0 GB)`). Only you can give them up, one worktree at a
   time, with `volee mission close <name> --remove <worktree>`: your yes to

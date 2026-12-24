@@ -174,6 +174,16 @@ const MIGRATIONS: &[&str] = &[
         written_at INTEGER NOT NULL
     );
     ",
+    // 11: what the erased hook events of a session said (ADR 0043), and what
+    // finds the old ones.
+    "
+    CREATE TABLE session_digests (
+        session_id TEXT    PRIMARY KEY,
+        upto       INTEGER NOT NULL,
+        body       TEXT    NOT NULL
+    ) WITHOUT ROWID;
+    CREATE INDEX hook_events_received ON hook_events (received_at);
+    ",
 ];
 
 /// The newest schema version this build understands.

@@ -52,6 +52,21 @@ fn map_chars(text: &str, map: impl Fn(char) -> Option<char>) -> Cow<'_, str> {
     }
 }
 
+/// Goes on when what was printed went to a reader that left (`| head`), and
+/// panics on anything else, as the standard macros do.
+///
+/// # Panics
+///
+/// When the terminal or the file cannot be written.
+pub(crate) fn printed(result: std::io::Result<()>) {
+    if let Err(error) = result {
+        assert!(
+            error.kind() == std::io::ErrorKind::BrokenPipe,
+            "cannot print: {error}"
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
