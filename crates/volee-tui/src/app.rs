@@ -1321,6 +1321,13 @@ impl App {
         if self.drops(key) {
             return None;
         }
+        let effect = self.take_key(key);
+        self.carry_the_hold();
+        effect
+    }
+
+    /// A key that nothing holds.
+    fn take_key(&mut self, key: KeyEvent) -> Option<Effect> {
         if self.popup.is_some() {
             return self.popup_key(key);
         }

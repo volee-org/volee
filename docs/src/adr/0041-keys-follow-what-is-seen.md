@@ -33,8 +33,10 @@ Half a dozen places had a delay of their own, and others had none.
   for three seconds at most. That is only where text is written: an agent that
   left, or one that opens by itself, which must not get the end of a sentence
   without its beginning.
-- **The keys that leave always pass**: the back key, `ctrl+c`, and `esc` except
-  where it would interrupt an agent.
+- **The keys that leave always pass**: the back key, the key of the requests while their
+  window is open, and `ctrl+c` and `esc` except where they would interrupt an agent. An
+  `esc` in the middle of a sentence closes what had just ended, and the rest of the
+  sentence is still held.
 - **It is said.** The bottom line tells that keys wait, then that one, or a
   paste, was dropped.
 - It is applied in one place, around everything the main loop receives that is
@@ -43,12 +45,13 @@ Half a dozen places had a delay of their own, and others had none.
   or the mission it closes cannot be closed, the text stays in a window that
   says so. More can be typed there, nothing is sent, and only `esc` closes. A
   text sent and refused later (a decision, a fix request, a closing line, the
-  task of an agent that did not start) is given back in the same window.
+  task of an agent that did not start) is given back in the same window, each with its own refusal when several are.
 - A request, and what closing a mission does, must have been on screen for half
   a second before a key answers.
 - A tool that ends in its popup by a key that quits, and the window over the live
   view when it is answered, keep a shorter delay (0.3 s, then the rest of the
-  burst): the person closed them.
+  burst): the person closed them. Closed by its own key (`f2`), that window has no delay:
+  the person said that they are done with it.
   A tool that dies while it is typed in follows the rule above.
 - The first screen of the setup takes `Enter` at once: it writes nothing.
 - A chord with the command key is dropped. Terminals that tell the keys apart

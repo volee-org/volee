@@ -774,8 +774,8 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
         };
         let session = |session_id| AgentRef { session_id };
         let writing = match &asked {
-            Call::Decide(..) => Some("decision"),
-            Call::Fix(..) => Some("fix request"),
+            Call::Decide(id, _) => Some(("decision", id.clone())),
+            Call::Fix(_, text) => Some(("fix request", text.clone())),
             _ => None,
         };
         let reply = match asked {
@@ -918,17 +918,26 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 }),
             ),
         };
-        let reply = reply.unwrap_or_else(|error| match writing {
+        let reply = match (writing, reply) {
             // What was written is given back with the reason.
-            Some(title) => Reply::Acted {
+            (Some((title, about)), reply) => Reply::Sent {
                 title,
-                acted: Acted {
-                    ok: false,
-                    message: error.to_string(),
+                about,
+                acted: match reply {
+                    Ok(Reply::Acted { acted, .. }) => acted,
+                    Ok(other) => {
+                        let _ = sender.send(Message::Reply(Box::new(other)));
+                        return;
+                    }
+                    Err(error) => Acted {
+                        ok: false,
+                        message: error.to_string(),
+                    },
                 },
             },
-            None => Reply::Failed(error.to_string()),
-        });
+            (None, Ok(reply)) => reply,
+            (None, Err(error)) => Reply::Failed(error.to_string()),
+        };
         let _ = sender.send(Message::Reply(Box::new(reply)));
     });
 }
@@ -1148,6 +1157,7 @@ fn close_mission(
     sender: &Sender<Message>,
 ) {
     let (reach, sender) = (reach(app, socket, home), sender.clone());
+    let mission = plan.mission.clone();
     thread::spawn(move || {
         let closing = crate::close::Closing {
             summary: text,
@@ -1165,8 +1175,9 @@ fn close_mission(
                 message: why,
             },
         };
-        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+        let _ = sender.send(Message::Reply(Box::new(Reply::Sent {
             title: "close",
+            about: mission,
             acted,
         })));
     });

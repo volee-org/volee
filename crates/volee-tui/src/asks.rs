@@ -303,6 +303,11 @@ impl App {
                 return None;
             }
             self.close_asks();
+            // Its own key says that the window is over: what follows, however
+            // fast, is for the agent.
+            if is(self.requests_key(), key) {
+                self.watch.closed = None;
+            }
             return None;
         }
         self.asks.as_mut()?.said = None;

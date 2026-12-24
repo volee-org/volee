@@ -549,9 +549,10 @@ fn a_command_key_is_never_a_letter() {
     }
 }
 
-fn refusal(title: &'static str) -> Reply {
-    Reply::Acted {
+fn refusal(title: &'static str, about: &str) -> Reply {
+    Reply::Sent {
         title,
+        about: about.to_owned(),
         acted: Acted {
             ok: false,
             message: "busy".to_owned(),
@@ -583,7 +584,7 @@ fn a_text_that_was_refused_late_is_given_back() {
     // Another refusal is not about it.
     app.reply(Reply::Failed("no answer".to_owned()));
     press(&mut app, KeyCode::Esc);
-    app.by_itself(|app| app.reply(refusal("decision")));
+    app.by_itself(|app| app.reply(refusal("decision", "p1")));
     given_back(&mut app, "use the other folder");
 
     // A fix request: back to the work it was about.
@@ -593,14 +594,18 @@ fn a_text_that_was_refused_late_is_given_back() {
         text: "name the test".to_owned(),
     };
     assert!(press(&mut app, KeyCode::Enter).is_some());
-    app.by_itself(|app| app.reply(refusal("fix request")));
+    app.by_itself(|app| app.reply(refusal("fix request", "name the test")));
     given_back(&mut app, "name the test");
     assert!(matches!(&app.act.mode, Mode::Work(session) if session == "docs-api"));
 
     // The closing line of a mission.
     let mut app = self::app("lead-shop", Vec::new());
-    app.act.sent = Some(("close", "all merged".to_owned()));
-    app.by_itself(|app| app.reply(refusal("close")));
+    app.act.sent.push(crate::act::Sent {
+        title: "close",
+        about: "checkout".to_owned(),
+        text: "all merged".to_owned(),
+    });
+    app.by_itself(|app| app.reply(refusal("close", "checkout")));
     given_back(&mut app, "all merged");
 
     // The task of an agent that did not start, once the hands are free.
@@ -836,4 +841,150 @@ fn a_filter_typed_before_the_first_agent_comes_is_whole() {
         }
         assert_eq!(app.filter, "drone ", "moment {moment}");
     }
+}
+
+#[test]
+fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
+    let mut app = just_ended("web-checkout");
+    typing_does_nothing(&mut app, "no, ");
+    app.now += 120;
+    press(&mut app, KeyCode::Esc);
+    assert!(app.live.is_none(), "esc left");
+    typing_does_nothing(&mut app, "quit, merge 2 of it");
+    assert_eq!(app.view, View::Tree);
+    assert!(app.overlay.is_none() && matches!(app.act.mode, Mode::None));
+    // After a pause the keys are volee's.
+    app.now += GUARD_MS;
+    press(&mut app, KeyCode::Char('2'));
+    assert_eq!(app.view, View::All);
+    // An esc with nothing held leaves the keys free at once.
+    let mut app = viewing("web-checkout", Vec::new());
+    app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
+    app.now += 5_000;
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Char('2'));
+    assert_eq!(app.view, View::All);
+}
+
+#[test]
+fn a_ctrl_c_does_not_interrupt_an_agent_that_opens_by_itself() {
+    let mut app = app("lead-shop", Vec::new());
+    app.by_itself(|app| app.view_agent("lead-shop".to_owned()));
+    app.now += 100;
+    assert_eq!(chord(&mut app, 'c', KeyModifiers::CONTROL), None);
+    assert!(app.live.is_some());
+    app.now += GUARD_MS;
+    assert!(matches!(
+        chord(&mut app, 'c', KeyModifiers::CONTROL),
+        Some(Effect::Relay(_))
+    ));
+    // One the person opened hears it at once.
+    let mut app = self::app("lead-shop", Vec::new());
+    app.view_agent("lead-shop".to_owned());
+    assert!(matches!(
+        chord(&mut app, 'c', KeyModifiers::CONTROL),
+        Some(Effect::Relay(_))
+    ));
+}
+
+#[test]
+fn two_texts_refused_in_a_row_each_come_back_with_their_own_refusal() {
+    let fix = |app: &mut App, text: &str| {
+        app.act.mode = Mode::Fix {
+            session: "docs-api".to_owned(),
+            text: text.to_owned(),
+        };
+        assert!(press(app, KeyCode::Enter).is_some());
+    };
+    let refused = |about: &str, why: &str| Reply::Sent {
+        title: "fix request",
+        about: about.to_owned(),
+        acted: Acted {
+            ok: false,
+            message: why.to_owned(),
+        },
+    };
+    let mut app = app("docs-api", Vec::new());
+    fix(&mut app, "name the test");
+    fix(&mut app, "drop the flag");
+    // The second is answered first.
+    app.by_itself(|app| app.reply(refused("drop the flag", "too late")));
+    app.by_itself(|app| app.reply(refused("name the test", "no session")));
+    for (text, why) in [
+        ("drop the flag", "too late"),
+        ("name the test", "no session"),
+    ] {
+        let shown = screen(&mut app);
+        assert!(
+            matches!(&app.act.mode, Mode::Gone { text: kept, lines, .. }
+            if kept == text && lines == &[why.to_owned()]),
+            "{shown}"
+        );
+        app.now += GUARD_MS;
+        press(&mut app, KeyCode::Esc);
+    }
+    assert!(matches!(app.act.mode, Mode::Work(_)));
+    assert_eq!(app.act.sent, []);
+    // One that was taken is not given back by the refusal of another.
+    fix(&mut app, "one");
+    fix(&mut app, "two");
+    app.reply(Reply::Sent {
+        title: "fix request",
+        about: "one".to_owned(),
+        acted: Acted {
+            ok: true,
+            message: String::new(),
+        },
+    });
+    app.reply(refused("two", "busy"));
+    assert!(matches!(&app.act.mode, Mode::Gone { text, .. } if text == "two"));
+}
+
+#[test]
+fn a_row_that_changes_in_the_narrow_rail_does_not_take_the_enter() {
+    let mut app = app("web-checkout", Vec::new());
+    sized(&mut app, 80, 24);
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.overlay, Some(Overlay::Rail));
+    press(&mut app, KeyCode::Char('j'));
+    let on = app.selected.clone().unwrap();
+    app.now += 5_000;
+    let mut next = app.snapshot.clone();
+    next.agents.retain(|agent| agent.session_id != on);
+    app.by_itself(|app| app.take(next));
+    sized(&mut app, 80, 24);
+    assert_ne!(app.selected.as_deref(), Some(on.as_str()));
+    press(&mut app, KeyCode::Enter);
+    assert!(app.overlay.is_some(), "the enter chose nothing");
+    // A move goes through, and esc leaves.
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Esc);
+    assert!(app.overlay.is_none());
+}
+
+#[test]
+fn what_is_typed_at_once_after_f2_closed_the_window_is_for_the_agent() {
+    let mut app = viewing("lead-shop", vec![permission("p1", "web-checkout")]);
+    press(&mut app, KeyCode::F(2));
+    screen(&mut app);
+    app.now += 40;
+    press(&mut app, KeyCode::F(2));
+    assert!(app.asks.is_none());
+    for c in "go on".chars() {
+        app.now += 20;
+        assert!(press(&mut app, KeyCode::Char(c)).is_some(), "{c}");
+    }
+    // It closes even while a change holds the other keys.
+    press(&mut app, KeyCode::F(2));
+    press(&mut app, KeyCode::Esc);
+    let cards = vec![
+        permission("p1", "web-checkout"),
+        permission("p2", "api-orders"),
+    ];
+    let mut app = viewing("lead-shop", cards);
+    press(&mut app, KeyCode::F(2));
+    leaves(&mut app, "p1");
+    press(&mut app, KeyCode::F(2));
+    assert!(app.asks.is_none());
+    assert!(press(&mut app, KeyCode::Char('g')).is_some());
 }

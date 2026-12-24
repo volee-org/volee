@@ -109,8 +109,8 @@ that leaves the list), a key that would act on it is dropped for half a second,
 with the letters that follow it, longer in the middle of a sentence. The bottom
 line says so: none acts on what you have not seen. In the views, moving, `/`,
 `?`, the menu and changing view always work. The back key, `ctrl+c`
-and `esc` still work, but `esc` waits like the others where it would interrupt an
-agent. A text you were writing stays in a window that says why; `esc` closes it.
+and `esc` still work, but where the keys go to an agent `ctrl+c` and `esc` wait like the
+others: they would interrupt it. A text you were writing stays in a window that says why; `esc` closes it.
 The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
 
 ## Closer, or the whole tree
@@ -296,7 +296,7 @@ you are where you were, typing to your agent.
   and never closes by itself: a request answered elsewhere leaves it open, and
   it says so.
 - A key typed within 0.3 s of the closing is dropped, so that a second `↵` is
-  not sent to the agent.
+  not sent to the agent. After `f2`, which only closes, nothing is dropped.
 - A request volee does not hold is asked in the agent's own terminal: `↵` opens
   that agent.
 - While the badge shows, `f2` is volee's. The rest of the time it goes to the

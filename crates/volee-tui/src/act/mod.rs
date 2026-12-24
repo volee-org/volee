@@ -73,9 +73,28 @@ pub enum Call {
     Restore(PathBuf),
 }
 
+/// A text on its way, given back if it is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Sent {
+    /// The action, and what it is about: they tell its answer from that of
+    /// another text.
+    pub(crate) title: &'static str,
+    pub(crate) about: String,
+    pub(crate) text: String,
+}
+
 /// What the daemon answered.
 #[derive(Clone, Debug)]
 pub enum Reply {
+    /// What came of an action that may have taken a text with it.
+    Sent {
+        /// The action.
+        title: &'static str,
+        /// The request, the fix request itself or the mission.
+        about: String,
+        /// The outcome.
+        acted: Acted,
+    },
     /// An action ran; `title` names it.
     Acted {
         /// What was done.
@@ -250,8 +269,8 @@ pub struct Act {
     pub(crate) shown: diff::Shown,
     /// The finished work on screen.
     pub(crate) work: Option<WorkView>,
-    /// The last text sent, and by which action, until its answer comes.
-    pub(crate) sent: Option<(&'static str, String)>,
+    /// The texts sent, until the answer to each comes.
+    pub(crate) sent: Vec<Sent>,
     /// When the window that closes a mission said what closing does.
     pub(crate) planned_at: i64,
     /// Its agent moved since it was read.
@@ -425,9 +444,9 @@ impl App {
     }
 
     /// The same, or the window that gives back the text that was refused.
-    fn told_with(&mut self, title: &str, line: &str, refused: Option<(&str, String)>) {
+    fn told_with(&mut self, title: &str, line: &str, refused: Option<String>) {
         match refused {
-            Some((_, text)) => self.give_back(title.to_owned(), vec![line.to_owned()], text),
+            Some(text) => self.give_back(title.to_owned(), vec![line.to_owned()], text),
             None => self.told(title, line),
         }
     }
@@ -744,11 +763,28 @@ impl App {
         }
     }
 
+    /// Notes a text on its way. The texts written for one request (a question
+    /// with several parts) are one.
+    fn sent(&mut self, title: &'static str, about: &str, text: &str) {
+        let same = |sent: &&mut Sent| title == "decision" && sent.about == about;
+        if let Some(sent) = self.act.sent.iter_mut().find(same) {
+            sent.text = format!("{}\n{text}", sent.text);
+        } else {
+            self.act.sent.push(Sent {
+                title,
+                about: about.to_owned(),
+                text: text.to_owned(),
+            });
+        }
+    }
+
     fn send_text(&mut self) -> Option<Effect> {
         match self.act.mode.clone() {
             Mode::Reason { id, text } => {
                 let message = Some(text.trim().to_owned()).filter(|t| !t.is_empty());
-                self.act.sent = message.clone().map(|text| ("decision", text));
+                if let Some(text) = &message {
+                    self.sent("decision", &id, text);
+                }
                 Some(self.decide(id, Decision::Deny { message }))
             }
             Mode::Fix { session, text } => {
@@ -757,7 +793,7 @@ impl App {
                 }
                 self.act.mode = Mode::Work(session.clone());
                 self.act.busy = Some("sending the fix request…");
-                self.act.sent = Some(("fix request", text.clone()));
+                self.sent("fix request", &text, &text);
                 Some(Effect::Call(Call::Fix(session, text)))
             }
             Mode::CloseMission { name, text, plan } => {
@@ -781,7 +817,7 @@ impl App {
                 }
                 self.close();
                 self.act.busy = Some("closing the mission, tidying what is done…");
-                self.act.sent = Some(("close", text.clone()));
+                self.sent("close", &name, &text);
                 Some(Effect::Close(Box::new(plan), text))
             }
             Mode::Gone { .. } => None,
@@ -803,7 +839,7 @@ impl App {
                     .chain(std::iter::once(typed))
                     .collect::<Vec<_>>()
                     .join(", ");
-                self.act.sent = Some(("decision", answer.clone()));
+                self.sent("decision", &card.id, &answer);
                 self.answered(&card, &questions, form, answer)
             }
         }
@@ -1534,41 +1570,58 @@ impl App {
         }
     }
 
+    /// What came of an action, with the text it took if it was refused.
+    fn acted(
+        &mut self,
+        title: &'static str,
+        acted: &Acted,
+        refused: Option<String>,
+    ) -> Option<Effect> {
+        self.act.busy = None;
+        if title == "tidy"
+            && let Some(path) = self.act.removing.take()
+            && acted.ok
+        {
+            // It leaves now, not when the list is next read.
+            self.act.worktrees.rows.retain(|row| row.path != path);
+            let bottom = self.act.worktrees.rows.len().saturating_sub(1);
+            if self.view == View::Worktrees {
+                self.act.cursor = self.act.cursor.min(bottom);
+            }
+            if self.act.reading {
+                self.act.removed = Some(path);
+            }
+        }
+        if !acted.ok || !acted.message.is_empty() {
+            self.told_with(title, &acted.message, refused);
+        }
+        // What it changed is read again.
+        if matches!(self.act.mode, Mode::Projects) {
+            return Some(Effect::Call(Call::Projects));
+        }
+        if let Mode::Work(session) = &self.act.mode {
+            return Some(Effect::Call(Call::Work(session.clone())));
+        }
+        if self.view == View::Worktrees {
+            return self.read_worktrees();
+        }
+        None
+    }
+
     /// What the daemon answered.
     #[allow(clippy::too_many_lines)] // One arm per answer.
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
-            Reply::Acted { title, acted } => {
-                self.act.busy = None;
-                if title == "tidy"
-                    && let Some(path) = self.act.removing.take()
-                    && acted.ok
-                {
-                    // It leaves now, not when the list is next read.
-                    self.act.worktrees.rows.retain(|row| row.path != path);
-                    let bottom = self.act.worktrees.rows.len().saturating_sub(1);
-                    if self.view == View::Worktrees {
-                        self.act.cursor = self.act.cursor.min(bottom);
-                    }
-                    if self.act.reading {
-                        self.act.removed = Some(path);
-                    }
-                }
-                let refused = self.act.sent.take_if(|sent| sent.0 == title);
-                let refused = refused.filter(|_| !acted.ok);
-                if !acted.ok || !acted.message.is_empty() {
-                    self.told_with(title, &acted.message, refused);
-                }
-                // What it changed is read again.
-                if matches!(self.act.mode, Mode::Projects) {
-                    return Some(Effect::Call(Call::Projects));
-                }
-                if let Mode::Work(session) = &self.act.mode {
-                    return Some(Effect::Call(Call::Work(session.clone())));
-                }
-                if self.view == View::Worktrees {
-                    return self.read_worktrees();
-                }
+            Reply::Acted { title, acted } => return self.acted(title, &acted, None),
+            Reply::Sent {
+                title,
+                about,
+                acted,
+            } => {
+                let mut sent = self.act.sent.iter();
+                let at = sent.position(|sent| sent.title == title && sent.about == about);
+                let text = at.map(|at| self.act.sent.remove(at).text);
+                return self.acted(title, &acted, text.filter(|_| !acted.ok));
             }
             Reply::Work(work) => {
                 // Replies to two reads can arrive in either order: an older

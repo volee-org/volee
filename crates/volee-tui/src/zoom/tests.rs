@@ -63,6 +63,30 @@ fn what_does_not_fit_is_an_overview_until_the_person_chooses() {
 }
 
 #[test]
+fn cards_chosen_on_a_small_screen_stay_while_agents_come_and_go() {
+    for size in [WIDE, (100, 30), (80, 24)] {
+        let mut app = on("index", big(), size);
+        assert_eq!(app.level(), Level::Overview, "{size:?}");
+        press(&mut app, "+");
+        let chosen = app.level();
+        assert_ne!(chosen, Level::Overview, "{size:?}");
+        let mut more = big();
+        for n in 0..6 {
+            let mut agent = more.agents[2].clone();
+            agent.session_id = format!("new-{n}");
+            agent.name = Some(format!("new-{n}"));
+            more.agents.push(agent);
+        }
+        for machine in [more, snapshot(), big()] {
+            app.now += 5_000;
+            app.by_itself(|app| app.take(machine));
+            assert!(!screen(&mut app, size).contains("overview ━"), "{size:?}");
+            assert_eq!(app.level(), chosen, "{size:?}");
+        }
+    }
+}
+
+#[test]
 fn two_keys_at_once_go_two_levels() {
     // Nothing is drawn between the two.
     let mut app = on("index", big(), WIDE);
