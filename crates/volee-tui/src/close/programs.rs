@@ -17,6 +17,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use volee_mux::process::{self, Row};
+
 /// A running program, as `ps` and `lsof` give it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Program {
@@ -48,33 +50,18 @@ impl Program {
     }
 }
 
-/// Parses `ps -axww -o pid=,ppid=,lstart=,comm=`: `lstart` is five words.
-#[must_use]
-pub fn parse_table(text: &str) -> Vec<Program> {
-    text.lines()
-        .filter_map(|line| {
-            let mut words = line.split_whitespace();
-            let pid = words.next()?.parse().ok()?;
-            let parent = words.next()?.parse().ok()?;
-            let since: Vec<&str> = words.by_ref().take(5).collect();
-            if since.len() != 5 {
-                return None;
-            }
-            let command: Vec<&str> = words.collect();
-            let command = command.join(" ");
-            let name = Path::new(command.split(" -").next().unwrap_or(&command))
-                .file_name()?
-                .to_string_lossy()
-                .into_owned();
-            Some(Program {
-                pid,
-                ppid: parent,
-                name,
-                since: since.join(" "),
-                cwd: None,
-            })
-        })
-        .collect()
+fn named(row: Row) -> Option<Program> {
+    let name = Path::new(row.path.split(" -").next().unwrap_or(&row.path))
+        .file_name()?
+        .to_string_lossy()
+        .into_owned();
+    Some(Program {
+        pid: row.pid,
+        ppid: row.ppid,
+        name,
+        since: row.since,
+        cwd: None,
+    })
 }
 
 /// Parses `lsof -a -d cwd -Fpn`: a `p<pid>` line, then its `n<path>` line.
@@ -96,19 +83,16 @@ pub fn parse_cwds(text: &str) -> HashMap<u32, PathBuf> {
 /// cannot be run.
 #[must_use]
 pub fn read_machine() -> Vec<Program> {
-    let table = Command::new("ps")
-        .args(["-axww", "-o", "pid=,ppid=,lstart=,comm="])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default();
     let cwds = Command::new("lsof")
         .args(["-a", "-d", "cwd", "-Fpn"])
         .output()
         .map(|o| parse_cwds(&String::from_utf8_lossy(&o.stdout)))
         .unwrap_or_default();
-    let mut programs = parse_table(&table);
+    let mut programs: Vec<Program> = process::list(true)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(named)
+        .collect();
     for program in &mut programs {
         program.cwd = cwds.get(&program.pid).cloned();
     }

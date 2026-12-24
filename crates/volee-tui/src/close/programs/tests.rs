@@ -25,11 +25,14 @@ fn program(pid: u32, parent: u32, cwd: Option<&str>) -> Program {
 
 #[test]
 fn ps_and_lsof_output_is_read() {
-    let table = parse_table(
-        "  101     1 Sat Dec 20 10:11:12 2026 /usr/bin/sleep\n\
-         5 4 Mon Jan  1 00:00:00 2027 /Applications/Some App.app/Contents/MacOS/app -x\n\
+    let table: Vec<Program> = process::rows(
+        "  101     1 00:07 Sat Dec 20 10:11:12 2026 /usr/bin/sleep\n\
+         5 4 00:07 Mon Jan  1 00:00:00 2027 /Applications/Some App.app/Contents/MacOS/app -x\n\
          junk\n",
-    );
+    )
+    .into_iter()
+    .filter_map(named)
+    .collect();
     assert_eq!(table.len(), 2);
     assert_eq!(table[0].pid, 101);
     assert_eq!(table[0].name, "sleep");

@@ -2,6 +2,9 @@
 //! shell of a pane. Pane ids are reused after a server restart, so a pane
 //! named by a variable is believed only when its shell is an ancestor of the
 //! agent.
+//!
+//! Also the one reader of the process table, for whoever looks for the
+//! programs an agent started: [`list`] and [`details`].
 
 use std::collections::HashMap;
 use std::fmt::Debug;
@@ -28,6 +31,137 @@ impl Processes for Ps {
             .map(|out| parse(&out))
             .unwrap_or_default()
     }
+}
+
+/// One running program, as `ps` lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row {
+    /// Its process id.
+    pub pid: u32,
+    /// Its parent's process id.
+    pub ppid: u32,
+    /// How long it has run, in seconds.
+    pub age_s: u64,
+    /// When it started, as `ps` writes it: with the pid, what tells it apart
+    /// from another program that reuses the pid.
+    pub since: String,
+    /// The path of its program, when [`list`] was asked for names.
+    pub path: String,
+}
+
+/// Every running program. The names cost more to read than all the rest: ask
+/// for them only when they are used. `None` when `ps` did not answer, which
+/// is not the same as nothing running.
+#[must_use]
+pub fn list(names: bool) -> Option<Vec<Row>> {
+    let mut command = Command::new("/bin/ps");
+    command.env("LC_ALL", "C").args(["-axww", "-o"]);
+    command.arg(if names {
+        "pid=,ppid=,etime=,lstart=,comm="
+    } else {
+        "pid=,ppid=,etime=,lstart="
+    });
+    let out = exec::run(command, "", TIMEOUT).ok()?;
+    Some(rows(&out))
+}
+
+/// Reads `pid=,ppid=,etime=,lstart=` and what follows, one program a line:
+/// `lstart` is five words.
+#[must_use]
+pub fn rows(out: &str) -> Vec<Row> {
+    out.lines()
+        .filter_map(|line| {
+            let mut words = line.split_whitespace();
+            let pid = words.next()?.parse().ok()?;
+            let parent = words.next()?.parse().ok()?;
+            let age_s = elapsed(words.next()?)?;
+            let since: Vec<&str> = words.by_ref().take(5).collect();
+            (since.len() == 5).then(|| Row {
+                pid,
+                ppid: parent,
+                age_s,
+                since: since.join(" "),
+                path: words.collect::<Vec<_>>().join(" "),
+            })
+        })
+        .collect()
+}
+
+/// The seconds in `ps`'s `[[dd-]hh:]mm:ss`.
+fn elapsed(text: &str) -> Option<u64> {
+    let (days, clock) = match text.split_once('-') {
+        Some((days, clock)) => (days.parse::<u64>().ok()?, clock),
+        None => (0, text),
+    };
+    let mut seconds = 0;
+    for part in clock.split(':') {
+        seconds = seconds * 60 + part.parse::<u64>().ok()?;
+    }
+    Some(days * 86_400 + seconds)
+}
+
+/// The command line of a program, and one variable of its environment.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Details {
+    /// Its command line.
+    pub command: String,
+    /// The value of the variable asked for. `None` also when the system hides
+    /// the environment, as macOS does for Apple's own programs (`sh`, `bash`,
+    /// `sleep`): its absence proves nothing.
+    pub variable: Option<String>,
+}
+
+/// The command line of each of `pids` that runs, and the value of `variable`
+/// in its environment. No other variable is kept.
+#[must_use]
+pub fn details(pids: &[u32], variable: &str) -> HashMap<u32, Details> {
+    if pids.is_empty() {
+        return HashMap::new();
+    }
+    let wanted: Vec<String> = pids.iter().map(u32::to_string).collect();
+    let wanted = wanted.join(",");
+    let ask = |form: &str| {
+        let mut command = Command::new("/bin/ps");
+        command
+            .env("LC_ALL", "C")
+            .args([form, "-o", "pid=,command=", "-p", &wanted]);
+        exec::run(command, "", TIMEOUT).unwrap_or_default()
+    };
+    // `e` writes the environment after the command line.
+    join_details(&ask("-ww"), &ask("eww"), variable)
+}
+
+fn join_details(plain: &str, with_environment: &str, variable: &str) -> HashMap<u32, Details> {
+    let read = |out: &str| -> HashMap<u32, String> {
+        out.lines()
+            .filter_map(|line| {
+                let (pid, rest) = line.trim().split_once(' ')?;
+                Some((pid.parse().ok()?, rest.trim().to_owned()))
+            })
+            .collect()
+    };
+    let needle = format!(" {variable}=");
+    let environments = read(with_environment);
+    read(plain)
+        .into_iter()
+        .map(|(pid, command)| {
+            // Only what comes after the command line is the environment: a
+            // command that merely names the variable does not carry it.
+            let value = environments
+                .get(&pid)
+                .and_then(|line| line.strip_prefix(command.as_str()))
+                .and_then(|environment| {
+                    let from = environment.find(&needle)? + needle.len();
+                    environment[from..].split_whitespace().next()
+                })
+                .map(str::to_owned);
+            let details = Details {
+                command,
+                variable: value,
+            };
+            (pid, details)
+        })
+        .collect()
 }
 
 /// Reads lines of `pid ppid`; what follows on a line is ignored.
@@ -77,6 +211,36 @@ pub(crate) mod tests {
             lineage(&parse(table), &[25879]),
             [25879, 25878, 25876, 24525, 24524]
         );
+    }
+
+    #[test]
+    fn a_listing_is_read_with_ages_start_times_and_names() {
+        let read = rows(
+            "  101     1 1-02:03:04 Sat Dec 20 10:11:12 2026 /usr/bin/sleep\n\
+             5 4 00:07 Mon Jan  1 00:00:00 2027 /Applications/Some App.app/Contents/MacOS/app\n\
+             junk\n6 5 03:00 Mon Jan  1 00:00:00 2027    \n",
+        );
+        assert_eq!(read.len(), 3);
+        assert_eq!((read[0].pid, read[0].ppid, read[0].age_s), (101, 1, 93_784));
+        assert_eq!(read[0].since, "Sat Dec 20 10:11:12 2026");
+        assert_eq!(read[1].age_s, 7);
+        assert_eq!(
+            read[1].path,
+            "/Applications/Some App.app/Contents/MacOS/app"
+        );
+        assert_eq!(read[2].path, "");
+    }
+
+    #[test]
+    fn a_variable_is_read_from_the_environment_never_from_the_command() {
+        let plain = " 10 /bin/claude --x\n11 sh -c VOLEE_LAUNCH=no true\n12 sleep 9\n";
+        let full = " 10 /bin/claude --x HOME=/h VOLEE_LAUNCH=ab-12 PATH=/b\n\
+                    11 sh -c VOLEE_LAUNCH=no true\n12 sleep 9 OLD_VOLEE_LAUNCH=x\n";
+        let read = join_details(plain, full, "VOLEE_LAUNCH");
+        assert_eq!(read[&10].command, "/bin/claude --x");
+        assert_eq!(read[&10].variable.as_deref(), Some("ab-12"));
+        assert_eq!(read[&11].variable, None);
+        assert_eq!(read[&12].variable, None);
     }
 
     #[test]
