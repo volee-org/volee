@@ -1472,3 +1472,28 @@ async fn a_session_of_the_main_checkout_keeps_its_work_when_a_worktree_it_visite
     assert!(card.finished_work, "{card:?}");
     assert_eq!(card.repo.unwrap().branch.as_deref(), Some("draft"));
 }
+
+/// It is judged against the branch it landed in, which is not its base there.
+#[tokio::test]
+async fn work_released_into_the_default_branch_comes_back_when_that_branch_is_written_again() {
+    let daemon = released_alone(branch_tip);
+    assert!(!landed_card(&daemon).await.finished_work);
+    // Kept for the next daemon, with the branch it landed in.
+    let state = Paths::rooted(daemon.repo.parent().unwrap().join("volee")).state_dir;
+    let mut kept = String::new();
+    for _ in 0..common::TRIES {
+        // Written just after the proof is known.
+        kept = std::fs::read_to_string(state.join("landed.json")).unwrap_or_default();
+        if !kept.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(kept.contains(r#""into": "main""#), "{kept}");
+    git(
+        &daemon.repo,
+        &["update-ref", "refs/remotes/origin/main", "main~2"],
+    );
+    git(&daemon.repo, &["update-ref", "refs/heads/main", "main~2"]);
+    assert!(settled_card(&daemon).await.finished_work);
+}

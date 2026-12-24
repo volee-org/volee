@@ -74,8 +74,6 @@ struct Memory {
     /// The sessions seen listed since the daemon started: once one is not
     /// listed any more, it ended.
     listed: HashSet<String>,
-    /// Which ended agents left work that is in its base.
-    landed: Landed,
 }
 
 /// The git facts of a directory, and what they were read under.
@@ -108,6 +106,8 @@ struct Sources {
     digests: Arc<Digests>,
     /// Whether the forge can be used.
     forge_ready: Arc<ForgeReady>,
+    /// Which ended agents left work that landed.
+    landed: Landed,
     /// The rules, which decide what finished work is. `None`: the built-in
     /// rule ([`is_finished_work`]).
     rules: Option<Arc<RulesService>>,
@@ -188,6 +188,7 @@ impl Agents {
                 store,
                 digests: Arc::default(),
                 forge_ready: Arc::default(),
+                landed: Landed::new(database.parent().map(|dir| dir.join(crate::landed::FILE))),
                 rules,
                 settings,
                 ignored,
@@ -346,6 +347,7 @@ impl Agents {
             store: self.sources.store.clone(),
             digests: Arc::clone(&self.sources.digests),
             forge_ready: Arc::default(),
+            landed: Landed::default(),
             rules: None,
             settings: volee_config::Config::default(),
             ignored: Arc::clone(&self.sources.ignored),
@@ -689,15 +691,13 @@ fn note_landed(card: &mut AgentCard, sources: &Sources, memory: &mut Memory) {
     else {
         return;
     };
-    let forge = sources.forge.as_ref();
-    let forge = forge.filter(|forge| sources.forge_ready.ready(forge, READING_WAIT));
     let work = Work {
         repo: repo.root.clone(),
         base: base.to_owned(),
         tip: tip.clone(),
     };
-    let stamps = base_refs_modified(&repo.root, Some(base));
-    if memory.landed.proof(&work, stamps, forge).is_some() {
+    let (forge, ready) = (sources.forge.as_ref(), &sources.forge_ready);
+    if sources.landed.proof(&work, forge, ready).is_some() {
         facts.merged = true;
         facts.merged_commit = Some(tip.chars().take(7).collect());
         facts.merge_source = Some("proof".to_owned());
@@ -758,7 +758,7 @@ fn index_modified(top: &Path) -> Option<SystemTime> {
 /// When the refs of the base branch last changed: the local branch, its copy
 /// on `origin` and the packed refs. Moves when work is merged into the base
 /// or the base is fetched, which leaves the agent's worktree untouched.
-fn base_refs_modified(top: &Path, base: Option<&str>) -> Vec<Option<SystemTime>> {
+pub(crate) fn base_refs_modified(top: &Path, base: Option<&str>) -> Vec<Option<SystemTime>> {
     let Some((_, common)) = git_dirs(top) else {
         return Vec::new();
     };
@@ -1122,6 +1122,7 @@ mod tests {
             store: None,
             digests: Arc::default(),
             forge_ready: Arc::default(),
+            landed: Landed::default(),
             rules: None,
             settings: volee_config::Config::default(),
             ignored: Arc::new(crate::ignored::Ignored::in_memory()),
