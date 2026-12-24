@@ -501,6 +501,8 @@ fn a_mission_is_closed_only_once_what_it_does_was_shown() {
     app.by_itself(|app| app.can_close("checkout", Ok(crate::close::Plan::default())));
     assert_eq!(press(&mut app, KeyCode::Enter), None);
     assert!(matches!(app.act.mode, Mode::CloseMission { .. }));
+    // And it is said, not dropped in silence.
+    assert!(screen(&mut app).contains("that key was dropped"));
 }
 
 #[test]

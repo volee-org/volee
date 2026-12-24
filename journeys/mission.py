@@ -151,6 +151,7 @@ def run(j):
     j.check("the window says what closing does, once the machine was looked at",
             ui.sees("The mission is marked closed", timeout=20))
     ui.show("close window")
+    time.sleep(1)  # Closing removes things: Enter waits for half a second after the window says what.
     ui.keys("Enter")
     j.check("the mission is closed: `volee mission ls` no longer lists it",
             j.wait(lambda: mission not in j.volee("mission", "ls").stdout, 20))

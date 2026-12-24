@@ -557,6 +557,7 @@ impl App {
         }
         let card = self.request()?.clone();
         if !self.armed(&card.id) {
+            self.dropped("key");
             return None;
         }
         if self.act.whole.as_deref() != Some(&card.id) {
@@ -618,6 +619,7 @@ impl App {
             KeyCode::Enter => {
                 // Nobody answers what was not on screen.
                 if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
+                    self.dropped("key");
                     return None;
                 }
                 if form.cursor == last {
@@ -761,13 +763,16 @@ impl App {
             Mode::CloseMission { name, text, plan } => {
                 // Not before the machine was looked at: the window says what
                 // closing does, and the person confirms that.
-                let shown = self.now - self.act.planned_at >= GUARD_MS;
-                let Some(plan) = plan.filter(|_| shown) else {
+                let Some(plan) = plan else {
                     self.note = Some(
                         "Still looking at what closing does: press ↵ again in a moment.".to_owned(),
                     );
                     return None;
                 };
+                if self.now - self.act.planned_at < GUARD_MS {
+                    self.dropped("key");
+                    return None;
+                }
                 let plan = (*plan).clone();
                 // An agent may have started again while the line was typed.
                 if let Some(why) = volee_proto::mission::refusal(&self.snapshot, &name, true) {
@@ -1290,6 +1295,9 @@ impl App {
                     self.act.mode = Mode::None;
                     self.act.busy = Some("working… ending it");
                     return Some(Some(Effect::End(session, target)));
+                }
+                if code == KeyCode::Char('y') {
+                    self.dropped("key");
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
                     self.act.mode = Mode::None;
