@@ -69,13 +69,10 @@ pub(crate) async fn decide(
 ) -> Result<Acted, DaemonError> {
     // An agent's own command never decides here: not a permission, and a
     // question only through `decisions.answer`, which checks its role.
-    if let Caller::Agent(id) = caller_of(shared, peer, None).await.0 {
-        tracing::warn!(session = id, "an agent tried to decide for the person");
-        return Ok(acted(
-            false,
-            "refused: only the person decides here. A lead they let answer for them answers a \
-             question with `volee answer`",
-        ));
+    let caller = caller_of(shared, peer, None).await.0;
+    if let Err(why) = delegation::may_decide(&caller) {
+        tracing::warn!(?caller, "not the person, as far as volee can tell");
+        return Ok(acted(false, why));
     }
     if let Some(id) = params.id.strip_prefix(CARD_PREFIX) {
         return answer_question(shared, id, params.decision).await;
@@ -136,13 +133,17 @@ pub(crate) async fn caller_of(
     let line = match peer {
         Some(pid) => blocking(move || {
             use volee_mux::process::{Processes as _, Ps, lineage};
-            lineage(&Ps.parents(), &[pid])
+            // Empty when `ps` did not answer: once more, then nobody knows.
+            let read = || Some(Ps.parents()).filter(|parents| !parents.is_empty());
+            read()
+                .or_else(read)
+                .map(|parents| lineage(&parents, &[pid]))
         })
         .await
         .unwrap_or_default(),
-        None => Vec::new(),
+        None => None,
     };
-    let caller = delegation::caller(&snapshot, &line, says.as_deref());
+    let caller = delegation::caller(&snapshot, line.as_deref(), says.as_deref());
     (caller, snapshot)
 }
 
@@ -1021,16 +1022,21 @@ fn inside_dir(path: &Path, dir: &Path) -> bool {
         || matches!((path.canonicalize(), dir.canonicalize()), (Ok(a), Ok(b)) if a.starts_with(&b))
 }
 
+/// What `git` says in `repo`: its exit code and its output. `None` when it did
+/// not answer in time (a network mount that is gone), which proves nothing.
+fn ask_git(repo: &Path, args: &[&str]) -> Option<(Option<i32>, String)> {
+    let mut command = std::process::Command::new("git");
+    command.arg("-C").arg(repo).args(args);
+    let said = volee_mux::exec::answer(command, "", volee_git::GitCli::DEFAULT_TIMEOUT).ok()?;
+    Some((said.code, said.out.trim().to_owned()))
+}
+
 /// Whether `tip` is already part of `base`: an empty branch, a fast-forward
 /// merge or a merged branch all leave the tip in the history of the base, so
 /// nothing would be lost (ADR 0006).
 fn part_of_base(repo: &Path, base: &str, tip: &str) -> bool {
-    std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["merge-base", "--is-ancestor", tip, base])
-        .output()
-        .is_ok_and(|out| out.status.success())
+    ask_git(repo, &["merge-base", "--is-ancestor", tip, base])
+        .is_some_and(|(code, _)| code == Some(0))
 }
 
 /// Whether merging `tip` into `base` would change nothing although the branch
@@ -1039,29 +1045,19 @@ fn part_of_base(repo: &Path, base: &str, tip: &str) -> bool {
 /// (empty commits), a merge that conflicts, or a git older than 2.38 (no
 /// `merge-tree --write-tree`), proves nothing.
 fn adds_nothing_to(repo: &Path, base: &str, tip: &str) -> bool {
-    let git = |args: &[&str]| {
-        std::process::Command::new("git")
-            .arg("-C")
-            .arg(repo)
-            .args(args)
-            .output()
-            .ok()
-            .filter(|out| out.status.success())
-            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
-    };
-    let own = format!("{base}^{{tree}}");
-    let changes = std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["diff", "--quiet", &format!("{base}...{tip}")])
-        .output()
-        .is_ok_and(|out| out.status.code() == Some(1));
+    let changes = ask_git(repo, &["diff", "--quiet", &format!("{base}...{tip}")])
+        .is_some_and(|(code, _)| code == Some(1));
     if !changes {
         return false;
     }
+    let git = |args: &[&str]| {
+        ask_git(repo, args)
+            .filter(|(code, _)| *code == Some(0))
+            .map(|(_, out)| out)
+    };
     match (
         git(&["merge-tree", "--write-tree", base, tip]),
-        git(&["rev-parse", &own]),
+        git(&["rev-parse", &format!("{base}^{{tree}}")]),
     ) {
         (Some(merged), Some(tree)) => merged.lines().next() == Some(tree.as_str()),
         _ => false,
@@ -1070,25 +1066,20 @@ fn adds_nothing_to(repo: &Path, base: &str, tip: &str) -> bool {
 
 /// Whether a merge commit of `base` took `tip` in.
 fn merged_by_commit(repo: &Path, base: &str, tip: &str) -> bool {
-    std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args([
-            "log",
-            "--merges",
-            "--max-count=500",
-            "--format=%P",
-            base,
-            "--",
-        ])
-        .output()
-        .ok()
-        .filter(|out| out.status.success())
-        .is_some_and(|out| {
-            String::from_utf8_lossy(&out.stdout)
+    let args = [
+        "log",
+        "--merges",
+        "--max-count=500",
+        "--format=%P",
+        base,
+        "--",
+    ];
+    ask_git(repo, &args).is_some_and(|(code, out)| {
+        code == Some(0)
+            && out
                 .lines()
                 .any(|parents| parents.split(' ').skip(1).any(|parent| parent == tip))
-        })
+    })
 }
 
 /// How many worktrees are read at once: each asks git and the forge.

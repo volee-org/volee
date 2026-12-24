@@ -482,7 +482,7 @@ pub(crate) async fn link_role(
     let agents = &agents;
     let bad = |why: String| DaemonError::InvalidParams(why);
     let session = roles::session_of(&params.session, agents).map_err(bad)?;
-    let (caller, now) = crate::acts::caller_of(shared, peer, None).await;
+    let (caller, now) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
     crate::delegation::may_link(&now, &caller, &session).map_err(bad)?;
     match &params.role {
         Role::Coordinator {

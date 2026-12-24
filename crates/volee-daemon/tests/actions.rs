@@ -1125,6 +1125,7 @@ async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
                 session: session.to_owned(),
                 role: role.clone(),
                 source: RoleSource::Linked,
+                by: None,
             };
             if client.call::<RolesLink>(link).await.is_ok() {
                 return;
@@ -1135,6 +1136,18 @@ async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
     };
     let main = rev(&daemon.repo, "main");
     link(BOSS, Role::Lead).await;
+    // An agent that says who it is does not make itself a lead, listed or not.
+    for by in [ID, "not-listed-yet"] {
+        let climb = client
+            .call::<RolesLink>(LinkParams {
+                session: ID.to_owned(),
+                role: Role::Lead,
+                source: RoleSource::Linked,
+                by: Some(by.to_owned()),
+            })
+            .await;
+        assert!(climb.is_err(), "{by}: {climb:?}");
+    }
     // Neither the agent for its own work, nor an agent nobody lists.
     for by in [ID, "nobody"] {
         let done = merge(by, false).await.unwrap();

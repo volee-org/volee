@@ -789,6 +789,7 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
         session: session.to_owned(),
         role,
         source: RoleSource::Linked,
+        by: None,
     };
     let said = client
         .call::<RolesLink>(link("alpha", Role::Lead))

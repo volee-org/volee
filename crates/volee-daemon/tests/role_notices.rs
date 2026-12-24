@@ -175,6 +175,7 @@ async fn link(running: &mut Running, session: &str, role: Role) -> volee_proto::
             session: session.to_owned(),
             role,
             source: RoleSource::Linked,
+            by: None,
         })
         .await
         .unwrap()

@@ -254,6 +254,7 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
                 session: session.to_owned(),
                 role,
                 source: RoleSource::Linked,
+                by: None,
             })
             .await
             .unwrap();
@@ -663,6 +664,7 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
             session: "s-coord".to_owned(),
             role: Role::Lead,
             source: RoleSource::Linked,
+            by: None,
         })
         .await;
     assert!(climb.is_err(), "{climb:?}");

@@ -10,8 +10,11 @@
 //! sensitive: they come back with a build.
 
 use std::fs;
-use std::path::Path;
-use std::process::Command;
+use std::num::NonZeroUsize;
+use std::path::{Path, PathBuf};
+
+use crate::GitCli;
+use crate::command::Runner;
 
 /// Directories and files that a build or a tool makes again: not sensitive.
 const REBUILDABLE: &[&str] = &[
@@ -155,15 +158,13 @@ pub fn human(bytes: u64) -> String {
     }
 }
 
+/// What git answers in `dir`; `None` also when it does not in time.
 fn git(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
-    let out = Command::new("git")
-        .arg("--no-optional-locks")
-        .arg("-C")
-        .arg(dir)
+    Runner::git(PathBuf::from("git"), NonZeroUsize::MIN)
+        .request(dir, GitCli::DEFAULT_TIMEOUT)
         .args(args)
-        .output()
-        .ok()?;
-    out.status.success().then_some(out.stdout)
+        .stdout()
+        .ok()
 }
 
 /// Whether the path is something a build makes again: its last name is a known

@@ -149,6 +149,9 @@ pub struct LinkParams {
     /// [`RoleSource::Linked`] (the default) or [`RoleSource::Proposed`].
     #[serde(default = "linked")]
     pub source: RoleSource,
+    /// The session of the agent that asks, when one runs the command.
+    #[serde(default)]
+    pub by: Option<String>,
 }
 
 fn linked() -> RoleSource {

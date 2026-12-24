@@ -14,6 +14,9 @@ pub(crate) async fn run(session: String, role: Role) -> Result<()> {
             session,
             role,
             source: RoleSource::Linked,
+            by: std::env::var("CLAUDE_CODE_SESSION_ID")
+                .ok()
+                .filter(|id| !id.is_empty()),
         })
         .await?;
     println!(

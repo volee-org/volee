@@ -715,6 +715,7 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     session,
                     role,
                     source: volee_proto::roles::RoleSource::Linked,
+                    by: None,
                 },
                 quick,
             )

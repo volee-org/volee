@@ -77,23 +77,27 @@ pub(crate) enum Caller {
     Person,
     /// The agent with this session id.
     Agent(String),
-    /// Something that says it is an agent volee does not list.
+    /// Something that says it is an agent volee does not list, or whose
+    /// processes could not be read: it may be an agent, so it is not taken
+    /// for the person.
     Unknown,
 }
 
 /// Reads the caller from `line`, its process and its ancestors, the nearest
 /// first, and from the session it `says` it is.
-pub(crate) fn caller(snapshot: &Snapshot, line: &[u32], says: Option<&str>) -> Caller {
+/// `line` is `None` when it could not be read.
+pub(crate) fn caller(snapshot: &Snapshot, line: Option<&[u32]>, says: Option<&str>) -> Caller {
     let running = |pid: &u32| {
         snapshot
             .agents
             .iter()
             .find(|agent| agent.alive && agent.pid == Some(*pid))
     };
-    if let Some(agent) = line.iter().find_map(running) {
+    if let Some(agent) = line.into_iter().flatten().find_map(running) {
         return Caller::Agent(agent.session_id.clone());
     }
     match says {
+        None if line.is_none() => Caller::Unknown,
         None => Caller::Person,
         Some(id) if snapshot.agents.iter().any(|a| a.session_id == id) => {
             Caller::Agent(id.to_owned())
@@ -234,7 +238,13 @@ pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> R
     let id = match caller {
         Caller::Person => return Ok(()),
         Caller::Agent(id) => id,
-        Caller::Unknown => "",
+        Caller::Unknown => {
+            return Err(
+                "refused: volee cannot tell who asks, and only the person or a lead changes a \
+                 role. An agent just started is not listed yet: try again in a few seconds"
+                    .to_owned(),
+            );
+        }
     };
     let is_lead = |a: &&UiAgent| a.session_id == *id && a.place == Place::Lead;
     if !snapshot.agents.iter().any(|a| is_lead(&a)) {
@@ -246,6 +256,25 @@ pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> R
             display_name(lead)
         )),
         _ => Ok(()),
+    }
+}
+
+/// Whether `caller` may decide for the person with the interface's own call:
+/// a permission, or a question without the check of its role that
+/// `decisions.answer` makes.
+pub(crate) fn may_decide(caller: &Caller) -> Result<(), String> {
+    match caller {
+        Caller::Person => Ok(()),
+        Caller::Agent(_) => Err(
+            "refused: only the person decides here. A lead they let answer \
+                                 for them answers a question with `volee answer`"
+                .to_owned(),
+        ),
+        Caller::Unknown => Err(
+            "nothing was decided: volee could not tell whether the person \
+                                asks (the running programs could not be read). Try again"
+                .to_owned(),
+        ),
     }
 }
 
@@ -380,16 +409,27 @@ mod tests {
     fn the_process_says_who_calls_before_what_it_says() {
         let tree = tree();
         // A worker's command that claims to be the lead.
-        assert_eq!(caller(&tree, &[99, 98, 30, 5], Some("boss")), by("api"));
+        assert_eq!(
+            caller(&tree, Some(&[99, 98, 30, 5]), Some("boss")),
+            by("api")
+        );
         // And one that hides what it is.
-        assert_eq!(caller(&tree, &[99, 30], None), by("api"));
-        assert_eq!(caller(&tree, &[99, 98], Some("boss")), by("boss"));
-        assert_eq!(caller(&tree, &[99, 98], Some("nobody")), Caller::Unknown);
-        assert_eq!(caller(&tree, &[99, 98], None), Caller::Person);
+        assert_eq!(caller(&tree, Some(&[99, 30]), None), by("api"));
+        assert_eq!(caller(&tree, Some(&[99, 98]), Some("boss")), by("boss"));
+        assert_eq!(
+            caller(&tree, Some(&[99, 98]), Some("nobody")),
+            Caller::Unknown
+        );
+        assert_eq!(caller(&tree, Some(&[99, 98]), None), Caller::Person);
+        // Nothing says who runs it: not the person for all that.
+        assert_eq!(caller(&tree, None, None), Caller::Unknown);
+        assert_eq!(caller(&tree, None, Some("api")), by("api"));
+        assert!(may_decide(&Caller::Unknown).is_err() && may_decide(&by("boss")).is_err());
+        assert_eq!(may_decide(&Caller::Person), Ok(()));
         // The process of a session that ended may be another program's now.
         let mut ended = tree;
         ended.agents[2].alive = false;
-        assert_eq!(caller(&ended, &[30], None), Caller::Person);
+        assert_eq!(caller(&ended, Some(&[30]), None), Caller::Person);
     }
 
     #[test]
