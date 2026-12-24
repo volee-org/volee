@@ -40,7 +40,7 @@ insta = { version = "1.49.0", features = ["json"] }
 mlua = { version = "0.12.2", default-features = false, features = ["lua54", "vendored", "serialize", "send"] }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm_0_29", "layout-cache"] }
 rmcp = { version = "3.9.0", default-features = false }
-rusqlite = { version = "0.41.1", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 rustix = { version = "1.1.6", features = ["process"] }
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
