@@ -635,7 +635,7 @@ fn brief(request: &Request, setup: &Setup) -> String {
              Objective: {objective}\n\
              Repositories:\n{repos}\n\n\
              You do not edit code. You give each repository's part to a worker:\n\
-             \x20 {volee} launch worker <repository> <name> \"<task>\" --mission {name}{model}{effort}\n\
+             \x20 {volee} launch worker {repository} <name> \"<task>\" --mission {name}{model}{effort}\n\
              {follow}\
              A command to be run by the person (a push, a deploy) is proposed, never run:\n\
              \x20 {volee} propose -- <command>\n\
@@ -648,6 +648,12 @@ fn brief(request: &Request, setup: &Setup) -> String {
              and what is left; volee also tells your lead when you and all your workers rest. \
              When the person or the lead writes to you, answer the same way.\n",
             flow = finishing(Kind::Mission, &volee),
+            // Without it the model types the folder's name here, and copies the
+            // path in the task, which sends the worker out of its worktree.
+            repository = match request.repos.as_slice() {
+                [only] => volee_mux::shell::quote(&only.path.display().to_string()),
+                _ => "<repository>".to_owned(),
+            },
             name = request.name,
             objective = request.task,
             model = flag("model", &request.worker_model),

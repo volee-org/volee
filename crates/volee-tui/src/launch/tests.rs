@@ -591,3 +591,24 @@ fn a_coordinator_is_told_only_names_that_launch_in_that_very_repository() {
     let found = repo_named(&setup, "shop", Path::new("/")).unwrap();
     assert_eq!(found.path, listed.path);
 }
+
+#[test]
+fn a_coordinator_of_one_repository_gets_its_path_in_the_launch_command() {
+    let told = |repos: &[&str]| {
+        let request = Request {
+            kind: Kind::Mission,
+            repos: repos.iter().map(|r| Repo::at(Path::new(r))).collect(),
+            mission: None,
+            ..worker()
+        };
+        plan(&request, &setup(), "id", Where::Background)
+            .unwrap()
+            .brief
+            .unwrap()
+            .1
+    };
+    assert!(told(&["/code/api"]).contains(" launch worker /code/api <name> "));
+    assert!(told(&["/my code/api"]).contains(" launch worker '/my code/api' <name> "));
+    // Of several, it chooses.
+    assert!(told(&["/code/api", "/code/web"]).contains(" launch worker <repository> <name> "));
+}
