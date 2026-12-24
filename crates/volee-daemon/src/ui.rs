@@ -548,6 +548,7 @@ pub(crate) async fn close_record(
 /// (`volee_proto::mission`). Its launches are taken back, but the workers the
 /// client kept move under the lead; no session, branch or worktree is
 /// touched here. The journal says who closed it.
+#[allow(clippy::too_many_lines)] // One story, told in order.
 pub(crate) async fn close_mission(
     shared: &Arc<Shared>,
     params: CloseMissionParams,
@@ -589,6 +590,14 @@ pub(crate) async fn close_mission(
         params.report.clone(),
     );
     let said = Arc::clone(&summary_line);
+    // The sessions the person linked to it are part of it like the others.
+    let roles_file = shared
+        .ui
+        .get()
+        .and_then(|ui| ui.sources.files.roles_file.clone());
+    let linked = roles_file.as_deref().map_or_else(Vec::new, |path| {
+        roles::as_launches(&roles::read(path), &params.name, &snapshot.agents)
+    });
     // What the store held: an open mission, or what a closed one left.
     let found = Arc::new(Mutex::new(None));
     let seen = Arc::clone(&found);
@@ -602,10 +611,15 @@ pub(crate) async fn close_mission(
             .iter()
             .filter(|record| record.left_by.as_deref() == Some(&params.name))
             .collect();
-        let launches: Vec<&LaunchRecord> = launches
+        let mut launches: Vec<&LaunchRecord> = launches
             .iter()
             .filter(|record| record.mission.as_deref() == Some(&params.name))
             .collect();
+        for record in &linked {
+            if !launches.iter().any(|l| l.session_id == record.session_id) {
+                launches.push(record);
+            }
+        }
         if launches.is_empty() {
             if left.is_empty() {
                 return Ok(());
@@ -631,7 +645,18 @@ pub(crate) async fn close_mission(
         said.lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&mission.summary);
-        store.close_mission(&mission, &taken, &moved)
+        // One that was only linked has no record yet: what is left of it is
+        // found again by a second close, like the rest.
+        for (id, body) in moved.iter().filter(|(id, _)| id.starts_with("linked-")) {
+            store.put_launch(id, body, now)?;
+        }
+        store.close_mission(&mission, &taken, &moved)?;
+        if let Some(path) = &roles_file
+            && let Err(error) = roles::forget(path, &mission.name)
+        {
+            tracing::warn!(%error, "cannot take back the roles of a closed mission");
+        }
+        Ok(())
     })
     .await?;
     let resumed = *found.lock().unwrap_or_else(PoisonError::into_inner);
@@ -648,7 +673,32 @@ pub(crate) async fn close_mission(
         close_message(who.as_deref(), &line, &report)
     };
     journal_close(shared, &name, who.is_some(), &message);
+    shown_closed(shared, &name).await;
     Ok(Empty {})
+}
+
+/// Waits until what the interfaces and `mission ls` read says that the mission
+/// is closed, so that whoever closed it does not see it open right after. It
+/// is closed all the same when the view is late.
+async fn shown_closed(shared: &Arc<Shared>, mission: &str) {
+    let Some(ui) = shared.ui.get() else {
+        return;
+    };
+    let mut latest = ui.latest.clone();
+    let shown = latest.wait_for(|snapshot| {
+        snapshot.as_ref().is_some_and(|snapshot| {
+            !snapshot
+                .missions
+                .iter()
+                .any(|m| m.name == mission && m.closed_on.is_none())
+        })
+    });
+    if tokio::time::timeout(Duration::from_secs(10), shown)
+        .await
+        .is_err()
+    {
+        tracing::warn!(mission, "the view is late to show a closed mission");
+    }
 }
 
 /// Whether `keep` names the launch, by its session id or its name.

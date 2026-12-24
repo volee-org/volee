@@ -841,6 +841,80 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
         (beta.unwrap().parent.clone(), beta.unwrap().role_source),
         (None, Some(RoleSource::Linked))
     );
+
+    // A linked mission outlives the session of its coordinator: only closing
+    // it takes it away.
+    client
+        .call::<RolesLink>(link(
+            "s-gamma",
+            Role::Coordinator {
+                mission: "payouts".to_owned(),
+                objective: Some("Pay people".to_owned()),
+                lead: Some("alpha".to_owned()),
+            },
+        ))
+        .await
+        .unwrap();
+    until(&mut updates, |s| {
+        s.missions.iter().any(|m| m.name == "payouts")
+    })
+    .await;
+    client
+        .call::<RolesLink>(link(
+            "s-beta",
+            Role::Worker {
+                mission: Some("payouts".to_owned()),
+                lead: None,
+            },
+        ))
+        .await
+        .unwrap();
+    harness.set(vec![listed("s-alpha", "alpha"), listed("s-beta", "beta")]);
+    let gone = until(&mut updates, |s| {
+        s.agents.iter().all(|a| a.session_id != "s-gamma")
+            && s.agents
+                .iter()
+                .any(|a| a.mission.as_deref() == Some("payouts"))
+    })
+    .await;
+    let open = gone.missions.iter().find(|m| m.name == "payouts");
+    assert_eq!(open.unwrap().closed_on, None);
+    client
+        .call::<RecordsCloseMission>(CloseMissionParams {
+            name: "payouts".into(),
+            summary: String::new(),
+            by: None,
+            keep: vec!["s-beta".into()],
+            report: String::new(),
+            frozen: false,
+        })
+        .await
+        .unwrap();
+    // Read right after the answer: it is closed, and says what it left.
+    let now = Client::connect(&socket)
+        .await
+        .unwrap()
+        .call::<UiSubscribe>(Empty {})
+        .await
+        .unwrap();
+    let payouts: Vec<_> = now
+        .missions
+        .iter()
+        .filter(|m| m.name == "payouts")
+        .collect();
+    assert_eq!(payouts.len(), 1);
+    assert!(payouts[0].closed_on.is_some());
+    assert_eq!(payouts[0].summary.as_deref(), Some("Pay people"));
+    let beta = now
+        .agents
+        .iter()
+        .find(|a| a.session_id == "s-beta")
+        .unwrap();
+    assert_eq!(beta.left_by.as_deref(), Some("payouts"));
+    assert_eq!(beta.mission, None);
+    assert_eq!(beta.parent.as_deref(), Some("s-alpha"));
+    let kept = std::fs::read_to_string(&roles_file).unwrap();
+    assert!(!kept.contains("payouts"), "{kept}");
 }
 
 /// An agent is told what it is for: the task of its launch goes to a model
