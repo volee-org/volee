@@ -46,7 +46,11 @@ Half a dozen places had a delay of their own, and others had none.
 ## Consequences
 
 - Right after something opened by itself, a quick key is lost and must be typed
-  again, a `y` pressed the instant the merge confirmation comes included. This is the price of never acting on the wrong thing.
+  again, a `y` pressed the instant the merge confirmation comes included. This
+  is the price of never acting on the wrong thing.
 - Someone who types for more than three seconds without looking may still have
-  the end of the sentence taken as keys.
+  the end of the sentence taken as keys, or sent to an agent that just opened by
+  itself.
+- `ctrl+c` meant for an agent, pressed just after its view ended by itself and
+  was left, or gave way to a message, quits volee. The agents go on.
 - A script that drives volee must pause after what opens by itself.
