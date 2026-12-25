@@ -36,6 +36,7 @@ use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent, UiSubscr
 
 use crate::end::{self, Target};
 
+use decide::Open;
 use programs::{Program, Ties};
 
 /// What the client needs to reach the machine.
@@ -78,6 +79,8 @@ pub struct Note {
     /// What names this item in `--remove`, when it is kept for something the
     /// person alone may give up: ignored files nothing else holds.
     pub consent: Option<String>,
+    /// Only a proof is missing: what the person may decide of it.
+    pub open: Option<Open>,
 }
 
 /// A worktree to remove once its agents are gone.
@@ -122,6 +125,8 @@ pub struct Plan {
     pub tidy: Vec<Tidy>,
     /// Worktrees that stay, with the reason.
     pub kept: Vec<Note>,
+    /// Which of those the person decides of the keys are on.
+    pub on: usize,
     /// The workers that stay, which move under the lead.
     pub under_lead: Vec<String>,
     /// Who stands for the worktree of the mission if it stays: a worker in it,
@@ -163,6 +168,8 @@ pub struct Report {
     pub tidied: Vec<Tidy>,
     /// Worktrees kept, with why.
     pub kept: Vec<Note>,
+    /// What was done of the work nothing proves, as the person decided.
+    pub decided: Vec<String>,
     /// Worktrees the daemon was asked to remove without saying what it did.
     pub unknown: Vec<Note>,
     /// Coordinators that seemed frozen, closed past on confirmation.
@@ -316,8 +323,9 @@ pub fn plan(
         .collect();
     plan.places = agents
         .iter()
-        .filter_map(|agent| place_of(agent, rows))
-        .filter(|row| !row.main)
+        .filter_map(|agent| Some((agent, place_of(agent, rows)?)))
+        .filter(|(agent, row)| !row.main && known(agent, row, mission))
+        .map(|(_, row)| row)
         .map(|row| row.path.clone())
         .collect();
     let branch = format!("mission/{mission}");
@@ -329,7 +337,21 @@ pub fn plan(
         };
         let name = display_name(agent);
         let mut stays = unplaced.contains(&agent.session_id.as_str());
-        if row.main {
+        let sure = known(agent, row, mission);
+        if !row.main && !sure {
+            // It may be anybody's: it is neither judged nor offered.
+            if agent.place == Place::Worker {
+                plan.kept.push(Note {
+                    name,
+                    branch: row.branch.clone(),
+                    why: "volee is not sure that it works there, so it may be somebody \
+                          else's. Worktrees is where to remove it"
+                        .to_owned(),
+                    ..Note::default()
+                });
+                stays = true;
+            }
+        } else if row.main {
             // Taken up again, only what can still be tidied counts.
             if agent.place == Place::Worker && !plan.resumed {
                 plan.kept.push(Note {
@@ -345,7 +367,12 @@ pub fn plan(
             stays = *kept;
         } else {
             let names = names_in(&agents, row);
-            match judge(row, names, &stopping, machine, allow).named_for(row, &branch) {
+            let others: Vec<String> = agents
+                .iter()
+                .filter(|a| a.place == Place::Worker && !a.folder().starts_with(&row.path))
+                .map(|a| display_name(a))
+                .collect();
+            match judge(row, names, (&stopping, &others), machine, allow).named_for(row, &branch) {
                 Judged::Kept(note) => {
                     plan.kept.push(note);
                     stays = true;
@@ -366,7 +393,7 @@ pub fn plan(
             && (row.branch.as_ref() == Some(&branch) || row.base.as_ref() == Some(&branch))
             && !seen.iter().any(|(path, _)| *path == row.path.as_path())
     }) {
-        match judge(row, consent_word(row), &stopping, machine, allow) {
+        match judge(row, consent_word(row), (&stopping, &[]), machine, allow) {
             Judged::Kept(note) => plan.kept.push(note),
             Judged::Tidy(tidy) => plan.tidy.push(tidy),
         }
@@ -402,10 +429,17 @@ pub fn plan(
     Ok(plan)
 }
 
-/// The worktree an agent works in.
+/// Whether it is known that an agent of `mission` works in `row`: volee made
+/// that worktree for the mission, or the agent was given it or started in it.
+/// The directory of a last command proves nothing.
+fn known(agent: &UiAgent, row: &WorktreeRow, mission: &str) -> bool {
+    !agent.place_guessed || row.mission.as_deref() == Some(mission)
+}
+
+/// The worktree an agent works in, never that of its last command only.
 fn place_of<'a>(agent: &UiAgent, rows: &'a [WorktreeRow]) -> Option<&'a WorktreeRow> {
     rows.iter()
-        .filter(|row| agent.cwd.starts_with(&row.path))
+        .filter(|row| agent.folder().starts_with(&row.path))
         .max_by_key(|row| row.path.components().count())
 }
 
@@ -435,13 +469,21 @@ impl Judged {
 fn judge(
     row: &WorktreeRow,
     names: String,
-    stopping: &[&str],
+    (stopping, others): (&[&str], &[String]),
     machine: &Machine,
     allow: &[String],
 ) -> Judged {
     let sensitive = (machine.inspect)(row);
     if let Some(why) = still_kept(row, stopping) {
+        let landed = WorktreeRow {
+            delivered: Some(String::new()),
+            ..row.clone()
+        };
+        let only_proof = !row.unread
+            && still_kept(&landed, stopping).is_none()
+            && sensitive.lost_words().is_none();
         return Judged::Kept(Note {
+            open: decide::open(row, only_proof, others),
             name: names,
             branch: row.branch.clone(),
             why: detailed(why, &sensitive),
@@ -457,6 +499,7 @@ fn judge(
             branch: row.branch.clone(),
             why,
             consent: Some(consent_word(row)),
+            open: None,
         });
     }
     Judged::Tidy(Tidy {
@@ -481,7 +524,7 @@ fn consent_word(row: &WorktreeRow) -> String {
 fn names_in(agents: &[&UiAgent], row: &WorktreeRow) -> String {
     let names: Vec<String> = agents
         .iter()
-        .filter(|a| a.cwd.starts_with(&row.path))
+        .filter(|a| a.folder().starts_with(&row.path))
         .map(|a| display_name(a))
         .collect();
     names.join(", ")
@@ -541,6 +584,7 @@ impl Plan {
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),
             kept: self.kept.clone(),
+            decided: Vec::new(),
             unknown: Vec::new(),
             frozen: self.frozen.clone(),
             ended: self.programs.iter().filter(|p| p.proven).cloned().collect(),
@@ -568,8 +612,9 @@ impl Report {
             && self.kept.is_empty()
             && self.unknown.is_empty()
             && self.untouched.is_empty()
+            && self.decided.is_empty()
             && self.ended.is_empty()
-            && self.left.is_empty();
+            && self.seem_left().next().is_none();
         let mut lines = vec![match (self.resumed, nothing) {
             (true, true) => format!(
                 "The mission {} is already closed, and it left nothing to tidy.",
@@ -607,6 +652,8 @@ impl Report {
             lines.extend(tidy.branches.iter().map(|b| self.branch_line(b)));
         }
         lines.extend(self.program_lines());
+        // Each ends with a command to paste.
+        lines.extend(self.decided.iter().cloned());
         for note in &self.kept {
             let branch = note
                 .branch
@@ -660,6 +707,13 @@ impl Report {
         lines.join("\n")
     }
 
+    /// The programs to tell of. Claude Code's own serve every session and end by
+    /// themselves: nobody left them, and nobody should be told to kill them.
+    /// What keeps a worktree is said with that worktree.
+    fn seem_left(&self) -> impl Iterator<Item = &Program> {
+        self.left.iter().filter(|p| !programs::claude_code(p))
+    }
+
     /// What is said of the programs: stopped, or still running and why.
     fn program_lines(&self) -> Vec<String> {
         let mut lines = Vec::new();
@@ -671,7 +725,7 @@ impl Report {
                 format!("Stopped a program the mission had left: {line}.")
             });
         }
-        for program in &self.left {
+        for program in self.seem_left() {
             let line = program.line();
             if let Some(why) = &program.failed {
                 lines.push(format!("Still running: {line}: {why}."));
@@ -761,7 +815,7 @@ impl Report {
             "stopped": self.stopped,
             "frozen": self.frozen,
             "ended": self.ended.iter().map(program).collect::<Vec<_>>(),
-            "left": self.left.iter().map(program).collect::<Vec<_>>(),
+            "left": self.seem_left().map(program).collect::<Vec<_>>(),
             "tidied": self.tidied.iter().map(|t| json!({
                 "name": t.name, "branch": t.branch, "path": t.path,
                 "branches": t.branches.iter().map(|b| json!({
@@ -815,7 +869,7 @@ pub(crate) fn one_worktree(folder: &Path, name: &str, reach: &Reach) -> Result<T
         find: &|_| Err(String::new()),
         inspect: &|row| sensitive::inspect(&row.path, row.base.as_deref()),
     };
-    match judge(row, name.to_owned(), &[name], &machine, &[]) {
+    match judge(row, name.to_owned(), (&[name], &[]), &machine, &[]) {
         Judged::Kept(note) => Err(note.why),
         Judged::Tidy(tidy) => Ok(tidy),
     }
@@ -886,14 +940,14 @@ pub(crate) fn end_one(plan: &Plan, report: &mut Report, reach: &Reach) -> Result
 }
 
 /// Removes the one worktree of `plan`, judged again by the daemon.
-pub(crate) fn tidy_the_one(plan: &Plan, report: &mut Report, reach: &Reach) {
+pub(crate) fn tidy_the_one(plan: &Plan, by: Option<&str>, report: &mut Report, reach: &Reach) {
     report.tidied.clear();
     for tidy in &plan.tidy {
         if let Some(note) = occupied(tidy, &report.left) {
             report.kept.push(note);
             continue;
         }
-        match tidy_one(tidy, &plan.mission, reach, &|_| {}, SLOW) {
+        match tidy_one(tidy, (&plan.mission, by), reach, &|_| {}, SLOW) {
             Outcome::Removed(done) => report.tidied.push(done),
             Outcome::Kept(note) => report.kept.push(note),
             Outcome::Unknown(note) => report.unknown.push(note),
@@ -929,6 +983,11 @@ pub fn plan_for(
         inspect: &inspect,
     };
     let mut found = plan(snapshot, mission, caller, &machine, allow)?;
+    // What the person reads is what they decide of: the daemon refuses once it
+    // moved.
+    for open in found.kept.iter_mut().filter_map(|note| note.open.as_mut()) {
+        open.tip = volee_git::GitCli::new().head(&open.path).ok().flatten();
+    }
     match tied_now(&found, reach) {
         Ok(programs) => found.programs = programs,
         // What runs in them is not known, and that is not "nothing".
@@ -1088,6 +1147,7 @@ pub fn run(
         }
     };
     report.left.clone_from(&left);
+    let by = closing.by.as_deref();
     for tidy in &plan.tidy {
         if let Some(why) = &blind {
             report.kept.push(tidy.stays(unread(why)));
@@ -1097,7 +1157,7 @@ pub fn run(
             report.kept.push(note);
             continue;
         }
-        match tidy_one(tidy, &plan.mission, reach, say, SLOW) {
+        match tidy_one(tidy, (&plan.mission, by), reach, say, SLOW) {
             Outcome::Removed(done) => report.tidied.push(done),
             Outcome::Kept(note) => report.kept.push(note),
             Outcome::Unknown(note) => report.unknown.push(note),
@@ -1125,6 +1185,10 @@ pub fn run(
     }
     blocking::call::<RecordsCloseMission>(&reach.socket, params, QUICK)
         .map_err(|error| report.unfinished(&error.to_string()))?;
+    // Only in the window: a person decided, and the daemon asks who.
+    if closing.by.is_none() {
+        decide::carry_out(plan, &mut report, reach, SETTLE.1);
+    }
     Ok(report)
 }
 
@@ -1179,7 +1243,7 @@ enum Outcome {
 /// Asks the daemon to remove one worktree, and waits at most `wait` each time.
 fn tidy_one(
     tidy: &Tidy,
-    mission: &str,
+    (mission, by): (&str, Option<&str>),
     reach: &Reach,
     say: &(dyn Fn(&str) + Sync),
     wait: Duration,
@@ -1190,6 +1254,7 @@ fn tidy_one(
         lose_ignored: tidy.consented,
         delete_branches: true,
         closing: Some(mission.to_owned()),
+        by: by.map(str::to_owned),
         ..TidyWorktree::default()
     };
     // Read again right before: what is in a worktree may have changed since
@@ -1412,9 +1477,11 @@ fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
             .path
             .file_name()
             .map(|f| f.to_string_lossy().into_owned()),
+        open: None,
     })
 }
 
+pub mod decide;
 pub mod programs;
 
 #[cfg(test)]

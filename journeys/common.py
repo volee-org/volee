@@ -135,11 +135,19 @@ def rest_for_good(j, what, names, workers, timeout=300):
 
 
 def to_field(ui, label):
-    """Presses tab until the dialog's cursor is on the field `label`."""
-    for _ in range(4):
+    """Presses tab until the dialog's cursor is on the field `label`. Each tab is seen to
+    land before the next one: a long text just typed can hold the drawing back, and a tab
+    too many jumps over the field."""
+    def at():
+        return [line.split("▸ ", 1)[1].split()[:1] for line in ui.screen().splitlines()
+                if "▸ " in line]
+    for _ in range(12):
         if ui.sees("▸ " + label, timeout=1.5):
             return True
+        before, until = at(), time.monotonic() + 10
         ui.keys("Tab")
+        while at() == before and time.monotonic() < until:
+            time.sleep(0.1)
     return ui.sees("▸ " + label, timeout=1.5)
 
 

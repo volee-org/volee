@@ -222,7 +222,12 @@ fix an entry in `cliff.toml` instead, then render the section again:
 
 ### 3. Open the release pull request
 
+Run what CI runs first: a failure found there costs a round, and a new commit
+under a gate already run.
+
 ```sh
+just check
+just check-linux                # from macOS: clippy for Linux, needs zig
 git commit -am "chore: release vX.Y.Z"
 git push -u origin release/vX.Y.Z
 gh pr create --repo volee-org/volee --base main \

@@ -1539,7 +1539,9 @@ async fn worked_under(
     asked: &TidyWorktree,
 ) -> Result<bool, DaemonError> {
     if snapshot.agents.iter().any(|agent| {
-        inside_dir(&agent.cwd, &asked.path)
+        // Where a last command was gives no right on a worktree.
+        !agent.place_guessed
+            && inside_dir(agent.folder(), &asked.path)
             && delegation::is_under(snapshot, lead, &agent.session_id, None)
     }) {
         return Ok(true);
@@ -1550,6 +1552,57 @@ async fn worked_under(
             delegation::is_under(snapshot, lead, &made.session, made.asked_by.as_deref())
         }),
     )
+}
+
+/// Whether the caller may remove this worktree because `mission` is closed, or
+/// its worker released: by the rule of each (ADRs 0028 and 0050), and only a
+/// worktree of that mission. The inner error is the refusal.
+async fn may_tidy_after(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    asked: &TidyWorktree,
+    mission: &str,
+) -> Result<Result<(), String>, DaemonError> {
+    if asked.not_noted {
+        return Ok(Err(
+            "refused: closing a mission removes only what is proven to have landed. The person \
+             agrees to the rest worktree by worktree"
+                .to_owned(),
+        ));
+    }
+    let (caller, snapshot) = caller_of(shared, peer, asked.by.clone()).await;
+    let store = crate::ui::launch_store(shared)?;
+    let launches = blocking(move || store.open()).await?;
+    let launches = launches.map_err(DaemonError::Unavailable)?;
+    let released = launches.iter().rev().find(|record| {
+        let seat = record.seat.as_ref().filter(|seat| seat.own);
+        record.mission.as_deref() == Some(mission)
+            && record.done_at.is_some()
+            && seat.is_some_and(|seat| same(&seat.folder, &asked.path))
+    });
+    let closes = delegation::may_close(&snapshot, &caller, mission);
+    let allowed = match released {
+        Some(record) => closes.or_else(|_| crate::release::may(&snapshot, &caller, record, false)),
+        None => closes,
+    };
+    if let Err(why) = allowed {
+        return Ok(Err(why));
+    }
+    let its = mission_of(&facts(shared).await?, &asked.repo, &asked.path);
+    let works_there = |agent: &&volee_proto::ui::UiAgent| {
+        !agent.place_guessed && inside_dir(agent.folder(), &asked.path)
+    };
+    if its.as_deref() == Some(mission)
+        || released.is_some()
+        || volee_proto::mission::parts(&snapshot, mission)
+            .iter()
+            .any(works_there)
+    {
+        return Ok(Ok(()));
+    }
+    Ok(Err(format!(
+        "refused: nothing says that this worktree is of the mission {mission}. {TIDY_KEY}"
+    )))
 }
 
 /// `worktrees.tidy`: judged again from git right before it is removed, never
@@ -1566,8 +1619,10 @@ pub(crate) async fn tidy(
         message: message.to_owned(),
         branches: Vec::new(),
     };
-    // Closing a mission has its own rule, already passed (ADR 0028).
-    let lead = if params.closing.is_some() {
+    let lead = if let Some(mission) = &params.closing {
+        if let Err(why) = may_tidy_after(shared, peer, &params, mission).await? {
+            return Ok(acted(false, &why));
+        }
         None
     } else {
         let (caller, snapshot) = caller_of(shared, peer, params.by.clone()).await;
@@ -1698,7 +1753,7 @@ pub(crate) async fn tidy(
 
 /// Takes off the lock Claude Code left on a worktree when its process is gone;
 /// any other lock stays, and git then refuses.
-fn unlock(row: &WorktreeRow, programs: volee_mux::programs::ReadMachine) {
+pub(crate) fn unlock(row: &WorktreeRow, programs: volee_mux::programs::ReadMachine) {
     let git = volee_git::GitCli::new();
     let reason = volee_git::Git::worktrees(&git, &row.repo)
         .unwrap_or_default()
@@ -1799,6 +1854,54 @@ mod delivery_tests {
             made: Vec::default(),
             missions: Vec::new(),
             bases: crate::trees::Bases::default(),
+        }
+    }
+
+    /// By what was launched, not by where its agent is now: a worker in another
+    /// repository than its coordinator, with a branch of its own or not.
+    #[test]
+    fn the_worktree_of_a_worker_is_of_its_mission_in_every_repository() {
+        use volee_proto::records::LaunchRecord;
+        use volee_proto::ui::Place;
+        let launch = |kind, name: &str, cwd: &str, mission: Option<&str>| LaunchRecord {
+            kind,
+            name: name.to_owned(),
+            cwd: cwd.into(),
+            mission: mission.map(str::to_owned),
+            ..LaunchRecord::default()
+        };
+        let mut coordinator = launch(Place::Mission, "refunds", "/w", Some("refunds"));
+        coordinator.trees = Some(vec![volee_proto::records::MissionTree {
+            repo: "/w/api".into(),
+            ..Default::default()
+        }]);
+        let mut left = launch(Place::Worker, "old", "/w/api", Some("refunds"));
+        left.left_by = Some("refunds".to_owned());
+        let mut facts = facts();
+        facts.missions = MissionWorker::all(vec![
+            coordinator,
+            launch(Place::Worker, "api-one", "/w/api", Some("refunds")),
+            launch(Place::Worker, "web-one", "/w/web/src", Some("refunds")),
+            launch(Place::Worker, "alone", "/w/web", None),
+            left,
+        ]);
+        let of = |repo: &str, name: &str| {
+            let repo = Path::new(repo);
+            mission_of(&facts, repo, &repo.join(".claude/worktrees").join(name))
+        };
+        for (repo, name) in [
+            ("/w/api", "refunds"),
+            ("/w/api", "api-one"),
+            ("/w/web", "web-one"),
+        ] {
+            assert_eq!(of(repo, name).as_deref(), Some("refunds"), "{name}");
+        }
+        for (repo, name) in [
+            ("/w/web", "alone"),
+            ("/w/api", "old"),
+            ("/w/web", "api-one"),
+        ] {
+            assert_eq!(of(repo, name), None, "{name}");
         }
     }
 

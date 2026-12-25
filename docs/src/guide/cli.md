@@ -191,7 +191,8 @@ starts them again where they were
 ([which ones, and how](interface.md#resuming-the-agents-that-were-cut)).
 `--all` takes only those volee is sure you did not end: it names them, says how
 many, and asks (`--yes` does not ask). Its exit code is not zero when one of them
-was not resumed. Refused when an agent types it.
+was not resumed. A stopped worker that has nothing left to do is not listed, and
+starts when you name it. Refused when an agent types it.
 
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.
@@ -223,7 +224,7 @@ rebase mission/<name>`, then again), or when the worker in the mission's worktre
 is changing the same file, or has a rebase, a merge or a staged change under way.
 
 ```sh
-volee release <worker> [--dry-run]
+volee release <worker> [--taken-by <who>] [--dry-run]
 ```
 
 says that a worker of a mission is done: its session ends, and its own worktree
@@ -236,6 +237,10 @@ mission](interface.md#closing-a-mission) would keep its worktree. volee cannot s
 reading a terminal it did not open. The answer, and the Journal, say how to take
 its conversation up again. A worker of a mission opened before 0.24.0 is refused:
 it leaves when the mission is closed.
+
+`--taken-by <who>`, for you and its coordinator, says that another agent or branch went on with
+its work. Its commits need not be in the mission's branch then: its session ends, its
+worktree and its branch stay, and volee shows who has the work.
 
 ```sh
 volee propose -- git push -u origin my-branch

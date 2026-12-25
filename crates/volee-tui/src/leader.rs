@@ -27,6 +27,7 @@ pub(crate) enum Act {
     Again,
     Prepare,
     CloseMission,
+    SetAside,
     EndAgent,
     /// One of the keys of the work screen: `d`, `r`, `f`, `m`, `e`, `E`.
     Work(char),
@@ -62,6 +63,7 @@ impl Act {
             Self::Again => Do::Again,
             Self::Prepare => Do::Prepare,
             Self::CloseMission => Do::CloseMission,
+            Self::SetAside => Do::SetAside,
             Self::EndAgent => Do::EndAgent,
             Self::Work('r') => Do::Review,
             Self::Work('f') => Do::Fix,
@@ -180,6 +182,12 @@ const AGENTS: &[Entry] = &[
         "close mission",
         "its coordinator is told (asks)",
         Act::CloseMission,
+    ),
+    go(
+        'z',
+        "set aside",
+        "work nobody took; its branch stays (asks)",
+        Act::SetAside,
     ),
     go(
         'k',

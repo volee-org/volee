@@ -57,12 +57,19 @@ cargo nextest run --workspace --all-features --locked   # or: cargo test --works
 cargo test --doc --workspace --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 typos
-mdbook build docs                                        # when docs/ changed (needs mdbook-mermaid)
+mdbook build docs                                        # needs mdbook-mermaid
+cargo deny check
+cargo +1.90 check --workspace --all-features --locked    # the MSRV
 ```
 
-`just check` runs the first five. The toolchain is pinned by
-`rust-toolchain.toml`; the MSRV (`rust-version` in `Cargo.toml`) is checked in
-CI, so do not use language or library features newer than it.
+`just check` runs them all (it only checks the format: `just fmt` fixes it). The
+toolchain is pinned by `rust-toolchain.toml`; do not use language or library
+features newer than the MSRV (`rust-version` in `Cargo.toml`).
+
+CI also runs the lints and the tests on Linux. When you touch code or tests that
+depend on the system (`cfg(target_os)`, `ps`, `lsof`, a system program), run
+`just check-linux`: clippy for Linux, with zig as the C compiler. It is optional,
+installs nothing, says what is missing, and runs no test.
 
 ## Code rules
 

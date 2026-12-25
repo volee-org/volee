@@ -163,6 +163,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                     "Its process ended; what it left stays to read until merged.".to_owned(),
                     theme::DIM.into(),
                 ));
+                lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
             }
         }
         Status::Idle | Status::Merged => {
@@ -175,7 +176,10 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
             ));
         }
         Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED.into())),
-        Status::Gone => lines.push(("Its process ended.".to_owned(), theme::DIM.into())),
+        Status::Gone => {
+            lines.push(("Its process ended.".to_owned(), theme::DIM.into()));
+            lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
+        }
     }
     if let Some(objective) = &agent.objective {
         let first = objective.lines().next().unwrap_or_default();
@@ -196,16 +200,29 @@ fn role_line(app: &App, agent: &UiAgent) -> String {
     }
 }
 
+/// What is known of a work nothing proves: who went on with it, else how much
+/// of it the default branch has.
+fn whereabouts(agent: &UiAgent) -> Option<String> {
+    if let Some(taken) = &agent.taken_over {
+        return Some(format!("Its work is {}.", taken.words()));
+    }
+    let percent = agent.lines_landed.filter(|percent| *percent > 0)?;
+    Some(format!(
+        "{percent}% of its lines are in the default branch: a hint, not a proof."
+    ))
+}
+
 /// `shop-api · feat/orders · worker of checkout`.
 fn whose(app: &App, agent: &UiAgent) -> String {
     let mut parts = vec![place_of(agent)];
     parts.extend(agent.branch.clone());
     parts.push(match (&agent.mission, agent.place) {
         (Some(mission), Place::Worker) => format!("worker of {mission}"),
-        _ => app.left_by(agent).map_or_else(
-            || role_in(app, agent).to_owned(),
-            |mission| format!("left by the mission {mission}"),
-        ),
+        _ => match (app.left_by(agent), &agent.former_lead) {
+            (Some(mission), _) => format!("left by the mission {mission}"),
+            (None, Some(lead)) => format!("left by the former lead {lead}"),
+            (None, None) => role_in(app, agent).to_owned(),
+        },
     });
     parts.extend(agent.role_source.map(|source| source.words().to_owned()));
     parts.extend(
@@ -222,7 +239,9 @@ fn whose(app: &App, agent: &UiAgent) -> String {
 /// The closed missions, the newest first, when their line is selected.
 fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
     let missions = app.closed_missions();
-    let title = format!("closed missions ({})", missions.len());
+    let title = app
+        .closed_words(usize::MAX)
+        .replacen("closed (", "closed missions (", 1);
     let inside = boxed(buffer, area, &title, Frame::Plain);
     let room = usize::from(inside.height.saturating_sub(1));
     for (index, mission) in missions.iter().take(room).enumerate() {
@@ -236,7 +255,7 @@ fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
         let line = format!(
             "{:<10}  {:<20} {left}{}",
             card.and_then(|m| m.closed_on.as_deref()).unwrap_or("-"),
-            mission.name,
+            mission.from.title(),
             card.and_then(|m| m.summary.as_deref()).unwrap_or_default()
         );
         let width = inside.width.saturating_sub(2);
@@ -291,6 +310,7 @@ fn keys(app: &App, status: Status, width: u16) -> String {
         let keys = [
             ("d diff", Do::Diff),
             ("o read the work", Do::Open),
+            ("space a z set aside", Do::SetAside),
             ("f ask for a fix", Do::Fix),
             ("w write", Do::Write),
             ("↵ view", Do::View),
@@ -306,6 +326,7 @@ fn keys(app: &App, status: Status, width: u16) -> String {
             ("L Link", Do::Link),
             ("o Open its card", Do::Open),
             ("space a c Close mission", Do::CloseMission),
+            ("space a z Set aside", Do::SetAside),
             ("/ Filter", Do::Filter),
         ];
         app.key_line(&keys, "    ", width)

@@ -54,6 +54,14 @@ What Claude Code does, measured with 2.1.358 on real sessions:
   ([0050](0050-one-branch-per-mission.md)) that delivered everything is
   proposed: only a release says that it is done. It goes on in its place.
   A message may still start a released one again (0051).
+- **A worker with nothing left to do is not proposed** (since 0.24.1): git counts no
+  commit of its own and no change, its last turn is known to have ended, without an
+  error, a question mark in its last paragraph or a background program, and no message
+  or decision waits for it. It is still in the lists, and `volee resume <name>` starts
+  it. Cut in a turn, it is proposed, and so is it in any doubt: git says nothing, where
+  it works is a guess, it was in another checkout too, or it had a branch of its own in
+  a mission, whose delivered commits are no longer counted. A question without a mark is
+  not seen. A lead or a coordinator is always proposed.
 - **"All" takes only the ends volee is sure of:** the machine stopped (its
   start time, against the last time the daemon wrote that it ran), others ended
   in the same three seconds, or it ended while the daemon ran without a

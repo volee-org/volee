@@ -49,6 +49,6 @@ expression: shown
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │ shop-web · feat/checkout · left by the mission checkout                                                                                                                                    │
-│ w Write    d Diff    L Link    o Open its card    space a c Close mission    / Filter                                                                                                      │
+│ w Write    d Diff    L Link    o Open its card    space a c Close mission    space a z Set aside    / Filter                                                                               │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   ALL   web-checkout                                                                                                               . 1 hidden   o open   / filter   ␣ menu   ? help   q quit

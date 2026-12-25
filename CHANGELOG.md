@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.24.1] - 2026-12-25
+
+This version finishes what 0.24.0 began with one branch per mission: what your missions leave behind no longer piles up. volee says who took over a work that no proof covers, asks you what becomes of it when you close the mission, and lets you put it away without losing its branch. The agents that have nothing left to do stop being proposed to resume.
+
+Upgrading:
+
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **The database keeps its version**: 0.24.0 can still open it. 0.24.0 does not show who took a work over, and closing a mission with it erases that note for the workers it leaves; their worktrees and branches stay.
+- **New keys**: `space a z` on a stopped agent, or `s` in Worktrees, sets its work aside. In the window that closes a mission, `↑` `↓` go from one work to the next and `tab` changes what becomes of it.
+
+### Added
+
+- **tui**: Decide what becomes of each work nothing proves while you close its mission: it stays, somebody took it over, or it is set aside. Without an answer it stays, under the closed mission
+- **tui**: Set aside work nobody will finish, with `space a z` or `s` in Worktrees: its worktree goes, its branch always stays, and the Journal keeps the command that brings it back. Only you can, and nothing is removed while a file would be lost
+- **daemon**: Say who went on with a work: deduced when a branch or merged pull requests have each of its commits and still have their content, or noted with `volee release <worker> --taken-by <who>`. Once those pull requests are merged, its agent leaves the lists
+- **tui**: Show how much of an unproven work the default branch already has, as a hint and never as a proof
+
+### Changed
+
+- **daemon**: No longer propose to resume a stopped worker that has nothing left to do: no commit, its last turn ended, and nothing waits for it. `volee resume <name>` still starts it
+- **tui**: Fold the stopped workers of a lead that is gone under its name, and no longer among the agents on their own
+
+### Fixed
+
+- **daemon**: No longer propose to resume what a closed mission left, nor work that was taken over and released
+- **tui**: Closing a mission could remove another worktree, one of yours included, when an agent of the mission had moved into it (a `cd`) and it was clean and merged. This was the case in 0.24.0; the branch stayed, and no commit was lost. volee now judges only the worktree the agent was given or started in. When it knows only where the last command ran, it keeps that worktree and says so
+- **daemon**: Check, for each worktree a closed mission removes, who asks and that it belongs to that mission
+- **tui**: No longer list the services of Claude Code as left by a mission, with a command to kill them
+- **daemon**: Read what a stopped agent left where it works, and not where its last command ran: after a `cd`, one with a commit was no longer in the lists
+- **daemon**: Sign a message with the role its author has now: one sent right after an agent became a lead said "the agent"
+- **daemon**: Say why each waiting message waits, and not only the first
+- **tui**: In the window that prepares a new worktree, show the commands again from the first one after `i` or `e` changed them, before you can agree
+- **tui**: Choose the local files after the ninth in that window: `⇥` and `⇧⇥` go from one to the next, `space` copies it or not
+- **tui**: List a worker that a closed mission left under that mission, even when its lead is stopped too
+
+### Known limits
+
+- A worker that asked its question without a question mark, committed nothing and stopped is not proposed to resume: `volee resume <name>` starts it.
+- A work rewritten by who took it over, with another author, date or subject, or with little of its content left, is not recognized: say who has it, or set it aside.
+- Saying who took a work over proves nothing: only merged pull requests make it leave the lists by itself.
+- `volee mission close` does not ask what becomes of each work: what nothing proves stays.
+- A stopped worker with a branch of its own in an open mission is still proposed to resume, even when it did nothing: volee does not tell it from one that delivered.
+- A worker left by a mission that an older volee closed is not listed under that mission: volee does not guess it from a name.
+- The journeys in Rex were not run for this release.
+
 ## [0.24.0] - 2026-12-25
 
 A mission now has one branch to read and merge, however many agents worked on it. You can write to an agent without opening its conversation, resume those that a restart cut, and have the packages installed before an agent starts. Text can be selected with the mouse. And `b` shows your agents as birds in a tree, with a short film of what they did while you were away.
@@ -61,6 +106,7 @@ Upgrading:
 - When two messages wait for the same agent, the second one says "waits" without the reason. Both arrive, in order.
 - A selection copies what is on screen: a shortened text is copied shortened, and a drag does not scroll.
 - The birds are drawn with finer pixels only in Ghostty 1.2 or later, outside a multiplexer; `x` changes that by hand.
+- The journeys in Rex were not run for this release.
 
 ## [0.23.1] - 2026-12-24
 
@@ -936,6 +982,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.24.1]: https://github.com/volee-org/volee/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/volee-org/volee/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/volee-org/volee/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/volee-org/volee/compare/v0.22.0...v0.23.0

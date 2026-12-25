@@ -232,6 +232,14 @@ pub struct GitFacts {
     /// The branch's pull request, when the forge was asked and found one.
     #[serde(default)]
     pub pull_request: Option<PullRequestFacts>,
+    /// Of an ended agent whose work nothing proves: the branch that has every
+    /// commit of it, or a copy of each (ADR 0058). Deduced, and no proof.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_by: Option<String>,
+    /// Of the same: how many of its lines the default branch has, in percent.
+    /// A hint, and no proof.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines_landed: Option<u8>,
 }
 
 /// A pull request, as the forge says.

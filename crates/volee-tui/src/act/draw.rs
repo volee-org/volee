@@ -18,7 +18,7 @@ use super::{Mode, asked};
 use crate::app::{App, Status, View, Zone};
 use crate::can::Do;
 use crate::draw::windows::{window, wrap};
-use crate::draw::{Frame, age, boxed, changes, place_of, put, role};
+use crate::draw::{Frame, age, boxed, changes, fit, place_of, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
@@ -337,12 +337,51 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
     framed(buffer, area, &title, &lines, &footer, from);
 }
 
+/// What is put away, what stays, and how to take it up again.
+fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside) {
+    let width = text_width(area);
+    let mut lines = Vec::new();
+    let path = aside.path.display().to_string();
+    wrapped(&mut lines, &path, width, fg(theme::TEXT));
+    let many = if aside.ahead == 1 { "" } else { "s" };
+    let base = aside.base.as_deref().unwrap_or("its base");
+    let work = match aside.ahead {
+        0 => "Nothing proves that its work landed.".to_owned(),
+        n => format!(
+            "{n} commit{many} that {base} does not have. Nothing proves that this work landed."
+        ),
+    };
+    wrapped(&mut lines, &work, width, fg(theme::YELLOW));
+    if let Some(taken) = &aside.taken_over {
+        let said = format!("It is {}.", taken.words());
+        wrapped(&mut lines, &said, width, fg(theme::GREEN));
+    }
+    let tip: String = aside.tip.chars().take(8).collect();
+    let said = format!(
+        "The worktree goes, and its line with it. The branch {} stays at {tip}: no commit is \
+         lost. The daemon checks again first.",
+        aside.branch
+    );
+    wrapped(&mut lines, &said, width, fg(theme::TEXT));
+    let back = format!("To take it up again (the Journal keeps it): {}", aside.back);
+    wrapped(&mut lines, &back, width, fg(theme::DIM));
+    let title = "set this work aside?";
+    small(buffer, area, title, &lines, "y set aside   esc cancel");
+}
+
 fn small(buffer: &mut Buffer, area: Rect, title: &str, lines: &[Line], footer: &str) {
     let footer = [(footer.to_owned(), fg(theme::LAVENDER))];
     // The end of a long text is what is being typed.
     let rows = usize::from(area.height.saturating_sub(2)).saturating_sub(footer.len() + 3);
     let from = lines.len().saturating_sub(rows);
-    framed(buffer, area, title, lines, &footer, from);
+    if from == 0 || rows < 2 {
+        framed(buffer, area, title, lines, &footer, from);
+        return;
+    }
+    // What does not fit above is counted.
+    let mut shown = vec![(format!("↑ {} more lines", from + 1), bold(theme::YELLOW))];
+    shown.extend_from_slice(&lines[from + 1..]);
+    framed(buffer, area, title, &shown, &footer, 0);
 }
 
 /// The message being written: what will come of it, what came of the last one.
@@ -555,6 +594,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "y remove   esc cancel",
             );
         }
+        Mode::Aside(aside) => aside_window(buffer, area, &aside),
         Mode::Ignore {
             path,
             name,
@@ -714,6 +754,53 @@ fn end(app: &App, buffer: &mut Buffer, area: Rect, session: &str, target: &Targe
     );
 }
 
+/// The works nothing proves, and what becomes of each: why for all when that
+/// fits in `room` rows, else for the one the keys are on, and as many of the
+/// others as fit around it.
+fn undecided(plan: &crate::close::Plan, mission: &str, width: usize, room: usize) -> Vec<Line> {
+    let all = plan.undecided();
+    let one = |at: usize, whole: bool| {
+        let (note, open) = all[at];
+        let (mark, color) = if at == plan.on {
+            ("▸", theme::LAVENDER)
+        } else {
+            (" ", theme::TEXT)
+        };
+        let fate = open.fate().words(mission);
+        let mut lines = Vec::new();
+        if whole {
+            let why = format!("{}: {}.", note.name, note.why);
+            wrapped(&mut lines, &why, width, fg(theme::YELLOW));
+            wrapped(&mut lines, &format!("{mark} {fate}"), width, fg(color));
+        } else {
+            // The name is cut first, and keeps a few letters.
+            let room = width.saturating_sub(4);
+            let fate = fit(&fate, room.saturating_sub(note.name.width().min(12)));
+            let name = fit(&note.name, room.saturating_sub(fate.width()));
+            lines.push((format!("  {name}: {fate}"), fg(color)));
+        }
+        lines
+    };
+    let whole: Vec<Line> = (0..all.len()).flat_map(|at| one(at, true)).collect();
+    if whole.len() <= room || all.is_empty() {
+        return whole;
+    }
+    let on = plan.on.min(all.len() - 1);
+    // Two rows count those out of sight.
+    let around = room.saturating_sub(one(on, true).len() + 2);
+    let first = on
+        .saturating_sub(around / 2)
+        .min(all.len().saturating_sub(around + 1));
+    let last = (first + around).min(all.len() - 1);
+    let more = |count: usize, mark: &str| {
+        (count > 0).then(|| (format!("  {mark} {count} more"), fg(theme::DIM)))
+    };
+    let mut lines: Vec<Line> = more(first, "↑").into_iter().collect();
+    lines.extend((first..=last).flat_map(|at| one(at, at == on)));
+    lines.extend(more(all.len() - 1 - last, "↓"));
+    lines
+}
+
 fn close_mission(
     _app: &App,
     buffer: &mut Buffer,
@@ -740,7 +827,9 @@ fn close_mission(
         );
         return;
     };
-    for line in plan.expected().lines().into_iter().skip(1) {
+    let mut said = plan.expected();
+    said.kept.retain(|note| note.open.is_none());
+    for line in said.lines().into_iter().skip(1) {
         let style = if line.starts_with("Not touched")
             || line.starts_with("Kept")
             || line.starts_with("Keeps")
@@ -752,6 +841,15 @@ fn close_mission(
         };
         wrapped(&mut lines, &line, width, style);
     }
+    // What follows, and the frame with its footer.
+    let taken = lines.len() + if plan.resumed { 6 } else { 12 };
+    let room = usize::from(area.height).saturating_sub(taken);
+    lines.extend(undecided(plan, name, width, room));
+    let keys = match plan.undecided().len() {
+        0 => "",
+        1 => "tab what becomes of it   ",
+        _ => "↑↓ tab what becomes of each   ",
+    };
     if lines.is_empty() {
         wrapped(
             &mut lines,
@@ -766,7 +864,7 @@ fn close_mission(
             area,
             &format!("tidy what {name} left?"),
             &lines,
-            "↵ tidy   esc cancel",
+            &format!("{keys}↵ tidy   esc cancel"),
         );
         return;
     }
@@ -780,7 +878,7 @@ fn close_mission(
     typed_box(&mut lines, typed, width);
     wrapped(
         &mut lines,
-        "No other branch is deleted. A worker that stays moves under the lead.",
+        "No other branch is deleted. A worker that stays is listed under this mission.",
         width,
         fg(theme::DIM),
     );
@@ -789,7 +887,7 @@ fn close_mission(
         area,
         &format!("close mission {name}?"),
         &lines,
-        "↵ close   ^u clear   esc cancel",
+        &format!("{keys}↵ close   ^u clear   esc cancel"),
     );
 }
 
@@ -1451,6 +1549,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Again { .. }
         | Mode::Merge { .. }
         | Mode::Tidy { .. }
+        | Mode::Aside(_)
         | Mode::TidyAll { .. }
         | Mode::Clean(_)
         | Mode::End { .. }

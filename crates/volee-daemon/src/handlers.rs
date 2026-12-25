@@ -180,6 +180,10 @@ pub(crate) async fn dispatch(
         act::WorktreesTidy::NAME => {
             respond(acts::tidy(shared, peer, parse::<act::WorktreesTidy>(params)?).await)
         }
+        act::WorktreesSetAside::NAME => respond(
+            crate::set_aside::set_aside(shared, peer, parse::<act::WorktreesSetAside>(params)?)
+                .await,
+        ),
         other => Err(RpcError::new(
             rpc::METHOD_NOT_FOUND,
             format!("unknown method `{other}`"),

@@ -70,6 +70,8 @@ pub enum Call {
     Worktrees,
     /// Remove a delivered worktree.
     Tidy(PathBuf, PathBuf, bool),
+    /// What would be set aside, or with a tip, set it aside.
+    Aside(volee_proto::act::SetAside),
     /// What the worktrees weigh, until they are all weighed.
     Disk,
     /// Removes these builds, one worktree after the other.
@@ -145,6 +147,8 @@ pub enum Reply {
     Worktrees(WorktreeList),
     /// What the worktrees weigh, as far as it is known.
     Disk(volee_proto::disk::DiskView),
+    /// What can be set aside, or why not.
+    Aside(volee_proto::act::Aside),
     /// The projects.
     Projects(volee_proto::act::ProjectList),
     /// Editors and diff tool.
@@ -221,6 +225,8 @@ pub(crate) enum Mode {
         /// Why its work landed, when volee did not note that it made it.
         agreed: Option<String>,
     },
+    /// `y` sets this work aside.
+    Aside(Box<volee_proto::act::Aside>),
     /// `y` removes these worktrees; the others stay, with the reason.
     TidyAll {
         go: Vec<trees::Going>,
@@ -788,6 +794,17 @@ impl App {
             KeyCode::Enter => return Some(self.send_text()),
             _ => {}
         }
+        if let Mode::CloseMission {
+            plan: Some(plan), ..
+        } = &mut self.act.mode
+        {
+            match key.code {
+                KeyCode::Tab => plan.choose(true),
+                KeyCode::BackTab => plan.choose(false),
+                KeyCode::Up | KeyCode::Down => plan.turn_to(key.code == KeyCode::Down),
+                _ => {}
+            }
+        }
         let text = self.typed()?;
         match key.code {
             _ if clear => text.clear(),
@@ -965,10 +982,38 @@ impl App {
         self.played(effect)
     }
 
+    /// `␣ a z`: the work the selected agent left.
+    pub(crate) fn ask_aside(&mut self) -> Option<Effect> {
+        let path = self.agent_here().ok()?.folder().to_path_buf();
+        Some(self.look_aside(path))
+    }
+
+    /// Asks the daemon what would be set aside, before the person is.
+    fn look_aside(&mut self, path: PathBuf) -> Effect {
+        self.act.busy = Some("reading… what would be set aside");
+        Effect::Call(Call::Aside(volee_proto::act::SetAside {
+            path,
+            ..volee_proto::act::SetAside::default()
+        }))
+    }
+
+    /// The window that asks, or why there is nothing to ask. Not over what the
+    /// person opened meanwhile.
+    fn aside_read(&mut self, aside: volee_proto::act::Aside) {
+        self.act.busy = None;
+        let free = self.act.mode == Mode::None && self.overlay.is_none() && !self.filtering;
+        if !aside.ok {
+            self.told("set aside", &aside.message);
+        } else if free {
+            self.act.mode = Mode::Aside(Box::new(aside));
+        }
+    }
+
     fn worktree_key(&mut self, c: char) -> Option<Effect> {
         let what = match c {
             'd' => Do::RowDiff,
             'c' => Do::RowRemove,
+            's' => Do::RowAside,
             'C' => Do::RowsRemove,
             'p' => Do::RowPrepare,
             'f' => Do::RowClean,
@@ -1007,6 +1052,7 @@ impl App {
             })),
             'p' => Some(self.open_project(row.repo, None)),
             'e' | 'E' => self.edit(None, Some(row.path), None, 1),
+            's' => Some(self.look_aside(row.path)),
             'c' => {
                 self.act.mode = Mode::Tidy {
                     repo: row.repo,
@@ -1334,6 +1380,7 @@ impl App {
             self.act.mode,
             Mode::Merge { .. }
                 | Mode::Tidy { .. }
+                | Mode::Aside(_)
                 | Mode::TidyAll { .. }
                 | Mode::Clean(_)
                 | Mode::Ignore { .. }
@@ -1398,6 +1445,23 @@ impl App {
                     self.act.busy = Some("working… removing the worktree");
                     self.act.removing = Some(path.clone());
                     return Some(Some(Effect::Call(Call::Tidy(repo, path, agreed.is_some()))));
+                }
+                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                    self.act.mode = Mode::None;
+                }
+                return Some(None);
+            }
+            Mode::Aside(aside) => {
+                if code == KeyCode::Char('y') && !offline {
+                    self.act.mode = Mode::None;
+                    self.act.busy = Some("working… setting the work aside");
+                    self.act.removing = Some(aside.path.clone());
+                    let asked = volee_proto::act::SetAside {
+                        path: aside.path,
+                        tip: Some(aside.tip),
+                        ..volee_proto::act::SetAside::default()
+                    };
+                    return Some(Some(Effect::Call(Call::Aside(asked))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
                     self.act.mode = Mode::None;
@@ -1635,7 +1699,7 @@ impl App {
             }
             if self.view == View::Worktrees {
                 match code {
-                    KeyCode::Char(c @ ('d' | 'c' | 'C' | 'e' | 'E' | 'p' | 'f' | 'F')) => {
+                    KeyCode::Char(c @ ('d' | 'c' | 's' | 'C' | 'e' | 'E' | 'p' | 'f' | 'F')) => {
                         return Some(self.worktree_key(c));
                     }
                     KeyCode::Left | KeyCode::Char('h') => self.fold_trees(true),
@@ -1734,7 +1798,7 @@ impl App {
         if title == "resume" {
             self.act.resuming = false;
         }
-        if title == "tidy"
+        if matches!(title, "tidy" | "set aside")
             && let Some(path) = self.act.removing.take()
             && acted.ok
         {
@@ -1786,6 +1850,7 @@ impl App {
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
+            Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
             Reply::Letter(session, key, said) => self.letter_said(&session, &key, said),
             Reply::LetterBack(session, text, acted) => self.letter_back(&session, &text, &acted),

@@ -509,6 +509,7 @@ fn keys(app: &App, on: Option<&Stop>, width: u16) -> String {
                 ("d diff", Do::RowDiff),
                 ("e editor", Do::RowEdit),
                 ("c remove", Do::RowRemove),
+                ("s set aside", Do::RowAside),
                 ("p prepare", Do::RowPrepare),
                 (&all, Do::RowsRemove),
                 ("f free room", Do::RowClean),

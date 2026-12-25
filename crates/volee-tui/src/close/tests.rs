@@ -241,6 +241,66 @@ fn the_caller_and_leads_are_never_stopped() {
     assert_eq!(found.untouched[0].why, "it is the one that asks");
 }
 
+/// Seen for real with 0.24.0: after a `cd`, closing the mission removed the
+/// person's own worktree in the name of the worker, and never said the work.
+#[test]
+fn a_worktree_where_only_the_last_command_was_is_never_removed() {
+    let mut work = row("/r/.wt/api", "api");
+    work.delivered = None;
+    let rows = [main_row(), work, row("/r/.wt/mine", "mine")];
+    let of = |worker: UiAgent, rows: &[WorktreeRow]| {
+        plan(&snapshot(vec![worker]), "m", None, rows, &|a| {
+            pane(&a.session_id)
+        })
+        .unwrap()
+    };
+    // The main checkout, another worktree, a folder that is gone.
+    for last in [
+        "/r",
+        "/r/.wt/mine",
+        "/r/.wt/mine/src",
+        "/r/.wt/gone",
+        "/tmp",
+    ] {
+        for alive in [true, false] {
+            let mut worker = agent("w1", "api", Place::Worker, last);
+            worker.alive = alive;
+            worker.worked_in = Some(PathBuf::from("/r/.wt/api"));
+            let found = of(worker, &rows);
+            assert!(found.tidy.is_empty(), "{last}: {found:?}");
+            assert_eq!(found.kept.len(), 1, "{last}: {found:?}");
+            assert_eq!(found.kept[0].branch.as_deref(), Some("api"));
+            assert!(found.kept[0].why.contains("no proof"), "{found:?}");
+            assert!(found.kept[0].open.is_some(), "it can be decided of");
+            assert_eq!(found.places, [PathBuf::from("/r/.wt/api")]);
+            assert_eq!(found.under_lead, ["w1"]);
+        }
+    }
+    // Nothing else says where it worked: kept, said, and not to decide of.
+    let mut lost = agent("w1", "api", Place::Worker, "/r/.wt/mine");
+    lost.place_guessed = true;
+    let found = of(lost.clone(), &rows);
+    assert!(
+        found.tidy.is_empty() && found.places.is_empty(),
+        "{found:?}"
+    );
+    assert_eq!(found.kept.len(), 1);
+    assert!(found.kept[0].why.contains("not sure"), "{found:?}");
+    assert!(found.kept[0].open.is_none());
+    assert_eq!(found.under_lead, ["w1"]);
+    // Nobody asks about what a coordinator looked at.
+    let looked = UiAgent {
+        place: Place::Mission,
+        ..lost.clone()
+    };
+    let found = of(looked, &rows);
+    assert!(found.tidy.is_empty() && found.kept.is_empty(), "{found:?}");
+    // The worktree volee made for the mission is known by itself.
+    let mut made = row("/r/.wt/mine", "mine");
+    made.mission = Some("m".to_owned());
+    assert_eq!(of(lost, &[main_row(), made]).tidy.len(), 1);
+}
+
 #[test]
 fn a_worker_in_the_main_checkout_stays_and_moves_under_the_lead() {
     let worker = agent("w1", "api", Place::Worker, "/r");
@@ -259,6 +319,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         mission: "m".to_owned(),
         dry_run: true,
         resumed: false,
+        decided: Vec::new(),
         stopped: vec!["api".to_owned()],
         untouched: vec![Note {
             name: "web".to_owned(),
@@ -971,6 +1032,46 @@ fn a_worktree_where_a_program_still_runs_is_kept_and_the_program_is_named() {
     assert_eq!(occupied(&other, &[left_sleep()]), None);
 }
 
+/// Its services outlive one agent, and serve the others.
+#[test]
+fn nobody_is_told_to_kill_claude_code() {
+    let of = |name: &str, path: &str, command: &str| Program {
+        name: name.to_owned(),
+        path: path.to_owned(),
+        command: command.to_owned(),
+        ..left_sleep()
+    };
+    let plan = Plan {
+        mission: "m".to_owned(),
+        programs: vec![
+            of("claude bg-spare", "claude", "claude bg-spare --bg-spare"),
+            of("claude", "/x/claude", "claude bg-pty-host"),
+            of("2.1.358", "/s/claude/versions/2.1.358", "2.1.358 daemon"),
+            of("2.1.358", "2.1.358", "2.1.358 daemon"),
+            of("node", "node", "node /x/@anthropic-ai/claude-code/cli.js"),
+            of(
+                "node",
+                "node",
+                "node --max-old-space-size=8192 --enable-source-maps \
+                 /x/@anthropic-ai/claude-code/cli.js",
+            ),
+        ],
+        ..Plan::default()
+    };
+    for dry_run in [true, false] {
+        let report = Report {
+            dry_run,
+            ..plan.expected()
+        };
+        let lines = report.lines().join("\n");
+        assert!(
+            !lines.contains("kill") && !lines.contains("claude"),
+            "{lines}"
+        );
+        assert_eq!(report.json()["left"], serde_json::json!([]));
+    }
+}
+
 #[test]
 fn the_dry_run_lists_what_seems_left_without_stopping_it() {
     let plan = Plan {
@@ -1077,7 +1178,7 @@ fn a_daemon_that_does_not_say_what_it_did_is_not_said_to_have_kept() {
     fs::create_dir(&tree).unwrap();
     let ask = |path: &Path| {
         let wait = Duration::from_millis(200);
-        match tidy_one(&tidy_of(path), "m", &reach, &|_| {}, wait) {
+        match tidy_one(&tidy_of(path), ("m", None), &reach, &|_| {}, wait) {
             Outcome::Unknown(note) => note.why,
             other => panic!("nobody knows: {other:?}"),
         }
@@ -1107,7 +1208,7 @@ fn a_daemon_that_does_not_say_what_it_did_is_not_said_to_have_kept() {
     let mut reach = reach.clone();
     reach.socket = dir.path().join("nobody.sock");
     assert!(matches!(
-        tidy_one(&tidy_of(&tree), "m", &reach, &|_| {}, SLOW),
+        tidy_one(&tidy_of(&tree), ("m", None), &reach, &|_| {}, SLOW),
         Outcome::Kept(_)
     ));
 }

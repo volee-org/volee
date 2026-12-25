@@ -16,6 +16,7 @@ stored and `volee tell --list --json`; never by what an agent says.
 """
 import json
 import os
+import time
 
 import journey as J
 from common import listed, state
@@ -48,6 +49,16 @@ def reached(entries, words):
                 block.get("text", "") for block in content or [] if block.get("type") == "text"]
             count += any(words in text for text in texts)
     return count
+
+
+def once(j, agent, words):
+    """Whether the agent took `words` once. A prompt hook proves that a message arrived a
+    moment before Claude Code writes it in the transcript: it is waited for, then nothing
+    more may come."""
+    transcript = agent.transcript
+    j.wait(lambda: reached(transcript(), words), 15, 0.5)
+    time.sleep(2)
+    return reached(transcript(), words) == 1
 
 
 def select(ui, name):
@@ -95,7 +106,7 @@ def run(j):
     j.check("the panel says that it arrived", ui.sees("arrived (its prompt hook)", timeout=30))
     ui.show("the agent, after")
     j.check("the agent has it once, on its two lines",
-            reached(rest.transcript(), "word pear\nand nothing else.") == 1, rest.prompts()[-2:])
+            once(j, rest, "word pear\nand nothing else."), rest.prompts()[-2:])
     j.check("as the person's own request", any(
         "This is a request from the person" in text for text in rest.prompts()), rest.prompts()[-1:])
     j.check("it ends the turn the message started", j.wait(rest.resting, 90, 1))
@@ -118,7 +129,7 @@ def run(j):
             or [{}])[0]
     j.check("its command was not interrupted", "slept" in str(call.get("result"))
             and not call.get("error"), call)
-    j.check("it has the message once", reached(busy.transcript(), "word is plum") == 1,
+    j.check("it has the message once", once(j, busy, "word is plum"),
             reached(busy.transcript(), "word is plum"))
 
     # ---- 3. a permission is open --------------------------------------------------------------
@@ -163,8 +174,7 @@ def run(j):
     j.check("the message arrives once it is answered", arrived("medlar"), letter(j, "medlar"))
     j.check("the first one arrived too", arrived("quince"), letter(j, "quince"))
     j.require("the third agent rests", j.wait(asks.resting, 90, 1))
-    j.check("each one is there once", [reached(asks.transcript(), w) for w in ("quince", "medlar")]
-            == [1, 1], [reached(asks.transcript(), w) for w in ("quince", "medlar")])
+    j.check("each one is there once", all([once(j, asks, w) for w in ("quince", "medlar")]), [reached(asks.transcript(), w) for w in ("quince", "medlar")])
 
     # ---- 5. stopped, with no multiplexer --------------------------------------------------------
     worker = j.prefix + "-bg"
@@ -194,7 +204,7 @@ def run(j):
     ui.keys("Enter")
     j.check("the message starts it again and arrives", arrived("word sorb"), letter(j, "word sorb"))
     j.check("it is the same conversation, with the message once",
-            reached(background.transcript(), "word sorb") == 1
+            once(j, background, "word sorb")
             and reached(background.transcript(), "word ready") >= 1,
             background.prompts())
     j.check("and one session of that name", len(
@@ -207,7 +217,7 @@ def run(j):
     j.check("a message sent at once arrives all the same", sent.returncode == 0
             and arrived("word medick"), (sent.stdout, sent.stderr, letter(j, "word medick")))
     j.check("once, in the same conversation, and no copy is left",
-            reached(background.transcript(), "word medick") == 1 and len(
+            once(j, background, "word medick") and len(
                 [s for s in j.claude_sessions() if s.get("pid") and s.get("name") == worker]) == 1,
             j.claude_sessions())
 
@@ -227,7 +237,7 @@ def run(j):
     j.require("the first agent coordinates a mission", linked.returncode == 0, linked.stderr[-300:])
     sent = j.volee("tell", "mission:" + mission, "Reply with the single word rowan.", "--wait", "60")
     j.check("a message to the mission arrives at its coordinator", sent.returncode == 0
-            and reached(rest.transcript(), "word rowan") == 1, (sent.stdout, sent.stderr[-300:]))
+            and once(j, rest, "word rowan"), (sent.stdout, sent.stderr[-300:]))
     j.check("the draft was never touched", rest.pane.sees(draft), rest.pane.screen()[-600:])
     ui.keys("4")
     j.check("the Journal says how the messages went, without their words",

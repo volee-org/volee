@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/left_tests.rs
+expression: shown
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 1  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ ALL · 5 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ──────────────────── │ ┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE                ┃
+│   ◆ lead-shop              ○ │ ┃                                                                                                                                                           ┃
+│                              │ ┃  ▾ ◆ lead-shop                   lead       idle         41 min  shop            main                Opus 5.5   38%                                       ┃
+│ ▾ MISSIONS ───────────────── │ ┃      ◆ auth-refactor             mission    working      7 min   shop-api        main                Opus 5.5   38%                                       ┃
+│   ◆ auth-refactor          ● │ ┃  ▾ ON THEIR OWN                                                                                                                                           ┃
+│   ▾ closed (1) · leads (1)   │ ┃      ● nightly-deps              on its own working      1 h     shop            deps                Opus 5.5   38%                  background           ┃
+│     2026-12-23 checkout      │ ┃      ○ try-ratatui               on its own idle         52 min  sandbox         main                           ?                                         ┃
+│       Sell more than one th… │ ┃  ▾ FORMER LEADS                                                                                                                                           ┃
+│     lead-developer (gone)    │ ┃▸     ◌ web-checkout              worker     ended        3 min   shop-web        feat/checkout       Opus 5.5   22%   +96 −4 ↑1      lead-developer       ┃
+│▸    ◌ web-checkout         ○ │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│ ▾ ON THEIR OWN ───────────── │ ┃                                                                                                                                                           ┃
+│   ● nightly-deps           ● │ ┃                                                                                                                                                           ┃
+│   ○ try-ratatui            ○ │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
+╭─ worker · web-checkout ──────╮ ┃                                                                                                                                                           ┃
+│ repo     shop-web            │ ┃                                                                                                                                                           ┃
+│ branch   feat/checkout       │ ┃                                                                                                                                                           ┃
+│ model    Opus 5.5            │ ┃                                                                                                                                                           ┃
+│ ctx      22%                 │ ┃                                                                                                                                                           ┃
+│ state    ◌ ended 3 min       │ ┃                                                                                                                                                           ┃
+│ role     worker              │ ┃                                                                                                                                                           ┃
+│ changes  +96 −4 ↑1           │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · web-checkout · ended ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 3 min ─╮
+│ Its process ended.                                                                                                                                                                         │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│ shop-web · feat/checkout · left by the former lead lead-developer                                                                                                                          │
+│ w Write    d Diff    L Link    o Open its card    space a z Set aside    / Filter                                                                                                          │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL   web-checkout                                                                                                               . 1 hidden   o open   / filter   ␣ menu   ? help   q quit

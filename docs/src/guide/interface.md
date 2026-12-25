@@ -316,7 +316,8 @@ window of volee can start an agent, and one that runs already is left alone.
 
 Not in the list: an agent you ended (`/exit`, or `space a k` in volee), one of a
 closed mission, a worker whose work is merged with nothing left in its worktree,
-one that ended more than 30 days ago, and a session with no role: `L` gives it
+a worker that ended its turn without a commit or a change and that nothing waits
+for (`volee resume <name>` still starts it), one that ended more than 30 days ago, and a session with no role: `L` gives it
 one. From a shell: [`volee resume`](cli.md).
 
 ## Between agents
@@ -555,7 +556,12 @@ Closing tidies, and only by proof (ADR 0028):
   and the window says so.
 - **A worker's worktree** is removed only by the rule of **Worktrees**: its work
   proven in the base, a clean tree, nobody inside. Otherwise it stays and the
-  reason is said. A worker that stays moves under the lead.
+  reason is said. A worker that stays is listed under the
+  closed mission. When only the proof is missing, the window lists the worker with
+  what becomes of it, and you choose with `↑` `↓` and `tab`: it stays (the choice
+  when you touch nothing), somebody **took it over**, or it is **set aside**. The
+  last two remove its worktree once the mission is closed, after volee checked it
+  again, and never its branch ([ADR 0058](../adr/0058-work-nobody-proved.md)).
 - **A coordinator that seems frozen**: listed as working, yet its latest
   hook is a stop and everything else of the mission rests. The window says so
   in yellow ("Needs your confirmation") and Enter is that confirmation. An
@@ -594,7 +600,12 @@ Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, o
 to have landed is listed there, with the stopped coordinator, under the mission that left it, and in **All**
 under **Closed missions**: `/` finds it too. It is never there while it runs, or
 while its lead is listed. It goes once its work is in the base, or in a pull
-request merged into the default branch. The same close can be asked of a lead,
+request merged into the default branch.
+
+A stopped worker launched with no mission, whose lead is no longer listed, is there
+too, under the name of that lead: `lead-developer (gone)`. The line then says
+`closed (N) · leads (N)`, and it goes back under its lead when that one is
+resumed. The same close can be asked of a lead,
 which runs `volee mission close` only when you ask it to.
 
 ## Ending an agent
@@ -623,6 +634,7 @@ how many can go.
 | `e` | Open it in your editor |
 | `c`, then `y` | Remove it |
 | `C`, then `y` | Remove all that can go |
+| `s`, then `y` | [Set aside](#work-nobody-took) work nobody took |
 | `f`, then `y` | Remove its builds |
 | `F`, then `y` | Remove the builds of all that no agent is in |
 | `p` | [What prepares](#preparing-a-project) its project |
@@ -658,6 +670,28 @@ request says that there is no proof yet. When you come back to the view, the
 last list is there while it is read again: an agent that ends, moves or changes
 branch has it read again too. What is dimmed is never a proof: `c`, then `y`,
 has the daemon read that worktree again, whole, before it removes it.
+
+### Work nobody took
+
+Work nothing proves keeps its worktree, for ever if nobody merges it. When you do
+not want it now, put it away: `s` here, or `space a z` on a stopped worker that a
+closed mission, or a lead that is gone, left. A window says how many commits its base
+does not have, and `y` removes the worktree. **The branch always stays**, at the same
+commit, and its line leaves the lists. The Journal keeps the command that takes the
+work up again: `git worktree add <folder> <branch>`, to run in its repository.
+
+Nothing is forced. It is refused, and says why, with uncommitted changes, with files git
+ignores that nothing else holds, while an agent or a program is in it, while its
+mission is open, or when the branch moved since you read it. Only you can: an agent
+that asks is refused.
+
+Somebody may have gone on with that work. volee says it under the selection, with how
+it knows: **deduced** when a branch or merged pull requests have each of its commits, even
+changed on the way, or **noted** when you or its coordinator said so (`volee release
+<worker> --taken-by <who>`). Once pull requests that took it over are merged, the worker
+leaves the lists, and Worktrees offers to remove its worktree with your yes. When
+nothing is known, volee may say how much of its lines the default branch has: a hint, not a
+proof ([ADR 0058](../adr/0058-work-nobody-proved.md)).
 
 ### The disk
 
@@ -696,6 +730,7 @@ project needs its install scripts, `i` adds them; the window names those of the 
 | `i` | Add the install scripts, or take them away again |
 | `e` | Write the commands yourself |
 | `1` to `9` | Copy this local file, or not |
+| `⇥` `⇧⇥`, then `space` | Go to the next or previous local file, and copy it or not: for those after the ninth |
 | `N` | Never prepare this project |
 
 From then on, the card of a new agent says `preparing · bun install · 12 s`, and

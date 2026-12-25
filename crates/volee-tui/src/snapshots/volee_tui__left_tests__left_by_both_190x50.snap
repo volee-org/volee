@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/left_tests.rs
+expression: shown
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ✓ nothing waits for you   ◇ 2 without a role     leads 1  ·  missions 1  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ ALL · 6 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ──────────────────── │ ┃      NAME                                     ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES                ┃
+│   ◆ lead-shop              ○ │ ┃                                                                                                                                                           ┃
+│                              │ ┃  ▾ ◆ lead-shop                                lead       idle         41 min  shop            main                Opus 5.5   38%                          ┃
+│ ▾ MISSIONS ───────────────── │ ┃      ◆ auth-refactor                          mission    working      7 min   shop-api        main                Opus 5.5   38%                          ┃
+│   ◆ auth-refactor          ● │ ┃  ▾ ON THEIR OWN                                                                                                                                           ┃
+│▸  ▸ closed (1) · leads (1)   │ ┃      ● nightly-deps                           on its own working      1 h     shop            deps                Opus 5.5   38%                          ┃
+│                              │ ┃      ○ try-ratatui                            on its own idle         52 min  sandbox         main                           ?                            ┃
+│ ▾ ON THEIR OWN ───────────── │ ┃▸ ▸ CLOSED MISSIONS, FORMER LEADS · 2 agents                                                                                                               ┃
+│   ● nightly-deps           ● │ ┃                                                                                                                                                           ┃
+│   ○ try-ratatui            ○ │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                                                           ┃
+╭──────────────────────────────╮ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ closed missions (1) · leads (1) ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ 2026-12-23  checkout             1 agent has work to look at · Sell more than one thing                                                                                                    │
+│ -           lead-developer (gone) 1 agent has work to look at ·                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│ ↵ unfold them in the rail                                                                                                                                                                  │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL                                                                                                                                       . 1 hidden   / filter   ␣ menu   ? help   q quit

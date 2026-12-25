@@ -29,10 +29,10 @@ use volee_daemon::{
 use volee_git::{Git, GitCli};
 use volee_harness::Harness;
 use volee_proto::act::{
-    Acted, AgentRef, Decide, DecideParams, Decision, EditorCommand, EditorParams, Fix, FixParams,
-    JournalLine, JournalList, JournalParams, ListWorktrees, Merge, MergeParams, RunIn,
-    TidyWorktree, UiSettings, WorkGet, WorkView, WorktreeList, WorktreeRow, WorktreesList,
-    WorktreesTidy,
+    Acted, AgentRef, Aside, Decide, DecideParams, Decision, EditorCommand, EditorParams, Fix,
+    FixParams, JournalLine, JournalList, JournalParams, ListWorktrees, Merge, MergeParams, RunIn,
+    SetAside, TidyWorktree, UiSettings, WorkGet, WorkView, WorktreeList, WorktreeRow,
+    WorktreesList, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
@@ -1179,6 +1179,10 @@ async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
         alive: false,
     })
     .await;
+    // It started there: a lead has no right on a worktree by a guess.
+    let start = json!({"hook_event_name": "SessionStart", "session_id": ID,
+        "cwd": daemon.worktree, "source": "startup"});
+    request(daemon.addr, "POST", "/hooks/SessionStart", Some(&start)).await;
     let work = read_work(&daemon).await;
     let tip = work.tip.unwrap();
     let listed = |id: &str, name: &str, cwd: &Path| ListedSession {
@@ -1434,6 +1438,356 @@ async fn a_worktree_whose_programs_cannot_be_read_is_never_removed() {
     let kept = client.call::<WorktreesTidy>(tidying(&row)).await.unwrap();
     assert!(!kept.ok && kept.message.contains("lsof"), "{kept:?}");
     assert!(daemon.worktree.is_dir());
+}
+
+/// Work nothing proves is put away on the person's word: the worktree goes, the
+/// branch stays, and the Journal says how to take it up again (ADR 0058).
+#[tokio::test]
+async fn the_person_sets_aside_work_nothing_proves() {
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), |sources| {
+        sources.programs = volee_mux::programs::read_machine;
+    })
+    .await;
+    let client = client(&daemon.socket).await;
+    let row = read_whole(&client).await;
+    assert!(row.unproven_only, "{row:?}");
+    let ask = |tip: Option<&str>, by: Option<&str>| {
+        client.call::<WorktreesSetAside>(SetAside {
+            // Any folder of it.
+            path: daemon.worktree.join("docs"),
+            tip: tip.map(str::to_owned),
+            taken_by: None,
+            by: by.map(str::to_owned),
+        })
+    };
+    let tip = rev(&daemon.repo, "feat/invoices");
+    let look = ask(None, None).await.unwrap();
+    assert!(look.ok && look.message.is_empty(), "{look:?}");
+    assert_eq!((&look.path, &look.repo), (&daemon.worktree, &daemon.repo));
+    assert_eq!((look.branch.as_str(), look.ahead), ("feat/invoices", 1));
+    assert_eq!(look.tip, tip);
+    let kept = |aside: Aside, why: &str| {
+        assert!(!aside.ok && aside.message.contains(why), "{aside:?}");
+        assert!(daemon.worktree.is_dir());
+    };
+
+    // No agent does it, not even one that is not listed.
+    kept(
+        ask(Some(&tip), Some("nobody")).await.unwrap(),
+        "nothing was set aside",
+    );
+    // Not what the person read.
+    let old = rev(&daemon.repo, "main");
+    kept(
+        ask(Some(&old), None).await.unwrap(),
+        "moved since you read it",
+    );
+    // Something nobody else has, or somebody inside.
+    let draft = daemon.worktree.join("draft");
+    std::fs::write(&draft, "x").unwrap();
+    kept(ask(Some(&tip), None).await.unwrap(), "uncommitted changes");
+    let exclude = daemon.repo.join(".git/info/exclude");
+    std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    std::fs::write(&exclude, "draft\n").unwrap();
+    kept(ask(None, None).await.unwrap(), "draft");
+    std::fs::remove_file(&draft).unwrap();
+    let mut shell = std::process::Command::new("sleep")
+        .arg("60")
+        .current_dir(&daemon.worktree)
+        .spawn()
+        .unwrap();
+    let busy = ask(Some(&tip), None).await.unwrap();
+    shell.kill().unwrap();
+    shell.wait().unwrap();
+    kept(busy, "runs in it");
+    // The main checkout is no worktree to put away.
+    let main = client
+        .call::<WorktreesSetAside>(SetAside {
+            path: daemon.repo.clone(),
+            tip: Some(rev(&daemon.repo, "main")),
+            ..SetAside::default()
+        })
+        .await
+        .unwrap();
+    kept(main, "the main checkout");
+
+    let done = client
+        .call::<WorktreesSetAside>(SetAside {
+            path: daemon.worktree.clone(),
+            tip: Some(tip.clone()),
+            taken_by: Some("invoices-2".to_owned()),
+            by: None,
+        })
+        .await
+        .unwrap();
+    assert!(done.ok && !daemon.worktree.exists(), "{done:?}");
+    assert!(
+        done.message
+            .starts_with("Set aside the work of feat/invoices, taken over (noted) by invoices-2: "),
+        "{done:?}"
+    );
+    assert_eq!(rev(&daemon.repo, "feat/invoices"), tip);
+    let entry = journal(&daemon).await.remove(0);
+    assert_eq!((entry.kind.as_str(), entry.ok), ("aside", true));
+    assert!(entry.message.contains(&tip), "{entry:?}");
+    let back = format!(
+        "git worktree add {} feat/invoices",
+        daemon.worktree.display()
+    );
+    assert!(entry.message.ends_with(&back), "{entry:?}");
+    // The command does what it says.
+    git(
+        &daemon.repo,
+        &[
+            "worktree",
+            "add",
+            "--quiet",
+            daemon.worktree.to_str().unwrap(),
+            "feat/invoices",
+        ],
+    );
+    assert!(daemon.worktree.join("docs/guide.md").is_file());
+}
+
+#[tokio::test]
+async fn work_that_landed_or_belongs_to_an_open_mission_is_not_set_aside() {
+    let daemon =
+        merged_worktree(|sources| sources.programs = volee_mux::programs::read_machine).await;
+    let client = client(&daemon.socket).await;
+    assert!(!read_whole(&client).await.unproven_only);
+    let ask = |path: &Path| {
+        client.call::<WorktreesSetAside>(SetAside {
+            path: path.to_owned(),
+            ..SetAside::default()
+        })
+    };
+    let landed = ask(&daemon.worktree).await.unwrap();
+    assert!(
+        !landed.ok && landed.message.contains("its work landed"),
+        "{landed:?}"
+    );
+    let crew = Crew::new().await;
+    let open = crew
+        .client
+        .call::<WorktreesSetAside>(SetAside {
+            path: crew.second.clone(),
+            ..SetAside::default()
+        })
+        .await
+        .unwrap();
+    assert!(
+        !open.ok && open.message.contains("mission refunds is open"),
+        "{open:?}"
+    );
+}
+
+/// Its last hook may name the main checkout: what it left is where it worked,
+/// and who went on with it is noted on its launch.
+#[tokio::test]
+async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
+    let crew = Crew::new().await;
+    for (event, dir) in [
+        ("UserPromptSubmit", &crew.second),
+        ("Stop", &crew.second),
+        ("SessionEnd", &crew.daemon.repo),
+    ] {
+        crew.hook("s-two", event, dir).await;
+    }
+    crew.list(&[]);
+    crew.client
+        .call::<RecordsCloseMission>(CloseMissionParams {
+            name: "refunds".to_owned(),
+            summary: String::new(),
+            by: None,
+            keep: vec!["s-two".to_owned()],
+            report: String::new(),
+            frozen: false,
+        })
+        .await
+        .unwrap();
+    let mut left = None;
+    for _ in 0..TRIES {
+        let agents = snapshot(&crew.daemon.socket).await.agents;
+        left = agents
+            .into_iter()
+            .find(|a| a.session_id == "s-two" && !a.alive && a.left_by.is_some());
+        if left.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let left = left.expect("what the mission left is listed");
+    assert_eq!(left.cwd, crew.daemon.repo);
+    assert_eq!(left.folder(), crew.second);
+    let ask = |tip: Option<String>, by: Option<&str>| {
+        crew.client.call::<WorktreesSetAside>(SetAside {
+            path: left.folder().to_owned(),
+            tip,
+            taken_by: by.map(str::to_owned),
+            by: None,
+        })
+    };
+    // Its session is in it until the next listing.
+    for _ in 0..TRIES {
+        if ask(None, None).await.unwrap().ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    // What only asks, or is refused, notes nothing.
+    assert!(ask(None, Some("three")).await.unwrap().ok);
+    let main = rev(&crew.daemon.repo, "main");
+    assert!(!ask(Some(main), Some("three")).await.unwrap().ok);
+    let store = Store::open(&Paths::rooted(crew.daemon.root.join("volee")).database()).unwrap();
+    let noted = store.all_launches().unwrap();
+    assert!(!noted.concat().contains("taken_by"), "{noted:?}");
+    let tip = rev(&crew.daemon.repo, "worktree-two");
+    let done = ask(Some(tip), Some("three")).await.unwrap();
+    assert!(done.ok && !crew.second.exists(), "{done:?}");
+    let noted = store.all_launches().unwrap();
+    assert!(
+        noted
+            .iter()
+            .any(|body| body.contains(r#""taken_by":"three""#)),
+        "{noted:?}"
+    );
+}
+
+/// Of a session volee gave no worktree: where it started is where it works,
+/// and a worktree it only went to is a guess.
+#[tokio::test]
+async fn the_folder_of_the_last_hook_is_not_where_a_session_works() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let mine = daemon.root.join("mine");
+    let nested = daemon.repo.join(".claude/worktrees/nested");
+    for (folder, branch) in [(&mine, "mine"), (&nested, "nested")] {
+        let folder = folder.to_str().unwrap();
+        git(
+            &daemon.repo,
+            &["worktree", "add", "-q", "-b", branch, folder],
+        );
+    }
+    let gone = daemon.repo.join(".claude/worktrees/gone");
+    let (repo, tree) = (&daemon.repo, &daemon.worktree);
+    let cases = [
+        ("s-main", tree, repo, tree, false),
+        ("s-other", tree, &mine, tree, false),
+        ("s-gone", tree, &gone, tree, false),
+        ("s-still", tree, tree, tree, false),
+        ("s-root", repo, repo, repo, false),
+        ("s-went", repo, &nested, &nested, true),
+    ];
+    let mut sessions = Vec::new();
+    for (id, start, last, ..) in cases {
+        for (event, dir) in [("SessionStart", start), ("Stop", last)] {
+            let body = json!({"hook_event_name": event, "session_id": id, "cwd": dir,
+                "source": "startup"});
+            let path = format!("/hooks/{event}");
+            request(daemon.addr, "POST", &path, Some(&body)).await;
+        }
+        sessions.push(listed(id, last, pid()));
+    }
+    daemon.harness.set(sessions);
+    let mut agents = Vec::new();
+    for _ in 0..TRIES {
+        agents = snapshot(&daemon.socket).await.agents;
+        if cases.iter().all(|case| {
+            let mut agents = agents.iter();
+            agents.any(|a| a.session_id == case.0 && a.alive && a.cwd == *case.2)
+        }) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    for (id, _, last, works, guessed) in cases {
+        let agent = agents.iter().find(|a| a.session_id == id);
+        let agent = agent.unwrap_or_else(|| panic!("{id}: {agents:?}"));
+        assert_eq!(&agent.cwd, last, "{id}");
+        assert_eq!(agent.folder(), works, "{id}");
+        assert_eq!(agent.place_guessed, guessed, "{id}");
+    }
+}
+
+/// A worker that left a commit and ran its last command elsewhere is listed and
+/// proposed with that commit. Only one with nothing left is started by its name.
+#[tokio::test]
+async fn what_a_stopped_worker_left_is_read_where_it_works() {
+    let crew = Crew::new().await;
+    let repo = &crew.daemon.repo;
+    let cases = ["s-left", "s-moved", "s-idle"];
+    let tree = |id: &str| crew.daemon.root.join(id);
+    for id in cases {
+        let (folder, branch) = (tree(id), format!("worktree-{id}"));
+        let folder_text = folder.to_str().unwrap();
+        git(
+            repo,
+            &["worktree", "add", "-q", "-b", &branch, folder_text, "main"],
+        );
+        let record = of_mission(&crew.daemon, Place::Worker, id, id);
+        crew.client.call::<RecordsPut>(record).await.unwrap();
+    }
+    let other = crew.daemon.root.join("other");
+    let folder = other.to_str().unwrap();
+    git(
+        repo,
+        &["worktree", "add", "-q", "-b", "other", folder, "main"],
+    );
+    for id in ["s-left", "s-moved"] {
+        std::fs::write(tree(id).join("left.rs"), "1\n").unwrap();
+        git(&tree(id), &["add", "."]);
+        git(&tree(id), &["commit", "-qm", "left"]);
+    }
+    let hook = async |id: &str, name: &str, dir: &Path| {
+        let body = json!({"hook_event_name": name, "session_id": id, "cwd": dir,
+            "source": "resume", "last_assistant_message": "Done."});
+        let path = format!("/hooks/{name}");
+        request(crew.daemon.addr, "POST", &path, Some(&body)).await;
+    };
+    for id in cases {
+        hook(id, "SessionStart", &tree(id)).await;
+        hook(id, "UserPromptSubmit", &tree(id)).await;
+    }
+    hook("s-moved", "SessionStart", &other).await;
+    hook("s-left", "Stop", repo).await;
+    hook("s-moved", "Stop", &other).await;
+    hook("s-idle", "Stop", &tree("s-idle")).await;
+    let ended = |id: &str| ListedSession {
+        alive: false,
+        pid: None,
+        ..listed(id, repo, pid())
+    };
+    crew.daemon.harness.set(cases.map(ended).into());
+    let has =
+        |rows: &[volee_proto::again::Again], id: &str| rows.iter().any(|r| r.session_id == id);
+    let mut seen = snapshot(&crew.daemon.socket).await;
+    for _ in 0..TRIES {
+        if cases
+            .iter()
+            .all(|id| has(&seen.again, id) || has(&seen.rested, id))
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        seen = snapshot(&crew.daemon.socket).await;
+    }
+    assert!(has(&seen.again, "s-left"), "{seen:?}");
+    assert!(has(&seen.again, "s-moved"), "{seen:?}");
+    assert!(has(&seen.rested, "s-idle"), "{seen:?}");
+    let agent = |id: &str| seen.agents.iter().find(|a| a.session_id == id).unwrap();
+    let left = agent("s-left");
+    assert_eq!(left.folder(), tree("s-left"));
+    assert_eq!(left.changes.unwrap().ahead, 1);
+    // It started again elsewhere: which one is its own is a guess.
+    let moved = agent("s-moved");
+    assert_eq!((moved.folder(), moved.place_guessed), (&*other, true));
 }
 
 /// What the list keeps from an earlier reading is shown, and proves nothing.
@@ -1804,6 +2158,7 @@ async fn two_workers_share_the_branch_of_their_mission() {
                 session_id: "s-two".to_owned(),
                 step,
                 by: by.map(str::to_owned),
+                ..ReleaseParams::default()
             })
             .await
             .unwrap()
@@ -1820,6 +2175,23 @@ async fn two_workers_share_the_branch_of_their_mission() {
                 refused.message
             );
         }
+    }
+    // Unless somebody went on with it: its coordinator says so, not another
+    // worker, and not of nobody.
+    let taken = async |by: Option<&str>, taker: &str| {
+        let params = ReleaseParams {
+            session_id: "s-two".to_owned(),
+            taken_by: Some(taker.to_owned()),
+            by: by.map(str::to_owned),
+            ..ReleaseParams::default()
+        };
+        client.call::<MissionRelease>(params).await.unwrap()
+    };
+    assert!(taken(Some("s-coord"), "one").await.ok);
+    assert!(taken(None, "one").await.ok);
+    for (by, taker) in [("s-one", "one"), ("s-coord", "two"), ("s-coord", " ")] {
+        let refused = taken(Some(by), taker).await;
+        assert!(refused.message.starts_with("refused: "), "{refused:?}");
     }
     git(
         &second.folder,
@@ -2126,6 +2498,7 @@ impl Crew {
             session_id: who.to_owned(),
             step,
             by: None,
+            ..ReleaseParams::default()
         };
         self.client.call::<MissionRelease>(params).await.unwrap()
     }
@@ -2304,4 +2677,62 @@ async fn a_session_being_released_is_nobody_elses() {
             .starts_with("its session ended, but one is not released: "),
         "{said:?}"
     );
+}
+
+/// Closing has its own rule: it is checked for each worktree, whoever asks and
+/// whatever they say (ADRs 0028 and 0050).
+#[tokio::test]
+async fn closing_a_mission_removes_only_what_is_its_own_and_proven() {
+    let crew = Crew::new().await;
+    assert!(crew.deliver().await.ok);
+    // Nothing of its own, so it could go: nobody's of the mission.
+    let mine = crew.daemon.root.join("mine");
+    let folder = mine.to_str().unwrap();
+    git(
+        &crew.daemon.repo,
+        &["worktree", "add", "-q", "-b", "mine", folder, "main"],
+    );
+    crew.list(&["s-coord", "s-one"]);
+    let tidy = async |path: &Path, by: Option<&str>, not_noted: bool| {
+        let params = TidyWorktree {
+            repo: crew.daemon.repo.clone(),
+            path: path.to_owned(),
+            closing: Some("refunds".to_owned()),
+            by: by.map(str::to_owned),
+            not_noted,
+            ..TidyWorktree::default()
+        };
+        crew.client.call::<WorktreesTidy>(params).await.unwrap()
+    };
+    for (path, by, not_noted, why) in [
+        (&crew.second, Some("made-up"), false, "refused: "),
+        (&crew.second, Some("s-one"), false, "refused: "),
+        // Before it is released, its coordinator closes nothing.
+        (&crew.second, Some("s-coord"), false, "refused: "),
+        (&crew.second, None, true, "refused: closing a mission"),
+        (&mine, None, false, "refused: nothing says"),
+    ] {
+        let said = tidy(path, by, not_noted).await;
+        assert!(
+            !said.ok && said.message.starts_with(why),
+            "{by:?}: {said:?}"
+        );
+        assert!(path.exists(), "{by:?}");
+    }
+    // Once released, its coordinator puts its worktree away.
+    for _ in 0..TRIES {
+        if crew.release("s-two", ReleaseStep::Done).await.ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let mut said = tidy(&crew.second, Some("s-coord"), false).await;
+    for _ in 0..TRIES {
+        if said.ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        said = tidy(&crew.second, Some("s-coord"), false).await;
+    }
+    assert!(said.ok && !crew.second.exists(), "{said:?}");
 }

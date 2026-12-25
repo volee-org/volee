@@ -18,7 +18,8 @@ pub(crate) struct Row {
 }
 
 pub(crate) fn parent_of<'a>(app: &'a App, agent: &UiAgent) -> Option<&'a UiAgent> {
-    app.agent(agent.parent.as_deref()?).filter(|p| app.shown(p))
+    app.agent(agent.parent.as_deref()?)
+        .filter(|p| app.shown(p) && app.hangs(agent, p))
 }
 
 /// The top of the tree `agent` is in.
@@ -40,7 +41,7 @@ pub(crate) fn children<'a>(app: &'a App, agent: &UiAgent) -> Vec<&'a UiAgent> {
         .snapshot
         .agents
         .iter()
-        .filter(|a| a.parent.as_deref() == Some(&agent.session_id) && app.shown(a))
+        .filter(|a| app.hangs(a, agent) && app.shown(a))
         .collect();
     children.sort_by_key(|a| (a.place, App::name(a), a.session_id.clone()));
     children
@@ -63,9 +64,9 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
         return Vec::new();
     };
     let root = root_of(app, first);
-    if let Some(mission) = app.left_under(root) {
+    if let Some(from) = app.left_under(root) {
         let left = app.closed_missions();
-        let of = left.into_iter().find(|m| m.name == mission);
+        let of = left.into_iter().find(|m| m.from == from);
         let mut agents = of.map_or_else(|| vec![root], |m| m.agents);
         // One under another of them is drawn there.
         agents.retain(|a| parent_of(app, a).is_none());

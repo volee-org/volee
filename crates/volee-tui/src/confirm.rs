@@ -60,7 +60,11 @@ impl App {
             return (!matches!(prompt, Prompt::Whole(_))).then(|| (format!("{prompt:?}"), YES));
         }
         let keys = match &self.act.mode {
-            Mode::Merge { .. } | Mode::Tidy { .. } | Mode::Ignore { .. } | Mode::End { .. } => YES,
+            Mode::Merge { .. }
+            | Mode::Tidy { .. }
+            | Mode::Aside(_)
+            | Mode::Ignore { .. }
+            | Mode::End { .. } => YES,
             Mode::Again { ask, .. } if ask.is_empty() => {
                 let keys = Keys {
                     commits: "xa",

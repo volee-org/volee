@@ -89,6 +89,29 @@ pub(crate) struct MissionWorker {
     pub(crate) mission: String,
 }
 
+impl MissionWorker {
+    /// The places the open launches name: the workers, whatever the repository
+    /// and the branch, then the branches the missions have.
+    pub(crate) fn all(launches: Vec<LaunchRecord>) -> Vec<Self> {
+        let (mut workers, mut trees) = (Vec::new(), Vec::new());
+        for record in launches {
+            let of = |cwd, mission| Self {
+                cwd,
+                name: record.name.clone(),
+                mission,
+            };
+            for tree in record.trees.unwrap_or_default() {
+                trees.push(of(tree.repo, record.name.clone()));
+            }
+            if let (None, Some(mission)) = (record.left_by, record.mission) {
+                workers.push(of(record.cwd, mission));
+            }
+        }
+        workers.append(&mut trees);
+        workers
+    }
+}
+
 /// The actions, and the store of the journal they write to.
 pub(crate) struct Actions {
     store: Mutex<Store>,
@@ -360,31 +383,8 @@ impl Actions {
     /// is of no mission any more.
     pub(crate) fn mission_workers(&self) -> Vec<MissionWorker> {
         let launches = self.lock().open_launches().unwrap_or_default();
-        let trees = launches
-            .iter()
-            .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
-            .flat_map(|record| {
-                let name = record.name;
-                let trees = record.trees.unwrap_or_default().into_iter();
-                trees.map(move |tree| MissionWorker {
-                    cwd: tree.repo,
-                    name: name.clone(),
-                    mission: name.clone(),
-                })
-            });
-        launches
-            .iter()
-            .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
-            .filter(|record| record.left_by.is_none())
-            .filter_map(|record| {
-                Some(MissionWorker {
-                    cwd: record.cwd,
-                    name: record.name,
-                    mission: record.mission?,
-                })
-            })
-            .chain(trees)
-            .collect()
+        let read = |body: &String| serde_json::from_str(body).ok();
+        MissionWorker::all(launches.iter().filter_map(read).collect())
     }
 
     /// Reads the agents again after an action.

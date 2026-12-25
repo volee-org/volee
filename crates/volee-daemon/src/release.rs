@@ -47,7 +47,14 @@ pub(crate) fn looking(shared: &Shared, params: Looking) -> Empty {
 
 /// Whether `caller` may release the worker of `record`: the person, the
 /// coordinator of its mission, or the lead above it.
-fn may(snapshot: &Snapshot, caller: &Caller, record: &LaunchRecord) -> Result<(), String> {
+/// With `taken`, it is not delivered: whoever leads the mission answers for it,
+/// and a lead further up does not.
+pub(crate) fn may(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    record: &LaunchRecord,
+    taken: bool,
+) -> Result<(), String> {
     let session = match caller {
         Caller::Person => return Ok(()),
         Caller::Agent(session) => session,
@@ -62,8 +69,14 @@ fn may(snapshot: &Snapshot, caller: &Caller, record: &LaunchRecord) -> Result<()
     let worker = record.session_id.as_deref().unwrap_or_default();
     let leads = asks.is_some_and(|a| a.place == Place::Lead)
         && delegation::is_under(snapshot, session, worker, record.parent.as_deref());
-    if coordinates || leads {
+    if coordinates || (leads && !taken) {
         Ok(())
+    } else if leads {
+        Err(format!(
+            "refused: only the coordinator of its mission or the person says that somebody went on \
+             with the work of {}",
+            record.name
+        ))
     } else {
         Err(format!(
             "refused: only the coordinator of its mission, the lead above it or the person \
@@ -92,7 +105,8 @@ fn busy(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
 }
 
 /// Why what it did would be lost, from its folder.
-fn undelivered(git: &GitCli, seat: &Seat) -> Result<(), String> {
+/// With `taken`, somebody went on with its commits, and its branch keeps them.
+fn undelivered(git: &GitCli, seat: &Seat, taken: bool) -> Result<(), String> {
     if !seat.folder.is_dir() {
         return Ok(());
     }
@@ -107,6 +121,12 @@ fn undelivered(git: &GitCli, seat: &Seat) -> Result<(), String> {
             many => format!(" and {} more", many - 1),
         };
         return Err(format!("not committed in its worktree: {first}{more}"));
+    }
+    if taken && seat.own {
+        return match git.current_branch(&seat.folder).map_err(said)? {
+            Some(_) => Ok(()),
+            None => Err("it is on no branch: nothing would keep its commits".to_owned()),
+        };
     }
     // What is committed on no branch, or on another one, is not delivered.
     if git.delivered(&seat.folder, &seat.branch).map_err(said)? {
@@ -155,8 +175,16 @@ pub(crate) async fn release(
                 .to_owned(),
         );
     };
-    if let Err(why) = may(&snapshot, &caller, &record) {
+    let taken_by = match crate::set_aside::taker(params.taken_by.as_deref()) {
+        Ok(by) => by,
+        Err(why) => return refused(format!("refused: {why}")),
+    };
+    let taken_by = taken_by.as_deref();
+    if let Err(why) = may(&snapshot, &caller, &record, taken_by.is_some()) {
         return refused(why);
+    }
+    if taken_by == Some(record.name.as_str()) {
+        return refused("refused: it cannot have taken its own work over".to_owned());
     }
     let session = record.session_id.clone().unwrap_or(params.session_id);
     let person = caller == Caller::Person;
@@ -184,7 +212,16 @@ pub(crate) async fn release(
             tell_reports(shared, &session, false, &snapshot).await?;
         }
     } else {
-        if let Some(why) = holds(shared, &snapshot, &session, &record, step, person).await? {
+        if let Some(why) = holds(
+            shared,
+            &snapshot,
+            &session,
+            (&record, taken_by),
+            step,
+            person,
+        )
+        .await?
+        {
             if step != ReleaseStep::Check {
                 let_go();
             }
@@ -192,7 +229,9 @@ pub(crate) async fn release(
         }
         match step {
             ReleaseStep::Ends => tell_reports(shared, &session, true, &snapshot).await?,
-            ReleaseStep::Done => done(shared, &caller, &snapshot, &session, &record).await?,
+            ReleaseStep::Done => {
+                done(shared, &caller, &snapshot, &session, (&record, taken_by)).await?;
+            }
             _ => {}
         }
     }
@@ -232,7 +271,7 @@ async fn holds(
     shared: &Arc<Shared>,
     snapshot: &Snapshot,
     session: &str,
-    record: &LaunchRecord,
+    (record, taken_by): (&LaunchRecord, Option<&str>),
     step: ReleaseStep,
     person: bool,
 ) -> Result<Option<String>, DaemonError> {
@@ -270,7 +309,8 @@ async fn holds(
     let Some(seat) = record.seat.clone() else {
         return Ok(None);
     };
-    blocking(move || undelivered(&GitCli::new(), &seat).err()).await
+    let taken = taken_by.is_some();
+    blocking(move || undelivered(&GitCli::new(), &seat, taken).err()).await
 }
 
 /// The reports must not start it again (ADR 0030).
@@ -298,7 +338,7 @@ async fn done(
     caller: &Caller,
     snapshot: &Snapshot,
     session: &str,
-    record: &LaunchRecord,
+    (record, taken_by): (&LaunchRecord, Option<&str>),
 ) -> Result<(), DaemonError> {
     if record.done_at.is_some() {
         return Ok(());
@@ -306,9 +346,14 @@ async fn done(
     let store = crate::ui::launch_store(shared)?;
     let now = crate::acts::now_ms();
     let id = record.id.clone();
-    blocking(move || store.rewrite(&id, |record| record.done_at = Some(now)))
-        .await?
-        .map_err(DaemonError::Unavailable)?;
+    let taker = taken_by.map(str::to_owned);
+    let written = blocking(move || {
+        store.rewrite(&id, |record| {
+            record.done_at = Some(now);
+            record.taken_by = taker.or(record.taken_by.take());
+        })
+    });
+    written.await?.map_err(DaemonError::Unavailable)?;
     crate::ui::launches_changed(shared);
     let by = match caller {
         Caller::Agent(id) => snapshot
@@ -331,10 +376,14 @@ async fn done(
             ok: true,
             automatic: *caller != Caller::Person,
             message: &format!(
-                "{} released by {by}: its work is in {}. Its conversation stays: in {}, claude \
+                "{} released by {by}: {}. Its conversation stays: in {}, claude \
                  --resume {session}",
                 record.name,
-                seat.branch,
+                match taken_by {
+                    Some(taker) =>
+                        format!("its work is taken over by {taker}, and its branch stays"),
+                    None => format!("its work is in {}", seat.branch),
+                },
                 seat.folder.display()
             ),
         });

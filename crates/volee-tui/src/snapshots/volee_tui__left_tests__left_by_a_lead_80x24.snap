@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/left_tests.rs
+expression: shown
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees           rex
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ ALL · 5 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
+┃                                                                              ┃
+┃  ▾ ◆ lead-shop         idle         41 min  shop       38%                   ┃
+┃      ◆ auth-refactor   working      7 min   shop-api   38%                   ┃
+┃  ▾ ON THEIR OWN                                                              ┃
+┃      ● nightly-deps    working      1 h     shop       38%                   ┃
+┃      ○ try-ratatui     idle         52 min  sandbox    ?                     ┃
+┃  ▾ FORMER LEADS                                                              ┃
+┃▸     ◌ web-checkout    ended        3 min   shop-web   22%   +96 −4 ↑1       ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · web-checkout · ended ──────────────────────────────────── 3 min ─╮
+│ Its process ended.                                                           │
+│                                                                              │
+│                                                                              │
+│ shop-web · feat/checkout · left by the former lead lead-developer            │
+│ w Write    d Diff    L Link    o Open its card    space a z Set aside        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ALL   web-checkout            . 1 hidden   o open   ␣ menu   ? help   q quit

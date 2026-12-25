@@ -352,6 +352,22 @@ pub(crate) fn may_forget(
     of_its_own(snapshot, caller, mission, &sessions, CLOSES)
 }
 
+/// Whether `caller` may set aside work nothing proves (ADR 0058): the person
+/// only. Opening it to a lead is this function's to decide, and nobody else's.
+pub(crate) fn may_set_aside(caller: &Caller) -> Result<(), String> {
+    match caller {
+        Caller::Person => Ok(()),
+        Caller::Agent(_) => Err("refused: only the person sets work aside. They do it in \
+                                 volee, with `s` in their Worktrees view"
+            .to_owned()),
+        Caller::Unknown => Err(
+            "nothing was set aside: volee could not tell whether the person \
+                                asks (the running programs could not be read). Try again"
+                .to_owned(),
+        ),
+    }
+}
+
 /// Whether `caller` may decide for the person with the interface's own call:
 /// a permission, or a question without the check of its role that
 /// `decisions.answer` makes.

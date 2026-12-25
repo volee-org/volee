@@ -628,6 +628,60 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
 }
 
 #[test]
+fn a_worktree_that_only_lacks_a_proof_can_be_set_aside() {
+    let mut app = app();
+    keys(&mut app, "5");
+    let row = |branch: &str, only: bool| WorktreeRow {
+        repo: "/w/shop".into(),
+        repo_name: "shop".to_owned(),
+        path: format!("/w/shop-{branch}").into(),
+        branch: Some(branch.to_owned()),
+        kept_because: Some("no proof that its work landed".to_owned()),
+        unproven_only: only,
+        ..WorktreeRow::default()
+    };
+    let list = |rows| {
+        Reply::Worktrees(WorktreeList {
+            rows,
+            ..WorktreeList::default()
+        })
+    };
+    app.reply(list(vec![row("left", true)]));
+    assert!(screen(&mut app).contains("s set aside"));
+    let look = volee_proto::act::SetAside {
+        path: "/w/shop-left".into(),
+        ..volee_proto::act::SetAside::default()
+    };
+    assert_eq!(keys(&mut app, "s"), Some(Effect::Call(Call::Aside(look))));
+    app.reply(Reply::Aside(volee_proto::act::Aside {
+        message: "Kept: sleep (pid 7) runs in it".to_owned(),
+        ..volee_proto::act::Aside::default()
+    }));
+    assert!(screen(&mut app).contains("sleep (pid 7) runs in it"));
+    key(&mut app, KeyCode::Esc);
+    let of = WorktreeRow {
+        mission: Some("refunds".to_owned()),
+        ..row("left", true)
+    };
+    let unread = WorktreeRow {
+        unread: true,
+        ..row("left", true)
+    };
+    let cases = [
+        (row("left", false), "no proof that its work landed"),
+        (of, "the mission refunds is open"),
+        (unread, "still being read"),
+    ];
+    for (row, why) in cases {
+        app.reply(list(vec![row]));
+        assert!(!screen(&mut app).contains("s set aside"), "{why}");
+        assert_eq!(keys(&mut app, "s"), None);
+        let shown = screen(&mut app);
+        assert!(shown.contains(why), "{why}\n{shown}");
+    }
+}
+
+#[test]
 fn the_request_windows() {
     let mut app = app();
     keys(&mut app, "o");

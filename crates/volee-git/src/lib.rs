@@ -79,6 +79,7 @@ mod parse;
 mod remote;
 mod replay;
 pub mod sensitive;
+mod taken;
 
 pub use cli::GitCli;
 pub use error::{GitError, MergeRefusal, RemovalRefusal};
@@ -89,6 +90,7 @@ pub use forge::{
 pub use mission::{AdvanceRefusal, Advanced};
 pub use remote::RepoSlug;
 pub use replay::{Replay, all_taken_back, taken_back};
+pub use taken::{Carried, Content, lines_in};
 
 /// Everything volee asks of git.
 ///

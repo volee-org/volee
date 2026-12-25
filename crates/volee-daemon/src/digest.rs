@@ -173,6 +173,9 @@ pub(crate) struct Digest {
     pub(crate) cuts: Vec<i64>,
     /// Where its last start was.
     pub(crate) started_in: Option<String>,
+    /// Where its first start volee knows of was: started again elsewhere, it may
+    /// have left work there.
+    pub(crate) first_started_in: Option<String>,
     /// The effort of its last turn.
     pub(crate) effort: Option<String>,
     /// The newest prompt or tool call: its number and time.
@@ -249,7 +252,15 @@ impl Digest {
                 // worktree says that it starts in its repository.
                 let inside = self.started_in.as_deref().zip(event.cwd.as_deref());
                 let inside = inside.is_some_and(|(was, now)| Path::new(was).starts_with(now));
-                if !(inside && text(&payload, "source") == Some("resume")) {
+                let source = text(&payload, "source");
+                // The same conversation goes on, wherever its last command was.
+                let goes_on =
+                    self.started_in.is_some() && matches!(source, Some("compact" | "clear"));
+                if self.first_started_in.is_none() {
+                    let first = self.started_in.as_ref().or(event.cwd.as_ref());
+                    self.first_started_in = first.cloned();
+                }
+                if !(goes_on || inside && source == Some("resume")) {
                     self.started_in.clone_from(&event.cwd);
                 }
                 self.start(&payload);

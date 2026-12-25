@@ -65,6 +65,7 @@ impl Column {
             Self::Where if agent.background => ("background".to_owned(), dim),
             Self::Where => {
                 let mission = agent.mission.as_deref().or(app.left_by(agent));
+                let mission = mission.or(agent.former_lead.as_deref());
                 (mission.unwrap_or_default().to_owned(), dim)
             }
         }
@@ -160,18 +161,26 @@ fn drop_until(columns: &mut Vec<(Column, u16)>, room: u16, order: &[Column]) {
 const LEAST: u16 = 18;
 
 /// The words of a row that is no agent.
-fn heading(id: &str) -> &'static str {
-    if id == crate::app::CLOSED {
-        "CLOSED MISSIONS"
+fn heading(app: &App, id: &str) -> &'static str {
+    if id != crate::app::CLOSED {
+        return Section::Own.title();
+    }
+    let closed = app.closed_missions();
+    let lead = |m: &crate::app::ClosedMission<'_>| matches!(m.from, crate::app::Left::Lead(_));
+    let with_agents = || closed.iter().filter(|m| !m.agents.is_empty());
+    if with_agents().all(lead) {
+        "FORMER LEADS"
+    } else if with_agents().any(lead) {
+        "CLOSED MISSIONS, FORMER LEADS"
     } else {
-        Section::Own.title()
+        "CLOSED MISSIONS"
     }
 }
 
 /// The width of the longest name with its indent, its marks and one space.
 fn name_width(app: &App, items: &[Item], fold: fn(&Item) -> String) -> u16 {
     let widest = items.iter().map(|item| {
-        let heading = || heading(&item.id).to_owned();
+        let heading = || heading(app, &item.id).to_owned();
         let name = app.agent(&item.id).map_or_else(heading, App::name);
         2 * item.depth + 4 + name.width() + fold(item).width() + 1
     });
@@ -255,7 +264,7 @@ fn name(app: &App, buffer: &mut Buffer, x: u16, y: u16, width: u16, item: &Item)
         } else {
             bold(theme::MAUVE)
         };
-        (heading(&item.id).to_owned(), style, 2)
+        (heading(app, &item.id).to_owned(), style, 2)
     };
     // What is hidden is said in words if they fit, and the name is cut first.
     let room = room.saturating_sub(at + 1);
@@ -310,7 +319,12 @@ fn table(
         if Some(&item.id) == app.selected.as_ref() {
             put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
         }
-        name(app, buffer, left, y, name_width, item);
+        // A heading has no other column.
+        let room = match app.agent(&item.id) {
+            Some(_) => name_width,
+            None => inside.width.saturating_sub(2),
+        };
+        name(app, buffer, left, y, room, item);
         if let Some(agent) = app.agent(&item.id) {
             let mut x = left + name_width;
             for (column, width) in columns {

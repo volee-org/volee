@@ -76,6 +76,10 @@ pub struct ReleaseParams {
     pub session_id: String,
     /// The step.
     pub step: ReleaseStep,
+    /// Who went on with its work: what it committed does not have to be in the
+    /// branch of the mission, and its worktree stays (ADR 0058).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_by: Option<String>,
     /// The session of the agent that asks, as it says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,

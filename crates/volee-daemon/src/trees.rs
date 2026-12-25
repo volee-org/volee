@@ -142,6 +142,13 @@ impl Bases {
             .collect()
     }
 
+    /// The place given to `session`, by its last launch.
+    pub(crate) fn seat_of(&self, session: &str) -> Option<&Seat> {
+        let of =
+            |(record, _): &&(LaunchRecord, Seat)| record.session_id.as_deref() == Some(session);
+        self.workers.iter().rfind(of).map(|(_, seat)| seat)
+    }
+
     /// Whether `session` is a worker of a mission with one branch: its work is
     /// shown with the mission, not on it.
     pub(crate) fn has_seat(&self, session: &str) -> bool {

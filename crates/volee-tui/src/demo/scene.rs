@@ -299,6 +299,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
     );
     Snapshot {
         looks_again: true,
+        rested: Vec::new(),
         again: Vec::new(),
         settled: Vec::new(),
         lead_answers: false,
@@ -598,8 +599,10 @@ fn worktree(
         holds_ignored: false,
         unread: false,
         unproven: None,
+        unproven_only: !main && delivered.is_none() && agent.is_none(),
         if_agreed: None,
-        mission: None,
+        taken_by: None,
+        mission: branch.starts_with("refunds-").then(|| "refunds".to_owned()),
         branches: Vec::new(),
         kept_because: match (main, delivered, agent) {
             (true, ..) => Some("it is the main checkout".to_owned()),

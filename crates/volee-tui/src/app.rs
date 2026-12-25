@@ -9,6 +9,7 @@ use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::{Position, Rect};
+use unicode_width::UnicodeWidthStr;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::prepare::Phase;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
@@ -104,9 +105,29 @@ impl Section {
     }
 }
 
-/// A mission that was closed, with the stopped agents listed under it.
+/// What left a stopped agent behind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Left<'a> {
+    /// A closed mission, by its name.
+    Mission(&'a str),
+    /// A lead that is no longer listed, which had asked for it with no mission.
+    Lead(&'a str),
+}
+
+impl Left<'_> {
+    /// How the lists name it.
+    pub(crate) fn title(self) -> String {
+        match self {
+            Self::Mission(name) => name.to_owned(),
+            Self::Lead(name) => format!("{name} (gone)"),
+        }
+    }
+}
+
+/// A mission that was closed or a lead that is gone, with the stopped agents
+/// listed under it.
 pub(crate) struct ClosedMission<'a> {
-    pub(crate) name: &'a str,
+    pub(crate) from: Left<'a>,
     /// `None` when the daemon no longer sends it: they are many.
     pub(crate) card: Option<&'a MissionCard>,
     pub(crate) agents: Vec<&'a UiAgent>,
@@ -705,6 +726,7 @@ impl App {
                 Some(Self::name(agent)),
                 agent.repo.clone(),
                 agent.branch.clone(),
+                agent.former_lead.clone(),
             ]
             .into_iter()
             .flatten()
@@ -725,10 +747,10 @@ impl App {
     /// only an agent they left names, which the daemon no longer sends.
     pub(crate) fn closed_missions(&self) -> Vec<ClosedMission<'_>> {
         let wanted = self.filter.to_lowercase();
-        let mut left: BTreeMap<&str, Vec<&UiAgent>> = BTreeMap::new();
+        let mut left: BTreeMap<Left<'_>, Vec<&UiAgent>> = BTreeMap::new();
         for agent in self.snapshot.agents.iter().filter(|a| self.shown(a)) {
-            if let Some(name) = self.left_under(agent) {
-                left.entry(name).or_default().push(agent);
+            if let Some(from) = self.left_under(agent) {
+                left.entry(from).or_default().push(agent);
             }
         }
         for agents in left.values_mut() {
@@ -740,37 +762,84 @@ impl App {
                 continue;
             }
             // Two missions of one name: the last one has them.
-            let agents = left.remove(card.name.as_str()).unwrap_or_default();
+            let from = Left::Mission(&card.name);
+            let agents = left.remove(&from).unwrap_or_default();
             if !agents.is_empty() || card.name.to_lowercase().contains(&wanted) {
                 closed.push(ClosedMission {
-                    name: &card.name,
+                    from,
                     card: Some(card),
                     agents,
                 });
             }
         }
-        closed.extend(left.into_iter().map(|(name, agents)| ClosedMission {
-            name,
+        closed.extend(left.into_iter().map(|(from, agents)| ClosedMission {
+            from,
             card: None,
             agents,
         }));
         closed
     }
 
-    /// The closed mission an agent is listed under, not on its own: it stopped,
-    /// that mission left it, and nobody else listed is above or under it (ADR 0056).
-    pub(crate) fn left_under<'a>(&self, agent: &'a UiAgent) -> Option<&'a str> {
-        let left_by = self.left_by(agent)?;
+    /// How many of them are missions, and leads that are gone, in words:
+    /// `closed (2) · leads (1)`, shorter when that takes more than `room`
+    /// columns: the numbers are never cut.
+    pub(crate) fn closed_words(&self, room: usize) -> String {
+        let closed = self.closed_missions();
+        let leads = |m: &&ClosedMission<'_>| matches!(m.from, Left::Lead(_));
+        let leads = closed.iter().filter(leads).count();
+        match (closed.len() - leads, leads) {
+            (missions, 0) => format!("closed ({missions})"),
+            (0, leads) => format!("former leads ({leads})"),
+            (missions, leads) => {
+                let long = format!("closed ({missions}) · leads ({leads})");
+                if long.width() <= room {
+                    return long;
+                }
+                let short = format!("closed {missions}, leads {leads}");
+                if short.width() <= room {
+                    return short;
+                }
+                format!("closed {missions}+{leads}")
+            }
+        }
+    }
+
+    /// What an agent is listed under, not on its own: it stopped, a closed
+    /// mission or a lead that is gone left it, and nobody else that runs is
+    /// above it, nor is anybody listed under it (ADR 0056).
+    pub(crate) fn left_under<'a>(&self, agent: &'a UiAgent) -> Option<Left<'a>> {
+        let from = self.left_from(agent)?;
         // Another one that the same mission left goes there too.
-        let other = |a: &UiAgent| self.listed(a) && self.left_by(a) != Some(left_by);
+        let other = |a: &UiAgent| self.listed(a) && self.left_from(a) != Some(from);
         let above = agent.parent.as_deref().and_then(|id| self.agent(id));
         let holds = |a: &UiAgent| a.parent.as_deref() == Some(&agent.session_id) && other(a);
         (!agent.alive
             && matches!(agent.place, Place::Worker | Place::Own)
             && !self.own_status(agent).waits_for_you()
-            && !above.is_some_and(other)
+            && !above.is_some_and(|a| a.alive && other(a))
             && !self.snapshot.agents.iter().any(holds))
-        .then_some(left_by)
+        .then_some(from)
+    }
+
+    /// Whether it was left behind with work the person has still to read: it
+    /// is then listed with what is finished.
+    pub(crate) fn left_unread(&self, agent: &UiAgent) -> bool {
+        !agent.alive && agent.finished && self.left_from(agent).is_some()
+    }
+
+    /// What left an agent behind, whether it is listed there or not.
+    fn left_from<'a>(&self, agent: &'a UiAgent) -> Option<Left<'a>> {
+        let lead = || agent.former_lead.as_deref().map(Left::Lead);
+        self.left_by(agent).map(Left::Mission).or_else(lead)
+    }
+
+    /// Whether `child` is drawn under `parent`, which its record names: what a
+    /// closed mission left is under that mission instead.
+    pub(crate) fn hangs(&self, child: &UiAgent, parent: &UiAgent) -> bool {
+        child.parent.as_deref() == Some(&parent.session_id)
+            && self
+                .left_under(child)
+                .is_none_or(|from| self.left_from(parent) == Some(from))
     }
 
     /// The closed mission that left an agent. Closing takes the record of its
@@ -1290,6 +1359,7 @@ impl App {
                 let session = self.selected_agent()?.session_id.clone();
                 return Some(Effect::Call(Call::TellRole(session)));
             }
+            Act::SetAside => return self.ask_aside(),
             Act::Write => self.open_write(),
             Act::Again => self.open_again(),
             Act::CloseMission => return self.close_key(),

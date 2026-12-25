@@ -7,7 +7,7 @@
 //! is small (tens of agents) and cannot drift.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -126,6 +126,11 @@ pub struct Snapshot {
     /// where they were (ADR 0052).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub again: Vec<crate::again::Again>,
+    /// Those that ended with nothing left to do: a worker with no commit whose
+    /// last turn ended and that nothing waits for. Not proposed, and started
+    /// again when the person names one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rested: Vec<crate::again::Again>,
     /// How many GB are free on the fullest disk a repository is on, when it is
     /// fewer than the person wants (`disk.warn_below`, ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -173,6 +178,27 @@ pub enum Place {
     Own,
 }
 
+/// Who went on with a work (ADR 0058). It is not said to be the same work.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakenOver {
+    /// The agent or the branch that did.
+    pub by: String,
+    /// The person or the coordinator of its mission said so. Otherwise volee
+    /// deduced it from the commits.
+    #[serde(default)]
+    pub noted: bool,
+}
+
+impl TakenOver {
+    /// `taken over (noted) by orders-2`: a name cut at the end of a line hides
+    /// nothing of how it is known.
+    #[must_use]
+    pub fn words(&self) -> String {
+        let how = if self.noted { "noted" } else { "deduced" };
+        format!("taken over ({how}) by {}", self.by)
+    }
+}
+
 /// One Claude Code session, ready to draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 // Independent facts of one session, sent as they are.
@@ -194,6 +220,18 @@ pub struct UiAgent {
     /// that mission again takes it up.
     #[serde(default)]
     pub left_by: Option<String>,
+    /// It stopped, it had no mission, and the lead that asked for it is no
+    /// longer listed: the name of that lead, or the start of its session id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub former_lead: Option<String>,
+    /// Who went on with the work it left, when somebody did and nothing proves
+    /// that it landed (ADR 0058).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_over: Option<TakenOver>,
+    /// How many of the lines it left the default branch has, in percent, when
+    /// nothing proves that they landed: a hint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines_landed: Option<u8>,
     /// The id of the launch volee started it with: the value of
     /// `VOLEE_LAUNCH` in what it runs.
     #[serde(default)]
@@ -213,6 +251,15 @@ pub struct UiAgent {
     pub pid: Option<u32>,
     /// Its working directory.
     pub cwd: PathBuf,
+    /// The worktree it was given or started in, when `cwd` is another folder:
+    /// its last hook may name the main checkout, or somebody else's worktree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worked_in: Option<PathBuf>,
+    /// Only its last hook says that it works in `cwd`: it was given no
+    /// worktree, and started in another checkout. Nothing is removed there on
+    /// its account.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub place_guessed: bool,
     /// The repository's name.
     pub repo: Option<String>,
     /// The checked-out branch.
@@ -286,6 +333,15 @@ pub struct UiAgent {
     /// (ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preparation: Option<crate::prepare::Preparation>,
+}
+
+impl UiAgent {
+    /// Where its work is: the worktree it was given or started in when volee
+    /// knows another one than its last directory.
+    #[must_use]
+    pub fn folder(&self) -> &Path {
+        self.worked_in.as_deref().unwrap_or(&self.cwd)
+    }
 }
 
 impl UiAgent {

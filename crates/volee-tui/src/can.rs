@@ -59,7 +59,11 @@ pub(crate) enum Do {
     RowPrepare,
     RowClean,
     RowsClean,
-    /// The same, of the selected agent's project.
+    /// `s` on a line of Worktrees: put away work nothing proves.
+    RowAside,
+    /// The same, of what left the selected agent behind.
+    SetAside,
+    /// The setup, of the selected agent's project.
     Prepare,
     /// `Z` on a line of the projects window.
     RowIgnore,
@@ -122,6 +126,7 @@ impl Do {
                 | Self::RowPrepare
                 | Self::RowClean
                 | Self::RowsClean
+                | Self::RowAside
                 | Self::RowRemove
                 | Self::RowsRemove
         )
@@ -281,6 +286,34 @@ impl App {
             }
             Do::RowsClean if self.heavy(None).is_empty() => {
                 no("No worktree without an agent has builds to remove.")
+            }
+            Do::RowAside => {
+                let row = self.worktree().ok_or("No worktree is selected.")?;
+                if self.act.removing.is_some() {
+                    return no("One removal at a time: this one is not over.");
+                }
+                if row.unread {
+                    return no("Not set aside: it is still being read.");
+                }
+                if let Some(mission) = &row.mission {
+                    return no(format!("Not set aside: the mission {mission} is open."));
+                }
+                match (&row.kept_because, row.unproven_only) {
+                    (_, true) => Ok(()),
+                    (None, _) => no("Its work landed: c removes it."),
+                    (Some(_), _) if row.if_agreed.is_some() => no("Its work landed: c removes it."),
+                    (Some(why), _) => no(format!("Not set aside: {why}.")),
+                }
+            }
+            Do::SetAside => {
+                let agent = self.agent_here()?;
+                if self.left_under(agent).is_none() && !self.left_unread(agent) {
+                    return no(format!(
+                        "{} was not left by a closed mission, nor by a lead that is gone.",
+                        Self::name(agent)
+                    ));
+                }
+                Ok(())
             }
             Do::RowRemove => {
                 let row = self.worktree().ok_or("No worktree is selected.")?;
@@ -460,7 +493,7 @@ impl App {
         }
     }
 
-    fn agent_here(&self) -> Result<&UiAgent, String> {
+    pub(crate) fn agent_here(&self) -> Result<&UiAgent, String> {
         if self.selected.as_deref() == Some(CLOSED) && !self.reading_work() {
             return no("These missions are closed: select an agent.");
         }
