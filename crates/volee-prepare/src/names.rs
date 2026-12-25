@@ -5,7 +5,7 @@
 /// The files of the project's own folder that change what runs, or which
 /// program runs it. The names a person may have of their own, out of git, are
 /// looked for one by one. Under `cd` or `--prefix`, they count in any folder.
-pub const SETTINGS: [&str; 45] = [
+pub const SETTINGS: [&str; 46] = [
     "bun.lock",
     "bun.lockb",
     "pnpm-lock.yaml",
@@ -18,6 +18,7 @@ pub const SETTINGS: [&str; 45] = [
     ".npmrc",
     ".yarnrc",
     ".yarnrc.yml",
+    "yarn.config.cjs",
     ".pnp.cjs",
     ".pnp.js",
     ".pnp.loader.mjs",

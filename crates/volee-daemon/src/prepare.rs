@@ -310,19 +310,15 @@ fn proposal(
             (choice, commands, last.copies.clone())
         }
     };
-    let full = match volee_prepare::with_scripts(&commands) {
-        None => None,
-        Some(full) => {
-            let recipe = Recipe {
-                commands: full,
-                written: true,
-                ..Recipe::default()
-            };
-            let seen = read_folder(git, repo, folder, Some(&recipe))?.1;
-            Some((recipe.commands, seen))
-        }
+    let with = volee_prepare::with_scripts(&commands);
+    let install = Recipe {
+        commands: with.clone().unwrap_or_else(|| vec!["npm ci".to_owned()]),
+        written: true,
+        ..Recipe::default()
     };
-    let read = serde_json::to_vec(&(&guessed, &seen, &full)).map_err(|error| error.to_string())?;
+    let installs = read_folder(git, repo, folder, Some(&install))?.1;
+    let read = serde_json::to_vec(&(&guessed, &seen, &with, &installs))
+        .map_err(|error| error.to_string())?;
     let shown = Proposal {
         repo: repo.to_owned(),
         name: repo
@@ -331,11 +327,12 @@ fn proposal(
             .unwrap_or_default(),
         guessed: guessed.clone(),
         quiet: volee_prepare::run_no_script(&commands),
-        full: full.map(|(commands, seen)| WithScripts {
+        full: with.map(|commands| WithScripts {
             commands,
-            scripts: lines(&seen),
-            settings: grouped(&seen),
+            scripts: lines(&installs),
+            settings: grouped(&installs),
         }),
+        installs: lines(&installs),
         commands,
         scripts: lines(&seen),
         settings: grouped(&seen),

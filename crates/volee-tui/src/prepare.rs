@@ -13,9 +13,9 @@ use ratatui::style::Color;
 use volee_proto::act::Acted;
 use volee_proto::blocking;
 use volee_proto::prepare::{
-    CARD_PREFIX, Choice, ChooseParams, LaunchRef, LookParams, NO_SCRIPTS, NOT_WATCHED, Phase,
-    Preparation, PrepareAbandon, PrepareCancel, PrepareChoose, PrepareLook, Proposal, ScriptLine,
-    TRUST, WithScripts,
+    CARD_PREFIX, Choice, ChooseParams, LaunchRef, LookParams, MAY_RUN, NO_SCRIPTS, NOT_WATCHED,
+    Phase, Preparation, PrepareAbandon, PrepareCancel, PrepareChoose, PrepareLook, Proposal,
+    ScriptLine, TRUST, WithScripts,
 };
 use volee_proto::ui::UiAgent;
 
@@ -139,6 +139,13 @@ impl Project {
             .is_some_and(|full| self.commands == full.commands.join("\n"))
     }
 
+    /// Whether the commands are those volee read, not some the person wrote since.
+    fn as_read(&self) -> bool {
+        self.seen
+            .as_ref()
+            .is_some_and(|seen| self.commands == seen.commands.join("\n"))
+    }
+
     /// Adds them, or takes them away.
     fn turn_scripts(&mut self) {
         let Some(seen) = &self.seen else { return };
@@ -154,9 +161,7 @@ impl Project {
 
     /// Whether what is written runs no script of the project.
     fn is_quiet(&self) -> bool {
-        self.seen
-            .as_ref()
-            .is_some_and(|seen| seen.quiet && self.commands == seen.commands.join("\n"))
+        self.as_read() && self.seen.as_ref().is_some_and(|seen| seen.quiet)
     }
 }
 
@@ -398,7 +403,12 @@ impl App {
                 self.put_project(project);
                 None
             }
-            KeyCode::Char('i') if project.full().is_some() => {
+            KeyCode::Char('i') if project.full().is_none() => None,
+            KeyCode::Char('i') if !project.adds_scripts() && !project.as_read() => {
+                self.say("What you wrote stays: e changes it.".to_owned());
+                None
+            }
+            KeyCode::Char('i') => {
                 project.turn_scripts();
                 self.put_project(project);
                 None
@@ -594,13 +604,17 @@ fn what_runs(lines: &mut Vec<Line>, project: &Project, seen: &Proposal, width: u
         Some(full) if project.adds_scripts() => (&full.scripts, &full.settings),
         _ => (&seen.scripts, &seen.settings),
     };
+    let unread = !project.as_read() && !project.adds_scripts();
     let list = |lines: &mut Vec<Line>, of: &[ScriptLine], color: Color| {
         for script in of {
             let line = format!("  {} · {}: {}", script.file, script.name, script.command);
             wrapped(lines, &line, width, fg(color));
         }
     };
-    if !scripts.is_empty() {
+    if unread && !seen.installs.is_empty() && !project.commands.trim().is_empty() {
+        head(lines, MAY_RUN);
+        list(lines, &seen.installs, theme::GREEN.into());
+    } else if !unread && !scripts.is_empty() {
         head(lines, "SCRIPTS OF THE PROJECT THAT RUN WITH THEM");
         list(lines, scripts, theme::GREEN.into());
     }
@@ -693,7 +707,7 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
         let mut keys = "y agree   e edit".to_owned();
         if project.adds_scripts() {
             keys.push_str("   i without the scripts");
-        } else if project.full().is_some() {
+        } else if project.full().is_some() && project.as_read() {
             keys.push_str("   i with the scripts");
         }
         if !files.is_empty() {

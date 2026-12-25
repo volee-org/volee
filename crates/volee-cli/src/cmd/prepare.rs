@@ -9,7 +9,7 @@ use anyhow::{Context, Result, bail};
 use volee_proto::blocking;
 use volee_proto::methods::Method;
 use volee_proto::prepare::{
-    Choice, ChooseParams, LaunchRef, LookParams, NO_SCRIPTS, NOT_WATCHED, Preparation,
+    Choice, ChooseParams, LaunchRef, LookParams, MAY_RUN, NO_SCRIPTS, NOT_WATCHED, Preparation,
     PrepareAbandon, PrepareCancel, PrepareChoose, PrepareLook, Proposal, ScriptLine, TRUST,
 };
 use volee_tui::launch::{self, Setup};
@@ -144,7 +144,8 @@ pub(crate) fn run(command: PrepareCommand) -> Result<()> {
     let said = match command {
         PrepareCommand::Show { project, agent } => {
             let (repo, launch) = place(&setup, project.as_deref(), agent.as_deref())?;
-            shown(&call::<PrepareLook>(&setup, LookParams { repo, launch })?)
+            let seen = call::<PrepareLook>(&setup, LookParams { repo, launch })?;
+            shown(&seen, false)
         }
         PrepareCommand::Agree {
             project,
@@ -159,17 +160,11 @@ pub(crate) fn run(command: PrepareCommand) -> Result<()> {
                 launch: launch.clone(),
             };
             let mut seen = call::<PrepareLook>(&setup, look)?;
-            if !commands.is_empty() {
-                seen.commands.clone_from(&commands);
-                if let Some(full) = seen.full.take_if(|full| full.commands == commands) {
-                    seen.scripts = full.scripts;
-                    seen.settings = full.settings;
-                }
-            }
+            let unread = !commands.is_empty() && write(&mut seen, &commands);
             if !copies.is_empty() {
                 seen.copies.clone_from(&copies);
             }
-            let mut said = shown(&seen);
+            let mut said = shown(&seen, unread);
             let now = code_of(&seen);
             if code.as_deref() != Some(now.as_str()) {
                 let again = again(
@@ -278,8 +273,24 @@ fn quoted(word: &str) -> String {
     format!("'{}'", one_line(word).replace('\'', "'\\''"))
 }
 
-/// The proposal, in words.
-fn shown(seen: &Proposal) -> String {
+/// Puts the commands the person wrote in the proposal, with what is known of them:
+/// `true` when the scripts they run were not read.
+fn write(seen: &mut Proposal, commands: &[String]) -> bool {
+    if seen.commands == commands {
+        return false;
+    }
+    seen.commands = commands.to_vec();
+    if let Some(full) = seen.full.take_if(|full| full.commands == commands) {
+        seen.scripts = full.scripts;
+        seen.settings = full.settings;
+        return false;
+    }
+    seen.scripts.clear();
+    true
+}
+
+/// The proposal, in words. `unread`: see [`write`].
+fn shown(seen: &Proposal, unread: bool) -> String {
     let mut out = format!("{} · {}", one_line(&seen.name), seen.repo.display());
     let mut part = |title: &str, lines: Vec<String>| {
         if !lines.is_empty() {
@@ -313,8 +324,10 @@ fn shown(seen: &Proposal) -> String {
         "FILES THAT CHANGE WHAT RUNS (volee asks again when one changes)",
         seen.settings.clone(),
     );
-    // The first is known by the daemon for its commands only.
     let quiet = volee_prepare::run_no_script(&seen.commands);
+    if unread && !quiet {
+        part(MAY_RUN, scripts(&seen.installs));
+    }
     if let Some(full) = seen.full.as_ref().filter(|_| quiet) {
         let mut said = vec![NO_SCRIPTS.to_owned()];
         said.extend(scripts(&full.scripts));
@@ -355,16 +368,50 @@ mod tests {
 
     #[test]
     fn a_proposal_says_what_runs_and_only_names_files() {
-        let text = shown(&Proposal {
+        let seen = Proposal {
             name: "app".to_owned(),
             commands: vec!["bun install\u{1b}[2J".to_owned()],
             offered: vec![".env.local".to_owned(), ".env".to_owned()],
             copies: vec![".env".to_owned()],
             choice: Choice::Changed(vec!["postinstall in package.json".to_owned()]),
             ..Proposal::default()
-        });
+        };
+        let text = shown(&seen, false);
         assert!(text.contains("WHAT CHANGED\n  postinstall in package.json"));
         assert!(text.contains("COMMANDS\n  bun install[2J"), "{text}");
         assert!(text.contains(".env.local · not copied\n  .env · copied"));
+    }
+
+    #[test]
+    fn a_command_just_written_shows_the_scripts_it_may_run() {
+        let one = |word: &str| vec![word.to_owned()];
+        let script = ScriptLine {
+            file: "package.json".to_owned(),
+            name: "postinstall".to_owned(),
+            command: "touch it".to_owned(),
+        };
+        let quiet = "npm ci --ignore-scripts";
+        let read = Proposal {
+            commands: one(quiet),
+            quiet: true,
+            installs: vec![script.clone()],
+            full: Some(volee_proto::prepare::WithScripts {
+                commands: one("npm ci"),
+                scripts: vec![script],
+                settings: Vec::new(),
+            }),
+            ..Proposal::default()
+        };
+        for (command, title) in [
+            ("npm ci --no-audit", MAY_RUN),
+            ("npm ci", "SCRIPTS OF THE PROJECT THAT RUN WITH THEM"),
+            (quiet, "INSTALL SCRIPTS"),
+        ] {
+            let mut seen = read.clone();
+            let unread = write(&mut seen, &one(command));
+            let text = shown(&seen, unread);
+            let said = text.split_once(title).expect(command).1;
+            assert!(said.contains("postinstall: touch it"), "{text}");
+        }
     }
 }

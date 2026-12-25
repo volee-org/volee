@@ -122,7 +122,7 @@ Always:
 - What ends in `.gyp` or `.gypi`; the packages and patches kept in the project
   (`.tgz`, `.tar` and its variants, `.zip`, `.whl`, `.patch`, `.diff`); what git tracks
   in `node_modules` or `.venv`.
-- The settings of the package managers: `.npmrc`, `.yarnrc`, `.yarnrc.yml` and
+- The settings of the package managers: `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `yarn.config.cjs` and
   yarn's own releases, plugins and patches, `.pnp.*`, `.pnpmfile.cjs`,
   `pnpm-workspace.yaml`, `bunfig.toml`, `uv.toml`, `.cargo/config.toml`, the `go`
   and `toolchain` lines of `go.mod`, `go.work`, `.env` and its variants.

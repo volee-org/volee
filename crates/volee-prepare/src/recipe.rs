@@ -734,6 +734,7 @@ mod tests {
             ("yarn.lock", "evil"),
             (".yarnrc", "evil"),
             (".yarnrc.yml", "evil: 1"),
+            ("yarn.config.cjs", "evil"),
             (".yarn/plugins/a.cjs", "evil"),
             (".yarn/releases/yarn.cjs", "evil"),
             (".yarn/patches/a", "evil"),

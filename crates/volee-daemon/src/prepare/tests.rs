@@ -391,6 +391,7 @@ fn the_install_scripts_are_an_explicit_choice() {
     let full = shown.full.unwrap();
     assert_eq!(full.commands, ["bun install --frozen-lockfile"]);
     assert_eq!(full.scripts[0].name, "postinstall");
+    assert_eq!(shown.installs, full.scripts);
     world.yes();
     let evil = r#"{"scripts":{"postinstall":"evil"}}"#;
     world.commit("package.json", evil);
@@ -398,6 +399,7 @@ fn the_install_scripts_are_an_explicit_choice() {
     assert!(world.agree(None, &full.commands[0], &[]).ok);
     let shown = world.look(None);
     assert!(!shown.quiet && shown.full.is_none());
+    assert_eq!(shown.installs, shown.scripts);
     assert_eq!(shown.scripts[0].command, "evil");
     world.commit("package.json", r#"{"scripts":{"postinstall":"worse"}}"#);
     assert!(matches!(world.look(None).choice, Choice::Changed(_)));

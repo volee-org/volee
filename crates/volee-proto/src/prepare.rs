@@ -19,6 +19,9 @@ pub const NOT_WATCHED: &str = "What these files call in turn, and what the packa
 /// Said beside commands that run no script of the project.
 pub const NO_SCRIPTS: &str = "The install scripts of the project and of its packages do not run.";
 
+/// The title of [`Proposal::installs`] beside a command just written.
+pub const MAY_RUN: &str = "SCRIPTS OF THE PROJECT THAT YOUR COMMAND MAY RUN";
+
 /// Said beside those that may.
 pub const TRUST: &str = "A command of yours, or an install script, can run any file of the \
                          project: to agree is to trust what agents commit in it.";
@@ -155,6 +158,9 @@ pub struct Proposal {
     pub quiet: bool,
     /// The same with the install scripts, when that is another thing.
     pub full: Option<WithScripts>,
+    /// The project's own scripts that an install runs, whatever the commands: for
+    /// those the person writes, which volee has not read yet.
+    pub installs: Vec<ScriptLine>,
     /// The local files git ignores that may be copied: names only.
     pub offered: Vec<String>,
     /// Those the person chose.

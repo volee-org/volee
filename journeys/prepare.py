@@ -97,6 +97,9 @@ def run(j):
     j.check("`agree` alone shows it, and keeps nothing",
             "bun install --frozen-lockfile" in first.stdout and "--shown" in first.stdout
             and "You agreed" not in j.volee("prepare", "show", app).stdout, first.stdout)
+    mine = j.volee("prepare", "agree", app, "--run", "bun install --frozen-lockfile --silent")
+    j.check("a command of one's own shows the scripts it may run",
+            "YOUR COMMAND MAY RUN" in mine.stdout and "made.txt" in mine.stdout, mine.stdout)
     wrong = j.volee("prepare", "agree", app, "--shown", "000000000000")
     j.check("and refuses what was not just shown", wrong.returncode != 0, wrong.stdout)
     j.check("nothing ran", not os.path.exists(os.path.join(app, "node_modules")))
@@ -236,8 +239,13 @@ def run(j):
     ui.keys("x")
     j.check("x gives it up, with its empty worktree", j.wait(
         lambda: not os.path.exists(tree(three)), 30), ui.screen())
-    branches = git("branch", "--format=%(refname:short)").stdout.split()
-    j.check("and its branch", "worktree-" + three not in branches, branches)
+
+    def branches():
+        return git("branch", "--format=%(refname:short)").stdout.split()
+
+    # git takes the folder away first, then the branch.
+    j.check("and its branch",
+            j.wait(lambda: "worktree-" + three not in branches(), 10), branches())
 
     # ---- volee stops while it prepares ---------------------------------------------------------
     four = j.prefix + "-four"

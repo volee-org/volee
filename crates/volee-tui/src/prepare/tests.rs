@@ -251,6 +251,7 @@ fn the_install_scripts_are_named_and_added_by_the_person_only() {
     read.commands = vec![quiet];
     let read_first = read.commands.clone();
     read.quiet = true;
+    read.installs.clone_from(&read.scripts);
     read.full = Some(WithScripts {
         commands: vec![full.clone()],
         scripts: std::mem::take(&mut read.scripts),
@@ -281,4 +282,19 @@ fn the_install_scripts_are_named_and_added_by_the_person_only() {
     assert_eq!(commands(&mut app), [full]);
     press(&mut app, KeyCode::Char('i'));
     assert_eq!(commands(&mut app), read_first);
+    // Written by the person: the scripts are named, and `i` does not replace it.
+    press(&mut app, KeyCode::Char('e'));
+    for c in " --silent".chars() {
+        press(&mut app, KeyCode::Char(c));
+    }
+    press(&mut app, KeyCode::Enter);
+    let written = commands(&mut app);
+    assert!(written[0].ends_with("--silent"), "{written:?}");
+    let shown = screen(&mut app, 100, 60);
+    assert!(shown.contains("YOUR COMMAND MAY RUN"), "{shown}");
+    assert!(shown.contains("postinstall: node build.js"), "{shown}");
+    assert!(!shown.contains("i with the scripts"), "{shown}");
+    press(&mut app, KeyCode::Char('i'));
+    assert!(screen(&mut app, 100, 60).contains("What you wrote stays"));
+    assert_eq!(commands(&mut app), written);
 }
