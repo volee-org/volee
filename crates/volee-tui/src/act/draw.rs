@@ -337,6 +337,34 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
     framed(buffer, area, &title, &lines, &footer, from);
 }
 
+/// What is put away, what stays, and how to take it up again.
+fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside) {
+    let width = text_width(area);
+    let mut lines = Vec::new();
+    let path = aside.path.display().to_string();
+    wrapped(&mut lines, &path, width, fg(theme::TEXT));
+    let many = if aside.ahead == 1 { "" } else { "s" };
+    let base = aside.base.as_deref().unwrap_or("its base");
+    let work = match aside.ahead {
+        0 => "Nothing proves that its work landed.".to_owned(),
+        n => format!(
+            "{n} commit{many} that {base} does not have. Nothing proves that this work landed."
+        ),
+    };
+    wrapped(&mut lines, &work, width, fg(theme::YELLOW));
+    let tip: String = aside.tip.chars().take(8).collect();
+    let said = format!(
+        "The worktree goes, and its line with it. The branch {} stays at {tip}: no commit is \
+         lost. The daemon checks again first.",
+        aside.branch
+    );
+    wrapped(&mut lines, &said, width, fg(theme::TEXT));
+    let back = format!("To take it up again (the Journal keeps it): {}", aside.back);
+    wrapped(&mut lines, &back, width, fg(theme::DIM));
+    let title = "set this work aside?";
+    small(buffer, area, title, &lines, "y set aside   esc cancel");
+}
+
 fn small(buffer: &mut Buffer, area: Rect, title: &str, lines: &[Line], footer: &str) {
     let footer = [(footer.to_owned(), fg(theme::LAVENDER))];
     // The end of a long text is what is being typed.
@@ -555,6 +583,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "y remove   esc cancel",
             );
         }
+        Mode::Aside(aside) => aside_window(buffer, area, &aside),
         Mode::Ignore {
             path,
             name,
@@ -1451,6 +1480,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Again { .. }
         | Mode::Merge { .. }
         | Mode::Tidy { .. }
+        | Mode::Aside(_)
         | Mode::TidyAll { .. }
         | Mode::Clean(_)
         | Mode::End { .. }

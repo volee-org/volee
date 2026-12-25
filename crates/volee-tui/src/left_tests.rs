@@ -337,3 +337,80 @@ fn a_mission_too_old_to_be_sent_is_named_by_what_it_left() {
     });
     assert_eq!(app.selected.as_deref(), Some(CLOSED));
 }
+
+/// What the daemon says can be set aside.
+fn aside() -> volee_proto::act::Aside {
+    let path = "/home/you/work/shop-web/.claude/worktrees/web-checkout";
+    volee_proto::act::Aside {
+        ok: true,
+        repo: "/home/you/work/shop-web".into(),
+        path: path.into(),
+        branch: "feat/checkout".to_owned(),
+        tip: "4be19c70aa11".to_owned(),
+        base: Some("main".to_owned()),
+        ahead: 2,
+        back: format!("git worktree add {path} feat/checkout"),
+        ..volee_proto::act::Aside::default()
+    }
+}
+
+#[test]
+fn the_person_sets_aside_what_was_left_once_they_read_what_it_is() {
+    use crate::act::{Call, Mode, Reply};
+    use crate::app::Effect;
+    use volee_proto::act::{Acted, SetAside};
+    let mut app = with(|_| {});
+    app.selected = Some(LEFT.to_owned());
+    let cwd = app.agent(LEFT).unwrap().cwd.clone();
+    let mut effect = None;
+    for c in " az".chars() {
+        effect = app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    }
+    let look = SetAside {
+        path: cwd,
+        ..SetAside::default()
+    };
+    assert_eq!(effect, Some(Effect::Call(Call::Aside(look))));
+    // Nothing is asked before the daemon said what it is.
+    assert_eq!(app.act.mode, Mode::None);
+    app.reply(Reply::Aside(aside()));
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("set this work aside?"), "{shown}");
+        insta::assert_snapshot!(format!("set_aside_{width}x{height}"), shown);
+    }
+    let yes = KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE);
+    assert_eq!(app.key(yes), None, "not in the first half second");
+    app.now += 1000;
+    let done = SetAside {
+        path: aside().path,
+        tip: Some(aside().tip),
+        by: None,
+    };
+    assert_eq!(app.key(yes), Some(Effect::Call(Call::Aside(done))));
+    app.reply(Reply::Acted {
+        title: "set aside",
+        acted: Acted {
+            ok: true,
+            message: "Set aside the work of feat/checkout".to_owned(),
+        },
+    });
+    assert!(app.act.removing.is_none());
+    assert!(screen(&mut app, 100, 30).contains("Set aside the work"));
+}
+
+#[test]
+fn what_cannot_be_set_aside_says_why() {
+    use crate::act::{Mode, Reply};
+    let mut app = with(|_| {});
+    app.selected = Some("try-ratatui".to_owned());
+    assert!(app.can(crate::can::Do::SetAside).is_err());
+    app.selected = Some(LEFT.to_owned());
+    assert_eq!(app.can(crate::can::Do::SetAside), Ok(()));
+    app.reply(Reply::Aside(volee_proto::act::Aside {
+        message: "Kept: uncommitted changes".to_owned(),
+        ..volee_proto::act::Aside::default()
+    }));
+    assert_eq!(app.act.mode, Mode::None);
+    assert!(screen(&mut app, 100, 30).contains("Kept: uncommitted changes"));
+}

@@ -669,6 +669,14 @@ impl Reading<'_> {
     /// Whether the worktree stays, and why.
     fn judge(&self, row: &mut WorktreeRow, locked: Option<&str>) {
         row.kept_because = row.why_kept(locked, &[]);
+        let landed = WorktreeRow {
+            delivered: Some(String::new()),
+            ..row.clone()
+        };
+        row.unproven_only = row.delivered.is_none()
+            && row.if_agreed.is_none()
+            && row.branch.is_some()
+            && landed.why_kept(locked, &[]).is_none();
         // Read only for a worktree that could otherwise go.
         if row.kept_because.is_some() && row.if_agreed.is_none() {
             return;

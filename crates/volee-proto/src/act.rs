@@ -125,6 +125,14 @@ method!(
     TidyWorktree,
     Tidied
 );
+method!(
+    /// Puts away work nothing proves, on the person's word only: its worktree
+    /// goes, its branch stays (ADR 0058).
+    WorktreesSetAside,
+    "worktrees.set_aside",
+    SetAside,
+    Aside
+);
 
 method!(
     /// The projects volee ignores, and the ones with sessions.
@@ -623,6 +631,10 @@ pub struct WorktreeRow {
     /// What was still looked at when nothing proves that its work landed.
     #[serde(default)]
     pub unproven: Option<String>,
+    /// Nothing but the proof that its work landed keeps it: the person may set
+    /// it aside.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unproven_only: bool,
     /// What closing a mission does with its local branches (the one checked
     /// out, and the one its launch made), once its work is delivered.
     #[serde(default)]
@@ -744,6 +756,50 @@ pub struct TidyWorktree {
     /// Check everything and remove nothing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dry_run: bool,
+}
+
+/// Parameters of [`WorktreesSetAside`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetAside {
+    /// The worktree, or a folder inside it.
+    pub path: PathBuf,
+    /// The commit of its branch the person read. Without it nothing is done:
+    /// the answer says what would be.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tip: Option<String>,
+    /// The session of the agent that asks, when an agent does: refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+/// What [`WorktreesSetAside`] did, or would do.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Aside {
+    /// It was set aside or, without a tip, it can be.
+    pub ok: bool,
+    /// What was done, or why it was not. Empty when it only can be.
+    pub message: String,
+    /// The repository's main checkout.
+    #[serde(default)]
+    pub repo: PathBuf,
+    /// The worktree.
+    #[serde(default)]
+    pub path: PathBuf,
+    /// Its branch, which stays.
+    #[serde(default)]
+    pub branch: String,
+    /// The commit the branch is at.
+    #[serde(default)]
+    pub tip: String,
+    /// The branch the work was for.
+    #[serde(default)]
+    pub base: Option<String>,
+    /// How many commits that base does not have.
+    #[serde(default)]
+    pub ahead: u32,
+    /// The command that takes the work up again.
+    #[serde(default)]
+    pub back: String,
 }
 
 /// What [`WorktreesTidy`] did.

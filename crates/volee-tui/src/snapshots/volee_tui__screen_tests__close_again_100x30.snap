@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-web · feat/checkout · left by the mission checkout                                          │
-│ w Write    d Diff    L Link    o Open its card    space a c Close mission    / Filter            │
+│ w Write    d Diff    L Link    o Open its card    space a c Close mission    space a z Set aside │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   web-checkout                                                      ↵ close   esc cancel

@@ -1698,7 +1698,7 @@ pub(crate) async fn tidy(
 
 /// Takes off the lock Claude Code left on a worktree when its process is gone;
 /// any other lock stays, and git then refuses.
-fn unlock(row: &WorktreeRow, programs: volee_mux::programs::ReadMachine) {
+pub(crate) fn unlock(row: &WorktreeRow, programs: volee_mux::programs::ReadMachine) {
     let git = volee_git::GitCli::new();
     let reason = volee_git::Git::worktrees(&git, &row.repo)
         .unwrap_or_default()

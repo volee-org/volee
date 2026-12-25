@@ -47,6 +47,7 @@ mod review;
 mod rules;
 mod server;
 mod services;
+mod set_aside;
 mod support;
 mod transcript;
 mod trees;

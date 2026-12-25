@@ -598,6 +598,7 @@ fn worktree(
         holds_ignored: false,
         unread: false,
         unproven: None,
+        unproven_only: !main && delivered.is_none() && agent.is_none(),
         if_agreed: None,
         mission: branch.starts_with("refunds-").then(|| "refunds".to_owned()),
         branches: Vec::new(),

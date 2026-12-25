@@ -24,7 +24,7 @@ use volee_proto::act::{
     Acted, AgentRef, Decide, DecideParams, EditorCommand, EditorParams, Extend, Fix, FixParams,
     IdParams, JournalList, JournalParams, ListWorktrees, Merge, MergeParams, ReviewRequest,
     RiskParams, RunIn, SetRisk, TidyWorktree, UiSettings, WorkGet, WorktreeList, WorktreesList,
-    WorktreesTidy,
+    WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::blocking;
 use volee_proto::disk::{CleanParams, DiskClean, DiskRead, DiskView};
@@ -1086,6 +1086,19 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 Ok(Reply::Disk(view))
             }
             Call::Clean(one) => acted("free room", Ok(cleaned(&socket, one))),
+            Call::Aside(asked) => {
+                let doing = asked.tip.is_some();
+                let said = blocking::call::<WorktreesSetAside>(&socket, asked, slow);
+                if doing {
+                    let done = said.map(|aside| Acted {
+                        ok: aside.ok,
+                        message: aside.message,
+                    });
+                    acted("set aside", done)
+                } else {
+                    said.map(Reply::Aside)
+                }
+            }
             Call::Tidy(repo, path, agreed) => {
                 acted("tidy", tidied(&socket, (repo, path, agreed), slow))
             }

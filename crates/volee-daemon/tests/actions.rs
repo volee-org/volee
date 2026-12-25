@@ -29,10 +29,10 @@ use volee_daemon::{
 use volee_git::{Git, GitCli};
 use volee_harness::Harness;
 use volee_proto::act::{
-    Acted, AgentRef, Decide, DecideParams, Decision, EditorCommand, EditorParams, Fix, FixParams,
-    JournalLine, JournalList, JournalParams, ListWorktrees, Merge, MergeParams, RunIn,
-    TidyWorktree, UiSettings, WorkGet, WorkView, WorktreeList, WorktreeRow, WorktreesList,
-    WorktreesTidy,
+    Acted, AgentRef, Aside, Decide, DecideParams, Decision, EditorCommand, EditorParams, Fix,
+    FixParams, JournalLine, JournalList, JournalParams, ListWorktrees, Merge, MergeParams, RunIn,
+    SetAside, TidyWorktree, UiSettings, WorkGet, WorkView, WorktreeList, WorktreeRow,
+    WorktreesList, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
@@ -1434,6 +1434,137 @@ async fn a_worktree_whose_programs_cannot_be_read_is_never_removed() {
     let kept = client.call::<WorktreesTidy>(tidying(&row)).await.unwrap();
     assert!(!kept.ok && kept.message.contains("lsof"), "{kept:?}");
     assert!(daemon.worktree.is_dir());
+}
+
+/// Work nothing proves is put away on the person's word: the worktree goes, the
+/// branch stays, and the Journal says how to take it up again (ADR 0058).
+#[tokio::test]
+async fn the_person_sets_aside_work_nothing_proves() {
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), |sources| {
+        sources.programs = volee_mux::programs::read_machine;
+    })
+    .await;
+    let client = client(&daemon.socket).await;
+    let row = read_whole(&client).await;
+    assert!(row.unproven_only, "{row:?}");
+    let ask = |tip: Option<&str>, by: Option<&str>| {
+        client.call::<WorktreesSetAside>(SetAside {
+            // Any folder of it.
+            path: daemon.worktree.join("docs"),
+            tip: tip.map(str::to_owned),
+            by: by.map(str::to_owned),
+        })
+    };
+    let tip = rev(&daemon.repo, "feat/invoices");
+    let look = ask(None, None).await.unwrap();
+    assert!(look.ok && look.message.is_empty(), "{look:?}");
+    assert_eq!((&look.path, &look.repo), (&daemon.worktree, &daemon.repo));
+    assert_eq!((look.branch.as_str(), look.ahead), ("feat/invoices", 1));
+    assert_eq!(look.tip, tip);
+    let kept = |aside: Aside, why: &str| {
+        assert!(!aside.ok && aside.message.contains(why), "{aside:?}");
+        assert!(daemon.worktree.is_dir());
+    };
+
+    // No agent does it, not even one that is not listed.
+    kept(
+        ask(Some(&tip), Some("nobody")).await.unwrap(),
+        "nothing was set aside",
+    );
+    // Not what the person read.
+    let old = rev(&daemon.repo, "main");
+    kept(
+        ask(Some(&old), None).await.unwrap(),
+        "moved since you read it",
+    );
+    // Something nobody else has, or somebody inside.
+    let draft = daemon.worktree.join("draft");
+    std::fs::write(&draft, "x").unwrap();
+    kept(ask(Some(&tip), None).await.unwrap(), "uncommitted changes");
+    let exclude = daemon.repo.join(".git/info/exclude");
+    std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    std::fs::write(&exclude, "draft\n").unwrap();
+    kept(ask(None, None).await.unwrap(), "draft");
+    std::fs::remove_file(&draft).unwrap();
+    let mut shell = std::process::Command::new("sleep")
+        .arg("60")
+        .current_dir(&daemon.worktree)
+        .spawn()
+        .unwrap();
+    let busy = ask(Some(&tip), None).await.unwrap();
+    shell.kill().unwrap();
+    shell.wait().unwrap();
+    kept(busy, "runs in it");
+    // The main checkout is no worktree to put away.
+    let main = client
+        .call::<WorktreesSetAside>(SetAside {
+            path: daemon.repo.clone(),
+            tip: Some(rev(&daemon.repo, "main")),
+            by: None,
+        })
+        .await
+        .unwrap();
+    kept(main, "the main checkout");
+
+    let done = ask(Some(&tip), None).await.unwrap();
+    assert!(done.ok && !daemon.worktree.exists(), "{done:?}");
+    assert_eq!(rev(&daemon.repo, "feat/invoices"), tip);
+    let entry = journal(&daemon).await.remove(0);
+    assert_eq!((entry.kind.as_str(), entry.ok), ("aside", true));
+    assert!(entry.message.contains(&tip), "{entry:?}");
+    let back = format!(
+        "git worktree add {} feat/invoices",
+        daemon.worktree.display()
+    );
+    assert!(entry.message.ends_with(&back), "{entry:?}");
+    // The command does what it says.
+    git(
+        &daemon.repo,
+        &[
+            "worktree",
+            "add",
+            "--quiet",
+            daemon.worktree.to_str().unwrap(),
+            "feat/invoices",
+        ],
+    );
+    assert!(daemon.worktree.join("docs/guide.md").is_file());
+}
+
+#[tokio::test]
+async fn work_that_landed_or_belongs_to_an_open_mission_is_not_set_aside() {
+    let daemon =
+        merged_worktree(|sources| sources.programs = volee_mux::programs::read_machine).await;
+    let client = client(&daemon.socket).await;
+    assert!(!read_whole(&client).await.unproven_only);
+    let ask = |path: &Path| {
+        client.call::<WorktreesSetAside>(SetAside {
+            path: path.to_owned(),
+            ..SetAside::default()
+        })
+    };
+    let landed = ask(&daemon.worktree).await.unwrap();
+    assert!(
+        !landed.ok && landed.message.contains("its work landed"),
+        "{landed:?}"
+    );
+    let crew = Crew::new().await;
+    let open = crew
+        .client
+        .call::<WorktreesSetAside>(SetAside {
+            path: crew.second.clone(),
+            ..SetAside::default()
+        })
+        .await
+        .unwrap();
+    assert!(
+        !open.ok && open.message.contains("mission refunds is open"),
+        "{open:?}"
+    );
 }
 
 /// What the list keeps from an earlier reading is shown, and proves nothing.

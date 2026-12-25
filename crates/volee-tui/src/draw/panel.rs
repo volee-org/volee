@@ -309,6 +309,7 @@ fn keys(app: &App, status: Status, width: u16) -> String {
             ("L Link", Do::Link),
             ("o Open its card", Do::Open),
             ("space a c Close mission", Do::CloseMission),
+            ("space a z Set aside", Do::SetAside),
             ("/ Filter", Do::Filter),
         ];
         app.key_line(&keys, "    ", width)

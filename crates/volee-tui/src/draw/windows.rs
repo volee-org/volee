@@ -300,6 +300,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             "  c C          Worktrees: remove it, all that can go (← → fold)",
             text,
         ),
+        ("  s            Worktrees: set aside work nobody took", text),
         (
             "  f F  p       Worktrees: free its builds, all; its setup",
             text,

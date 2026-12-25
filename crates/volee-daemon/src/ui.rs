@@ -1292,6 +1292,13 @@ impl Sources {
             }
         }
         self.former_leads(&launches, &mut agents);
+        // What was left is its worktree: once that went, so does its line, though
+        // Claude Code may still list the session.
+        agents.retain(|agent| {
+            agent.alive
+                || agent.left_by.is_none() && agent.former_lead.is_none()
+                || agent.cwd.is_dir()
+        });
         if let Some(store) = self.store() {
             crate::letters::show(&store, &mut agents, crate::acts::now_ms());
         }
@@ -1459,9 +1466,9 @@ impl Sources {
     /// Names the lead that is gone, for the workers it left. Its launch may be
     /// taken back, or the person may have linked it as a lead.
     fn former_leads(&self, launches: &[LaunchRecord], agents: &mut [UiAgent]) {
-        let launched = std::cell::OnceCell::new();
+        let every = std::cell::OnceCell::new();
         records::former_leads(launches, agents, &|lead| {
-            let launched: &Vec<LaunchRecord> = launched.get_or_init(|| {
+            let every: &Vec<LaunchRecord> = every.get_or_init(|| {
                 let all = self.store().and_then(|store| store.all_launches().ok());
                 let all = all.unwrap_or_default();
                 all.iter()
@@ -1469,7 +1476,7 @@ impl Sources {
                     .collect()
             });
             let of = |r: &&LaunchRecord| r.session_id.as_deref() == Some(lead);
-            let name = launched.iter().rev().find(of).map(|r| r.name.clone());
+            let name = every.iter().rev().find(of).map(|r| r.name.clone());
             name.or_else(|| {
                 let roles = roles::read(self.files.roles_file.as_deref()?).roles;
                 roles.into_iter().find(|r| r.session_id == lead)?.name

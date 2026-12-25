@@ -406,6 +406,29 @@ impl App {
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }
+            Call::Aside(asked) => {
+                let demo = self.demo.as_mut()?;
+                let row = demo.worktrees.iter().find(|row| row.path == asked.path);
+                let row = row.cloned().unwrap_or_default();
+                let branch = row.branch.unwrap_or_default();
+                let back = format!("git worktree add {} {branch}", row.path.display());
+                if asked.tip.is_none() {
+                    return self.reply(Reply::Aside(volee_proto::act::Aside {
+                        ok: true,
+                        repo: row.repo,
+                        path: row.path,
+                        branch,
+                        tip: "4be19c70".to_owned(),
+                        base: row.base,
+                        ahead: row.ahead,
+                        back,
+                        ..volee_proto::act::Aside::default()
+                    }));
+                }
+                demo.worktrees.retain(|row| row.path != asked.path);
+                let said = format!("Set aside the work of {branch}. To take it up again: {back}");
+                self.done("set aside", said)
+            }
             Call::Tidy(_, path, _) => {
                 if let Some(demo) = &mut self.demo {
                     demo.worktrees.retain(|row| row.path != path);

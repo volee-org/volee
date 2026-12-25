@@ -808,6 +808,12 @@ impl App {
         .then_some(from)
     }
 
+    /// Whether it was left behind with work the person has still to read: it
+    /// is then listed with what is finished.
+    pub(crate) fn left_unread(&self, agent: &UiAgent) -> bool {
+        !agent.alive && agent.finished && self.left_from(agent).is_some()
+    }
+
     /// What left an agent behind, whether it is listed there or not.
     fn left_from<'a>(&self, agent: &'a UiAgent) -> Option<Left<'a>> {
         let lead = || agent.former_lead.as_deref().map(Left::Lead);
@@ -1340,6 +1346,7 @@ impl App {
                 let session = self.selected_agent()?.session_id.clone();
                 return Some(Effect::Call(Call::TellRole(session)));
             }
+            Act::SetAside => return self.ask_aside(),
             Act::Write => self.open_write(),
             Act::Again => self.open_again(),
             Act::CloseMission => return self.close_key(),
