@@ -194,6 +194,10 @@ pub struct UiAgent {
     /// that mission again takes it up.
     #[serde(default)]
     pub left_by: Option<String>,
+    /// It stopped, it had no mission, and the lead that asked for it is no
+    /// longer listed: the name of that lead, or the start of its session id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub former_lead: Option<String>,
     /// The id of the launch volee started it with: the value of
     /// `VOLEE_LAUNCH` in what it runs.
     #[serde(default)]

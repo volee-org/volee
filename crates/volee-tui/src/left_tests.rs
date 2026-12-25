@@ -4,7 +4,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_core::AgentState;
 use volee_proto::ui::{MissionCard, Place, Snapshot};
 
-use crate::app::{App, CLOSED, Section, View, Zone};
+use crate::app::{App, CLOSED, Left, Section, View, Zone};
 use crate::screen_tests::{app, screen};
 
 const LEFT: &str = "web-checkout";
@@ -234,6 +234,57 @@ fn the_coordinator_of_a_closed_mission_goes_with_what_it_left() {
     }
 }
 
+/// Launched with no mission by a lead that is gone: one fold away, with what
+/// closed missions left.
+#[test]
+fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
+    let of_a_lead = |s: &mut Snapshot| {
+        worker(s).left_by = None;
+        worker(s).former_lead = Some("lead-developer".to_owned());
+    };
+    let mut app = with(of_a_lead);
+    assert!(!own(&app));
+    assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
+    app.view = View::All;
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        app.selected = Some("try-ratatui".to_owned());
+        app.closed_open = false;
+        let folded = screen(&mut app, width, height);
+        assert!(!folded.contains(LEFT), "{folded}");
+        app.selected = Some(LEFT.to_owned());
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains(LEFT), "{shown}");
+        insta::assert_snapshot!(format!("left_by_a_lead_{width}x{height}"), shown);
+    }
+    assert!(app.closable().is_err(), "no mission to close");
+    let mut two = closed();
+    of_a_lead(&mut two);
+    let mut other = worker(&mut two).clone();
+    other.session_id = "web-other".to_owned();
+    two.agents.push(other);
+    app.take(two);
+    app.view = View::Tree;
+    let shown = screen(&mut app, 190, 50);
+    let title = "TREE · left by lead-developer (gone)";
+    assert!(shown.contains(title), "{shown}");
+    // Alone, without any closed mission.
+    app.take({
+        let mut snapshot = closed();
+        of_a_lead(&mut snapshot);
+        snapshot.missions.clear();
+        snapshot
+    });
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("▾ former leads (1)"), "{shown}");
+    // It runs again: it is a session like the others.
+    let alive = with(|s| {
+        of_a_lead(s);
+        worker(s).alive = true;
+        worker(s).state = Some(AgentState::Idle);
+    });
+    assert!(own(&alive) && !all(&alive).iter().any(|r| r.starts_with("CLOSED")));
+}
+
 /// A lead that stopped is listed as long as somebody it asked for is: it
 /// would hold the worker for ever, and the worker would hold it.
 #[test]
@@ -273,8 +324,8 @@ fn a_mission_too_old_to_be_sent_is_named_by_what_it_left() {
     let missions = app.closed_missions();
     assert_eq!(missions.len(), 1);
     assert_eq!(
-        (missions[0].name, missions[0].agents.len()),
-        ("checkout", 1)
+        (missions[0].from, missions[0].agents.len()),
+        (Left::Mission("checkout"), 1)
     );
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains("closed (1)"), "{shown}");

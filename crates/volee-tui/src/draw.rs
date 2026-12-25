@@ -631,10 +631,10 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
             lines.extend(agents.iter().map(|a| Line::Agent(a.session_id.clone())));
             if !closed.is_empty() {
                 let unfolded = app.closed_unfolded();
-                lines.push(Line::Closed(unfolded, closed.len()));
+                lines.push(Line::Closed(unfolded, app.closed_words()));
                 for mission in closed.iter().filter(|_| unfolded) {
                     let day = mission.card.and_then(|m| m.closed_on.as_deref());
-                    let named = format!("{} {}", day.unwrap_or_default(), mission.name);
+                    let named = format!("{} {}", day.unwrap_or_default(), mission.from.title());
                     lines.push(Line::Note(named.trim().to_owned(), theme::TEXT.into()));
                     if let Some(card) = mission.card {
                         let summary = card.summary.clone().unwrap_or_default();
@@ -675,7 +675,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     fg(*note_color),
                 );
             }
-            Line::Closed(unfolded, count) => {
+            Line::Closed(unfolded, words) => {
                 let selected = app.selected.as_deref() == Some(CLOSED);
                 if selected {
                     put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
@@ -686,7 +686,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     inside.x + 3,
                     y,
                     inside.width.saturating_sub(4),
-                    &format!("{mark} closed ({count})"),
+                    &format!("{mark} {words}"),
                     if selected {
                         bold(theme::LAVENDER)
                     } else {
@@ -792,7 +792,7 @@ enum Line {
     /// An agent a closed mission left, under that mission.
     Left(String),
     /// The count of closed missions, and whether they are unfolded.
-    Closed(bool, usize),
+    Closed(bool, String),
     Note(String, ratatui::style::Color),
 }
 

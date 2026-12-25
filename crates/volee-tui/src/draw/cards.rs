@@ -30,7 +30,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         [root] => format!("TREE · {}", App::name(root)),
         [] => "TREE".to_owned(),
         [root, ..] => match app.left_under(root) {
-            Some(mission) => format!("TREE · left by {mission}"),
+            Some(from) => format!("TREE · left by {}", from.title()),
             None => "TREE · on their own".to_owned(),
         },
     };

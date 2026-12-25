@@ -151,6 +151,32 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
     found.into_iter().map(|(_, session)| session).collect()
 }
 
+/// Names the former lead of each stopped worker that had no mission and whose
+/// lead is no longer listed. After the roles are applied: the person may have
+/// linked it elsewhere since.
+pub(super) fn former_leads(
+    records: &[LaunchRecord],
+    agents: &mut [UiAgent],
+    name_of: &dyn Fn(&str) -> Option<String>,
+) {
+    let of = |record: &LaunchRecord, agents: &[UiAgent]| {
+        let lead = record.parent.as_deref()?;
+        let agent = agent_of(record, agents)?;
+        let gone = !agent.alive
+            && agent.place == Place::Worker
+            && (&agent.mission, &agent.left_by, &agent.parent) == (&None, &None, &None)
+            && agents.iter().all(|a| a.session_id != lead);
+        gone.then(|| (agent.session_id.clone(), lead.to_owned()))
+    };
+    let found: Vec<_> = records.iter().filter_map(|r| of(r, agents)).collect();
+    for (session, lead) in found {
+        if let Some(agent) = agents.iter_mut().find(|a| a.session_id == session) {
+            let short = || lead.chars().take(8).collect();
+            agent.former_lead = Some(name_of(&lead).unwrap_or_else(short));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,6 +244,35 @@ mod tests {
             ]
         );
         assert_eq!(agents[1].objective.as_deref(), Some("Refunds"));
+    }
+
+    #[test]
+    fn a_stopped_worker_names_the_lead_that_is_gone() {
+        let mut solo = record(Place::Worker, "solo", Some("s"));
+        solo.parent = Some("0123456789".into());
+        let name = |id: &str| (id == "0123456789").then(|| "boss".to_owned());
+        let said = |record: &LaunchRecord, agents: &mut Vec<UiAgent>, name: &dyn Fn(&str) -> _| {
+            link(std::slice::from_ref(record), agents);
+            former_leads(std::slice::from_ref(record), agents, name);
+            agents.remove(0).former_lead
+        };
+        let one = || vec![agent("s", "solo", "/work")];
+        assert_eq!(said(&solo, &mut one(), &name).as_deref(), Some("boss"));
+        let unknown = said(&solo, &mut one(), &|_| None);
+        assert_eq!(unknown.as_deref(), Some("01234567"));
+        // It runs, its lead is listed, or a mission has it or left it.
+        let mut alive = one();
+        alive[0].alive = true;
+        assert_eq!(said(&solo, &mut alive, &name), None);
+        let mut listed = one();
+        listed.push(agent("0123456789", "boss", "/work"));
+        assert_eq!(said(&solo, &mut listed, &name), None);
+        let mut of = solo.clone();
+        of.mission = Some("refunds".into());
+        assert_eq!(said(&of, &mut one(), &name), None);
+        let mut left = solo.clone();
+        left.left_by = Some("refunds".into());
+        assert_eq!(said(&left, &mut one(), &name), None);
     }
 
     #[test]

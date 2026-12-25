@@ -202,10 +202,11 @@ fn whose(app: &App, agent: &UiAgent) -> String {
     parts.extend(agent.branch.clone());
     parts.push(match (&agent.mission, agent.place) {
         (Some(mission), Place::Worker) => format!("worker of {mission}"),
-        _ => app.left_by(agent).map_or_else(
-            || role_in(app, agent).to_owned(),
-            |mission| format!("left by the mission {mission}"),
-        ),
+        _ => match (app.left_by(agent), &agent.former_lead) {
+            (Some(mission), _) => format!("left by the mission {mission}"),
+            (None, Some(lead)) => format!("left by the former lead {lead}"),
+            (None, None) => role_in(app, agent).to_owned(),
+        },
     });
     parts.extend(agent.role_source.map(|source| source.words().to_owned()));
     parts.extend(
@@ -222,7 +223,9 @@ fn whose(app: &App, agent: &UiAgent) -> String {
 /// The closed missions, the newest first, when their line is selected.
 fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
     let missions = app.closed_missions();
-    let title = format!("closed missions ({})", missions.len());
+    let title = app
+        .closed_words()
+        .replacen("closed (", "closed missions (", 1);
     let inside = boxed(buffer, area, &title, Frame::Plain);
     let room = usize::from(inside.height.saturating_sub(1));
     for (index, mission) in missions.iter().take(room).enumerate() {
@@ -236,7 +239,7 @@ fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
         let line = format!(
             "{:<10}  {:<20} {left}{}",
             card.and_then(|m| m.closed_on.as_deref()).unwrap_or("-"),
-            mission.name,
+            mission.from.title(),
             card.and_then(|m| m.summary.as_deref()).unwrap_or_default()
         );
         let width = inside.width.saturating_sub(2);

@@ -594,7 +594,12 @@ Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, o
 to have landed is listed there, with the stopped coordinator, under the mission that left it, and in **All**
 under **Closed missions**: `/` finds it too. It is never there while it runs, or
 while its lead is listed. It goes once its work is in the base, or in a pull
-request merged into the default branch. The same close can be asked of a lead,
+request merged into the default branch.
+
+A stopped worker launched with no mission, whose lead is no longer listed, is there
+too, under the name of that lead: `lead-developer (gone)`. The line then says
+`closed (N) · leads (N)`, and it goes back under its lead when that one is
+resumed. The same close can be asked of a lead,
 which runs `volee mission close` only when you ask it to.
 
 ## Ending an agent
