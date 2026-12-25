@@ -14,7 +14,7 @@ expression: shown
 ┃  ┃  Your last message: NOT arrived: its session ended                     ┃  ┃
 ┃  ┃    Use the new client.                                                 ┃  ┃
 ┃  ┃                                                                        ┃  ┃
-┃▸ ┃  │ Use the new client.Use the client of the new library, not the old   ┃  ┃
+┃  ┃  │ Use the new client.Use the client of the new library, not the old   ┃  ┃
 ┃  ┃  │ one.                                                                ┃  ┃
 ┃  ┃  │ Then run the tests.▏                                                ┃  ┃
 ┗━ ┃                                                                        ┃━━┛

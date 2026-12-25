@@ -16,6 +16,7 @@ use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, S
 use crate::act::{Act, Call, Open};
 use crate::can::Do;
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
+use crate::layout::Way;
 use crate::motion::Motion;
 use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
 use crate::zoom::Level;
@@ -940,10 +941,14 @@ impl App {
         if tree {
             match (self.level(), key) {
                 (Level::Cards, _) => return self.link_step(key),
-                (Level::Zoom, KeyCode::Up | KeyCode::Down) => {
-                    return self.zoom_step(key == KeyCode::Down);
+                (Level::Overview | Level::Zoom, _) => {
+                    return self.walk(match key {
+                        KeyCode::Up => Way::Up,
+                        KeyCode::Down => Way::Down,
+                        KeyCode::Left => Way::Left,
+                        _ => Way::Right,
+                    });
                 }
-                (Level::Zoom, _) => return,
                 _ => {}
             }
         }
@@ -1723,9 +1728,11 @@ impl App {
             MouseEventKind::ScrollDown if self.on_the_talk() => self.talk_step(1),
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 let down = mouse.kind == MouseEventKind::ScrollDown;
-                if self.view == View::Tree && self.zone == Zone::View && self.level() == Level::Zoom
+                if self.view == View::Tree
+                    && self.zone == Zone::View
+                    && matches!(self.level(), Level::Overview | Level::Zoom)
                 {
-                    self.zoom_step(down);
+                    self.walk(if down { Way::Down } else { Way::Up });
                 } else {
                     self.step(if down { 1 } else { -1 });
                 }

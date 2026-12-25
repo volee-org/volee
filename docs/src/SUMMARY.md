@@ -83,6 +83,7 @@
   - [0052. The agents that were cut are resumed when the person says so](adr/0052-resuming-the-agents-that-were-cut.md)
   - [0053. A project is prepared before its agent, once the person agreed to exactly what runs](adr/0053-preparing-a-worktree.md)
   - [0054. The birds are a screen of their own, and draw only facts](adr/0054-the-birds.md)
+  - [0055. The Tree is a tree at every level](adr/0055-the-tree-is-a-tree-at-every-level.md)
   - [Template](adr/template.md)
 
 # Project

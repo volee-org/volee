@@ -7,13 +7,13 @@ expression: "screen(&mut app, width, height)"
 ────────────────────────────────────────
 ┏━ TREE · lead-shop · overview ━━━━━━━━┓
 ┃ 13 agents, too tall with details he… ┃
-┃      NAME              STATE         ┃
-┃                                      ┃
-┃▸   ◆ lead-shop         working       ┃
-┃      ◆ mission-billing idle          ┃
-┃        ● invoices      working       ┃
-┃        ● receipts      working       ┃
-┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┃      ▸◆ lead-shop  ●                 ┃
+┃ ┌────────────┤                       ┃
+┃ │  ◆ mission-billing  ○              ┃
+┃ │    ├─ ● invoices ▷1                ┃
+┃ │    ├─ ● receipts ▷3                ┃
+┃ │    └─ ✓ taxes ▷2                   ┃
+┗━ + cards ━━ ▾ 8 more ━━━━━━━━━━━━━━━━┛
 ╭─ ▸ lead · lead-shop · working ───────╮
 │ working                              │
 │                                      │

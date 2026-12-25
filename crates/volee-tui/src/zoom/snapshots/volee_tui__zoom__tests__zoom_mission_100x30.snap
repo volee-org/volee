@@ -6,22 +6,22 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · mission-search · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃▎ ◆ mission-search  mission                                 idle 9 min ┃
-│   ◆ lead-shop        ● │ ┃▎   task      Coordinates search                                       ┃
-│                        │ ┃▎   now       Waits for its next instruction.                          ┃
-│ ▾ MISSIONS ─────────── │ ┃▎   branch    shop · main                                              ┃
-│   ◆ mission-billing  ○ │ ┃▎   context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                               ┃
-│   ◆ mission-mobile   ○ │ ┃                                                                       ┃
-│▸  ◆ mission-search   ○ │ ┃  ● index  worker                                        working 2 min ┃
-│                        │ ┃    task      Builds the index of search                               ┃
-│ ▾ ON THEIR OWN ─────── │ ┃    now       working                                                  ┃
-│   ○ nightly-deps     ○ │ ┃    branch    shop-search · feat/index → main                          ┃
-│   ○ try-ratatui      ○ │ ┃    changes   +212 −18 ↑2                                              ┃
-│                        │ ┃    context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                               ┃
-│                        │ ┃    LAUNCHED · 1 running · 1 ended                                     ┃
-│                        │ ┃    ◇ Explore: reads part 0 of index                           ● 2 min ┃
-│                        │ ┃    ◇ Explore: reads part 1 of index                           ✓ 1 min ▾
-╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+│ ▾ LEADS ────────────── │ ┃                         ▸◆ mission-search  ○                          ┃
+│   ◆ lead-shop        ● │ ┃ ┌─────────────────┬───────────────┴─────────────────┐                 ┃
+│                        │ ┃ │ ╭─ index ──────────────────────╮  ╭─ results-page ───────────────╮  ┃
+│ ▾ MISSIONS ─────────── │ ┃ │ │ ● working · 2 min            │  │ ✓ finished · 6 min           │  ┃
+│   ◆ mission-billing  ○ │ ┃ │ │ Builds the index of search   │  │ Builds the results-page of … │  ┃
+│   ◆ mission-mobile   ○ │ ┃ │ │ +212 −18 ↑2                  │  │ +172 −18 ↑2                  │  ┃
+│▸  ◆ mission-search   ○ │ ┃ │ │ ◇ reads part 0 of in…  2 min │  │ ◇ reads part 0 of re…  2 min │  ┃
+│                        │ ┃ │ │ ✓ 1 done                     │  │ ◇ reads part 2 of re…  4 min │  ┃
+│ ▾ ON THEIR OWN ─────── │ ┃ │ ╰──────────────────────────────╯  │ ✓ 2 done                     │  ┃
+│   ○ nightly-deps     ○ │ ┃ │                                   ╰──────────────────────────────╯  ┃
+│   ○ try-ratatui      ○ │ ┃ └─────────────────┐                                                   ┃
+│                        │ ┃   ╭─ typo-tolerance ─────────────╮                                    ┃
+│                        │ ┃   │ ● working · 10 min           │                                    ┃
+│                        │ ┃   │ Builds the typo-tolerance o… │                                    ┃
+│                        │ ┃   │ +132 −18 ↑2                  │                                    ┃
+╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ mission · mission-search · idle ────────────────────────────────────────────────────── 9 min ─╮
 │ Waits for its next instruction.                                                                  │
 │                                                                                                  │

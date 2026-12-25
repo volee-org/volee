@@ -117,16 +117,16 @@ The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
 
 ## Closer, or the whole tree
 
-The Tree has three levels. The keys that can act are on its lower edge.
+The Tree has three levels, and is a tree at each of them. The keys that can act are on its lower edge.
 
 | Level | What it shows |
 | --- | --- |
-| Overview | One line per agent: name, state, since when, changes, and how many things it launched (`5 · 2 run`: five, two of them running). It never goes sideways |
+| Overview | The whole tree on lines: the missions side by side under their lead, the workers of each under it. A mark says the state (the name is red too when the agent waits for you), `▷2` that two things it launched run. Missions that do not fit in the width go on another row, linked to the lead too. It never goes sideways |
 | Cards | A card per agent with the last things it launched. Under 100 columns, an indented list |
-| Zoom | The selected mission or agent alone, over the whole area: its goal and its task, what it does, its branch, changes and context, and **all** it launched, running and ended. A mission shows its coordinator, then each worker the same way |
+| Zoom | The selected mission with its workers under it, on larger cards: the state, what it is for on one line, the changes, **all** that runs, and how many are done. On a worker, its card larger still, under its mission. `o` has the rest: the whole goal, the conversation |
 
 - `+` goes closer: from the overview to the cards, then into the selected mission or
-  worker. In the zoom of a mission, `+` on one of its workers shows that worker alone.
+  worker. In the zoom of a mission, `+` on one of its workers enlarges that worker.
 - `-` goes back out. `esc` leaves a zoom too.
 - When the cards do not fit in the width, or the list in the height, volee shows the
   overview by itself, and its first line says why, with the key that shows them all the
@@ -134,9 +134,12 @@ The Tree has three levels. The keys that can act are on its lower edge.
   second after that). The line goes once you choose. Once you press `+`
   or `-` between the two, your choice holds, from one start to the next. `0` lets
   volee choose again.
-- In a zoom, `↑` and `↓` go through what does not fit, then to the next agent.
+- In the overview and in a zoom, the arrows follow the drawing: `←` and `→` to the mission or the card beside, `↑` and
+  `↓` along a column, then through what does not fit. Agents that are out of sight,
+  or cut by the edge, are counted on the frame: `▴ 2 more` above, `▾ 5 more` below.
 
-A lead is not zoomed on: the overview is its whole.
+A lead is not zoomed on: the overview is its whole. For a list with every detail on one
+line per agent, see [All](#all-as-a-tree).
 
 ## All, as a tree
 

@@ -7,17 +7,17 @@ expression: "screen(&mut app, width, height)"
 ────────────────────────────────────────────────────────────
 ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ 13 agents, too tall with details here: + shows them      ┃
-┃      NAME                       STATE        LAUNCHED    ┃
-┃                                                          ┃
-┃▸   ◆ lead-shop                  working                  ┃
-┃      ◆ mission-billing          idle                     ┃
-┃        ● invoices               working      2 · 1 run   ┃
-┃        ● receipts               working      6 · 3 run   ┃
-┃        ✓ taxes                  finished     4 · 2 run   ┃
-┃      ◆ mission-mobile           idle                     ┃
-┃        ● offline-cart           working      6 · 3 run   ┃
-┃        ● onboarding             working      2 · 1 run   ┃
-┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┃                  ▸◆ lead-shop  ●                         ┃
+┃ ┌────────────┬───────────┴─────────┐                     ┃
+┃ │  ◆ mission-billing  ○   ◆ mission-mobile  ○            ┃
+┃ │    ├─ ● invoices ▷1       ├─ ● offline-cart ▷3         ┃
+┃ │    ├─ ● receipts ▷3       ├─ ● onboarding ▷1           ┃
+┃ │    └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2         ┃
+┃ └───────────┐                                            ┃
+┃    ◆ mission-search  ○                                   ┃
+┃      ├─ ● index ▷1                                       ┃
+┃      ├─ ✓ results-page ▷2                                ┃
+┗━ + cards ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ lead · lead-shop · working ────────────────── 12 min ─╮
 │ working                                                  │
 │                                                          │

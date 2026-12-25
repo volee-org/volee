@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/layout/tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
+ ✓ 1 to read     leads 1  ·  missions 4  ·  workers 7  ·  launched 11
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃                                                   ◆ lead-shop  ●                                                    ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead-shop              ● │ ┃                ┌────────────────────┬────────────────────┼────────────────────────┬──────────────────────┐          ┃│                                    │
+│                              │ ┃      ◆ mission-billing  ○   ◆ mission-docs  ○   ◆ mission-mobile  ○     ▸◆ mission-search  ○        ● fix-typo      ┃│ ✓ TO READ · 1                      │
+│ ▾ MISSIONS ───────────────── │ ┃        └─ ● invoices ▷1                           ├─ ● offline-cart ▷3     ├─ ● index ▷1                            ┃│ results-page  finished      6 min  │
+│   ◆ mission-billing        ○ │ ┃                                                   └─ ● onboarding ▷1       ├─ ✓ results-page ▷2                     ┃│   +172 −18 ↑2                      │
+│   ◆ mission-docs           ○ │ ┃                                                                            └─ ● typo-tolerance ▷3                   ┃│                                    │
+│   ◆ mission-mobile         ○ │ ┃                                                                                                                     ┃│                                    │
+│▸  ◆ mission-search         ○ │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
+╭─ mission · mission-search ───╮ ┃                                                                                                                     ┃│                                    │
+│ repo     shop                │ ┃                                                                                                                     ┃│                                    │
+│ branch   main                │ ┃                                                                                                                     ┃│                                    │
+│ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
+│ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
+│ state    ○ idle 9 min        │ ┃                                                                                                                     ┃│                                    │
+│ mission  search              │ ┃                                                                                                                     ┃│                                    │
+│ role     mission             │ ┃                                                                                                                     ┃│                                    │
+│ where    a terminal          │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ + cards · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
+╭─ ▸ mission · mission-search · idle ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 9 min ─╮
+│ Waits for its next instruction.                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│                                                                                                                                                                                            │
+│ shop · main · mission                                                                                                                                                                      │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                                                                                                                 │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   mission-search                                                                                                                ↵ view   o open   / filter   ␣ menu   ? help   q quit

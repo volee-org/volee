@@ -1,6 +1,7 @@
 # 0047. The Tree has levels, and what does not fit becomes an overview
 
-- Status: Accepted
+- Status: Accepted. What the overview and the zoom show is superseded by
+  [0055](0055-the-tree-is-a-tree-at-every-level.md); how a level is chosen and kept stands.
 - Date: 2026-12-24
 
 ## Context

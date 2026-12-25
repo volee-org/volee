@@ -7,16 +7,16 @@ expression: "screen(&mut app, size)"
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ 13 agents, too tall with details here: + shows them                          ┃
-┃      NAME                    STATE        SINCE   CHANGES        LAUNCHED    ┃
+┃                               ▸◆ lead-shop  ●                                ┃
+┃             ┌─────────────────────┬───┴────────────────────┐                 ┃
+┃   ◆ mission-billing  ○   ◆ mission-mobile  ○      ◆ mission-search  ○        ┃
+┃     ├─ ● invoices ▷1       ├─ ● offline-cart ▷3     ├─ ● index ▷1            ┃
+┃     ├─ ● receipts ▷3       ├─ ● onboarding ▷1       ├─ ✓ results-page ▷2     ┃
+┃     └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2     └─ ● typo-tolerance ▷3   ┃
 ┃                                                                              ┃
-┃▸   ◆ lead-shop               working      12 min                             ┃
-┃      ◆ mission-billing       idle         9 min                              ┃
-┃        ● invoices            working      2 min   +212 −18 ↑2    2 · 1 run   ┃
-┃        ● receipts            working      10 min  +132 −18 ↑2    6 · 3 run   ┃
-┃        ✓ taxes               finished     6 min   +172 −18 ↑2    4 · 2 run   ┃
-┃      ◆ mission-mobile        idle         9 min                              ┃
-┃        ● offline-cart        working      10 min  +132 −18 ↑2    6 · 3 run   ┃
-┃        ● onboarding          working      2 min   +212 −18 ↑2    2 · 1 run   ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ lead · lead-shop · working ────────────────────────────────────── 12 min ─╮
 │ working                                                                      │

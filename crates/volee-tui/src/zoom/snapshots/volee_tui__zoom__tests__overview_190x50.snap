@@ -7,21 +7,21 @@ expression: "screen(&mut app, size)"
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃ 13 agents, too wide as cards here: + shows the cards                                                                ┃│ ◉ WAITING FOR YOU · 0              │
-│▸  ◆ lead-shop              ● │ ┃      NAME                        STATE        SINCE   CHANGES        LAUNCHED                                       ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│ ✓ TO READ · 3                      │
-│ ▾ MISSIONS ───────────────── │ ┃▸   ◆ lead-shop                   working      12 min                                                                ┃│ push-notices  finished      6 min  │
-│   ◆ mission-billing        ○ │ ┃      ◆ mission-billing           idle         9 min                                                                 ┃│   +172 −18 ↑2                      │
-│   ◆ mission-mobile         ○ │ ┃        ● invoices                working      2 min   +212 −18 ↑2    2 · 1 run                                      ┃│ results-page  finished      6 min  │
-│   ◆ mission-search         ○ │ ┃        ● receipts                working      10 min  +132 −18 ↑2    6 · 3 run                                      ┃│   +172 −18 ↑2                      │
-│                              │ ┃        ✓ taxes                   finished     6 min   +172 −18 ↑2    4 · 2 run                                      ┃│ taxes         finished      6 min  │
-│ ▾ ON THEIR OWN ───────────── │ ┃      ◆ mission-mobile            idle         9 min                                                                 ┃│   +172 −18 ↑2                      │
-│   ○ nightly-deps           ○ │ ┃        ● offline-cart            working      10 min  +132 −18 ↑2    6 · 3 run                                      ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃        ● onboarding              working      2 min   +212 −18 ↑2    2 · 1 run                                      ┃│                                    │
-│                              │ ┃        ✓ push-notices            finished     6 min   +172 −18 ↑2    4 · 2 run                                      ┃│                                    │
-│                              │ ┃      ◆ mission-search            idle         9 min                                                                 ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃        ● index                   working      2 min   +212 −18 ↑2    2 · 1 run                                      ┃│                                    │
-╭─ lead · lead-shop ───────────╮ ┃        ✓ results-page            finished     6 min   +172 −18 ↑2    4 · 2 run                                      ┃│                                    │
-│ repo     shop                │ ┃        ● typo-tolerance          working      10 min  +132 −18 ↑2    6 · 3 run                                      ┃│                                    │
+│▸  ◆ lead-shop              ● │ ┃                                                   ▸◆ lead-shop  ●                                                   ┃│                                    │
+│                              │ ┃                                 ┌─────────────────────┬───┴────────────────────┐                                    ┃│ ✓ TO READ · 3                      │
+│ ▾ MISSIONS ───────────────── │ ┃                       ◆ mission-billing  ○   ◆ mission-mobile  ○      ◆ mission-search  ○                           ┃│ push-notices  finished      6 min  │
+│   ◆ mission-billing        ○ │ ┃                         ├─ ● invoices ▷1       ├─ ● offline-cart ▷3     ├─ ● index ▷1                               ┃│   +172 −18 ↑2                      │
+│   ◆ mission-mobile         ○ │ ┃                         ├─ ● receipts ▷3       ├─ ● onboarding ▷1       ├─ ✓ results-page ▷2                        ┃│ results-page  finished      6 min  │
+│   ◆ mission-search         ○ │ ┃                         └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2     └─ ● typo-tolerance ▷3                      ┃│   +172 −18 ↑2                      │
+│                              │ ┃                                                                                                                     ┃│ taxes         finished      6 min  │
+│ ▾ ON THEIR OWN ───────────── │ ┃                                                                                                                     ┃│   +172 −18 ↑2                      │
+│   ○ nightly-deps           ○ │ ┃                                                                                                                     ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
+╭─ lead · lead-shop ───────────╮ ┃                                                                                                                     ┃│                                    │
+│ repo     shop                │ ┃                                                                                                                     ┃│                                    │
 │ branch   main                │ ┃                                                                                                                     ┃│                                    │
 │ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
 │ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │

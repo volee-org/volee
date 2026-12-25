@@ -1,4 +1,4 @@
-# The main screen: the five views, then a larger tree.
+# The main screen: the five views, then the levels of the Tree.
 Output screen.gif
 Source header.tape
 Type "volee demo"
@@ -16,7 +16,9 @@ Type "5"
 Sleep 1800ms
 Type "1"
 Sleep 1s
-Type "+"
+Type "-"
 Sleep 2500ms
 Type "+"
 Sleep 1500ms
+Type "+"
+Sleep 2500ms

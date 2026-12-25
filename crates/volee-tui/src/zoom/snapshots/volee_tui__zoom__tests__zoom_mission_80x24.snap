@@ -6,18 +6,18 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ TREE · mission-search · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃▎ ◆ mission-search  mission                                        idle 9 min ┃
-┃▎   task      Coordinates search                                              ┃
-┃▎   now       Waits for its next instruction.                                 ┃
-┃▎   branch    shop · main                                                     ┃
-┃▎   context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                      ┃
-┃                                                                              ┃
-┃  ● index  worker                                               working 2 min ┃
-┃    task      Builds the index of search                                      ┃
-┃    now       working                                                         ┃
-┃    branch    shop-search · feat/index → main                                 ┃
-┃    changes   +212 −18 ↑2                                                     ▾
-┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┃                            ▸◆ mission-search  ○                              ┃
+┃ ┌───────────────────┬────────────────┴────────────────────┐                  ┃
+┃ │ ╭─ index ──────────────────────────╮  ╭─ results-page ───────────────────╮ ┃
+┃ │ │ ● working · 2 min                │  │ ✓ finished · 6 min               │ ┃
+┃ │ │ Builds the index of search       │  │ Builds the results-page of sear… │ ┃
+┃ │ │ +212 −18 ↑2                      │  │ +172 −18 ↑2                      │ ┃
+┃ │ │ ◇ reads part 0 of index    2 min │  │ ◇ reads part 0 of result…  2 min │ ┃
+┃ │ │ ✓ 1 done                         │  │ ◇ reads part 2 of result…  4 min │ ┃
+┃ │ ╰──────────────────────────────────╯  │ ✓ 2 done                         │ ┃
+┃ │                                       ╰──────────────────────────────────╯ ┃
+┃ └───────────────────┐                                                        ┃
+┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ mission · mission-search · idle ────────────────────────────────── 9 min ─╮
 │ Waits for its next instruction.                                              │
 │                                                                              │

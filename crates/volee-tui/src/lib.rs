@@ -33,6 +33,7 @@ mod end;
 mod gestures;
 mod hear;
 pub mod kept;
+mod layout;
 mod leader;
 pub mod link;
 
