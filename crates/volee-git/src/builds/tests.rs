@@ -113,3 +113,26 @@ fn a_link_is_neither_listed_nor_followed() {
     assert!(!dir.path().join("node_modules").exists());
     assert!(outside.path().join("kept/file").exists());
 }
+
+#[test]
+fn a_build_that_holds_a_repository_stays() {
+    let dir = repository();
+    let at = dir.path();
+    folder(at, "target/deep/er");
+    git(&at.join("target/deep/er"), &["init", "-q"]);
+    folder(at, "dist");
+    git(at, &["init", "-q", "--bare", "dist/store.git"]);
+    folder(at, "build/linked");
+    symlink(at.join("target"), at.join("build/linked/other")).unwrap();
+    let cli = GitCli::new();
+    for path in ["target", "dist"] {
+        let why = cli.remove_build(at, path, &[]).unwrap_err().to_string();
+        assert!(why.contains("git repository"), "{why}");
+        assert!(at.join(path).join("file").exists() || at.join("target/deep/er/file").exists());
+    }
+    cli.remove_build(at, "build", &[]).unwrap();
+    assert!(
+        at.join("target/deep/er/file").exists(),
+        "a link is not followed"
+    );
+}

@@ -145,6 +145,32 @@ pub fn linked_folders(dir: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(found)
 }
 
+/// Whether a repository is somewhere in `dir`: what it holds may be nowhere
+/// else. Links are not followed.
+///
+/// # Errors
+///
+/// When a folder is not read: what it holds is then not known.
+pub fn holds_repository(dir: &Path) -> io::Result<bool> {
+    let mut stack = vec![dir.to_owned()];
+    while let Some(next) = stack.pop() {
+        let mut names = Vec::new();
+        for entry in fs::read_dir(&next)? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                stack.push(entry.path());
+            }
+            names.push(entry.file_name());
+        }
+        let has = |name: &str| names.iter().any(|one| one == name);
+        // A bare one has no `.git`.
+        if has(".git") || (has("HEAD") && has("objects") && has("refs")) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 impl GitCli {
     /// The folders of the worktree `dir` that a tool makes again, relative to
     /// it. `used` are the folders someone uses from elsewhere: neither they, nor
@@ -203,6 +229,9 @@ impl GitCli {
             return Err(failed(io::Error::other(
                 "it is not a folder a build makes again and nobody else uses",
             )));
+        }
+        if holds_repository(&dir.join(path)).map_err(failed)? {
+            return Err(failed(io::Error::other("it holds a git repository")));
         }
         fs::remove_dir_all(dir.join(path)).map_err(failed)
     }

@@ -280,6 +280,29 @@ fn the_files_of_worktreeinclude_come_and_nothing_is_replaced() {
     assert_eq!(read(".env.production"), None);
 }
 
+/// A commit makes the folder of a copied file a link to somewhere else.
+#[test]
+fn a_file_of_worktreeinclude_never_goes_through_a_link() {
+    use std::os::unix::fs::symlink;
+    let mission = Mission::new();
+    let (repo, shared) = (&mission.repo, &mission.shared);
+    let outside = tempfile::tempdir().unwrap();
+    fs::create_dir_all(repo.join("conf")).unwrap();
+    fs::write(repo.join("conf/.env"), "secret").unwrap();
+    fs::write(repo.join(".git/info/exclude"), ".env\n.worktreeinclude\n").unwrap();
+    fs::write(repo.join(".worktreeinclude"), ".env\n").unwrap();
+    symlink(outside.path(), shared.join("conf")).unwrap();
+    let cli = mission.sandbox.cli();
+    assert_eq!(cli.copy_included(repo, shared).unwrap(), (0, Vec::new()));
+    assert!(!outside.path().join(".env").exists());
+    // A link to nothing at the very place of the file.
+    fs::remove_file(shared.join("conf")).unwrap();
+    fs::create_dir(shared.join("conf")).unwrap();
+    symlink(outside.path().join("new"), shared.join("conf/.env")).unwrap();
+    assert_eq!(cli.copy_included(repo, shared).unwrap(), (0, Vec::new()));
+    assert!(!outside.path().join("new").exists());
+}
+
 #[test]
 fn what_a_worker_changed_and_did_not_deliver() {
     let mission = Mission::new();

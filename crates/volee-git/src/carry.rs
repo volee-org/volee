@@ -49,7 +49,25 @@ const KEY_NAMES: &[&str] = &[
 ];
 
 /// The other stages than development a `.env` file is made for.
-const STAGES: &[&str] = &["live", "staging", "stage", "release", "master", "main"];
+const STAGES: &[&str] = &[
+    "live",
+    "staging",
+    "stage",
+    "stg",
+    "prd",
+    "uat",
+    "qa",
+    "preprd",
+    "ppr",
+    "pp",
+    "canary",
+    "release",
+    "master",
+    "main",
+    "demo",
+    "acc",
+    "acceptance",
+];
 
 /// Why volee never copies the file `path`, relative to the project, into a
 /// worktree: what is wrong with its name. `None` when nothing is.
@@ -76,7 +94,11 @@ pub fn refused(path: &str) -> Option<&'static str> {
         if name.contains("prod") {
             return Some("it is for production");
         }
-        if name.starts_with(".env") && name.split('.').any(|word| STAGES.contains(&word)) {
+        if is_env(name)
+            && name
+                .split(['.', '-', '_'])
+                .any(|word| STAGES.contains(&word))
+        {
             return Some("it is not for development");
         }
         let end = name.rsplit_once('.').map(|(_, end)| end);
@@ -98,6 +120,11 @@ pub fn refused(path: &str) -> Option<&'static str> {
     None
 }
 
+/// `.env.local`, `.envrc`, but also `staging.env`.
+fn is_env(name: &str) -> bool {
+    name.starts_with(".env") || name.rsplit_once('.').is_some_and(|(_, end)| end == "env")
+}
+
 /// What became of one name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Carried {
@@ -112,7 +139,7 @@ pub enum Carried {
 }
 
 /// Whether `path` is a file inside `root`, reached without any link.
-fn plain_file(root: &Path, path: &Path) -> io::Result<bool> {
+pub(crate) fn plain_file(root: &Path, path: &Path) -> io::Result<bool> {
     let mut at = root.to_owned();
     let mut parts = path.components().peekable();
     while let Some(part) = parts.next() {
@@ -131,7 +158,7 @@ fn plain_file(root: &Path, path: &Path) -> io::Result<bool> {
 }
 
 /// Makes the folders of `path` under `root`, never through a link.
-fn folders(root: &Path, path: &Path) -> io::Result<bool> {
+pub(crate) fn folders(root: &Path, path: &Path) -> io::Result<bool> {
     let mut at = root.to_owned();
     for part in path.parent().into_iter().flat_map(Path::components) {
         at.push(part);
@@ -258,24 +285,23 @@ impl GitCli {
             .collect())
     }
 
-    /// The `package.json` files of the project in `dir` that git tracks, and
-    /// those it does not know yet: what an install may read the scripts of.
+    /// The files of the project in `dir`: those git tracks and, with `new`,
+    /// those it does not know yet and does not ignore.
     ///
     /// # Errors
     ///
     /// When git does not answer.
-    pub fn packages(&self, dir: &Path) -> Result<Vec<String>, GitError> {
+    pub fn project_files(&self, dir: &Path, new: bool) -> Result<Vec<String>, GitError> {
+        let which: &[&str] = if new {
+            &["--others", "--exclude-standard"]
+        } else {
+            &["--cached"]
+        };
         let listed = self
             .git(dir)
-            .args([
-                "ls-files",
-                "--cached",
-                "--others",
-                "--exclude-standard",
-                "-z",
-                "--",
-                ":(glob)**/package.json",
-            ])
+            .arg("ls-files")
+            .args(which)
+            .arg("-z")
             .stdout()?;
         Ok(listed
             .split(|byte| *byte == 0)
@@ -286,7 +312,7 @@ impl GitCli {
 }
 
 /// Copies with the rights of the original. Fails when `to` came meanwhile.
-fn copy_new(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) fn copy_new(from: &Path, to: &Path) -> io::Result<()> {
     let mut source = fs::File::open(from)?;
     let rights = source.metadata()?.permissions();
     let mut target = fs::OpenOptions::new()

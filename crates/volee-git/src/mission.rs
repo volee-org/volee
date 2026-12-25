@@ -3,8 +3,10 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::carry::{copy_new, folders, plain_file};
 use crate::{Git, GitCli, GitError};
 
 /// What moving a branch forward did.
@@ -377,26 +379,32 @@ impl GitCli {
         let ignored: HashSet<String> = left_out("--exclude-standard")?.into_iter().collect();
         let (mut copied, mut refused) = (0, Vec::new());
         for name in wanted {
-            let (from, to) = (checkout.join(&name), worktree.join(&name));
-            // Never through a link, and never a file git would show as new.
-            let plain = fs::symlink_metadata(&from).is_ok_and(|meta| meta.is_file());
-            if !plain || to.exists() || !ignored.contains(&name) {
+            let path = Path::new(&name);
+            let (from, to) = (checkout.join(path), worktree.join(path));
+            // Never a file git would show as new, nor over what is there, were it
+            // a link to nothing.
+            if fs::symlink_metadata(&to).is_ok() || !ignored.contains(&name) {
                 continue;
             }
             if crate::carry::refused(&name).is_some() {
                 refused.push(name);
                 continue;
             }
+            // Never through a link, on either side: a commit can make a folder
+            // one, to anywhere.
             let copy = || {
-                fs::create_dir_all(to.parent().unwrap_or(worktree))?;
-                fs::copy(&from, &to).map(|_| ())
+                let inside = plain_file(checkout, path)? && folders(worktree, path)?;
+                if inside {
+                    copy_new(&from, &to)?;
+                }
+                Ok::<_, io::Error>(inside)
             };
-            copy().map_err(|source| GitError::Io {
+            let done = copy().map_err(|source| GitError::Io {
                 action: "copy",
                 path: from.clone(),
                 source,
             })?;
-            copied += 1;
+            copied += u32::from(done);
         }
         Ok((copied, refused))
     }
