@@ -60,10 +60,13 @@ def run(j):
             git("log", "--oneline", "-3", on).stdout)
     rest_for_good(j, "the mission rests for good", [mission] + names, names)
 
-    # ---- the second's work is carried into the mission's branch, and changed ------------------
+    # ---- the second's work is carried into the mission's branch, and changed in part ----------
+    text = os.path.join("trials", taken + ".txt")
+    J.write_text(os.path.join(place(taken), text), "the first line\nthe second line\n")
+    git("-C", place(taken), "commit", "-q", "-a", "--amend", "--no-edit")
     picked = git("-C", shared, "cherry-pick", mine[taken])
     j.require("its work is carried", picked.returncode == 0, picked.stderr)
-    J.write_text(os.path.join(shared, "trials", taken + ".txt"), "written another way\n")
+    J.write_text(os.path.join(shared, text), "the first line\nwritten another way\n")
     git("-C", shared, "commit", "-q", "-a", "--amend", "--no-edit")
     tips = {name: git("rev-parse", on).stdout.strip() for name, on in mine.items()}
 
