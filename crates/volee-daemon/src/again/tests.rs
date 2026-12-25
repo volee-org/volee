@@ -60,14 +60,15 @@ fn a_cut_is_proven_by_what_is_around_it() {
         ..Facts::default()
     };
     assert_eq!(cut(&silent, &RESTARTED), "the machine stopped");
-    assert_eq!(cut(&silent, &UP), "its process was killed");
+    assert_eq!(
+        cut(&silent, &UP),
+        "Claude Code stopped it, or its process was killed"
+    );
     let together = Facts {
         together: true,
         ..left(NOW - HOUR, "other", Some(NOW - HOUR - 1))
     };
     assert_eq!(cut(&together, &UP), "it ended together with others");
-    let rested = left(NOW - HOUR, "other", Some(NOW - 9 * HOUR));
-    assert_eq!(cut(&rested, &UP), "it ended after 8 h of rest");
 }
 
 #[test]
@@ -79,6 +80,13 @@ fn an_end_nothing_explains_is_asked() {
     // `claude stop` or a closed tab, a few minutes after its turn.
     let stopped = left(NOW - HOUR, "other", Some(NOW - HOUR - 60_000));
     unclear(&stopped, &UP);
+    // The same after any rest: Claude Code says nothing when it stops one.
+    for hours in [1, 3, 8, 9, 16] {
+        unclear(
+            &left(NOW - HOUR, "other", Some(NOW - (hours + 1) * HOUR)),
+            &UP,
+        );
+    }
     // The same, long before the machine stopped.
     let earlier = left(NOW - 5 * HOUR, "other", Some(NOW - 5 * HOUR - 60_000));
     unclear(&earlier, &RESTARTED);

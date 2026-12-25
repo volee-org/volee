@@ -7,11 +7,12 @@
 //!
 //! - `/exit`, `ctrl+d`, `/clear`, `/resume` and `/logout` have a reason of
 //!   their own in the `SessionEnd` hook: the person did it.
-//! - A closed terminal, a signal, `claude stop`, a machine that shuts down and
-//!   a session Claude Code puts to rest all say `other`. What tells them
-//!   apart is around: the machine started again right after, others ended at
-//!   the same moment, it had rested for more than an hour.
-//! - A killed process says nothing.
+//! - A closed terminal, a signal, `claude stop`, `ctrl+x` in `claude agents`
+//!   and a machine that shuts down all say `other`. What tells them apart is
+//!   around: the machine started again right after, or others ended at the
+//!   same moment. How long it had rested tells nothing.
+//! - A killed process says nothing, nor do the sessions at rest that Claude
+//!   Code stops by itself.
 //!
 //! When nothing tells, the person is asked, one by one, and "all" leaves the
 //! agent out. Everything that decides is pure: [`end_of`] and [`held`].
@@ -45,8 +46,6 @@ pub(crate) const BEAT: Duration = Duration::from_secs(30);
 const SHUTDOWN_MS: i64 = 2 * 60_000;
 /// Ends this close to each other have one cause.
 const TOGETHER_MS: i64 = 3_000;
-/// Claude Code leaves a background session alone for at least this long.
-const RESTED_MS: i64 = 60 * 60_000;
 /// After this long, an agent may simply be forgotten: the person is asked.
 const OLD_MS: i64 = 14 * 24 * 60 * 60_000;
 /// After this long it is not proposed any more.
@@ -174,7 +173,7 @@ fn end_of(facts: &Facts, life: &Lifetime) -> End {
         return if life.boot.is_some_and(|boot| last < boot) {
             End::Cut("the machine stopped".to_owned())
         } else if last >= life.since {
-            End::Cut("its process was killed".to_owned())
+            End::Cut("Claude Code stopped it, or its process was killed".to_owned())
         } else {
             End::Unclear("it ended while volee did not run".to_owned())
         };
@@ -192,11 +191,8 @@ fn end_of(facts: &Facts, life: &Lifetime) -> End {
     if facts.together {
         return End::Cut("it ended together with others".to_owned());
     }
+    // How long it had rested proves nothing: `claude stop` says the same.
     match facts.rested {
-        Some(rested) if at - rested >= RESTED_MS => End::Cut(format!(
-            "it ended after {} h of rest",
-            (at - rested) / 3_600_000
-        )),
         Some(_) => End::Unclear("you or its terminal ended it".to_owned()),
         None => End::Unclear("it ended in the middle of a turn, by you or its terminal".to_owned()),
     }

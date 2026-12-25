@@ -275,15 +275,15 @@ went, without its words. From a shell: [`volee tell`](cli.md).
 ## Resuming the agents that were cut
 
 A restart of the machine, a closed terminal application or Claude Code itself
-(it stops a background session after some hours of rest) can end agents in the
+(it stops background sessions at rest) can end agents in the
 middle of their work. The header then says `↺ N to resume`, and `A` (or
 `space a r`) opens the list, with how each one ended and when. **Nothing starts
 by itself.**
 
 | Group | What it means |
 | --- | --- |
-| Cut | volee is sure that you did not end it: the machine stopped, its process was killed, it ended together with others or after an hour of rest |
-| You choose | you may have ended it (`claude stop`, a closed tab), or volee did not run then, or git does not say where its work is |
+| Cut | volee is sure that you did not end it: the machine stopped, it ended together with others, or it ended without a word (Claude Code stopped it, or its process was killed: `claude stop` and a closed tab leave a trace) |
+| You choose | you may have ended it (`claude stop`, `ctrl+x` in `claude agents`, a closed tab), however long it had rested, or volee did not run then, or git does not say where its work is |
 | Cannot go on | its directory is gone, its conversation is not found, or another session of its name runs there |
 
 `enter` resumes the selected one. `a` resumes those that were cut, after it said

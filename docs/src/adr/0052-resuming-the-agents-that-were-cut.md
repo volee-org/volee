@@ -8,15 +8,21 @@
 When the machine restarts, every agent is gone. Their conversations, worktrees
 and branches are still there, but the person has to remember who worked on what,
 find each session id, and type each command with the right directory, name and
-settings. Claude Code also stops a background session that rested for some
-hours.
+settings. Claude Code also stops background sessions at rest.
 
 What Claude Code does, measured with 2.1.358 on real sessions:
 
 - `SessionEnd` has a reason of its own for `/exit` and `ctrl+d`
   (`prompt_input_exit`), `/clear`, `/resume` and `/logout`. A signal, a closed
-  terminal, `claude stop` and a service that shuts down all say `other`. A
-  killed process says nothing.
+  terminal, `claude stop`, `ctrl+x` in `claude agents` and a service that shuts
+  down all say `other`. A killed process says nothing.
+- Claude Code's documentation says that it can stop the process of a background
+  session finished or waiting, with nobody attached, for an hour or more, or when
+  memory is low. It gives no other duration, and does not say what the hooks get.
+  On a machine in use for eight days, no background session that ended alone had a
+  `SessionEnd`; those that had one ended within two minutes of others, with the
+  service. The rest before the end cannot be read from the hooks: one session had
+  ended after at most 8.1 hours, another still ran after 6.9.
 - `claude --bg --resume <id>` with no text wakes a session, which rests at its
   prompt. The conversation keeps the model and the permission mode; the
   effort is not kept, nor are the name and the settings file.
@@ -45,11 +51,12 @@ What Claude Code does, measured with 2.1.358 on real sessions:
   ([0050](0050-one-branch-per-mission.md)) that delivered everything is
   proposed: only a release says that it is done. It goes on in its place.
 - **"All" takes only the ends volee is sure of:** the machine stopped (its
-  start time, against the last time the daemon wrote that it ran), the process
-  was killed while the daemon ran, others ended in the same three seconds, or it
-  had rested for an hour. Any other end with the reason `other` may be a
-  `claude stop` or a tab the person closed: it is shown apart, and resumed only
-  by name. So is a worker git says nothing of, and an end older than 14 days.
+  start time, against the last time the daemon wrote that it ran), others ended
+  in the same three seconds, or it ended while the daemon ran without a
+  `SessionEnd`, which every way the person has to end one leaves. Any other end
+  with the reason `other` may be a `claude stop` or a tab the person closed,
+  however long the session had rested: it is shown apart, and resumed only by
+  name. So is a worker git says nothing of, and an end older than 14 days.
 - **What cannot go on says why:** the directory is gone (it is never made
   again), the conversation is not on disk, a session of the same name runs in
   the same directory. It is said, not tried.

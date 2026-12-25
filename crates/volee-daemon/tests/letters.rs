@@ -562,7 +562,10 @@ async fn an_agent_is_started_again_by_one_client_only() {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    assert_eq!(row.unwrap().how, "its process was killed");
+    assert_eq!(
+        row.unwrap().how,
+        "Claude Code stopped it, or its process was killed"
+    );
 
     // An agent is not the person, whatever it says.
     let agent = call(claim(false, Some("s-lead"))).await.unwrap();
