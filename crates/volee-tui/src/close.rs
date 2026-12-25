@@ -124,6 +124,9 @@ pub struct Plan {
     pub kept: Vec<Note>,
     /// The workers that stay, which move under the lead.
     pub under_lead: Vec<String>,
+    /// Who stands for the worktree of the mission if it stays: a worker in it,
+    /// else the coordinator. A second close finds the mission by them.
+    pub stands: Option<String>,
     /// The mission is closed already: this takes up what that close left.
     pub resumed: bool,
     /// Coordinators listed as working that seem frozen: closing past them
@@ -372,13 +375,18 @@ pub fn plan(
     plan.tidy.sort_by_key(|tidy| tidy.branch == branch);
     // Its workers may all be released: the coordinator is what a second close
     // finds the mission by.
+    let coordinator = agents
+        .iter()
+        .find(|a| a.place == Place::Mission && caller != Some(a.session_id.as_str()))
+        .map(|a| a.session_id.clone());
     if !plan.kept.is_empty() && plan.under_lead.is_empty() {
-        let coordinator = agents
-            .iter()
-            .find(|a| a.place == Place::Mission && caller != Some(a.session_id.as_str()));
-        plan.under_lead
-            .extend(coordinator.map(|a| a.session_id.clone()));
+        plan.under_lead.extend(coordinator.clone());
     }
+    let inside = agents.iter().find(|a| {
+        let place = place_of(a, rows).filter(|_| a.place == Place::Worker);
+        place.is_some_and(|row| row.branch.as_ref() == Some(&branch))
+    });
+    plan.stands = inside.map(|a| a.session_id.clone()).or(coordinator);
     // A coordinator that cannot be placed stays too, for a second close; the
     // one that asks is only itself.
     for agent in agents
@@ -1097,16 +1105,10 @@ pub fn run(
     }
     // A worktree that could not be removed at run time keeps its workers,
     // named as the daemon's records name them.
-    for note in report
-        .kept
-        .iter()
-        .skip(plan.kept.len())
-        .chain(&report.unknown)
-    {
-        for name in note.name.split(", ") {
-            if !under_lead.iter().any(|kept| kept == name) {
-                under_lead.push(name.to_owned());
-            }
+    let late = report.kept.iter().skip(plan.kept.len());
+    for name in late.chain(&report.unknown).flat_map(|n| who_stays(plan, n)) {
+        if !under_lead.contains(&name) {
+            under_lead.push(name);
         }
     }
     let params = CloseMissionParams {
@@ -1153,6 +1155,16 @@ fn still_allowed(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<(), St
         return Err(lines.join("\n"));
     }
     confirmed(&frozen(&now, &plan.mission))
+}
+
+/// The agents that stay with a worktree that could not be removed: its
+/// workers. That of the mission goes by the name of the mission, which is no
+/// agent's.
+fn who_stays(plan: &Plan, note: &Note) -> Vec<String> {
+    if note.branch.as_deref() == Some(format!("mission/{}", plan.mission).as_str()) {
+        return plan.stands.iter().cloned().collect();
+    }
+    note.name.split(", ").map(str::to_owned).collect()
 }
 
 /// What became of one worktree.

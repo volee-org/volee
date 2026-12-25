@@ -1227,3 +1227,22 @@ fn a_mission_whose_worktree_stays_is_found_again_by_its_coordinator() {
     assert_eq!((found.kept.len(), found.kept[0].name.as_str()), (1, "m"));
     assert_eq!(found.under_lead, ["c"]);
 }
+
+/// Something may hold the worktree only when it is to be removed.
+#[test]
+fn the_worktree_of_a_mission_kept_at_the_last_moment_has_somebody_to_find_it_by() {
+    let coordinator = || agent("c", "m", Place::Mission, "/r");
+    let worker = agent("w", "m", Place::Worker, "/r/.wt/m");
+    for (agents, stands) in [
+        (vec![coordinator()], "c"),
+        (vec![coordinator(), worker], "w"),
+    ] {
+        let snap = snapshot(agents);
+        let rows = [main_row(), shared_row()];
+        let found = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+        assert!(found.under_lead.is_empty(), "{found:?}");
+        let note = found.tidy.last().unwrap().stays("sh runs in it".to_owned());
+        assert_eq!(note.name, "m");
+        assert_eq!(who_stays(&found, &note), [stands]);
+    }
+}
