@@ -323,6 +323,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 on_screen = None;
                 selection.resized();
             }
+            if let Message::Input(Event::Mouse(mouse)) = &message {
+                front(&mut demo, &mut app).pressed(*mouse);
+            }
             let hand = |act| hand(act, &options.mouse, &env, &sender);
             let Some(message) = selected(&mut selection, message, app_now, hand) else {
                 let _ = go_on.send(());
@@ -1074,7 +1077,7 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 let view = follow_disk(&socket, quick, shown).unwrap_or_default();
                 Ok(Reply::Disk(view))
             }
-            Call::Clean(these) => acted("free room", Ok(cleaned(&socket, these))),
+            Call::Clean(one) => acted("free room", Ok(cleaned(&socket, one))),
             Call::Tidy(repo, path, agreed) => {
                 acted("tidy", tidied(&socket, (repo, path, agreed), slow))
             }
@@ -1159,24 +1162,14 @@ fn follow_disk<E>(
 /// of files, removed one by one.
 const REMOVING: Duration = Duration::from_secs(600);
 
-/// Removes builds, and says what came of each worktree.
-fn cleaned(socket: &Path, these: Vec<CleanParams>) -> Acted {
-    let mut ok = true;
-    let mut said = Vec::new();
-    for one in these {
-        let name = one.path.file_name().unwrap_or_default().to_owned();
-        let acted = blocking::call::<DiskClean>(socket, one, REMOVING);
-        let acted = acted.unwrap_or_else(|error| Acted {
-            ok: false,
-            message: format!("{}: {error}", name.to_string_lossy()),
-        });
-        ok &= acted.ok;
-        said.push(acted.message);
-    }
-    Acted {
-        ok,
-        message: said.join("\n"),
-    }
+/// Removes the builds of a worktree, and says what came of it.
+fn cleaned(socket: &Path, one: CleanParams) -> Acted {
+    let name = one.path.file_name().unwrap_or_default().to_owned();
+    let acted = blocking::call::<DiskClean>(socket, one, REMOVING);
+    acted.unwrap_or_else(|error| Acted {
+        ok: false,
+        message: format!("{}: {error}", name.to_string_lossy()),
+    })
 }
 
 /// Removes a worktree. The daemon refuses one a program works in; asked here

@@ -8,10 +8,10 @@ expression: "screen(&mut app, 100, 30)"
 ╭─ RAIL ───────┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃━━━━━━━━━━━━━━┓
 │ ▾ LEADS ─────┃    ↵  p  ⇧↵     view the agent here; p ⇧↵: in your multiplexer     ┃              ┃
 │   ◆ lead-shop┃    ctrl+q       in the view: back to volee                         ┃ts       38%  ┃
-│              ┃    f2           in the view: what waits for you, while its badge…  ┃ng       38%  ┃
+│              ┃    f2           in the view: what waits for you (with its badge)   ┃ng       38%  ┃
 │ ▾ MISSIONS ──┃    o  b         open: all volee knows of the agent; b: the birds   ┃ts       38%  ┃
-│   ◆ auth-refa┃    1-5          Tree, All, Messages (← → its tabs), Journal, Wor…  ┃ssion    38%  ┃
-│   ◆ checkout ┃    tab esc      next zone, rail    ← →  fold (rail, All)           ┃    ● 2 min   ┃
+│   ◆ auth-refa┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃ssion    38%  ┃
+│   ◆ checkout ┃    tab esc      next zone, rail   ← →  fold, tabs of Messages      ┃    ● 2 min   ┃
 │              ┃    + - 0  . /   Tree: closer, whole, auto; show ended, filter      ┃    ● 4 min   ┃
 │ ▾ ON THEIR OW┃    mouse        drag: copy a text   ctrl+click: open an address    ┃    ● 5 min   ┃
 │   ● nightly-d┃    w  L  A      write to the agent; link it; resume the cut ones   ┃    ● 30 min  ┃

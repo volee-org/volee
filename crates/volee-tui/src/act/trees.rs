@@ -70,6 +70,13 @@ pub(crate) struct Tidying {
     kept: Vec<String>,
 }
 
+impl Tidying {
+    /// How many are not asked yet.
+    pub(crate) fn left(&self) -> usize {
+        self.left.len()
+    }
+}
+
 /// The branch, or the folder of a worktree without one.
 pub(crate) fn name_of(row: &WorktreeRow) -> String {
     row.branch.clone().unwrap_or_else(|| {
@@ -384,6 +391,9 @@ fn title(app: &App) -> String {
     if let Some(tidying) = &app.act.tidying {
         let at = tidying.of - tidying.left.len();
         return format!("WORKTREES · removing {at} of {}", tidying.of);
+    }
+    if let Some(words) = app.cleaning_words() {
+        return format!("WORKTREES · {words}");
     }
     if left > 0 {
         return format!("WORKTREES · {left} of {} still being read", list.rows.len());

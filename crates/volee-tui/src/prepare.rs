@@ -172,6 +172,24 @@ impl App {
         })
     }
 
+    /// The same in the ten columns a narrow list has for it.
+    pub(crate) fn preparing_least(&self, agent: &UiAgent) -> Option<String> {
+        let view = agent.preparation.as_ref()?;
+        let seconds = (self.now - view.since).max(0) / 1000;
+        Some(match view.phase {
+            Phase::Queued => "queued".to_owned(),
+            Phase::Running => match seconds {
+                0..=59 => format!("prep {seconds} s"),
+                60..=3599 => format!("prep {} m", seconds / 60),
+                _ => format!("prep {} h", seconds / 3600),
+            },
+            Phase::Ready => "starting".to_owned(),
+            Phase::Asks => "your yes?".to_owned(),
+            Phase::Failed => "no start".to_owned(),
+            Phase::Cancelled => "stopped".to_owned(),
+        })
+    }
+
     /// The same where there is room: what runs, and for how long.
     pub(crate) fn preparing(&self, agent: &UiAgent) -> Option<String> {
         let view = agent.preparation.as_ref()?;

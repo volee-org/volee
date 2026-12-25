@@ -231,13 +231,23 @@ impl App {
         };
         let at = self.talk_at();
         let row = places.iter().position(|p| Some(*p) == at).unwrap_or(0);
-        self.talk_choose(places[row.saturating_add_signed(by).min(last)]);
+        let to = places[row.saturating_add_signed(by).min(last)];
+        if let Some(id) = self.talk_id(to) {
+            self.talk_choose(id);
+        }
     }
 
-    /// Puts the cursor on the message at `place` of the page.
-    pub(crate) fn talk_choose(&mut self, place: usize) {
-        if let Some(page) = &self.talk.page {
-            self.talk.at = page.said.messages.get(place).map(|m| m.id.clone());
+    /// The message on the row `place`.
+    pub(crate) fn talk_id(&self, place: usize) -> Option<String> {
+        let message = self.talk.page.as_ref()?.said.messages.get(place)?;
+        Some(message.id.clone())
+    }
+
+    /// Puts the cursor on a message, if it is still there.
+    pub(crate) fn talk_choose(&mut self, id: String) {
+        let page = self.talk.page.as_ref();
+        if page.is_some_and(|page| page.said.messages.iter().any(|m| m.id == id)) {
+            self.talk.at = Some(id);
         }
     }
 

@@ -537,8 +537,8 @@ impl App {
                 let page = self.talk.page.as_ref();
                 let found = page.and_then(|p| p.said.messages.iter().position(|m| m.id == id));
                 match found {
-                    Some(place) => {
-                        self.talk_choose(place);
+                    Some(_) => {
+                        self.talk_choose(id);
                         self.open_talk();
                     }
                     None => self.say("this message is not among the last ones read".to_owned()),

@@ -214,7 +214,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         app.back_key().to_string()
     );
     let asks = format!(
-        "  {:<12} in the view: what waits for you, while its badge shows",
+        "  {:<12} in the view: what waits for you (with its badge)",
         app.requests_key().to_string()
     );
     let line = |act, what: &str| format!("  {:<12} {what}", crate::leader::sequence(act));
@@ -250,11 +250,11 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  1-5          Tree, All, Messages (← → its tabs), Journal, Worktrees",
+            "  1-5          Tree, All, Messages, Journal, Worktrees",
             text,
         ),
         (
-            "  tab esc      next zone, rail    ← →  fold (rail, All)",
+            "  tab esc      next zone, rail   ← →  fold, tabs of Messages",
             text,
         ),
         (
@@ -301,7 +301,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  f F          Worktrees: remove its builds, those of all without an agent",
+            "  f F  p       Worktrees: free its builds, all; its setup",
             text,
         ),
         (

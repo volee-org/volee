@@ -47,7 +47,13 @@ impl Column {
         let status = app.status(agent);
         match self {
             Self::Role => (role(agent).to_owned(), dim),
-            Self::State => (app.words(agent, status), fg(color(status))),
+            Self::State => {
+                let mut words = app.words(agent, status);
+                if words.width() > usize::from(width) {
+                    words = app.preparing_least(agent).unwrap_or(words);
+                }
+                (words, fg(color(status)))
+            }
             Self::Since => (since(app, agent), dim),
             Self::Repository => (place_of(agent), text),
             Self::Branch => (agent.branch.clone().unwrap_or_default(), text),
@@ -57,6 +63,21 @@ impl Column {
             Self::Where if agent.background => ("background".to_owned(), dim),
             Self::Where => (agent.mission.clone().unwrap_or_default(), dim),
         }
+    }
+}
+
+/// The width STATE needs to say its words whole, a column apart.
+fn state_width(app: &App, items: &[Item]) -> u16 {
+    let agents = items.iter().filter_map(|item| app.agent(&item.id));
+    let widest = agents.map(|agent| app.words(agent, app.status(agent)).width() + 1);
+    u16::try_from(widest.max().unwrap_or(0)).unwrap_or(u16::MAX)
+}
+
+/// Widens STATE to its words, with the room the others leave.
+fn widen_state(columns: &mut [(Column, u16)], needs: u16, room: u16) {
+    let free = room.saturating_sub(width(columns));
+    for state in columns.iter_mut().filter(|c| c.0 == Column::State) {
+        state.1 = needs.min(state.1 + free).max(state.1);
     }
 }
 
@@ -111,6 +132,8 @@ fn columns(app: &App, items: &[Item], room: u16) -> (u16, Vec<(Column, u16)>) {
             Column::State,
         ],
     );
+    let least = room.saturating_sub(wanted);
+    widen_state(&mut columns, state_width(app, items), least);
     (room.saturating_sub(width(&columns)).min(in_words), columns)
 }
 

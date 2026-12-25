@@ -71,7 +71,7 @@ pub enum Call {
     /// What the worktrees weigh, until they are all weighed.
     Disk,
     /// Removes these builds, one worktree after the other.
-    Clean(Vec<volee_proto::disk::CleanParams>),
+    Clean(volee_proto::disk::CleanParams),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
@@ -337,6 +337,10 @@ pub struct Act {
     pub(crate) folds: BTreeMap<trees::Group, bool>,
     /// The worktrees `C` removes, until the last one is judged.
     pub(crate) tidying: Option<trees::Tidying>,
+    /// The builds `f` or `F` removes, one after the other.
+    pub(crate) cleaning: Option<builds::Cleaning>,
+    /// The person was told what quitting now leaves undone.
+    pub(crate) leaving: bool,
     /// What is free and what the worktrees weigh.
     pub(crate) disk: volee_proto::disk::DiskView,
     /// It is being asked.
@@ -491,7 +495,7 @@ impl App {
         matches!(&self.act.armed, Some((armed, since)) if armed == id && self.now - since >= GUARD_MS)
     }
 
-    fn told(&mut self, title: &str, line: &str) {
+    pub(crate) fn told(&mut self, title: &str, line: &str) {
         self.hear(Report {
             title: title.to_owned(),
             lines: vec![line.to_owned()],
@@ -1371,9 +1375,7 @@ impl App {
                 match code {
                     KeyCode::Char('y') if !offline => {
                         self.act.mode = Mode::None;
-                        self.act.busy = Some("working… removing builds");
-                        let asked = these.into_iter().map(|one| one.asked).collect();
-                        return Some(Some(Effect::Call(Call::Clean(asked))));
+                        return Some(self.clean_all(these));
                     }
                     KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
                     code => {
@@ -1750,6 +1752,14 @@ impl App {
                 acted = all;
             }
         }
+        if title == "free room" && self.act.cleaning.is_some() {
+            if let Some(next) = self.cleaned_one(&acted) {
+                return Some(next);
+            }
+            if let Some(all) = self.cleaned_all() {
+                acted = all;
+            }
+        }
         if !acted.ok || !acted.message.is_empty() {
             self.told_with(title, &acted.message, refused);
         }
@@ -1862,8 +1872,12 @@ impl App {
                 self.act.weighing = false;
                 self.act.again = false;
                 // What was removed before that is said too.
-                let done = self.tidied_all().filter(|all| !all.message.is_empty());
-                let why = done.map_or_else(|| why.clone(), |all| format!("{why}\n{}", all.message));
+                let mut why = why.clone();
+                for done in [self.tidied_all(), self.cleaned_all()] {
+                    if let Some(all) = done.filter(|all| !all.message.is_empty()) {
+                        why = format!("{why}\n{}", all.message);
+                    }
+                }
                 self.told("the daemon", &why);
             }
         }

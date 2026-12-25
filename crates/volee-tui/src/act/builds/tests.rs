@@ -1,3 +1,4 @@
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_proto::disk::DiskView;
 
 use super::super::tests::{keys, worktree_row};
@@ -76,14 +77,61 @@ fn builds_are_offered_only_where_no_agent_is() {
     assert!(!shown.contains("9.0 GB"), "{shown}");
     app.now += 2_000;
     screen(&mut app, 100, 30);
-    let Some(Effect::Call(Call::Clean(asked))) = keys(&mut app, "y") else {
-        panic!("nothing was asked");
+    let folders = |effect: Option<Effect>| match effect {
+        Some(Effect::Call(Call::Clean(one))) => one.folders,
+        other => panic!("no build was asked for: {other:?}"),
     };
-    let folders: Vec<&str> = asked
-        .iter()
-        .flat_map(|one| one.folders.iter().map(String::as_str))
-        .collect();
-    assert_eq!(folders, ["target", "apps/web/.next"], "the heaviest first");
+    let done = |ok, message: &str| Reply::Acted {
+        title: "free room",
+        acted: Acted {
+            ok,
+            message: message.to_owned(),
+        },
+    };
+    // One at a time, the heaviest first.
+    assert_eq!(folders(keys(&mut app, "y")), ["target"]);
+    assert!(screen(&mut app, 190, 50).contains("removing the builds of 1 of 2"));
+    let next = app.reply(done(false, "Kept: a build runs"));
+    assert_eq!(folders(next), ["apps/web/.next"]);
+    app.reply(done(true, "512.0 MB are free"));
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("a build runs") && shown.contains("512.0 MB are free"),
+        "{shown}"
+    );
+    assert!(app.act.cleaning.is_none());
+}
+
+#[test]
+fn quitting_in_the_middle_says_what_it_leaves() {
+    for quit in ['q', 'c'] {
+        let mut app = weighed();
+        keys(&mut app, "F");
+        app.now += 2_000;
+        screen(&mut app, 100, 30);
+        keys(&mut app, "y");
+        let press = |app: &mut App| {
+            let mut key = KeyEvent::from(KeyCode::Char(quit));
+            if quit == 'c' {
+                key.modifiers = KeyModifiers::CONTROL;
+            }
+            app.key(key)
+        };
+        assert_eq!(press(&mut app), None);
+        let shown = screen(&mut app, 100, 30);
+        assert!(
+            shown.contains("1 worktree still to free of its builds"),
+            "{shown}"
+        );
+        // Another key stays, and the next quit says it again.
+        app.key(KeyEvent::from(KeyCode::Esc));
+        assert_eq!(press(&mut app), None);
+        assert_eq!(press(&mut app), Some(Effect::Quit));
+        // The last one was asked: the daemon ends it alone.
+        app.act.cleaning = None;
+        app.act.leaving = false;
+        assert_eq!(press(&mut app), Some(Effect::Quit));
+    }
 }
 
 #[test]

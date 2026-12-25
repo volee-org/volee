@@ -357,3 +357,83 @@ fn all_and_the_overview_in_a_very_small_terminal() {
         }
     }
 }
+
+/// The list moves while the button is down: the click is for what was there.
+#[test]
+fn a_click_is_for_what_was_under_the_button_when_it_went_down() {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let mut app = on("api-orders", snapshot());
+    screen(&mut app, 190, 50);
+    let (row, wanted) = app
+        .hits
+        .iter()
+        .find(|(_, id)| id == "docs-api")
+        .cloned()
+        .unwrap();
+    let down = MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: row.x + 3,
+        row: row.y,
+        modifiers: KeyModifiers::NONE,
+    };
+    app.pressed(down);
+    // Every row is somewhere else.
+    for (rect, _) in &mut app.hits {
+        rect.y += 1;
+    }
+    app.mouse(down);
+    assert_eq!(app.selected.as_deref(), Some(wanted.as_str()));
+    // It ended meanwhile: nothing else is chosen.
+    app.selected = Some("api-orders".to_owned());
+    app.pressed(down);
+    app.hits.retain(|(_, id)| *id != wanted);
+    app.hits.push((row, "web-checkout".to_owned()));
+    app.mouse(down);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+}
+
+#[test]
+fn what_a_launch_waits_for_is_read_whole_in_the_state_column() {
+    use volee_proto::prepare::{Phase, Preparation};
+    for (phase, long, short) in [
+        (Phase::Asks, "needs your yes", "your yes?"),
+        (Phase::Failed, "did not start", "no start"),
+        (Phase::Running, "preparing 32 min 5 s", "prep 32 m"),
+    ] {
+        let mut all = snapshot();
+        for agent in &mut all.agents {
+            agent.preparation = (agent.session_id == "web-checkout").then(|| Preparation {
+                phase,
+                since: NOW - 1_925_000,
+                ..Preparation::default()
+            });
+        }
+        let mut app = on("api-orders", all);
+        for (width, height) in [(80, 24), (100, 30), (120, 30), (190, 50)] {
+            let shown = screen(&mut app, width, height);
+            let row = shown
+                .lines()
+                .rfind(|l| l.contains(&format!("{long} ")) || l.contains(&format!("{short}  ")));
+            assert!(row.is_some(), "{phase:?} at {width}: {shown}");
+            if width == 190 {
+                assert!(shown.contains(long), "{shown}");
+            }
+        }
+    }
+}
+
+#[test]
+fn no_line_of_the_help_is_cut() {
+    let mut app = on("api-orders", snapshot());
+    press(&mut app, "?");
+    let shown = screen(&mut app, 190, 60);
+    assert!(shown.contains("free its builds, all; its setup"), "{shown}");
+    let help = shown.split("EVERYWHERE").nth(1).unwrap();
+    let help = help.split("esc closes").next().unwrap();
+    let inside = |line: &str| {
+        line.split('┃')
+            .nth(2)
+            .is_some_and(|text| text.contains('…'))
+    };
+    assert!(!help.lines().any(inside), "{shown}");
+}

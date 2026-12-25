@@ -1,13 +1,14 @@
 //! What the worktrees weigh, and `f` and `F`: removing the builds of those no
 //! agent is in (ADR 0053). The daemon judges each folder again.
 
+use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::path::Path;
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use volee_git::sensitive::human;
-use volee_proto::act::WorktreeRow;
+use volee_proto::act::{Acted, WorktreeRow};
 use volee_proto::disk::{Build, CleanParams, TreeWeight};
 
 use super::draw::{Line, blank, framed, honest, text_width, wrapped};
@@ -132,6 +133,72 @@ impl App {
     pub(super) fn ask_clean(&mut self, only: Option<&Path>) {
         self.act.scroll = 0;
         self.act.mode = Mode::Clean(self.heavy(only));
+    }
+}
+
+/// The builds a yes removes, one worktree after the other.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Cleaning {
+    left: VecDeque<CleanParams>,
+    of: usize,
+    kept: bool,
+    said: Vec<String>,
+}
+
+impl Cleaning {
+    /// How many are not asked yet.
+    pub(crate) fn left(&self) -> usize {
+        self.left.len()
+    }
+}
+
+impl App {
+    /// The person said yes to these.
+    pub(super) fn clean_all(&mut self, these: Vec<Heavy>) -> Option<Effect> {
+        if self.act.cleaning.is_some() {
+            self.say("One at a time: builds are still being removed.".to_owned());
+            return None;
+        }
+        self.act.cleaning = Some(Cleaning {
+            of: these.len(),
+            left: these.into_iter().map(|one| one.asked).collect(),
+            ..Cleaning::default()
+        });
+        self.clean_next()
+    }
+
+    fn clean_next(&mut self) -> Option<Effect> {
+        let next = self.act.cleaning.as_mut()?.left.pop_front()?;
+        self.act.busy = Some("working… removing builds");
+        Some(Effect::Call(Call::Clean(next)))
+    }
+
+    /// The builds of one worktree went, or stayed: the next one.
+    pub(crate) fn cleaned_one(&mut self, acted: &Acted) -> Option<Effect> {
+        let cleaning = self.act.cleaning.as_mut()?;
+        cleaning.kept |= !acted.ok;
+        cleaning.said.push(acted.message.clone());
+        self.clean_next()
+    }
+
+    /// Ends what the yes started: what came of each worktree.
+    pub(crate) fn cleaned_all(&mut self) -> Option<Acted> {
+        let mut done = self.act.cleaning.take()?;
+        let unasked = done.left.len();
+        if unasked > 0 {
+            done.said.push(format!("{unasked} not looked at."));
+        }
+        Some(Acted {
+            ok: !done.kept && unasked == 0,
+            message: done.said.join("\n"),
+        })
+    }
+
+    /// What is being removed, for the title of the view.
+    pub(super) fn cleaning_words(&self) -> Option<String> {
+        let cleaning = self.act.cleaning.as_ref()?;
+        let at = cleaning.of - cleaning.left.len();
+        Some(format!("removing the builds of {at} of {}", cleaning.of))
     }
 }
 

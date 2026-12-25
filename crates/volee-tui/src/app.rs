@@ -311,6 +311,16 @@ pub enum Effect {
 /// Where a click selects an agent, filled by the last drawing.
 pub(crate) type Hits = Vec<(Rect, String)>;
 
+/// What was under the left button when it went down.
+#[derive(Clone, Debug)]
+struct Pressed {
+    at: Position,
+    /// A message between agents, by its id.
+    message: Option<String>,
+    /// A row, by the session it is about.
+    row: Option<String>,
+}
+
 /// The whole state of the interface.
 #[derive(Clone, Debug, Default)]
 // Independent switches of the screen.
@@ -373,6 +383,9 @@ pub struct App {
     pub(crate) talk: crate::talk::Talk,
     /// Where a click chooses a message of it, by its place in the page.
     pub(crate) talk_hits: Vec<(Rect, usize)>,
+    /// What was under the button when it went down: the click is for that,
+    /// even when the list moves before the button is up.
+    pressed: Option<Pressed>,
     /// One line to say in the bottom bar, until the next key.
     pub(crate) note: Option<String>,
     /// What was said while the person was typing, oldest first.
@@ -1424,10 +1437,48 @@ impl App {
         if self.hasty(key) {
             return None;
         }
-        let effect = self.take_key(key);
+        let told = std::mem::take(&mut self.act.leaving);
+        let mut effect = self.take_key(key);
+        if effect == Some(Effect::Quit)
+            && !told
+            && let Some(undone) = self.undone()
+        {
+            self.act.leaving = true;
+            self.told("still removing", &undone);
+            effect = None;
+        }
         self.note_confirm();
         self.carry_the_hold();
         effect
+    }
+
+    /// What quitting now would leave undone: the interface asks for it one after
+    /// the other, and nobody goes on once it is closed.
+    fn undone(&self) -> Option<String> {
+        let trees = |n: usize| if n == 1 { "worktree" } else { "worktrees" };
+        let of =
+            |n: usize, what: &str| (n > 0).then(|| format!("{n} {} still to {what}.", trees(n)));
+        let tidying = self
+            .act
+            .tidying
+            .as_ref()
+            .map_or(0, crate::act::trees::Tidying::left);
+        let cleaning = self
+            .act
+            .cleaning
+            .as_ref()
+            .map_or(0, crate::act::builds::Cleaning::left);
+        let left: Vec<String> = [of(tidying, "remove"), of(cleaning, "free of its builds")]
+            .into_iter()
+            .flatten()
+            .collect();
+        (!left.is_empty()).then(|| {
+            format!(
+                "{}\nThe one being removed goes on; the others stay as they are.\nPress the \
+                 same key again to quit, esc to stay.",
+                left.join("\n")
+            )
+        })
     }
 
     /// A key that nothing holds.
@@ -1703,7 +1754,25 @@ impl App {
 
     /// A click selects, the wheel moves; in the view, the wheel goes to the
     /// agent.
+    fn hit(&self, at: Position) -> Pressed {
+        let talk = self.talk_hits.iter().find(|(r, _)| r.contains(at));
+        let row = self.hits.iter().rev().find(|(r, _)| r.contains(at));
+        Pressed {
+            at,
+            message: talk.and_then(|(_, place)| self.talk_id(*place)),
+            row: row.map(|(_, id)| id.clone()),
+        }
+    }
+
+    /// The left button went down: a click is known when it is up.
+    pub(crate) fn pressed(&mut self, mouse: MouseEvent) {
+        if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+            self.pressed = Some(self.hit(Position::new(mouse.column, mouse.row)));
+        }
+    }
+
     pub fn mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
+        let pressed = self.pressed.take();
         if self.popup.is_some() {
             return self.popup_mouse(mouse);
         }
@@ -1721,12 +1790,14 @@ impl App {
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 let at = Position::new(mouse.column, mouse.row);
-                let hit = self.talk_hits.iter().find(|(r, _)| r.contains(at));
-                if let Some(place) = hit.map(|(_, place)| *place) {
-                    self.talk_choose(place);
+                let pressed = pressed.filter(|pressed| pressed.at == at);
+                let Pressed { message, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
+                if let Some(message) = message {
+                    self.talk_choose(message);
                 }
-                if let Some((_, id)) = self.hits.iter().rev().find(|(r, _)| r.contains(at)) {
-                    self.selected = Some(id.clone());
+                // Gone since, it is not chosen, nor what took its place.
+                if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
+                    self.selected = Some(id);
                 }
             }
             MouseEventKind::ScrollUp if self.on_the_talk() => self.talk_step(-1),

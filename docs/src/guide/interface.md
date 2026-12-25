@@ -122,6 +122,9 @@ opens a window with one letter and does not say yes with the next. A list longer
 than its window is read to its end first: `j` goes down, `G` to the end. See
 [ADR 0057](../adr/0057-a-yes-answers-what-was-read.md).
 
+Quitting while `C` or `F` still has worktrees to go through says how many are
+left; the same key again quits. The one being removed goes on, the others stay.
+
 ## Closer, or the whole tree
 
 The Tree has three levels, and is a tree at each of them. The keys that can act are on its lower edge.
