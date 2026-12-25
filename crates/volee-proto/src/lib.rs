@@ -22,6 +22,7 @@ pub mod anomaly;
 pub mod between;
 pub mod blocking;
 pub mod client;
+pub mod disk;
 pub mod film;
 pub mod letters;
 pub mod methods;

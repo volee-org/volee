@@ -439,6 +439,10 @@ fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
         let words = format!(" · {to_read} to read");
         x = put(buffer, x, area.y, area.width, &words, fg(theme::GREEN));
     }
+    if let Some(free) = app.snapshot.disk_low {
+        let words = format!(" · only {free} GB free");
+        x = put(buffer, x, area.y, area.width, &words, bold(theme::YELLOW));
+    }
     x
 }
 

@@ -38,7 +38,7 @@ pub(crate) fn services(shared: &Arc<Shared>) -> Result<Services, DaemonError> {
     })
 }
 
-fn actions(shared: &Arc<Shared>) -> Result<Arc<Actions>, DaemonError> {
+pub(crate) fn actions(shared: &Arc<Shared>) -> Result<Arc<Actions>, DaemonError> {
     services(shared)?.actions.ok_or_else(|| {
         DaemonError::Unavailable("the actions are unavailable (no database)".to_owned())
     })
@@ -1074,7 +1074,7 @@ pub(crate) fn same(a: &Path, b: &Path) -> bool {
 }
 
 /// Whether `path` is `dir` or inside it.
-fn inside_dir(path: &Path, dir: &Path) -> bool {
+pub(crate) fn inside_dir(path: &Path, dir: &Path) -> bool {
     path.starts_with(dir)
         || matches!((path.canonicalize(), dir.canonicalize()), (Ok(a), Ok(b)) if a.starts_with(&b))
 }

@@ -8,6 +8,7 @@ use volee_proto::act::{
     WorktreeRow,
 };
 use volee_proto::between::{AgentMessage, AgentMessages, Delivery, Party};
+use volee_proto::disk::{Build, DiskView, TreeWeight};
 use volee_proto::ui::{
     Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
     MissionCard, Place, Snapshot, Suggestion, UiAgent,
@@ -301,6 +302,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         settled: Vec::new(),
         lead_answers: false,
         lead_first: BTreeMap::new(),
+        disk_low: None,
         revision: 1,
         updated_at: Some(now),
         error: None,
@@ -575,6 +577,29 @@ fn worktree(
             (_, _, Some(_)) => Some("an agent is in it".to_owned()),
             _ => Some("its work is not in main".to_owned()),
         },
+    }
+}
+
+/// What the worktrees of the demo weigh.
+pub(super) fn disk(rows: &[WorktreeRow]) -> DiskView {
+    let weight = |row: &WorktreeRow| {
+        let build = (!row.main).then(|| Build {
+            folder: "target".to_owned(),
+            bytes: 1_100_000_000 + 370_000_000 * u64::from(row.ahead),
+            capped: false,
+        });
+        TreeWeight {
+            path: row.path.clone(),
+            bytes: 90_000_000 + build.as_ref().map_or(0, |build| build.bytes),
+            capped: false,
+            builds: build.into_iter().collect(),
+        }
+    };
+    DiskView {
+        free: Some(212_000_000_000),
+        low: false,
+        trees: rows.iter().map(weight).collect(),
+        weighing: false,
     }
 }
 

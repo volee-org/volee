@@ -409,6 +409,13 @@ impl Preparations {
         Ok(self.view(launch))
     }
 
+    /// Its packages were removed: an agent launched there is prepared again.
+    pub(crate) fn forget_folder(&self, folder: &Path) {
+        if let Err(error) = lock(&self.store).drop_prepared(&folder.to_string_lossy()) {
+            tracing::warn!(%error, "the folder is still noted as prepared");
+        }
+    }
+
     fn is_prepared(&self, folder: &Path) -> bool {
         identity(folder).is_some_and(|identity| {
             lock(&self.store)

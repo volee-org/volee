@@ -20,7 +20,7 @@ fn new(command: &str) -> App {
     app
 }
 
-fn app() -> App {
+pub(crate) fn app() -> App {
     let mut app = new("volee-dev");
     app.now = NOW;
     app.inside = Some("rex");

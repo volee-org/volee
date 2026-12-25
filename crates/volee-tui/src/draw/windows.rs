@@ -301,6 +301,10 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
+            "  f F          Worktrees: remove its builds, those of all without an agent",
+            text,
+        ),
+        (
             "No key decides in the first half second.         esc closes",
             fg(theme::DIM),
         ),

@@ -359,8 +359,12 @@ async fn feed(
         let reader = Arc::clone(&sources);
         let watched = open.any();
         let all = preparations.clone();
+        let settings = Arc::clone(&shared);
         let built = tokio::task::spawn_blocking(move || {
-            reader.snapshot(&view, cards, settled, watched, all.as_deref())
+            let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
+            let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
+            built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
+            built
         })
         .await;
         match built {
@@ -379,6 +383,7 @@ async fn feed(
                         && a.again == b.again
                         && a.lead_answers == b.lead_answers
                         && a.lead_first == b.lead_first
+                        && a.disk_low == b.disk_low
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
@@ -1298,6 +1303,7 @@ impl Sources {
             lead_answers: false,
             lead_first: BTreeMap::new(),
             again,
+            disk_low: None,
         }
     }
 

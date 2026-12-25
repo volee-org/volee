@@ -108,6 +108,43 @@ pub fn used_from_elsewhere(places: &[PathBuf], named: &[PathBuf]) -> Vec<PathBuf
         .collect()
 }
 
+/// How many entries of a worktree are looked at for links.
+const LOOKED_AT: usize = 200_000;
+
+/// The folders the links of the worktree `dir` point at, wherever they are in
+/// it but in a build or in another repository inside it. Real paths.
+///
+/// # Errors
+///
+/// When a folder is not read, or when there is too much to look at: what is
+/// linked is then not known.
+pub fn linked_folders(dir: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    let mut left = LOOKED_AT;
+    let mut stack = vec![dir.to_owned()];
+    while let Some(next) = stack.pop() {
+        for entry in fs::read_dir(&next)? {
+            let entry = entry?;
+            left = left
+                .checked_sub(1)
+                .ok_or_else(|| io::Error::other("it holds too many files"))?;
+            let (kind, path) = (entry.file_type()?, entry.path());
+            if kind.is_symlink() {
+                found.extend(path.canonicalize().ok().filter(|real| real.is_dir()));
+            } else if kind.is_dir() {
+                let name = entry.file_name();
+                let build = name.to_str().is_some_and(|name| {
+                    ALWAYS.contains(&name) || BESIDE.iter().any(|(known, _)| *known == name)
+                });
+                if !build && name != ".git" && !path.join(".git").exists() {
+                    stack.push(path);
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
 impl GitCli {
     /// The folders of the worktree `dir` that a tool makes again, relative to
     /// it. `used` are the folders someone uses from elsewhere: neither they, nor

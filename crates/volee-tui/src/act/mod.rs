@@ -4,6 +4,7 @@
 //! happen outside is an [`crate::app::Effect`].
 
 mod again;
+pub(crate) mod builds;
 pub(crate) mod diff;
 pub(crate) mod draw;
 pub(crate) mod trees;
@@ -67,6 +68,10 @@ pub enum Call {
     Worktrees,
     /// Remove a delivered worktree.
     Tidy(PathBuf, PathBuf, bool),
+    /// What the worktrees weigh, until they are all weighed.
+    Disk,
+    /// Removes these builds, one worktree after the other.
+    Clean(Vec<volee_proto::disk::CleanParams>),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
@@ -134,6 +139,8 @@ pub enum Reply {
     Film(Result<crate::aviary::Reel, String>),
     /// The worktrees.
     Worktrees(WorktreeList),
+    /// What the worktrees weigh, as far as it is known.
+    Disk(volee_proto::disk::DiskView),
     /// The projects.
     Projects(volee_proto::act::ProjectList),
     /// Editors and diff tool.
@@ -217,6 +224,8 @@ pub(crate) enum Mode {
     },
     /// The agents that can be resumed; `ask` are those a yes resumes.
     Again { on: Option<String>, ask: Vec<Named> },
+    /// `y` removes the builds of these worktrees.
+    Clean(Vec<builds::Heavy>),
     /// `y` ignores the project; `back` returns to the projects window.
     Ignore {
         path: PathBuf,
@@ -326,6 +335,10 @@ pub struct Act {
     pub(crate) folds: BTreeMap<trees::Group, bool>,
     /// The worktrees `C` removes, until the last one is judged.
     pub(crate) tidying: Option<trees::Tidying>,
+    /// What is free and what the worktrees weigh.
+    pub(crate) disk: volee_proto::disk::DiskView,
+    /// It is being asked.
+    pub(crate) weighing: bool,
     /// The worktree being removed, until the daemon answers.
     pub(crate) removing: Option<PathBuf>,
     /// Agents are being resumed.
@@ -948,6 +961,8 @@ impl App {
             'c' => Do::RowRemove,
             'C' => Do::RowsRemove,
             'p' => Do::RowPrepare,
+            'f' => Do::RowClean,
+            'F' => Do::RowsClean,
             _ => Do::RowEdit,
         };
         if let Err(why) = self.can_press(what) {
@@ -964,8 +979,16 @@ impl App {
             self.ask_tidy_all();
             return None;
         }
+        if c == 'F' {
+            self.ask_clean(None);
+            return None;
+        }
         let row = self.worktree()?.clone();
         match c {
+            'f' => {
+                self.ask_clean(Some(&row.path));
+                None
+            }
             'd' => Some(Effect::Open(Open::Diff {
                 name: trees::name_of(&row),
                 dir: row.path,
@@ -1301,6 +1324,7 @@ impl App {
             Mode::Merge { .. }
                 | Mode::Tidy { .. }
                 | Mode::TidyAll { .. }
+                | Mode::Clean(_)
                 | Mode::Ignore { .. }
                 | Mode::End { .. }
         );
@@ -1338,6 +1362,21 @@ impl App {
                     KeyCode::Char('g') => self.act.scroll = 0,
                     KeyCode::Char('G') => self.act.scroll = u16::MAX,
                     _ => {}
+                }
+                return Some(None);
+            }
+            Mode::Clean(these) => {
+                match code {
+                    KeyCode::Char('y') if !offline => {
+                        self.act.mode = Mode::None;
+                        self.act.busy = Some("working… removing builds");
+                        let asked = these.into_iter().map(|one| one.asked).collect();
+                        return Some(Some(Effect::Call(Call::Clean(asked))));
+                    }
+                    KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
+                    code => {
+                        self.scrolled(code);
+                    }
                 }
                 return Some(None);
             }
@@ -1587,7 +1626,7 @@ impl App {
             }
             if self.view == View::Worktrees {
                 match code {
-                    KeyCode::Char(c @ ('d' | 'c' | 'C' | 'e' | 'E' | 'p')) => {
+                    KeyCode::Char(c @ ('d' | 'c' | 'C' | 'e' | 'E' | 'p' | 'f' | 'F')) => {
                         return Some(self.worktree_key(c));
                     }
                     KeyCode::Left | KeyCode::Char('h') => self.fold_trees(true),
@@ -1800,6 +1839,11 @@ impl App {
                 if std::mem::take(&mut self.act.again) && self.view == View::Worktrees {
                     return self.read_worktrees();
                 }
+                return self.weigh();
+            }
+            Reply::Disk(view) => {
+                self.act.weighing = view.weighing;
+                self.act.disk = view;
             }
             Reply::Projects(list) => {
                 self.act.project_row = self
@@ -1813,6 +1857,7 @@ impl App {
                 self.act.busy = None;
                 self.act.removing = None;
                 self.act.reading = false;
+                self.act.weighing = false;
                 self.act.again = false;
                 // What was removed before that is said too.
                 let done = self.tidied_all().filter(|all| !all.message.is_empty());

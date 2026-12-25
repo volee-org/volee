@@ -1065,7 +1065,12 @@ fn the_worktrees_show_themselves_while_they_are_read() {
     let read = ["read", "half", "named"].map(worktree_row).to_vec();
     let again = Some(Effect::Call(Call::Worktrees));
     assert_eq!(app.reply(step(read.clone(), false)), again);
-    assert_eq!(app.reply(step(read, false)), None);
+    let weigh = Some(Effect::Call(Call::Disk));
+    assert_eq!(
+        app.reply(step(read, false)),
+        weigh,
+        "weighed once the list is read"
+    );
     let shown = screen(&mut app);
     assert!(shown.contains("━ WORKTREES · 3 can go ━"), "{shown}");
     assert!(shown.contains("▸ named"), "{shown}");

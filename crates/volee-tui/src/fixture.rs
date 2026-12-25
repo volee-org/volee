@@ -241,6 +241,7 @@ pub(crate) fn snapshot() -> Snapshot {
         settled: Vec::new(),
         lead_answers: false,
         lead_first: std::collections::BTreeMap::new(),
+        disk_low: None,
         revision: 1,
         updated_at: Some(NOW),
         error: None,

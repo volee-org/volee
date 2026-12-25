@@ -57,6 +57,8 @@ pub(crate) enum Do {
     RowsRemove,
     /// `p` on a line of Worktrees: what prepares its project.
     RowPrepare,
+    RowClean,
+    RowsClean,
     /// The same, of the selected agent's project.
     Prepare,
     /// `Z` on a line of the projects window.
@@ -115,7 +117,13 @@ impl Do {
     fn needs_a_worktree_in_front(self) -> bool {
         matches!(
             self,
-            Self::RowDiff | Self::RowEdit | Self::RowPrepare | Self::RowRemove | Self::RowsRemove
+            Self::RowDiff
+                | Self::RowEdit
+                | Self::RowPrepare
+                | Self::RowClean
+                | Self::RowsClean
+                | Self::RowRemove
+                | Self::RowsRemove
         )
     }
 }
@@ -267,6 +275,13 @@ impl App {
                 }
                 Ok(())
             }
+            Do::RowClean => {
+                let row = self.worktree().ok_or("No worktree is selected.")?;
+                self.why_not_cleaned(row).map_or(Ok(()), no)
+            }
+            Do::RowsClean if self.heavy(None).is_empty() => {
+                no("No worktree without an agent has builds to remove.")
+            }
             Do::RowRemove => {
                 let row = self.worktree().ok_or("No worktree is selected.")?;
                 match &row.kept_because {
@@ -331,7 +346,7 @@ impl App {
                 }
                 Ok(())
             }
-            Do::Projects | Do::RowsRemove | Do::Again => Ok(()),
+            Do::Projects | Do::RowsRemove | Do::RowsClean | Do::Again => Ok(()),
             Do::Setup => match self.host {
                 Some(_) => Ok(()),
                 None => no("The setup is not available here."),
@@ -742,10 +757,11 @@ mod tests {
         everywhere(|app, place| {
             for (key, words, what) in SHOWN {
                 let mut app = app.clone();
-                // A list of worktrees has its own `d` and `e`.
+                // A list of worktrees has its own `d`, `e` and `f`.
                 let what = match key {
                     'd' if app.view == View::Worktrees => &Do::RowDiff,
                     'e' if app.view == View::Worktrees => &Do::RowEdit,
+                    'f' if app.view == View::Worktrees => &Do::RowClean,
                     // On a permission, `r` denies it with a reason.
                     'r' if app.can_press(Do::Deny).is_ok() => &Do::Deny,
                     _ => what,

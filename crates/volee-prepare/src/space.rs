@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -39,9 +39,10 @@ pub struct Weight {
 /// After this many files, the reader lets the others work.
 const BREATH: u64 = 2_000;
 
-/// Weighs `folder` without following a link, until `until` or `files` files.
+/// Weighs `folder` without the folders of `but` and without following a link,
+/// until `until` or `files` files.
 #[must_use]
-pub fn weigh(folder: &Path, files: u64, until: Instant) -> Weight {
+pub fn weigh(folder: &Path, but: &[PathBuf], files: u64, until: Instant) -> Weight {
     let mut weight = Weight::default();
     let mut seen = 0_u64;
     let mut stack = vec![folder.to_owned()];
@@ -63,7 +64,10 @@ pub fn weigh(folder: &Path, files: u64, until: Instant) -> Weight {
                 continue;
             };
             if meta.is_dir() {
-                stack.push(entry.path());
+                let path = entry.path();
+                if !but.contains(&path) {
+                    stack.push(path);
+                }
             } else {
                 weight.bytes += meta.blocks() * 512;
             }
@@ -89,11 +93,13 @@ mod tests {
         fs::write(inside.join("deep/a"), vec![1_u8; 100_000]).unwrap();
         fs::write(outside.join("b"), vec![1_u8; 1_000_000]).unwrap();
         std::os::unix::fs::symlink(&outside, inside.join("link")).unwrap();
-        let weight = weigh(&inside, 100, soon());
+        let weight = weigh(&inside, &[], 100, soon());
         assert!((100_000..500_000).contains(&weight.bytes), "{weight:?}");
         assert!(!weight.capped);
-        assert!(weigh(&inside, 1, soon()).capped);
-        assert!(weigh(&inside, 100, Instant::now()).capped);
+        let but = [inside.join("deep")];
+        assert!(weigh(&inside, &but, 100, soon()).bytes < 100_000);
+        assert!(weigh(&inside, &[], 1, soon()).capped);
+        assert!(weigh(&inside, &[], 100, Instant::now()).capped);
     }
 
     #[test]

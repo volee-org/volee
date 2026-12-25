@@ -252,7 +252,7 @@ impl App {
         })
     }
 
-    fn scrolled(&mut self, code: KeyCode) -> bool {
+    pub(crate) fn scrolled(&mut self, code: KeyCode) -> bool {
         let scroll = &mut self.act.scroll;
         *scroll = match code {
             KeyCode::Up | KeyCode::Char('k') => scroll.saturating_sub(1),

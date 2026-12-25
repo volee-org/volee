@@ -57,6 +57,13 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// The folder is no longer prepared.
+    pub fn drop_prepared(&self, folder: &str) -> Result<(), StoreError> {
+        self.connection
+            .execute("DELETE FROM prepared_folders WHERE folder = ?1", [folder])?;
+        Ok(())
+    }
+
     /// Notes that a folder is prepared. `identity` tells it from another folder
     /// made later at the same place.
     pub fn put_prepared(&self, folder: &str, identity: &str, at: i64) -> Result<(), StoreError> {

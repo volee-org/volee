@@ -363,6 +363,12 @@ impl App {
                     ..WorktreeList::default()
                 }))
             }
+            Call::Disk => {
+                let rows = &self.demo.as_ref()?.worktrees;
+                let view = scene::disk(rows);
+                self.reply(Reply::Disk(view))
+            }
+            Call::Clean(_) => self.done("free room", "The demo removes nothing.".to_owned()),
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }

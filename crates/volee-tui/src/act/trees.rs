@@ -397,7 +397,8 @@ fn title(app: &App) -> String {
 pub(super) fn view(app: &App, buffer: &mut Buffer, area: Rect) {
     // What is said of a row that is still read is not all, or is old.
     let list = &app.act.worktrees;
-    let inside = boxed(buffer, area, &title(app), super::draw::frame_of(app));
+    let title = title(app) + &super::builds::free(app);
+    let inside = boxed(buffer, area, &title, super::draw::frame_of(app));
     if inside.height < 5 {
         return;
     }
@@ -461,19 +462,34 @@ pub(super) fn view(app: &App, buffer: &mut Buffer, area: Rect) {
     }
     if let Some(row) = app.worktree() {
         let (x, y) = (inside.x + 2, inside.bottom() - 2);
-        let path = row.path.display().to_string();
-        put(buffer, x, y, width, &path, fg(theme::DIM));
+        let mut said = row.path.display().to_string();
+        if let Some(weight) = app.weight(&row.path) {
+            said = format!("{} · {said}", super::builds::weight_of(weight));
+        }
+        put(buffer, x, y, width, &said, fg(theme::DIM));
     }
+    let keys = keys(app, on, width);
+    let (x, y) = (inside.x + 2, inside.bottom() - 1);
+    let said = app.act.busy.unwrap_or(&keys);
+    put(buffer, x, y, width, said, fg(theme::LAVENDER));
+}
+
+/// The keys of the line the cursor is on.
+fn keys(app: &App, on: Option<&Stop>, width: u16) -> String {
     let all = match app.can_go().len() {
         1 => "C remove the one that can go".to_owned(),
         n => format!("C remove the {n} that can go"),
     };
-    let keys = if !app.on_a_list() {
+    let heavy = format!("F free room in {}", app.heavy(None).len());
+    if !app.on_a_list() {
         "tab goes to this list".to_owned()
     } else if matches!(on, Some(Stop::Fold(_))) {
         let mut keys = "→ unfold".to_owned();
         if app.can_press(Do::RowsRemove).is_ok() {
             let _ = write!(keys, "   {all}");
+        }
+        if app.can_press(Do::RowsClean).is_ok() {
+            let _ = write!(keys, "   {heavy}");
         }
         keys
     } else {
@@ -484,14 +500,13 @@ pub(super) fn view(app: &App, buffer: &mut Buffer, area: Rect) {
                 ("c remove", Do::RowRemove),
                 ("p prepare", Do::RowPrepare),
                 (&all, Do::RowsRemove),
+                ("f free room", Do::RowClean),
+                (&heavy, Do::RowsClean),
             ],
             "   ",
             width,
         )
-    };
-    let (x, y) = (inside.x + 2, inside.bottom() - 1);
-    let said = app.act.busy.unwrap_or(&keys);
-    put(buffer, x, y, width, said, fg(theme::LAVENDER));
+    }
 }
 
 fn line(app: &App, row: &WorktreeRow, selected: bool) -> Line {
@@ -525,6 +540,15 @@ fn line(app: &App, row: &WorktreeRow, selected: bool) -> Line {
     };
     let branch = row.branch.as_deref().unwrap_or("(detached)");
     let mark = if selected { "▸" } else { " " };
-    let line = format!("{mark} {branch:<24.24} {state:<12} {}", honest(&said));
+    // A column of its own once something was weighed.
+    let weight = app.weight(&row.path);
+    let weight = match weight.map(|weight| super::builds::short(weight.bytes)) {
+        _ if app.act.disk.trees.is_empty() => String::new(),
+        said => format!("{:>4} ", said.unwrap_or_default()),
+    };
+    let line = format!(
+        "{mark} {branch:<24.24} {weight}{state:<12} {}",
+        honest(&said)
+    );
     (line, style)
 }

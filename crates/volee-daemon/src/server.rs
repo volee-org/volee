@@ -74,6 +74,8 @@ pub(crate) struct Shared {
     pub(crate) views: crate::release::Views,
     /// The list of the worktrees, as far as it is read.
     pub(crate) worktrees: crate::worktrees::Board,
+    /// What they weigh.
+    pub(crate) weights: Arc<crate::disk::Weights>,
     pub(crate) settings: volee_config::Config,
     /// Whether the lead may answer for the person, read live.
     pub(crate) delegation: Arc<crate::delegation::Setting>,
@@ -183,6 +185,7 @@ impl Daemon {
             programs: config.evidence.programs,
             views: crate::release::Views::default(),
             worktrees: crate::worktrees::Board::default(),
+            weights: Arc::default(),
             settings: config.evidence.settings.clone(),
             delegation: Arc::new(crate::delegation::Setting::new(config.paths.config_file())),
             fix: config.evidence.fix.clone(),

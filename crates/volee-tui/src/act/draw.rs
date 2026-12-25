@@ -520,6 +520,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Mode::Prepare(open) => crate::prepare::draw(app, buffer, area, &open),
         Mode::Write { session, .. } => write_window(app, buffer, area, &session),
         Mode::Again { on, ask } => super::again::window(app, buffer, area, on.as_deref(), &ask),
+        Mode::Clean(these) => super::builds::ask(app, buffer, area, &these),
         Mode::TidyAll { go, stay } => super::trees::ask(app, buffer, area, &go, &stay),
         Mode::Tidy {
             path,
@@ -1451,6 +1452,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         | Mode::Merge { .. }
         | Mode::Tidy { .. }
         | Mode::TidyAll { .. }
+        | Mode::Clean(_)
         | Mode::End { .. }
         | Mode::Ignore { .. } => ("CONFIRM", theme::YELLOW.into(), "y yes   esc no"),
         Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW.into(), "↵ close   esc cancel"),

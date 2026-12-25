@@ -131,6 +131,7 @@ impl App {
             Mode::Tidy { path, .. } | Mode::Ignore { path, .. } => path.display().to_string(),
             Mode::CloseMission { name, .. } => name.clone(),
             Mode::Prepare(open) => open.about(),
+            Mode::Clean(these) => format!("{these:?}"),
             Mode::Projects => {
                 let row = self.act.projects.projects.get(self.act.project_row);
                 row.map(|row| row.path.display().to_string())

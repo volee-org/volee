@@ -27,6 +27,7 @@ use volee_proto::act::{
     WorktreesTidy,
 };
 use volee_proto::blocking;
+use volee_proto::disk::{CleanParams, DiskClean, DiskRead, DiskView};
 use volee_proto::letters::{LetterRef, LettersSend, LettersTakeBack, SendLetter};
 use volee_proto::methods::{Empty, Method};
 use volee_proto::records::EndingParams;
@@ -1067,6 +1068,13 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     quick,
                 ),
             ),
+            Call::Disk => {
+                let shown = |view| sender.send(Message::Reply(Box::new(Reply::Disk(view))));
+                // An older daemon does not know: the weights are left out.
+                let view = follow_disk(&socket, quick, shown).unwrap_or_default();
+                Ok(Reply::Disk(view))
+            }
+            Call::Clean(these) => acted("free room", Ok(cleaned(&socket, these))),
             Call::Tidy(repo, path, agreed) => {
                 acted("tidy", tidied(&socket, (repo, path, agreed), slow))
             }
@@ -1120,6 +1128,54 @@ fn follow_worktrees<E>(
         }
         before = Some(list);
         thread::sleep(COMPLETING);
+    }
+}
+
+/// How often the weights are asked for while volee weighs.
+const WEIGHING: Duration = Duration::from_secs(1);
+
+/// Asks what the worktrees weigh and shows each step with `shown`, until all of
+/// them are weighed.
+fn follow_disk<E>(
+    socket: &Path,
+    quick: Duration,
+    shown: impl Fn(DiskView) -> Result<(), E>,
+) -> Result<DiskView, blocking::BlockingError> {
+    let mut before = None;
+    loop {
+        let view = blocking::call::<DiskRead>(socket, Empty {}, quick)?;
+        if !view.weighing {
+            return Ok(view);
+        }
+        if before.as_ref() != Some(&view) && shown(view.clone()).is_err() {
+            return Ok(view); // The interface is gone.
+        }
+        before = Some(view);
+        thread::sleep(WEIGHING);
+    }
+}
+
+/// How long the builds of one worktree may take to go: hundreds of thousands
+/// of files, removed one by one.
+const REMOVING: Duration = Duration::from_secs(600);
+
+/// Removes builds, and says what came of each worktree.
+fn cleaned(socket: &Path, these: Vec<CleanParams>) -> Acted {
+    let mut ok = true;
+    let mut said = Vec::new();
+    for one in these {
+        let name = one.path.file_name().unwrap_or_default().to_owned();
+        let acted = blocking::call::<DiskClean>(socket, one, REMOVING);
+        let acted = acted.unwrap_or_else(|error| Acted {
+            ok: false,
+            message: format!("{}: {error}", name.to_string_lossy()),
+        });
+        ok &= acted.ok;
+        said.push(acted.message);
+    }
+    Acted {
+        ok,
+        message: said.join("\n"),
     }
 }
 

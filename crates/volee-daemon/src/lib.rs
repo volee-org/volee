@@ -21,6 +21,7 @@ mod decisions;
 mod delegation;
 mod describe;
 mod digest;
+mod disk;
 mod error;
 mod evidence;
 mod film;

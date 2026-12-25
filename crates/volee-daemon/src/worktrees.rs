@@ -169,7 +169,7 @@ impl Board {
         work.running
     }
 
-    fn known(&self) -> WorktreeList {
+    pub(crate) fn known(&self) -> WorktreeList {
         // Asked first: a reading that ends in between is asked about again.
         let reading = lock(&self.work).running;
         WorktreeList {

@@ -7,6 +7,7 @@ use serde_json::Value;
 use volee_proto::PROTOCOL_VERSION;
 use volee_proto::act;
 use volee_proto::again::{AgainClaim, AgainDone};
+use volee_proto::disk;
 use volee_proto::letters;
 use volee_proto::methods::{
     AgentsView, Empty, Method, Shutdown, Status, StatusInfo, StatusParams, ViewAgents, ViewParams,
@@ -172,6 +173,10 @@ pub(crate) async fn dispatch(
         prepare::PrepareUnstarted::NAME => respond(
             crate::prepare::unstarted(shared, parse::<prepare::PrepareUnstarted>(params)?).await,
         ),
+        disk::DiskRead::NAME => respond(crate::disk::read(shared).await),
+        disk::DiskClean::NAME => {
+            respond(crate::disk::clean(shared, peer, parse::<disk::DiskClean>(params)?).await)
+        }
         act::WorktreesTidy::NAME => {
             respond(acts::tidy(shared, peer, parse::<act::WorktreesTidy>(params)?).await)
         }
