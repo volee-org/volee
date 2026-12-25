@@ -27,7 +27,7 @@ def rows(ui):
     for line in ui.screen().splitlines():
         if "┃" in line:
             text = line.split("┃")[1].strip().lstrip("▸").strip()
-            if text.startswith("worktree-") or text.startswith("main "):
+            if text.startswith(("worktree-", "mission/")) or text.startswith("main "):
                 found.append(text)
     return found
 
@@ -42,7 +42,7 @@ def selected_line(ui):
     for line in ui.screen().splitlines():
         # Only the view, right of the rail's frame: the rail has its own cursor.
         view = line.split("┃", 1)[1] if "┃" in line else ""
-        if "▸" in view and "worktree-" in view:
+        if "▸" in view and ("worktree-" in view or "mission/" in view):
             return line
     return ""
 

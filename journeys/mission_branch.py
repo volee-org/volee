@@ -124,8 +124,16 @@ def run(j):
             and (J.read_text(os.path.join(shared, common)) or "").strip() == text.strip())
     j.check("the only branch made is the mission's",
             set(j.sandbox.read_branches()) - before == {branch}, sorted(j.sandbox.read_branches()))
-    j.require("the coordinator rests", j.wait(
-        lambda: state(listed(j).get(mission)) in REST, 240, 2), listed(j).get(mission))
+    # It may ask the person to merge, which they do from the screen: they say so.
+    for _ in range(3):
+        now = j.wait(lambda: (lambda s: s if s in REST + ("needs-input",) else None)(
+            state(listed(j).get(mission))), 240, 2)
+        if now != "needs-input":
+            break
+        told = j.volee("answer", mission, "I merge and close it myself. End your turn, ask nothing else.")
+        j.say("the coordinator asked, and is answered: " + (told.stdout + told.stderr).strip()[:300])
+        j.wait(lambda: state(listed(j).get(mission)) != "needs-input", 30)
+    j.require("the coordinator rests", state(listed(j).get(mission)) in REST, listed(j).get(mission))
     for cols, rows in ((80, 24), (100, 30), (190, 50)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
         ui.keys("5", "1", pause=0.5)

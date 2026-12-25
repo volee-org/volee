@@ -81,7 +81,7 @@ def run(j):
     j.require("the Tree is up", ui.sees("1 Tree"))
 
     objective = (
-        "Launch exactly one worker named {first} in the repository {repo} with this task: create "
+        "Never release a worker. Launch exactly one worker named {first} in the repository {repo} with this task: create "
         "the file trials/{first}.txt containing ok, run git add trials/{first}.txt and git commit "
         "-m 'feat: add {first}', then end your turn. Then end your turn. Each time volee gives you "
         "a report, run exactly this one Bash command before anything else: touch {marks}/report-$(date +%s) "
@@ -107,8 +107,8 @@ def run(j):
 
     # ---- 1. a resting coordinator is woken, and acts ------------------------------------
     j.require("the worker commits on its branch", j.wait(
-        lambda: git("rev-list", "--count", "main..worktree-" + first).stdout.strip() == "1",
-        300, 2), git("log", "--oneline", "-3", "worktree-" + first).stdout)
+        lambda: git("rev-list", "--count", "main..mission/" + mission).stdout.strip() == "1",
+        300, 2), git("log", "--oneline", "-3", "mission/" + mission).stdout)
     reached = j.wait(lambda: turns_with(coordinator, REPORT) and turns_with(coordinator, first),
                      240, 2)
     j.require("the coordinator's transcript has volee's report on the worker", reached,
@@ -148,7 +148,7 @@ def run(j):
     j.ids.append(found["session_id"])
     j._write_allowed()
     j.require("the second worker commits", j.wait(
-        lambda: git("rev-list", "--count", "main..worktree-" + second).stdout.strip() == "1",
+        lambda: "feat: add " + second in git("log", "--all", "--format=%s").stdout.splitlines(),
         300, 2))
     j.check("the stopped coordinator is resumed with the report on the second worker", j.wait(
         lambda: len(turns_with(coordinator, REPORT)) > before and turns_with(coordinator, second),

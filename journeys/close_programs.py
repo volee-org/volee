@@ -85,13 +85,13 @@ def _run(j, program, pids, shells):
     sandbox = j.sandbox.path
     git = j.sandbox.git
     lead, mission, worker = j.prefix + "-boss", j.prefix + "-m", j.prefix + "-mw"
-    branch = "worktree-" + worker
-    tree = os.path.join(sandbox, ".claude", "worktrees", worker)
+    branch = "mission/" + mission
+    tree = os.path.join(sandbox, ".claude", "worktrees", mission)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
-            '{} "Launch exactly one worker named {} in the repository {} with this task: run '
+            '{} "Never release a worker. Launch exactly one worker named {} in the repository {} with this task: run '
             'this Bash command: {} {} && {} {} / , then create the file trials/{}.txt containing ok, run '
             'git add trials/{}.txt and git commit -m \'feat: add ok\'. Nothing else." '
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
@@ -161,7 +161,7 @@ def _run(j, program, pids, shells):
             bool(row(other)) and "pid {}".format(other) not in done.stdout, done.stdout[:1500])
     j.check("the shell in the worktree still runs", shell.poll() is None)
     j.check("its worktree is kept, and the report names the shell",
-            os.path.isdir(tree) and "Kept the worktree of " + worker in done.stdout
+            os.path.isdir(tree) and "Kept the worktree of " + mission in done.stdout
             and "sh (pid {}".format(shell.pid) in done.stdout, done.stdout[:1500])
     j.check("the lead still runs", pid_of(j, lead) is not None)
 
@@ -176,7 +176,7 @@ def _run(j, program, pids, shells):
     ui.keys("c")
     j.check("`c` does not remove it, and names the shell",
             ui.sees("Not removed: " + named, timeout=10), ui.screen()[-900:])
-    refused = j.volee("tidy", worker)
+    refused = j.volee("tidy", mission)
     j.check("nor does `volee tidy`, for the same reason",
             refused.returncode != 0 and named in refused.stderr, refused.stdout + refused.stderr)
     j.check("the shell and the worktree are still there", shell.poll() is None and os.path.isdir(tree))
@@ -187,7 +187,7 @@ def _run(j, program, pids, shells):
     ui.keys("c")  # Refused by what was read before; that reads the list again.
     j.check("Worktrees then says that it can go",
             j.wait(lambda: "can go: merged into main" in row_of(ui, branch), 30), row_of(ui, branch))
-    ready = j.volee("tidy", worker, "--dry-run")
+    ready = j.volee("tidy", mission, "--dry-run")
     j.check("and `volee tidy --dry-run` that it would remove it",
             ready.returncode == 0 and os.path.isdir(tree), ready.stdout + ready.stderr)
     ui.keys("Escape", "1", ".")
@@ -198,13 +198,13 @@ def _run(j, program, pids, shells):
               ui.sees("▸ worker · " + worker), ui.screen()[:3000])
     ui.keys("Space", "a", "c")
     j.require("`space a c` on it offers to tidy what the mission left",
-              ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + worker, timeout=60),
+              ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + mission, timeout=60),
               ui.screen()[:3000])
     ui.show("the window that takes up what stayed")
     time.sleep(1)  # Closing removes things: Enter waits for half a second after the window says what.
     ui.keys("Enter")
     j.check("it says that it is at work", ui.sees("closing the mission", timeout=5, every=0.1))
-    j.require("then what it did", ui.sees("Removed the worktree of: " + worker, timeout=90), ui.screen()[:3000])
+    j.require("then what it did", ui.sees("Removed the worktree of: " + mission, timeout=90), ui.screen()[:3000])
     ui.show("what the second close did")
     ui.keys("Escape")
     j.check("somebody else's program still runs after it", bool(row(other)))
