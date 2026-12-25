@@ -161,6 +161,21 @@ fn a_match_of_the_filter_is_shown_with_its_parents_even_folded() {
     assert!(app.kept.folded.contains("checkout"));
 }
 
+/// The workers of a mission are on its branch, which has its name.
+#[test]
+fn the_filter_selects_the_agent_of_that_very_name() {
+    let mut machine = snapshot();
+    for agent in &mut machine.agents {
+        if agent.mission.as_deref() == Some("checkout") {
+            agent.branch = Some("mission/checkout".to_owned());
+        }
+    }
+    let mut app = on("docs-api", machine);
+    press(&mut app, "/checkout");
+    key(&mut app, KeyCode::Enter);
+    assert_eq!(app.selected.as_deref(), Some("checkout"));
+}
+
 #[test]
 fn a_branch_where_someone_waits_comes_first() {
     let mut machine = big();

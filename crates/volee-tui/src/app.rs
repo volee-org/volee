@@ -638,6 +638,23 @@ impl App {
             .unwrap_or_else(|| agent.session_id.chars().take(8).collect())
     }
 
+    /// Keeps a listed agent selected as the filter is typed: the one that has
+    /// this very name, for the workers of a mission match by its branch too.
+    fn follow_filter(&mut self) {
+        let wanted = self.filter.to_lowercase();
+        let listed = self.urgent();
+        let named = |a: &&&UiAgent| Self::name(a).to_lowercase() == wanted;
+        let kept = self.selected_agent().is_some_and(|a| self.shown(a));
+        let next = listed
+            .iter()
+            .find(named)
+            .or_else(|| listed.first().filter(|_| !kept))
+            .map(|a| a.session_id.clone());
+        if next.is_some() {
+            self.selected = next;
+        }
+    }
+
     fn matches(&self, agent: &UiAgent) -> bool {
         let wanted = self.filter.to_lowercase();
         wanted.is_empty()
@@ -1456,13 +1473,7 @@ impl App {
                 KeyCode::Char(c) => self.filter.push(c),
                 _ => {}
             }
-            // What is typed keeps a listed agent selected.
-            if self.selected_agent().is_none_or(|a| !self.shown(a)) {
-                let first = self.urgent().first().map(|a| a.session_id.clone());
-                if first.is_some() {
-                    self.selected = first;
-                }
-            }
+            self.follow_filter();
             return None;
         }
         if let Some(Overlay::Diff(choice)) = self.overlay.clone() {
