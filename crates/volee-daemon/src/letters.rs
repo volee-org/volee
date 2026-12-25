@@ -395,12 +395,11 @@ impl Post {
         Ok(true)
     }
 
-    /// Hands one message over, if it still can be. `false` stops those after
-    /// it for this session: they go in order.
-    fn carry(&self, letter: &StoredLetter) -> Result<bool, StoreError> {
+    /// Hands one message over, if it still can be.
+    fn carry(&self, letter: &StoredLetter) -> Result<Carried, StoreError> {
         // Looked at right before: the messages before this one took time.
         let Some(snapshot) = self.ui.newest() else {
-            return Ok(false);
+            return Ok(Carried::Later);
         };
         match step(&snapshot, letter, now_ms()) {
             Step::Hand => {}
@@ -408,11 +407,11 @@ impl Post {
                 if self.store().explain_letter(letter.id, None, Some(&why))? {
                     self.ui.look_again();
                 }
-                return Ok(false);
+                return Ok(Carried::Held(why));
             }
             Step::GiveUp(why) => {
                 self.lost(letter, &why)?;
-                return Ok(true);
+                return Ok(Carried::Next);
             }
         }
         let Some(agent) = snapshot
@@ -420,11 +419,11 @@ impl Post {
             .iter()
             .find(|a| a.session_id == letter.session_id)
         else {
-            return Ok(false);
+            return Ok(Carried::Later);
         };
         // A client starts it, or ends it: what is read of it now will not hold.
         if self.actions.claimed(&letter.session_id) {
-            return Ok(false);
+            return Ok(Carried::Later);
         }
         // Started again, it needs its place: another worker may have it.
         let launches = self.ui.launch_store();
@@ -439,7 +438,7 @@ impl Post {
             Ok(taken) => taken,
             Err(why) => {
                 self.lost(letter, &why)?;
-                return Ok(true);
+                return Ok(Carried::Next);
             }
         };
         if let Some(folder) = &taken.folder {
@@ -487,7 +486,7 @@ impl Post {
         match handed {
             // Taken back, another hand's, or a client starts or ends the session:
             // looked at again later, after those before it.
-            None => return Ok(false),
+            None => return Ok(Carried::Later),
             Some(Handed::Written) => {
                 said(Some("its socket"), None)?;
             }
@@ -499,7 +498,16 @@ impl Post {
             }
             Some(Handed::Nothing(why)) => self.lost(letter, &why)?,
         }
-        Ok(true)
+        Ok(Carried::Next)
+    }
+
+    /// Says why a message waits.
+    fn waits(&self, letter: &StoredLetter, why: &str) {
+        match self.store().explain_letter(letter.id, None, Some(why)) {
+            Ok(true) => self.ui.look_again(),
+            Ok(false) => {}
+            Err(error) => tracing::warn!(%error, "cannot say why a message waits"),
+        }
     }
 
     /// Looks at every message that may still move. Whether one was handed over
@@ -551,10 +559,17 @@ impl Post {
             // A resume takes seconds: the other sessions do not wait for it.
             let post = Arc::clone(self);
             std::thread::spawn(move || {
-                for letter in letters {
-                    match post.carry(&letter) {
-                        Ok(true) => {}
-                        Ok(false) => break,
+                let mut letters = letters.iter();
+                while let Some(letter) = letters.next() {
+                    match post.carry(letter) {
+                        Ok(Carried::Next) => {}
+                        Ok(Carried::Later) => break,
+                        // Those behind it wait for the same reason.
+                        Ok(Carried::Held(why)) => {
+                            for behind in letters.by_ref() {
+                                post.waits(behind, &why);
+                            }
+                        }
                         Err(error) => {
                             tracing::warn!(%error, "a message stays where it is");
                             break;
@@ -569,6 +584,17 @@ impl Post {
         }
         Ok(soon)
     }
+}
+
+/// What became of one message that was to be handed over. Those of a session
+/// go in order.
+enum Carried {
+    /// It is settled: the one after it may go.
+    Next,
+    /// It waits, with those after it, and why.
+    Held(String),
+    /// Looked at again soon, with those after it.
+    Later,
 }
 
 /// Carries the messages until told to stop.

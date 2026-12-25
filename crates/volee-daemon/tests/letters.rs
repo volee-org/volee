@@ -395,6 +395,22 @@ async fn an_agent_that_asks_gets_nothing_until_it_is_answered() {
     assert!(held.why.unwrap().contains("asks you a question"));
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(running.handed().len(), 0);
+    // The one behind it waits for the same reason, and says so too.
+    let second = running.send("k1b", None).await.letter.unwrap();
+    let told = running
+        .letter(|l| l.id == second.id && l.why.is_some())
+        .await;
+    assert_eq!(told.state, LetterState::Waiting);
+    assert!(told.why.unwrap().contains("asks you a question"));
+    assert_eq!(running.handed().len(), 0);
+    running
+        .client
+        .call::<LettersTakeBack>(LetterRef {
+            id: second.id,
+            by: None,
+        })
+        .await
+        .unwrap();
     // It can still be taken back, by who wrote it only.
     let back = |by: Option<&str>| {
         running.client.call::<LettersTakeBack>(LetterRef {
