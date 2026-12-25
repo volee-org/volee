@@ -679,6 +679,8 @@ class Agent:
             content = (entry.get("message") or {}).get("content")
             for block in content if isinstance(content, list) else []:
                 if block.get("type") == "tool_use":
+                    if block.get("id") in by_id:
+                        continue  # The transcript can write one call twice.
                     call = {"name": block.get("name"), "input": block.get("input") or {},
                             "result": None, "error": False}
                     by_id[block.get("id")] = call
