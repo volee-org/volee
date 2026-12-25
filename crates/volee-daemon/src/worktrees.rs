@@ -626,8 +626,13 @@ impl Reading<'_> {
             row.dirty = report.delivery.dirty;
             tip = report.delivery.tip.or(tip);
         }
+        let mut under_way = None;
         if let (false, None, Some(tip)) = (row.main, branch, &tip) {
-            let changed = volee_git::GitCli::new().uncommitted(&worktree.path);
+            let git = volee_git::GitCli::new();
+            under_way = git
+                .under_way(&worktree.path)
+                .map_err(|error| failed(&error))?;
+            let changed = git.uncommitted(&worktree.path);
             row.dirty = !changed.map_err(|error| failed(&error))?.is_empty();
             let base = acts::proving(row.base.as_deref(), guessed, tip, self.facts);
             row.delivered = self.held_detached(repo.root, base, tip);
@@ -640,6 +645,13 @@ impl Reading<'_> {
             waits = Some((tip, base));
         }
         self.judge(&mut row, self.lock_of(worktree));
+        // In the middle of a rebase the commit it is at says nothing of the work.
+        if let Some(what) = under_way {
+            row.delivered = None;
+            row.if_agreed = None;
+            row.holds_ignored = false;
+            row.kept_because = Some(format!("{what} is under way in it"));
+        }
         if waits.is_some() {
             row.unread = true;
             // Only the proof is missing: nothing else keeps it.

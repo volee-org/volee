@@ -155,6 +155,25 @@ impl Handing {
         Held(self, session.to_owned())
     }
 
+    /// As [`Self::take`], but `None` when a client starts or ends the session:
+    /// what was read of it will not hold any more.
+    fn unless_claimed(&self, session: &str) -> Option<Held<'_>> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            held.claimed.retain(|_, since| since.elapsed() < CLAIM);
+            if held.claimed.contains_key(session) {
+                return None;
+            }
+            if held.held.insert(session.to_owned()) {
+                return Some(Held(self, session.to_owned()));
+            }
+            held = self
+                .freed
+                .wait(held)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
     /// Keeps `session` for a client that starts it again, unless somebody
     /// already does or just did.
     fn claim(&self, session: &str) -> Result<(), String> {
@@ -169,6 +188,24 @@ impl Handing {
         }
         held.claimed.insert(session.to_owned(), Instant::now());
         Ok(())
+    }
+
+    /// Whether a client starts or ends `session`.
+    fn claimed(&self, session: &str) -> bool {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let since = held.claimed.get(session);
+        since.is_some_and(|since| since.elapsed() < CLAIM)
+    }
+
+    /// Keeps `session` for the client that has it already, or claims it.
+    fn keep(&self, session: &str) -> Result<(), String> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(since) = held.claimed.get_mut(session) {
+            *since = Instant::now();
+            return Ok(());
+        }
+        drop(held);
+        self.claim(session)
     }
 
     /// The client is done with `session`; whether it had it.
@@ -595,13 +632,23 @@ impl Actions {
         text: &str,
         claim: impl FnOnce() -> bool,
     ) -> Option<fix::Handed> {
-        let _held = self.handing.take(&subject.session_id);
+        let _held = self.handing.unless_claimed(&subject.session_id)?;
         claim().then(|| fix::hand(subject, text, &self.timing, self.resumer.as_ref()))
     }
 
     /// Keeps `session` for a client that starts it again (ADR 0052).
     pub(crate) fn claim(&self, session: &str) -> Result<(), String> {
         self.handing.claim(session)
+    }
+
+    /// Whether a client starts or ends `session`.
+    pub(crate) fn claimed(&self, session: &str) -> bool {
+        self.handing.claimed(session)
+    }
+
+    /// Keeps `session` for the client that ended it (ADR 0050).
+    pub(crate) fn keep(&self, session: &str) -> Result<(), String> {
+        self.handing.keep(session)
     }
 
     /// The client is done with `session`; whether it had it.

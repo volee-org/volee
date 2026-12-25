@@ -108,10 +108,17 @@ fn undelivered(git: &GitCli, seat: &Seat) -> Result<(), String> {
         };
         return Err(format!("not committed in its worktree: {first}{more}"));
     }
-    if !seat.own {
-        return Ok(());
-    }
+    // What is committed on no branch, or on another one, is not delivered.
     if git.delivered(&seat.folder, &seat.branch).map_err(said)? {
+        if !seat.own
+            && git.current_branch(&seat.folder).map_err(said)?.as_ref() != Some(&seat.branch)
+        {
+            // The next worker of the mission works there.
+            return Err(format!(
+                "its worktree is not on {0}: ask it to run `git switch {0}`",
+                seat.branch
+            ));
+        }
         Ok(())
     } else {
         Err(format!(
@@ -129,7 +136,6 @@ pub(crate) async fn release(
 ) -> Result<Release, DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
     let store = crate::ui::launch_store(shared)?;
-    let session = params.session_id.clone();
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
     let refused = |message: String| {
@@ -138,8 +144,9 @@ pub(crate) async fn release(
             ..Release::default()
         })
     };
-    let Some(record) = crate::trees::launch_of(&launches, &snapshot, &session)
+    let Some(record) = crate::trees::launch_of(&launches, &snapshot, &params.session_id)
         .filter(|record| record.kind == Place::Worker && record.seat.is_some())
+        .or_else(|| called(&launches, &params.session_id))
         .cloned()
     else {
         return refused(
@@ -151,15 +158,39 @@ pub(crate) async fn release(
     if let Err(why) = may(&snapshot, &caller, &record) {
         return refused(why);
     }
+    let session = record.session_id.clone().unwrap_or(params.session_id);
     let person = caller == Caller::Person;
     let name = record.name.clone();
-    if params.step == ReleaseStep::Kept {
-        tell_reports(shared, &session, false, &snapshot).await?;
-    } else {
-        if let Some(why) = holds(shared, &snapshot, &session, &record, params.step, person).await? {
-            return refused(format!("{name} is not released, nothing was ended: {why}"));
+    let step = params.step;
+    // From the last look to the end of its worktree, nobody hands it anything
+    // or starts it again: a message written meanwhile waits.
+    let hand = shared.services.get().and_then(|s| s.actions.clone());
+    let let_go = || hand.as_ref().map(|hand| hand.release(&session, false));
+    let kept = match (step, &hand) {
+        (ReleaseStep::Ends, Some(hand)) => hand.claim(&session),
+        (ReleaseStep::Done, Some(hand)) => hand.keep(&session),
+        _ => Ok(()),
+    };
+    let not = |why: &str| match step {
+        ReleaseStep::Done => format!("its session ended, but {name} is not released: {why}"),
+        _ => format!("{name} is not released, nothing was ended: {why}"),
+    };
+    if let Err(why) = kept {
+        return refused(not(&why));
+    }
+    if matches!(step, ReleaseStep::Kept | ReleaseStep::Tidied) {
+        let_go();
+        if step == ReleaseStep::Kept {
+            tell_reports(shared, &session, false, &snapshot).await?;
         }
-        match params.step {
+    } else {
+        if let Some(why) = holds(shared, &snapshot, &session, &record, step, person).await? {
+            if step != ReleaseStep::Check {
+                let_go();
+            }
+            return refused(not(&why));
+        }
+        match step {
             ReleaseStep::Ends => tell_reports(shared, &session, true, &snapshot).await?,
             ReleaseStep::Done => done(shared, &caller, &snapshot, &session, &record).await?,
             _ => {}
@@ -170,6 +201,30 @@ pub(crate) async fn release(
         message: String::new(),
         record: Some(record),
     })
+}
+
+/// The one worker of that name, or whose session starts so: one that ended a
+/// while ago is in no list any more.
+fn called<'a>(launches: &'a [LaunchRecord], who: &str) -> Option<&'a LaunchRecord> {
+    let placed = |record: &&LaunchRecord| record.kind == Place::Worker && record.seat.is_some();
+    let starts = |record: &&LaunchRecord| {
+        let session = record.session_id.as_deref();
+        !who.is_empty() && session.is_some_and(|session| session.starts_with(who))
+    };
+    let named: Vec<_> = launches
+        .iter()
+        .filter(placed)
+        .filter(|r| r.name == who)
+        .collect();
+    let found = if named.is_empty() {
+        launches.iter().filter(placed).filter(starts).collect()
+    } else {
+        named
+    };
+    match found.as_slice() {
+        [one] => Some(one),
+        _ => None,
+    }
 }
 
 /// What holds the worker back. Once its session ended, only its work does.
@@ -250,11 +305,8 @@ async fn done(
     }
     let store = crate::ui::launch_store(shared)?;
     let now = crate::acts::now_ms();
-    let written = LaunchRecord {
-        done_at: Some(now),
-        ..record.clone()
-    };
-    blocking(move || store.put(&written))
+    let id = record.id.clone();
+    blocking(move || store.rewrite(&id, |record| record.done_at = Some(now)))
         .await?
         .map_err(DaemonError::Unavailable)?;
     crate::ui::launches_changed(shared);

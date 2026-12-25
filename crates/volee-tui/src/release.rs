@@ -89,6 +89,7 @@ fn shows(command: &str, short: &str) -> bool {
 /// Looks at everything, and refuses when something would have to stay.
 fn find(session: &str, asked: &Asked, reach: &Reach) -> Result<Found, String> {
     let record = step(reach, session, ReleaseStep::Check, asked.by.as_deref())?;
+    let session = record.session_id.as_deref().unwrap_or(session);
     let nothing =
         |why: String| format!("{} is not released, nothing was ended: {why}", record.name);
     let snapshot = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, ANSWER)
@@ -152,6 +153,8 @@ pub fn release(session: &str, asked: &Asked, reach: &Reach) -> Result<Vec<String
     let by = asked.by.as_deref();
     let Found { record, plan } = find(session, asked, reach)?;
     let name = &record.name;
+    // It may have been asked for by its name.
+    let session = record.session_id.as_deref().unwrap_or(session);
     if asked.dry_run {
         let mut lines = vec![format!("{name} can be released: its work is delivered.")];
         lines.extend(plan.expected().lines().into_iter().skip(1));
@@ -167,6 +170,7 @@ pub fn release(session: &str, asked: &Asked, reach: &Reach) -> Result<Vec<String
     }
     step(reach, session, ReleaseStep::Done, by)?;
     close::tidy_the_one(&plan, &mut report, reach);
+    let _ = step(reach, session, ReleaseStep::Tidied, by);
     Ok(said(&record, session, &report))
 }
 
@@ -181,11 +185,18 @@ pub(crate) fn after_the_end(session: &str, reach: &Reach) -> Option<Vec<String>>
     };
     let told = blocking::call::<MissionRelease>(&reach.socket, params, ANSWER).ok()?;
     let record = told.record.filter(|_| told.ok)?;
+    let lines = tidy_after(&record, reach);
+    let _ = step(reach, session, ReleaseStep::Tidied, None);
+    lines
+}
+
+/// Removes the worktree the worker of `record` had for itself.
+fn tidy_after(record: &LaunchRecord, reach: &Reach) -> Option<Vec<String>> {
     let folder = record.seat.as_ref().filter(|seat| seat.own)?.folder.clone();
     let tidy = close::one_worktree(&folder, &record.name, reach);
     let plan = tidy.and_then(|tidy| {
         let mission = record.mission.clone().unwrap_or_default();
-        close::plan_of_one(mission, None, Some(tidy), None, &record, reach)
+        close::plan_of_one(mission, None, Some(tidy), None, record, reach)
     });
     let plan = match plan {
         Ok(plan) => plan,

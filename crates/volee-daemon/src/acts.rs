@@ -729,6 +729,10 @@ pub(crate) async fn fix(
     let launches = crate::ui::launch_store(shared).ok();
     let snapshot = shared.ui.get().and_then(|ui| ui.newest());
     blocking(move || {
+        if actions.claimed(&agent.session_id) {
+            let why = "Fix request NOT delivered: it is being started or released right now";
+            return acted(false, why.to_owned());
+        }
         let mut taken = crate::places::Taken::default();
         if !agent.alive
             && let (Some(launches), Some(snapshot)) = (&launches, &snapshot)
@@ -1615,6 +1619,7 @@ pub(crate) async fn tidy(
     let git = crate::support::git(shared)?;
     let (programs, dry_run) = (shared.programs, params.dry_run);
     let path = row.path.clone();
+    let landed = row.delivered.is_some();
     let by = lead
         .as_ref()
         .map_or_else(String::new, |name| format!("removed by agent {name}: "));
@@ -1681,6 +1686,9 @@ pub(crate) async fn tidy(
     .await?;
     if tidied.ok && !dry_run {
         shared.worktrees.forget(&path);
+        if landed {
+            crate::trees::tidied(shared, path).await?;
+        }
     }
     Ok(tidied)
 }

@@ -33,6 +33,16 @@ impl Store {
         Ok(())
     }
 
+    /// Changes an open launch; `false`, and nothing written, when there is none
+    /// open of that id.
+    pub fn rewrite_launch(&self, id: &str, body: &str) -> Result<bool, StoreError> {
+        let changed = self.connection.execute(
+            "UPDATE launch_records SET body = ?2 WHERE id = ?1 AND closed_at IS NULL",
+            params![id, body],
+        )?;
+        Ok(changed > 0)
+    }
+
     /// Closes a launch; `false` when there was none open of that id.
     pub fn close_launch(&self, id: &str, at: i64) -> Result<bool, StoreError> {
         let changed = self.connection.execute(

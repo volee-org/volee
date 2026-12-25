@@ -30,6 +30,7 @@ mod history;
 pub mod hook_server;
 mod ignored;
 mod landed;
+mod launches;
 mod letters;
 mod notices;
 mod notify;

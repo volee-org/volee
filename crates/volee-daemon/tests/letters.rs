@@ -35,9 +35,9 @@ use volee_proto::letters::{
 };
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
-use volee_proto::records::{EndingParams, LaunchRecord, RecordsEnding, Seat};
+use volee_proto::records::{EndingParams, LaunchRecord, RecordsEnding, RecordsPut, Seat};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
-use volee_proto::trees::MissionSeat;
+use volee_proto::trees::{MissionRelease, MissionSeat, ReleaseParams, ReleaseStep};
 use volee_proto::ui::{Place, UiSubscribe};
 use volee_store::{NewLetter, Store};
 
@@ -764,4 +764,46 @@ async fn a_message_and_a_launch_never_share_a_place() {
         });
     }
     assert!(back > 0 && given > 0, "{back} {given}");
+}
+
+/// From the last look of a release to its end, a message written to the worker
+/// waits: it is neither lost with the session nor starts it again (ADR 0050).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_message_to_a_worker_being_released_waits() {
+    let running = start(AgentState::Idle, |_| ()).await;
+    let launch = |kind, name: &str, session: &str| LaunchRecord {
+        id: session.to_owned(),
+        kind,
+        name: name.to_owned(),
+        session_id: Some(session.to_owned()),
+        mission: Some("refunds".to_owned()),
+        cwd: running.work.clone(),
+        trees: (kind == Place::Mission).then(Vec::new),
+        ..LaunchRecord::default()
+    };
+    let client = &running.client;
+    let coordinator = launch(Place::Mission, "refunds", "s-lead");
+    client.call::<RecordsPut>(coordinator).await.unwrap();
+    let worker = launch(Place::Worker, "api", "s-api");
+    client.call::<MissionSeat>(worker).await.unwrap();
+    let release = async |step| {
+        let params = ReleaseParams {
+            session_id: "s-api".to_owned(),
+            step,
+            by: None,
+        };
+        let said = client.call::<MissionRelease>(params).await.unwrap();
+        assert!(said.ok, "{said:?}");
+    };
+    release(ReleaseStep::Ends).await;
+    running.send("k1", None).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    running.set(AgentState::Stopped);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!((running.handed().len(), running.resumed().len()), (0, 0));
+    let letter = running.letters().await.remove(0);
+    assert_eq!(letter.state, LetterState::Waiting);
+    release(ReleaseStep::Kept).await;
+    running.letter(sent).await;
+    assert_eq!(running.resumed().len(), 1);
 }

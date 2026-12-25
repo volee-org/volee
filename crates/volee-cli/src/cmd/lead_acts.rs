@@ -94,7 +94,12 @@ pub(crate) async fn deliver() -> Result<()> {
 pub(crate) async fn release(worker: String, dry_run: bool) -> Result<()> {
     let client = connect_or_start().await?;
     let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
-    let session = session(&snapshot.agents, &worker)?;
+    // One that ended a while ago is in no list: the daemon knows its launch.
+    let session = if called(&snapshot.agents, &worker).is_empty() {
+        worker
+    } else {
+        session(&snapshot.agents, &worker)?
+    };
     let reach = super::launch::reach(&crate::connect::paths()?);
     let asked = volee_tui::release::Asked { by: by(), dry_run };
     let lines =
@@ -115,6 +120,18 @@ fn said(ok: bool, message: &str) -> Result<()> {
 
 /// The agent of that name or session id, else the only one whose id starts so.
 fn session(agents: &[UiAgent], who: &str) -> Result<String> {
+    match called(agents, who).as_slice() {
+        [one] => Ok(one.session_id.clone()),
+        [] => bail!("no listed agent is named or numbered {}", printable(who)),
+        many => bail!(
+            "{} agents are called {}: give the start of a session id",
+            many.len(),
+            printable(who)
+        ),
+    }
+}
+
+fn called<'a>(agents: &'a [UiAgent], who: &str) -> Vec<&'a UiAgent> {
     let mut found: Vec<&UiAgent> = agents
         .iter()
         .filter(|a| a.session_id == who || a.name.as_deref() == Some(who))
@@ -125,15 +142,7 @@ fn session(agents: &[UiAgent], who: &str) -> Result<String> {
             .filter(|a| a.session_id.starts_with(who))
             .collect();
     }
-    match found.as_slice() {
-        [one] => Ok(one.session_id.clone()),
-        [] => bail!("no listed agent is named or numbered {}", printable(who)),
-        many => bail!(
-            "{} agents are called {}: give the start of a session id",
-            many.len(),
-            printable(who)
-        ),
-    }
+    found
 }
 
 /// The worktree at that path, else the only one whose folder or branch has

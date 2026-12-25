@@ -73,7 +73,7 @@ impl Taken {
             return;
         };
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Err(why) = store.put(&released) {
+        if let Err(why) = store.rewrite(&released.id, |record| record.done_at = released.done_at) {
             tracing::warn!(why, "a worker that was not started again keeps its place");
         }
     }
@@ -105,10 +105,8 @@ pub(crate) fn take_back(
     };
     let released = record.done_at.is_some().then(|| record.clone());
     if released.is_some() {
-        store.put(&LaunchRecord {
-            done_at: None,
-            ..record.clone()
-        })?;
+        // Closed meanwhile: it has no place to take.
+        store.rewrite(&record.id, |record| record.done_at = None)?;
     }
     Ok(Taken {
         folder: record.seat.as_ref().map(|seat| seat.folder.clone()),

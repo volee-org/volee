@@ -607,6 +607,7 @@ fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec
 /// Returns the worktrees read.
 fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory) -> Vec<PathBuf> {
     let bases = std::mem::take(&mut memory.bases);
+    let now = crate::acts::now_ms();
     let mut folders = Vec::new();
     for at in 0..cards.len() {
         if bases.has_seat(&cards[at].session_id) {
@@ -636,7 +637,7 @@ fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory) -> 
             if !card.alive {
                 note_landed(&mut card, &tree.folder, sources, memory);
             }
-            card.finished_work = finished(&card, sources) && at_rest(cards, &bases, tree);
+            card.finished_work = finished(&card, sources) && at_rest(cards, &bases, tree, now);
             let some = card.git.as_ref().is_some_and(|g| g.ahead > 0 && !g.merged);
             if some || read.is_none() {
                 read = Some(card);
@@ -653,17 +654,31 @@ fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory) -> 
     folders
 }
 
+/// A worker given its place this long ago and still not listed did not start,
+/// or is gone.
+const STARTS_MS: i64 = 5 * 60_000;
+
 /// Whether every worker on the branch of `tree` rests and delivered.
-fn at_rest(cards: &[AgentCard], bases: &Bases, tree: &volee_proto::records::MissionTree) -> bool {
+fn at_rest(
+    cards: &[AgentCard],
+    bases: &Bases,
+    tree: &volee_proto::records::MissionTree,
+    now: i64,
+) -> bool {
     bases.on(tree).all(|(record, seat)| {
         let card = cards
             .iter()
             .find(|card| record.session_id.as_deref() == Some(card.session_id.as_str()));
-        // One that is not listed yet is starting.
-        card.is_some_and(|card| {
-            let delivered = card.git.as_ref().is_none_or(|git| git.ahead == 0);
-            !busy(&card.state) && (!seat.own || delivered)
-        })
+        let Some(card) = card else {
+            // It is starting, or it is no more: only what it left counts.
+            let left = || {
+                let left = volee_git::GitCli::new().undelivered(&seat.folder, &seat.branch);
+                seat.own && seat.folder.is_dir() && left.map_or(true, |files| !files.is_empty())
+            };
+            return now - seat.given_at >= STARTS_MS && !left();
+        };
+        let delivered = card.git.as_ref().is_none_or(|git| git.ahead == 0);
+        !busy(&card.state) && (!seat.own || delivered)
     })
 }
 
@@ -1255,6 +1270,36 @@ mod tests {
             alive,
             ..ListedSession::new(SessionKey::claude(id), "/nowhere/at/all", state)
         }
+    }
+
+    #[test]
+    fn a_worker_that_never_came_does_not_hold_the_work_of_its_mission() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("v.db")).unwrap();
+        let tree = volee_proto::records::MissionTree {
+            folder: dir.path().join("refunds"),
+            ..Default::default()
+        };
+        let ghost = volee_proto::records::LaunchRecord {
+            id: "ghost".to_owned(),
+            session_id: Some("s-ghost".to_owned()),
+            seat: Some(volee_proto::records::Seat {
+                mission_folder: tree.folder.clone(),
+                folder: dir.path().join("ghost"),
+                own: true,
+                given_at: 1_000,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let body = serde_json::to_string(&ghost).unwrap();
+        store.put_launch("ghost", &body, 1).unwrap();
+        let bases = Bases::read(&store);
+        assert!(!at_rest(&[], &bases, &tree, 1_000 + STARTS_MS - 1));
+        assert!(at_rest(&[], &bases, &tree, 1_000 + STARTS_MS));
+        // What it left, and git cannot say is delivered, is looked at first.
+        std::fs::create_dir(dir.path().join("ghost")).unwrap();
+        assert!(!at_rest(&[], &bases, &tree, 1_000 + STARTS_MS));
     }
 
     #[test]

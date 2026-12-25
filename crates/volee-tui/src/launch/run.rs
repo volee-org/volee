@@ -133,7 +133,11 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     if plan.record.kind == volee_proto::ui::Place::Worker && plan.record.mission.is_some() {
         match blocking::call::<MissionSeat>(&setup.socket, plan.record.clone(), SEAT) {
             Ok(record) => plan.record = record,
-            Err(error) => return failed(format!("no place in the mission: {error}")),
+            Err(error) => {
+                // Without an answer in time, it may have been given since.
+                close(setup, &plan.record.id);
+                return failed(format!("no place in the mission: {error}"));
+            }
         }
     } else if let Err(why) = put(setup, plan.record.clone()) {
         return failed(format!("the daemon did not take the record: {why}"));
@@ -626,6 +630,7 @@ mod tests {
             mission_folder: format!("{folder}/refunds").into(),
             folder: format!("{folder}/refunds").into(),
             own: false,
+            given_at: 0,
         };
         let mut plan = fresh(true);
         take_seat(&mut plan, &seat, &setup).unwrap();

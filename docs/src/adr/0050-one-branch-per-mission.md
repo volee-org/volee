@@ -41,7 +41,10 @@ branch `mission/<name>` and its worktree, `.claude/worktrees/<name>`. The branch
 starts from the default branch of `origin`, or from the local one when that has all of
 it and more. The daemon copies there the ignored files that `.worktreeinclude` names,
 as Claude Code does. It records the branch, the worktree and the base in the mission's
-record, before it makes them.
+record, before it makes them, with the commit the branch starts at. A daemon that dies in
+between leaves a branch the next launch takes up, if it is still at that commit; one that
+moved since is somebody's work, and is not taken over. The files are copied once the place
+is given, so that a large copy does not hold back the other launches.
 
 A branch or a folder of that name that is there already is not taken over: volee cannot
 tell whose work it is, and a closed mission of the same name may have left it. The launch
@@ -57,14 +60,16 @@ other, in the order of the mission.
 
 ### Where a worker works
 
-- **Nobody is in the mission's worktree**, and it is clean: the worker works there,
+- **Nobody is in the mission's worktree**, it is clean and on the mission's branch: the worker works there,
   on the mission's branch. Its commits are the delivery, so it commits only what it
   tested.
 - **Somebody is**: the worker gets a worktree of its own, from the tip of the mission's
   branch. Its branch is a detail: no screen shows it as one more branch.
 
 The daemon gives the place, one launch at a time, from the records and not from the
-sessions: two workers launched in the same second do not get the same place.
+sessions: two workers launched in the same second do not get the same place. A client that
+records a launch gives no place and no branch: the daemon drops what it says of them. A
+mission closed while a place is given stays closed, and the launch is refused.
 The first worker keeps its place when a second arrives. Moving a session that works to
 another folder is not possible, and nothing needs it.
 
@@ -135,7 +140,8 @@ machine stopped will be resumed: neither is the end. The end is one of these act
   last turn, and nobody looking at it: no live view of volee and no `claude attach` is open
   on it. volee cannot see that somebody looks at a terminal it did not open. The interface tells the
   daemon which agent its live view shows (`live.looking`);
-- everything is delivered: its last commit is an ancestor of the mission's branch;
+- everything is delivered: its last commit is an ancestor of the mission's branch, for the
+  one in the mission's worktree too, which must still be on that branch;
 - every condition of closing a mission: a clean tree, no ignored file that nothing else
   keeps, no program, no other agent, no lock of a live process.
 
@@ -144,6 +150,14 @@ rule of [0035](0035-closing-deletes-proven-branches.md), its proof being the mis
 branch. The Journal says who released whom, and how to come back: the conversation is kept
 by Claude Code, and the commits are in the mission's branch. The daemon does the same for
 the worktree when the person ends the worker.
+
+From the last look to the end of its worktree, the daemon keeps the session for the client
+that releases it: nothing is handed to it and nothing starts it again. A message written in
+between waits. A client that disappears loses it after 150 seconds.
+
+A worker whose delivered worktree was removed from Worktrees is done too. One that is in no
+list five minutes after it was given its place no longer holds back the finished work of the
+mission, unless its worktree is there with something not delivered.
 
 The brief tells the coordinator to do it as soon as a worker has no task left. The interface
 says it too, on a worker that delivered and rests.

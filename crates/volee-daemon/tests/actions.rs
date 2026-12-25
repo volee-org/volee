@@ -2030,3 +2030,273 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
         .unwrap();
     assert_eq!(store.open_launches().unwrap(), Vec::<String>::new());
 }
+
+/// A mission with two workers, both listed: the first works in its worktree,
+/// the second beside it with a commit of its own.
+struct Crew {
+    daemon: Running,
+    client: volee_proto::client::Client,
+    first: PathBuf,
+    second: PathBuf,
+}
+
+fn listed(id: &str, dir: &Path, pid: u32) -> ListedSession {
+    ListedSession {
+        alive: true,
+        pid: Some(pid),
+        name: Some(id.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), dir, AgentState::Idle)
+    }
+}
+
+impl Crew {
+    async fn new() -> Self {
+        let options = Options {
+            personal_rules: None,
+            alive: false,
+        };
+        let daemon = start_with(options, Duration::from_secs(60), |sources| {
+            sources.programs = volee_mux::programs::read_machine;
+        })
+        .await;
+        daemon
+            .harness
+            .set(vec![listed("s-coord", &daemon.repo, pid())]);
+        let client = client(&daemon.socket).await;
+        let coordinator = of_mission(&daemon, Place::Mission, "refunds", "s-coord");
+        client.call::<RecordsPut>(coordinator).await.unwrap();
+        let mut folders = Vec::new();
+        for name in ["one", "two"] {
+            let record = of_mission(&daemon, Place::Worker, name, &format!("s-{name}"));
+            let given = client.call::<MissionSeat>(record).await.unwrap();
+            folders.push(given.seat.unwrap().folder);
+        }
+        let [first, second] = <[PathBuf; 2]>::try_from(folders).unwrap();
+        let folder = second.to_str().unwrap();
+        let add = ["worktree", "add", "-q", "-b", "worktree-two", folder];
+        git(&daemon.repo, &[&add[..], &["mission/refunds"]].concat());
+        std::fs::write(second.join("two.rs"), "2\n").unwrap();
+        git(&second, &["add", "."]);
+        git(&second, &["commit", "-qm", "two"]);
+        let crew = Self {
+            daemon,
+            client,
+            first,
+            second,
+        };
+        crew.list(&["s-coord", "s-one", "s-two"]);
+        crew
+    }
+
+    fn list(&self, ids: &[&str]) {
+        let dir = |id: &str| match id {
+            "s-one" => &self.first,
+            "s-two" => &self.second,
+            _ => &self.daemon.repo,
+        };
+        let sessions = ids.iter().map(|id| listed(id, dir(id), pid()));
+        self.daemon.harness.set(sessions.collect());
+    }
+
+    async fn hook(&self, id: &str, name: &str, dir: &Path) {
+        let body = json!({"hook_event_name": name, "session_id": id, "cwd": dir,
+            "reason": "prompt_input_exit"});
+        let path = format!("/hooks/{name}");
+        request(self.daemon.addr, "POST", &path, Some(&body)).await;
+    }
+
+    /// Once volee knows the worker; what it answers in the end.
+    async fn deliver(&self) -> volee_proto::trees::Delivered {
+        let by = Some("s-two".to_owned());
+        for _ in 0..TRIES {
+            let by = by.clone();
+            let said = self.client.call::<MissionDeliver>(DeliverParams { by });
+            let said = said.await.unwrap();
+            if said.ok {
+                return said;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let said = self.client.call::<MissionDeliver>(DeliverParams { by });
+        said.await.unwrap()
+    }
+
+    async fn release(&self, who: &str, step: ReleaseStep) -> volee_proto::trees::Release {
+        let params = ReleaseParams {
+            session_id: who.to_owned(),
+            step,
+            by: None,
+        };
+        self.client.call::<MissionRelease>(params).await.unwrap()
+    }
+
+    /// Whether the mission comes to say that its work is finished.
+    async fn finishes(&self) -> bool {
+        for _ in 0..TRIES {
+            let view = self.client.call::<ViewAgents>(ViewParams::default());
+            let done =
+                |a: &volee_proto::methods::AgentCard| a.session_id == "s-coord" && a.finished_work;
+            if view.await.unwrap().agents.iter().any(done) {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        false
+    }
+}
+
+#[tokio::test]
+async fn a_worker_whose_delivered_worktree_was_tidied_is_done() {
+    let crew = Crew::new().await;
+    assert!(crew.deliver().await.ok);
+    let dirs = [&crew.daemon.repo, &crew.first, &crew.second];
+    for (id, dir) in ["s-coord", "s-one", "s-two"].into_iter().zip(dirs) {
+        crew.hook(id, "UserPromptSubmit", dir).await;
+        crew.hook(id, "Stop", dir).await;
+    }
+    crew.hook("s-two", "SessionEnd", &crew.second).await;
+    assert!(crew.finishes().await);
+    crew.list(&["s-coord", "s-one"]);
+    let mut gone = None;
+    for _ in 0..TRIES {
+        let params = TidyWorktree {
+            repo: crew.daemon.repo.clone(),
+            path: crew.second.clone(),
+            ..TidyWorktree::default()
+        };
+        let said = crew.client.call::<WorktreesTidy>(params).await.unwrap();
+        let removed = said.ok;
+        gone = Some(said);
+        if removed {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(!crew.second.exists(), "{gone:?}");
+    // The listing after it.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(crew.finishes().await);
+    // Still found, by the name too, though no list shows it any more.
+    for who in ["s-two", "two"] {
+        let said = crew.release(who, ReleaseStep::Check).await;
+        assert!(said.ok, "{who}: {said:?}");
+        assert!(said.record.unwrap().done_at.is_some());
+    }
+}
+
+/// What a client writes in a launch gives no place on a branch.
+#[tokio::test]
+async fn a_place_a_client_made_up_delivers_nothing() {
+    let crew = Crew::new().await;
+    let mut forged = LaunchRecord {
+        id: "forged".to_owned(),
+        done_at: Some(1),
+        ..of_mission(&crew.daemon, Place::Worker, "x", "s-two")
+    };
+    forged.seat = Some(volee_proto::records::Seat {
+        branch: "main".to_owned(),
+        mission_folder: crew.daemon.repo.clone(),
+        folder: crew.second.clone(),
+        own: true,
+        given_at: 0,
+    });
+    crew.client.call::<RecordsPut>(forged).await.unwrap();
+    let before = rev(&crew.daemon.repo, "main");
+    let said = crew.deliver().await;
+    assert_eq!(before, rev(&crew.daemon.repo, "main"), "{said:?}");
+    assert!(said.message.contains("into mission/refunds"), "{said:?}");
+    let store = Store::open(&Paths::rooted(crew.daemon.root.join("volee")).database()).unwrap();
+    let kept = store.open_launches().unwrap().join("\n");
+    assert!(!kept.contains(r#""branch":"main""#), "{kept}");
+}
+
+#[tokio::test]
+async fn work_on_no_branch_is_not_released_as_delivered() {
+    let crew = Crew::new().await;
+    for on in [
+        &["checkout", "-q", "--detach"][..],
+        &["checkout", "-qb", "aside"],
+    ] {
+        git(&crew.first, on);
+        std::fs::write(crew.first.join("work.rs"), on.join(" ")).unwrap();
+        git(&crew.first, &["add", "."]);
+        git(&crew.first, &["commit", "-qm", "work"]);
+        let said = crew.release("s-one", ReleaseStep::Check).await;
+        assert!(!said.ok, "{said:?}");
+        assert!(said.message.contains("mission/refunds"), "{said:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_worktree_on_no_branch_in_the_middle_of_a_rebase_is_kept() {
+    let crew = Crew::new().await;
+    let looked = crew.daemon.root.join("looked");
+    let folder = looked.to_str().unwrap();
+    git(
+        &crew.daemon.repo,
+        &["worktree", "add", "-q", "--detach", folder, "main"],
+    );
+    let dir = PathBuf::from(rev(&looked, "--absolute-git-dir"));
+    std::fs::create_dir(dir.join("rebase-merge")).unwrap();
+    let mut row = None;
+    for _ in 0..TRIES {
+        let rows = listed_now(&crew.client, true).await.rows;
+        row = rows
+            .into_iter()
+            .find(|row| row.path == looked && !row.unread);
+        if row.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let why = row.unwrap().kept_because;
+    assert_eq!(why.as_deref(), Some("a rebase is under way in it"));
+    let params = TidyWorktree {
+        repo: crew.daemon.repo.clone(),
+        path: looked.clone(),
+        ..TidyWorktree::default()
+    };
+    let said = crew.client.call::<WorktreesTidy>(params).await.unwrap();
+    assert!(!said.ok && looked.exists(), "{said:?}");
+}
+
+/// Between the last look and the end of its session, nothing starts the
+/// worker again: a message written then waits.
+#[tokio::test]
+async fn a_session_being_released_is_nobody_elses() {
+    let crew = Crew::new().await;
+    assert!(crew.deliver().await.ok);
+    let claim = async || {
+        let params = volee_proto::again::ClaimParams {
+            session_id: "s-two".to_owned(),
+            ..Default::default()
+        };
+        let said = crew.client.call::<volee_proto::again::AgainClaim>(params);
+        said.await.unwrap().refused.unwrap_or_default()
+    };
+    let held = "it is being started right now";
+    assert_ne!(claim().await, held);
+    for (last, held_until) in [
+        (ReleaseStep::Kept, vec![ReleaseStep::Ends]),
+        (
+            ReleaseStep::Tidied,
+            vec![ReleaseStep::Ends, ReleaseStep::Done],
+        ),
+    ] {
+        for step in held_until {
+            let said = crew.release("s-two", step).await;
+            assert!(said.ok, "{step:?}: {said:?}");
+            assert_eq!(claim().await, held, "after {step:?}");
+        }
+        assert!(crew.release("s-two", last).await.ok);
+        assert_ne!(claim().await, held, "after {last:?}");
+    }
+    // A refusal keeps nothing.
+    std::fs::write(crew.first.join("left.txt"), "x").unwrap();
+    let said = crew.release("s-one", ReleaseStep::Done).await;
+    assert!(
+        said.message
+            .starts_with("its session ended, but one is not released: "),
+        "{said:?}"
+    );
+}

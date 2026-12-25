@@ -428,6 +428,10 @@ impl Post {
         else {
             return Ok(false);
         };
+        // A client starts it, or ends it: what is read of it now will not hold.
+        if self.actions.claimed(&letter.session_id) {
+            return Ok(false);
+        }
         // Started again, it needs its place: another worker may have it.
         let launches = self.ui.launch_store();
         let taken = if agent.alive {
@@ -487,8 +491,9 @@ impl Post {
             changed
         };
         match handed {
-            // Taken back, or another hand's.
-            None => {}
+            // Taken back, another hand's, or a client starts or ends the session:
+            // looked at again later, after those before it.
+            None => return Ok(false),
             Some(Handed::Written) => {
                 said(Some("its socket"), None)?;
             }

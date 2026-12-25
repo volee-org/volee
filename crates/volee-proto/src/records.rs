@@ -78,8 +78,11 @@ pub struct MissionTree {
     pub base: String,
     /// Right before it was made, in milliseconds since the Unix epoch.
     pub absent_at: i64,
-    /// Right after.
+    /// Right after. `0`: noted, and not seen made yet.
     pub made_at: i64,
+    /// The commit it was made at: a branch still there was not worked on.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub start: String,
 }
 
 /// Where a worker of a mission works.
@@ -93,6 +96,9 @@ pub struct Seat {
     pub folder: PathBuf,
     /// Whether it is its own: it then delivers with `volee deliver`.
     pub own: bool,
+    /// When it was given, in milliseconds since the Unix epoch.
+    #[serde(default)]
+    pub given_at: i64,
 }
 
 /// A branch a launch makes.

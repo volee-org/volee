@@ -355,6 +355,7 @@ mod tests {
                     mission_folder: first.clone(),
                     folder: folder.clone(),
                     own: name == "two",
+                    given_at: 0,
                 }),
                 ..LaunchRecord::default()
             };

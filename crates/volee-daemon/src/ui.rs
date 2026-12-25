@@ -508,34 +508,25 @@ pub(crate) async fn panes(
 pub(crate) async fn put_record(
     shared: &Arc<Shared>,
     peer: Option<u32>,
-    mut record: LaunchRecord,
+    record: LaunchRecord,
 ) -> Result<Empty, DaemonError> {
-    // What the daemon decided stays, whatever the client still knows of it.
-    if let Some(known) = may_put_record(shared, peer, &record).await? {
-        record.trees = known.trees.or(record.trees);
-        record.seat = known.seat;
-        record.done_at = known.done_at;
-    }
-    let body = serde_json::to_string(&record)
-        .map_err(|error| DaemonError::Unavailable(error.to_string()))?;
+    may_put_record(shared, peer, &record).await?;
     write_records(shared, move |store, now| {
-        store.put_launch(&record.id, &body, now)
+        crate::launches::told(store, record, now)
     })
     .await
 }
 
-/// Refuses the launch `record` to whoever may not make it. The one of the
-/// same id that is there already.
+/// Refuses the launch `record` to whoever may not make it.
 pub(crate) async fn may_put_record(
     shared: &Arc<Shared>,
     peer: Option<u32>,
     record: &LaunchRecord,
-) -> Result<Option<LaunchRecord>, DaemonError> {
+) -> Result<(), DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
     let known = known_launch(shared, &record.id).await;
     crate::delegation::may_put(&snapshot, &caller, record, known.as_ref())
-        .map_err(DaemonError::InvalidParams)?;
-    Ok(known)
+        .map_err(DaemonError::InvalidParams)
 }
 
 /// The launches in the database, for work that must not hold it meanwhile.
@@ -552,11 +543,7 @@ impl LaunchStore {
 
     /// The open launches, the oldest first.
     pub(crate) fn open(&self) -> Result<Vec<LaunchRecord>, String> {
-        let bodies = self.with(Store::open_launches)?;
-        Ok(bodies
-            .iter()
-            .filter_map(|body| serde_json::from_str(body).ok())
-            .collect())
+        self.with(crate::launches::open)
     }
 
     /// Whether a message written to `session` did not reach it yet.
@@ -568,9 +555,22 @@ impl LaunchStore {
             .any(|l| l.session_id == session && matches!(l.state, Waiting | Sent)))
     }
 
-    pub(crate) fn put(&self, record: &LaunchRecord) -> Result<(), String> {
-        let body = serde_json::to_string(record).map_err(|error| error.to_string())?;
-        self.with(|store| store.put_launch(&record.id, &body, crate::acts::now_ms()))
+    /// Changes an open launch as it is now; `false` when it was closed.
+    pub(crate) fn rewrite(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut LaunchRecord),
+    ) -> Result<bool, String> {
+        self.with(|store| crate::launches::rewrite(store, id, change))
+    }
+
+    /// Opens the launch of a worker, unless `coordinator` was closed.
+    pub(crate) fn join(
+        &self,
+        record: &LaunchRecord,
+        coordinator: Option<&str>,
+    ) -> Result<bool, String> {
+        self.with(|store| crate::launches::join(store, record, coordinator, crate::acts::now_ms()))
     }
 }
 

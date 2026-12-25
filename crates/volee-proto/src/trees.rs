@@ -63,8 +63,10 @@ pub enum ReleaseStep {
     Ends,
     /// Its session could not be ended: it goes on.
     Kept,
-    /// Its session ended: it is done.
+    /// Its session ended: it is done. Nothing starts it until [`Self::Tidied`].
     Done,
+    /// Its worktree went, or stays: what waited for the session may go on.
+    Tidied,
 }
 
 /// Parameters of [`MissionRelease`].
