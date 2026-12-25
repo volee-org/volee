@@ -1539,7 +1539,9 @@ async fn worked_under(
     asked: &TidyWorktree,
 ) -> Result<bool, DaemonError> {
     if snapshot.agents.iter().any(|agent| {
-        inside_dir(&agent.cwd, &asked.path)
+        // Where a last command was gives no right on a worktree.
+        !agent.place_guessed
+            && inside_dir(agent.folder(), &asked.path)
             && delegation::is_under(snapshot, lead, &agent.session_id, None)
     }) {
         return Ok(true);

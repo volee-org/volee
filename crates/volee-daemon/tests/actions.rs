@@ -1179,6 +1179,10 @@ async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
         alive: false,
     })
     .await;
+    // It started there: a lead has no right on a worktree by a guess.
+    let start = json!({"hook_event_name": "SessionStart", "session_id": ID,
+        "cwd": daemon.worktree, "source": "startup"});
+    request(daemon.addr, "POST", "/hooks/SessionStart", Some(&start)).await;
     let work = read_work(&daemon).await;
     let tip = work.tip.unwrap();
     let listed = |id: &str, name: &str, cwd: &Path| ListedSession {
@@ -1645,6 +1649,65 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
             .any(|body| body.contains(r#""taken_by":"three""#)),
         "{noted:?}"
     );
+}
+
+/// Of a session volee gave no worktree: where it started is where it works,
+/// and a worktree it only went to is a guess.
+#[tokio::test]
+async fn the_folder_of_the_last_hook_is_not_where_a_session_works() {
+    let daemon = start(Options {
+        personal_rules: None,
+        alive: false,
+    })
+    .await;
+    let mine = daemon.root.join("mine");
+    let nested = daemon.repo.join(".claude/worktrees/nested");
+    for (folder, branch) in [(&mine, "mine"), (&nested, "nested")] {
+        let folder = folder.to_str().unwrap();
+        git(
+            &daemon.repo,
+            &["worktree", "add", "-q", "-b", branch, folder],
+        );
+    }
+    let gone = daemon.repo.join(".claude/worktrees/gone");
+    let (repo, tree) = (&daemon.repo, &daemon.worktree);
+    let cases = [
+        ("s-main", tree, repo, tree, false),
+        ("s-other", tree, &mine, tree, false),
+        ("s-gone", tree, &gone, tree, false),
+        ("s-still", tree, tree, tree, false),
+        ("s-root", repo, repo, repo, false),
+        ("s-went", repo, &nested, &nested, true),
+    ];
+    let mut sessions = Vec::new();
+    for (id, start, last, ..) in cases {
+        for (event, dir) in [("SessionStart", start), ("Stop", last)] {
+            let body = json!({"hook_event_name": event, "session_id": id, "cwd": dir,
+                "source": "startup"});
+            let path = format!("/hooks/{event}");
+            request(daemon.addr, "POST", &path, Some(&body)).await;
+        }
+        sessions.push(listed(id, last, pid()));
+    }
+    daemon.harness.set(sessions);
+    let mut agents = Vec::new();
+    for _ in 0..TRIES {
+        agents = snapshot(&daemon.socket).await.agents;
+        if cases.iter().all(|case| {
+            let mut agents = agents.iter();
+            agents.any(|a| a.session_id == case.0 && a.alive && a.cwd == *case.2)
+        }) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    for (id, _, last, works, guessed) in cases {
+        let agent = agents.iter().find(|a| a.session_id == id);
+        let agent = agent.unwrap_or_else(|| panic!("{id}: {agents:?}"));
+        assert_eq!(&agent.cwd, last, "{id}");
+        assert_eq!(agent.folder(), works, "{id}");
+        assert_eq!(agent.place_guessed, guessed, "{id}");
+    }
 }
 
 /// What the list keeps from an earlier reading is shown, and proves nothing.

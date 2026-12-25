@@ -246,10 +246,15 @@ pub struct UiAgent {
     pub pid: Option<u32>,
     /// Its working directory.
     pub cwd: PathBuf,
-    /// The worktree it was given or started in, once it stopped, when `cwd`
-    /// is another folder: its last hook may name the main checkout.
+    /// The worktree it was given or started in, when `cwd` is another folder:
+    /// its last hook may name the main checkout, or somebody else's worktree.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worked_in: Option<PathBuf>,
+    /// Only its last hook says that it works in `cwd`: it was given no
+    /// worktree, and started in another checkout. Nothing is removed there on
+    /// its account.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub place_guessed: bool,
     /// The repository's name.
     pub repo: Option<String>,
     /// The checked-out branch.

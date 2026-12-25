@@ -323,8 +323,9 @@ pub fn plan(
         .collect();
     plan.places = agents
         .iter()
-        .filter_map(|agent| place_of(agent, rows))
-        .filter(|row| !row.main)
+        .filter_map(|agent| Some((agent, place_of(agent, rows)?)))
+        .filter(|(agent, row)| !row.main && known(agent, row, mission))
+        .map(|(_, row)| row)
         .map(|row| row.path.clone())
         .collect();
     let branch = format!("mission/{mission}");
@@ -336,7 +337,21 @@ pub fn plan(
         };
         let name = display_name(agent);
         let mut stays = unplaced.contains(&agent.session_id.as_str());
-        if row.main {
+        let sure = known(agent, row, mission);
+        if !row.main && !sure {
+            // It may be anybody's: it is neither judged nor offered.
+            if agent.place == Place::Worker {
+                plan.kept.push(Note {
+                    name,
+                    branch: row.branch.clone(),
+                    why: "only its last command says that it works there, so it may be somebody \
+                          else's. Worktrees is where to remove it"
+                        .to_owned(),
+                    ..Note::default()
+                });
+                stays = true;
+            }
+        } else if row.main {
             // Taken up again, only what can still be tidied counts.
             if agent.place == Place::Worker && !plan.resumed {
                 plan.kept.push(Note {
@@ -354,7 +369,7 @@ pub fn plan(
             let names = names_in(&agents, row);
             let others: Vec<String> = agents
                 .iter()
-                .filter(|a| a.place == Place::Worker && !a.cwd.starts_with(&row.path))
+                .filter(|a| a.place == Place::Worker && !a.folder().starts_with(&row.path))
                 .map(|a| display_name(a))
                 .collect();
             match judge(row, names, (&stopping, &others), machine, allow).named_for(row, &branch) {
@@ -414,10 +429,17 @@ pub fn plan(
     Ok(plan)
 }
 
-/// The worktree an agent works in.
+/// Whether it is known that an agent of `mission` works in `row`: volee made
+/// that worktree for the mission, or the agent was given it or started in it.
+/// The directory of a last command proves nothing.
+fn known(agent: &UiAgent, row: &WorktreeRow, mission: &str) -> bool {
+    !agent.place_guessed || row.mission.as_deref() == Some(mission)
+}
+
+/// The worktree an agent works in, never that of its last command only.
 fn place_of<'a>(agent: &UiAgent, rows: &'a [WorktreeRow]) -> Option<&'a WorktreeRow> {
     rows.iter()
-        .filter(|row| agent.cwd.starts_with(&row.path))
+        .filter(|row| agent.folder().starts_with(&row.path))
         .max_by_key(|row| row.path.components().count())
 }
 
@@ -502,7 +524,7 @@ fn consent_word(row: &WorktreeRow) -> String {
 fn names_in(agents: &[&UiAgent], row: &WorktreeRow) -> String {
     let names: Vec<String> = agents
         .iter()
-        .filter(|a| a.cwd.starts_with(&row.path))
+        .filter(|a| a.folder().starts_with(&row.path))
         .map(|a| display_name(a))
         .collect();
     names.join(", ")

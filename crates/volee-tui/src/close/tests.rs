@@ -241,6 +241,66 @@ fn the_caller_and_leads_are_never_stopped() {
     assert_eq!(found.untouched[0].why, "it is the one that asks");
 }
 
+/// Seen for real with 0.24.0: after a `cd`, closing the mission removed the
+/// person's own worktree in the name of the worker, and never said the work.
+#[test]
+fn a_worktree_where_only_the_last_command_was_is_never_removed() {
+    let mut work = row("/r/.wt/api", "api");
+    work.delivered = None;
+    let rows = [main_row(), work, row("/r/.wt/mine", "mine")];
+    let of = |worker: UiAgent, rows: &[WorktreeRow]| {
+        plan(&snapshot(vec![worker]), "m", None, rows, &|a| {
+            pane(&a.session_id)
+        })
+        .unwrap()
+    };
+    // The main checkout, another worktree, a folder that is gone.
+    for last in [
+        "/r",
+        "/r/.wt/mine",
+        "/r/.wt/mine/src",
+        "/r/.wt/gone",
+        "/tmp",
+    ] {
+        for alive in [true, false] {
+            let mut worker = agent("w1", "api", Place::Worker, last);
+            worker.alive = alive;
+            worker.worked_in = Some(PathBuf::from("/r/.wt/api"));
+            let found = of(worker, &rows);
+            assert!(found.tidy.is_empty(), "{last}: {found:?}");
+            assert_eq!(found.kept.len(), 1, "{last}: {found:?}");
+            assert_eq!(found.kept[0].branch.as_deref(), Some("api"));
+            assert!(found.kept[0].why.contains("no proof"), "{found:?}");
+            assert!(found.kept[0].open.is_some(), "it can be decided of");
+            assert_eq!(found.places, [PathBuf::from("/r/.wt/api")]);
+            assert_eq!(found.under_lead, ["w1"]);
+        }
+    }
+    // Nothing else says where it worked: kept, said, and not to decide of.
+    let mut lost = agent("w1", "api", Place::Worker, "/r/.wt/mine");
+    lost.place_guessed = true;
+    let found = of(lost.clone(), &rows);
+    assert!(
+        found.tidy.is_empty() && found.places.is_empty(),
+        "{found:?}"
+    );
+    assert_eq!(found.kept.len(), 1);
+    assert!(found.kept[0].why.contains("last command"), "{found:?}");
+    assert!(found.kept[0].open.is_none());
+    assert_eq!(found.under_lead, ["w1"]);
+    // Nobody asks about what a coordinator looked at.
+    let looked = UiAgent {
+        place: Place::Mission,
+        ..lost.clone()
+    };
+    let found = of(looked, &rows);
+    assert!(found.tidy.is_empty() && found.kept.is_empty(), "{found:?}");
+    // The worktree volee made for the mission is known by itself.
+    let mut made = row("/r/.wt/mine", "mine");
+    made.mission = Some("m".to_owned());
+    assert_eq!(of(lost, &[main_row(), made]).tidy.len(), 1);
+}
+
 #[test]
 fn a_worker_in_the_main_checkout_stays_and_moves_under_the_lead() {
     let worker = agent("w1", "api", Place::Worker, "/r");

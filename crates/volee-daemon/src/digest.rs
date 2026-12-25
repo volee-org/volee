@@ -249,7 +249,11 @@ impl Digest {
                 // worktree says that it starts in its repository.
                 let inside = self.started_in.as_deref().zip(event.cwd.as_deref());
                 let inside = inside.is_some_and(|(was, now)| Path::new(was).starts_with(now));
-                if !(inside && text(&payload, "source") == Some("resume")) {
+                let source = text(&payload, "source");
+                // The same conversation goes on, wherever its last command was.
+                let goes_on =
+                    self.started_in.is_some() && matches!(source, Some("compact" | "clear"));
+                if !(goes_on || inside && source == Some("resume")) {
                     self.started_in.clone_from(&event.cwd);
                 }
                 self.start(&payload);

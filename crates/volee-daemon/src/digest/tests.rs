@@ -551,7 +551,10 @@ fn a_session_woken_in_the_background_is_still_of_its_worktree() {
     let digest = of(&events);
     assert_eq!(digest.started_in.as_deref(), Some(tree));
     assert_eq!((digest.left, digest.cuts), (None, vec![2000]));
+    // Compacted after a `cd`, it did not move.
+    events.push(at(4, "SessionStart", "compact", "/w/other"));
+    assert_eq!(of(&events).started_in.as_deref(), Some(tree));
     // Resumed elsewhere by the person, it is there.
-    events.push(at(4, "SessionStart", "resume", "/w/web"));
+    events.push(at(5, "SessionStart", "resume", "/w/web"));
     assert_eq!(of(&events).started_in.as_deref(), Some("/w/web"));
 }
