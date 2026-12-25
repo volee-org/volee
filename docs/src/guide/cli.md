@@ -223,7 +223,7 @@ rebase mission/<name>`, then again), or when the worker in the mission's worktre
 is changing the same file, or has a rebase, a merge or a staged change under way.
 
 ```sh
-volee release <worker> [--dry-run]
+volee release <worker> [--taken-by <who>] [--dry-run]
 ```
 
 says that a worker of a mission is done: its session ends, and its own worktree
@@ -236,6 +236,10 @@ mission](interface.md#closing-a-mission) would keep its worktree. volee cannot s
 reading a terminal it did not open. The answer, and the Journal, say how to take
 its conversation up again. A worker of a mission opened before 0.24.0 is refused:
 it leaves when the mission is closed.
+
+`--taken-by <who>`, for you and its coordinator, says that another agent or branch went on with
+its work. Its commits need not be in the mission's branch then: its session ends, its
+worktree and its branch stay, and volee shows who has the work.
 
 ```sh
 volee propose -- git push -u origin my-branch

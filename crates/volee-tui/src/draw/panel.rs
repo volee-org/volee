@@ -176,7 +176,10 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
             ));
         }
         Status::Failed => lines.push(("Ended with an error.".to_owned(), theme::RED.into())),
-        Status::Gone => lines.push(("Its process ended.".to_owned(), theme::DIM.into())),
+        Status::Gone => {
+            lines.push(("Its process ended.".to_owned(), theme::DIM.into()));
+            lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
+        }
     }
     if let Some(objective) = &agent.objective {
         let first = objective.lines().next().unwrap_or_default();

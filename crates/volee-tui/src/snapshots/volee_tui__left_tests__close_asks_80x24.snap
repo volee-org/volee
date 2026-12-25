@@ -17,9 +17,9 @@ expression: shown
 ┃  ┃    stays, under checkout                                               ┃  ┃
 ┃  ┃                                                                        ┃  ┃
 ┃  ┃  The mission is marked closed, with today's date and this line:        ┃  ┃
-┗━ ┃  │ Sell more than one thing▏                                           ┃━━┛
-╭─ ┃  No other branch is deleted. A worker that stays moves under the       ┃ ─╮
-│ W┃  lead.                                                                 ┃  │
+┗━ ┃  │ Sell more than one thing▏                                           ┃ ━┛
+╭─ ┃  No other branch is deleted. A worker that stays is listed under this  ┃ ─╮
+│ W┃  mission.                                                              ┃  │
 │  ┃                                                                        ┃  │
 │  ┃  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ┃  │
 │ s┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │

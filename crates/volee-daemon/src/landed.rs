@@ -664,11 +664,13 @@ pub(crate) fn taken_by_branch(repo: &Path, base: Option<&str>, tip: &str) -> Opt
         "refs/heads",
     ];
     let (_, listed) = acts::ask_git(repo, &args).filter(|(code, _)| *code == Some(0))?;
-    let others: Vec<(&str, &str)> = listed
-        .lines()
-        .filter_map(|line| line.split_once(' '))
+    let branches = || listed.lines().filter_map(|line| line.split_once(' '));
+    let of_mission = branches().any(|(at, name)| at == tip && name.starts_with("mission/"));
+    let others: Vec<(&str, &str)> = branches()
         // Its own branch, or one that nobody worked on since.
         .filter(|(at, _)| *at != tip)
+        // A worker of the mission starts from its branch: that takes nothing over.
+        .filter(|(_, name)| !(of_mission && name.starts_with("worktree-")))
         .collect();
     let heads: Vec<&str> = others.iter().map(|(at, _)| *at).collect();
     // All at once first: most of the time nobody did.
@@ -1207,6 +1209,12 @@ mod tests {
         bench.git(&["switch", "-q", "-c", "next"]);
         bench.git(&["commit", "-q", "--allow-empty", "-m", "go on"]);
         assert_eq!(hint(&bench).taken_by.as_deref(), Some("next"));
+        // On the branch of a mission, a worker that started from it is no taker.
+        bench.git(&["branch", "mission/m", "work"]);
+        bench.git(&["branch", "-m", "next", "worktree-next"]);
+        assert_eq!(hint(&bench).taken_by, None);
+        bench.git(&["branch", "-D", "mission/m"]);
+        bench.git(&["branch", "-m", "worktree-next", "next"]);
         // One that undid it did not take it over.
         bench.git(&["rm", "-q", "a", "b"]);
         bench.git(&["commit", "-q", "-m", "undo the work"]);

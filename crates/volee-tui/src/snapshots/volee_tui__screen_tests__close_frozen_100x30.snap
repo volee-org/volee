@@ -20,7 +20,7 @@ expression: "screen(&mut app, 100, 30)"
 │  ┃                                                                                            ┃  ┃
 │  ┃  The mission is marked closed, with today's date and this line:                            ┃  ┃
 │  ┃  │ Sell more than one thing per cart▏                                                      ┃  ┃
-│  ┃  No other branch is deleted. A worker that stays moves under the lead.                     ┃  ┃
+│  ┃  No other branch is deleted. A worker that stays is listed under this mission.             ┃  ┃
 ╰─ ┃                                                                                            ┃ ━┛
 ╭─ ┃  ↵ close   ^u clear   esc cancel                                                           ┃ ─╮
 │ w┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │

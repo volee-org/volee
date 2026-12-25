@@ -555,7 +555,12 @@ Closing tidies, and only by proof (ADR 0028):
   and the window says so.
 - **A worker's worktree** is removed only by the rule of **Worktrees**: its work
   proven in the base, a clean tree, nobody inside. Otherwise it stays and the
-  reason is said. A worker that stays moves under the lead.
+  reason is said. A worker that stays is listed under the
+  closed mission. When only the proof is missing, the window lists the worker with
+  what becomes of it, and you choose with `↑` `↓` and `tab`: it stays (the choice
+  when you touch nothing), somebody **took it over**, or it is **set aside**. The
+  last two remove its worktree once the mission is closed, after volee checked it
+  again, and never its branch ([ADR 0058](../adr/0058-work-nobody-proved.md)).
 - **A coordinator that seems frozen**: listed as working, yet its latest
   hook is a stop and everything else of the mission rests. The window says so
   in yellow ("Needs your confirmation") and Enter is that confirmation. An
@@ -678,6 +683,14 @@ Nothing is forced. It is refused, and says why, with uncommitted changes, with f
 ignores that nothing else holds, while an agent or a program is in it, while its
 mission is open, or when the branch moved since you read it. Only you can: an agent
 that asks is refused.
+
+Somebody may have gone on with that work. volee says it under the selection, with how
+it knows: **deduced** when a branch or merged pull requests have each of its commits, even
+changed on the way, or **noted** when you or its coordinator said so (`volee release
+<worker> --taken-by <who>`). Once pull requests that took it over are merged, the worker
+leaves the lists, and Worktrees offers to remove its worktree with your yes. When
+nothing is known, volee may say how much of its lines the default branch has: a hint, not a
+proof ([ADR 0058](../adr/0058-work-nobody-proved.md)).
 
 ### The disk
 

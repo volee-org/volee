@@ -17,7 +17,7 @@ expression: shown
 ┃  ┃  To take it up again (the Journal keeps it): git worktree add          ┃  ┃
 ┃  ┃  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout  ┃  ┃
 ┃  ┃                                                                        ┃  ┃
-┗━ ┃  y set aside   esc cancel                                              ┃━━┛
+┗━ ┃  y set aside   esc cancel                                              ┃ ━┛
 ╭─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ─╮
 │ Its process ended.                                                           │
 │                                                                              │

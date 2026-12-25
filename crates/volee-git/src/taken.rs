@@ -25,13 +25,22 @@ const DIFF_MAX: usize = 32 * 1024 * 1024;
 /// Who wrote a commit, when to the second, and its subject.
 type Mark = Vec<u8>;
 
+#[derive(Clone, Debug)]
+struct Commit {
+    id: String,
+    /// When this very commit was made, in seconds: a copy keeps the mark, and is
+    /// made later.
+    made: i64,
+    mark: Mark,
+}
+
 /// The commits of a branch that its bases do not have.
 #[derive(Clone, Debug)]
 pub struct Carried {
     repo: PathBuf,
-    tip: String,
-    bases: Vec<String>,
-    own: Vec<(String, Mark)>,
+    /// Where it left its bases.
+    fork: String,
+    own: Vec<Commit>,
 }
 
 impl Carried {
@@ -42,10 +51,15 @@ impl Carried {
         let mut range = vec![tip, "--not"];
         range.extend(bases);
         let own = commits(repo, OWN_MAX + 1, &range)?;
-        (!own.is_empty() && own.len() <= OWN_MAX).then(|| Self {
+        if own.is_empty() || own.len() > OWN_MAX {
+            return None;
+        }
+        let mut fork = vec!["merge-base", "--octopus", tip];
+        fork.extend(bases);
+        let fork = String::from_utf8(git(repo, &fork)?).ok()?;
+        Some(Self {
             repo: repo.to_owned(),
-            tip: tip.to_owned(),
-            bases: bases.iter().map(|&base| base.to_owned()).collect(),
+            fork: fork.trim().to_owned(),
             own,
         })
     }
@@ -60,7 +74,7 @@ impl Carried {
         }
         // Asked for all at once first: most of the time nobody took it.
         self.left_by(heads)?.is_empty().then_some(())?;
-        let mut left: HashSet<&str> = self.own.iter().map(|(id, _)| id.as_str()).collect();
+        let mut left: HashSet<&str> = self.own.iter().map(|own| own.id.as_str()).collect();
         let mut who = Vec::new();
         for (at, head) in heads.iter().enumerate() {
             let missing = self.left_by(&[head])?;
@@ -78,38 +92,35 @@ impl Carried {
 
     /// The commits that none of `heads` has nor carried.
     fn left_by(&self, heads: &[&str]) -> Option<HashSet<&str>> {
-        let mut args = vec!["rev-list", "--ignore-missing", &self.tip, "--not"];
-        args.extend(self.bases.iter().map(String::as_str));
-        args.extend(heads);
-        let out = git(&self.repo, &args)?;
-        let out = String::from_utf8(out).ok()?;
-        let missing: HashSet<&str> = out.lines().collect();
-        if missing.is_empty() {
-            return Some(HashSet::new());
-        }
-        // Since the branch left: what was carried came after.
-        let mut fork = vec!["merge-base", "--octopus", &self.tip];
-        fork.extend(self.bases.iter().map(String::as_str));
-        let fork = String::from_utf8(git(&self.repo, &fork)?).ok()?;
+        // Since the branch left: what was carried came after. One reading gives
+        // the history and the copies.
         let mut range = heads.to_vec();
-        range.extend(["--not", fork.trim()]);
-        let mut theirs: HashMap<Mark, usize> = HashMap::new();
-        for (id, mark) in commits(&self.repo, THEIRS_MAX, &range)? {
+        range.extend(["--not", &self.fork]);
+        let mut theirs: HashMap<Mark, Vec<i64>> = HashMap::new();
+        let mut there: HashSet<String> = HashSet::new();
+        for commit in commits(&self.repo, THEIRS_MAX, &range)? {
             // Its own commit there is no copy of another one.
-            if !self.own.iter().any(|(own, _)| *own == id) {
-                *theirs.entry(mark).or_default() += 1;
+            if self.own.iter().any(|own| own.id == commit.id) {
+                there.insert(commit.id);
+            } else {
+                theirs.entry(commit.mark).or_default().push(commit.made);
             }
         }
         let left = self
             .own
             .iter()
-            .filter(|(id, _)| missing.contains(id.as_str()))
-            .filter(|(_, mark)| {
-                // Two that look the same need a copy each.
-                let copies = theirs.get_mut(mark).filter(|copies| **copies > 0);
-                copies.map(|copies| *copies -= 1).is_none()
+            .filter(|own| !there.contains(&own.id))
+            .filter(|own| {
+                // Two that look the same need a copy each. One made before is
+                // what this commit was copied from: it took nothing over.
+                let copies = theirs.get_mut(&own.mark);
+                let copy = copies.and_then(|copies| {
+                    let at = copies.iter().position(|made| *made >= own.made)?;
+                    Some(copies.swap_remove(at))
+                });
+                copy.is_none()
             })
-            .map(|(id, _)| id.as_str())
+            .map(|own| own.id.as_str())
             .collect();
         Some(left)
     }
@@ -165,7 +176,7 @@ fn added(repo: &Path, from: &str, to: &str) -> Option<Vec<Vec<u8>>> {
 }
 
 /// The commits of `range` with their marks, the newest first.
-fn commits(repo: &Path, most: usize, range: &[&str]) -> Option<Vec<(String, Mark)>> {
+fn commits(repo: &Path, most: usize, range: &[&str]) -> Option<Vec<Commit>> {
     let limit = format!("--max-count={most}");
     let mut args = vec![
         "log",
@@ -175,7 +186,7 @@ fn commits(repo: &Path, most: usize, range: &[&str]) -> Option<Vec<(String, Mark
         "--no-show-signature",
         "--no-notes",
         "--no-color",
-        "--format=%H %an%x1f%ae%x1f%at%x1f%s",
+        "--format=%H %ct %an%x1f%ae%x1f%at%x1f%s",
     ];
     args.extend(range);
     args.push("--");
@@ -183,9 +194,13 @@ fn commits(repo: &Path, most: usize, range: &[&str]) -> Option<Vec<(String, Mark
     let found = out.split(|b| *b == 0).filter(|entry| !entry.is_empty());
     found
         .map(|entry| {
-            let space = entry.iter().position(|b| *b == b' ')?;
-            let id = String::from_utf8(entry[..space].to_vec()).ok()?;
-            Some((id, entry[space + 1..].to_vec()))
+            let mut parts = entry.splitn(3, |b| *b == b' ');
+            let mut word = || String::from_utf8(parts.next()?.to_vec()).ok();
+            Some(Commit {
+                id: word()?,
+                made: word()?.parse().ok()?,
+                mark: parts.next()?.to_vec(),
+            })
         })
         .collect()
 }
@@ -226,15 +241,17 @@ mod tests {
                 .args(["-c", "user.name=t", "-c", "user.email=t@t"])
                 .args(["-c", "commit.gpgsign=false"])
                 .args(args)
-                .env("GIT_AUTHOR_DATE", when)
+                .env("GIT_AUTHOR_DATE", &when)
+                .env("GIT_COMMITTER_DATE", &when)
                 .output()
                 .unwrap();
             assert!(out.status.success(), "git {args:?}: {out:?}");
             String::from_utf8_lossy(&out.stdout).trim().to_owned()
         }
 
+        /// Later than every commit made with `commit`.
         fn git(&self, args: &[&str]) -> String {
-            self.run(args, 0)
+            self.run(args, 59)
         }
 
         fn commit(&self, file: &str, text: &str, subject: &str, at: u32) {
@@ -260,6 +277,20 @@ mod tests {
         bench.git(&["add", "-A"]);
         bench.git(&["commit", "-q", "--amend", "--no-edit"]);
         assert_eq!(bench.by(&["next"]), Some(vec![0]));
+    }
+
+    /// The mark is the same both ways, the time is not.
+    #[test]
+    fn what_a_work_was_copied_from_did_not_take_it_over() {
+        let bench = Bench::new();
+        bench.git(&["switch", "-q", "-c", "later"]);
+        bench.run(&["cherry-pick", "work~1", "work"], 30);
+        let by = |tip: &str, head: &str| {
+            let carried = Carried::of(bench.0.path(), &["main"], tip).unwrap();
+            carried.by(&[head])
+        };
+        assert_eq!(by("work", "later"), Some(vec![0]));
+        assert_eq!(by("later", "work"), None);
     }
 
     #[test]

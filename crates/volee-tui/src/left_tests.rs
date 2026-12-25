@@ -533,3 +533,45 @@ fn closing_asks_what_becomes_of_the_work_nothing_proves() {
             .all(|(_, open)| open.fate() == &Fate::Stays)
     );
 }
+
+/// Ten of them do not fit in a small terminal: the one the keys are on is
+/// always there, whole, with what is typed.
+#[test]
+fn many_works_to_decide_of_keep_the_chosen_one_in_sight() {
+    use crate::act::Mode;
+    use crate::close::decide::{Fate, Open};
+    use crate::close::{Note, Plan};
+    let kept = |at: usize| Note {
+        name: format!("worker-{at}"),
+        why: "no proof that its work landed: no merged pull request holds it".to_owned(),
+        open: Some(Open {
+            fates: vec![Fate::Stays, Fate::Aside],
+            ..Open::default()
+        }),
+        ..Note::default()
+    };
+    let mut app = with(|_| {});
+    app.act.mode = Mode::CloseMission {
+        name: "checkout".to_owned(),
+        text: "Sell more than one thing".to_owned(),
+        plan: Some(Box::new(Plan {
+            mission: "checkout".to_owned(),
+            kept: (0..10).map(kept).collect(),
+            ..Plan::default()
+        })),
+    };
+    for at in 0..10 {
+        press(&mut app, &[KeyCode::Tab]);
+        let shown = screen(&mut app, 80, 24);
+        for wanted in [
+            &format!("worker-{at}: no proof"),
+            "▸ set aside",
+            "Sell more than one thing",
+            "↵ close",
+        ] {
+            assert!(shown.contains(wanted), "{wanted}: {shown}");
+        }
+        press(&mut app, &[KeyCode::Down]);
+    }
+    insta::assert_snapshot!("close_asks_many_80x24", screen(&mut app, 80, 24));
+}

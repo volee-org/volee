@@ -1304,7 +1304,7 @@ impl Sources {
         agents.retain(|agent| {
             agent.alive
                 || agent.left_by.is_none() && agent.former_lead.is_none()
-                || agent.cwd.is_dir()
+                || self.place_of(&launches, agent).is_dir()
         });
         if let Some(store) = self.store() {
             crate::letters::show(&store, &mut agents, crate::acts::now_ms());
@@ -1489,6 +1489,21 @@ impl Sources {
                 roles.into_iter().find(|r| r.session_id == lead)?.name
             })
         });
+    }
+
+    /// Where an agent worked: the worktree it was given or started in. Its last
+    /// hook may name the main checkout.
+    fn place_of(&self, launches: &[LaunchRecord], agent: &UiAgent) -> PathBuf {
+        let of = |record: &&LaunchRecord| record.session_id.as_ref() == Some(&agent.session_id);
+        let seat = launches.iter().rfind(of).and_then(|r| r.seat.as_ref());
+        seat.map(|seat| seat.folder.clone())
+            .or_else(|| {
+                self.digest(&agent.session_id)
+                    .started_in
+                    .clone()
+                    .map(PathBuf::from)
+            })
+            .unwrap_or_else(|| agent.cwd.clone())
     }
 
     /// The agents of an open mission whose session Claude Code no longer

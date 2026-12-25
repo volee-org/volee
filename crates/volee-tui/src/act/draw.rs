@@ -747,6 +747,53 @@ fn end(app: &App, buffer: &mut Buffer, area: Rect, session: &str, target: &Targe
     );
 }
 
+/// The works nothing proves, and what becomes of each: why for all when that
+/// fits in `room` rows, else for the one the keys are on, and as many of the
+/// others as fit around it.
+fn undecided(plan: &crate::close::Plan, mission: &str, width: usize, room: usize) -> Vec<Line> {
+    let all = plan.undecided();
+    let one = |at: usize, whole: bool| {
+        let (note, open) = all[at];
+        let (mark, color) = if at == plan.on {
+            ("▸", theme::LAVENDER)
+        } else {
+            (" ", theme::TEXT)
+        };
+        let fate = open.fate().words(mission);
+        let mut lines = Vec::new();
+        if whole {
+            let why = format!("{}: {}.", note.name, note.why);
+            wrapped(&mut lines, &why, width, fg(theme::YELLOW));
+            wrapped(&mut lines, &format!("{mark} {fate}"), width, fg(color));
+        } else {
+            let line: String = format!("  {}: {fate}", note.name)
+                .chars()
+                .take(width)
+                .collect();
+            lines.push((line, fg(color)));
+        }
+        lines
+    };
+    let whole: Vec<Line> = (0..all.len()).flat_map(|at| one(at, true)).collect();
+    if whole.len() <= room || all.is_empty() {
+        return whole;
+    }
+    let on = plan.on.min(all.len() - 1);
+    // Two rows count those out of sight.
+    let around = room.saturating_sub(one(on, true).len() + 2);
+    let first = on
+        .saturating_sub(around / 2)
+        .min(all.len().saturating_sub(around + 1));
+    let last = (first + around).min(all.len() - 1);
+    let more = |count: usize, mark: &str| {
+        (count > 0).then(|| (format!("  {mark} {count} more"), fg(theme::DIM)))
+    };
+    let mut lines: Vec<Line> = more(first, "↑").into_iter().collect();
+    lines.extend((first..=last).flat_map(|at| one(at, at == on)));
+    lines.extend(more(all.len() - 1 - last, "↓"));
+    lines
+}
+
 fn close_mission(
     _app: &App,
     buffer: &mut Buffer,
@@ -787,19 +834,11 @@ fn close_mission(
         };
         wrapped(&mut lines, &line, width, style);
     }
-    let undecided = plan.undecided();
-    for (at, (note, open)) in undecided.iter().enumerate() {
-        let (mark, color) = if at == plan.on {
-            ("▸", theme::LAVENDER)
-        } else {
-            (" ", theme::TEXT)
-        };
-        let why = format!("{}: {}.", note.name, note.why);
-        wrapped(&mut lines, &why, width, fg(theme::YELLOW));
-        let fate = format!("{mark} {}", open.fate().words(name));
-        wrapped(&mut lines, &fate, width, fg(color));
-    }
-    let keys = match undecided.len() {
+    // What follows, and the frame with its footer.
+    let taken = lines.len() + if plan.resumed { 6 } else { 12 };
+    let room = usize::from(area.height).saturating_sub(taken);
+    lines.extend(undecided(plan, name, width, room));
+    let keys = match plan.undecided().len() {
         0 => "",
         1 => "tab what becomes of it   ",
         _ => "↑↓ tab what becomes of each   ",
@@ -832,7 +871,7 @@ fn close_mission(
     typed_box(&mut lines, typed, width);
     wrapped(
         &mut lines,
-        "No other branch is deleted. A worker that stays moves under the lead.",
+        "No other branch is deleted. A worker that stays is listed under this mission.",
         width,
         fg(theme::DIM),
     );
