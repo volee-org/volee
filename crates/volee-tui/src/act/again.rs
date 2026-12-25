@@ -41,18 +41,40 @@ impl App {
         rows
     }
 
-    /// The one the cursor is on: the first when it left the list.
+    /// The row the cursor is on: the one that took its place when it left.
     fn cut_at(&self, on: Option<&str>) -> usize {
-        let at = |id| self.cut().iter().position(|row| row.session_id == id);
-        on.and_then(at).unwrap_or(0)
+        let rows = self.cut();
+        let at = |id| rows.iter().position(|row| row.session_id == id);
+        on.and_then(at)
+            .unwrap_or_else(|| self.act.again_row.min(rows.len().saturating_sub(1)))
+    }
+
+    /// The session the cursor is on.
+    pub(crate) fn cut_under(&self, on: Option<&str>) -> Option<&str> {
+        let row = self.cut().into_iter().nth(self.cut_at(on))?;
+        Some(&row.session_id)
     }
 
     pub(crate) fn open_again(&mut self) {
         self.act.scroll = 0;
+        self.act.again_row = 0;
         self.act.mode = Mode::Again {
-            on: None,
+            on: self.cut_under(None).map(str::to_owned),
             ask: Vec::new(),
         };
+    }
+
+    /// Keeps the cursor on its session when the list changes, else on its row.
+    pub(crate) fn settle_again(&mut self) {
+        let Mode::Again { on, .. } = &self.act.mode else {
+            return;
+        };
+        let at = self.cut_at(on.as_deref());
+        let under = self.cut_under(on.as_deref()).map(str::to_owned);
+        self.act.again_row = at;
+        if let Mode::Again { on, .. } = &mut self.act.mode {
+            *on = under;
+        }
     }
 
     /// A key of the window.
@@ -71,8 +93,11 @@ impl App {
                         on,
                         ask: Vec::new(),
                     };
+                    self.act.scroll = 0;
                 }
-                _ => {}
+                code => {
+                    self.scrolled(code);
+                }
             }
             return None;
         }
@@ -115,12 +140,14 @@ impl App {
                 if ask.is_empty() {
                     self.say("Choose them one by one: volee is sure of none.".to_owned());
                 } else {
+                    self.act.scroll = 0;
                     self.act.mode = Mode::Again { on, ask };
                 }
                 return None;
             }
             _ => return None,
         };
+        self.act.again_row = to;
         self.act.mode = Mode::Again {
             on: rows.get(to).map(|row| row.session_id.clone()),
             ask: Vec::new(),
@@ -177,7 +204,10 @@ pub(super) fn window(
         }
         let title = format!("resume {n} {}?", plural(n));
         let footer = [(format!("y resume {n}   esc back"), fg(theme::LAVENDER))];
-        framed(buffer, area, &title, &lines, &footer, 0);
+        let from = usize::from(app.act.scroll);
+        let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
+        app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
+        app.read_to_the_end(whole);
         return;
     }
     let rows = app.cut();

@@ -103,7 +103,11 @@ pub(crate) struct Guard {
 /// Whether both are the same list or text, on another row. The end of a filter
 /// leaves the list it chose in.
 fn same_place(old: &Surface, new: &Surface) -> bool {
-    let projects = |window: &Window| window.0 == discriminant(&Mode::Projects);
+    let again = Mode::Again {
+        on: None,
+        ask: Vec::new(),
+    };
+    let lists = [discriminant(&Mode::Projects), discriminant(&again)];
     match (old, new) {
         (Surface::Views(..), Surface::Views(..))
         | (Surface::Filter(_), Surface::Filter(_) | Surface::Views(..))
@@ -111,13 +115,15 @@ fn same_place(old: &Surface, new: &Surface) -> bool {
         | (Surface::Rail(_), Surface::Rail(_))
         | (Surface::Asks(None, _), Surface::Asks(None, _)) => true,
         (Surface::Setup(old, _), Surface::Setup(new, _)) => old == new,
-        (Surface::Window(was), Surface::Window(is)) => was == is || (projects(was) && projects(is)),
+        (Surface::Window(was), Surface::Window(is)) => {
+            was == is || (was.0 == is.0 && lists.contains(&is.0))
+        }
         (old, new) => old == new,
     }
 }
 
 impl App {
-    fn window(&self) -> Option<Window> {
+    pub(crate) fn window(&self) -> Option<Window> {
         let about = match &self.act.mode {
             Mode::None => return None,
             Mode::Request(id) | Mode::Reason { id, .. } => id.clone(),
@@ -127,6 +133,10 @@ impl App {
             | Mode::Write { session, .. }
             | Mode::End { session, .. } => session.clone(),
             Mode::TidyAll { go, .. } => format!("{go:?}"),
+            // The session under the cursor, whatever `on` says.
+            Mode::Again { on, ask } if ask.is_empty() => {
+                self.cut_under(on.as_deref()).unwrap_or_default().to_owned()
+            }
             Mode::Again { ask, .. } => format!("again {ask:?}"),
             Mode::Tidy { path, .. } | Mode::Ignore { path, .. } => path.display().to_string(),
             Mode::CloseMission { name, .. } => name.clone(),
@@ -209,6 +219,8 @@ impl App {
 
     /// To call after it.
     pub(crate) fn arrived(&mut self, before: &Before) {
+        self.settle_again();
+        self.note_confirm();
         let after = self.surface();
         let depths = before.depth.as_ref().zip(self.depth());
         if depths.is_some_and(|(old, new)| *old != new) {

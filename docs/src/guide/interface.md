@@ -115,6 +115,13 @@ and `esc` still work, but where the keys go to an agent `ctrl+c` and `esc` wait 
 others: they would interrupt it. A text you were writing stays in a window that says why; `esc` closes it.
 The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
 
+A question that a key opened (remove this worktree, all of them, merge, resume
+these agents) takes its `y` after half a second, and after half a second more
+when a letter that means nothing there was typed: a word typed in the wrong place
+opens a window with one letter and does not say yes with the next. A list longer
+than its window is read to its end first: `j` goes down, `G` to the end. See
+[ADR 0057](../adr/0057-a-yes-answers-what-was-read.md).
+
 ## Closer, or the whole tree
 
 The Tree has three levels, and is a tree at each of them. The keys that can act are on its lower edge.

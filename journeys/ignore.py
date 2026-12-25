@@ -51,7 +51,8 @@ def run(j):
     ui.keys("Escape")
     j.check("Escape changes nothing", not ignored() and ui.sees(name))
 
-    ui.keys("Z", "y")
+    ui.keys("Z")
+    ui.keys("y")  # Not at once: the question is looked at first.
     j.require("after the yes the project is in volee's list",
               j.wait(lambda: any(os.path.realpath(p) == os.path.realpath(box.path)
                                  for p in ignored()), 15), str(ignored()))

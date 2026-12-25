@@ -60,6 +60,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0053](0053-preparing-a-worktree.md) | A project is prepared before its agent, once the person agreed to exactly what runs |
 | [0054](0054-the-birds.md) | The birds are a screen of their own, and draw only facts |
 | [0055](0055-the-tree-is-a-tree-at-every-level.md) | The Tree is a tree at every level |
+| [0057](0057-a-yes-answers-what-was-read.md) | A yes answers what was read |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

@@ -327,6 +327,8 @@ pub struct Act {
     pub(crate) projects: volee_proto::act::ProjectList,
     /// The row of the projects window.
     pub(crate) project_row: usize,
+    /// The row of the window of `A`, for when the one it is on leaves.
+    pub(crate) again_row: usize,
     /// The worktrees are being read; `again` when what they depend on moved
     /// since that read was asked.
     reading: bool,

@@ -60,6 +60,7 @@ mod tree;
 mod write;
 mod zoom;
 
+mod confirm;
 #[cfg(test)]
 mod fixture;
 mod guard;

@@ -372,8 +372,9 @@ pub(super) fn ask(
         if go.len() == 1 { "" } else { "s" }
     );
     let from = usize::from(app.act.scroll);
-    let (_, from) = framed(buffer, area, &title, &lines, &footer, from);
+    let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
     app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
+    app.read_to_the_end(whole);
 }
 
 /// The title: what is going on, else what can be done.

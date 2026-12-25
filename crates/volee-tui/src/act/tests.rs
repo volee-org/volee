@@ -51,6 +51,13 @@ pub(crate) fn keys(app: &mut App, typed: &str) -> Option<Effect> {
     typed.chars().fold(None, |_, c| key(app, KeyCode::Char(c)))
 }
 
+/// `y`, once its window was looked at for long enough.
+pub(crate) fn yes(app: &mut App) -> Option<Effect> {
+    app.by_itself(screen);
+    app.now += GUARD_MS;
+    key(app, KeyCode::Char('y'))
+}
+
 #[allow(clippy::unnecessary_wraps)] // Compared with what a key returns.
 fn decided(decision: Decision) -> Option<Effect> {
     Some(Effect::Call(Call::Decide("d1".to_owned(), decision)))
@@ -467,7 +474,7 @@ fn finished_work_is_read_then_merged_at_the_tip_that_was_read() {
     // Only `y` merges.
     assert_eq!(key(&mut app, KeyCode::Enter), None);
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Merge(
             "docs-api".to_owned(),
             "b07d3e81c2".to_owned(),
@@ -611,7 +618,7 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     keys(&mut app, "kc");
     insta::assert_snapshot!("tidy_100x30", screen(&mut app));
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Tidy(
             "/w/shop".into(),
             "/w/shop-done".into(),
@@ -737,7 +744,7 @@ fn a_removal_says_it_works_and_the_row_leaves_when_it_is_done() {
     app.reply(worktree_list(&["first", "done", "next"]));
     screen(&mut app);
     keys(&mut app, "jc");
-    assert!(keys(&mut app, "y").is_some());
+    assert!(yes(&mut app).is_some());
     insta::assert_snapshot!("tidy_working_100x30", screen(&mut app));
     assert_eq!(keys(&mut app, "c"), None, "one removal at a time");
     app.reply(Reply::Acted {
@@ -806,8 +813,7 @@ fn ending_an_agent_is_looked_up_then_confirmed() {
     assert_eq!(app.act.mode, Mode::None);
     keys(&mut app, " ak");
     app.can_end(session.clone(), Ok(target.clone()));
-    app.now += GUARD_MS;
-    assert_eq!(keys(&mut app, "y"), Some(Effect::End(session, target)));
+    assert_eq!(yes(&mut app), Some(Effect::End(session, target)));
 }
 
 #[test]
@@ -847,7 +853,7 @@ fn an_older_read_of_the_work_never_replaces_a_newer_one() {
     fresh.read_at = 3_000;
     confirm(&mut app, fresh);
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Merge(
             "docs-api".to_owned(),
             "c0ffee0003".to_owned(),
@@ -870,7 +876,7 @@ fn the_merge_confirmation_names_the_tip_read_at_m_not_the_one_on_screen() {
     fresh.read_at = 9_000;
     confirm(&mut app, fresh);
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Merge(
             "docs-api".to_owned(),
             "deadbeef02".to_owned(),
@@ -923,7 +929,7 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
     assert_eq!(keys(&mut app, "n"), None);
     assert!(!screen(&mut app).contains("ignore the project"));
     keys(&mut app, "Z");
-    let sent = keys(&mut app, "y");
+    let sent = yes(&mut app);
     assert!(
         matches!(sent, Some(Effect::Call(Call::Ignore(_)))),
         "{sent:?}"
@@ -961,7 +967,7 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
     assert_eq!(keys(&mut app, "Z"), None);
     assert!(screen(&mut app).contains("ignore the project shop?"));
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Ignore("/w/shop".into())))
     );
     assert!(screen(&mut app).contains("projects"));
@@ -1140,7 +1146,7 @@ fn worktrees_are_grouped_by_mission_and_the_old_ones_are_folded() {
         let path = format!("/w/shop-{name}").into();
         Some(Effect::Call(Call::Tidy("/w/shop".into(), path, agreed)))
     };
-    assert_eq!(keys(&mut app, "y"), call("before-records", true));
+    assert_eq!(yes(&mut app), call("before-records", true));
     app.act.removing = None;
     // Read again: the cursor stays, and folded, it goes to the fold.
     app.reply(grouped());
@@ -1172,7 +1178,7 @@ fn one_yes_removes_all_that_can_go_and_says_what_stayed() {
     };
     // One at a time, and only what the window named: never `writing`, `lost`
     // or the main checkout.
-    assert_eq!(keys(&mut app, "y"), call("done", false));
+    assert_eq!(yes(&mut app), call("done", false));
     assert!(screen(&mut app).contains("removing 1 of 3"));
     keys(&mut app, "C");
     assert!(matches!(app.act.mode, Mode::None), "one yes at a time");
@@ -1195,7 +1201,8 @@ fn a_daemon_that_stops_answering_ends_the_removals() {
     keys(&mut app, "5");
     app.reply(grouped());
     screen(&mut app);
-    keys(&mut app, "Cy");
+    keys(&mut app, "C");
+    yes(&mut app);
     app.reply(Reply::Failed("no answer".to_owned()));
     let shown = screen(&mut app);
     assert!(shown.contains("no answer") && shown.contains("2 not looked at"));

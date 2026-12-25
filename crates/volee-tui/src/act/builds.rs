@@ -168,8 +168,9 @@ pub(super) fn ask(app: &mut App, buffer: &mut Buffer, area: Rect, these: &[Heavy
     ];
     let title = format!("free at most {}?", human(all));
     let from = usize::from(app.act.scroll);
-    let (_, from) = framed(buffer, area, &title, &lines, &footer, from);
+    let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
     app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
+    app.read_to_the_end(whole);
 }
 
 #[cfg(test)]

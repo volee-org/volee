@@ -359,6 +359,7 @@ pub struct App {
     pub(crate) unsent: std::collections::VecDeque<(String, Vec<String>, String)>,
     /// The keys dropped since something changed by itself.
     pub(crate) guard: crate::guard::Guard,
+    pub(crate) confirm: crate::confirm::Confirm,
     /// The popup, over everything else.
     pub(crate) popup: Option<crate::popup::Popup>,
     /// When the tool of the last popup ended by itself.
@@ -1420,7 +1421,11 @@ impl App {
         if self.drops(key) {
             return None;
         }
+        if self.hasty(key) {
+            return None;
+        }
         let effect = self.take_key(key);
+        self.note_confirm();
         self.carry_the_hold();
         effect
     }
