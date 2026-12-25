@@ -20,7 +20,7 @@ expression: screen(&mut app)
 │                        │ ┃   main                                  the main checkout             ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃  /w/shop-before-records                                               ┃
-│                        │ ┃  c remove   C remove the 3 that can go                                ┃
+│                        │ ┃  c remove   p prepare   C remove the 3 that can go                    ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │

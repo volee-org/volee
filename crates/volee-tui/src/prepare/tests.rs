@@ -83,7 +83,9 @@ fn the_card_says_what_runs_and_since_when() {
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains("preparing · bun install · 12 s"), "{shown}");
     for (width, height) in [(80, 24), (100, 30)] {
-        assert!(screen(&mut app, width, height).contains("preparing · bun install"));
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("preparing · bun install · 12 s"), "{shown}");
+        assert!(shown.contains("preparing 12 s"), "{shown}");
     }
 }
 

@@ -592,7 +592,8 @@ impl App {
     /// The words for `status`, that of `agent`: where its worktree is, while it
     /// did not start yet.
     pub(crate) fn words(&self, agent: &UiAgent, status: Status) -> String {
-        self.preparing(agent).unwrap_or_else(|| status.words())
+        self.preparing_short(agent)
+            .unwrap_or_else(|| status.words())
     }
 
     /// The agents under `session`, at any depth.

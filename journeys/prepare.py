@@ -1,0 +1,218 @@
+"""Prepare: a small bun project gets its packages before its agent, once the person agreed.
+
+A project of the run's own, with a `bun.lock` and one package that is a folder of the project
+(no network). `p` in Worktrees shows the exact commands, the scripts and the names of the local
+files; a production file is not offered. Nothing runs until `y`. Then a worker (haiku) starts in a
+worktree that was prepared first: its packages, the script's file and the chosen local file are
+there before its session starts. The worker tries to change what was agreed to and is refused.
+A commit changes a script: the next worker waits and nothing ran, the person reads the change
+and says yes; the new script fails, its reason is on screen and no agent started; `s` starts it
+without. A third commit makes the script last: `c` stops it, no process is left, and `x` gives
+the launch up, with its worktree and its branch. Proved by the disk, git, the process table and
+Claude Code's own list.
+
+    python3 journeys/prepare.py
+"""
+import json
+import os
+import subprocess
+import time
+
+import journey as J
+from common import listed, listed_session, processes, to_field
+
+SIZES = ((80, 24), (100, 30), (190, 50))
+
+
+def run(j):
+    app = j.scratch_repository("app")
+    J.write_claude_json(j.claude_config, [j.workdir, app])
+
+    def git(*args):
+        return j.run(["git", "-C", app, *args], env=j.env)
+
+    def script(command, message):
+        J.write_text(os.path.join(app, "package.json"), json.dumps({
+            "name": "app", "private": True, "scripts": {"postinstall": command},
+            "dependencies": {"left": "file:./left"}}, indent=2) + "\n")
+        git("commit", "-qam", message)
+
+    J.write_text(os.path.join(app, "left", "package.json"),
+                 '{"name": "left", "version": "1.0.0"}\n')
+    J.write_text(os.path.join(app, ".gitignore"), "node_modules\n.env*\nmade.txt\n.claude\n")
+    J.write_text(os.path.join(app, "package.json"), "{}\n")
+    git("add", "-A")
+    script("sleep 6 && echo made > made.txt", "feat: a bun project")
+    done = j.run(["bun", "install", "--lockfile-only"], env=j.env, cwd=app)
+    j.require("bun writes the lock file", os.path.isfile(os.path.join(app, "bun.lock")),
+              done.stderr)
+    git("add", "-A")
+    git("commit", "-qm", "chore: the lock file")
+    J.write_text(os.path.join(app, ".env.local"), "TOKEN=journey-secret\n")
+    J.write_text(os.path.join(app, ".env.production"), "TOKEN=journey-production\n")
+    j.volee("repos", "add", app)
+    j.require("the journey's daemon starts", j.start_daemon())
+    ui = j.interface(cwd=app)
+    j.require("the Tree is up", ui.sees("1 Tree"))
+
+    def sizes(title, *needles):
+        for cols, rows in SIZES:
+            j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
+            time.sleep(0.8)
+            j.check("{}, readable at {}x{}".format(title, cols, rows),
+                    ui.sees(*needles, timeout=4), ui.screen())
+            ui.show("{}, {}x{}".format(title, cols, rows))
+
+    def tree(name):
+        return os.path.join(app, ".claude", "worktrees", name)
+
+    # ---- the person agrees ------------------------------------------------------------
+    ui.keys("5")
+    j.require("Worktrees lists the main checkout", ui.sees("main", timeout=20))
+    ui.keys("p")
+    j.require("p shows the exact command", ui.sees("COMMANDS", "bun install --frozen-lockfile"))
+    sizes("what prepares the project", "bun install", "y agree")
+    j.check("with the script it runs", ui.sees("postinstall: sleep 6 && echo made > made.txt"))
+    shown = ui.screen()
+    j.check("the local file is offered by name", "[ ] .env.local" in shown, shown)
+    j.check("the production one is not, and nothing they hold is shown",
+            ".env.production" not in shown and "journey-" not in shown)
+    j.check("nothing ran", not os.path.exists(os.path.join(app, "node_modules")))
+    ui.keys("1")
+    j.check("1 ticks the local file", ui.sees("[x] .env.local"))
+    ui.keys("y")
+    j.require("y keeps it", ui.sees("is prepared before its agent"), ui.screen()[-800:])
+
+    # ---- it works -----------------------------------------------------------------------
+    one = j.prefix + "-one"
+    ui.keys("1")
+    ui.keys("Space", "a", "w")
+    j.require("the dialog opens on a worker", ui.sees("● worker", "‹ choose ›"))
+    ui.keys("Right")
+    j.require("the project is one that is offered", ui.sees("‹ app ›"), ui.screen())
+    j.require("then its name", to_field(ui, "name"))
+    ui.type(one)
+    ui.keys("Tab")
+    ui.type("Run exactly this one shell command, then stop: {} prepare never {}".format(
+        j.binary, app))
+    ui.keys("Tab", "Tab", "Right", "Right")
+    ui.keys("Enter")
+    j.require("the worker says that its worktree is prepared",
+              ui.sees("preparing", "bun install", timeout=30), ui.screen())
+    ui.keys("Escape", "1")
+    j.check("no agent runs meanwhile", listed_session(j, one) is None)
+    sizes("the card that is prepared", "preparing · bun install")
+    session = j.wait(lambda: listed_session(j, one), 90, 0.5)
+    j.require("then its agent starts", session, ui.screen())
+    j.ids.append(session.get("sessionId"))
+    j._write_allowed()
+    place = tree(one)
+    started = session.get("startedAt") or 0
+    j.check("its packages are there", os.path.exists(
+        os.path.join(place, "node_modules", "left", "package.json")))
+    made = os.path.join(place, "made.txt")
+    j.check("the script ended before the agent started", os.path.exists(made)
+            and (not started or os.path.getmtime(made) * 1000 <= started), started)
+    j.check("the chosen local file was copied",
+            J.read_text(os.path.join(place, ".env.local")) == "TOKEN=journey-secret\n")
+    j.check("the production one was not", not os.path.exists(os.path.join(place, ".env.production")))
+    j.check("the worktree is on its own branch",
+            j.run(["git", "-C", place, "branch", "--show-current"], env=j.env).stdout.strip()
+            == "worktree-" + one)
+    j.check("and it is the only worktree made",
+            len(git("worktree", "list").stdout.splitlines()) == 2, git("worktree", "list").stdout)
+
+    # ---- an agent cannot answer for the person -------------------------------------------
+    agent = J.Agent(j, one, session.get("sessionId"), None) if hasattr(J, "Agent") else None
+    if agent:
+        j.wait(lambda: [c for c in agent.tool_calls("Bash")], 120, 2)
+    # The daemon wrote down who asked; the choice did not move.
+    log = os.path.join(j.state_dir, "logs", "daemon.log")
+    refused = j.wait(lambda: "not the person, as far as volee can tell" in (J.read_text(log) or ""),
+                     120, 2)
+    j.check("the worker tried to say never, and was refused", refused,
+            (J.read_text(log) or "")[-800:])
+    j.check("what was agreed to still is",
+            "You agreed" in j.volee("prepare", "show", app).stdout)
+
+    # ---- a commit changes what runs: the person is asked again ----------------------------
+    script("echo no compiler >&2; exit 3", "chore: another script")
+    two = j.prefix + "-two"
+    said = j.volee("launch", "worker", app, two, "Reply with the single word ok. Use no tool.",
+                   "--model", "haiku")
+    j.check("the launch comes back at once", "preparing" in said.stdout, said.stdout + said.stderr)
+    j.require("the next worker waits for the person",
+              ui.sees("needs your yes", timeout=30), ui.screen())
+    j.check("nothing ran in its worktree", not os.path.exists(os.path.join(tree(two), "node_modules")))
+    j.check("no agent started", listed_session(j, two) is None)
+    ui.keys("/")
+    ui.type(two)
+    ui.keys("Enter")
+    sizes("the worker that waits", "needs your yes")
+    ui.keys("Enter")
+    j.require("Enter says what changed", ui.sees("postinstall in package.json"), ui.screen())
+    sizes("what changed", "This changed since you agreed")
+    time.sleep(1)
+    ui.keys("Enter")
+    j.require("Enter shows the new script", ui.sees("echo no compiler"), ui.screen())
+    sizes("the new script", "y agree")
+    time.sleep(1)
+    ui.keys("G")
+    ui.keys("y")
+
+    # ---- it fails, and the agent does not start --------------------------------------------
+    j.require("the new script fails, and the card says so",
+              ui.sees("did not start", timeout=60), ui.screen())
+    ui.keys("Escape", "1")
+    sizes("the failure", "did not start")
+    ui.keys("Enter")
+    j.require("its window has the reason", ui.sees("exit code 3"), ui.screen())
+    sizes("the reason of the failure", "exit code", "r try again")
+    j.check("no agent started", listed_session(j, two) is None)
+    j.check("`volee ls` says it too", "did not start" in j.volee("ls").stdout, j.volee("ls").stdout)
+    time.sleep(1)
+    ui.keys("s")
+    session = j.wait(lambda: listed_session(j, two), 90, 1)
+    j.require("s starts it without", session, ui.screen())
+    j.ids.append(session.get("sessionId"))
+    j._write_allowed()
+    j.check("and its card is that of an agent", j.wait(
+        lambda: (listed(j).get(two) or {}).get("alive"), 60), listed(j).get(two))
+
+    # ---- stopped, then given up ------------------------------------------------------------
+    marker = "sleep 3{}".format(int(j.id[:3], 16) % 900 + 100)
+    script(marker, "chore: a long script")
+    three = j.prefix + "-three"
+    j.volee("prepare", "agree", app)
+    j.volee("launch", "worker", app, three, "Reply with the single word ok.", "--model", "haiku")
+    ui.keys("/")
+    ui.keys("C-u")
+    j.require("the long script runs", j.wait(lambda: processes(marker), 60, 0.5), ui.screen())
+    ui.keys("Escape", "/")
+    ui.type(three)
+    ui.keys("Enter", "Enter")
+    j.require("Enter shows it", ui.sees("prepare " + three, "c stop it"), ui.screen())
+    time.sleep(1)
+    ui.keys("c")
+    j.require("c stops it", ui.sees("You stopped it", timeout=20), ui.screen())
+    j.check("no process of it is left", j.wait(lambda: not processes(marker), 10),
+            processes(marker))
+    ui.show("a preparation that was stopped")
+    time.sleep(1)
+    ui.keys("x")
+    j.check("x gives it up, with its empty worktree", j.wait(
+        lambda: not os.path.exists(tree(three)), 30), ui.screen())
+    branches = git("branch", "--format=%(refname:short)").stdout.split()
+    j.check("and its branch", "worktree-" + three not in branches, branches)
+    j.check("the worktrees of the two agents stay",
+            os.path.isdir(tree(one)) and os.path.isdir(tree(two)))
+    j.check("no secret is in volee's log", "journey-secret" not in (J.read_text(log) or ""))
+    left = [line for line in subprocess.run(["ps", "-axo", "command"], capture_output=True,
+                                            text=True, check=False).stdout.splitlines()
+            if "launch-prepared" in line and j.binary in line]
+    j.check("nobody waits any more", not left, left)
+    ui.keys("Escape", "Escape")
+
+
+if __name__ == "__main__":
+    J.main("prepare", run, description=__doc__)

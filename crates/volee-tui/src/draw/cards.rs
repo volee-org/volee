@@ -768,11 +768,10 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             &agent.branch.clone().unwrap_or_else(|| place_of(agent)),
             fg(theme::TEXT),
         );
-        line(
-            &mut own,
-            agent.model.as_deref().unwrap_or("model ?"),
-            fg(theme::DIM),
-        );
+        // No model is known before the agent starts: what it waits for is.
+        let step = agent.preparation.as_ref().map(crate::prepare::step);
+        let model = step.as_deref().or(agent.model.as_deref());
+        line(&mut own, model.unwrap_or("model ?"), fg(theme::DIM));
         if app.animates() {
             // Live while the agent works, faded as soon as it stops.
             let curve = if status == Status::Working {

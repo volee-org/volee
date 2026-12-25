@@ -150,29 +150,37 @@ fn lasted(millis: i64) -> String {
     }
 }
 
-/// Where a preparation is, short, with the step that runs.
-fn state(view: &Preparation) -> String {
-    match view.phase {
-        Phase::Queued => "preparing · waits its turn".to_owned(),
-        Phase::Running => format!("preparing · {}", view.step),
-        Phase::Ready => "prepared · starting".to_owned(),
-        Phase::Asks => "waits for your yes".to_owned(),
-        Phase::Failed => "did not start".to_owned(),
-        Phase::Cancelled => "stopped by you".to_owned(),
-    }
+/// A command as a card has room for: without its options.
+pub(crate) fn step(view: &Preparation) -> String {
+    let words = view.step.split_whitespace();
+    let kept: Vec<&str> = words.take_while(|word| !word.starts_with('-')).collect();
+    kept.join(" ")
 }
 
 impl App {
-    /// The words for the state of `agent`: that of its worktree while it did not
-    /// start yet, with how long the step runs.
+    /// The state of `agent` while it did not start yet, in the few columns a
+    /// card or a row has.
+    pub(crate) fn preparing_short(&self, agent: &UiAgent) -> Option<String> {
+        let view = agent.preparation.as_ref()?;
+        Some(match view.phase {
+            Phase::Queued => "in the queue".to_owned(),
+            Phase::Running => format!("preparing {}", lasted(self.now - view.since)),
+            Phase::Ready => "starting".to_owned(),
+            Phase::Asks => "needs your yes".to_owned(),
+            Phase::Failed => "did not start".to_owned(),
+            Phase::Cancelled => "stopped by you".to_owned(),
+        })
+    }
+
+    /// The same where there is room: what runs, and for how long.
     pub(crate) fn preparing(&self, agent: &UiAgent) -> Option<String> {
         let view = agent.preparation.as_ref()?;
-        let words = state(view);
-        Some(if view.phase.goes_on() {
-            format!("{words} · {}", lasted(self.now - view.since))
-        } else {
-            words
-        })
+        let since = lasted(self.now - view.since);
+        match view.phase {
+            Phase::Queued => Some(format!("preparing · waits its turn · {since}")),
+            Phase::Running => Some(format!("preparing · {} · {since}", step(view))),
+            _ => self.preparing_short(agent),
+        }
     }
 
     /// The agent whose launch is `launch`, while it did not start.
@@ -406,23 +414,28 @@ fn files(seen: &Proposal) -> Vec<String> {
 }
 
 /// What the panel of the selected agent says while it did not start.
-pub(crate) fn panel(app: &App, agent: &UiAgent) -> Option<Vec<(String, Color)>> {
+pub(crate) fn panel(agent: &UiAgent) -> Option<Vec<(String, Color)>> {
     let view = agent.preparation.as_ref()?;
-    let mut lines = vec![(app.preparing(agent)?, theme::TEXT.into())];
-    if let Some(why) = &view.why {
-        let why = match view.phase {
-            Phase::Asks => format!("Changed since you agreed: {why}"),
-            Phase::Failed => format!("{} failed: {why}", view.step),
-            _ => String::new(),
-        };
-        if !why.is_empty() {
-            lines.push((why, theme::RED.into()));
+    let mut lines = Vec::new();
+    let why = view.why.as_deref().unwrap_or_default();
+    match view.phase {
+        Phase::Asks => lines.push((
+            format!("Changed since you agreed: {why}"),
+            theme::RED.into(),
+        )),
+        Phase::Failed => {
+            lines.push((format!("{} failed: {why}", view.step), theme::RED.into()));
         }
+        Phase::Cancelled => {}
+        _ => lines.push((
+            "Its agent starts by itself once this is done.".to_owned(),
+            theme::TEXT.into(),
+        )),
     }
+    lines.push(("↵ what can be done".to_owned(), theme::LAVENDER.into()));
     let shown = view.tail.len().saturating_sub(3);
     let tail = view.tail[shown..].iter();
     lines.extend(tail.map(|line| (honest(line), theme::DIM.into())));
-    lines.push(("↵ what can be done".to_owned(), theme::LAVENDER.into()));
     Some(lines)
 }
 
