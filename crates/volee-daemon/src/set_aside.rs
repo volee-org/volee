@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use volee_git::Git;
 use volee_proto::act::{Aside, SetAside, TidyWorktree, WorktreeRow};
+use volee_proto::ui::{Snapshot, TakenOver, UiAgent};
 use volee_store::NewJournalEntry;
 
 use crate::acts;
@@ -28,7 +29,7 @@ pub(crate) async fn set_aside(
     peer: Option<u32>,
     params: SetAside,
 ) -> Result<Aside, DaemonError> {
-    let (caller, _) = acts::caller_of(shared, peer, params.by.clone()).await;
+    let (caller, snapshot) = acts::caller_of(shared, peer, params.by.clone()).await;
     if let Err(why) = crate::delegation::may_set_aside(&caller) {
         return Ok(Aside {
             message: why,
@@ -40,6 +41,11 @@ pub(crate) async fn set_aside(
     let found = blocking(move || worktree_of(git.as_ref(), &path)).await?;
     let Some((repo, path)) = found else {
         return Ok(no("this folder is in no worktree any more"));
+    };
+    let taken_over = match who_took_it(shared, &snapshot, &path, params.taken_by.as_deref()).await?
+    {
+        Ok(known) => known,
+        Err(why) => return Ok(no(why)),
     };
     let only = TidyWorktree {
         repo: repo.clone(),
@@ -70,6 +76,10 @@ pub(crate) async fn set_aside(
             tip: tip.clone(),
             base: row.base.clone(),
             ahead: row.ahead,
+            taken_over: taken_over.or_else(|| {
+                let by = row.taken_by.clone()?;
+                Some(TakenOver { by, noted: false })
+            }),
             back: format!(
                 "git worktree add {} {}",
                 quoted(&row.path.to_string_lossy()),
@@ -89,8 +99,10 @@ pub(crate) async fn set_aside(
             return no(error);
         }
         aside.ok = true;
+        let taken = aside.taken_over.as_ref();
+        let taken = taken.map_or_else(String::new, |taken| format!(", {}", taken.words()));
         aside.message = format!(
-            "Set aside the work of {branch}: the worktree {} is removed, the branch stays at \
+            "Set aside the work of {branch}{taken}: the worktree {} is removed, the branch stays at \
              {tip}. To take it up again: {}",
             row.path.display(),
             aside.back
@@ -115,6 +127,53 @@ pub(crate) async fn set_aside(
         }
     }
     Ok(done)
+}
+
+/// Who went on with the work of `path`: as `said`, and it is then noted, even
+/// when the worktree has to stay; else as it is known already. The inner error
+/// says why a name is not one.
+async fn who_took_it(
+    shared: &Arc<Shared>,
+    snapshot: &Snapshot,
+    path: &Path,
+    said: Option<&str>,
+) -> Result<Result<Option<TakenOver>, String>, DaemonError> {
+    let by = match taker(said) {
+        Ok(by) => by,
+        Err(why) => return Ok(Err(why)),
+    };
+    let whose: Vec<&UiAgent> = snapshot
+        .agents
+        .iter()
+        .filter(|agent| acts::inside_dir(&agent.cwd, path))
+        .collect();
+    let Some(by) = by else {
+        let known = whose.iter().find_map(|agent| agent.taken_over.clone());
+        return Ok(Ok(known));
+    };
+    let store = crate::ui::launch_store(shared)?;
+    let launches: Vec<String> = whose.iter().filter_map(|a| a.launch.clone()).collect();
+    let name = by.clone();
+    let write = move || {
+        launches.iter().try_for_each(|id| {
+            let noted = store.rewrite(id, |record| record.taken_by = Some(name.clone()));
+            noted.map(drop)
+        })
+    };
+    blocking(write).await?.map_err(DaemonError::Unavailable)?;
+    crate::ui::launches_changed(shared);
+    Ok(Ok(Some(TakenOver { by, noted: true })))
+}
+
+/// The name of who went on with a work, as it was given: one short line.
+pub(crate) fn taker(said: Option<&str>) -> Result<Option<String>, String> {
+    let Some(name) = said.map(str::trim) else {
+        return Ok(None);
+    };
+    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+        return Err("who went on with it is a name, on one line".to_owned());
+    }
+    Ok(Some(name.to_owned()))
 }
 
 /// The main checkout and the worktree `dir` is in.

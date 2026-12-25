@@ -1456,6 +1456,7 @@ async fn the_person_sets_aside_work_nothing_proves() {
             // Any folder of it.
             path: daemon.worktree.join("docs"),
             tip: tip.map(str::to_owned),
+            taken_by: None,
             by: by.map(str::to_owned),
         })
     };
@@ -1504,14 +1505,27 @@ async fn the_person_sets_aside_work_nothing_proves() {
         .call::<WorktreesSetAside>(SetAside {
             path: daemon.repo.clone(),
             tip: Some(rev(&daemon.repo, "main")),
-            by: None,
+            ..SetAside::default()
         })
         .await
         .unwrap();
     kept(main, "the main checkout");
 
-    let done = ask(Some(&tip), None).await.unwrap();
+    let done = client
+        .call::<WorktreesSetAside>(SetAside {
+            path: daemon.worktree.clone(),
+            tip: Some(tip.clone()),
+            taken_by: Some("invoices-2".to_owned()),
+            by: None,
+        })
+        .await
+        .unwrap();
     assert!(done.ok && !daemon.worktree.exists(), "{done:?}");
+    assert!(
+        done.message
+            .starts_with("Set aside the work of feat/invoices, taken over by invoices-2 (noted): "),
+        "{done:?}"
+    );
     assert_eq!(rev(&daemon.repo, "feat/invoices"), tip);
     let entry = journal(&daemon).await.remove(0);
     assert_eq!((entry.kind.as_str(), entry.ok), ("aside", true));
@@ -1935,6 +1949,7 @@ async fn two_workers_share_the_branch_of_their_mission() {
                 session_id: "s-two".to_owned(),
                 step,
                 by: by.map(str::to_owned),
+                ..ReleaseParams::default()
             })
             .await
             .unwrap()
@@ -1951,6 +1966,23 @@ async fn two_workers_share_the_branch_of_their_mission() {
                 refused.message
             );
         }
+    }
+    // Unless somebody went on with it: its coordinator says so, not another
+    // worker, and not of nobody.
+    let taken = async |by: Option<&str>, taker: &str| {
+        let params = ReleaseParams {
+            session_id: "s-two".to_owned(),
+            taken_by: Some(taker.to_owned()),
+            by: by.map(str::to_owned),
+            ..ReleaseParams::default()
+        };
+        client.call::<MissionRelease>(params).await.unwrap()
+    };
+    assert!(taken(Some("s-coord"), "one").await.ok);
+    assert!(taken(None, "one").await.ok);
+    for (by, taker) in [("s-one", "one"), ("s-coord", "two"), ("s-coord", " ")] {
+        let refused = taken(Some(by), taker).await;
+        assert!(refused.message.starts_with("refused: "), "{refused:?}");
     }
     git(
         &second.folder,
@@ -2257,6 +2289,7 @@ impl Crew {
             session_id: who.to_owned(),
             step,
             by: None,
+            ..ReleaseParams::default()
         };
         self.client.call::<MissionRelease>(params).await.unwrap()
     }

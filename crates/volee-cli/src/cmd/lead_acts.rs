@@ -91,7 +91,7 @@ pub(crate) async fn deliver() -> Result<()> {
     said(done.ok, &done.message)
 }
 
-pub(crate) async fn release(worker: String, dry_run: bool) -> Result<()> {
+pub(crate) async fn release(worker: String, dry_run: bool, taken_by: Option<String>) -> Result<()> {
     let client = connect_or_start().await?;
     let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
     // One that ended a while ago is in no list: the daemon knows its launch.
@@ -101,7 +101,11 @@ pub(crate) async fn release(worker: String, dry_run: bool) -> Result<()> {
         session(&snapshot.agents, &worker)?
     };
     let reach = super::launch::reach(&crate::connect::paths()?);
-    let asked = volee_tui::release::Asked { by: by(), dry_run };
+    let asked = volee_tui::release::Asked {
+        by: by(),
+        dry_run,
+        taken_by,
+    };
     let lines =
         tokio::task::spawn_blocking(move || volee_tui::release::release(&session, &asked, &reach))
             .await?

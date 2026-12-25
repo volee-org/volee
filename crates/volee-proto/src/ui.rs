@@ -173,6 +173,26 @@ pub enum Place {
     Own,
 }
 
+/// Who went on with a work (ADR 0058). It is not said to be the same work.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakenOver {
+    /// The agent or the branch that did.
+    pub by: String,
+    /// The person or the coordinator of its mission said so. Otherwise volee
+    /// deduced it from the commits.
+    #[serde(default)]
+    pub noted: bool,
+}
+
+impl TakenOver {
+    /// `taken over by orders-2 (noted)`.
+    #[must_use]
+    pub fn words(&self) -> String {
+        let how = if self.noted { "noted" } else { "deduced" };
+        format!("taken over by {} ({how})", self.by)
+    }
+}
+
 /// One Claude Code session, ready to draw.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 // Independent facts of one session, sent as they are.
@@ -198,6 +218,14 @@ pub struct UiAgent {
     /// longer listed: the name of that lead, or the start of its session id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub former_lead: Option<String>,
+    /// Who went on with the work it left, when somebody did and nothing proves
+    /// that it landed (ADR 0058).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_over: Option<TakenOver>,
+    /// How many of the lines it left the default branch has, in percent, when
+    /// nothing proves that they landed: a hint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines_landed: Option<u8>,
     /// The id of the launch volee started it with: the value of
     /// `VOLEE_LAUNCH` in what it runs.
     #[serde(default)]

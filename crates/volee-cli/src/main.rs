@@ -118,6 +118,10 @@ enum Command {
         /// Only say whether it could be, and what would go.
         #[arg(long)]
         dry_run: bool,
+        /// Its work was not delivered: this agent, or this branch, went on with
+        /// it. Noted, and its worktree and branch stay. Its coordinator or you.
+        #[arg(long, value_name = "WHO")]
+        taken_by: Option<String>,
     },
     /// Answer the question an agent asked with its question tool, held in
     /// volee, as in the interface. An agent is refused, unless it is the lead
@@ -748,7 +752,11 @@ fn async_main(command: Command) -> ExitCode {
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
             Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
-            Command::Release { worker, dry_run } => cmd::lead_acts::release(worker, dry_run).await,
+            Command::Release {
+                worker,
+                dry_run,
+                taken_by,
+            } => cmd::lead_acts::release(worker, dry_run, taken_by).await,
             Command::Deliver => cmd::lead_acts::deliver().await,
             Command::Answer {
                 agent,

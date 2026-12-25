@@ -385,7 +385,7 @@ fn the_person_sets_aside_what_was_left_once_they_read_what_it_is() {
     let done = SetAside {
         path: aside().path,
         tip: Some(aside().tip),
-        by: None,
+        ..SetAside::default()
     };
     assert_eq!(app.key(yes), Some(Effect::Call(Call::Aside(done))));
     app.reply(Reply::Acted {
@@ -413,4 +413,123 @@ fn what_cannot_be_set_aside_says_why() {
     }));
     assert_eq!(app.act.mode, Mode::None);
     assert!(screen(&mut app, 100, 30).contains("Kept: uncommitted changes"));
+}
+
+#[test]
+fn who_went_on_with_the_work_is_said_with_how_it_is_known() {
+    let shown = |change: &dyn Fn(&mut volee_proto::ui::UiAgent)| {
+        let mut app = with(|snapshot| change(worker(snapshot)));
+        app.selected = Some(LEFT.to_owned());
+        app.view = View::All;
+        screen(&mut app, 100, 30)
+    };
+    let taken = |noted| volee_proto::ui::TakenOver {
+        by: "web-cart".to_owned(),
+        noted,
+    };
+    let deduced = shown(&|agent| {
+        agent.taken_over = Some(taken(false));
+        agent.lines_landed = Some(80);
+    });
+    assert!(
+        deduced.contains("Its work is taken over by web-cart (deduced)."),
+        "{deduced}"
+    );
+    assert!(!deduced.contains("80%"), "{deduced}");
+    let noted = shown(&|agent| agent.taken_over = Some(taken(true)));
+    assert!(noted.contains("web-cart (noted)"), "{noted}");
+    let hint = shown(&|agent| agent.lines_landed = Some(80));
+    assert!(
+        hint.contains("80% of its lines are in the default branch: a hint, not a proof."),
+        "{hint}"
+    );
+    assert!(!shown(&|agent| agent.lines_landed = Some(0)).contains("0% of its"));
+}
+
+/// The window that closes a mission asks what becomes of each work nothing
+/// proves. Without an answer it stays.
+#[test]
+fn closing_asks_what_becomes_of_the_work_nothing_proves() {
+    use crate::act::{GUARD_MS, Mode};
+    use crate::app::Effect;
+    use crate::close::decide::Fate;
+    use volee_proto::act::WorktreeRow;
+    let mut snapshot = crate::fixture::snapshot();
+    snapshot.decisions.clear();
+    for agent in &mut snapshot.agents {
+        if agent.mission.as_deref() == Some("checkout") {
+            agent.state = Some(AgentState::Idle);
+            agent.drones.clear();
+        }
+    }
+    let of = |a: &&volee_proto::ui::UiAgent| {
+        a.mission.as_deref() == Some("checkout") && a.place == Place::Worker
+    };
+    let rows: Vec<WorktreeRow> = snapshot
+        .agents
+        .iter()
+        .filter(of)
+        .enumerate()
+        .map(|(at, agent)| WorktreeRow {
+            path: agent.cwd.clone(),
+            branch: agent.branch.clone(),
+            base: Some("main".to_owned()),
+            ahead: 2,
+            agents: agent.name.clone().into_iter().collect(),
+            unproven: Some("no merged pull request holds it".to_owned()),
+            taken_by: (at == 0).then(|| "feat/cart".to_owned()),
+            dirty: at > 1,
+            ..WorktreeRow::default()
+        })
+        .collect();
+    let mut app = app();
+    app.take(snapshot);
+    app.act.mode = Mode::CloseMission {
+        name: "checkout".to_owned(),
+        text: "Sell more than one thing".to_owned(),
+        plan: None,
+    };
+    let plan = {
+        let find = |_: &volee_proto::ui::UiAgent| {
+            Ok(crate::end::Target::Pane {
+                multiplexer: "tmux",
+                pid: 7,
+            })
+        };
+        let inspect = |_: &WorktreeRow| volee_git::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &rows,
+            find: &find,
+            inspect: &inspect,
+        };
+        crate::close::plan(&app.snapshot, "checkout", None, &machine, &[]).unwrap()
+    };
+    let asked = plan.undecided().len();
+    assert!(asked >= 1 && plan.kept.len() >= asked, "{plan:?}");
+    app.can_close("checkout", Ok(plan));
+    app.now += GUARD_MS;
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("▸ stays, under checkout"), "{shown}");
+    press(&mut app, &[KeyCode::Tab]);
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        let shown = screen(&mut app, width, height);
+        assert!(
+            shown.contains("taken over by feat/cart (deduced)"),
+            "{shown}"
+        );
+        insta::assert_snapshot!(format!("close_asks_{width}x{height}"), shown);
+    }
+    // The line that is typed is the same field as before.
+    press(&mut app, &[KeyCode::Tab, KeyCode::Char('!')]);
+    let effect = app.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    let Some(Effect::Close(plan, text)) = effect else {
+        panic!("{effect:?}");
+    };
+    assert_eq!(text, "Sell more than one thing!");
+    assert_eq!(plan.undecided()[0].1.fate(), &Fate::Aside);
+    assert!(
+        plan.undecided()[1..]
+            .iter()
+            .all(|(_, open)| open.fate() == &Fate::Stays)
+    );
 }

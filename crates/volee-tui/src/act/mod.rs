@@ -794,6 +794,17 @@ impl App {
             KeyCode::Enter => return Some(self.send_text()),
             _ => {}
         }
+        if let Mode::CloseMission {
+            plan: Some(plan), ..
+        } = &mut self.act.mode
+        {
+            match key.code {
+                KeyCode::Tab => plan.choose(true),
+                KeyCode::BackTab => plan.choose(false),
+                KeyCode::Up | KeyCode::Down => plan.turn_to(key.code == KeyCode::Down),
+                _ => {}
+            }
+        }
         let text = self.typed()?;
         match key.code {
             _ if clear => text.clear(),
@@ -1448,7 +1459,7 @@ impl App {
                     let asked = volee_proto::act::SetAside {
                         path: aside.path,
                         tip: Some(aside.tip),
-                        by: None,
+                        ..volee_proto::act::SetAside::default()
                     };
                     return Some(Some(Effect::Call(Call::Aside(asked))));
                 }

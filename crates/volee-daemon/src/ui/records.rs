@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use volee_core::AgentState;
 use volee_proto::records::{LaunchRecord, Seat};
-use volee_proto::ui::{MissionCard, OnMission, Place, UiAgent};
+use volee_proto::ui::{MissionCard, OnMission, Place, TakenOver, UiAgent};
 
 /// Whether a worker is done and left nothing: released, its worktree gone
 /// (ADR 0050).
@@ -118,6 +118,12 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
             agent.mission.clone_from(&record.mission);
             agent.objective.clone_from(&record.objective);
             agent.left_by.clone_from(&record.left_by);
+            if let Some(by) = &record.taken_by {
+                agent.taken_over = Some(TakenOver {
+                    by: by.clone(),
+                    noted: true,
+                });
+            }
             agent.launch = Some(record.id.clone());
             // The branch of its own is only how it delivers: the work is on the
             // mission's.

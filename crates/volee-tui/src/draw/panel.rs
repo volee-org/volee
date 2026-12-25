@@ -163,6 +163,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                     "Its process ended; what it left stays to read until merged.".to_owned(),
                     theme::DIM.into(),
                 ));
+                lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
             }
         }
         Status::Idle | Status::Merged => {
@@ -194,6 +195,18 @@ fn role_line(app: &App, agent: &UiAgent) -> String {
         }
         (None, _) => role_in(app, agent).to_owned(),
     }
+}
+
+/// What is known of a work nothing proves: who went on with it, else how much
+/// of it the default branch has.
+fn whereabouts(agent: &UiAgent) -> Option<String> {
+    if let Some(taken) = &agent.taken_over {
+        return Some(format!("Its work is {}.", taken.words()));
+    }
+    let percent = agent.lines_landed.filter(|percent| *percent > 0)?;
+    Some(format!(
+        "{percent}% of its lines are in the default branch: a hint, not a proof."
+    ))
 }
 
 /// `shop-api · feat/orders · worker of checkout`.

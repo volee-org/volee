@@ -245,6 +245,13 @@ impl Request<'_> {
         self
     }
 
+    /// Reads at most `bytes` of the standard output, then stops git.
+    #[must_use]
+    pub(crate) fn max_stdout(mut self, bytes: usize) -> Self {
+        self.max_stdout = Some(bytes);
+        self
+    }
+
     /// Runs the command and returns how it ended, whatever its exit code.
     pub(crate) fn run(self) -> Result<Completed, GitError> {
         self.runner.execute(&self)

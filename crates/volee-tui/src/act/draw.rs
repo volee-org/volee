@@ -352,6 +352,10 @@ fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside
         ),
     };
     wrapped(&mut lines, &work, width, fg(theme::YELLOW));
+    if let Some(taken) = &aside.taken_over {
+        let said = format!("It is {}.", taken.words());
+        wrapped(&mut lines, &said, width, fg(theme::GREEN));
+    }
     let tip: String = aside.tip.chars().take(8).collect();
     let said = format!(
         "The worktree goes, and its line with it. The branch {} stays at {tip}: no commit is \
@@ -769,7 +773,9 @@ fn close_mission(
         );
         return;
     };
-    for line in plan.expected().lines().into_iter().skip(1) {
+    let mut said = plan.expected();
+    said.kept.retain(|note| note.open.is_none());
+    for line in said.lines().into_iter().skip(1) {
         let style = if line.starts_with("Not touched")
             || line.starts_with("Kept")
             || line.starts_with("Keeps")
@@ -781,6 +787,23 @@ fn close_mission(
         };
         wrapped(&mut lines, &line, width, style);
     }
+    let undecided = plan.undecided();
+    for (at, (note, open)) in undecided.iter().enumerate() {
+        let (mark, color) = if at == plan.on {
+            ("▸", theme::LAVENDER)
+        } else {
+            (" ", theme::TEXT)
+        };
+        let why = format!("{}: {}.", note.name, note.why);
+        wrapped(&mut lines, &why, width, fg(theme::YELLOW));
+        let fate = format!("{mark} {}", open.fate().words(name));
+        wrapped(&mut lines, &fate, width, fg(color));
+    }
+    let keys = match undecided.len() {
+        0 => "",
+        1 => "tab what becomes of it   ",
+        _ => "↑↓ tab what becomes of each   ",
+    };
     if lines.is_empty() {
         wrapped(
             &mut lines,
@@ -795,7 +818,7 @@ fn close_mission(
             area,
             &format!("tidy what {name} left?"),
             &lines,
-            "↵ tidy   esc cancel",
+            &format!("{keys}↵ tidy   esc cancel"),
         );
         return;
     }
@@ -818,7 +841,7 @@ fn close_mission(
         area,
         &format!("close mission {name}?"),
         &lines,
-        "↵ close   ^u clear   esc cancel",
+        &format!("{keys}↵ close   ^u clear   esc cancel"),
     );
 }
 

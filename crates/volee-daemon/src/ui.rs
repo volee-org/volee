@@ -26,7 +26,7 @@ use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
 use volee_proto::rpc::{Notification, RpcError, Version2};
 use volee_proto::ui::{
     AgentPanes, Changes, DecisionCard, DescribedBy, Description, Drone, MissionCard, PaneInfo,
-    PaneParams, Place, Snapshot, UI_SNAPSHOT, UiAgent, UiSubscribe,
+    PaneParams, Place, Snapshot, TakenOver, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
 use volee_store::{ClosedMission, Store};
 
@@ -1625,6 +1625,11 @@ impl Sources {
             }),
             merged_commit: card.git.as_ref().and_then(|git| git.merged_commit.clone()),
             merged_into: card.git.as_ref().and_then(|git| git.merged_into.clone()),
+            taken_over: card.git.as_ref().and_then(|git| {
+                let by = git.taken_by.clone()?;
+                Some(TakenOver { by, noted: false })
+            }),
+            lines_landed: card.git.as_ref().and_then(|git| git.lines_landed),
             finished: card.finished_work,
             model: meta
                 .as_ref()

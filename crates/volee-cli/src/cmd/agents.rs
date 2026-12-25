@@ -244,6 +244,8 @@ mod tests {
             merge_source: None,
             merge_unknown: None,
             pull_request: None,
+            taken_by: None,
+            lines_landed: None,
         });
         card.finished_work = true;
         card

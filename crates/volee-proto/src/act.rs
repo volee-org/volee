@@ -625,6 +625,10 @@ pub struct WorktreeRow {
     /// that it made the worktree (ADR 0035). Nothing else keeps it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub if_agreed: Option<String>,
+    /// The branch that has every commit of it, or a copy of each, when nothing
+    /// proves that it landed (ADR 0058). Deduced, and no proof.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_by: Option<String>,
     /// The open mission it was made for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mission: Option<String>,
@@ -767,6 +771,9 @@ pub struct SetAside {
     /// the answer says what would be.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tip: Option<String>,
+    /// Who went on with the work, when the person says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_by: Option<String>,
     /// The session of the agent that asks, when an agent does: refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
@@ -797,6 +804,9 @@ pub struct Aside {
     /// How many commits that base does not have.
     #[serde(default)]
     pub ahead: u32,
+    /// Who went on with the work, when it is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_over: Option<crate::ui::TakenOver>,
     /// The command that takes the work up again.
     #[serde(default)]
     pub back: String,

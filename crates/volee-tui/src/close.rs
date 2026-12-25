@@ -36,6 +36,7 @@ use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent, UiSubscr
 
 use crate::end::{self, Target};
 
+use decide::Open;
 use programs::{Program, Ties};
 
 /// What the client needs to reach the machine.
@@ -78,6 +79,8 @@ pub struct Note {
     /// What names this item in `--remove`, when it is kept for something the
     /// person alone may give up: ignored files nothing else holds.
     pub consent: Option<String>,
+    /// Only a proof is missing: what the person may decide of it.
+    pub open: Option<Open>,
 }
 
 /// A worktree to remove once its agents are gone.
@@ -122,6 +125,8 @@ pub struct Plan {
     pub tidy: Vec<Tidy>,
     /// Worktrees that stay, with the reason.
     pub kept: Vec<Note>,
+    /// Which of those the person decides of the keys are on.
+    pub on: usize,
     /// The workers that stay, which move under the lead.
     pub under_lead: Vec<String>,
     /// Who stands for the worktree of the mission if it stays: a worker in it,
@@ -163,6 +168,8 @@ pub struct Report {
     pub tidied: Vec<Tidy>,
     /// Worktrees kept, with why.
     pub kept: Vec<Note>,
+    /// What was done of the work nothing proves, as the person decided.
+    pub decided: Vec<String>,
     /// Worktrees the daemon was asked to remove without saying what it did.
     pub unknown: Vec<Note>,
     /// Coordinators that seemed frozen, closed past on confirmation.
@@ -345,7 +352,12 @@ pub fn plan(
             stays = *kept;
         } else {
             let names = names_in(&agents, row);
-            match judge(row, names, &stopping, machine, allow).named_for(row, &branch) {
+            let others: Vec<String> = agents
+                .iter()
+                .filter(|a| a.place == Place::Worker && !a.cwd.starts_with(&row.path))
+                .map(|a| display_name(a))
+                .collect();
+            match judge(row, names, (&stopping, &others), machine, allow).named_for(row, &branch) {
                 Judged::Kept(note) => {
                     plan.kept.push(note);
                     stays = true;
@@ -366,7 +378,7 @@ pub fn plan(
             && (row.branch.as_ref() == Some(&branch) || row.base.as_ref() == Some(&branch))
             && !seen.iter().any(|(path, _)| *path == row.path.as_path())
     }) {
-        match judge(row, consent_word(row), &stopping, machine, allow) {
+        match judge(row, consent_word(row), (&stopping, &[]), machine, allow) {
             Judged::Kept(note) => plan.kept.push(note),
             Judged::Tidy(tidy) => plan.tidy.push(tidy),
         }
@@ -435,13 +447,21 @@ impl Judged {
 fn judge(
     row: &WorktreeRow,
     names: String,
-    stopping: &[&str],
+    (stopping, others): (&[&str], &[String]),
     machine: &Machine,
     allow: &[String],
 ) -> Judged {
     let sensitive = (machine.inspect)(row);
     if let Some(why) = still_kept(row, stopping) {
+        let landed = WorktreeRow {
+            delivered: Some(String::new()),
+            ..row.clone()
+        };
+        let only_proof = !row.unread
+            && still_kept(&landed, stopping).is_none()
+            && sensitive.lost_words().is_none();
         return Judged::Kept(Note {
+            open: decide::open(row, only_proof, others),
             name: names,
             branch: row.branch.clone(),
             why: detailed(why, &sensitive),
@@ -457,6 +477,7 @@ fn judge(
             branch: row.branch.clone(),
             why,
             consent: Some(consent_word(row)),
+            open: None,
         });
     }
     Judged::Tidy(Tidy {
@@ -541,6 +562,7 @@ impl Plan {
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),
             kept: self.kept.clone(),
+            decided: Vec::new(),
             unknown: Vec::new(),
             frozen: self.frozen.clone(),
             ended: self.programs.iter().filter(|p| p.proven).cloned().collect(),
@@ -568,6 +590,7 @@ impl Report {
             && self.kept.is_empty()
             && self.unknown.is_empty()
             && self.untouched.is_empty()
+            && self.decided.is_empty()
             && self.ended.is_empty()
             && self.left.is_empty();
         let mut lines = vec![match (self.resumed, nothing) {
@@ -607,6 +630,8 @@ impl Report {
             lines.extend(tidy.branches.iter().map(|b| self.branch_line(b)));
         }
         lines.extend(self.program_lines());
+        // Each ends with a command to paste.
+        lines.extend(self.decided.iter().cloned());
         for note in &self.kept {
             let branch = note
                 .branch
@@ -815,7 +840,7 @@ pub(crate) fn one_worktree(folder: &Path, name: &str, reach: &Reach) -> Result<T
         find: &|_| Err(String::new()),
         inspect: &|row| sensitive::inspect(&row.path, row.base.as_deref()),
     };
-    match judge(row, name.to_owned(), &[name], &machine, &[]) {
+    match judge(row, name.to_owned(), (&[name], &[]), &machine, &[]) {
         Judged::Kept(note) => Err(note.why),
         Judged::Tidy(tidy) => Ok(tidy),
     }
@@ -929,6 +954,11 @@ pub fn plan_for(
         inspect: &inspect,
     };
     let mut found = plan(snapshot, mission, caller, &machine, allow)?;
+    // What the person reads is what they decide of: the daemon refuses once it
+    // moved.
+    for open in found.kept.iter_mut().filter_map(|note| note.open.as_mut()) {
+        open.tip = volee_git::GitCli::new().head(&open.path).ok().flatten();
+    }
     match tied_now(&found, reach) {
         Ok(programs) => found.programs = programs,
         // What runs in them is not known, and that is not "nothing".
@@ -1125,6 +1155,10 @@ pub fn run(
     }
     blocking::call::<RecordsCloseMission>(&reach.socket, params, QUICK)
         .map_err(|error| report.unfinished(&error.to_string()))?;
+    // Only in the window: a person decided, and the daemon asks who.
+    if closing.by.is_none() {
+        decide::carry_out(plan, &mut report, reach, SETTLE.1);
+    }
     Ok(report)
 }
 
@@ -1412,9 +1446,11 @@ fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
             .path
             .file_name()
             .map(|f| f.to_string_lossy().into_owned()),
+        open: None,
     })
 }
 
+pub mod decide;
 pub mod programs;
 
 #[cfg(test)]

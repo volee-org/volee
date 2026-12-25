@@ -600,6 +600,7 @@ fn worktree(
         unproven: None,
         unproven_only: !main && delivered.is_none() && agent.is_none(),
         if_agreed: None,
+        taken_by: None,
         mission: branch.starts_with("refunds-").then(|| "refunds".to_owned()),
         branches: Vec::new(),
         kept_because: match (main, delivered, agent) {

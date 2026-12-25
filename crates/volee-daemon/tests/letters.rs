@@ -825,6 +825,7 @@ async fn a_message_to_a_worker_being_released_waits() {
             session_id: "s-api".to_owned(),
             step,
             by: None,
+            ..ReleaseParams::default()
         };
         let said = client.call::<MissionRelease>(params).await.unwrap();
         assert!(said.ok, "{said:?}");

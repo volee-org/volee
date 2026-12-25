@@ -797,15 +797,23 @@ impl Reading<'_> {
                     .merged
                     .get_or_init(|| acts::merged_pull_requests(self.forge, repo.root));
                 match acts::held_anyway(repo.root, base, &tip, merged) {
+                    // Its commits were carried there: not the same proof, and
+                    // the person agrees to it all the same.
+                    Err(why) => {
+                        let pulls = merged.as_ref().map_or(&[][..], Vec::as_slice);
+                        let taken = crate::landed::taken_by_merged(repo.root, base, &tip, pulls);
+                        row.if_agreed = taken.map(|proof| proof.why().to_owned());
+                        row.unproven.get_or_insert(why);
+                    }
                     Ok(proof) => {
                         let why = row.unproven.get_or_insert_with(|| NOT_NOTED.to_owned());
                         tracing::debug!(path = %row.path.display(), %proof, %why, "to agree on");
                         row.if_agreed = Some(proof);
                     }
-                    Err(why) => {
-                        row.unproven.get_or_insert(why);
-                    }
                 }
+            }
+            if row.delivered.is_none() && row.if_agreed.is_none() && row.ahead > 0 && !row.dirty {
+                row.taken_by = crate::landed::taken_by_branch(repo.root, base, &tip);
             }
         }
         if row.delivered.is_some() {

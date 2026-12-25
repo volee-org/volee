@@ -808,6 +808,10 @@ fn note_landed(card: &mut AgentCard, dir: &Path, sources: &Sources, memory: &mut
         facts.merge_source = Some("proof".to_owned());
         facts.merged_into = Some(proof.into).filter(|into| into != base);
         facts.merge_unknown = None;
+    } else {
+        let hint = sources.landed.hint(&work);
+        facts.taken_by = hint.taken_by;
+        facts.lines_landed = hint.lines;
     }
 }
 
@@ -988,6 +992,8 @@ fn git_facts(
         merge_source: delivery.merged_into_base.then(|| "history".to_owned()),
         merge_unknown: None,
         pull_request: None,
+        taken_by: None,
+        lines_landed: None,
     };
     // A squash leaves nothing in the history: ask the forge, when there is
     // work whose merge is in doubt.

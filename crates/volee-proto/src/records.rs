@@ -42,6 +42,10 @@ pub struct LaunchRecord {
     /// takes it up (ADR 0028).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_by: Option<String>,
+    /// Who went on with its work, as the person or the coordinator of its
+    /// mission said (ADR 0058).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_by: Option<String>,
     /// The branch this launch makes, when volee saw right before it that no
     /// branch had that name (ADR 0035).
     #[serde(default, skip_serializing_if = "Option::is_none")]

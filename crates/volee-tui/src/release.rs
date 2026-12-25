@@ -38,6 +38,8 @@ pub struct Asked {
     pub by: Option<String>,
     /// Nothing is ended: say what would be.
     pub dry_run: bool,
+    /// Who went on with its work: its worktree and its branch stay.
+    pub taken_by: Option<String>,
 }
 
 /// What a release does, found before anything is touched.
@@ -50,12 +52,13 @@ fn step(
     reach: &Reach,
     session: &str,
     step: ReleaseStep,
-    by: Option<&str>,
+    asked: &Asked,
 ) -> Result<LaunchRecord, String> {
     let params = ReleaseParams {
         session_id: session.to_owned(),
         step,
-        by: by.map(str::to_owned),
+        taken_by: asked.taken_by.clone(),
+        by: asked.by.clone(),
     };
     let Release {
         ok,
@@ -88,7 +91,7 @@ fn shows(command: &str, short: &str) -> bool {
 
 /// Looks at everything, and refuses when something would have to stay.
 fn find(session: &str, asked: &Asked, reach: &Reach) -> Result<Found, String> {
-    let record = step(reach, session, ReleaseStep::Check, asked.by.as_deref())?;
+    let record = step(reach, session, ReleaseStep::Check, asked)?;
     let session = record.session_id.as_deref().unwrap_or(session);
     let nothing =
         |why: String| format!("{} is not released, nothing was ended: {why}", record.name);
@@ -110,6 +113,8 @@ fn find(session: &str, asked: &Asked, reach: &Reach) -> Result<Found, String> {
         .seat
         .as_ref()
         .filter(|seat| seat.own && seat.folder.is_dir())
+        // Only the person removes work that is not proven.
+        .filter(|_| asked.taken_by.is_none())
         .map(|seat| seat.folder.clone());
     let tidy = match &folder {
         Some(folder) => Some(
@@ -150,28 +155,41 @@ fn target(agent: &UiAgent, record: &LaunchRecord, reach: &Reach) -> Result<Optio
 ///
 /// Why it is not released.
 pub fn release(session: &str, asked: &Asked, reach: &Reach) -> Result<Vec<String>, String> {
-    let by = asked.by.as_deref();
     let Found { record, plan } = find(session, asked, reach)?;
     let name = &record.name;
     // It may have been asked for by its name.
     let session = record.session_id.as_deref().unwrap_or(session);
     if asked.dry_run {
-        let mut lines = vec![format!("{name} can be released: its work is delivered.")];
+        let how = asked.taken_by.as_ref().map_or_else(
+            || "delivered".to_owned(),
+            |taker| format!("taken over by {taker}"),
+        );
+        let mut lines = vec![format!("{name} can be released: its work is {how}.")];
         lines.extend(plan.expected().lines().into_iter().skip(1));
         return Ok(lines);
     }
     // Judged again: finding took a moment.
-    step(reach, session, ReleaseStep::Ends, by)?;
+    step(reach, session, ReleaseStep::Ends, asked)?;
     let mut report = plan.expected();
     report.dry_run = false;
     if let Err(why) = close::end_one(&plan, &mut report, reach) {
-        let _ = step(reach, session, ReleaseStep::Kept, by);
+        let _ = step(reach, session, ReleaseStep::Kept, asked);
         return Err(format!("{name} is not released: {why}"));
     }
-    step(reach, session, ReleaseStep::Done, by)?;
+    step(reach, session, ReleaseStep::Done, asked)?;
     close::tidy_the_one(&plan, &mut report, reach);
-    let _ = step(reach, session, ReleaseStep::Tidied, by);
-    Ok(said(&record, session, &report))
+    let _ = step(reach, session, ReleaseStep::Tidied, asked);
+    let mut lines = said(&record, session, &report);
+    if let Some(taker) = &asked.taken_by {
+        lines.insert(
+            1,
+            format!(
+                "Its work is noted as taken over by {taker}. Its worktree and its branch stay: the \
+                 person puts the worktree away."
+            ),
+        );
+    }
+    Ok(lines)
 }
 
 /// After the person ended the worker of `session`: when its work is delivered
@@ -181,12 +199,12 @@ pub(crate) fn after_the_end(session: &str, reach: &Reach) -> Option<Vec<String>>
     let params = ReleaseParams {
         session_id: session.to_owned(),
         step: ReleaseStep::Done,
-        by: None,
+        ..ReleaseParams::default()
     };
     let told = blocking::call::<MissionRelease>(&reach.socket, params, ANSWER).ok()?;
     let record = told.record.filter(|_| told.ok)?;
     let lines = tidy_after(&record, reach);
-    let _ = step(reach, session, ReleaseStep::Tidied, None);
+    let _ = step(reach, session, ReleaseStep::Tidied, &Asked::default());
     lines
 }
 
