@@ -253,10 +253,14 @@ struct Known {
 fn known(launches: &[LaunchRecord], roles: &RolesFile, missions: &[MissionCard]) -> Vec<Known> {
     let mut found: BTreeMap<String, Known> = BTreeMap::new();
     for record in launches {
-        // What a closed mission left waits for the person to tidy it.
-        if let Some(session) = record.session_id.clone()
-            && record.left_by.is_none()
-        {
+        let Some(session) = record.session_id.clone() else {
+            continue;
+        };
+        // What a closed mission left waits for the person to tidy it, whatever
+        // an earlier launch of the session said.
+        if record.left_by.is_some() {
+            found.remove(&session);
+        } else {
             found.insert(
                 session.clone(),
                 Known {

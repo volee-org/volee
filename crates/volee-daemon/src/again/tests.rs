@@ -255,6 +255,10 @@ fn one_that_runs_is_done_or_is_of_a_closed_mission_is_not_there() {
     let mut world = World::new();
     world.launches[0].left_by = Some("old".to_owned());
     assert!(world.rows().is_empty(), "a closed mission left it");
+    let mut again = world.launches[0].clone();
+    again.left_by = None;
+    world.launches.insert(0, again);
+    assert!(world.rows().is_empty(), "two launches, the last one tells");
     let mut world = World::new();
     world.digest.left.as_mut().unwrap().reason = Some("prompt_input_exit".to_owned());
     assert!(world.rows().is_empty(), "the person typed /exit");

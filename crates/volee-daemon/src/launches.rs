@@ -2,8 +2,14 @@
 //! earlier is never written back whole: the mission may be closed since, or
 //! somebody else may have noted something on it.
 
+use std::collections::BTreeSet;
+
 use volee_proto::records::LaunchRecord;
-use volee_store::{Store, StoreError};
+use volee_proto::ui::Place;
+use volee_store::{JournalEntry, Store, StoreError};
+
+/// How far back in the journal the closed missions are looked for.
+const CLOSES: u32 = 20_000;
 
 /// The open launches, the oldest first.
 pub(crate) fn open(store: &Store) -> Result<Vec<LaunchRecord>, StoreError> {
@@ -67,9 +73,65 @@ pub(crate) fn told(store: &Store, mut record: LaunchRecord, now: i64) -> Result<
     Ok(true)
 }
 
+/// The workers a line of the journal says that a closed mission kept.
+fn kept(close: &JournalEntry) -> impl Iterator<Item = &str> {
+    // The report comes last, after the line somebody wrote.
+    let names = close.message.rfind("kept ").map(|at| {
+        let names = &close.message[at + "kept ".len()..];
+        names.split("; ").next().unwrap_or(names)
+    });
+    names.into_iter().flat_map(|names| names.split(", "))
+}
+
+/// Notes which closed mission left each worker that an older volee moved under
+/// the lead without a word of it: its close is in the journal (ADR 0058). Only
+/// when a single mission names it, it was launched before, and no other
+/// session has its name. How many were found.
+pub(crate) fn find_left(store: &Store) -> Result<usize, StoreError> {
+    let read = |body: &String| serde_json::from_str::<LaunchRecord>(body).ok();
+    let open: Vec<(LaunchRecord, i64)> = store
+        .open_launches_since()?
+        .iter()
+        .filter_map(|(body, at)| Some((read(body)?, *at)))
+        .collect();
+    let lost = |record: &LaunchRecord| {
+        record.kind == Place::Worker && record.mission.is_none() && record.left_by.is_none()
+    };
+    if !open.iter().any(|(record, _)| lost(record)) {
+        return Ok(0);
+    }
+    let closes: Vec<JournalEntry> = store
+        .journal(CLOSES)?
+        .into_iter()
+        .filter(|entry| entry.kind == "close" && entry.ok)
+        .collect();
+    let mut found = 0;
+    for (record, at) in open.iter().filter(|(record, _)| lost(record)) {
+        let left_by: BTreeSet<&str> = closes
+            .iter()
+            .filter(|close| close.at > *at && kept(close).any(|name| name == record.name))
+            .map(|close| close.branch.as_str())
+            .collect();
+        let namesake = |(other, _): &(LaunchRecord, i64)| {
+            other.name == record.name && other.session_id != record.session_id
+        };
+        let mut left_by = left_by.into_iter();
+        let (Some(mission), None) = (left_by.next(), left_by.next()) else {
+            continue;
+        };
+        if open.iter().any(namesake) {
+            continue;
+        }
+        let note = |record: &mut LaunchRecord| record.left_by = Some(mission.to_owned());
+        found += usize::from(rewrite(store, &record.id, note)?);
+    }
+    Ok(found)
+}
+
 #[cfg(test)]
 mod tests {
     use volee_proto::records::{MissionTree, Seat};
+    use volee_store::NewJournalEntry;
 
     use super::*;
 
@@ -97,6 +159,56 @@ mod tests {
         assert!(!join(&store, &launch("w"), Some("c"), 7).unwrap());
         assert!(!told(&store, launch("c"), 8).unwrap());
         assert_eq!(open(&store).unwrap(), Vec::new());
+    }
+
+    #[test]
+    fn the_journal_says_which_mission_left_a_worker_when_only_one_can_have() {
+        let (_dir, store) = store();
+        let put = |id: &str, name: &str, at| {
+            let record = LaunchRecord {
+                kind: Place::Worker,
+                name: name.to_owned(),
+                session_id: Some(format!("s-{id}")),
+                ..launch(id)
+            };
+            store.put_launch(id, &body(&record).unwrap(), at).unwrap();
+        };
+        let close = |mission: &str, at, message: &str| {
+            let entry = NewJournalEntry {
+                at,
+                repo: "",
+                branch: mission,
+                tip: "",
+                kind: "close",
+                ok: true,
+                automatic: true,
+                message,
+            };
+            store.journal_add(&entry).unwrap();
+        };
+        for (id, name, at) in [
+            ("1", "stale", 10),
+            ("2", "gate", 10),
+            ("3", "late", 90),
+            ("4", "twins", 10),
+            ("5", "twins", 10),
+            ("6", "alone", 10),
+            ("7", "stal", 10),
+        ] {
+            put(id, name, at);
+        }
+        let line = "closed by agent lead: kept as it was. stopped alone; kept stale, gate, late, \
+                    twins; not touched stal";
+        close("v21", 50, line);
+        close("v22", 60, "closed by you: done. kept gate");
+        assert_eq!(find_left(&store).unwrap(), 1);
+        let left: Vec<_> = open(&store)
+            .unwrap()
+            .into_iter()
+            .filter_map(|record| Some((record.id, record.left_by?)))
+            .collect();
+        assert_eq!(left, [("1".to_owned(), "v21".to_owned())]);
+        assert_eq!(find_left(&store).unwrap(), 0);
     }
 
     #[test]
