@@ -13,7 +13,9 @@ use tokio::sync::{Mutex, mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::methods::Method;
-use crate::rpc::{Id, Incoming, Notification, Outcome, Request, RpcError, Version2};
+use crate::rpc::{
+    Id, Incoming, METHOD_NOT_FOUND, Notification, Outcome, Request, RpcError, Version2,
+};
 
 /// Why a call failed.
 #[derive(Debug, thiserror::Error)]
@@ -36,6 +38,9 @@ pub enum ClientError {
     /// The daemon sent something this client does not understand.
     #[error("unexpected data from the volee daemon: {0}")]
     Protocol(String),
+    /// The daemon does not know the method: it is older than this client.
+    #[error("{}", crate::rpc::older_daemon())]
+    OlderDaemon,
     /// The daemon answered with an error.
     #[error(transparent)]
     Rpc(#[from] RpcError),
@@ -103,6 +108,9 @@ impl Client {
         match receiver.await {
             Ok(Outcome::Result(value)) => serde_json::from_value(value)
                 .map_err(|error| ClientError::Protocol(format!("{}: {error}", M::NAME))),
+            Ok(Outcome::Error(error)) if error.code == METHOD_NOT_FOUND => {
+                Err(ClientError::OlderDaemon)
+            }
             Ok(Outcome::Error(error)) => Err(ClientError::Rpc(error)),
             Err(_) => Err(ClientError::Closed),
         }

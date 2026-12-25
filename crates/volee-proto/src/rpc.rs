@@ -141,6 +141,24 @@ pub const UNAVAILABLE: i64 = -32_003;
 /// The client and the daemon speak different protocol versions.
 pub const VERSION_MISMATCH: i64 = -32_004;
 
+/// What to do about a daemon that is older than this volee: nothing it holds
+/// is an agent, so none stops with it.
+#[must_use]
+pub fn older_daemon() -> String {
+    format!(
+        "the daemon that runs is older than this volee: restart it with `{}`, then try again \
+         (your agents keep running)",
+        restart()
+    )
+}
+
+/// The command that puts the installed volee in place of the daemon that runs.
+#[must_use]
+pub fn restart() -> String {
+    let volee = crate::command_name();
+    format!("{volee} daemon stop && {volee} daemon start")
+}
+
 impl RpcError {
     /// An error with a code and a message.
     pub fn new(code: i64, message: impl Into<String>) -> Self {

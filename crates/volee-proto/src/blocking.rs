@@ -7,7 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::methods::Method;
-use crate::rpc::{Id, Incoming, Outcome, Request, RpcError, Version2};
+use crate::rpc::{Id, Incoming, METHOD_NOT_FOUND, Outcome, Request, RpcError, Version2};
 
 /// Why a blocking call failed.
 #[derive(Debug, thiserror::Error)]
@@ -27,6 +27,9 @@ pub enum BlockingError {
     /// The daemon sent something this client does not understand.
     #[error("unexpected data from the volee daemon: {0}")]
     Protocol(String),
+    /// The daemon does not know the method: it is older than this client.
+    #[error("{}", crate::rpc::older_daemon())]
+    OlderDaemon,
     /// The daemon answered with an error.
     #[error(transparent)]
     Rpc(#[from] RpcError),
@@ -73,6 +76,9 @@ pub fn call<M: Method>(
         return match response.outcome {
             Outcome::Result(value) => serde_json::from_value(value)
                 .map_err(|error| BlockingError::Protocol(format!("{}: {error}", M::NAME))),
+            Outcome::Error(error) if error.code == METHOD_NOT_FOUND => {
+                Err(BlockingError::OlderDaemon)
+            }
             Outcome::Error(error) => Err(BlockingError::Rpc(error)),
         };
     }
@@ -82,5 +88,47 @@ fn io_error(error: io::Error) -> BlockingError {
     match error.kind() {
         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => BlockingError::Timeout,
         _ => BlockingError::Io(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::net::UnixListener;
+
+    use super::*;
+    use crate::disk::DiskRead;
+    use crate::methods::Empty;
+
+    /// What the daemon of before a method answers to it.
+    fn older(listener: &UnixListener) {
+        let (stream, _) = listener.accept().unwrap();
+        let mut asked = String::new();
+        BufReader::new(&stream).read_line(&mut asked).unwrap();
+        let answer = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"unknown method `disk.read`"}}"#;
+        writeln!(&stream, "{answer}").unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_method_the_daemon_does_not_know_says_to_restart_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("s");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let daemon = std::thread::spawn(move || {
+            older(&listener);
+            older(&listener);
+        });
+        let wait = Duration::from_secs(10);
+        let error = call::<DiskRead>(&socket, Empty {}, wait).unwrap_err();
+        assert!(matches!(error, BlockingError::OlderDaemon));
+        let client = crate::client::Client::connect(&socket).await.unwrap();
+        let same = client.call::<DiskRead>(Empty {}).await.unwrap_err();
+        daemon.join().unwrap();
+        for said in [error.to_string(), same.to_string()] {
+            assert!(
+                said.contains("volee daemon stop && volee daemon start"),
+                "{said}"
+            );
+            assert!(!said.contains("unknown method"), "{said}");
+        }
     }
 }

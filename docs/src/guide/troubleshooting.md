@@ -36,6 +36,13 @@ the command you type is not the one that was updated: `command -v volee` says
 which file runs, and `volee --version` its version. The window never restarts
 itself.
 
+When the line names the daemon instead, the window is fine and the daemon is
+from before the update. Run the command it shows, `volee daemon stop && volee
+daemon start`, in another terminal: your agents keep running, a permission or a
+question volee was holding is asked in its agent's terminal, and the window
+comes back by itself. A command that says "the daemon that runs is older than
+this volee" wants the same.
+
 ## `↵` does not open the agent's screen
 
 The [live view](interface.md#the-live-view) works for agents in Rex and tmux

@@ -118,6 +118,10 @@ pub struct Snapshot {
     /// when: before that they do not call the person.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub lead_first: BTreeMap<String, i64>,
+    /// The daemon looks for the agents that ended: a daemon that does not know
+    /// how says nothing, and none in `again` proves nothing then.
+    #[serde(default)]
+    pub looks_again: bool,
     /// The agents whose session ended and that the person can start again
     /// where they were (ADR 0052).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -1564,6 +1564,19 @@ fn an_old_window_says_so_at_the_three_sizes() {
 }
 
 #[test]
+fn an_old_daemon_is_told_apart_from_an_old_window_at_the_three_sizes() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        app.stale = crate::stale::compare("0.24.0", Some("0.23.1"), Some("0.24.0"));
+        let shown = screen(&mut app, width, height);
+        let line = shown.lines().find(|line| line.contains("STALE")).unwrap();
+        assert!(line.contains("daemon 0.23.1"), "{line}");
+        assert!(line.contains("daemon stop && volee daemon start"), "{line}");
+        assert!(!line.contains('…'), "{line}");
+    }
+}
+
+#[test]
 fn an_old_window_never_closes_or_restarts_itself() {
     let mut app = stale_app();
     // Time passes and screens are drawn: the window is still there.

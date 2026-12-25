@@ -298,6 +298,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         now,
     );
     Snapshot {
+        looks_again: true,
         again: Vec::new(),
         settled: Vec::new(),
         lead_answers: false,

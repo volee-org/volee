@@ -82,9 +82,7 @@ fn start(setup: &Setup, launch: &str, without: bool) -> Result<Option<Preparatio
     match blocking::call::<PrepareStart>(&setup.socket, params, LOOK) {
         Ok(view) => Ok(view.filter(|view| view.phase != Phase::Ready)),
         // A daemon from before this: it prepares nothing.
-        Err(BlockingError::Rpc(error)) if error.code == volee_proto::rpc::METHOD_NOT_FOUND => {
-            Ok(None)
-        }
+        Err(BlockingError::OlderDaemon) => Ok(None),
         Err(error) => Err(error.to_string()),
     }
 }
@@ -118,7 +116,13 @@ pub(super) fn unasked(plan: &Plan, setup: &Setup) -> Option<String> {
         repo: plan.record.cwd.clone(),
         launch: None,
     };
-    let shown = blocking::call::<PrepareLook>(&setup.socket, params, LOOK).ok()?;
+    let shown = match blocking::call::<PrepareLook>(&setup.socket, params, LOOK) {
+        Ok(shown) => shown,
+        Err(error @ BlockingError::OlderDaemon) => {
+            return Some(format!("Its worktree was not prepared: {error}."));
+        }
+        Err(_) => return None,
+    };
     let first = shown.guessed.first()?;
     (shown.choice == Choice::Unasked).then(|| {
         format!(
@@ -184,7 +188,7 @@ fn next(said: Result<Option<Preparation>, BlockingError>) -> Option<Next> {
         Ok(Some(view)) if view.phase == Phase::Ready => Some(Next::Start),
         Ok(Some(view)) if view.phase.goes_on() => None,
         // It waits for the person, or its launch is over.
-        Ok(Some(_)) | Err(BlockingError::Rpc(_)) => Some(Next::Leave),
+        Ok(Some(_)) | Err(BlockingError::Rpc(_) | BlockingError::OlderDaemon) => Some(Next::Leave),
         Err(_) => None,
     }
 }

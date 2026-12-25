@@ -129,7 +129,9 @@ starts the new one. `volee daemon stop` returns once the daemon is gone. (Up to
 [this order](https://github.com/volee-org/volee/blob/main/RELEASING.md#install-while-agents-work).)
 A terminal window that was open during the update keeps
 the old code and says so on its second line (`STALE`): press `q` and run
-`volee` again.
+`volee` again. When the daemon is what is old, that line, and the commands the
+old daemon does not know, give `volee daemon stop && volee daemon start`: your
+agents keep running.
 
 ### Going back to an older version
 

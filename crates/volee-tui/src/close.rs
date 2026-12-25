@@ -1197,7 +1197,11 @@ fn tidy_one(
         let acted = match blocking::call::<WorktreesTidy>(&reach.socket, params.clone(), wait) {
             Ok(acted) => acted,
             // Nothing was asked, or the daemon says why it did nothing.
-            Err(error @ (BlockingError::Unreachable(_) | BlockingError::Rpc(_))) => {
+            Err(
+                error @ (BlockingError::Unreachable(_)
+                | BlockingError::Rpc(_)
+                | BlockingError::OlderDaemon),
+            ) => {
                 break format!("the daemon did not remove it: {error}");
             }
             // It was asked: it may have done it, or do it still.

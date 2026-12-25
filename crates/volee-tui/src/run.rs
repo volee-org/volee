@@ -1214,18 +1214,8 @@ pub(crate) fn shift(at: i64) -> i32 {
 /// The messages between agents, with the clock of this machine.
 fn between(socket: &Path, limit: u32, quick: Duration) -> Result<crate::talk::Page, String> {
     let params = volee_proto::between::BetweenParams { limit: Some(limit) };
-    let said = blocking::call::<volee_proto::between::Between>(socket, params, quick).map_err(
-        |error| match error {
-            blocking::BlockingError::Rpc(error)
-                if error.code == volee_proto::rpc::METHOD_NOT_FOUND =>
-            {
-                "The daemon that runs is older than this window: restart it to read these \
-                 messages."
-                    .to_owned()
-            }
-            error => error.to_string(),
-        },
-    )?;
+    let said = blocking::call::<volee_proto::between::Between>(socket, params, quick)
+        .map_err(|error| error.to_string())?;
     let shifts = said.messages.iter().map(|m| shift(m.at));
     let shifts = shifts.chain([shift(now())]).collect();
     Ok(crate::talk::Page { said, shifts })

@@ -26,6 +26,16 @@ installed program's version differs from the window's, the second line shows a
 run `volee` again; it takes the place of the counters, never of an offline
 notice. A version that cannot be read is never a difference.
 
+When the window is what is installed and only the daemon differs, a new window
+would say the same: the line gives the command that restarts the daemon
+instead, `volee daemon stop && volee daemon start`. When the installed version
+cannot be read, a daemon with a lower number than the window's is the old one.
+The same command answers every method the daemon does not know, in the commands
+as in the interface, and a list only a newer daemon fills (the agents to
+resume) is never read as empty from an older one. The daemon holds no agent,
+so none stops with it; a permission or a question it holds goes back to the
+terminal of its agent, a review it runs is cut.
+
 The window never closes, restarts or re-executes itself: that would lose what
 the person is typing or reading, and the person decides when.
 
@@ -36,4 +46,6 @@ the person is typing or reading, and the person decides when.
 - One `--version` process and one socket call every 30 seconds per window.
 - The live view (a full-screen agent) does not draw the line; it shows again
   when the person comes back to the list.
-- `journeys/stale_window.py` proves it with two real builds.
+- `journeys/stale_window.py` proves it with two real builds, and
+  `journeys/older_daemon.py` with the daemon of the version before and a real
+  agent, which keeps its process.

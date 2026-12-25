@@ -579,17 +579,10 @@ pub(crate) fn read_film(
     since: i64,
     patience: std::time::Duration,
 ) -> Result<Reel, String> {
-    use volee_proto::blocking::{BlockingError, call};
+    use volee_proto::blocking::call;
     let params = volee_proto::film::FilmParams { since };
-    let film =
-        call::<volee_proto::film::FilmRead>(socket, params, patience).map_err(
-            |error| match error {
-                BlockingError::Rpc(error) if error.code == volee_proto::rpc::METHOD_NOT_FOUND => {
-                    "the daemon is older than this window: restart it for the film".to_owned()
-                }
-                error => error.to_string(),
-            },
-        )?;
+    let film = call::<volee_proto::film::FilmRead>(socket, params, patience)
+        .map_err(|error| error.to_string())?;
     let times = film.moments.iter().map(|m| m.at).chain([film.until]);
     let shifts = times.map(crate::run::shift).collect();
     Ok(Reel { film, shifts })

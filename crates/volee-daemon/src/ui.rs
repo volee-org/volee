@@ -1312,6 +1312,7 @@ impl Sources {
             settled,
             lead_answers: false,
             lead_first: BTreeMap::new(),
+            looks_again: true,
             again,
             disk_low: None,
         }

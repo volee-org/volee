@@ -147,3 +147,14 @@ fn with_none_cut_the_key_says_so_and_the_header_is_silent() {
     assert_eq!(app.act.mode, Mode::None);
     assert!(app.note.as_deref().unwrap().contains("Nothing to resume"));
 }
+
+/// A daemon from before the resume lists nobody: that proves nothing.
+#[test]
+fn an_older_daemon_is_not_taken_for_nobody_was_cut() {
+    let mut app = app(Vec::new());
+    let why = |app: &App| app.can(crate::can::Do::Again).unwrap_err();
+    assert!(why(&app).contains("no agent was cut"));
+    app.snapshot.looks_again = false;
+    let said = why(&app);
+    assert!(said.contains("daemon stop && volee daemon start"), "{said}");
+}

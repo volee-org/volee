@@ -331,6 +331,7 @@ impl App {
                     _ => no("No role waits to be told to this session."),
                 }
             }
+            Do::Again if !self.snapshot.looks_again => no(volee_proto::rpc::older_daemon()),
             Do::Again if self.snapshot.again.is_empty() => {
                 no("Nothing to resume: no agent was cut.")
             }

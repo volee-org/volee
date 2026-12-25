@@ -75,6 +75,9 @@ async fn start(these: Vec<(String, String)>, all: bool) -> Result<()> {
 
 pub(crate) async fn run(agent: Option<String>, all: bool, yes: bool, json: bool) -> Result<()> {
     let snapshot: Snapshot = crate::connect::snapshot().await?;
+    if !snapshot.looks_again {
+        bail!("{}", volee_proto::rpc::older_daemon());
+    }
     let rows = snapshot.again;
     let who = |row: &Again| (row.session_id.clone(), row.name.clone());
     if let Some(asked) = agent {
