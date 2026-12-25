@@ -29,10 +29,10 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let title = match roots.as_slice() {
         [root] => format!("TREE · {}", App::name(root)),
         [] => "TREE".to_owned(),
-        [root, ..] if let Some(mission) = app.left_under(root) => {
-            format!("TREE · left by {mission}")
-        }
-        _ => "TREE · on their own".to_owned(),
+        [root, ..] => match app.left_under(root) {
+            Some(mission) => format!("TREE · left by {mission}"),
+            None => "TREE · on their own".to_owned(),
+        },
     };
     app.zoom.area = area;
     let level = app.level();
