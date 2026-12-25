@@ -49,7 +49,7 @@ def _run(j, program, pids):
     mission, worker, hand = j.prefix + "-m", j.prefix + "-mw", j.prefix + "-by-hand"
     env = {k: v for k, v in j.env.items() if not k.startswith(("TMUX", "TUIOS", "REX_", "HERDR"))}
     j.require("the journey's daemon starts", j.start_daemon())
-    objective = ("Launch exactly one worker named {} in the repository {} with this task: run this "
+    objective = ("Never release a worker. Launch exactly one worker named {} in the repository {} with this task: run this "
                  "Bash command: {} {} , then reply ok. Nothing else.").format(
                      worker, sandbox, program, pids["worker"])
     made = j.run([j.command, "launch", "mission", mission, objective, "--repo", sandbox,

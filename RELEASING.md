@@ -139,7 +139,8 @@ program and the daemon move on; give it one with `VOLEE_JOURNEY_OLDER=<binary>` 
 `close_by_lead`, `close_frozen` and `close_keeps_sensitive` cover closing a mission: a lead
 closing it only when the person asks (and never on another agent's words), the refusal while a
 worker works and the `--frozen` case, and what a close keeps (ignored folders, running programs,
-unmerged work). They use real agents on the test account, and each runs alone in its sandbox.
+unmerged work). `mission_branch` covers two workers who share the branch of a mission: nothing
+lost, nothing left. They use real agents on the test account, and each runs alone in its sandbox.
 
 ### 1. Choose the version
 
