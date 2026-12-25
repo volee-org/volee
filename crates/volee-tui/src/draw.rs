@@ -489,7 +489,10 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         .flat_map(|a| &a.drones)
         .filter(|s| s.ended_at.is_none())
         .count();
-    let own = agents.iter().filter(|a| a.place == Place::Own).count();
+    let own = agents
+        .iter()
+        .filter(|a| a.place == Place::Own && app.left_under(a).is_none())
+        .count();
     let pull_requests = agents
         .iter()
         .filter(|a| a.changes.is_some_and(|c| c.pull_request.is_some()))
@@ -532,10 +535,12 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
 
 /// The rail, and on a wide screen the panel of the selection under it.
 fn rail_and_side(app: &mut App, buffer: &mut Buffer, area: Rect) {
-    let closed = app.closed_missions().len();
-    let closed = match closed {
+    let closed = app.closed_missions();
+    let closed = match closed.len() {
         0 => 0,
-        n if app.closed_unfolded() => 1 + 2 * n,
+        n if app.closed_unfolded() => {
+            1 + 2 * n + closed.iter().map(|m| m.agents.len()).sum::<usize>()
+        }
         _ => 1,
     };
     let entries: usize = Section::ALL
@@ -628,13 +633,15 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 let unfolded = app.closed_unfolded();
                 lines.push(Line::Closed(unfolded, closed.len()));
                 for mission in closed.iter().filter(|_| unfolded) {
-                    let day = mission.closed_on.as_deref().unwrap_or_default();
-                    lines.push(Line::Note(
-                        format!("{day} {}", mission.name),
-                        theme::TEXT.into(),
-                    ));
-                    let summary = mission.summary.clone().unwrap_or_default();
-                    lines.push(Line::Note(format!("  {summary}"), theme::DIM.into()));
+                    let day = mission.card.and_then(|m| m.closed_on.as_deref());
+                    let named = format!("{} {}", day.unwrap_or_default(), mission.name);
+                    lines.push(Line::Note(named.trim().to_owned(), theme::TEXT.into()));
+                    if let Some(card) = mission.card {
+                        let summary = card.summary.clone().unwrap_or_default();
+                        lines.push(Line::Note(format!("  {summary}"), theme::DIM.into()));
+                    }
+                    let agents = mission.agents.iter();
+                    lines.extend(agents.map(|a| Line::Left(a.session_id.clone())));
                 }
             }
         }
@@ -642,7 +649,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let at = lines
         .iter()
         .position(|l| match l {
-            Line::Agent(id) => Some(id) == app.selected.as_ref(),
+            Line::Agent(id) | Line::Left(id) => Some(id) == app.selected.as_ref(),
             Line::Closed(..) => app.selected.as_deref() == Some(CLOSED),
             _ => false,
         })
@@ -708,7 +715,9 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 let rule = inside.right().saturating_sub(x + 2);
                 map::mark(Rect::new(x + 1, y, rule, 1));
             }
-            Line::Agent(id) => {
+            Line::Agent(id) | Line::Left(id) => {
+                // Under its mission, two columns further.
+                let indent = if matches!(line, Line::Left(_)) { 2 } else { 0 };
                 let Some(agent) = app.agent(id) else {
                     continue;
                 };
@@ -726,7 +735,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 };
                 put(
                     buffer,
-                    inside.x + 3,
+                    inside.x + 3 + indent,
                     y,
                     1,
                     mark,
@@ -738,9 +747,9 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 );
                 put(
                     buffer,
-                    inside.x + 5,
+                    inside.x + 5 + indent,
                     y,
-                    inside.width.saturating_sub(8),
+                    inside.width.saturating_sub(8 + indent),
                     &App::name(agent),
                     name_style,
                 );
@@ -780,6 +789,8 @@ enum Line {
     Blank,
     Head(Section, bool, usize),
     Agent(String),
+    /// An agent a closed mission left, under that mission.
+    Left(String),
     /// The count of closed missions, and whether they are unfolded.
     Closed(bool, usize),
     Note(String, ratatui::style::Color),
@@ -968,6 +979,15 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
         Place::Worker => "worker",
         Place::Own => "on its own",
     }
+}
+
+/// The same, for an agent of the list: the stopped coordinator of a closed
+/// mission has no record any more, and was still its coordinator.
+pub(crate) fn role_in(app: &App, agent: &UiAgent) -> &'static str {
+    if agent.place == Place::Own && app.left_by(agent).is_some() {
+        return "mission";
+    }
+    role(agent)
 }
 
 /// The status line while the setup is open.

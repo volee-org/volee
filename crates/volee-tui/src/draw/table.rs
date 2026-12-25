@@ -7,7 +7,9 @@ use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Place, UiAgent};
 
-use super::{Frame, boxed, changes_within, color, fit, glyph, percent, place_of, put, role, since};
+use super::{
+    Frame, boxed, changes_within, color, fit, glyph, percent, place_of, put, role_in, since,
+};
 use crate::app::{App, Section, Status, Zone};
 use crate::rows::{self, Item};
 use crate::theme::{self, bold, fg};
@@ -46,7 +48,7 @@ impl Column {
         let text = fg(theme::TEXT);
         let status = app.status(agent);
         match self {
-            Self::Role => (role(agent).to_owned(), dim),
+            Self::Role => (role_in(app, agent).to_owned(), dim),
             Self::State => {
                 let mut words = app.words(agent, status);
                 if words.width() > usize::from(width) {
@@ -61,7 +63,10 @@ impl Column {
             Self::Context => (percent(agent), dim),
             Self::Changes => (changes_within(agent, width), text),
             Self::Where if agent.background => ("background".to_owned(), dim),
-            Self::Where => (agent.mission.clone().unwrap_or_default(), dim),
+            Self::Where => {
+                let mission = agent.mission.as_deref().or(app.left_by(agent));
+                (mission.unwrap_or_default().to_owned(), dim)
+            }
         }
     }
 }
@@ -154,10 +159,19 @@ fn drop_until(columns: &mut Vec<(Column, u16)>, room: u16, order: &[Column]) {
 /// The least the names take, marks included.
 const LEAST: u16 = 18;
 
+/// The words of a row that is no agent.
+fn heading(id: &str) -> &'static str {
+    if id == crate::app::CLOSED {
+        "CLOSED MISSIONS"
+    } else {
+        Section::Own.title()
+    }
+}
+
 /// The width of the longest name with its indent, its marks and one space.
 fn name_width(app: &App, items: &[Item], fold: fn(&Item) -> String) -> u16 {
     let widest = items.iter().map(|item| {
-        let heading = || Section::Own.title().to_owned();
+        let heading = || heading(&item.id).to_owned();
         let name = app.agent(&item.id).map_or_else(heading, App::name);
         2 * item.depth + 4 + name.width() + fold(item).width() + 1
     });
@@ -241,7 +255,7 @@ fn name(app: &App, buffer: &mut Buffer, x: u16, y: u16, width: u16, item: &Item)
         } else {
             bold(theme::MAUVE)
         };
-        (Section::Own.title().to_owned(), style, 2)
+        (heading(&item.id).to_owned(), style, 2)
     };
     // What is hidden is said in words if they fit, and the name is cut first.
     let room = room.saturating_sub(at + 1);

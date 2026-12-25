@@ -65,6 +65,8 @@ mod confirm;
 mod fixture;
 mod guard;
 #[cfg(test)]
+mod left_tests;
+#[cfg(test)]
 mod screen_tests;
 
 pub use chime::Setup as SoundSetup;

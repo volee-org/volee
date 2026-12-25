@@ -4,7 +4,7 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
-use super::{Frame, age, boxed, changes, panel, percent, place_of, put, rail, role, since};
+use super::{Frame, age, boxed, changes, panel, percent, place_of, put, rail, role_in, since};
 use crate::app::{App, Overlay};
 use crate::select::map;
 use crate::theme::{self, bold, fg};
@@ -357,7 +357,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
                 .map(|d| d.text.clone())
                 .unwrap_or_default(),
         ),
-        ("role", role(agent).to_owned()),
+        ("role", role_in(app, agent).to_owned()),
         (
             "state",
             format!(

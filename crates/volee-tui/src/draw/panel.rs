@@ -7,7 +7,7 @@ use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
-use super::{Frame, boxed, changes, color, percent, place_of, put, role, since};
+use super::{Frame, boxed, changes, color, percent, place_of, put, role_in, since};
 use crate::act;
 use crate::app::{App, Status};
 use crate::can::Do;
@@ -186,21 +186,26 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
 
 /// Where the role comes from, said under the selection: `worker of checkout ·
 /// linked by you`, or why a session has none.
-fn role_line(agent: &UiAgent) -> String {
+fn role_line(app: &App, agent: &UiAgent) -> String {
     match (agent.role_source, agent.place) {
-        (Some(source), _) => format!("{} · {}", role(agent), source.words()),
-        (None, Place::Own) => "on its own · no lead or mission is tied to it".to_owned(),
-        (None, _) => role(agent).to_owned(),
+        (Some(source), _) => format!("{} · {}", role_in(app, agent), source.words()),
+        (None, Place::Own) if app.left_by(agent).is_none() => {
+            "on its own · no lead or mission is tied to it".to_owned()
+        }
+        (None, _) => role_in(app, agent).to_owned(),
     }
 }
 
 /// `shop-api · feat/orders · worker of checkout`.
-fn whose(agent: &UiAgent) -> String {
+fn whose(app: &App, agent: &UiAgent) -> String {
     let mut parts = vec![place_of(agent)];
     parts.extend(agent.branch.clone());
     parts.push(match (&agent.mission, agent.place) {
         (Some(mission), Place::Worker) => format!("worker of {mission}"),
-        _ => role(agent).to_owned(),
+        _ => app.left_by(agent).map_or_else(
+            || role_in(app, agent).to_owned(),
+            |mission| format!("left by the mission {mission}"),
+        ),
     });
     parts.extend(agent.role_source.map(|source| source.words().to_owned()));
     parts.extend(
@@ -222,11 +227,17 @@ fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
     let room = usize::from(inside.height.saturating_sub(1));
     for (index, mission) in missions.iter().take(room).enumerate() {
         let y = inside.y + u16::try_from(index).unwrap_or(0);
+        let card = mission.card;
+        let left = match mission.agents.len() {
+            0 => String::new(),
+            1 => "1 agent has work to look at · ".to_owned(),
+            n => format!("{n} agents have work to look at · "),
+        };
         let line = format!(
-            "{}  {:<20} {}",
-            mission.closed_on.as_deref().unwrap_or_default(),
+            "{:<10}  {:<20} {left}{}",
+            card.and_then(|m| m.closed_on.as_deref()).unwrap_or("-"),
             mission.name,
-            mission.summary.as_deref().unwrap_or_default()
+            card.and_then(|m| m.summary.as_deref()).unwrap_or_default()
         );
         let width = inside.width.saturating_sub(2);
         put(buffer, inside.x + 1, y, width, &line, fg(theme::TEXT));
@@ -313,7 +324,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     let status = app.status(agent);
     let title = format!(
         "▸ {} · {} · {}",
-        role(agent),
+        role_in(app, agent),
         App::name(agent),
         app.preparing(agent).unwrap_or_else(|| status.words())
     );
@@ -391,7 +402,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         inside.x + 1 + at,
         inside.bottom() - 2,
         width - at,
-        &whose(agent),
+        &whose(app, agent),
         fg(theme::DIM),
     );
     let keys = keys(app, status, width);
@@ -412,7 +423,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         boxed(buffer, area, "", Frame::Plain);
         return;
     };
-    let title = format!("{} · {}", role(agent), App::name(agent));
+    let title = format!("{} · {}", role_in(app, agent), App::name(agent));
     let inside = boxed(buffer, area, &title, Frame::Plain);
     let status = app.status(agent);
     let age = since(app, agent);
@@ -443,7 +454,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
             agent.mission.clone().unwrap_or_default(),
             theme::TEXT.into(),
         ),
-        ("role", role_line(agent), theme::TEXT.into()),
+        ("role", role_line(app, agent), theme::TEXT.into()),
         (
             "told",
             agent

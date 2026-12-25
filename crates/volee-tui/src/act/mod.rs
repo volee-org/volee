@@ -1024,8 +1024,9 @@ impl App {
     /// the closed one that left it.
     pub(crate) fn selected_mission(&self) -> Option<&str> {
         let agent = self.selected_agent()?;
-        if let Some(left_by) = agent.left_by.as_deref()
+        if let Some(left_by) = self.left_by(agent)
             && volee_proto::mission::resumed(&self.snapshot, left_by)
+            && !volee_proto::mission::parts(&self.snapshot, left_by).is_empty()
         {
             return Some(left_by);
         }

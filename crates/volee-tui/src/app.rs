@@ -104,6 +104,14 @@ impl Section {
     }
 }
 
+/// A mission that was closed, with the stopped agents listed under it.
+pub(crate) struct ClosedMission<'a> {
+    pub(crate) name: &'a str,
+    /// `None` when the daemon no longer sends it: they are many.
+    pub(crate) card: Option<&'a MissionCard>,
+    pub(crate) agents: Vec<&'a UiAgent>,
+}
+
 /// What is selected on the rail's line of closed missions: no session id
 /// looks like this.
 pub(crate) const CLOSED: &str = "\u{1}closed";
@@ -713,19 +721,94 @@ impl App {
         self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone
     }
 
-    /// The closed missions that match the filter, the newest first.
-    pub(crate) fn closed_missions(&self) -> Vec<&MissionCard> {
+    /// The closed missions that match the filter, the newest first, then those
+    /// only an agent they left names, which the daemon no longer sends.
+    pub(crate) fn closed_missions(&self) -> Vec<ClosedMission<'_>> {
         let wanted = self.filter.to_lowercase();
-        self.snapshot
-            .missions
-            .iter()
-            .filter(|m| m.closed_on.is_some() && m.name.to_lowercase().contains(&wanted))
-            .collect()
+        let mut left: BTreeMap<&str, Vec<&UiAgent>> = BTreeMap::new();
+        for agent in self.snapshot.agents.iter().filter(|a| self.shown(a)) {
+            if let Some(name) = self.left_under(agent) {
+                left.entry(name).or_default().push(agent);
+            }
+        }
+        for agents in left.values_mut() {
+            agents.sort_by_key(|a| (Self::name(a), a.session_id.clone()));
+        }
+        let mut closed = Vec::new();
+        for card in &self.snapshot.missions {
+            if card.closed_on.is_none() {
+                continue;
+            }
+            // Two missions of one name: the last one has them.
+            let agents = left.remove(card.name.as_str()).unwrap_or_default();
+            if !agents.is_empty() || card.name.to_lowercase().contains(&wanted) {
+                closed.push(ClosedMission {
+                    name: &card.name,
+                    card: Some(card),
+                    agents,
+                });
+            }
+        }
+        closed.extend(left.into_iter().map(|(name, agents)| ClosedMission {
+            name,
+            card: None,
+            agents,
+        }));
+        closed
     }
 
-    /// Whether the closed missions are listed, not only counted.
+    /// The closed mission an agent is listed under, not on its own: it stopped,
+    /// that mission left it, and nobody else listed is above or under it (ADR 0056).
+    pub(crate) fn left_under<'a>(&self, agent: &'a UiAgent) -> Option<&'a str> {
+        let left_by = self.left_by(agent)?;
+        // Another one that the same mission left goes there too.
+        let other = |a: &UiAgent| self.listed(a) && self.left_by(a) != Some(left_by);
+        let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        let holds = |a: &UiAgent| a.parent.as_deref() == Some(&agent.session_id) && other(a);
+        (!agent.alive
+            && matches!(agent.place, Place::Worker | Place::Own)
+            && !self.own_status(agent).waits_for_you()
+            && !above.is_some_and(other)
+            && !self.snapshot.agents.iter().any(holds))
+        .then_some(left_by)
+    }
+
+    /// The closed mission that left an agent. Closing takes the record of its
+    /// coordinator back: that session is known by the branch of the mission.
+    pub(crate) fn left_by<'a>(&self, agent: &'a UiAgent) -> Option<&'a str> {
+        if agent.left_by.is_some() {
+            return agent.left_by.as_deref();
+        }
+        if agent.alive || agent.place != Place::Own || agent.launch.is_some() {
+            return None;
+        }
+        let name = agent.branch.as_deref()?.strip_prefix("mission/")?;
+        volee_proto::mission::resumed(&self.snapshot, name).then_some(name)
+    }
+
+    /// Whether the closed missions are listed, not only counted. The selection
+    /// never goes out of sight, nor what the filter found.
     pub(crate) fn closed_unfolded(&self) -> bool {
-        self.closed_open || self.show_hidden
+        self.closed_open
+            || self.show_hidden
+            || self
+                .selected_agent()
+                .is_some_and(|a| self.left_under(a).is_some())
+            || !self.filter.is_empty()
+                && self.closed_missions().iter().any(|m| !m.agents.is_empty())
+    }
+
+    /// Folds the closed missions, or unfolds them. The selection goes to their
+    /// line when it was inside.
+    pub(crate) fn open_closed(&mut self, open: bool) {
+        self.closed_open = open;
+        if !open
+            && self
+                .selected_agent()
+                .is_some_and(|a| self.left_under(a).is_some())
+        {
+            self.selected = Some(CLOSED.to_owned());
+        }
     }
 
     /// How many ended sessions and how many old subagents `.` would add.
@@ -801,6 +884,10 @@ impl App {
 
     /// The section of the rail an agent is in, if it has a line there.
     pub(crate) fn section_of(&self, agent: &UiAgent) -> Option<Section> {
+        // Under its mission, with the closed ones.
+        if self.left_under(agent).is_some() {
+            return None;
+        }
         Section::of(agent, crate::tree::parent_of(self, agent).is_none())
     }
 
@@ -850,8 +937,13 @@ impl App {
                 continue;
             }
             ids.extend(self.section(section).iter().map(|a| a.session_id.clone()));
-            if section == Section::Missions && !self.closed_missions().is_empty() {
+            let closed = self.closed_missions();
+            if section == Section::Missions && !closed.is_empty() {
                 ids.push(CLOSED.to_owned());
+                if self.closed_unfolded() {
+                    let agents = closed.iter().flat_map(|m| &m.agents);
+                    ids.extend(agents.map(|a| a.session_id.clone()));
+                }
             }
         }
         ids
@@ -971,9 +1063,13 @@ impl App {
             KeyCode::Up => self.step(-1),
             KeyCode::Down => self.step(1),
             KeyCode::Left | KeyCode::Right
-                if on_rail && self.selected.as_deref() == Some(CLOSED) =>
+                if on_rail
+                    && (self.selected.as_deref() == Some(CLOSED)
+                        || self
+                            .selected_agent()
+                            .is_some_and(|a| self.left_under(a).is_some())) =>
             {
-                self.closed_open = key == KeyCode::Right;
+                self.open_closed(key == KeyCode::Right);
             }
             KeyCode::Left | KeyCode::Right if on_rail => {
                 let section = self.selected_agent().and_then(|a| self.section_of(a));
@@ -1638,7 +1734,7 @@ impl App {
                 KeyCode::Left | KeyCode::Char('h') if rail => self.arrow(KeyCode::Left),
                 KeyCode::Right | KeyCode::Char('l') if rail => self.arrow(KeyCode::Right),
                 KeyCode::Enter if rail && self.selected.as_deref() == Some(CLOSED) => {
-                    self.closed_open = !self.closed_open;
+                    self.open_closed(!self.closed_open);
                 }
                 KeyCode::Tab | KeyCode::Enter if rail => self.overlay = None,
                 // Any other key closes a window that only says something.
@@ -1738,7 +1834,7 @@ impl App {
                 self.toggle_own();
             }
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
-                self.closed_open = !self.closed_open;
+                self.open_closed(!self.closed_open);
             }
             KeyCode::Enter => match self.can_press(Do::View) {
                 Ok(()) => {

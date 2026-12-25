@@ -9,7 +9,7 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 
 use super::{
-    Frame, age, aside, boxed, changes_within, color, glyph, percent, place_of, put, role, since,
+    Frame, age, aside, boxed, changes_within, color, glyph, percent, place_of, put, role_in, since,
 };
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
@@ -29,6 +29,9 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let title = match roots.as_slice() {
         [root] => format!("TREE · {}", App::name(root)),
         [] => "TREE".to_owned(),
+        [root, ..] if let Some(mission) = app.left_under(root) => {
+            format!("TREE · left by {mission}")
+        }
         _ => "TREE · on their own".to_owned(),
     };
     app.zoom.area = area;
@@ -260,7 +263,7 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
             );
             let mut at = column;
             if roomy {
-                put(buffer, at, y, 11, role(agent), fg(theme::DIM));
+                put(buffer, at, y, 11, role_in(app, agent), fg(theme::DIM));
                 at += 12;
             }
             let text = format!("{} {}", glyph(app, status), app.words(agent, status));

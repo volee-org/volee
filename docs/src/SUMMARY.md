@@ -84,6 +84,7 @@
   - [0053. A project is prepared before its agent, once the person agreed to exactly what runs](adr/0053-preparing-a-worktree.md)
   - [0054. The birds are a screen of their own, and draw only facts](adr/0054-the-birds.md)
   - [0055. The Tree is a tree at every level](adr/0055-the-tree-is-a-tree-at-every-level.md)
+  - [0056. What a closed mission left is listed under it](adr/0056-what-a-closed-mission-left.md)
   - [0057. A yes answers what was read](adr/0057-a-yes-answers-what-was-read.md)
   - [Template](adr/template.md)
 
