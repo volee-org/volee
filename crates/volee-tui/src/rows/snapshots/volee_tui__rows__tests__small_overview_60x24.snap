@@ -6,6 +6,7 @@ expression: "screen(&mut app, width, height)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them
 ────────────────────────────────────────────────────────────
 ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ 13 agents, too tall with details here: + shows them      ┃
 ┃      NAME                       STATE        LAUNCHED    ┃
 ┃                                                          ┃
 ┃▸   ◆ lead-shop                  working                  ┃
@@ -16,7 +17,6 @@ expression: "screen(&mut app, width, height)"
 ┃      ◆ mission-mobile           idle                     ┃
 ┃        ● offline-cart           working      6 · 3 run   ┃
 ┃        ● onboarding             working      2 · 1 run   ┃
-┃        ✓ push-notices           finished     4 · 2 run   ┃
 ┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ lead · lead-shop · working ────────────────── 12 min ─╮
 │ working                                                  │

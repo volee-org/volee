@@ -128,8 +128,10 @@ The Tree has three levels. The keys that can act are on its lower edge.
 - `+` goes closer: from the overview to the cards, then into the selected mission or
   worker. In the zoom of a mission, `+` on one of its workers shows that worker alone.
 - `-` goes back out. `esc` leaves a zoom too.
-- When the cards do not fit in the width, volee shows the overview by itself (`+` and `-`
-  wait half a second after that). Once you press `+`
+- When the cards do not fit in the width, or the list in the height, volee shows the
+  overview by itself, and its first line says why, with the key that shows them all the
+  same: `21 agents, too wide as cards here: + shows the cards` (`+` and `-` wait half a
+  second after that). The line goes once you choose. Once you press `+`
   or `-` between the two, your choice holds, from one start to the next. `0` lets
   volee choose again.
 - In a zoom, `↑` and `↓` go through what does not fit, then to the next agent.

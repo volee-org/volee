@@ -6,21 +6,21 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃      NAME                     STATE        CHANGES        LAUNCHED    ┃
-│▸  ◆ lead-shop        ● │ ┃                                                                       ┃
-│                        │ ┃▸   ◆ lead-shop                working                                 ┃
-│ ▾ MISSIONS ─────────── │ ┃      ◆ mission-billing        idle                                    ┃
-│   ◆ mission-billing  ○ │ ┃        ● invoices             working      +212 −18 ↑2    2 · 1 run   ┃
-│   ◆ mission-mobile   ○ │ ┃        ● receipts             working      +132 −18 ↑2    6 · 3 run   ┃
-│   ◆ mission-search   ○ │ ┃        ✓ taxes                finished     +172 −18 ↑2    4 · 2 run   ┃
-│                        │ ┃      ◆ mission-mobile         idle                                    ┃
-│ ▾ ON THEIR OWN ─────── │ ┃        ● offline-cart         working      +132 −18 ↑2    6 · 3 run   ┃
-│   ○ nightly-deps     ○ │ ┃        ● onboarding           working      +212 −18 ↑2    2 · 1 run   ┃
-│   ○ try-ratatui      ○ │ ┃        ✓ push-notices         finished     +172 −18 ↑2    4 · 2 run   ┃
+│ ▾ LEADS ────────────── │ ┃ 13 agents, too tall with details here: + shows them                   ┃
+│▸  ◆ lead-shop        ● │ ┃      NAME                     STATE        CHANGES        LAUNCHED    ┃
+│                        │ ┃                                                                       ┃
+│ ▾ MISSIONS ─────────── │ ┃▸   ◆ lead-shop                working                                 ┃
+│   ◆ mission-billing  ○ │ ┃      ◆ mission-billing        idle                                    ┃
+│   ◆ mission-mobile   ○ │ ┃        ● invoices             working      +212 −18 ↑2    2 · 1 run   ┃
+│   ◆ mission-search   ○ │ ┃        ● receipts             working      +132 −18 ↑2    6 · 3 run   ┃
+│                        │ ┃        ✓ taxes                finished     +172 −18 ↑2    4 · 2 run   ┃
+│ ▾ ON THEIR OWN ─────── │ ┃      ◆ mission-mobile         idle                                    ┃
+│   ○ nightly-deps     ○ │ ┃        ● offline-cart         working      +132 −18 ↑2    6 · 3 run   ┃
+│   ○ try-ratatui      ○ │ ┃        ● onboarding           working      +212 −18 ↑2    2 · 1 run   ┃
+│                        │ ┃        ✓ push-notices         finished     +172 −18 ↑2    4 · 2 run   ┃
 │                        │ ┃      ◆ mission-search         idle                                    ┃
 │                        │ ┃        ● index                working      +212 −18 ↑2    2 · 1 run   ┃
 │                        │ ┃        ✓ results-page         finished     +172 −18 ↑2    4 · 2 run   ┃
-│                        │ ┃        ● typo-tolerance       working      +132 −18 ↑2    6 · 3 run   ┃
 ╰─ ? keys ───────────────╯ ┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ lead · lead-shop · working ────────────────────────────────────────────────────────── 12 min ─╮
 │ working                                                                                          │

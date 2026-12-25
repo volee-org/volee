@@ -6,13 +6,13 @@ expression: "screen(&mut app, width, height)"
  ✓ 3 to read   ◇ 2 without a role
 ────────────────────────────────────────
 ┏━ TREE · lead-shop · overview ━━━━━━━━┓
+┃ 13 agents, too tall with details he… ┃
 ┃      NAME              STATE         ┃
 ┃                                      ┃
 ┃▸   ◆ lead-shop         working       ┃
 ┃      ◆ mission-billing idle          ┃
 ┃        ● invoices      working       ┃
 ┃        ● receipts      working       ┃
-┃        ✓ taxes         finished      ┃
 ┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ lead · lead-shop · working ───────╮
 │ working                              │

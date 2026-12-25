@@ -46,10 +46,22 @@ def run(j):
               ui.sees("· overview", "LAUNCHED", *[a.name for a in people.values()], timeout=60),
               ui.screen())
     ui.show("the overview")
+    why = "7 agents, too wide as cards here: + shows the cards"
+    j.check("its first line says why, and the key", ui.sees(why, timeout=5), ui.screen())
+    for cols, rows in ((80, 24), (100, 30), (190, 50)):
+        j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
+        time.sleep(1)
+        ui.show("the Tree, {}x{}".format(cols, rows))
+        screen = ui.screen()
+        if "· overview" in screen:
+            j.check("it says why at {}x{} too".format(cols, rows), "too tall" in screen or "too wide" in screen, screen)
+    j.tmux("resize-window", "-t", ui.window, "-x", "145", "-y", "45")
+    j.require("back at the first size", ui.sees(why, timeout=10), ui.screen())
     j.check("nothing is kept: volee chose", detail() is None, detail())
     time.sleep(1)  # A level key waits half a second after volee chose the level.
     ui.keys("+")
     j.check("+ shows the cards", ui.lacks("· overview", timeout=5), ui.screen())
+    j.check("the line is gone", "too wide" not in ui.screen(), ui.screen())
     ui.show("the cards")
     j.check("the choice is written", j.wait(lambda: detail() == "cards", 5), detail())
     ui.keys("q")
@@ -58,7 +70,7 @@ def run(j):
     j.require("volee opens again", ui.sees("1 Tree", "- overview", timeout=30), ui.screen())
     j.check("on the cards, as chosen", "· overview" not in ui.screen())
     ui.keys("0")
-    j.check("0 lets volee choose: the overview is back", ui.sees("· overview", timeout=5))
+    j.check("0 lets volee choose: the overview is back", ui.sees("· overview", why, timeout=5))
 
     # ---- one worker, whole --------------------------------------------------------------
     one.pane.type(TASK)
@@ -96,6 +108,7 @@ def run(j):
     j.check("- goes back out", ui.lacks("· zoom", timeout=5))
     ui.keys("-")
     j.check("then to the overview", ui.sees("· overview", timeout=5))
+    j.check("with no reason given: it was chosen", "too wide" not in ui.screen(), ui.screen())
     j.check("which is kept", j.wait(lambda: detail() == "overview", 5), detail())
 
 

@@ -92,6 +92,24 @@ impl App {
         }
     }
 
+    /// Why volee shows the overview by itself, and the key that shows more;
+    /// nothing once the person chose a level.
+    pub(crate) fn why_overview(&self) -> Option<String> {
+        if self.kept.detail.is_some() || self.level() != Level::Overview {
+            return None;
+        }
+        let agents = match crate::rows::tree(self).len() {
+            1 => "1 agent".to_owned(),
+            count => format!("{count} agents"),
+        };
+        // `level` gives up the cards for the width, the list for the height.
+        Some(if self.zoom.area.width < CARDS {
+            format!("{agents}, too tall with details here: + shows them")
+        } else {
+            format!("{agents}, too wide as cards here: + shows the cards")
+        })
+    }
+
     /// `+` and `-`: whether there is more, or less, to show.
     pub(crate) fn can_zoom(&self, closer: bool) -> Result<(), String> {
         self.on_the_tree()?;

@@ -6,13 +6,13 @@ expression: "small(&mut app, 80, 24)"
  ◉ 1 waits for you · 1 to read   ↺ 3 to resume · A   ◇ 2 without a role
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ ┏━ to resume · 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━┓
-┃  ┃  CUT · resumed with a                                                  ┃  ┃
+┃ 6┃  CUT · resumed with a                                                  ┃  ┃
 ┃  ┃  ▸ worker api · refunds                                                ┃  ┃
 ┃  ┃      the machine stopped, 2 h ago                                      ┃  ┃
 ┃  ┃    coordinator refunds                                                 ┃  ┃
 ┃  ┃      the machine stopped, 2 h ago                                      ┃  ┃
-┃▸ ┃                                                                        ┃  ┃
-┃  ┃  YOU CHOOSE · volee cannot tell that it was cut                        ┃  ┃
+┃  ┃                                                                        ┃  ┃
+┃▸ ┃  YOU CHOOSE · volee cannot tell that it was cut                        ┃  ┃
 ┃  ┃    worker docs · refunds                                               ┃  ┃
 ┃  ┃      you or its terminal ended it, 2 h ago                             ┃  ┃
 ┃  ┃                                                                        ┃  ┃

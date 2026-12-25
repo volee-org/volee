@@ -306,3 +306,30 @@ fn a_level_key_works_at_once_when_volee_opens() {
     assert_eq!(app.level(), Level::Cards);
     assert!(app.kept.detail.is_some());
 }
+
+#[test]
+fn the_overview_says_why_until_the_person_chooses() {
+    for (size, why) in [
+        (WIDE, "too wide as cards here: + shows the cards"),
+        ((100, 30), "too tall with details here: + shows them"),
+        ((80, 24), "too tall with details here: + shows them"),
+    ] {
+        let mut app = on("index", big(), size);
+        let count = crate::rows::tree(&app).len();
+        let line = format!("{count} agents, {why}");
+        assert!(screen(&mut app, size).contains(&line), "{size:?}");
+        // The key it names does what it says, and the line goes.
+        press(&mut app, "+");
+        assert_ne!(app.level(), Level::Overview, "{size:?}");
+        assert!(!screen(&mut app, size).contains(why), "{size:?}");
+        // The overview the person chose needs no reason.
+        press(&mut app, "-");
+        assert_eq!(app.level(), Level::Overview, "{size:?}");
+        assert!(!screen(&mut app, size).contains(why), "{size:?}");
+        // Given back to volee, which chooses again by itself.
+        press(&mut app, "0");
+        assert!(screen(&mut app, size).contains(&line), "{size:?}");
+    }
+    let mut fits = on("api-orders", snapshot(), WIDE);
+    assert!(!screen(&mut fits, WIDE).contains("too wide"));
+}

@@ -39,7 +39,10 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         return;
     }
     match level {
-        Level::Overview => super::table::overview(app, buffer, inside),
+        Level::Overview => {
+            let under = why(app, buffer, inside);
+            super::table::overview(app, buffer, under);
+        }
         Level::Outline => outline(app, buffer, inside),
         Level::Cards => cards(app, buffer, inside),
         Level::Zoom => super::zoom::draw(app, buffer, inside),
@@ -65,6 +68,28 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 fg(theme::DIM),
             );
         }
+    }
+}
+
+/// Says on the first line why the cards are not shown, when volee chose so;
+/// returns what is left under it.
+fn why(app: &App, buffer: &mut Buffer, inside: Rect) -> Rect {
+    let words = app.why_overview().filter(|_| app.demo.is_none());
+    let Some(words) = words.filter(|_| inside.height > 4) else {
+        return inside;
+    };
+    put(
+        buffer,
+        inside.x + 1,
+        inside.y,
+        inside.width.saturating_sub(2),
+        &words,
+        fg(theme::YELLOW),
+    );
+    Rect {
+        y: inside.y + 1,
+        height: inside.height - 1,
+        ..inside
     }
 }
 

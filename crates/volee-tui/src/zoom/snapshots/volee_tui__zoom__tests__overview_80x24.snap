@@ -6,6 +6,7 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ 13 agents, too tall with details here: + shows them                          ┃
 ┃      NAME                    STATE        SINCE   CHANGES        LAUNCHED    ┃
 ┃                                                                              ┃
 ┃▸   ◆ lead-shop               working      12 min                             ┃
@@ -16,7 +17,6 @@ expression: "screen(&mut app, size)"
 ┃      ◆ mission-mobile        idle         9 min                              ┃
 ┃        ● offline-cart        working      10 min  +132 −18 ↑2    6 · 3 run   ┃
 ┃        ● onboarding          working      2 min   +212 −18 ↑2    2 · 1 run   ┃
-┃        ✓ push-notices        finished     6 min   +172 −18 ↑2    4 · 2 run   ┃
 ┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ lead · lead-shop · working ────────────────────────────────────── 12 min ─╮
 │ working                                                                      │
