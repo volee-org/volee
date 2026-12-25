@@ -61,6 +61,7 @@ Upgrading:
 - When two messages wait for the same agent, the second one says "waits" without the reason. Both arrive, in order.
 - A selection copies what is on screen: a shortened text is copied shortened, and a drag does not scroll.
 - The birds are drawn with finer pixels only in Ghostty 1.2 or later, outside a multiplexer; `x` changes that by hand.
+- The journeys in Rex were not run for this release.
 
 ## [0.23.1] - 2026-12-24
 
