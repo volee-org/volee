@@ -3,7 +3,7 @@
 //! or a rebase, which keep its author, its date and its subject.
 //!
 //! A commit that looks carried may have been undone since, or be another one
-//! with the same mark: the content is looked for too ([`Carried::is_in`]).
+//! with the same mark: the content is looked for too ([`Content::is_in`]).
 //! Even then it says who went on with the work, never that the result is the
 //! same. Nothing is deleted on it.
 
@@ -95,53 +95,31 @@ impl Carried {
         None
     }
 
-    /// Whether `tree`, a commit, still has the work of `tip`: each file it
-    /// changed is there as it left it, or with half of the lines it added; and
-    /// so are the lines each of its commits added, among those the work itself
-    /// kept. `false` in doubt: git does not say, or a file changed since has no
-    /// line to look for.
+    /// What the work left at `tip`, to be looked for in other commits. Read
+    /// once: it takes several calls to git. `None` when git does not say, or
+    /// when nothing is left of it, which cannot be found.
     #[must_use]
-    pub fn is_in(&self, tip: &str, tree: &str) -> bool {
-        self.found_in(tip, tree).unwrap_or(false)
-    }
-
-    fn found_in(&self, tip: &str, tree: &str) -> Option<bool> {
-        let changed = names(&self.repo, &self.fork, tip)?;
-        // What a work leaves nothing of cannot be found.
-        if changed.is_empty() {
-            return Some(false);
-        }
-        let there: HashSet<Vec<u8>> = added(&self.repo, &self.fork, tree, None)?
-            .into_iter()
-            .collect();
-        let half = |lines: &[Vec<u8>]| {
-            let found = lines.iter().filter(|line| there.contains(*line)).count();
-            found * 2 >= lines.len()
-        };
-        let since = names(&self.repo, tip, tree)?;
-        let differ: Vec<&String> = changed.intersection(&since).collect();
-        if differ.len() > FILES_MAX {
+    pub fn content(&self, tip: &str) -> Option<Content> {
+        let files = names(&self.repo, &self.fork, tip)?;
+        if files.is_empty() {
             return None;
         }
-        for file in differ {
-            let lines = added(&self.repo, &self.fork, tip, Some(file))?;
-            if lines.is_empty() || !half(&lines) {
-                return Some(false);
-            }
-        }
-        // Another commit with the mark of a small one hides among the rest.
         let kept: HashSet<Vec<u8>> = added(&self.repo, &self.fork, tip, None)?
             .into_iter()
             .collect();
-        for commit in &self.own {
-            let before = format!("{}^", commit.id);
-            let mut lines = added(&self.repo, &before, &commit.id, None)?;
+        // Another commit with the mark of a small one hides among the rest.
+        let mut commits = added_by_each(&self.repo, &self.own)?;
+        for lines in &mut commits {
             lines.retain(|line| kept.contains(line));
-            if !half(&lines) {
-                return Some(false);
-            }
         }
-        Some(true)
+        Some(Content {
+            repo: self.repo.clone(),
+            fork: self.fork.clone(),
+            tip: tip.to_owned(),
+            files,
+            commits,
+            lines: HashMap::new(),
+        })
     }
 
     /// The commits that none of `heads` has nor carried.
@@ -177,6 +155,63 @@ impl Carried {
             .map(|own| own.id.as_str())
             .collect();
         Some(left)
+    }
+}
+
+/// What a work changed.
+#[derive(Clone, Debug)]
+pub struct Content {
+    repo: PathBuf,
+    fork: String,
+    tip: String,
+    files: HashSet<String>,
+    /// The lines each of its commits added, among those the work itself kept.
+    commits: Vec<Vec<Vec<u8>>>,
+    /// The lines it added to a file, once they were asked for.
+    lines: HashMap<String, Vec<Vec<u8>>>,
+}
+
+impl Content {
+    /// Whether `tree`, a commit, still has the work: each file it changed is
+    /// there as it left it, or with half of the lines it added; and so are the
+    /// lines of each of its commits. `false` in doubt: git does not say, or a
+    /// file changed since has no line to look for.
+    #[must_use]
+    pub fn is_in(&mut self, tree: &str) -> bool {
+        self.found_in(tree).unwrap_or(false)
+    }
+
+    fn found_in(&mut self, tree: &str) -> Option<bool> {
+        let since = names(&self.repo, &self.tip, tree)?;
+        let differ: Vec<&String> = self.files.intersection(&since).collect();
+        // Each file and so each commit is as it was left.
+        if differ.is_empty() {
+            return Some(true);
+        }
+        if differ.len() > FILES_MAX {
+            return None;
+        }
+        let there: HashSet<Vec<u8>> = added(&self.repo, &self.fork, tree, None)?
+            .into_iter()
+            .collect();
+        let half = |lines: &[Vec<u8>]| {
+            let found = lines.iter().filter(|line| there.contains(*line)).count();
+            found * 2 >= lines.len()
+        };
+        if !self.commits.iter().all(|lines| half(lines)) {
+            return Some(false);
+        }
+        for file in differ {
+            if !self.lines.contains_key(file) {
+                let lines = added(&self.repo, &self.fork, &self.tip, Some(file))?;
+                self.lines.insert(file.clone(), lines);
+            }
+            let lines = &self.lines[file];
+            if lines.is_empty() || !half(lines) {
+                return Some(false);
+            }
+        }
+        Some(true)
     }
 }
 
@@ -220,34 +255,64 @@ fn names(repo: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
 /// around them. Short ones say nothing and are left out.
 fn added(repo: &Path, from: &str, to: &str, file: Option<&str>) -> Option<Vec<Vec<u8>>> {
     let only = file.map(|file| format!(":(top,literal){file}"));
-    let args = [
-        "diff",
-        "--unified=0",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--no-renames",
-        "--ignore-submodules=all",
-        "--end-of-options",
-        from,
-        to,
-        "--",
+    let mut args = vec!["diff"];
+    args.extend(PATCH);
+    args.extend(["--end-of-options", from, to, "--"]);
+    args.extend(only.as_deref());
+    let out = patch(repo, &args)?;
+    Some(out.split(|b| *b == b'\n').filter_map(plus).collect())
+}
+
+/// The lines each of `own` added to its first parent, as [`added`] says them.
+fn added_by_each(repo: &Path, own: &[Commit]) -> Option<Vec<Vec<Vec<u8>>>> {
+    let mut args = vec![
+        "log",
+        "--no-walk=unsorted",
+        "--diff-merges=first-parent",
+        "-p",
     ];
-    let out = Runner::git(PathBuf::from("git"), NonZeroUsize::MIN)
+    args.extend(["--no-show-signature", "--no-notes", "--format=%x00%H"]);
+    args.extend(PATCH);
+    args.extend(own.iter().map(|commit| commit.id.as_str()));
+    args.push("--");
+    let out = patch(repo, &args)?;
+    let mut all: Vec<Vec<Vec<u8>>> = Vec::with_capacity(own.len());
+    for line in out.split(|b| *b == b'\n') {
+        // No line of a patch starts with a zero.
+        if line.starts_with(&[0]) {
+            all.push(Vec::new());
+        } else if let (Some(lines), Some(line)) = (all.last_mut(), plus(line)) {
+            lines.push(line);
+        }
+    }
+    (all.len() == own.len()).then_some(all)
+}
+
+/// How a patch is asked for, whatever the person's settings are.
+const PATCH: [&str; 6] = [
+    "--unified=0",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-renames",
+    "--ignore-submodules=all",
+];
+
+/// The line this line of a patch adds.
+fn plus(line: &[u8]) -> Option<Vec<u8>> {
+    let line = line.strip_prefix(b"+")?;
+    let line = (!line.starts_with(b"++ ")).then(|| line.trim_ascii())?;
+    (line.len() > 3).then(|| line.to_vec())
+}
+
+fn patch(repo: &Path, args: &[&str]) -> Option<Vec<u8>> {
+    let ended = Runner::git(PathBuf::from("git"), NonZeroUsize::MIN)
         .request(repo, GitCli::DEFAULT_TIMEOUT)
         .args(args)
-        .args(only)
         .max_stdout(DIFF_MAX)
         .run()
-        .ok()
-        .filter(|ended| ended.code == Some(0) && !ended.truncated)?
-        .stdout;
-    let lines = out.split(|b| *b == b'\n').filter_map(|line| {
-        let line = line.strip_prefix(b"+")?;
-        let line = (!line.starts_with(b"++ ")).then(|| line.trim_ascii())?;
-        (line.len() > 3).then(|| line.to_vec())
-    });
-    Some(lines.collect())
+        .ok()?;
+    (ended.code == Some(0) && !ended.truncated).then_some(ended.stdout)
 }
 
 /// The commits of `range` with their marks, the newest first.
@@ -375,7 +440,10 @@ mod tests {
         let bench = Bench::new();
         let is_in = |tree: &str| {
             let carried = Carried::of(bench.0.path(), &["main"], "work").unwrap();
-            (carried.by(&[tree]).is_some(), carried.is_in("work", tree))
+            (
+                carried.by(&[tree]).is_some(),
+                carried.content("work").is_some_and(|mut c| c.is_in(tree)),
+            )
         };
         assert!(is_in("work").1);
         assert!(!is_in("main").1);
@@ -418,7 +486,7 @@ mod tests {
         bench.commit("other", "another line\n", "feat: other", 40);
         let is_in = || {
             let carried = Carried::of(bench.0.path(), &["main"], "work").unwrap();
-            carried.is_in("work", "next")
+            carried.content("work").is_some_and(|mut c| c.is_in("next"))
         };
         assert!(is_in());
         bench.commit("start", "start\n", "revert: put it back", 41);

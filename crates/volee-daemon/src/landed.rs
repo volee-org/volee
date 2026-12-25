@@ -632,7 +632,7 @@ pub(crate) fn taken_by_merged(
     let landings = || takers.iter().map(|&n| pulls[n].merge_commit.as_str());
     let has_all = |last: &&str| landings().all(|one| acts::part_of_base(repo, last, one));
     let last = landings().find(has_all)?;
-    if !carried.is_in(tip, last) {
+    if !carried.content(tip)?.is_in(last) {
         return None;
     }
     let numbers: Vec<String> = takers
@@ -648,6 +648,13 @@ pub(crate) fn taken_by_merged(
         into: default,
         commits: [None, Some(at)],
     })
+}
+
+/// Whether `head`, which has the commit `tip` in its history, undid all of its
+/// work since: whoever did that did not go on with it.
+fn undid(repo: &Path, from: &[String], tip: &str, head: &str) -> bool {
+    from.first()
+        .is_none_or(|base| volee_git::all_taken_back(repo, base, tip, head) != Some(false))
 }
 
 /// The local branch, the last one worked on first, that has every commit of
@@ -675,7 +682,18 @@ pub(crate) fn taken_by_branch(repo: &Path, base: Option<&str>, tip: &str) -> Opt
     let heads: Vec<&str> = others.iter().map(|(at, _)| *at).collect();
     // All at once first: most of the time nobody did.
     carried.by(&heads)?;
-    let whole = |(at, _): &&(&str, &str)| carried.by(&[at]).is_some() && carried.is_in(tip, at);
+    // With the very commits in its history, git tells whether it undid them. A
+    // copy only looks the same: its content is looked for.
+    let mut content = None;
+    let mut still = |at: &str| {
+        if acts::part_of_base(repo, at, tip) {
+            !undid(repo, &from, tip, at)
+        } else {
+            let content = content.get_or_insert_with(|| carried.content(tip));
+            content.as_mut().is_some_and(|content| content.is_in(at))
+        }
+    };
+    let whole = |(at, _): &&(&str, &str)| carried.by(&[at]).is_some() && still(at);
     others
         .iter()
         .find(whole)
@@ -1262,6 +1280,11 @@ mod tests {
         // Seen though neither the base nor the pull requests changed.
         bench.git(&["switch", "-q", "-c", "next"]);
         bench.git(&["commit", "-q", "--allow-empty", "-m", "go on"]);
+        assert_eq!(hint(&bench).taken_by.as_deref(), Some("next"));
+        // With the very commits, it went on though it wrote most of it again.
+        std::fs::write(bench.work.repo.join("a"), "another\n").unwrap();
+        std::fs::write(bench.work.repo.join("b"), "a line of work\n").unwrap();
+        bench.git(&["commit", "-q", "-a", "-m", "write it again"]);
         assert_eq!(hint(&bench).taken_by.as_deref(), Some("next"));
         // On the branch of a mission, a worker that started from it is no taker.
         bench.git(&["branch", "mission/m", "work"]);
