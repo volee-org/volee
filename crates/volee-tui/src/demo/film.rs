@@ -2,6 +2,7 @@
 //! that ends before the morning, and everybody else on the way to what the
 //! demo shows.
 
+use volee_proto::between::{AgentMessage, Delivery, Party};
 use volee_proto::film::{Actor, Film, Moment, What};
 use volee_proto::ui::Place;
 
@@ -211,4 +212,29 @@ pub(super) fn film(now: i64) -> Reel {
             days: 14,
         },
     }
+}
+
+/// The messages of that night, whole.
+pub(super) fn messages(now: i64) -> Vec<AgentMessage> {
+    let party = |name: &str| Party {
+        name: name.to_owned(),
+        session_id: Some(name.to_owned()),
+    };
+    let night = film(now).film.moments.into_iter();
+    night
+        .filter_map(|moment| {
+            let What::Message { id, to, words } = moment.what else {
+                return None;
+            };
+            Some(AgentMessage {
+                id,
+                at: moment.at,
+                from: party(&moment.session_id),
+                to: party(&to),
+                text: words,
+                state: Delivery::Delivered,
+                ..AgentMessage::default()
+            })
+        })
+        .collect()
 }

@@ -154,6 +154,10 @@ impl App {
                     None
                 }
                 Effect::Close(plan, summary) => self.closed(&plan, &summary),
+                Effect::Prepare(ask) => {
+                    self.prepares(ask);
+                    None
+                }
                 Effect::Open(open) => {
                     self.says(
                         "open",
@@ -171,7 +175,6 @@ impl App {
                 | Effect::Tool(_)
                 | Effect::ToTool(_)
                 | Effect::Demo
-                | Effect::Prepare(_)
                 | Effect::KeepLook(_)
                 | Effect::KeepBirds(_)
                 | Effect::KeepSound(_)
@@ -184,6 +187,26 @@ impl App {
         }
         self.arm();
         None
+    }
+
+    /// What would prepare an invented project. Nothing runs and nothing is kept.
+    fn prepares(&mut self, ask: crate::prepare::Ask) {
+        use crate::prepare::{Ask, Said};
+        let said = match ask {
+            Ask::Look(params) => Said::Seen(Box::new(scene::proposal(params.repo))),
+            Ask::Choose(params) if params.never => Said::Done(Acted {
+                ok: true,
+                message: "Never prepared (demo: nothing is kept).".to_owned(),
+            }),
+            Ask::Choose(_) => Said::Done(Acted {
+                ok: true,
+                message: "Each new worktree would get this before its agent (demo: nothing runs)."
+                    .to_owned(),
+            }),
+            // No invented agent waits for its worktree.
+            Ask::GoOn { .. } | Ask::Stop(_) | Ask::GiveUp(_) => return,
+        };
+        self.prepare_said(Ok(said));
     }
 
     fn says(&mut self, title: &str, lines: &[&str]) {
@@ -351,6 +374,14 @@ impl App {
                 let said = scene::between(self.now);
                 let shifts = Vec::new();
                 self.reply(Reply::Between(Ok(crate::talk::Page { said, shifts })))
+            }
+            Call::Message(id) => {
+                let mut said = scene::between(self.now);
+                said.messages.extend(film::messages(self.now));
+                // On the clock of the film.
+                let shift = film::film(self.now).shifts[0];
+                let shifts = vec![shift; said.messages.len() + 1];
+                self.reply(Reply::Message(id, Ok(crate::talk::Page { said, shifts })))
             }
             Call::Film(_) => {
                 let reel = film::film(self.now);

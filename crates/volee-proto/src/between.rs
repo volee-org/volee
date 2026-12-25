@@ -15,13 +15,17 @@ pub const MAX_LIMIT: u32 = 1_000;
 pub const MAX_TEXT: usize = 20_000;
 
 /// Parameters of [`Between`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BetweenParams {
     /// How many messages at most, the newest ones: [`DEFAULT_LIMIT`] when
     /// absent, never more than [`MAX_LIMIT`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    /// Only the message of this id, however old. A daemon that does not know
+    /// this answers the newest ones.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
 }
 
 /// Who writes or receives a message.

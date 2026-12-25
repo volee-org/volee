@@ -29,7 +29,10 @@ pub(crate) async fn between(
     shared: &Arc<Shared>,
     params: BetweenParams,
 ) -> Result<AgentMessages, DaemonError> {
-    let limit = params.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT) as usize;
+    let limit = match params.id {
+        Some(_) => usize::MAX,
+        None => params.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT) as usize,
+    };
     let days = shared.settings.history.days;
     let since = if days == 0 {
         i64::MIN
@@ -60,7 +63,10 @@ pub(crate) async fn between(
             reports_file.map_or_else(Vec::new, |path| crate::reports::read(&path).reports);
         let hidden = hidden(&shared, &store, &people.launches);
         reports.retain(|r| !hidden(&r.child) && !hidden(&r.parent));
-        let (messages, more) = gather(&store, &people, &reports, since, limit, &ignored)?;
+        let (mut messages, more) = gather(&store, &people, &reports, since, limit, &ignored)?;
+        if let Some(id) = &params.id {
+            messages.retain(|message| message.id == *id);
+        }
         Ok::<_, StoreError>(AgentMessages {
             messages,
             more,

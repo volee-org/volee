@@ -487,7 +487,7 @@ impl App {
                 player.playing = moves;
                 self.aviary.stage = None;
             }
-            KeyCode::Enter => self.open_moment(),
+            KeyCode::Enter => return Some(self.open_moment()),
             _ => return self.length_key(code).map(Some),
         }
         Some(None)
@@ -524,25 +524,17 @@ impl App {
     }
 
     /// Opens what the moment is about: the message, the agent, the journal.
-    fn open_moment(&mut self) {
-        let Some(player) = &mut self.aviary.film else {
-            return;
-        };
+    fn open_moment(&mut self) -> Option<Effect> {
+        let player = self.aviary.film.as_mut()?;
         player.playing = false;
         let Some(moment) = player.moment().cloned() else {
-            return self.say("nothing happened yet".to_owned());
+            self.say("nothing happened yet".to_owned());
+            return None;
         };
         match moment.what {
             What::Message { id, .. } => {
-                let page = self.talk.page.as_ref();
-                let found = page.and_then(|p| p.said.messages.iter().position(|m| m.id == id));
-                match found {
-                    Some(_) => {
-                        self.talk_choose(id);
-                        self.open_talk();
-                    }
-                    None => self.say("this message is not among the last ones read".to_owned()),
-                }
+                self.act.busy = Some("reading the message…");
+                return Some(Effect::Call(crate::act::Call::Message(id)));
             }
             _ if self.agent(&moment.session_id).is_some() => {
                 self.selected = Some(moment.session_id);
@@ -551,6 +543,7 @@ impl App {
             }
             _ => self.say("this agent is not there any more".to_owned()),
         }
+        None
     }
 
     fn film_said(player: &film::Player, wide: bool, since: &str) -> String {

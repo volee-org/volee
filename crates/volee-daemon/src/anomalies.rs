@@ -43,6 +43,7 @@ pub(crate) async fn list(shared: &Arc<Shared>) -> Result<AnomalyList, DaemonErro
         shared,
         BetweenParams {
             limit: Some(MAX_LIMIT),
+            id: None,
         },
     )
     .await?

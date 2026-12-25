@@ -611,13 +611,6 @@ fn the_film_is_read_from_the_last_time_plays_and_gives_the_birds_back() {
 fn the_film_holds_goes_back_and_opens_its_moment() {
     let mut app = app(snapshot());
     let (from, to) = worker(&app.snapshot);
-    app.talked(Ok(page(vec![message(
-        "m1",
-        &from,
-        &to,
-        "Done.\nAll of it.",
-        app.now,
-    )])));
     draw_at(&mut app, (100, 30));
     let reel = film_of(&mut app);
     app.filmed(Ok(reel));
@@ -631,10 +624,19 @@ fn the_film_holds_goes_back_and_opens_its_moment() {
     assert!(seen(&mut app, (100, 30)).contains("waited for you"));
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.overlay, Some(Overlay::Card));
-    assert_eq!(app.selected, Some(from));
+    assert_eq!(app.selected.as_ref(), Some(&from));
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Right);
-    press(&mut app, KeyCode::Enter);
+    // The message is read by its id: the last ones may not have it.
+    let read = |app: &mut App, id: &str, read| {
+        let asked = press(app, KeyCode::Enter);
+        assert_eq!(asked, Some(Effect::Call(Call::Message("m1".to_owned()))));
+        app.reply(crate::act::Reply::Message(id.to_owned(), read));
+    };
+    read(&mut app, "m1", Ok(page(Vec::new())));
+    assert!(seen(&mut app, (100, 30)).contains("no longer has this message"));
+    let whole = message("m1", &from, &to, "Done.\nAll of it.", NOW);
+    read(&mut app, "m1", Ok(page(vec![whole])));
     assert!(seen(&mut app, (100, 30)).contains("All of it."));
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Left);

@@ -26,6 +26,9 @@ pub(crate) enum PrepareCommand {
     Show {
         /// A repository of the configuration, or a directory; this one without.
         project: Option<String>,
+        /// What the worktree of this agent, which waits, would get.
+        #[arg(long, value_name = "AGENT")]
+        agent: Option<String>,
     },
     /// Agree to what prepares a project: its commands then run in each new
     /// worktree before the agent. The first call shows it and keeps nothing;
@@ -108,6 +111,20 @@ fn waiting(name: &str) -> Result<Preparation> {
     }
 }
 
+/// The project asked about, and the launch that waits when an agent is named.
+fn place(
+    setup: &Setup,
+    project: Option<&str>,
+    agent: Option<&str>,
+) -> Result<(PathBuf, Option<String>)> {
+    let waits = agent.map(waiting).transpose()?;
+    let repo = match (&waits, project) {
+        (Some(waits), None) => waits.repo.clone(),
+        _ => folder(setup, project)?,
+    };
+    Ok((repo, waits.map(|waits| waits.launch)))
+}
+
 /// A preparation of an agent: what is said of it.
 fn acted(acted: &volee_proto::act::Acted) -> Result<String> {
     if !acted.ok {
@@ -125,12 +142,9 @@ pub(crate) fn run(command: PrepareCommand) -> Result<()> {
         launch::prepare::resume(&setup, launch, without).map_err(anyhow::Error::msg)
     };
     let said = match command {
-        PrepareCommand::Show { project } => {
-            let repo = folder(&setup, project.as_deref())?;
-            shown(&call::<PrepareLook>(
-                &setup,
-                LookParams { repo, launch: None },
-            )?)
+        PrepareCommand::Show { project, agent } => {
+            let (repo, launch) = place(&setup, project.as_deref(), agent.as_deref())?;
+            shown(&call::<PrepareLook>(&setup, LookParams { repo, launch })?)
         }
         PrepareCommand::Agree {
             project,
@@ -139,12 +153,7 @@ pub(crate) fn run(command: PrepareCommand) -> Result<()> {
             agent,
             shown: code,
         } => {
-            let waits = agent.as_deref().map(waiting).transpose()?;
-            let repo = match (&waits, &project) {
-                (Some(waits), None) => waits.repo.clone(),
-                _ => folder(&setup, project.as_deref())?,
-            };
-            let launch = waits.map(|waits| waits.launch);
+            let (repo, launch) = place(&setup, project.as_deref(), agent.as_deref())?;
             let look = LookParams {
                 repo,
                 launch: launch.clone(),

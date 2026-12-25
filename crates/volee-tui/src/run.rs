@@ -981,8 +981,16 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             .map(|page| Reply::Journal(page.entries)),
             Call::Between(limit) => {
                 let _ = sender.send(Message::Reply(Box::new(Reply::Between(between(
-                    &socket, limit, quick,
+                    &socket,
+                    Some(limit),
+                    None,
+                    quick,
                 )))));
+                return;
+            }
+            Call::Message(id) => {
+                let read = between(&socket, None, Some(id.clone()), slow);
+                let _ = sender.send(Message::Reply(Box::new(Reply::Message(id, read))));
                 return;
             }
             Call::Film(since) => {
@@ -1204,10 +1212,16 @@ pub(crate) fn shift(at: i64) -> i32 {
     local.map_or(0, |t| t.offset().fix().local_minus_utc())
 }
 
-/// The messages between agents, with the clock of this machine.
-fn between(socket: &Path, limit: u32, quick: Duration) -> Result<crate::talk::Page, String> {
-    let params = volee_proto::between::BetweenParams { limit: Some(limit) };
-    let said = blocking::call::<volee_proto::between::Between>(socket, params, quick)
+/// The messages between agents, or the one of this id, with the clock of this
+/// machine.
+fn between(
+    socket: &Path,
+    limit: Option<u32>,
+    id: Option<String>,
+    patience: Duration,
+) -> Result<crate::talk::Page, String> {
+    let params = volee_proto::between::BetweenParams { limit, id };
+    let said = blocking::call::<volee_proto::between::Between>(socket, params, patience)
         .map_err(|error| error.to_string())?;
     let shifts = said.messages.iter().map(|m| shift(m.at));
     let shifts = shifts.chain([shift(now())]).collect();

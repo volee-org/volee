@@ -1071,6 +1071,22 @@ async fn what_agents_write_to_one_another_is_read_when_asked() {
     assert_eq!(message.to.session_id.as_deref(), Some("s-coord"));
     assert_eq!(message.mission.as_deref(), Some("refunds"));
     assert_eq!(message.text, "Which currency?\nEuros?");
+    // One is read by its id, however many came after it.
+    let mut last = sent.clone();
+    last["tool_input"]["message"] = json!("Later.");
+    post(running.addr, "PreToolUse", &last).await;
+    let read = async |limit, id: Option<&str>| {
+        let id = id.map(str::to_owned);
+        let call = running.client.call::<Between>(BetweenParams { limit, id });
+        let messages = call.await.unwrap().messages;
+        messages.into_iter().map(|m| m.text).collect::<Vec<_>>()
+    };
+    assert_eq!(read(Some(1), None).await, ["Later."]);
+    assert_eq!(
+        read(Some(1), Some(&message.id)).await,
+        [message.text.as_str()]
+    );
+    assert_eq!(read(None, Some("event-0")).await, [""; 0]);
 }
 
 fn files_named(dir: &std::path::Path, name: &str) -> Vec<std::path::PathBuf> {

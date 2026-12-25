@@ -130,6 +130,14 @@ pub(crate) fn delivery(message: &AgentMessage) -> &'static str {
     }
 }
 
+/// The window of the message at `place`.
+fn whole(page: &Page, place: usize) -> Mode {
+    Mode::Message {
+        message: Box::new(page.said.messages[place].clone()),
+        when: format!("{} {}", page.day(place), page.time(place)),
+    }
+}
+
 impl App {
     /// Whether « Between agents » is on screen.
     pub(crate) fn talking(&self) -> bool {
@@ -256,13 +264,29 @@ impl App {
         if let Some(place) = self.talk_at()
             && let Some(page) = &self.talk.page
         {
-            let message = page.said.messages[place].clone();
-            let when = format!("{} {}", page.day(place), page.time(place));
+            let mode = whole(page, place);
             self.act.scroll = 0;
-            self.act.mode = Mode::Message {
-                message: Box::new(message),
-                when,
-            };
+            self.act.mode = mode;
+        }
+    }
+
+    /// The message `id` that the film shows, read by itself: it may be older
+    /// than those of the tab.
+    pub(crate) fn message_read(&mut self, id: &str, read: Result<Page, String>) {
+        self.act.busy = None;
+        // The person went elsewhere meanwhile.
+        if !self.birds_shown() || self.act.mode != Mode::None {
+            return;
+        }
+        match read {
+            Ok(page) => match page.said.messages.iter().position(|m| m.id == id) {
+                Some(place) => {
+                    self.act.scroll = 0;
+                    self.act.mode = whole(&page, place);
+                }
+                None => self.say("volee no longer has this message".to_owned()),
+            },
+            Err(why) => self.say(why),
         }
     }
 }

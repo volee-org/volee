@@ -34,7 +34,7 @@ pub(crate) async fn film(shared: &Arc<Shared>, params: FilmParams) -> Result<Fil
     let days = shared.settings.history.days;
     // The messages are read as the interface shows them.
     let limit = Some(MAX_LIMIT);
-    let messages = crate::between::between(shared, BetweenParams { limit })
+    let messages = crate::between::between(shared, BetweenParams { limit, id: None })
         .await?
         .messages;
     let snapshot = shared

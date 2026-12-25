@@ -566,7 +566,8 @@ impl App {
                 Phase::Queued | Phase::Running | Phase::Ready => Status::Working,
                 Phase::Asks => Status::Question,
                 Phase::Failed => Status::Failed,
-                Phase::Cancelled => Status::Gone,
+                // Its worktree is there, and what becomes of it is asked.
+                Phase::Cancelled => Status::Waiting,
             };
         }
         if let Some(held) = self.decision(&agent.session_id) {

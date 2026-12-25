@@ -62,6 +62,8 @@ pub enum Call {
     Journal,
     /// The last messages between agents.
     Between(u32),
+    /// One message between agents, by its id.
+    Message(String),
     /// What happened since a moment, for the film of the birds.
     Film(i64),
     /// The worktrees.
@@ -135,6 +137,8 @@ pub enum Reply {
     Journal(Vec<JournalLine>),
     /// The messages between agents, or why there are none.
     Between(Result<crate::talk::Page, String>),
+    /// The message of this id, alone on its page, or why it is not read.
+    Message(String, Result<crate::talk::Page, String>),
     /// The film of the birds, or why there is none.
     Film(Result<crate::aviary::Reel, String>),
     /// The worktrees.
@@ -1820,6 +1824,7 @@ impl App {
                 }
             }
             Reply::Between(read) => self.talked(read),
+            Reply::Message(id, read) => self.message_read(&id, read),
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
                 self.act.journal = entries;

@@ -83,14 +83,19 @@ pub(crate) fn words(view: &Preparation) -> String {
     }
 }
 
-/// The requests for the person, one per card that waits for them. One they
-/// stopped themselves does not ring: its card says it.
+/// Whether `card` is about a preparation the person stopped themselves: it waits
+/// for an answer like another, and calls nobody.
+pub(crate) fn is_quiet(card: &DecisionCard) -> bool {
+    card.id.starts_with(CARD_PREFIX) && card.tool_input["quiet"] == true
+}
+
+/// The requests for the person, one per card that waits for them.
 pub(crate) fn requests(cards: &[UiAgent]) -> Vec<DecisionCard> {
     cards
         .iter()
         .filter_map(|agent| {
             let view = agent.preparation.as_ref()?;
-            if !matches!(view.phase, Phase::Asks | Phase::Failed) {
+            if !view.phase.needs_the_person() {
                 return None;
             }
             let summary = words(view);
@@ -99,7 +104,10 @@ pub(crate) fn requests(cards: &[UiAgent]) -> Vec<DecisionCard> {
                 kind: DecisionKind::Question,
                 session_id: agent.session_id.clone(),
                 tool_name: "volee prepare".to_owned(),
-                tool_input: json!({ "launch": view.launch }),
+                tool_input: json!({
+                    "launch": view.launch,
+                    "quiet": view.phase == Phase::Cancelled,
+                }),
                 suggestions: Vec::new(),
                 // An interface that does not know preparations shows this.
                 questions: json!([{ "question": summary, "header": "prepare", "options": [] }]),
@@ -174,12 +182,7 @@ mod tests {
             let (cards, _) = agents(&[view(phase)], &[record("l1")], &[]);
             requests(&cards)
         };
-        for phase in [
-            Phase::Queued,
-            Phase::Running,
-            Phase::Ready,
-            Phase::Cancelled,
-        ] {
+        for phase in [Phase::Queued, Phase::Running, Phase::Ready] {
             assert_eq!(asked(phase), []);
         }
         let failed = asked(Phase::Failed);
@@ -189,5 +192,11 @@ mod tests {
                 .contains("bun install failed, exit code 1")
         );
         assert_eq!(asked(Phase::Asks).len(), 1);
+        // Stopped by the person: they still choose what becomes of it, and
+        // nothing rings.
+        let stopped = asked(Phase::Cancelled);
+        assert!(is_quiet(&stopped[0]) && !is_quiet(&failed[0]));
+        assert!(!crate::notify::is_news(None, &stopped[0], 0));
+        assert!(crate::notify::is_news(None, &failed[0], 0));
     }
 }

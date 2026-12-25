@@ -430,6 +430,31 @@ pub(super) fn review() -> ReviewView {
     }
 }
 
+/// What would prepare an invented project.
+pub(super) fn proposal(repo: std::path::PathBuf) -> volee_proto::prepare::Proposal {
+    let install = vec!["bun install --frozen-lockfile".to_owned()];
+    volee_proto::prepare::Proposal {
+        name: repo
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        repo,
+        guessed: install.clone(),
+        commands: install,
+        scripts: vec![volee_proto::prepare::ScriptLine {
+            file: "package.json".to_owned(),
+            name: "postinstall".to_owned(),
+            command: "bun scripts/generate-types.ts".to_owned(),
+        }],
+        settings: ["bun.lock", "package.json", "scripts/generate-types.ts"]
+            .map(str::to_owned)
+            .to_vec(),
+        offered: vec![".env.local".to_owned()],
+        token: "demo".to_owned(),
+        ..volee_proto::prepare::Proposal::default()
+    }
+}
+
 /// What the invented agents wrote to one another.
 pub(super) fn between(now: i64) -> AgentMessages {
     let message = |id: &str, minutes: i64, from: &str, to: &str, mission: bool, text: &str| {

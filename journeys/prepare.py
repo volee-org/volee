@@ -157,6 +157,9 @@ def run(j):
               ui.sees("needs your yes", timeout=30), ui.screen())
     j.check("nothing ran in its worktree", not os.path.exists(os.path.join(tree(two), "node_modules")))
     j.check("no agent started", listed_session(j, two) is None)
+    said = j.volee("prepare", "show", "--agent", two).stdout
+    j.check("`show --agent` says what changed, before any yes",
+            "WHAT CHANGED" in said and "echo no compiler" in said, said)
     ui.keys("/")
     ui.type(two)
     ui.keys("Enter")
@@ -212,6 +215,13 @@ def run(j):
     j.check("no process of it is left", j.wait(lambda: not processes(marker), 10),
             processes(marker))
     ui.show("a preparation that was stopped")
+    ui.keys("Escape")
+    j.check("its card stays, and counts among what waits",
+            ui.sees("stopped by you", "1 waits for you") and "ended session" not in ui.screen(),
+            ui.screen())
+    ui.show("the card of one that was stopped")
+    ui.keys("Enter")
+    j.require("Enter opens it again", ui.sees("x give"), ui.screen())
     time.sleep(1)
     ui.keys("x")
     j.check("x gives it up, with its empty worktree", j.wait(

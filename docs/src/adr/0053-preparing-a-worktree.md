@@ -74,7 +74,8 @@ takes the disk is npm, and what is built: `target`, `.next`.
 - **Never agreed: as before.** The agent starts without a preparation and volee
   says that it could have one. **Agreed, then changed: the agent waits.** It is
   a request like another: the badge, `f2`, the sound. The agent above it hears
-  that its worker did not start, and why.
+  that its worker did not start, and why. One the person stopped waits for their
+  answer too, and rings nobody.
 - **A failure is seen and the agent does not start.** The card has the reason and
   the last lines printed. The person tries again, starts it without, or gives it
   up; its worktree then goes only when nothing was done in it. A folder is

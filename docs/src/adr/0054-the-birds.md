@@ -60,8 +60,17 @@ out of five at work, 20 seconds each), 0.23.1 before, this screen after:
 
 At 80x24 the birds write 2, 6 and 13 kB/s. Closed, the screen costs nothing: the Tree is
 as before, and with everybody at rest not a byte is written in ten seconds. The film
-is the most expensive: 125 kB/s and 5 % of a core for its half minute, nothing once it
-ends. For it the daemon reads a day in 12 ms out of 20,000 stored events, and a week in
+is the most expensive. The night of `volee demo`, ten birds, 34 seconds, on a terminal that
+draws octants (measured on 2026-12-25):
+
+| Terminal | On average | The busiest second | Of a core |
+| --- | --- | --- | --- |
+| 80x24 | 53 kB/s | 99 kB/s | 2.0 % |
+| 100x30 | 56 kB/s | 109 kB/s | 2.8 % |
+| 190x50 | 122 kB/s | 235 kB/s | 4.5 % |
+
+With half blocks it is a fifth less. A real night with more birds writes more. Once it
+ends, not a byte is written. For it the daemon reads a day in 12 ms out of 20,000 stored events, and a week in
 0.6 s out of 200,000.
 
 ## Consequences

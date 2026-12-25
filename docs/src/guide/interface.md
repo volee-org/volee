@@ -708,7 +708,7 @@ When a command fails, or when volee is stopped or updated while it runs, the age
 does not start. `↵` on its card shows the reason
 and the last lines printed: `r` tries again, `s` starts the agent without, `x`
 gives it up, and its worktree goes only when nothing was done in it. `c` stops a
-preparation that runs.
+preparation that runs; its agent then waits for the same answer, without a sound.
 
 Files of production and staging (`.env.production`, `.env.prd`, `.env.uat`, anything
 with `prod` in its name), keys and

@@ -199,3 +199,25 @@ fn the_window_closes_when_the_agent_starts() {
     app.take(next);
     assert_eq!(app.act.mode, Mode::None);
 }
+
+/// Its worktree is there, and `r`, `s` or `x` is asked.
+#[test]
+fn one_that_was_stopped_or_failed_stays_in_the_views() {
+    for phase in [Phase::Cancelled, Phase::Failed] {
+        let mut app = app(phase);
+        let mut facts = app.snapshot.clone();
+        // As the daemon says it when the agent works in no worktree yet.
+        facts.agents.last_mut().unwrap().kept = false;
+        app.take(facts);
+        let agent = app.agent("launch:l1").unwrap();
+        assert!(app.listed(agent), "{phase:?}");
+        assert!(app.own_status(agent).waits_for_you());
+        for view in ['1', '2'] {
+            press(&mut app, KeyCode::Char(view));
+            assert!(
+                screen(&mut app, 190, 50).contains("fix"),
+                "{phase:?} {view}"
+            );
+        }
+    }
+}
