@@ -204,14 +204,7 @@ pub(crate) fn start(
 ) -> Option<(Arc<Ui>, tokio::task::JoinHandle<()>)> {
     let agents = agents?;
     let store = database.and_then(|database| match Store::open(database) {
-        Ok(store) => {
-            match crate::launches::find_left(&store) {
-                Ok(0) => {}
-                Ok(found) => tracing::info!(found, "the journal says who left these workers"),
-                Err(error) => tracing::warn!(%error, "cannot look for who left the workers"),
-            }
-            Some(Mutex::new(store))
-        }
+        Ok(store) => Some(Mutex::new(store)),
         Err(error) => {
             tracing::warn!(%error, "the interface cannot read hook events");
             None
