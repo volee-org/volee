@@ -34,6 +34,7 @@ mod letters;
 mod notices;
 mod notify;
 mod overlap;
+mod places;
 mod project_acts;
 mod questions;
 mod reach;

@@ -269,7 +269,9 @@ the rail until it arrived:
 - **NOT arrived**, with the reason. The text comes back in the window.
 
 A message is never sent twice, even when the daemon stops in the middle. An
-agent of a closed mission gets nothing. The Journal says how each message
+agent of a closed mission gets nothing. A worker its coordinator released is
+started again only when its directory is still there and no other worker has it:
+it then has its place again. Otherwise the message is refused, and says why. The Journal says how each message
 went, without its words. From a shell: [`volee tell`](cli.md).
 
 ## Resuming the agents that were cut

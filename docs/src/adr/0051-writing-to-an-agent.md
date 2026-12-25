@@ -41,7 +41,10 @@ it saved.
   hours; a proof that comes late still wins.
 - **Handed over once.** The message is marked `sent` in the database before a
   byte leaves. A daemon that dies right after hands nothing over again: it only
-  looks for the proof. A stopped session is resumed in one attempt. To send
+  looks for the proof. A stopped session is resumed in one attempt. A
+  released worker ([0050](0050-one-branch-per-mission.md)) is resumed only in a
+  directory that is there and that no other worker has. It then has its place
+  again, given under the lock that gives the places. To send
   again is the person's choice, and another message.
 - **Never into a question.** A session that asks a permission, a question or
   shows a dialog gets nothing until it is answered; the message waits and says

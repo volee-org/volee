@@ -165,6 +165,9 @@ pub(crate) struct Digest {
     pub(crate) ended: Option<Ended>,
     /// The `SessionEnd` it said, while it did not start again.
     pub(crate) left: Option<Left>,
+    /// Whether an end of its last start would be in `left`: not in a summary
+    /// an older volee kept, which does not say it.
+    pub(crate) tells_ends: bool,
     /// When its last ends that were not the person's word were, the newest
     /// last: they still tell of the others that ended then once it runs again.
     pub(crate) cuts: Vec<i64>,
@@ -205,6 +208,7 @@ impl Digest {
     pub(crate) fn take(&mut self, event: &HookEvent) {
         if self.events == 0 {
             self.worked_at = Some(BTreeSet::new());
+            self.tells_ends = true;
         }
         self.upto = event.seq;
         self.events += 1;
@@ -237,6 +241,7 @@ impl Digest {
             "SessionStart" | "UserPromptSubmit" | "PreToolUse"
         ) {
             self.left = None;
+            self.tells_ends = true;
         }
         match event.event.as_str() {
             "SessionStart" => {

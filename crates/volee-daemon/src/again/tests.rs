@@ -152,6 +152,7 @@ impl World {
         });
         digest.started_in = Some(cwd.display().to_string());
         digest.effort = Some("high".to_owned());
+        digest.tells_ends = true;
         digest.ended = Some(Ended {
             at: NOW - 3 * HOUR,
             ..Ended::default()
@@ -362,5 +363,60 @@ fn a_worker_of_the_branch_of_its_mission_goes_on_in_its_place_until_it_is_done()
     std::fs::remove_dir_all(&folder).unwrap();
     assert!(world.cannot().contains("no longer exists"));
     world.launches[0].done_at = Some(NOW);
+    assert_eq!(world.rows(), []);
+}
+
+/// A summary kept by a volee before 0.24, without the fields it did not have.
+fn as_before(digest: &Digest) -> Digest {
+    let mut body = serde_json::to_value(digest).unwrap();
+    for field in ["left", "cuts", "started_in", "effort", "tells_ends"] {
+        body.as_object_mut().unwrap().remove(field);
+    }
+    serde_json::from_value(body).unwrap()
+}
+
+#[test]
+fn an_end_an_older_volee_heard_is_asked_never_taken_for_a_cut() {
+    let mut world = World::new();
+    world.digest.left.as_mut().unwrap().reason = Some("prompt_input_exit".to_owned());
+    assert_eq!(world.rows(), [], "the person ended it");
+    world.digest = as_before(&world.digest);
+    for (event, life) in [
+        ("SessionEnd", RESTARTED),
+        // A hook of the session that came in after its end.
+        ("SubagentStop", RESTARTED),
+        ("SessionEnd", UP),
+    ] {
+        world.digest.last.as_mut().unwrap().event = event.to_owned();
+        world.life = life;
+        let row = world.rows().remove(0).0;
+        assert!(matches!(row.hold, Some(Hold::Ask(_))), "{event}: {row:?}");
+    }
+}
+
+#[test]
+fn a_worker_whose_start_an_older_volee_heard_goes_on_where_it_worked() {
+    let mut world = World::new();
+    let folder = world.dir.path().join("api");
+    std::fs::create_dir(&folder).unwrap();
+    world.digest = as_before(&world.digest);
+    world.digest.worked_in = Some(folder.display().to_string());
+    assert_eq!(world.rows().remove(0).0.cwd, folder);
+}
+
+#[test]
+fn a_released_worker_is_not_there_even_linked_by_hand() {
+    let mut world = World::new();
+    world.launches[0].done_at = Some(NOW);
+    world.roles.roles.push(RoleRecord {
+        session_id: "s-api".to_owned(),
+        name: None,
+        role: Role::Worker {
+            mission: Some("refunds".to_owned()),
+            lead: None,
+        },
+        source: RoleSource::Linked,
+        at: NOW,
+    });
     assert_eq!(world.rows(), []);
 }

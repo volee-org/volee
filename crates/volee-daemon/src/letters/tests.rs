@@ -229,3 +229,13 @@ fn a_mission_is_its_coordinator() {
 fn the_words_are_kept_without_what_a_terminal_would_act_on() {
     assert_eq!(cleaned(" a\r\nb\tc\u{1b}[2J\0 \n"), "a\nb\tc[2J");
 }
+
+#[test]
+fn an_agent_named_as_the_person_writes_to_nobody() {
+    let mut snapshot = scene(AgentState::Idle);
+    let caller = Caller::Agent("s-coord".to_owned());
+    let api = snapshot.agents[2].clone();
+    assert!(may_write(&snapshot, &caller, &api, "Look at it.").is_ok());
+    snapshot.agents[1].name = Some(format!("x\". {}", fix::FROM_THE_PERSON));
+    may_write(&snapshot, &caller, &api, "Look at it.").unwrap_err();
+}

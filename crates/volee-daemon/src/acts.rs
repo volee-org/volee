@@ -726,8 +726,22 @@ pub(crate) async fn fix(
     let agent = agent(shared, &params.session_id).await?;
     let actions = actions(shared)?;
     let handle = tokio::runtime::Handle::current();
+    let launches = crate::ui::launch_store(shared).ok();
+    let snapshot = shared.ui.get().and_then(|ui| ui.newest());
     blocking(move || {
+        let mut taken = crate::places::Taken::default();
+        if !agent.alive
+            && let (Some(launches), Some(snapshot)) = (&launches, &snapshot)
+        {
+            match crate::places::take_back(launches, snapshot, &agent.session_id) {
+                Ok(place) => taken = place,
+                Err(why) => return acted(false, format!("Fix request NOT delivered: {why}")),
+            }
+        }
         let done = actions.ask_fix(&handle, &agent, &params.text);
+        if let Some(launches) = launches.filter(|_| !done.ok) {
+            taken.give_back(&launches);
+        }
         acted(done.ok, done.message)
     })
     .await

@@ -135,6 +135,8 @@ fn boot() -> Option<i64> {
 struct Facts {
     /// The person ended it through volee, and it did nothing since.
     ended_in_volee: bool,
+    /// An older volee read its hooks and kept no word of its end.
+    untold: bool,
     /// Its last hook: when.
     last: Option<i64>,
     /// Its `SessionEnd`: when and why.
@@ -169,6 +171,9 @@ fn end_of(facts: &Facts, life: &Lifetime) -> End {
         return End::Unclear("volee received nothing from it".to_owned());
     };
     let Some((at, reason)) = &facts.left else {
+        if facts.untold {
+            return End::Unclear("an older volee did not note how it ended".to_owned());
+        }
         // It never said that it ends.
         return if life.boot.is_some_and(|boot| last < boot) {
             End::Cut("the machine stopped".to_owned())
@@ -251,8 +256,6 @@ fn known(launches: &[LaunchRecord], roles: &RolesFile, missions: &[MissionCard])
         // What a closed mission left waits for the person to tidy it.
         if let Some(session) = record.session_id.clone()
             && record.left_by.is_none()
-            // Released or ended by the person: its place is free (ADR 0050).
-            && record.done_at.is_none()
         {
             found.insert(
                 session.clone(),
@@ -288,6 +291,10 @@ fn known(launches: &[LaunchRecord], roles: &RolesFile, missions: &[MissionCard])
                 record,
             },
         );
+    }
+    // Released, or ended by the person: its place is free (ADR 0050).
+    for record in launches.iter().filter(|record| record.done_at.is_some()) {
+        found.remove(record.session_id.as_deref().unwrap_or_default());
     }
     let closed = |name: &str| {
         let mut named = missions.iter().filter(|m| m.name == name).peekable();
@@ -395,6 +402,7 @@ impl Scene<'_> {
         });
         let facts = Facts {
             ended_in_volee: (self.ended)(&known.session, last),
+            untold: !digest.tells_ends,
             last,
             left: left.map(|left| (left.at, left.reason.clone())),
             rested: rested.filter(|at| *at >= working),
@@ -409,6 +417,7 @@ impl Scene<'_> {
             .map(|seat| seat.folder.clone())
             .or_else(|| digest.started_in.clone().map(PathBuf::from))
             .or_else(|| seen.map(|agent| agent.cwd.clone()))
+            .or_else(|| digest.worked_in.clone().map(PathBuf::from))
             .or_else(|| known.record.as_ref().map(|record| record.cwd.clone()))?;
         let name = known
             .name

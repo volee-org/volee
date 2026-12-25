@@ -35,9 +35,10 @@ use volee_proto::letters::{
 };
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
-use volee_proto::records::{EndingParams, RecordsEnding};
+use volee_proto::records::{EndingParams, LaunchRecord, RecordsEnding, Seat};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
-use volee_proto::ui::UiSubscribe;
+use volee_proto::trees::MissionSeat;
+use volee_proto::ui::{Place, UiSubscribe};
 use volee_store::{NewLetter, Store};
 
 const TOKEN: &str = "letters-test-token";
@@ -625,4 +626,142 @@ async fn an_agent_left_ended_is_no_longer_to_resume() {
     assert!(listed(false).await);
     // Said for itself, not when something else of the snapshot moves.
     assert!(since.elapsed() < Duration::from_secs(20));
+}
+
+/// A worker released by its coordinator keeps its conversation, not its place
+/// (ADR 0050): a message starts it again only when nobody else has it, and
+/// then it has it again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_released_worker_is_started_again_only_in_a_place_nobody_has() {
+    let place = tempfile::tempdir().unwrap();
+    let folder = place.path().join("refunds");
+    std::fs::create_dir(&folder).unwrap();
+    let put = |store: &Store, session: &str, name: &str, done_at: Option<i64>| {
+        let record = LaunchRecord {
+            id: format!("l-{name}"),
+            kind: Place::Worker,
+            name: name.to_owned(),
+            session_id: Some(session.to_owned()),
+            seat: Some(Seat {
+                folder: folder.clone(),
+                mission_folder: folder.clone(),
+                ..Seat::default()
+            }),
+            done_at,
+            ..LaunchRecord::default()
+        };
+        let body = serde_json::to_string(&record).unwrap();
+        store.put_launch(&record.id, &body, 1).unwrap();
+    };
+    let running = start(AgentState::Stopped, |store| {
+        put(store, "s-api", "api", Some(1));
+        put(store, "s-next", "next", None);
+    })
+    .await;
+    let refused = running.send("k1", None).await.refused.unwrap_or_default();
+    assert!(refused.contains("next works in"), "{refused}");
+    let path = Paths::rooted(running.root.join("volee")).database();
+    let store = Store::open(&path).unwrap();
+    let done = |store: &Store| {
+        let bodies = store.open_launches().unwrap();
+        let mut records = bodies
+            .iter()
+            .map(|body| serde_json::from_str::<LaunchRecord>(body).unwrap());
+        records.find(|r| r.name == "api").unwrap().done_at
+    };
+    assert_eq!(done(&store), Some(1));
+    // The other is released too.
+    put(&store, "s-next", "next", Some(2));
+    let sent = running.send("k2", None).await;
+    assert!(sent.refused.is_none(), "{sent:?}");
+    running.letter(|l| l.via.is_some()).await;
+    assert_eq!(running.resumed().len(), 1);
+    assert_eq!(done(&store), None, "it has its place again");
+    std::fs::remove_dir(&folder).unwrap();
+    let refused = running.send("k3", None).await.refused.unwrap_or_default();
+    assert!(refused.contains("no longer exists"), "{refused}");
+    assert_eq!(running.resumed().len(), 1);
+}
+
+/// A message to a released worker and the launch of another, at the same
+/// moment: one of them has the worktree of the mission, never both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_message_and_a_launch_never_share_a_place() {
+    let running = start(AgentState::Stopped, |store| {
+        let coordinator = LaunchRecord {
+            id: "l-coord".to_owned(),
+            kind: Place::Mission,
+            name: "refunds".to_owned(),
+            mission: Some("refunds".to_owned()),
+            trees: Some(Vec::new()),
+            ..LaunchRecord::default()
+        };
+        let body = serde_json::to_string(&coordinator).unwrap();
+        store.put_launch(&coordinator.id, &body, 1).unwrap();
+    })
+    .await;
+    let path = Paths::rooted(running.root.join("volee")).database();
+    let store = Store::open(&path).unwrap();
+    let put = |record: &LaunchRecord| {
+        let body = serde_json::to_string(record).unwrap();
+        store.put_launch(&record.id, &body, 1).unwrap();
+    };
+    let worker = |name: &str, session: Option<&str>| LaunchRecord {
+        id: format!("l-{name}"),
+        kind: Place::Worker,
+        name: name.to_owned(),
+        session_id: session.map(str::to_owned),
+        mission: Some("refunds".to_owned()),
+        cwd: running.work.clone(),
+        ..LaunchRecord::default()
+    };
+    let api = worker("api", Some("s-api"));
+    let api = running.client.call::<MissionSeat>(api).await.unwrap();
+    let folder = api.seat.clone().unwrap().folder;
+    let socket = running.root.join("volee/volee.sock");
+    let other = Client::connect(&socket).await.unwrap();
+    let (mut back, mut given) = (0, 0);
+    for round in 0..8 {
+        put(&LaunchRecord {
+            done_at: Some(1),
+            ..api.clone()
+        });
+        let (before, key) = (running.resumed().len(), format!("k{round}"));
+        let next = worker(&format!("w{round}"), None);
+        // Each is first in turn, by less and less.
+        let later = |mine: bool| Duration::from_millis(if mine { 60 / (round / 2 + 1) } else { 0 });
+        let (sent, next) = tokio::join!(
+            async {
+                tokio::time::sleep(later(round % 2 == 0)).await;
+                running.send(&key, None).await
+            },
+            async {
+                tokio::time::sleep(later(round % 2 == 1)).await;
+                other.call::<MissionSeat>(next).await.unwrap()
+            }
+        );
+        if let Some(letter) = sent.letter {
+            for _ in 0..TRIES {
+                let all = running.letters().await;
+                let now = all.iter().find(|l| l.id == letter.id).unwrap();
+                if now.state != LetterState::Waiting && (now.via.is_some() || now.why.is_some()) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        }
+        let resumed = running.resumed().len() > before;
+        let has_it = next.seat.as_ref().unwrap().folder == folder;
+        assert!(resumed != has_it, "round {round}: {resumed} {has_it}");
+        if resumed {
+            back += 1;
+        } else {
+            given += 1;
+        }
+        put(&LaunchRecord {
+            done_at: Some(1),
+            ..next
+        });
+    }
+    assert!(back > 0 && given > 0, "{back} {given}");
 }

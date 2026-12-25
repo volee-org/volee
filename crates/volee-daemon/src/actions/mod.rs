@@ -609,13 +609,17 @@ impl Actions {
         self.handing.release(session, started)
     }
 
-    /// Whether the transcript of `session` shows that the agent took the text
-    /// that carries `nonce`.
-    pub(crate) fn transcript_took(&self, cwd: &Path, session: &str, nonce: &str) -> bool {
-        self.projects
-            .as_deref()
-            .and_then(|projects| crate::transcript::locate(projects, cwd, session))
-            .is_some_and(|path| crate::transcript::took(&path, nonce))
+    /// Whether the transcript of `session` shows by now that the agent took
+    /// the text that carries `nonce`.
+    pub(crate) fn transcript_took(
+        &self,
+        search: &mut crate::transcript::Search,
+        cwd: &Path,
+        session: &str,
+        nonce: &str,
+    ) -> bool {
+        let projects = self.projects.as_deref();
+        search.look(|| crate::transcript::locate(projects?, cwd, session), nonce)
     }
 
     /// Gives `parent` a report on the agents under it, waking it: on its

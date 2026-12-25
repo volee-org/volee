@@ -18,7 +18,7 @@
 //!
 //! Everything that decides is pure: [`step`], [`doubt`], [`may_write`].
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -36,8 +36,10 @@ use crate::actions::fix::{self, Handed};
 use crate::acts::{caller_of, now_ms};
 use crate::delegation::{self, Caller};
 use crate::error::DaemonError;
+use crate::places;
 use crate::server::Shared;
 use crate::support::blocking;
+use crate::transcript::Search;
 
 /// A message that waited this long will not leave; one handed over this long
 /// ago without a proof did not arrive.
@@ -206,16 +208,18 @@ pub(crate) fn may_write(
              agent only to those under it. Between running agents, use SendMessage"
         ));
     }
-    if fix::signs_as_the_person(text) {
+    let writer = snapshot.agents.iter().find(|a| a.session_id == *id);
+    let from = writer.map_or_else(|| id.clone(), display_name);
+    // Its name is in the first line of what the agent reads.
+    if fix::signs_as_the_person(text) || fix::signs_as_the_person(&from) {
         return Err(
             "refused: these words sign the message as the person's, and you are not the person"
                 .to_owned(),
         );
     }
-    let writer = snapshot.agents.iter().find(|a| a.session_id == *id);
     Ok(Writer::Agent {
         session: id.clone(),
-        name: writer.map_or_else(|| id.clone(), display_name),
+        name: from,
     })
 }
 
@@ -303,6 +307,8 @@ pub(crate) struct Post {
     knock: Notify,
     /// The sessions messages are being handed to.
     busy: Mutex<HashSet<String>>,
+    /// How far the transcript was searched for each message with no proof.
+    searches: Mutex<HashMap<i64, Search>>,
 }
 
 impl std::fmt::Debug for Post {
@@ -323,6 +329,7 @@ impl Post {
             ui,
             knock: Notify::new(),
             busy: Mutex::default(),
+            searches: Mutex::default(),
         })
     }
 
@@ -374,6 +381,11 @@ impl Post {
             BY_HOOK
         } else if now - sent_at >= HOOK_FIRST_MS
             && self.actions.transcript_took(
+                self.searches
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .entry(letter.id)
+                    .or_default(),
                 cwd.unwrap_or(Path::new("")),
                 &letter.session_id,
                 &letter.nonce,
@@ -416,9 +428,22 @@ impl Post {
         else {
             return Ok(false);
         };
+        // Started again, it needs its place: another worker may have it.
+        let launches = self.ui.launch_store();
+        let taken = if agent.alive {
+            places::Taken::default()
+        } else {
+            match places::take_back(&launches, &snapshot, &letter.session_id) {
+                Ok(taken) => taken,
+                Err(why) => {
+                    self.lost(letter, &why)?;
+                    return Ok(true);
+                }
+            }
+        };
         let subject = fix::Subject {
             session_id: agent.session_id.clone(),
-            cwd: agent.cwd.clone(),
+            cwd: taken.folder.clone().unwrap_or_else(|| agent.cwd.clone()),
             pid: agent.pid,
             alive: agent.alive,
         };
@@ -450,6 +475,9 @@ impl Post {
                 }
             }
         });
+        if matches!(handed, None | Some(Handed::Nothing(_))) {
+            taken.give_back(&launches);
+        }
         if let Some(error) = failed {
             return Err(error);
         }
@@ -483,6 +511,10 @@ impl Post {
         };
         let now = now_ms();
         let open = self.store().open_letters(now - WAITS_MS)?;
+        self.searches
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|id, _| open.iter().any(|letter| letter.id == *id));
         let mut soon = false;
         let mut waiting: BTreeMap<String, Vec<StoredLetter>> = BTreeMap::new();
         for letter in open {
@@ -636,6 +668,14 @@ pub(crate) async fn send(
             "the mission of {name} is closed: volee does not start it again. Open its \
              conversation to go on with it"
         )));
+    }
+    if !agent.alive {
+        let (launches, session) = (post.ui.launch_store(), agent.session_id.clone());
+        let now = Arc::clone(&snapshot);
+        let why = blocking(move || places::why_not(&launches, &now, &session)).await?;
+        if let Some(why) = why {
+            return Ok(refused(why));
+        }
     }
     if !agent.alive && !agent.cwd.is_dir() {
         return Ok(refused(format!(

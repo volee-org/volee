@@ -22,7 +22,7 @@ use crate::support::blocking;
 const WORKTREES: &str = ".claude/worktrees";
 
 /// One place given or one delivery at a time.
-static ONE: Mutex<()> = Mutex::new(());
+pub(crate) static ONE: Mutex<()> = Mutex::new(());
 
 fn now() -> i64 {
     crate::acts::now_ms()

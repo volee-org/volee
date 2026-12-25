@@ -154,6 +154,11 @@ impl Ui {
         self.launched.send_modify(|count| *count += 1);
     }
 
+    /// The launches, as they are written now.
+    pub(crate) fn launch_store(&self) -> LaunchStore {
+        LaunchStore(Arc::clone(&self.sources))
+    }
+
     /// The newest snapshot.
     pub(crate) fn newest(&self) -> Option<Arc<Snapshot>> {
         self.latest.borrow().clone()
@@ -573,7 +578,7 @@ const NO_RECORDS: &str = "this daemon keeps no record of launches";
 
 pub(crate) fn launch_store(shared: &Shared) -> Result<LaunchStore, DaemonError> {
     let ui = shared.ui.get();
-    ui.map(|ui| LaunchStore(Arc::clone(&ui.sources)))
+    ui.map(|ui| ui.launch_store())
         .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))
 }
 

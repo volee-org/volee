@@ -50,13 +50,15 @@ What Claude Code does, measured with 2.1.358 on real sessions:
   worktree holds nothing more. A worker on the branch of its mission
   ([0050](0050-one-branch-per-mission.md)) that delivered everything is
   proposed: only a release says that it is done. It goes on in its place.
+  A message may still start a released one again (0051).
 - **"All" takes only the ends volee is sure of:** the machine stopped (its
   start time, against the last time the daemon wrote that it ran), others ended
   in the same three seconds, or it ended while the daemon ran without a
   `SessionEnd`, which every way the person has to end one leaves. Any other end
   with the reason `other` may be a `claude stop` or a tab the person closed,
   however long the session had rested: it is shown apart, and resumed only by
-  name. So is a worker git says nothing of, and an end older than 14 days.
+  name. So is a session whose end was heard by a volee older than 0.24, which did
+  not note how it ended. So is a worker git says nothing of, and an end older than 14 days.
 - **What cannot go on says why:** the directory is gone (it is never made
   again), the conversation is not on disk, a session of the same name runs in
   the same directory. It is said, not tried.

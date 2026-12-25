@@ -171,23 +171,64 @@ pub(crate) fn locate(projects: &Path, cwd: &Path, session: &str) -> Option<PathB
 /// How much of the end of a transcript is searched for a message.
 const TOOK_TAIL: u64 = 16 * 1024 * 1024;
 
-/// Whether the transcript shows that the agent took the text that carries
-/// `nonce`: as a turn of its own, or in the turn it was in. That the text is
-/// queued (`queue-operation`, `enqueue`) proves nothing: a session that ends
-/// then never reads it.
-pub(crate) fn took(path: &Path, nonce: &str) -> bool {
-    let read = || -> std::io::Result<Vec<u8>> {
+/// The search of one message in a transcript that grows: each look reads what
+/// was written since the one before, and nothing when nothing was.
+#[derive(Debug, Default)]
+pub(crate) struct Search {
+    path: Option<PathBuf>,
+    /// What is before this byte was searched.
+    from: u64,
+    /// How many bytes were read.
+    #[cfg(test)]
+    read: u64,
+}
+
+impl Search {
+    /// Whether the transcript, which `locate` finds, shows by now that the
+    /// agent took the text that carries `nonce`.
+    pub(crate) fn look(&mut self, locate: impl FnOnce() -> Option<PathBuf>, nonce: &str) -> bool {
+        let known = self.path.take().filter(|path| path.is_file());
+        if known.is_none() {
+            self.from = 0;
+        }
+        self.path = known.or_else(locate);
+        let Some(path) = self.path.clone() else {
+            return false;
+        };
+        self.shows(&path, nonce).unwrap_or(false)
+    }
+
+    fn shows(&mut self, path: &Path, nonce: &str) -> std::io::Result<bool> {
         let mut file = std::fs::File::open(path)?;
         let size = file.metadata()?.len();
-        file.seek(SeekFrom::Start(size.saturating_sub(TOOK_TAIL)))?;
+        if size < self.from {
+            // Written over again.
+            self.from = 0;
+        }
+        if size == self.from {
+            return Ok(false);
+        }
+        let from = self.from.max(size.saturating_sub(TOOK_TAIL));
+        file.seek(SeekFrom::Start(from))?;
         let mut bytes = Vec::new();
-        file.take(TOOK_TAIL).read_to_end(&mut bytes)?;
-        Ok(bytes)
-    };
-    let Ok(bytes) = read() else {
-        return false;
-    };
-    String::from_utf8_lossy(&bytes)
+        file.take(size - from).read_to_end(&mut bytes)?;
+        #[cfg(test)]
+        {
+            self.read += bytes.len() as u64;
+        }
+        // A line that is not whole yet is read again with its end.
+        let whole = bytes.iter().rposition(|byte| *byte == b'\n');
+        self.from = from + whole.map_or(0, |at| at as u64 + 1);
+        Ok(took(&bytes, nonce))
+    }
+}
+
+/// Whether these lines of a transcript show that the agent took the text that
+/// carries `nonce`: as a turn of its own, or in the turn it was in. That the
+/// text is queued (`queue-operation`, `enqueue`) proves nothing: a session that
+/// ends then never reads it.
+fn took(bytes: &[u8], nonce: &str) -> bool {
+    String::from_utf8_lossy(bytes)
         .lines()
         .filter(|line| line.contains(nonce))
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -1253,11 +1294,11 @@ mod tests {
 
     #[test]
     fn a_message_only_queued_was_not_taken() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("s.jsonl");
         let took_with = |line: &str| {
-            std::fs::write(&path, format!("{{\"type\":\"system\"}}\n{line}\n")).unwrap();
-            took(&path, "n1")
+            took(
+                format!("{{\"type\":\"system\"}}\n{line}\n").as_bytes(),
+                "n1",
+            )
         };
         assert!(!took_with(
             r#"{"type":"queue-operation","operation":"enqueue","content":"Do it. n1"}"#
@@ -1277,6 +1318,37 @@ mod tests {
         assert!(took_with(
             r#"{"type":"attachment","attachment":{"type":"queued_command","prompt":"Do it. n1"}}"#
         ));
-        assert!(!took(&dir.path().join("none"), "n1"));
+    }
+
+    #[test]
+    fn a_message_is_searched_for_only_in_what_was_written_since() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.jsonl");
+        let mut search = Search::default();
+        assert!(!search.look(|| None, "n1"), "no transcript yet");
+        let noise = "{\"type\":\"system\"}\n".repeat(50_000);
+        std::fs::write(&path, &noise).unwrap();
+        let mut look = || {
+            let found = search.look(|| Some(path.clone()), "n1");
+            (found, std::mem::take(&mut search.read))
+        };
+        assert_eq!(look(), (false, noise.len() as u64));
+        for _ in 0..100 {
+            assert_eq!(look(), (false, 0), "nothing was written: nothing is read");
+        }
+        let append = |text: &str| {
+            use std::io::Write as _;
+            let mut file = std::fs::OpenOptions::new().append(true).open(&path);
+            file.as_mut().unwrap().write_all(text.as_bytes()).unwrap();
+        };
+        let line = r#"{"type":"user","message":{"content":"Do it. n1"}}"#;
+        let (start, end) = line.split_at(20);
+        append(start);
+        assert_eq!(look(), (false, 20), "a line that is not whole");
+        append(&format!("{end}\n"));
+        assert_eq!(look(), (true, line.len() as u64 + 1));
+        // Written over again, shorter.
+        std::fs::write(&path, format!("{line}\n")).unwrap();
+        assert!(look().0);
     }
 }
