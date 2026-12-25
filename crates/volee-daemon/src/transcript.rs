@@ -148,67 +148,85 @@ pub(crate) fn encode_cwd(cwd: &Path) -> String {
 /// `cwd` first, then in any project directory (a session can be resumed
 /// from another directory).
 pub(crate) fn locate(projects: &Path, cwd: &Path, session: &str) -> Option<PathBuf> {
-    // A session id is a uuid; refuse anything that could leave the directory.
-    if session.is_empty()
-        || !session
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-')
-    {
-        return None;
-    }
-    let file = format!("{session}.jsonl");
+    let file = file_of(session)?;
     let direct = projects.join(encode_cwd(cwd)).join(&file);
     if direct.is_file() {
         return Some(direct);
     }
-    std::fs::read_dir(projects)
-        .ok()?
+    transcripts(projects, session).into_iter().next()
+}
+
+/// The name of the transcript of `session`.
+fn file_of(session: &str) -> Option<String> {
+    // A session id is a uuid; refuse anything that could leave the directory.
+    let is_id = !session.is_empty()
+        && session
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-');
+    is_id.then(|| format!("{session}.jsonl"))
+}
+
+/// Every transcript of `session`, one per project directory it ran in.
+fn transcripts(projects: &Path, session: &str) -> Vec<PathBuf> {
+    let (Some(file), Ok(entries)) = (file_of(session), std::fs::read_dir(projects)) else {
+        return Vec::new();
+    };
+    entries
         .filter_map(Result::ok)
         .map(|entry| entry.path().join(&file))
-        .find(|path| path.is_file())
+        .filter(|path| path.is_file())
+        .collect()
 }
 
 /// How much of the end of a transcript is searched for a message.
 const TOOK_TAIL: u64 = 16 * 1024 * 1024;
 
-/// The search of one message in a transcript that grows: each look reads what
-/// was written since the one before, and nothing when nothing was.
+/// How much of what was searched is compared, to know the file again.
+const KNOWN_AGAIN: usize = 256;
+
+/// The search of one message in the transcripts of a session, which grow: each
+/// look reads what was written since the one before.
 #[derive(Debug, Default)]
 pub(crate) struct Search {
-    path: Option<PathBuf>,
-    /// What is before this byte was searched.
-    from: u64,
+    seen: HashMap<PathBuf, Seen>,
     /// How many bytes were read.
     #[cfg(test)]
     read: u64,
 }
 
+/// How far a transcript was searched.
+#[derive(Debug, Default)]
+struct Seen {
+    /// What is before this byte was searched.
+    from: u64,
+    /// The bytes just before it: others mean that the file was replaced.
+    before: Vec<u8>,
+}
+
 impl Search {
-    /// Whether the transcript, which `locate` finds, shows by now that the
-    /// agent took the text that carries `nonce`.
-    pub(crate) fn look(&mut self, locate: impl FnOnce() -> Option<PathBuf>, nonce: &str) -> bool {
-        let known = self.path.take().filter(|path| path.is_file());
-        if known.is_none() {
-            self.from = 0;
-        }
-        self.path = known.or_else(locate);
-        let Some(path) = self.path.clone() else {
-            return false;
-        };
-        self.shows(&path, nonce).unwrap_or(false)
+    /// Whether a transcript of `session`, in any project directory (it may go
+    /// on in another one), shows by now that the agent took the text that
+    /// carries `nonce`.
+    pub(crate) fn look(&mut self, projects: &Path, session: &str, nonce: &str) -> bool {
+        transcripts(projects, session)
+            .into_iter()
+            .any(|path| self.shows(path, nonce).unwrap_or(false))
     }
 
-    fn shows(&mut self, path: &Path, nonce: &str) -> std::io::Result<bool> {
-        let mut file = std::fs::File::open(path)?;
+    fn shows(&mut self, path: PathBuf, nonce: &str) -> std::io::Result<bool> {
+        let mut file = std::fs::File::open(&path)?;
         let size = file.metadata()?.len();
-        if size < self.from {
-            // Written over again.
-            self.from = 0;
+        let seen = self.seen.entry(path).or_default();
+        let mut before = vec![0; seen.before.len()];
+        let start = seen.from - before.len() as u64;
+        file.seek(SeekFrom::Start(start))?;
+        if size < seen.from || file.read_exact(&mut before).is_err() || before != seen.before {
+            *seen = Seen::default();
         }
-        if size == self.from {
+        if size == seen.from {
             return Ok(false);
         }
-        let from = self.from.max(size.saturating_sub(TOOK_TAIL));
+        let from = seen.from.max(size.saturating_sub(TOOK_TAIL));
         file.seek(SeekFrom::Start(from))?;
         let mut bytes = Vec::new();
         file.take(size - from).read_to_end(&mut bytes)?;
@@ -217,8 +235,11 @@ impl Search {
             self.read += bytes.len() as u64;
         }
         // A line that is not whole yet is read again with its end.
-        let whole = bytes.iter().rposition(|byte| *byte == b'\n');
-        self.from = from + whole.map_or(0, |at| at as u64 + 1);
+        if let Some(last) = bytes.iter().rposition(|byte| *byte == b'\n') {
+            let whole = &bytes[..=last];
+            seen.from = from + whole.len() as u64;
+            seen.before = whole[whole.len().saturating_sub(KNOWN_AGAIN)..].to_vec();
+        }
         Ok(took(&bytes, nonce))
     }
 }
@@ -1321,15 +1342,37 @@ mod tests {
     }
 
     #[test]
+    fn a_transcript_replaced_or_gone_on_elsewhere_is_searched_from_its_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let (first, second) = (dir.path().join("-a"), dir.path().join("-b"));
+        std::fs::create_dir(&first).unwrap();
+        std::fs::create_dir(&second).unwrap();
+        let line = r#"{"type":"user","message":{"content":"Do it. n1"}}"#;
+        let mut search = Search::default();
+        let old = "{\"type\":\"system\"}\n".repeat(10);
+        std::fs::write(first.join("s.jsonl"), &old).unwrap();
+        let mut look = || search.look(dir.path(), "s", "n1");
+        assert!(!look());
+        let more = "{\"type\":\"summary\"}\n".repeat(20);
+        std::fs::write(first.join("s.jsonl"), format!("{line}\n{more}")).unwrap();
+        assert!(look(), "replaced by a bigger one");
+        std::fs::write(first.join("s.jsonl"), &old).unwrap();
+        assert!(!look());
+        std::fs::write(second.join("s.jsonl"), format!("{line}\n")).unwrap();
+        assert!(look(), "gone on in another directory");
+    }
+
+    #[test]
     fn a_message_is_searched_for_only_in_what_was_written_since() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("s.jsonl");
+        let path = dir.path().join("-a").join("s.jsonl");
         let mut search = Search::default();
-        assert!(!search.look(|| None, "n1"), "no transcript yet");
+        assert!(!search.look(dir.path(), "s", "n1"), "no transcript yet");
+        std::fs::create_dir(dir.path().join("-a")).unwrap();
         let noise = "{\"type\":\"system\"}\n".repeat(50_000);
         std::fs::write(&path, &noise).unwrap();
         let mut look = || {
-            let found = search.look(|| Some(path.clone()), "n1");
+            let found = search.look(dir.path(), "s", "n1");
             (found, std::mem::take(&mut search.read))
         };
         assert_eq!(look(), (false, noise.len() as u64));

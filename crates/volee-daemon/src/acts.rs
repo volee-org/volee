@@ -723,7 +723,7 @@ pub(crate) async fn fix(
                 .to_owned(),
         ));
     }
-    let agent = agent(shared, &params.session_id).await?;
+    let mut agent = agent(shared, &params.session_id).await?;
     let actions = actions(shared)?;
     let handle = tokio::runtime::Handle::current();
     let launches = crate::ui::launch_store(shared).ok();
@@ -734,13 +734,16 @@ pub(crate) async fn fix(
             return acted(false, why.to_owned());
         }
         let mut taken = crate::places::Taken::default();
-        if !agent.alive
-            && let (Some(launches), Some(snapshot)) = (&launches, &snapshot)
-        {
-            match crate::places::take_back(launches, snapshot, &agent.session_id) {
+        if let (Some(launches), Some(snapshot)) = (&launches, &snapshot) {
+            let subject = crate::actions::subject_of(&agent);
+            let runs = || actions.runs(&subject);
+            match crate::places::take_back(launches, snapshot, &subject, runs) {
                 Ok(place) => taken = place,
                 Err(why) => return acted(false, format!("Fix request NOT delivered: {why}")),
             }
+        }
+        if let Some(folder) = &taken.folder {
+            agent.cwd.clone_from(folder);
         }
         let done = actions.ask_fix(&handle, &agent, &params.text);
         if let Some(launches) = launches.filter(|_| !done.ok) {

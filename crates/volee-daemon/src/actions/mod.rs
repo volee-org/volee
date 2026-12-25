@@ -275,6 +275,16 @@ pub(crate) struct Parts {
     pub(crate) projects: Option<PathBuf>,
 }
 
+/// The session of a card, to write to.
+pub(crate) fn subject_of(agent: &AgentCard) -> fix::Subject {
+    fix::Subject {
+        session_id: agent.session_id.clone(),
+        cwd: agent.cwd.clone(),
+        pid: agent.pid,
+        alive: agent.alive,
+    }
+}
+
 impl Actions {
     pub(crate) fn open(parts: Parts, database: &Path) -> Result<Self, String> {
         let store = Store::open(database).map_err(|error| error.to_string())?;
@@ -675,6 +685,11 @@ impl Actions {
         self.handing.claim(session, true)
     }
 
+    /// Whether an agent runs, read again now: the view can be late.
+    pub(crate) fn runs(&self, agent: &fix::Subject) -> bool {
+        self.resumer.liveness(agent).0
+    }
+
     /// Whether a client starts or ends `session`.
     pub(crate) fn claimed(&self, session: &str) -> bool {
         self.handing.claimed(session)
@@ -695,12 +710,12 @@ impl Actions {
     pub(crate) fn transcript_took(
         &self,
         search: &mut crate::transcript::Search,
-        cwd: &Path,
         session: &str,
         nonce: &str,
     ) -> bool {
-        let projects = self.projects.as_deref();
-        search.look(|| crate::transcript::locate(projects?, cwd, session), nonce)
+        self.projects
+            .as_deref()
+            .is_some_and(|projects| search.look(projects, session, nonce))
     }
 
     /// Gives `parent` a report on the agents under it, waking it: on its
@@ -762,12 +777,7 @@ impl Actions {
             };
         }
         let nonce = self.nonce();
-        let subject = fix::Subject {
-            session_id: agent.session_id.clone(),
-            cwd: agent.cwd.clone(),
-            pid: agent.pid,
-            alive: agent.alive,
-        };
+        let subject = subject_of(agent);
         let _held = self.handing.take(&agent.session_id);
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let outcome = fix::deliver(

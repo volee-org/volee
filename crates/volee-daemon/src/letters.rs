@@ -365,12 +365,7 @@ impl Post {
     }
 
     /// Looks for the proof that a message arrived.
-    fn prove(
-        &self,
-        letter: &StoredLetter,
-        cwd: Option<&Path>,
-        now: i64,
-    ) -> Result<bool, StoreError> {
+    fn prove(&self, letter: &StoredLetter, now: i64) -> Result<bool, StoreError> {
         let Some(sent_at) = letter.sent_at else {
             return Ok(false);
         };
@@ -386,7 +381,6 @@ impl Post {
                     .unwrap_or_else(PoisonError::into_inner)
                     .entry(letter.id)
                     .or_default(),
-                cwd.unwrap_or(Path::new("")),
                 &letter.session_id,
                 &letter.nonce,
             )
@@ -434,23 +428,23 @@ impl Post {
         }
         // Started again, it needs its place: another worker may have it.
         let launches = self.ui.launch_store();
-        let taken = if agent.alive {
-            places::Taken::default()
-        } else {
-            match places::take_back(&launches, &snapshot, &letter.session_id) {
-                Ok(taken) => taken,
-                Err(why) => {
-                    self.lost(letter, &why)?;
-                    return Ok(true);
-                }
-            }
-        };
-        let subject = fix::Subject {
+        let mut subject = fix::Subject {
             session_id: agent.session_id.clone(),
-            cwd: taken.folder.clone().unwrap_or_else(|| agent.cwd.clone()),
+            cwd: agent.cwd.clone(),
             pid: agent.pid,
             alive: agent.alive,
         };
+        let runs = || self.actions.runs(&subject);
+        let taken = match places::take_back(&launches, &snapshot, &subject, runs) {
+            Ok(taken) => taken,
+            Err(why) => {
+                self.lost(letter, &why)?;
+                return Ok(true);
+            }
+        };
+        if let Some(folder) = &taken.folder {
+            subject.cwd.clone_from(folder);
+        }
         let text = match &letter.sender {
             None => fix::message_text(&letter.text, &letter.nonce),
             Some((session, name)) => {
@@ -531,11 +525,7 @@ impl Post {
                     .push(letter);
                 continue;
             }
-            let agent = snapshot
-                .agents
-                .iter()
-                .find(|a| a.session_id == letter.session_id);
-            if self.prove(&letter, agent.map(|a| a.cwd.as_path()), now)? {
+            if self.prove(&letter, now)? {
                 continue;
             }
             soon |= letter.sent_at.is_some_and(|at| now - at < SIGN_MS);

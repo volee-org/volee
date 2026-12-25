@@ -12,6 +12,7 @@ use volee_proto::mission::display_name;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::Snapshot;
 
+use crate::actions::fix::Subject;
 use crate::trees::ONE;
 use crate::ui::LaunchStore;
 
@@ -85,7 +86,14 @@ pub(crate) fn why_not(store: &LaunchStore, snapshot: &Snapshot, session: &str) -
     lost(&store.open().ok()?, snapshot, session)
 }
 
-/// Gives `session` its place again before it is started.
+/// Whether `session` had a place and was released.
+fn is_released(store: &LaunchStore, session: &str) -> bool {
+    let launches = store.open().unwrap_or_default();
+    seated(&launches, session).is_some_and(|record| record.done_at.is_some())
+}
+
+/// Gives `agent` its place again before it is started. One that runs needs
+/// nothing; `runs` says so for a released one, which may have just died.
 ///
 /// # Errors
 ///
@@ -93,8 +101,13 @@ pub(crate) fn why_not(store: &LaunchStore, snapshot: &Snapshot, session: &str) -
 pub(crate) fn take_back(
     store: &LaunchStore,
     snapshot: &Snapshot,
-    session: &str,
+    agent: &Subject,
+    runs: impl FnOnce() -> bool,
 ) -> Result<Taken, String> {
+    let session = agent.session_id.as_str();
+    if agent.alive && (!is_released(store, session) || runs()) {
+        return Ok(Taken::default());
+    }
     let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
     let launches = store.open()?;
     if let Some(why) = lost(&launches, snapshot, session) {

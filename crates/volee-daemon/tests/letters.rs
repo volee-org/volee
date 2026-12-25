@@ -146,6 +146,19 @@ impl Running {
             .collect()
     }
 
+    /// Waits until the interfaces are told that `api` runs, or not.
+    async fn shown(&self, alive: bool) {
+        for _ in 0..TRIES {
+            let snapshot = self.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+            let api = snapshot.agents.iter().find(|a| a.session_id == "s-api");
+            if api.is_some_and(|a| a.alive == alive) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("never shown {alive}");
+    }
+
     /// The hook Claude Code sends when a prompt reaches the agent.
     async fn prompt_hook(&self, session: &str, prompt: &str) {
         let body = json!({
@@ -677,10 +690,31 @@ async fn a_released_worker_is_started_again_only_in_a_place_nobody_has() {
     running.letter(|l| l.via.is_some()).await;
     assert_eq!(running.resumed().len(), 1);
     assert_eq!(done(&store), None, "it has its place again");
+    // Dead, but still shown running: it needs its place all the same.
+    put(&store, "s-api", "api", Some(3));
+    running.set(AgentState::Idle);
+    running.shown(true).await;
+    std::fs::write(running.root.join("listing"), r#"[{"sessionId": "s-api"}]"#).unwrap();
+    let sent = running.send("k3", None).await.letter.unwrap();
+    for _ in 0..TRIES {
+        let all = running.letters().await;
+        if all.iter().any(|l| l.id == sent.id && l.via.is_some()) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(running.resumed().len(), 2);
+    assert_eq!(
+        done(&store),
+        None,
+        "it has its place again, though shown alive"
+    );
+    running.set(AgentState::Stopped);
+    running.shown(false).await;
     std::fs::remove_dir(&folder).unwrap();
-    let refused = running.send("k3", None).await.refused.unwrap_or_default();
+    let refused = running.send("k4", None).await.refused.unwrap_or_default();
     assert!(refused.contains("no longer exists"), "{refused}");
-    assert_eq!(running.resumed().len(), 1);
+    assert_eq!(running.resumed().len(), 2);
 }
 
 /// A message to a released worker and the launch of another, at the same
