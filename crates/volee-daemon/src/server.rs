@@ -226,6 +226,7 @@ impl Daemon {
                 .agents_view
                 .as_ref()
                 .map(|view| view.database.as_path()),
+            &stop,
         );
         let ui = crate::ui::start(
             &shared,
@@ -323,13 +324,22 @@ impl Daemon {
 }
 
 /// Opens what prepares the new worktrees, in the database of the launches.
-fn open_preparations(shared: &Shared, database: Option<&Path>) {
+fn open_preparations(shared: &Shared, database: Option<&Path>, stop: &watch::Receiver<bool>) {
     let Some(database) = database else {
         return;
     };
     match crate::prepare::Preparations::open(database, shared.settings.prepare.minutes) {
         Ok(all) => {
-            let _ = shared.preparations.set(Arc::new(all));
+            let all = Arc::new(all);
+            let _ = shared.preparations.set(Arc::clone(&all));
+            let mut stop = stop.clone();
+            // Nothing else happens when an agent never comes.
+            tokio::spawn(async move {
+                let beat = crate::prepare::LOOKS;
+                while tokio::time::timeout(beat, stop.changed()).await.is_err() {
+                    all.not_shown(crate::acts::now_ms());
+                }
+            });
         }
         Err(error) => tracing::warn!(%error, "no worktree is prepared"),
     }

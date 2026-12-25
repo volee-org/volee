@@ -36,6 +36,8 @@ use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
 use crate::notify::{Notifier, Told};
+use volee_proto::prepare::Preparation;
+
 use crate::prepare::Preparations;
 use crate::server::{Shared, response, send};
 use crate::transcript::{self, Meta};
@@ -1179,14 +1181,15 @@ async fn write_records(
 
 /// Adds the agents that did not start yet, and gives what they ask the person.
 /// The preparations of the launches that are over, or whose agent runs, are
-/// forgotten.
+/// forgotten. `views` were read before `launches`: one that began since is in
+/// neither, and stays.
 fn prepared(
     all: &Preparations,
+    views: &[Preparation],
     launches: &[LaunchRecord],
     agents: &mut Vec<UiAgent>,
 ) -> Vec<DecisionCard> {
-    let views = all.views();
-    let (cards, started) = crate::prepare::cards::agents(&views, launches, agents);
+    let (cards, started) = crate::prepare::cards::agents(views, launches, agents);
     let over = |launch: &String| {
         started.contains(launch) || !launches.iter().any(|record| record.id == *launch)
     };
@@ -1240,6 +1243,8 @@ impl Sources {
                 }
             }
         }
+        // Before the launches: each preparation has its launch then.
+        let views = preparations.map_or_else(Vec::new, Preparations::views);
         let launches: Vec<LaunchRecord> = self
             .store()
             .and_then(|store| store.open_launches().ok())
@@ -1251,7 +1256,7 @@ impl Sources {
         agents.extend(ended);
         let mut decisions = decisions;
         if let Some(all) = preparations {
-            decisions.extend(prepared(all, &launches, &mut agents));
+            decisions.extend(prepared(all, &views, &launches, &mut agents));
         }
         for session in records::link(&launches, &mut agents) {
             if let Some(agent) = agents.iter_mut().find(|a| a.session_id == session) {
@@ -1699,5 +1704,29 @@ mod close_tests {
             close_message(Some("boss"), "Refunds work", "stopped api; kept db"),
             "closed by agent boss: Refunds work. stopped api; kept db"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The launches were read, then a launch came and its preparation began.
+    #[test]
+    fn a_preparation_that_begins_while_the_launches_are_read_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("db")).unwrap();
+        let one = Preparation {
+            launch: "l1".to_owned(),
+            ..Preparation::default()
+        };
+        let body = serde_json::json!({ "view": one }).to_string();
+        store.put_preparation("l1", &body, 1).unwrap();
+        let all = Preparations::open(&dir.path().join("db"), 1).unwrap();
+        prepared(&all, &[], &[], &mut Vec::new());
+        assert_eq!(all.views().len(), 1);
+        // Seen before, and its launch is over.
+        prepared(&all, &all.views(), &[], &mut Vec::new());
+        assert_eq!(all.views().len(), 0);
     }
 }

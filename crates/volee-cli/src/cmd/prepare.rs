@@ -28,8 +28,9 @@ pub(crate) enum PrepareCommand {
         project: Option<String>,
     },
     /// Agree to what prepares a project: its commands then run in each new
-    /// worktree before the agent. Refused to an agent. volee asks again when any
-    /// of it changes.
+    /// worktree before the agent. The first call shows it and keeps nothing;
+    /// `--shown` with what it gives agrees to that. Refused to an agent. volee
+    /// asks again when any of it changes.
     Agree {
         /// A repository of the configuration, or a directory; this one without.
         project: Option<String>,
@@ -43,6 +44,9 @@ pub(crate) enum PrepareCommand {
         /// What changed in the worktree of this agent, which waits; it goes on.
         #[arg(long, value_name = "AGENT")]
         agent: Option<String>,
+        /// What you read: the code given with it. Without it, it is only shown.
+        #[arg(long, value_name = "CODE")]
+        shown: Option<String>,
     },
     /// Never prepare a project: its agents start as they are.
     Never {
@@ -112,6 +116,7 @@ fn acted(acted: &volee_proto::act::Acted) -> Result<String> {
     Ok(printable(&acted.message).into_owned())
 }
 
+#[allow(clippy::too_many_lines)] // One arm per command.
 pub(crate) fn run(command: PrepareCommand) -> Result<()> {
     let paths = paths()?;
     start_daemon()?;
@@ -132,6 +137,7 @@ pub(crate) fn run(command: PrepareCommand) -> Result<()> {
             commands,
             copies,
             agent,
+            shown: code,
         } => {
             let waits = agent.as_deref().map(waiting).transpose()?;
             let repo = match (&waits, &project) {
@@ -143,23 +149,42 @@ pub(crate) fn run(command: PrepareCommand) -> Result<()> {
                 repo,
                 launch: launch.clone(),
             };
-            let seen = call::<PrepareLook>(&setup, look)?;
+            let mut seen = call::<PrepareLook>(&setup, look)?;
+            if !commands.is_empty() {
+                seen.commands.clone_from(&commands);
+            }
+            if !copies.is_empty() {
+                seen.copies.clone_from(&copies);
+            }
             let mut said = shown(&seen);
+            let now = code_of(&seen);
+            if code.as_deref() != Some(now.as_str()) {
+                let again = again(
+                    project.as_deref(),
+                    &commands,
+                    &copies,
+                    agent.as_deref(),
+                    &now,
+                );
+                let first = if code.is_some() {
+                    "This is not what you read before: nothing is agreed to."
+                } else {
+                    "Nothing is agreed to yet."
+                };
+                let _ = write!(said, "\n\n{first} If you want exactly this:\n  {again}");
+                println!("{said}");
+                if code.is_some() {
+                    bail!("the project changed since: read it again");
+                }
+                return Ok(());
+            }
             let params = ChooseParams {
                 repo: seen.repo,
                 launch: launch.clone(),
                 token: seen.token,
                 never: false,
-                commands: if commands.is_empty() {
-                    seen.commands
-                } else {
-                    commands
-                },
-                copies: if copies.is_empty() {
-                    seen.copies
-                } else {
-                    copies
-                },
+                commands: seen.commands,
+                copies: seen.copies,
             };
             let kept = acted(&call::<PrepareChoose>(&setup, params)?)?;
             let _ = write!(said, "\n\n{kept}");
@@ -203,6 +228,33 @@ pub(crate) fn wait(launch: &str) -> Result<()> {
     launch::prepare::wait(&setup, launch, &adapters).map_err(anyhow::Error::msg)
 }
 
+/// Stands for all that is shown, in a few letters to type again.
+fn code_of(seen: &Proposal) -> String {
+    let all = format!("{:?}", (&seen.token, &seen.commands, &seen.copies));
+    volee_prepare::digest(all.as_bytes())[..12].to_owned()
+}
+
+/// The command that agrees to what was just shown.
+fn again(
+    project: Option<&str>,
+    commands: &[String],
+    copies: &[String],
+    agent: Option<&str>,
+    code: &str,
+) -> String {
+    let quoted = |word: &str| format!("'{}'", one_line(word).replace('\'', "'\\''"));
+    let mut said = format!("{} prepare agree", super::name());
+    if let Some(word) = project {
+        let _ = write!(said, " {}", quoted(word));
+    }
+    let options = commands.iter().map(|word| ("--run", word.as_str()));
+    let options = options.chain(copies.iter().map(|word| ("--copy", word.as_str())));
+    for (option, word) in options.chain(agent.map(|word| ("--agent", word))) {
+        let _ = write!(said, " {option} {}", quoted(word));
+    }
+    said + " --shown " + code
+}
+
 /// The proposal, in words.
 fn shown(seen: &Proposal) -> String {
     let mut out = format!("{} · {}", one_line(&seen.name), seen.repo.display());
@@ -237,7 +289,14 @@ fn shown(seen: &Proposal) -> String {
             .map(|script| format!("{} · {}: {}", script.file, script.name, script.command))
             .collect(),
     );
-    part("SETTINGS THEY OBEY", seen.settings.clone());
+    part(
+        "FILES THAT CHANGE WHAT RUNS (volee asks again when one changes)",
+        seen.settings.clone(),
+    );
+    part(
+        "NOT WATCHED",
+        vec![volee_proto::prepare::NOT_WATCHED.to_owned()],
+    );
     let files = seen.offered.iter().chain(
         seen.copies
             .iter()

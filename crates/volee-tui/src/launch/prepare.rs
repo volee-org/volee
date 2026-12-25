@@ -157,6 +157,7 @@ fn wait_apart(setup: &Setup, launch: &str) -> Result<(), String> {
 ///
 /// Why it cannot, in words for the person.
 pub fn resume(setup: &Setup, launch: &str, without: bool) -> Result<String, String> {
+    give_back(setup, launch);
     if !file(setup, launch).is_file() {
         return Err("volee no longer has what this launch would run: launch it again".to_owned());
     }
@@ -233,6 +234,24 @@ pub fn wait(setup: &Setup, launch: &str, adapters: &[Box<dyn Multiplexer>]) -> R
     }
     let _ = fs::remove_file(taken);
     Ok(())
+}
+
+/// Gives back the plan that a process took and that ended before it was done:
+/// killed, it can say nothing.
+fn give_back(setup: &Setup, launch: &str) {
+    let path = file(setup, launch);
+    let start = format!("{launch}.launch.");
+    let taken = path.parent().and_then(|folder| fs::read_dir(folder).ok());
+    for entry in taken.into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let pid = name
+            .strip_prefix(&start)
+            .and_then(|rest| rest.strip_suffix(".taken"))
+            .and_then(|pid| pid.parse().ok());
+        if pid.is_some_and(|pid| crate::end::alive(pid) == Ok(false)) && !path.exists() {
+            let _ = fs::rename(entry.path(), &path);
+        }
+    }
 }
 
 /// Takes the plan for this process alone: a rename succeeds once.
@@ -347,6 +366,23 @@ mod tests {
         let over = volee_proto::rpc::RpcError::new(-1, "over");
         assert_eq!(next(Err(BlockingError::Rpc(over))), Some(Next::Leave));
         assert_eq!(next(Err(BlockingError::Timeout)), None);
+    }
+
+    #[test]
+    fn the_plan_of_a_process_that_was_killed_is_given_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let setup = setup(dir.path());
+        keep(&plan(&setup), &setup).unwrap();
+        let path = file(&setup, "l1");
+        let mine = take(&path).unwrap();
+        give_back(&setup, "l1");
+        assert!(!path.exists(), "this one still runs");
+        let mut child = Command::new("true").spawn().unwrap();
+        child.wait().unwrap();
+        let dead = path.with_extension(format!("{}.taken", child.id()));
+        fs::rename(mine, dead).unwrap();
+        give_back(&setup, "l1");
+        assert!(path.is_file());
     }
 
     #[test]

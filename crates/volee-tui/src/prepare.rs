@@ -577,9 +577,14 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
         }
     }
     if !seen.settings.is_empty() {
-        head(&mut lines, "SETTINGS THEY OBEY");
+        head(&mut lines, "FILES THAT CHANGE WHAT RUNS");
         let line = format!("  {}", seen.settings.join(", "));
         wrapped(&mut lines, &line, width, fg(theme::TEXT));
+    }
+    if !project.commands.trim().is_empty() {
+        head(&mut lines, "NOT WATCHED");
+        let said = format!("  {}", volee_proto::prepare::NOT_WATCHED);
+        wrapped(&mut lines, &said, width, fg(theme::DIM));
     }
     let files = files(seen);
     if !files.is_empty() {

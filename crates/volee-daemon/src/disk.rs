@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use volee_git::GitCli;
-use volee_git::builds::{linked_folders, used_from_elsewhere};
+use volee_git::builds::{holds_repository, linked_folders, used_from_elsewhere};
 use volee_git::sensitive::human;
 use volee_mux::programs::ReadMachine;
 use volee_proto::act::{Acted, WorktreeRow};
@@ -132,11 +132,15 @@ fn weigh_one(
     used: Option<&[PathBuf]>,
 ) -> TreeWeight {
     let until = Instant::now() + AT_MOST;
-    // Nothing is offered while it is not known who uses what.
+    // Nothing is offered that holds a repository, nor while it is not known who uses what.
     let folders = used
         .filter(|_| !row.main)
         .and_then(|used| offered(git, &row.path, places, used).ok())
         .unwrap_or_default();
+    let folders: Vec<String> = folders
+        .into_iter()
+        .filter(|folder| matches!(holds_repository(&row.path.join(folder)), Ok(false)))
+        .collect();
     // The worktrees kept inside a main checkout are weighed on their own.
     let mut but: Vec<PathBuf> = places.iter().filter(|p| **p != row.path).cloned().collect();
     but.extend(folders.iter().map(|folder| row.path.join(folder)));
@@ -186,9 +190,16 @@ fn used(places: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
         .flat_map(|place| place.ancestors().map(Path::to_owned))
         .collect();
     read.extend(std::env::home_dir());
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let mut programs: BTreeSet<PathBuf> = std::env::split_paths(&path).collect();
+    if let Some(home) = std::env::home_dir() {
+        programs.extend([".local/bin", ".cargo/bin", ".bun/bin", "bin"].map(|dir| home.join(dir)));
+    }
+    programs.extend(["/usr/local/bin", "/opt/homebrew/bin"].map(PathBuf::from));
     let named = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from);
     let read: Vec<PathBuf> = read.into_iter().collect();
     let mut used = used_from_elsewhere(&read, &named.into_iter().collect::<Vec<_>>());
+    used.extend(linked_files(&programs));
     for place in places.iter().filter(|place| place.is_dir()) {
         used.extend(
             linked_folders(place).map_err(|error| {
@@ -197,6 +208,18 @@ fn used(places: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
         );
     }
     Ok(used)
+}
+
+/// What the links of these folders point at: a program the person installed by a
+/// link to its build. Real paths.
+fn linked_files(folders: &BTreeSet<PathBuf>) -> Vec<PathBuf> {
+    folders
+        .iter()
+        .filter_map(|folder| std::fs::read_dir(folder).ok())
+        .flat_map(Iterator::flatten)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_symlink()))
+        .filter_map(|entry| entry.path().canonicalize().ok())
+        .collect()
 }
 
 /// The builds of the worktree `path` that removing gives room for: nobody uses

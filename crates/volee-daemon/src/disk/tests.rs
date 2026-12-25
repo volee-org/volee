@@ -217,3 +217,16 @@ fn a_worktree_inside_a_build_keeps_it() {
     assert!(!done.acted.ok, "{:?}", done.acted);
     assert!(nested.is_dir());
 }
+
+#[test]
+fn what_an_installed_link_points_at_is_used() {
+    let world = world();
+    let bin = world.repo.parent().unwrap().join("bin");
+    fs::create_dir(&bin).unwrap();
+    std::os::unix::fs::symlink(world.tree.join("target/f"), bin.join("app")).unwrap();
+    let used = linked_files(&BTreeSet::from([bin, "/not/there".into()]));
+    let git = GitCli::new();
+    let offered = |path: &Path| offered(&git, path, &world.places(), &used).unwrap();
+    assert!(!offered(&world.tree).contains(&"target".to_owned()));
+    assert!(offered(&world.other).contains(&"target".to_owned()));
+}

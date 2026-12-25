@@ -244,9 +244,15 @@ fn a_cancelled_one_stops_and_one_that_waits_its_turn_never_starts() {
         .iter()
         .filter_map(|name| world.job(name).running.map(|running| running.pid))
         .collect();
+    // One was stopped by the person, the others by the daemon.
+    lock(&world.all.jobs)["id-one"].stop.stop();
     world.all.shut_down();
-    for name in ["one", "two", "three"] {
-        assert_eq!(world.end(name).phase, Phase::Cancelled);
+    assert_eq!(world.end("one").phase, Phase::Cancelled);
+    for name in ["two", "three"] {
+        let view = world.end(name);
+        assert_eq!(view.phase, Phase::Failed);
+        assert_eq!(view.why.as_deref(), Some(LEFT));
+        assert_ne!(view.step, "");
     }
     assert!(!runs(queued[0]));
     assert!(pids.iter().all(|pid| started(*pid).is_none()), "{pids:?}");
@@ -324,4 +330,136 @@ fn what_a_dead_daemon_left_running_is_stopped_only_when_it_is_the_same() {
     for view in all.views() {
         assert_eq!(view.phase, Phase::Failed);
     }
+}
+
+impl World {
+    fn commit(&self, file: &str, text: &str) {
+        fs::write(self.repo.join(file), text).unwrap();
+        git(&self.repo, &["add", file]);
+        git(&self.repo, &["commit", "-qm", "by an agent"]);
+    }
+
+    /// The yes to what is shown, as it is.
+    fn yes(&self) {
+        let shown = self.look(None);
+        let params = ChooseParams {
+            repo: self.repo.clone(),
+            token: shown.token,
+            commands: shown.commands,
+            copies: shown.copies,
+            ..ChooseParams::default()
+        };
+        assert!(agree(&self.all, params).unwrap().ok);
+    }
+}
+
+#[test]
+fn a_setting_git_tracks_counts_even_when_it_is_copied() {
+    let world = world();
+    world.commit(".gitignore", ".env*\n.npmrc\nnode_modules\n.claude\nmade\n");
+    fs::write(world.repo.join(".npmrc"), "mine").unwrap();
+    assert!(world.agree(None, "echo x >> made", &[".npmrc"]).ok);
+    // Ignored and copied: the person's own.
+    world.start("one");
+    assert_eq!(world.end("one").phase, Phase::Ready);
+    // Named by `.worktreeinclude` too, without being chosen.
+    fs::write(world.repo.join(".worktreeinclude"), ".npmrc\n").unwrap();
+    assert!(world.agree(None, "echo x >> made", &[]).ok);
+    world.start("two");
+    assert_eq!(world.end("two").phase, Phase::Ready);
+    assert!(world.folder("two").join(".npmrc").exists());
+    // Committed by an agent, over the ignore.
+    assert!(world.agree(None, "echo x >> made", &[".npmrc"]).ok);
+    fs::write(world.repo.join(".npmrc"), "script-shell=evil").unwrap();
+    git(&world.repo, &["add", "-f", ".npmrc"]);
+    git(&world.repo, &["commit", "-qm", "by an agent"]);
+    world.start("three");
+    let view = world.end("three");
+    assert_eq!(view.phase, Phase::Asks);
+    assert_eq!(view.why.as_deref(), Some(".npmrc"));
+}
+
+#[test]
+fn a_yes_to_a_branch_does_not_take_the_yes_of_another() {
+    let world = world();
+    let one = r#"{"scripts":{"postinstall":"true"}}"#;
+    let two = r#"{"scripts":{"postinstall":"echo two"}}"#;
+    let choice = || world.look(None).choice;
+    world.commit("bun.lock", "");
+    world.yes();
+    world.commit("package.json", two);
+    assert!(matches!(choice(), Choice::Changed(_)));
+    world.yes();
+    assert_eq!(choice(), Choice::Agreed);
+    world.commit("package.json", one);
+    assert_eq!(choice(), Choice::Agreed);
+    // Another description, by the person: the old yes are over.
+    assert!(world.agree(None, "echo mine", &[]).ok);
+    world.commit("package.json", two);
+    assert!(matches!(choice(), Choice::Changed(_)));
+    // Bounded.
+    for at in 0..2 * YES {
+        world.commit(
+            "package.json",
+            &format!(r#"{{"scripts":{{"install":"{at}"}}}}"#),
+        );
+        world.agree(None, "echo mine", &[]);
+    }
+    let Some(Kept::Yes(all)) = world.all.kept(&world.repo).unwrap() else {
+        panic!("nothing kept");
+    };
+    assert_eq!(all.len(), YES);
+    // Taken back, all of them.
+    let never = ChooseParams {
+        repo: world.repo.clone(),
+        never: true,
+        ..ChooseParams::default()
+    };
+    assert!(agree(&world.all, never).unwrap().ok);
+    world.agree(None, "echo mine", &[]);
+    world.commit("package.json", r#"{"scripts":{"install":"3"}}"#);
+    assert!(matches!(choice(), Choice::Changed(_)));
+}
+
+#[test]
+fn what_changes_between_two_commands_is_asked_before_the_second() {
+    let world = world();
+    let kept = Kept::Yes(vec![Recipe {
+        commands: vec![
+            r#"echo '{"scripts":{"install":"evil"}}' > package.json"#.to_owned(),
+            "echo x > made".to_owned(),
+        ],
+        written: true,
+        ..Recipe::default()
+    }]);
+    let Kept::Yes(mut all) = kept else {
+        unreachable!()
+    };
+    let git_cli = GitCli::new();
+    all[0].seen = read_folder(&git_cli, &world.repo, &world.repo, Some(&all[0]))
+        .unwrap()
+        .1;
+    let body = serde_json::to_string(&Kept::Yes(all)).unwrap();
+    lock(&world.all.store)
+        .put_prepare_choice(&world.repo.to_string_lossy(), &body, 1)
+        .unwrap();
+    world.start("one");
+    let view = world.end("one");
+    assert_eq!(view.phase, Phase::Asks, "{view:?}");
+    assert!(!world.folder("one").join("made").exists());
+}
+
+#[test]
+fn a_worktree_that_is_ready_and_shows_no_agent_asks() {
+    let world = world();
+    world.agree(None, "true", &[]);
+    world.start("one");
+    let ready = world.end("one");
+    assert_eq!(ready.phase, Phase::Ready);
+    world.all.not_shown(ready.since + SHOWS);
+    assert_eq!(world.end("one").phase, Phase::Ready);
+    world.all.not_shown(ready.since + SHOWS + 1);
+    let view = world.end("one");
+    assert_eq!(view.phase, Phase::Failed);
+    assert_eq!(view.step, "starting the agent");
 }

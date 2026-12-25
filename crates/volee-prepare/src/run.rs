@@ -257,7 +257,10 @@ pub fn clean_environment(
         Some(at) => env.remove(at).1,
         None => "/usr/bin:/bin:/usr/sbin:/sbin".to_owned(),
     };
-    let mut folders: Vec<String> = path.split(':').map(str::to_owned).collect();
+    // One that is not whole is looked for in the project: a commit could put a
+    // program there.
+    let whole = path.split(':').filter(|folder| folder.starts_with('/'));
+    let mut folders: Vec<String> = whole.map(str::to_owned).collect();
     let own = [".local/bin", ".bun/bin", ".cargo/bin"]
         .iter()
         .filter_map(|folder| Some(format!("{}/{folder}", home.as_ref()?)));

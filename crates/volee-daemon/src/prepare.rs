@@ -7,7 +7,7 @@
 //! their own, bounded, each in a process group that does not outlive it. The
 //! client waits, then starts the agent: the daemon never does.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -44,6 +44,16 @@ const TAIL: usize = 12;
 /// What the commands get to stop when the daemon does.
 const STOPPING: Duration = Duration::from_secs(5);
 
+/// How long an agent may take to be listed once its worktree is ready, in
+/// milliseconds: what starts it may have been killed.
+const SHOWS: i64 = 2 * 60_000;
+
+/// How often the daemon looks for one that never came.
+pub(crate) const LOOKS: Duration = Duration::from_secs(10);
+
+/// Why a preparation the daemon left is over.
+const LEFT: &str = "volee stopped while it ran";
+
 fn now() -> i64 {
     crate::acts::now_ms()
 }
@@ -65,8 +75,13 @@ pub(crate) fn copy_included(git: &GitCli, repo: &Path, folder: &Path) {
 #[serde(rename_all = "kebab-case")]
 enum Kept {
     Never,
-    Agreed(Recipe),
+    /// Each yes, given to another content of the same description, the last one
+    /// at the end.
+    Yes(Vec<Recipe>),
 }
+
+/// How many yes stand for a project: branches that go on side by side.
+const YES: usize = 8;
 
 /// A process the daemon started, to tell it from another that reuses its pid.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,6 +108,9 @@ struct Job {
     /// Asks a preparation that goes on to stop.
     #[serde(skip)]
     stop: Stop,
+    /// The daemon stops it, not the person.
+    #[serde(skip)]
+    cut: bool,
     /// Grows each time it is started: a thread that is late writes nothing.
     #[serde(skip)]
     run: u64,
@@ -174,15 +192,83 @@ fn identity(folder: &Path) -> Option<String> {
     Some(format!("{}:{}:{}", dir.dev(), dir.ino(), git.ino()))
 }
 
-/// What a folder calls for and holds now.
+/// The files of the project in `folder`, the main checkout `repo` or a worktree
+/// of it. One git does not track is the person's own in the main checkout, and
+/// in a worktree when it is the same there: it was copied. Any other counts.
+fn project_files(git: &GitCli, repo: &Path, folder: &Path) -> Result<BTreeSet<String>, String> {
+    /// Where commands write, whether git ignores it or not.
+    const MADE: [&str; 4] = ["node_modules", ".venv", "target", "vendor"];
+    let words = |error: volee_git::GitError| error.to_string();
+    let tracked = git.project_files(folder, false).map_err(words)?;
+    let mut files: BTreeSet<String> = tracked.into_iter().collect();
+    if folder != repo {
+        let new = git.project_files(folder, true).map_err(words)?;
+        let ignored = git
+            .untracked(folder, &volee_prepare::SETTINGS)
+            .map_err(words)?;
+        files.extend(new.into_iter().chain(ignored).filter(|name| {
+            !name.split('/').any(|part| MADE.contains(&part))
+                && !same_content(&repo.join(name), &folder.join(name))
+        }));
+    }
+    Ok(files)
+}
+
+/// What a folder calls for and holds now, for the commands of `recipe` when the
+/// person wrote them, else for those it calls for.
 fn read_folder(
     git: &GitCli,
+    repo: &Path,
     folder: &Path,
-    skip: &dyn Fn(&str) -> bool,
+    recipe: Option<&Recipe>,
 ) -> Result<(Vec<String>, Seen), String> {
-    let packages = git.packages(folder).map_err(|error| error.to_string())?;
-    let seen = volee_prepare::read(folder, &packages, skip).map_err(|error| error.to_string())?;
-    Ok((volee_prepare::guess(folder), seen))
+    let files = project_files(git, repo, folder)?;
+    let guessed = volee_prepare::guess(folder);
+    let commands = match recipe {
+        Some(recipe) if recipe.written => &recipe.commands,
+        _ => &guessed,
+    };
+    let seen = volee_prepare::read(folder, &files, commands).map_err(|error| error.to_string())?;
+    Ok((guessed, seen))
+}
+
+/// The one of `recipes` that covers what a folder calls for and holds; else what
+/// changed since the last one.
+fn covering<'a>(
+    recipes: &'a [Recipe],
+    guessed: &[String],
+    seen: &Seen,
+) -> Result<&'a Recipe, Vec<String>> {
+    let mut changed = Vec::new();
+    for recipe in recipes.iter().rev() {
+        let differs = recipe.changed(guessed, seen);
+        if differs.is_empty() {
+            return Ok(recipe);
+        }
+        if changed.is_empty() {
+            changed = differs;
+        }
+    }
+    Err(changed)
+}
+
+/// The names of the files that count: one name for those of many folders.
+fn grouped(seen: &Seen) -> Vec<String> {
+    let base = |file: &str| file.rsplit('/').next().unwrap_or(file).to_owned();
+    let mut named: BTreeMap<String, Vec<&String>> = BTreeMap::new();
+    for mark in &seen.settings {
+        named.entry(base(&mark.file)).or_default().push(&mark.file);
+    }
+    named
+        .into_iter()
+        .flat_map(|(name, files)| {
+            if files.len() > 3 {
+                vec![format!("{name} ({} files)", files.len())]
+            } else {
+                files.into_iter().cloned().collect()
+            }
+        })
+        .collect()
 }
 
 /// What the person reads before they choose.
@@ -192,36 +278,26 @@ fn proposal(
     folder: &Path,
     kept: Option<&Kept>,
 ) -> Result<(Proposal, Vec<String>, Seen), String> {
-    let own_files: &[String] = match kept {
-        Some(Kept::Agreed(recipe)) => &recipe.copies,
+    let recipes: &[Recipe] = match kept {
+        Some(Kept::Yes(recipes)) => recipes,
         _ => &[],
     };
-    // A setting git does not track is not in a new worktree, unless it is
-    // copied, and then it is the person's own.
-    let own = folder == repo;
-    let local = git
-        .untracked(folder, &volee_prepare::SETTINGS)
-        .unwrap_or_default();
-    let skip = |file: &str| {
-        own_files.iter().any(|c| c == file) || (own && local.iter().any(|l| l == file))
-    };
-    let (guessed, seen) = read_folder(git, folder, &skip)?;
-    let (choice, commands, copies) = match kept {
-        None => (Choice::Unasked, guessed.clone(), Vec::new()),
-        Some(Kept::Never) => (Choice::Never, guessed.clone(), Vec::new()),
-        Some(Kept::Agreed(recipe)) => {
-            let changed = recipe.changed(&guessed, &seen);
-            let commands = if recipe.written {
-                recipe.commands.clone()
+    let last = recipes.last();
+    let (guessed, seen) = read_folder(git, repo, folder, last)?;
+    let (choice, commands, copies) = match (kept, last) {
+        (Some(Kept::Never), _) => (Choice::Never, guessed.clone(), Vec::new()),
+        (_, None) => (Choice::Unasked, guessed.clone(), Vec::new()),
+        (_, Some(last)) => {
+            let commands = if last.written {
+                last.commands.clone()
             } else {
                 guessed.clone()
             };
-            let choice = if changed.is_empty() {
-                Choice::Agreed
-            } else {
-                Choice::Changed(changed)
+            let choice = match covering(recipes, &guessed, &seen) {
+                Ok(_) => Choice::Agreed,
+                Err(changed) => Choice::Changed(changed),
             };
-            (choice, commands, recipe.copies.clone())
+            (choice, commands, last.copies.clone())
         }
     };
     let read = serde_json::to_vec(&(&guessed, &seen)).map_err(|error| error.to_string())?;
@@ -242,7 +318,7 @@ fn proposal(
                 command: script.command.clone(),
             })
             .collect(),
-        settings: seen.settings.iter().map(|mark| mark.file.clone()).collect(),
+        settings: grouped(&seen),
         offered: git
             .local_settings(repo)
             .map_err(|error| error.to_string())?,
@@ -268,7 +344,8 @@ impl Preparations {
                     end_left_behind(&running);
                 }
                 job.view.phase = Phase::Failed;
-                job.view.why = Some("volee stopped while it ran".to_owned());
+                job.view.why = Some(LEFT.to_owned());
+                named_step(&mut job.view);
                 job.view.since = now();
             }
             jobs.insert(job.view.launch.clone(), job);
@@ -362,7 +439,8 @@ impl Preparations {
 
     /// Stops all that runs and waits until it did, for the end of the daemon.
     pub(crate) fn shut_down(&self) {
-        for job in lock(&self.jobs).values() {
+        for job in lock(&self.jobs).values_mut() {
+            job.cut = !job.stop.asked();
             job.stop.stop();
         }
         self.turn.notify_all();
@@ -374,11 +452,11 @@ impl Preparations {
 
     /// Starts the preparation of a launch, or says that there is nothing to do.
     fn start(self: &Arc<Self>, place: Place, launch: &str) -> Result<Option<Preparation>, String> {
-        let Some(Kept::Agreed(recipe)) = self.kept(&place.repo)? else {
+        let Some(Kept::Yes(recipes)) = self.kept(&place.repo)? else {
             self.forget(|view| view.launch == launch);
             return Ok(None);
         };
-        if recipe.is_empty() || self.is_prepared(&place.folder) {
+        if recipes.iter().all(Recipe::is_empty) || self.is_prepared(&place.folder) {
             self.forget(|view| view.launch == launch);
             return Ok(None);
         }
@@ -390,6 +468,7 @@ impl Preparations {
             }
             job.run += 1;
             job.stop = Stop::default();
+            job.cut = false;
             job.view = Preparation {
                 launch: launch.to_owned(),
                 repo: place.repo.clone(),
@@ -404,7 +483,7 @@ impl Preparations {
         let (all, id) = (Arc::clone(self), launch.to_owned());
         thread::Builder::new()
             .name("volee-prepare".to_owned())
-            .spawn(move || all.follow(&place, &recipe, &id, run, &stop))
+            .spawn(move || all.follow(&place, &recipes, &id, run, &stop))
             .map_err(|error| error.to_string())?;
         Ok(self.view(launch))
     }
@@ -442,12 +521,10 @@ impl Preparations {
     }
 
     /// One preparation, on its own thread.
-    fn follow(&self, place: &Place, recipe: &Recipe, launch: &str, run: u64, stop: &Stop) {
-        let end = if self.take_turn(stop) {
-            let end = self.perform(place, recipe, launch, run, stop);
-            *lock(&self.busy) -= 1;
-            self.turn.notify_all();
-            end
+    fn follow(&self, place: &Place, recipes: &[Recipe], launch: &str, run: u64, stop: &Stop) {
+        let turn = self.take_turn(stop);
+        let end = if turn {
+            self.perform(place, recipes, launch, run, stop)
         } else {
             End::Cancelled
         };
@@ -458,11 +535,40 @@ impl Preparations {
                 End::Ready => (Phase::Ready, None),
                 End::Asks(what) => (Phase::Asks, Some(what)),
                 End::Failed(why) => (Phase::Failed, Some(why)),
+                End::Cancelled if job.cut => (Phase::Failed, Some(LEFT.to_owned())),
                 End::Cancelled => (Phase::Cancelled, Some("stopped by you".to_owned())),
             };
             job.view.phase = phase;
             job.view.why = why;
+            named_step(&mut job.view);
         });
+        // Last: a daemon that stops waits for this.
+        if turn {
+            *lock(&self.busy) -= 1;
+            self.turn.notify_all();
+        }
+    }
+
+    /// The agents whose worktree is ready and that nothing started: what waited
+    /// to do it was killed. Their cards say it, and ask.
+    pub(crate) fn not_shown(&self, now: i64) {
+        let late: Vec<(String, u64)> = lock(&self.jobs)
+            .values()
+            .filter(|job| job.view.phase == Phase::Ready && now - job.view.since > SHOWS)
+            .map(|job| (job.view.launch.clone(), job.run))
+            .collect();
+        for (launch, run) in late {
+            self.write(&launch, Some(run), |job| {
+                job.view.phase = Phase::Failed;
+                "starting the agent".clone_into(&mut job.view.step);
+                job.view.why = Some(
+                    "nothing shows it after 2 minutes. Look at its terminal, if it has one, \
+                     before you try again"
+                        .to_owned(),
+                );
+                job.view.since = now;
+            });
+        }
     }
 
     fn step(&self, launch: &str, run: u64, step: &str) {
@@ -473,7 +579,14 @@ impl Preparations {
         });
     }
 
-    fn perform(&self, place: &Place, recipe: &Recipe, launch: &str, run: u64, stop: &Stop) -> End {
+    fn perform(
+        &self,
+        place: &Place,
+        recipes: &[Recipe],
+        launch: &str,
+        run: u64,
+        stop: &Stop,
+    ) -> End {
         let git = GitCli::new();
         if !place.folder.exists() {
             self.step(launch, run, "git worktree add");
@@ -484,17 +597,19 @@ impl Preparations {
                 Err(why) => return End::Failed(why),
             }
         }
-        // Read from the folder itself, before anything runs in it.
-        let skip = |file: &str| recipe.copies.iter().any(|copy| copy == file);
-        match read_folder(&git, &place.folder, &skip) {
-            Ok((guessed, seen)) => {
-                let changed = recipe.changed(&guessed, &seen);
-                if !changed.is_empty() {
-                    return End::Asks(changed.join(", "));
-                }
-            }
-            Err(why) => return End::Failed(why),
-        }
+        // Read from the folder itself, before anything runs in it, and again
+        // before each command: the one before took a while.
+        let agreed = |recipes: &[Recipe]| -> Result<Recipe, End> {
+            let (guessed, seen) = read_folder(&git, &place.repo, &place.folder, recipes.last())
+                .map_err(End::Failed)?;
+            covering(recipes, &guessed, &seen)
+                .cloned()
+                .map_err(|changed| End::Asks(changed.join(", ")))
+        };
+        let recipe = match agreed(recipes) {
+            Ok(recipe) => recipe,
+            Err(end) => return end,
+        };
         if !recipe.copies.is_empty() {
             self.step(launch, run, "copying local files");
             match git.carry(&place.repo, &place.folder, &recipe.copies) {
@@ -515,6 +630,9 @@ impl Preparations {
                 .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?))),
         );
         for command in &recipe.commands {
+            if let Err(end) = agreed(std::slice::from_ref(&recipe)) {
+                return end;
+            }
             self.step(launch, run, command);
             let (ended, printed) =
                 volee_prepare::run(command, &place.folder, &env, &limits, stop, &mut |pid| {
@@ -601,6 +719,13 @@ fn last_lines(printed: &str) -> Vec<String> {
         .iter()
         .map(|line| line.chars().take(200).collect())
         .collect()
+}
+
+/// One that waited its turn has no step yet: what failed is named all the same.
+fn named_step(view: &mut Preparation) {
+    if view.step.is_empty() {
+        "its preparation".clone_into(&mut view.step);
+    }
 }
 
 /// The process as `ps` lists it, to know it again.
@@ -730,22 +855,23 @@ fn agree(all: &Preparations, params: ChooseParams) -> Result<Acted, String> {
                 return Ok(acted(false, format!("{name} is never copied: {why}")));
             }
         }
-        // Read again without the settings that are now copied.
-        let copies = params.copies;
-        let local = git
-            .untracked(&folder, &volee_prepare::SETTINGS)
-            .unwrap_or_default();
-        let own = folder == repo;
-        let skip = |file: &str| {
-            copies.iter().any(|c| c == file) || (own && local.iter().any(|l| l == file))
-        };
-        let (_, seen) = read_folder(&git, &folder, &skip)?;
-        Kept::Agreed(Recipe {
+        let mut recipe = Recipe {
             written: commands != guessed,
             commands,
-            copies,
-            seen,
-        })
+            copies: params.copies,
+            seen: Seen::default(),
+        };
+        recipe.seen = read_folder(&git, &repo, &folder, Some(&recipe))?.1;
+        // The same description, for another content: a branch does not take the
+        // yes of another. A description the person changes replaces them all.
+        let mut all = match before {
+            Some(Kept::Yes(all)) if all.iter().all(|one| one.goes_with(&recipe)) => all,
+            _ => Vec::new(),
+        };
+        all.retain(|one| *one != recipe);
+        all.push(recipe);
+        all.drain(..all.len().saturating_sub(YES));
+        Kept::Yes(all)
     };
     let body = serde_json::to_string(&kept).map_err(|error| error.to_string())?;
     lock(&all.store)
@@ -753,20 +879,20 @@ fn agree(all: &Preparations, params: ChooseParams) -> Result<Acted, String> {
         .map_err(|error| error.to_string())?;
     let said = match &kept {
         Kept::Never => format!("{} is never prepared.", shown.name),
-        Kept::Agreed(recipe) if recipe.is_empty() => {
-            format!("Nothing prepares {}.", shown.name)
-        }
-        Kept::Agreed(recipe) => format!(
-            "Each new worktree of {} is prepared before its agent: {}.",
-            shown.name,
-            recipe
-                .commands
-                .iter()
-                .map(String::as_str)
-                .chain((!recipe.copies.is_empty()).then_some("local files copied"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
+        Kept::Yes(all) => match all.last().filter(|recipe| !recipe.is_empty()) {
+            None => format!("Nothing prepares {}.", shown.name),
+            Some(recipe) => format!(
+                "Each new worktree of {} is prepared before its agent: {}.",
+                shown.name,
+                recipe
+                    .commands
+                    .iter()
+                    .map(String::as_str)
+                    .chain((!recipe.copies.is_empty()).then_some("local files copied"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        },
     };
     Ok(acted(true, said))
 }
@@ -896,7 +1022,7 @@ pub(crate) async fn abandon(
         let all = Arc::clone(&all);
         let repo = job.view.repo.clone();
         blocking(move || match all.kept(&repo) {
-            Ok(Some(Kept::Agreed(recipe))) => recipe.copies,
+            Ok(Some(Kept::Yes(all))) => all.into_iter().flat_map(|one| one.copies).collect(),
             _ => Vec::new(),
         })
         .await?

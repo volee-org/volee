@@ -11,6 +11,11 @@ use crate::methods::{Empty, Method};
 /// How the ids of the cards that ask the person about a preparation start.
 pub const CARD_PREFIX: &str = "prepare:";
 
+/// What the person's yes does not cover, said wherever it is given.
+pub const NOT_WATCHED: &str = "What these files call in turn, and what the packages hold. Of a \
+                               command you write, volee only knows its text and the files it \
+                               names.";
+
 macro_rules! method {
     ($(#[$meta:meta])* $name:ident, $wire:literal, $params:ty, $output:ty) => {
         $(#[$meta])*

@@ -13,20 +13,18 @@ const JAVASCRIPT: &[(&str, &str)] = &[
     ("npm-shrinkwrap.json", "npm ci"),
 ];
 
-const PYTHON: &[(&str, &str)] = &[
-    ("uv.lock", "uv sync --frozen"),
-    ("poetry.lock", "poetry install"),
-];
+// Not the project itself, nor its members: building them runs their code.
+const PYTHON: &[(&str, &str)] = &[("uv.lock", "uv sync --frozen --no-install-workspace")];
 
 const OTHERS: &[(&str, &str)] = &[
     ("Cargo.lock", "cargo fetch --locked"),
     ("go.sum", "go mod download"),
-    ("Gemfile.lock", "bundle install"),
-    ("composer.lock", "composer install"),
 ];
 
 /// The commands that prepare the project in `dir`: none when no lock file
-/// says so. They only bring what the lock file names.
+/// says so. They only bring what the lock file names. Bundler, Composer and
+/// Poetry are not guessed: volee does not know all that makes them run
+/// something else (ADR 0053). The person can write their commands.
 #[must_use]
 pub fn guess(dir: &Path) -> Vec<String> {
     let there = |name: &str| dir.join(name).is_file();
@@ -99,7 +97,7 @@ mod tests {
                 "yarn install --frozen-lockfile",
             ),
             ("yarn.lock", "__metadata:\n", "yarn install --immutable"),
-            ("uv.lock", "", "uv sync --frozen"),
+            ("uv.lock", "", "uv sync --frozen --no-install-workspace"),
             ("Cargo.lock", "", "cargo fetch --locked"),
         ] {
             let dir = project(&[(lock, text)]);
@@ -120,6 +118,16 @@ mod tests {
         );
         assert!(shares_its_files(dir.path(), "node_modules"));
         assert!(!shares_its_files(dir.path(), "target"));
+    }
+
+    #[test]
+    fn what_volee_cannot_watch_is_not_guessed() {
+        let locks = [
+            ("Gemfile.lock", ""),
+            ("composer.lock", ""),
+            ("poetry.lock", ""),
+        ];
+        assert_eq!(guess(project(&locks).path()), [""; 0]);
     }
 
     #[test]

@@ -35,6 +35,7 @@ volee-daemon.workspace = true
 volee-git.workspace = true
 volee-harness.workspace = true
 volee-mcp.workspace = true
+volee-prepare.workspace = true
 volee-proto.workspace = true
 volee-mux.workspace = true
 volee-tui.workspace = true
