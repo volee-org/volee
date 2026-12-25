@@ -289,7 +289,7 @@ fn write(seen: &mut Proposal, commands: &[String]) -> bool {
     true
 }
 
-/// The proposal, in words. `unread`: see [`write`].
+/// The proposal, in words. `unread`: see [`write()`].
 fn shown(seen: &Proposal, unread: bool) -> String {
     let mut out = format!("{} · {}", one_line(&seen.name), seen.repo.display());
     let mut part = |title: &str, lines: Vec<String>| {

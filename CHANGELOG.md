@@ -58,6 +58,7 @@ Upgrading:
 - A preparation runs as you, without a sandbox. The one for uv needs a recent uv (tried with 0.10).
 - An agent that ran in a terminal tab is resumed in Claude Code's background. An agent killed with `kill -9` counts as cut, even when you did it.
 - Claude Code may hold a message for you in the agent's conversation. volee then says that nothing proves it arrived.
+- When two messages wait for the same agent, the second one says "waits" without the reason. Both arrive, in order.
 - A selection copies what is on screen: a shortened text is copied shortened, and a drag does not scroll.
 - The birds are drawn with finer pixels only in Ghostty 1.2 or later, outside a multiplexer; `x` changes that by hand.
 
