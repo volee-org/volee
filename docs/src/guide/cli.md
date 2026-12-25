@@ -255,6 +255,7 @@ What runs in a new worktree before its agent
 | `volee prepare show [repo]` | What would prepare it, and what you chose. Runs nothing. |
 | `volee prepare show --agent <name>` | The same for the worktree of an agent that waits: what changed since you agreed. |
 | `volee prepare agree [repo] [--run <command>] [--copy <file>]` | Show it, with your own commands or with local files to copy, and the command that agrees to exactly that (it ends in `--shown <code>`). |
+| `volee prepare agree --run "bun install --frozen-lockfile"` | With the install scripts, which the commands volee finds do not run. `show` gives the exact words. |
 | `volee prepare agree --agent <name>` | The same for what changed for an agent that waits. |
 | `volee prepare never [repo]` | Never prepare it |
 | `volee prepare retry <name>`, `skip <name>` | An agent that did not start: try again, or start it without |

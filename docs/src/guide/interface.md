@@ -682,12 +682,17 @@ and copy them before the agent starts. It finds the commands from the lock files
 and runs nothing until you agree, project by project.
 
 `p` in **Worktrees**, or `space a p` on an agent, opens what would prepare the
-project: the exact commands, the scripts of the project that run with them, and
-the names of the files git ignores that you may copy.
+project: the exact commands, the files that change what runs, and the names of the
+files git ignores that you may copy.
+
+The commands volee finds bring the packages and run no script, neither of the
+project nor of its packages (`bun install --ignore-scripts`). When a package or the
+project needs its install scripts, `i` adds them; the window names those of the project.
 
 | Key | Effect |
 | --- | --- |
 | `y` | Agree. The whole text must have been on screen. |
+| `i` | Add the install scripts, or take them away again |
 | `e` | Write the commands yourself |
 | `1` to `9` | Copy this local file, or not |
 | `N` | Never prepare this project |
@@ -702,11 +707,11 @@ opens it, and it rings if questions do. `↵` says what changed, then shows it. 
 you gave on another branch still stands there, until you change the commands
 yourself or say never.
 
-The yes covers the files listed under `FILES THAT CHANGE WHAT RUNS`. It does not
-cover what those files call in turn, nor what the packages hold. Of a command you
-write, volee knows only its text and the files it names: with `make setup`, a
-commit can change the `Makefile` and volee does not ask again. volee does not guess
-the commands of bundler, composer and poetry for that reason.
+The yes covers the files listed under `FILES THAT CHANGE WHAT RUNS`. volee knows
+them by name, and that list is never complete. It does not cover what those files
+call in turn, nor what the packages hold. **To add the install scripts, or to write a
+command that runs code of the project, is to trust what your agents commit in it.**
+volee does not guess the commands of bundler, composer and poetry for that reason.
 
 When a command fails, or when volee is stopped or updated while it runs, the agent
 does not start. `↵` on its card shows the reason

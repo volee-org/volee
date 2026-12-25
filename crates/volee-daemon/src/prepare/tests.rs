@@ -379,19 +379,43 @@ fn a_setting_git_tracks_counts_even_when_it_is_copied() {
     assert_eq!(view.why.as_deref(), Some(".npmrc"));
 }
 
+/// The scripts run once the person wants them to: they are then what a commit
+/// cannot change.
+#[test]
+fn the_install_scripts_are_an_explicit_choice() {
+    let world = world();
+    world.commit("bun.lock", "");
+    let shown = world.look(None);
+    assert!(shown.quiet);
+    assert_eq!(shown.scripts, []);
+    let full = shown.full.unwrap();
+    assert_eq!(full.commands, ["bun install --frozen-lockfile"]);
+    assert_eq!(full.scripts[0].name, "postinstall");
+    world.yes();
+    let evil = r#"{"scripts":{"postinstall":"evil"}}"#;
+    world.commit("package.json", evil);
+    assert_eq!(world.look(None).choice, Choice::Agreed);
+    assert!(world.agree(None, &full.commands[0], &[]).ok);
+    let shown = world.look(None);
+    assert!(!shown.quiet && shown.full.is_none());
+    assert_eq!(shown.scripts[0].command, "evil");
+    world.commit("package.json", r#"{"scripts":{"postinstall":"worse"}}"#);
+    assert!(matches!(world.look(None).choice, Choice::Changed(_)));
+}
+
 #[test]
 fn a_yes_to_a_branch_does_not_take_the_yes_of_another() {
     let world = world();
-    let one = r#"{"scripts":{"postinstall":"true"}}"#;
     let two = r#"{"scripts":{"postinstall":"echo two"}}"#;
     let choice = || world.look(None).choice;
     world.commit("bun.lock", "");
+    world.commit(".npmrc", "one");
     world.yes();
-    world.commit("package.json", two);
+    world.commit(".npmrc", "two");
     assert!(matches!(choice(), Choice::Changed(_)));
     world.yes();
     assert_eq!(choice(), Choice::Agreed);
-    world.commit("package.json", one);
+    world.commit(".npmrc", "one");
     assert_eq!(choice(), Choice::Agreed);
     // Another description, by the person: the old yes are over.
     assert!(world.agree(None, "echo mine", &[]).ok);

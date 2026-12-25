@@ -12,9 +12,16 @@ use crate::methods::{Empty, Method};
 pub const CARD_PREFIX: &str = "prepare:";
 
 /// What the person's yes does not cover, said wherever it is given.
-pub const NOT_WATCHED: &str = "What these files call in turn, and what the packages hold. Of a \
-                               command you write, volee only knows its text and the files it \
-                               names.";
+pub const NOT_WATCHED: &str = "What these files call in turn, and what the packages hold. The \
+                               files volee knows are listed in its guide, and that list is never \
+                               complete.";
+
+/// Said beside commands that run no script of the project.
+pub const NO_SCRIPTS: &str = "The install scripts of the project and of its packages do not run.";
+
+/// Said beside those that may.
+pub const TRUST: &str = "A command of yours, or an install script, can run any file of the \
+                         project: to agree is to trust what agents commit in it.";
 
 macro_rules! method {
     ($(#[$meta:meta])* $name:ident, $wire:literal, $params:ty, $output:ty) => {
@@ -117,6 +124,17 @@ pub enum Choice {
     Never,
 }
 
+/// The same commands with the install scripts of the project and its packages.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WithScripts {
+    /// The commands.
+    pub commands: Vec<String>,
+    /// The project's own scripts that would run.
+    pub scripts: Vec<ScriptLine>,
+    /// The names of the files that would change what runs.
+    pub settings: Vec<String>,
+}
+
 /// What would prepare a project, ready to show.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -133,6 +151,10 @@ pub struct Proposal {
     pub scripts: Vec<ScriptLine>,
     /// The names of the settings an install obeys. Never what they hold.
     pub settings: Vec<String>,
+    /// The commands run no script of the project.
+    pub quiet: bool,
+    /// The same with the install scripts, when that is another thing.
+    pub full: Option<WithScripts>,
     /// The local files git ignores that may be copied: names only.
     pub offered: Vec<String>,
     /// Those the person chose.

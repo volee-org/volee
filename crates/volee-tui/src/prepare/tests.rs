@@ -61,7 +61,7 @@ fn proposal() -> Proposal {
         name: "shop".to_owned(),
         guessed: vec!["bun install --frozen-lockfile".to_owned()],
         commands: vec!["bun install --frozen-lockfile".to_owned()],
-        scripts: vec![volee_proto::prepare::ScriptLine {
+        scripts: vec![ScriptLine {
             file: "package.json".to_owned(),
             name: "postinstall".to_owned(),
             command: "node build.js".to_owned(),
@@ -220,4 +220,47 @@ fn one_that_was_stopped_or_failed_stays_in_the_views() {
             );
         }
     }
+}
+
+/// Nothing of the project runs unless the person asks for it, by name.
+#[test]
+fn the_install_scripts_are_named_and_added_by_the_person_only() {
+    let mut app = app(Phase::Running);
+    let _ = app.open_project("/work/shop".into(), None);
+    let full = "bun install --frozen-lockfile".to_owned();
+    let quiet = format!("{full} --ignore-scripts");
+    let mut read = proposal();
+    read.commands = vec![quiet];
+    let read_first = read.commands.clone();
+    read.quiet = true;
+    read.full = Some(WithScripts {
+        commands: vec![full.clone()],
+        scripts: std::mem::take(&mut read.scripts),
+        settings: vec!["build.js".to_owned()],
+    });
+    seen(&mut app, read);
+    let commands = |app: &mut App| {
+        app.now += GUARD_MS;
+        let mut app = app.clone();
+        press(&mut app, KeyCode::Char('G'));
+        screen(&mut app, 100, 60);
+        match press(&mut app, KeyCode::Char('y')) {
+            Some(Effect::Prepare(Ask::Choose(params))) => params.commands,
+            other => panic!("{other:?}"),
+        }
+    };
+    let shown = screen(&mut app, 100, 60);
+    assert!(shown.contains("do not run. i adds them"), "{shown}");
+    assert!(shown.contains("postinstall: node build.js"), "{shown}");
+    assert!(!shown.contains("THAT RUN WITH THEM"), "{shown}");
+    assert!(!shown.contains("to agree is to trust"), "{shown}");
+    assert_eq!(commands(&mut app), read_first);
+    press(&mut app, KeyCode::Char('i'));
+    let shown = screen(&mut app, 100, 60);
+    assert!(shown.contains("THAT RUN WITH THEM"), "{shown}");
+    assert!(shown.contains("build.js"), "{shown}");
+    assert!(shown.contains("trust what agents commit"), "{shown}");
+    assert_eq!(commands(&mut app), [full]);
+    press(&mut app, KeyCode::Char('i'));
+    assert_eq!(commands(&mut app), read_first);
 }

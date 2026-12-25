@@ -51,6 +51,15 @@ takes the disk is npm, and what is built: `target`, `.next`.
   asks, and its whole group with it, also when it ends well. Two run at once.
   The client waits, detached, then starts the agent as it always does: the
   daemon still starts none.
+- **What volee guesses runs no script.** `--ignore-scripts` for bun, npm, pnpm and
+  yarn 1, `--mode=skip-build` for the yarns after it, `--no-install-local` for uv,
+  which then builds nothing of the project. Checked with the real tools (bun
+  1.3, npm, pnpm, yarn 1.22, 3.8 and 4.9, uv 0.10) and a witness in every place a
+  script can be: the project, a package in a folder, one in an archive, a
+  workspace, and `binding.gyp` without a script. None ran; without the option they
+  did. When the lock file is one of the first four tools, the window names the
+  install scripts of the project and `i` adds them: it is then a command of the
+  person's, and what the scripts reach counts.
 - **volee guesses and shows.** The lock files of bun, pnpm, yarn, npm, uv, cargo
   and go say the commands. The person can write others. Nothing is written in the
   repository. volee does not guess `bundle`, `composer` nor `poetry`: a `Gemfile`
@@ -89,42 +98,63 @@ takes the disk is npm, and what is built: `target`, `.next`.
 
 **What the yes covers**
 
-The rule is that a file counts unless it is known to change nothing. In doubt, volee
-asks again.
+volee keeps a list of the files known to change what runs. **That list is never
+complete**: two reviews found commits that went around it. So the first answer is
+to run less (above), and the list is the second one. Inside a file that counts,
+what is not known to change nothing counts.
+
+Always:
 
 - The files git tracks in the project, whatever is copied over them. In a
   worktree, also those git does not track, unless they are the same as in the main
-  checkout: then they are the person's own, copied.
-- Every lock file named above, whole: a package that is added or updated asks
-  again.
-- Every `package.json`, without the fields that no install reads. Its scripts count
-  when an install, a command or another script that counts calls them.
+  checkout: then they are the person's own, copied. Names are compared as a disk
+  that ignores the case does (`BINDING.GYP`), and a folder that is a link gives its
+  files both names.
+- The lock files of the four JavaScript tools and uv, whole: a package that is added
+  or updated asks again.
+- Every `package.json`, without the fields that no install reads. One that has the
+  same key twice, or that is not plain JSON, counts whole. `package.yaml` and
+  `package.json5` too.
 - Every `pyproject.toml`, read as TOML, without its descriptive fields and
   the settings of the tools that only check code; `setup.py`, `setup.cfg`,
-  `hatch_build.py`, and the backend a project keeps in its own folder. The command
-  volee guesses does not install the project itself.
-- `binding.gyp` and what ends in `.gyp` or `.gypi`; the packages and patches kept in
-  the project (`.tgz`, `.tar.gz`, `.whl`, `.patch`, `.diff`).
+  `hatch_build.py`, `pdm_build.py`, and the backend a project keeps in its own
+  folder.
+- What ends in `.gyp` or `.gypi`; the packages and patches kept in the project
+  (`.tgz`, `.tar` and its variants, `.zip`, `.whl`, `.patch`, `.diff`); what git tracks
+  in `node_modules` or `.venv`.
 - The settings of the package managers: `.npmrc`, `.yarnrc`, `.yarnrc.yml` and
-  yarn's own releases, plugins and patches, `.pnp.cjs`, `.pnpmfile.cjs`,
+  yarn's own releases, plugins and patches, `.pnp.*`, `.pnpmfile.cjs`,
   `pnpm-workspace.yaml`, `bunfig.toml`, `uv.toml`, `.cargo/config.toml`, the `go`
   and `toolchain` lines of `go.mod`, `go.work`, `.env` and its variants.
 - What chooses the program: `rust-toolchain`, `rust-toolchain.toml`,
-  `.node-version`, `.nvmrc`, `.python-version`, `.tool-versions`, mise and proto. A
-  folder of the `PATH` that is not absolute is left out.
-- A file of the project that a command, a script or one of these files names.
+  `.node-version`, `.nvmrc`, `.python-version`, `.python-versions`, `.tool-versions`,
+  mise and proto. A folder of the `PATH` that is not absolute is left out.
+- A file of the project that one of these names by its path.
+
+When a command is not one volee guessed, or the install scripts were added, also:
+
+- The scripts that an install, the command or another of these scripts calls, in
+  any `package.json` of the project.
+- The files of the project they name, by name, by pattern (`scripts/*.sh`) or by
+  folder. When they go to another folder (`cd`, `--prefix`, `-C`, `--cwd`...), a file of that
+  name in any folder of the project, and the settings above in any folder.
+- What a tool they name reads by itself: the `Makefile` of `make`, the `justfile`
+  of `just`, `Cargo.toml`, `Cargo.lock` and `build.rs` for cargo, `go.sum` for go, and
+  the same for a dozen others.
 
 **What it does not cover**
 
 - What a named file calls in turn: `node setup.js` binds `setup.js`, not what it
-  imports.
-- Of a command the person writes, volee knows the text, the files it names and the
-  list above. `make setup` binds its text; the `Makefile` counts only when the
-  command names it. The interface and the command line say so.
+  imports, and `cargo test` runs code that no list holds. So to add the install
+  scripts, or to write a command that runs the project's code, is to trust what
+  the agents commit in it. The interface and the command line say so there.
+- A name a script computes (`sh "$DIR/x"`), and a tool volee does not know.
 - What the packages hold: the lock file says which, and the package manager checks
-  them.
+  them. uv builds a package of the registry that has no wheel, which runs its
+  code.
 - What is outside the project: the person's own settings, the programs installed on
-  the machine, a cargo configuration in a folder above.
+  the machine, a cargo configuration in a folder above, what a link to a folder
+  outside holds (where it goes counts).
 
 **The disk**
 
@@ -151,7 +181,9 @@ asks again.
   what they would have typed. The yes covers what is listed above and nothing
   else.
 - A commit that touches a lock file asks again, also when it only updates a
-  package: more questions, and none that is skipped.
+  package.
+- A package that needs its install script (a native module that is compiled or
+  downloaded) does not work until the person adds the scripts.
 - A program with the rights of the account can write in volee's database, or
   detach itself from its agent before it calls. The check stops an agent that
   tries, not one built to deceive.

@@ -3,23 +3,67 @@
 use std::fs;
 use std::path::Path;
 
-/// One package manager per language: the first lock file wins.
+/// One package manager per language: the first lock file wins. Without the
+/// scripts of the project nor of its packages: a commit could change them, or
+/// what they call, in more ways than volee knows.
 const JAVASCRIPT: &[(&str, &str)] = &[
-    ("bun.lock", "bun install --frozen-lockfile"),
-    ("bun.lockb", "bun install --frozen-lockfile"),
-    ("pnpm-lock.yaml", "pnpm install --frozen-lockfile"),
+    ("bun.lock", BUN),
+    ("bun.lockb", BUN),
+    ("pnpm-lock.yaml", PNPM),
     ("yarn.lock", ""),
-    ("package-lock.json", "npm ci"),
-    ("npm-shrinkwrap.json", "npm ci"),
+    ("package-lock.json", NPM),
+    ("npm-shrinkwrap.json", NPM),
 ];
 
-// Not the project itself, nor its members: building them runs their code.
-const PYTHON: &[(&str, &str)] = &[("uv.lock", "uv sync --frozen --no-install-workspace")];
+const BUN: &str = "bun install --frozen-lockfile --ignore-scripts";
+const PNPM: &str = "pnpm install --frozen-lockfile --ignore-scripts";
+const NPM: &str = "npm ci --ignore-scripts";
+const YARN_1: &str = "yarn install --frozen-lockfile --ignore-scripts";
+const YARN: &str = "yarn install --immutable --mode=skip-build";
+
+/// Each with the same one that also runs the install scripts.
+const WITH_SCRIPTS: &[(&str, &str)] = &[
+    (BUN, "bun install --frozen-lockfile"),
+    (PNPM, "pnpm install --frozen-lockfile"),
+    (NPM, "npm ci"),
+    (YARN_1, "yarn install --frozen-lockfile"),
+    (YARN, "yarn install --immutable"),
+];
+
+// Nothing that is in the project, itself included: building it runs its code.
+const PYTHON: &[(&str, &str)] = &[("uv.lock", "uv sync --frozen --no-install-local")];
 
 const OTHERS: &[(&str, &str)] = &[
     ("Cargo.lock", "cargo fetch --locked"),
     ("go.sum", "go mod download"),
 ];
+
+/// Whether `command` is one volee guesses: it runs no script of the project.
+pub(crate) fn runs_no_script(command: &str) -> bool {
+    WITH_SCRIPTS.iter().any(|(without, _)| *without == command)
+        || PYTHON
+            .iter()
+            .chain(OTHERS)
+            .any(|(_, known)| *known == command)
+}
+
+/// Whether none of `commands` runs a script of the project.
+#[must_use]
+pub fn run_no_script(commands: &[String]) -> bool {
+    commands.iter().all(|command| runs_no_script(command))
+}
+
+/// The same `commands` with the install scripts of the project and of its
+/// packages; `None` when that changes nothing.
+#[must_use]
+pub fn with_scripts(commands: &[String]) -> Option<Vec<String>> {
+    let with = |command: &String| {
+        let found = WITH_SCRIPTS.iter().find(|(without, _)| without == command);
+        found.map_or_else(|| command.clone(), |(_, with)| (*with).to_owned())
+    };
+    let all: Vec<String> = commands.iter().map(with).collect();
+    (all != commands).then_some(all)
+}
 
 /// The commands that prepare the project in `dir`: none when no lock file
 /// says so. They only bring what the lock file names. Bundler, Composer and
@@ -53,11 +97,7 @@ fn yarn(dir: &Path) -> &'static str {
             .take(5)
             .any(|line| line.contains("yarn lockfile v1"))
     });
-    if first {
-        "yarn install --frozen-lockfile"
-    } else {
-        "yarn install --immutable"
-    }
+    if first { YARN_1 } else { YARN }
 }
 
 /// Whether what the package manager of `dir` puts in `folder` shares its
@@ -88,20 +128,23 @@ mod tests {
     #[test]
     fn each_lock_file_says_its_command() {
         for (lock, text, command) in [
-            ("bun.lock", "", "bun install --frozen-lockfile"),
-            ("pnpm-lock.yaml", "", "pnpm install --frozen-lockfile"),
-            ("package-lock.json", "", "npm ci"),
-            (
-                "yarn.lock",
-                "# yarn lockfile v1\n",
-                "yarn install --frozen-lockfile",
-            ),
-            ("yarn.lock", "__metadata:\n", "yarn install --immutable"),
-            ("uv.lock", "", "uv sync --frozen --no-install-workspace"),
+            ("bun.lock", "", BUN),
+            ("pnpm-lock.yaml", "", PNPM),
+            ("package-lock.json", "", NPM),
+            ("yarn.lock", "# yarn lockfile v1\n", YARN_1),
+            ("yarn.lock", "__metadata:\n", YARN),
+            ("uv.lock", "", "uv sync --frozen --no-install-local"),
             ("Cargo.lock", "", "cargo fetch --locked"),
         ] {
             let dir = project(&[(lock, text)]);
-            assert_eq!(guess(dir.path()), [command], "{lock}");
+            let guessed = guess(dir.path());
+            assert_eq!(guessed, [command], "{lock}");
+            assert!(runs_no_script(command), "{lock}");
+            // The person can add the scripts: it is then their command.
+            let javascript = !["uv.lock", "Cargo.lock"].contains(&lock);
+            let full = with_scripts(&guessed);
+            assert_eq!(full.is_some(), javascript, "{lock}");
+            assert!(!full.is_some_and(|full| runs_no_script(&full[0])));
         }
     }
 
@@ -112,10 +155,7 @@ mod tests {
             ("package-lock.json", ""),
             ("Cargo.lock", ""),
         ]);
-        assert_eq!(
-            guess(dir.path()),
-            ["bun install --frozen-lockfile", "cargo fetch --locked"]
-        );
+        assert_eq!(guess(dir.path()), [BUN, "cargo fetch --locked"]);
         assert!(shares_its_files(dir.path(), "node_modules"));
         assert!(!shares_its_files(dir.path(), "target"));
     }

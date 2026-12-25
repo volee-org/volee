@@ -9,8 +9,8 @@ use anyhow::{Context, Result, bail};
 use volee_proto::blocking;
 use volee_proto::methods::Method;
 use volee_proto::prepare::{
-    Choice, ChooseParams, LaunchRef, LookParams, Preparation, PrepareAbandon, PrepareCancel,
-    PrepareChoose, PrepareLook, Proposal,
+    Choice, ChooseParams, LaunchRef, LookParams, NO_SCRIPTS, NOT_WATCHED, Preparation,
+    PrepareAbandon, PrepareCancel, PrepareChoose, PrepareLook, Proposal, ScriptLine, TRUST,
 };
 use volee_tui::launch::{self, Setup};
 
@@ -161,6 +161,10 @@ pub(crate) fn run(command: PrepareCommand) -> Result<()> {
             let mut seen = call::<PrepareLook>(&setup, look)?;
             if !commands.is_empty() {
                 seen.commands.clone_from(&commands);
+                if let Some(full) = seen.full.take_if(|full| full.commands == commands) {
+                    seen.scripts = full.scripts;
+                    seen.settings = full.settings;
+                }
             }
             if !copies.is_empty() {
                 seen.copies.clone_from(&copies);
@@ -251,7 +255,6 @@ fn again(
     agent: Option<&str>,
     code: &str,
 ) -> String {
-    let quoted = |word: &str| format!("'{}'", one_line(word).replace('\'', "'\\''"));
     let mut said = format!("{} prepare agree", super::name());
     if let Some(word) = project {
         let _ = write!(said, " {}", quoted(word));
@@ -262,6 +265,17 @@ fn again(
         let _ = write!(said, " {option} {}", quoted(word));
     }
     said + " --shown " + code
+}
+
+fn scripts(of: &[ScriptLine]) -> Vec<String> {
+    of.iter()
+        .map(|script| format!("{} · {}: {}", script.file, script.name, script.command))
+        .collect()
+}
+
+/// A word as the shell takes it.
+fn quoted(word: &str) -> String {
+    format!("'{}'", one_line(word).replace('\'', "'\\''"))
 }
 
 /// The proposal, in words.
@@ -293,19 +307,27 @@ fn shown(seen: &Proposal) -> String {
     part("COMMANDS", commands);
     part(
         "SCRIPTS OF THE PROJECT THAT RUN WITH THEM",
-        seen.scripts
-            .iter()
-            .map(|script| format!("{} · {}: {}", script.file, script.name, script.command))
-            .collect(),
+        scripts(&seen.scripts),
     );
     part(
         "FILES THAT CHANGE WHAT RUNS (volee asks again when one changes)",
         seen.settings.clone(),
     );
-    part(
-        "NOT WATCHED",
-        vec![volee_proto::prepare::NOT_WATCHED.to_owned()],
-    );
+    // The first is known by the daemon for its commands only.
+    let quiet = volee_prepare::run_no_script(&seen.commands);
+    if let Some(full) = seen.full.as_ref().filter(|_| quiet) {
+        let mut said = vec![NO_SCRIPTS.to_owned()];
+        said.extend(scripts(&full.scripts));
+        let commands = full.commands.iter();
+        let options: Vec<String> = commands
+            .map(|one| format!("--run {}", quoted(one)))
+            .collect();
+        said.push(format!("To run them too: {}", options.join(" ")));
+        part("INSTALL SCRIPTS", said);
+    }
+    let mut unseen = vec![NOT_WATCHED.to_owned()];
+    unseen.extend((!quiet).then(|| TRUST.to_owned()));
+    part("NOT WATCHED", unseen);
     let files = seen.offered.iter().chain(
         seen.copies
             .iter()

@@ -1,8 +1,8 @@
 """Prepare: a small bun project gets its packages before its agent, once the person agreed.
 
 A project of the run's own, with a `bun.lock` and one package that is a folder of the project
-(no network). `p` in Worktrees shows the exact commands, the scripts and the names of the local
-files; a production file is not offered. Nothing runs until `y`. Then a worker (haiku) starts in a
+(no network). `p` in Worktrees shows the exact commands, which run no script, the scripts of the
+project, that `i` adds, and the names of the local files; a production file is not offered. Nothing runs until `y`. Then a worker (haiku) starts in a
 worktree that was prepared first: its packages, the script's file and the chosen local file are
 there before its session starts. The worker tries to change what was agreed to and is refused.
 A commit changes a script: the next worker waits and nothing ran, the person reads the change
@@ -78,7 +78,17 @@ def run(j):
     ui.keys("p")
     j.require("p shows the exact command", ui.sees("COMMANDS", "bun install --frozen-lockfile"))
     sizes("what prepares the project", "bun install", "y agree")
-    j.check("with the script it runs", ui.sees("postinstall: sleep 6 && echo made > made.txt"))
+    j.check("it runs no script, and names the one the project has",
+            ui.sees("--ignore-scripts", "do not run", "postinstall: sleep 6 && echo made > made.txt")
+            and "THAT RUN WITH THEM" not in ui.screen(), ui.screen())
+    ui.keys("i")
+    j.check("i adds it, and says what that trusts",
+            ui.sees("SCRIPTS OF THE PROJECT THAT RUN WITH THEM", "trust what agents commit"),
+            ui.screen())
+    sizes("with the install scripts", "without the scripts")
+    ui.keys("i")
+    j.check("i again takes it away", ui.sees("--ignore-scripts"), ui.screen())
+    ui.keys("i")
     shown = ui.screen()
     j.check("the local file is offered by name", "[ ] .env.local" in shown, shown)
     j.check("the production one is not, and nothing they hold is shown",

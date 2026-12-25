@@ -23,7 +23,7 @@ use volee_proto::act::Acted;
 use volee_proto::methods::Empty;
 use volee_proto::prepare::{
     Choice, ChooseParams, LaunchRef, LookParams, Phase, Preparation, Proposal, ScriptLine,
-    StartParams, UnstartedParams,
+    StartParams, UnstartedParams, WithScripts,
 };
 use volee_proto::records::LaunchRecord;
 use volee_store::Store;
@@ -203,9 +203,9 @@ fn project_files(git: &GitCli, repo: &Path, folder: &Path) -> Result<BTreeSet<St
     let mut files: BTreeSet<String> = tracked.into_iter().collect();
     if folder != repo {
         let new = git.project_files(folder, true).map_err(words)?;
-        let ignored = git
-            .untracked(folder, &volee_prepare::SETTINGS)
-            .map_err(words)?;
+        let names = volee_prepare::SETTINGS.map(|name| format!(":(icase){name}"));
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let ignored = git.untracked(folder, &names).map_err(words)?;
         files.extend(new.into_iter().chain(ignored).filter(|name| {
             !name.split('/').any(|part| MADE.contains(&part))
                 && !same_content(&repo.join(name), &folder.join(name))
@@ -271,6 +271,16 @@ fn grouped(seen: &Seen) -> Vec<String> {
         .collect()
 }
 
+/// The scripts, as they are shown.
+fn lines(seen: &Seen) -> Vec<ScriptLine> {
+    let line = |script: &volee_prepare::Script| ScriptLine {
+        file: script.file.clone(),
+        name: script.name.clone(),
+        command: script.command.clone(),
+    };
+    seen.scripts.iter().map(line).collect()
+}
+
 /// What the person reads before they choose.
 fn proposal(
     git: &GitCli,
@@ -300,7 +310,19 @@ fn proposal(
             (choice, commands, last.copies.clone())
         }
     };
-    let read = serde_json::to_vec(&(&guessed, &seen)).map_err(|error| error.to_string())?;
+    let full = match volee_prepare::with_scripts(&commands) {
+        None => None,
+        Some(full) => {
+            let recipe = Recipe {
+                commands: full,
+                written: true,
+                ..Recipe::default()
+            };
+            let seen = read_folder(git, repo, folder, Some(&recipe))?.1;
+            Some((recipe.commands, seen))
+        }
+    };
+    let read = serde_json::to_vec(&(&guessed, &seen, &full)).map_err(|error| error.to_string())?;
     let shown = Proposal {
         repo: repo.to_owned(),
         name: repo
@@ -308,16 +330,14 @@ fn proposal(
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default(),
         guessed: guessed.clone(),
+        quiet: volee_prepare::run_no_script(&commands),
+        full: full.map(|(commands, seen)| WithScripts {
+            commands,
+            scripts: lines(&seen),
+            settings: grouped(&seen),
+        }),
         commands,
-        scripts: seen
-            .scripts
-            .iter()
-            .map(|script| ScriptLine {
-                file: script.file.clone(),
-                name: script.name.clone(),
-                command: script.command.clone(),
-            })
-            .collect(),
+        scripts: lines(&seen),
         settings: grouped(&seen),
         offered: git
             .local_settings(repo)

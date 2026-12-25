@@ -6,12 +6,16 @@
 //! compared with it ([`Recipe::changed`]), so that a commit cannot change
 //! what runs without a new yes.
 
+mod files;
 mod guess;
+mod json;
+mod names;
 mod recipe;
 mod run;
 mod space;
 
-pub use guess::{guess, shares_its_files};
-pub use recipe::{Recipe, SETTINGS, Script, Seen, counts, digest, read};
+pub use guess::{guess, run_no_script, shares_its_files, with_scripts};
+pub use names::SETTINGS;
+pub use recipe::{Recipe, Script, Seen, digest, read};
 pub use run::{Ended, Limits, Stop, clean_environment, end_group, run};
 pub use space::{Space, Weight, space, weigh};

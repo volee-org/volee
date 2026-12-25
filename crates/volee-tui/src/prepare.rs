@@ -13,8 +13,9 @@ use ratatui::style::Color;
 use volee_proto::act::Acted;
 use volee_proto::blocking;
 use volee_proto::prepare::{
-    CARD_PREFIX, Choice, ChooseParams, LaunchRef, LookParams, Phase, Preparation, PrepareAbandon,
-    PrepareCancel, PrepareChoose, PrepareLook, Proposal,
+    CARD_PREFIX, Choice, ChooseParams, LaunchRef, LookParams, NO_SCRIPTS, NOT_WATCHED, Phase,
+    Preparation, PrepareAbandon, PrepareCancel, PrepareChoose, PrepareLook, Proposal, ScriptLine,
+    TRUST, WithScripts,
 };
 use volee_proto::ui::UiAgent;
 
@@ -124,6 +125,39 @@ pub(crate) struct Project {
     since: i64,
     /// Whether its end was on screen: nobody agrees to what they did not see.
     whole: bool,
+}
+
+impl Project {
+    /// The commands with the install scripts, when that is another thing.
+    fn full(&self) -> Option<&WithScripts> {
+        self.seen.as_ref()?.full.as_ref()
+    }
+
+    /// Whether the person added the install scripts.
+    fn adds_scripts(&self) -> bool {
+        self.full()
+            .is_some_and(|full| self.commands == full.commands.join("\n"))
+    }
+
+    /// Adds them, or takes them away.
+    fn turn_scripts(&mut self) {
+        let Some(seen) = &self.seen else { return };
+        let Some(full) = &seen.full else { return };
+        let to = if self.adds_scripts() {
+            &seen.commands
+        } else {
+            &full.commands
+        };
+        self.commands = to.join("\n");
+        self.whole = false;
+    }
+
+    /// Whether what is written runs no script of the project.
+    fn is_quiet(&self) -> bool {
+        self.seen
+            .as_ref()
+            .is_some_and(|seen| seen.quiet && self.commands == seen.commands.join("\n"))
+    }
 }
 
 impl Window {
@@ -364,6 +398,11 @@ impl App {
                 self.put_project(project);
                 None
             }
+            KeyCode::Char('i') if project.full().is_some() => {
+                project.turn_scripts();
+                self.put_project(project);
+                None
+            }
             KeyCode::Char(c @ '1'..='9') => {
                 let at = usize::from(c as u8 - b'1');
                 let name = files(&seen).get(at)?.clone();
@@ -548,6 +587,43 @@ fn keys_of(keys: &str, width: usize) -> Vec<Line> {
         .collect()
 }
 
+/// What the commands run and obey in the project, and what is not known of it.
+fn what_runs(lines: &mut Vec<Line>, project: &Project, seen: &Proposal, width: usize) {
+    let quiet = project.is_quiet();
+    let (scripts, settings) = match project.full() {
+        Some(full) if project.adds_scripts() => (&full.scripts, &full.settings),
+        _ => (&seen.scripts, &seen.settings),
+    };
+    let list = |lines: &mut Vec<Line>, of: &[ScriptLine], color: Color| {
+        for script in of {
+            let line = format!("  {} · {}: {}", script.file, script.name, script.command);
+            wrapped(lines, &line, width, fg(color));
+        }
+    };
+    if !scripts.is_empty() {
+        head(lines, "SCRIPTS OF THE PROJECT THAT RUN WITH THEM");
+        list(lines, scripts, theme::GREEN.into());
+    }
+    if let Some(full) = project.full().filter(|_| quiet) {
+        head(lines, "INSTALL SCRIPTS");
+        let said = format!("  {NO_SCRIPTS} i adds them.");
+        wrapped(lines, &said, width, fg(theme::TEXT));
+        list(lines, &full.scripts, theme::DIM.into());
+    }
+    if !settings.is_empty() {
+        head(lines, "FILES THAT CHANGE WHAT RUNS");
+        let line = format!("  {}", settings.join(", "));
+        wrapped(lines, &line, width, fg(theme::TEXT));
+    }
+    if !project.commands.trim().is_empty() {
+        head(lines, "NOT WATCHED");
+        wrapped(lines, &format!("  {NOT_WATCHED}"), width, fg(theme::DIM));
+        if !quiet {
+            wrapped(lines, &format!("  {TRUST}"), width, fg(theme::YELLOW));
+        }
+    }
+}
+
 #[allow(clippy::too_many_lines)] // One part after the other.
 fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Project) {
     let width = text_width(area);
@@ -587,23 +663,7 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
             wrapped(&mut lines, &format!("  {command}"), width, fg(theme::GREEN));
         }
     }
-    if !seen.scripts.is_empty() {
-        head(&mut lines, "SCRIPTS OF THE PROJECT THAT RUN WITH THEM");
-        for script in &seen.scripts {
-            let line = format!("  {} · {}: {}", script.file, script.name, script.command);
-            wrapped(&mut lines, &line, width, fg(theme::GREEN));
-        }
-    }
-    if !seen.settings.is_empty() {
-        head(&mut lines, "FILES THAT CHANGE WHAT RUNS");
-        let line = format!("  {}", seen.settings.join(", "));
-        wrapped(&mut lines, &line, width, fg(theme::TEXT));
-    }
-    if !project.commands.trim().is_empty() {
-        head(&mut lines, "NOT WATCHED");
-        let said = format!("  {}", volee_proto::prepare::NOT_WATCHED);
-        wrapped(&mut lines, &said, width, fg(theme::DIM));
-    }
+    what_runs(&mut lines, project, seen, width);
     let files = files(seen);
     if !files.is_empty() {
         head(&mut lines, "LOCAL FILES TO COPY");
@@ -631,6 +691,11 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
         "↵ done   ^j new line   ^u clear".to_owned()
     } else {
         let mut keys = "y agree   e edit".to_owned();
+        if project.adds_scripts() {
+            keys.push_str("   i without the scripts");
+        } else if project.full().is_some() {
+            keys.push_str("   i with the scripts");
+        }
         if !files.is_empty() {
             keys.push_str("   1-9 copy or not");
         }

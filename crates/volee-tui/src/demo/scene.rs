@@ -432,7 +432,8 @@ pub(super) fn review() -> ReviewView {
 
 /// What would prepare an invented project.
 pub(super) fn proposal(repo: std::path::PathBuf) -> volee_proto::prepare::Proposal {
-    let install = vec!["bun install --frozen-lockfile".to_owned()];
+    let install = vec!["bun install --frozen-lockfile --ignore-scripts".to_owned()];
+    let names = |of: &[&str]| of.iter().map(|&name| name.to_owned()).collect();
     volee_proto::prepare::Proposal {
         name: repo
             .file_name()
@@ -441,14 +442,17 @@ pub(super) fn proposal(repo: std::path::PathBuf) -> volee_proto::prepare::Propos
         repo,
         guessed: install.clone(),
         commands: install,
-        scripts: vec![volee_proto::prepare::ScriptLine {
-            file: "package.json".to_owned(),
-            name: "postinstall".to_owned(),
-            command: "bun scripts/generate-types.ts".to_owned(),
-        }],
-        settings: ["bun.lock", "package.json", "scripts/generate-types.ts"]
-            .map(str::to_owned)
-            .to_vec(),
+        settings: names(&["bun.lock", "package.json"]),
+        quiet: true,
+        full: Some(volee_proto::prepare::WithScripts {
+            commands: names(&["bun install --frozen-lockfile"]),
+            scripts: vec![volee_proto::prepare::ScriptLine {
+                file: "package.json".to_owned(),
+                name: "postinstall".to_owned(),
+                command: "bun scripts/generate-types.ts".to_owned(),
+            }],
+            settings: names(&["bun.lock", "package.json", "scripts/generate-types.ts"]),
+        }),
         offered: vec![".env.local".to_owned()],
         token: "demo".to_owned(),
         ..volee_proto::prepare::Proposal::default()
