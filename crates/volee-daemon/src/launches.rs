@@ -50,8 +50,12 @@ pub(crate) fn join(
 }
 
 /// Writes what a client says of a launch. What the daemon decided stays as it
-/// is: a client gives nobody a branch or a place.
-pub(crate) fn told(store: &Store, mut record: LaunchRecord, now: i64) -> Result<(), StoreError> {
+/// is: a client gives nobody a branch or a place. `false`, and nothing written,
+/// when it was closed while the client started its session.
+pub(crate) fn told(store: &Store, mut record: LaunchRecord, now: i64) -> Result<bool, StoreError> {
+    if store.launch_is_closed(&record.id)? {
+        return Ok(false);
+    }
     let known = open(store)?.into_iter().find(|known| known.id == record.id);
     let known = known.unwrap_or_default();
     // An empty list says that its mission has one branch per repository.
@@ -59,7 +63,8 @@ pub(crate) fn told(store: &Store, mut record: LaunchRecord, now: i64) -> Result<
     record.seat = known.seat;
     record.done_at = known.done_at;
     record.session_id = record.session_id.or(known.session_id);
-    store.put_launch(&record.id, &body(&record)?, now)
+    store.put_launch(&record.id, &body(&record)?, now)?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -90,6 +95,7 @@ mod tests {
         store.close_launch("c", 6).unwrap();
         assert!(!rewrite(&store, "c", |r| r.done_at = None).unwrap());
         assert!(!join(&store, &launch("w"), Some("c"), 7).unwrap());
+        assert!(!told(&store, launch("c"), 8).unwrap());
         assert_eq!(open(&store).unwrap(), Vec::new());
     }
 

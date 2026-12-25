@@ -192,10 +192,11 @@ def _run(j, program, pids, shells):
             ready.returncode == 0 and os.path.isdir(tree), ready.stdout + ready.stderr)
     ui.keys("Escape", "1", ".")
     ui.keys("/")
-    ui.type(worker)
+    ui.type(mission)
     ui.keys("Enter")
-    j.require("`.` brings the worker back, and it is selected",
-              ui.sees("▸ worker · " + worker), ui.screen()[:3000])
+    # What is left is the worktree of the mission: its coordinator stands for it.
+    j.require("`.` brings back who stands for what the mission left, and it is selected",
+              ui.sees("▸ worker · " + mission + " "), ui.screen()[:3000])
     ui.keys("Space", "a", "c")
     j.require("`space a c` on it offers to tidy what the mission left",
               ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + mission, timeout=60),

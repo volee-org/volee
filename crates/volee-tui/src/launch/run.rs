@@ -414,19 +414,20 @@ fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
         tracing::warn!(id, "the background session is not listed yet");
     }
     let session = record.session_id.clone();
+    let mut said = vec![
+        format!("✓ started in Claude Code's background, {id}"),
+        format!("directory  {}", plan.cwd.display()),
+        format!("To attach in another terminal:  claude attach {id}"),
+    ];
     if let Err(why) = put(setup, record) {
         tracing::warn!(why, "cannot record the background session's id");
+        said.push(format!(
+            "it runs on its own, volee did not record it: {why}"
+        ));
     }
     let attach =
         terminal::attach_background(&plan.argv[0], &id, &plan.cwd, &plan.record.name, session);
-    Ok((
-        vec![
-            format!("✓ started in Claude Code's background, {id}"),
-            format!("directory  {}", plan.cwd.display()),
-            format!("To attach in another terminal:  claude attach {id}"),
-        ],
-        Some(attach),
-    ))
+    Ok((said, Some(attach)))
 }
 
 /// The short id in `backgrounded · 28ea197e · name`.

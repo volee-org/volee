@@ -523,10 +523,20 @@ pub(crate) async fn put_record(
     record: LaunchRecord,
 ) -> Result<Empty, DaemonError> {
     may_put_record(shared, peer, &record).await?;
-    write_records(shared, move |store, now| {
-        crate::launches::told(store, record, now)
+    let store = launch_store(shared)?;
+    let open = tokio::task::spawn_blocking(move || {
+        store.with(|store| crate::launches::told(store, record, crate::acts::now_ms()))
     })
     .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(DaemonError::Unavailable)?;
+    if !open {
+        return Err(DaemonError::InvalidParams(
+            "this launch was closed meanwhile".to_owned(),
+        ));
+    }
+    launches_changed(shared);
+    Ok(Empty {})
 }
 
 /// Refuses the launch `record` to whoever may not make it.

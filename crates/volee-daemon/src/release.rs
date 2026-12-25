@@ -167,7 +167,7 @@ pub(crate) async fn release(
     let hand = shared.services.get().and_then(|s| s.actions.clone());
     let let_go = || hand.as_ref().map(|hand| hand.release(&session, false));
     let kept = match (step, &hand) {
-        (ReleaseStep::Ends, Some(hand)) => hand.claim(&session),
+        (ReleaseStep::Ends, Some(hand)) => hand.claim_to_end(&session),
         (ReleaseStep::Done, Some(hand)) => hand.keep(&session),
         _ => Ok(()),
     };

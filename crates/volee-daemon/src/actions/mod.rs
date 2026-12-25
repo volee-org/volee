@@ -120,10 +120,35 @@ struct Handing {
 struct InHand {
     /// The sessions the daemon hands something to.
     held: HashSet<String>,
-    /// The sessions a client starts again (ADR 0052), and since when.
-    claimed: HashMap<String, Instant>,
+    /// The sessions a client starts again (ADR 0052), or releases (ADR 0050).
+    claimed: HashMap<String, Claimed>,
     /// Those it just started: Claude Code may not list them yet.
     started: HashMap<String, Instant>,
+}
+
+/// A session a client holds.
+#[derive(Clone, Copy, Debug)]
+struct Claimed {
+    since: Instant,
+    /// It is being released, not started.
+    ends: bool,
+}
+
+impl Claimed {
+    fn stands(&self) -> bool {
+        self.since.elapsed() < CLAIM
+    }
+
+    fn said(&self) -> String {
+        if !self.ends {
+            return "it is being started right now".to_owned();
+        }
+        let left = CLAIM.saturating_sub(self.since.elapsed()).as_secs() + 1;
+        format!(
+            "a release of it is under way. If that one was cut, nothing holds it any more in \
+             {left} s: try again then"
+        )
+    }
 }
 
 /// A client that said nothing for this long about the session it starts again
@@ -140,7 +165,7 @@ impl Handing {
     fn take(&self, session: &str) -> Held<'_> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
-            held.claimed.retain(|_, since| since.elapsed() < CLAIM);
+            held.claimed.retain(|_, claim| claim.stands());
             if !held.held.contains(session) && !held.claimed.contains_key(session) {
                 break;
             }
@@ -160,7 +185,7 @@ impl Handing {
     fn unless_claimed(&self, session: &str) -> Option<Held<'_>> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
-            held.claimed.retain(|_, since| since.elapsed() < CLAIM);
+            held.claimed.retain(|_, claim| claim.stands());
             if held.claimed.contains_key(session) {
                 return None;
             }
@@ -176,36 +201,40 @@ impl Handing {
 
     /// Keeps `session` for a client that starts it again, unless somebody
     /// already does or just did.
-    fn claim(&self, session: &str) -> Result<(), String> {
+    fn claim(&self, session: &str, ends: bool) -> Result<(), String> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        held.claimed.retain(|_, since| since.elapsed() < CLAIM);
+        held.claimed.retain(|_, claim| claim.stands());
         held.started.retain(|_, since| since.elapsed() < STARTED);
-        if held.held.contains(session) || held.claimed.contains_key(session) {
+        if let Some(claim) = held.claimed.get(session) {
+            return Err(claim.said());
+        }
+        if held.held.contains(session) {
             return Err("it is being started right now".to_owned());
         }
         if held.started.contains_key(session) {
             return Err("it was started a moment ago".to_owned());
         }
-        held.claimed.insert(session.to_owned(), Instant::now());
+        let since = Instant::now();
+        let claim = Claimed { since, ends };
+        held.claimed.insert(session.to_owned(), claim);
         Ok(())
     }
 
     /// Whether a client starts or ends `session`.
     fn claimed(&self, session: &str) -> bool {
         let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        let since = held.claimed.get(session);
-        since.is_some_and(|since| since.elapsed() < CLAIM)
+        held.claimed.get(session).is_some_and(Claimed::stands)
     }
 
     /// Keeps `session` for the client that has it already, or claims it.
     fn keep(&self, session: &str) -> Result<(), String> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(since) = held.claimed.get_mut(session) {
-            *since = Instant::now();
+        if let Some(claim) = held.claimed.get_mut(session) {
+            claim.since = Instant::now();
             return Ok(());
         }
         drop(held);
-        self.claim(session)
+        self.claim(session, true)
     }
 
     /// The client is done with `session`; whether it had it.
@@ -638,7 +667,12 @@ impl Actions {
 
     /// Keeps `session` for a client that starts it again (ADR 0052).
     pub(crate) fn claim(&self, session: &str) -> Result<(), String> {
-        self.handing.claim(session)
+        self.handing.claim(session, false)
+    }
+
+    /// Keeps `session` for a client that releases it (ADR 0050).
+    pub(crate) fn claim_to_end(&self, session: &str) -> Result<(), String> {
+        self.handing.claim(session, true)
     }
 
     /// Whether a client starts or ends `session`.

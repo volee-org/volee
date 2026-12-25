@@ -173,19 +173,19 @@ fn noted(record: &mut LaunchRecord, tree: &MissionTree, there: bool) {
 }
 
 /// Gives the worker of `record` its place, and makes the branch of its mission
-/// when it is the first there.
+/// when it is the first there: that branch is given too.
 fn seat(
     record: LaunchRecord,
     launches: &[LaunchRecord],
     around: &Around<'_>,
-) -> Result<LaunchRecord, String> {
+) -> Result<(LaunchRecord, Option<MissionTree>), String> {
     let git = around.git;
     let of = record
         .mission
         .as_deref()
         .filter(|_| record.kind == Place::Worker);
     let Some(coordinator) = of.and_then(|name| mission(launches, name)) else {
-        return Ok(record);
+        return Ok((record, None));
     };
     let repo = match git.repo_info(&record.cwd) {
         Ok(Some(info)) => info.main_checkout,
@@ -206,8 +206,10 @@ fn seat(
     let tree = if let Some(tree) = made {
         if !tree.folder.is_dir() {
             return Err(format!(
-                "the worktree of the mission is gone: {}. To bring it back: git worktree add {0} {}",
+                "the worktree of the mission is gone: {}. To bring it back, in {}: git worktree \
+                 prune, then git worktree add {0} {}",
                 tree.folder.display(),
+                repo.display(),
                 tree.branch
             ));
         }
@@ -237,7 +239,8 @@ fn seat(
         });
         record.seat = Some(seat(folder, true));
     }
-    Ok(record)
+    let new = made.is_none().then_some(tree);
+    Ok((record, new))
 }
 
 /// Whether the worktree of the mission waits for a worker: it is on the branch
@@ -303,17 +306,20 @@ fn make(
     let said = |error: volee_git::GitError| error.to_string();
     let made = |mut tree: MissionTree| {
         tree.made_at = now();
-        (around.note)(&coordinator.id, &tree, true)
-            .map_err(|why| format!("{why}. Its branch {} stays, empty", tree.branch))?;
-        Ok(tree)
+        let noted = (around.note)(&coordinator.id, &tree, true);
+        if noted.as_ref().is_err_and(|why| why == CLOSED) {
+            unmake(git, &tree);
+        }
+        noted.map(|()| tree)
     };
+    let branch = format!("mission/{name}");
+    let folder = repo.join(WORKTREES).join(name);
+    still_listed(git, repo, &folder)?;
     if let Some(tree) = before
         && take_up(git, tree).map_err(said)?
     {
         return made(tree.clone());
     }
-    let branch = format!("mission/{name}");
-    let folder = repo.join(WORKTREES).join(name);
     nothing_at(git, repo, &folder, &branch)?;
     let unknown = || {
         format!(
@@ -351,6 +357,44 @@ fn make(
     made(tree)
 }
 
+/// Refuses a folder that was deleted by hand and that git still lists: git
+/// makes no worktree there until the person has it forget the old one.
+fn still_listed(git: &GitCli, repo: &Path, folder: &Path) -> Result<(), String> {
+    if folder.symlink_metadata().is_ok() {
+        return Ok(());
+    }
+    let listed = git.worktrees(repo).map_err(|error| error.to_string())?;
+    if listed.iter().any(|worktree| worktree.path == folder) {
+        return Err(format!(
+            "{} was deleted, and git still lists it as a worktree. Run this, then launch \
+             again: git -C {} worktree prune",
+            folder.display(),
+            repo.display()
+        ));
+    }
+    Ok(())
+}
+
+/// Takes back the branch and the worktree this launch just made, for a mission
+/// that was closed meanwhile: no agent was started there. git refuses one that
+/// changed or moved, and it then stays, as one with a file nothing else keeps.
+fn unmake(git: &GitCli, tree: &MissionTree) {
+    if let Some(why) = crate::acts::would_lose(&tree.folder) {
+        tracing::warn!(
+            why,
+            branch = tree.branch,
+            "the worktree of a closed mission stays"
+        );
+        return;
+    }
+    let gone = git
+        .remove_worktree(&tree.repo, &tree.folder)
+        .and_then(|()| git.delete_branch(&tree.repo, &tree.branch, &tree.start));
+    if let Err(error) = gone {
+        tracing::warn!(%error, branch = tree.branch, "the branch of a closed mission stays");
+    }
+}
+
 /// Takes up the branch noted as `tree`, which nobody saw made: only one that
 /// is still where it started, with no worktree or its own, clean.
 fn take_up(git: &GitCli, tree: &MissionTree) -> Result<bool, volee_git::GitError> {
@@ -385,7 +429,7 @@ pub(crate) async fn give_seat(
         .collect();
     let store = crate::ui::launch_store(shared)?;
     let config = shared.settings.clone();
-    let given = blocking(move || {
+    let (given, made) = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open()?;
         let of = record.mission.clone();
@@ -406,26 +450,35 @@ pub(crate) async fn give_seat(
                 },
             },
         )?;
+        let (given, made) = given;
         if !store.join(&given, coordinator.map(|record| record.id.as_str()))? {
+            if let Some(tree) = made {
+                unmake(&GitCli::new(), &tree);
+            }
             return Err(CLOSED.to_owned());
         }
-        Ok(given)
+        Ok((given, made))
     })
     .await?
     .map_err(DaemonError::InvalidParams)?;
     crate::ui::launches_changed(shared);
-    copy_into(shared, &given).await?;
+    copy_into(shared, &given, made).await?;
     Ok(given)
 }
 
 /// Copies what `.worktreeinclude` names into the worktree of the mission, for
 /// the worker that was just given it. The other places are given meanwhile. A
 /// copy that was cut is completed for the next worker.
-async fn copy_into(shared: &Arc<Shared>, given: &LaunchRecord) -> Result<(), DaemonError> {
+async fn copy_into(
+    shared: &Arc<Shared>,
+    given: &LaunchRecord,
+    made: Option<MissionTree>,
+) -> Result<(), DaemonError> {
     let Some(folder) = given.seat.as_ref().filter(|seat| !seat.own) else {
         return Ok(());
     };
     let (folder, cwd, id) = (folder.folder.clone(), given.cwd.clone(), given.id.clone());
+    let of = given.mission.clone();
     let store = crate::ui::launch_store(shared)?;
     let open = blocking(move || {
         let git = GitCli::new();
@@ -436,7 +489,13 @@ async fn copy_into(shared: &Arc<Shared>, given: &LaunchRecord) -> Result<(), Dae
             Ok(None) => {}
             Err(error) => tracing::warn!(%error, "cannot copy what .worktreeinclude names"),
         }
-        Ok::<_, String>(store.open()?.iter().any(|record| record.id == id))
+        let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let launches = store.open()?;
+        let closed = of.is_none_or(|name| mission(&launches, &name).is_none());
+        if let Some(tree) = made.filter(|_| closed) {
+            unmake(&git, &tree);
+        }
+        Ok::<_, String>(launches.iter().any(|record| record.id == id))
     })
     .await?;
     if open.map_err(DaemonError::Unavailable)? {
@@ -725,6 +784,8 @@ mod tests {
         None,
         /// The mission is closed before its branch is noted.
         Closed,
+        /// It is closed while the branch is made.
+        ClosedLate,
         /// The daemon dies right after the branch is noted, or made.
         DiesNoted,
         DiesMade,
@@ -777,6 +838,9 @@ mod tests {
                         let dead = || Err("the daemon died".to_owned());
                         match self.event {
                             Event::Closed => return Err(CLOSED.to_owned()),
+                            Event::ClosedLate if tree.made_at != 0 => {
+                                return Err(CLOSED.to_owned());
+                            }
                             Event::DiesMade if tree.made_at != 0 => return dead(),
                             _ => {}
                         }
@@ -791,7 +855,7 @@ mod tests {
                 },
             );
             self.launches = launches.into_inner();
-            let record = given?;
+            let (record, _) = given?;
             self.launches.retain(|old| old.id != record.id);
             self.launches.push(record.clone());
             // What `claude -w` does for one with a worktree of its own.
@@ -961,11 +1025,29 @@ mod tests {
 
     #[test]
     fn nothing_is_made_for_a_mission_closed_meanwhile() {
-        let mut world = World::new(Some(Vec::new()));
-        world.event = Event::Closed;
-        assert_eq!(world.launch("cart").unwrap_err(), CLOSED);
-        assert_eq!(git(&world.repo, &["branch", "--list", "mission/*"]), "");
-        assert!(!world.repo.join(WORKTREES).exists());
+        for event in [Event::Closed, Event::ClosedLate] {
+            let mut world = World::new(Some(Vec::new()));
+            world.event = event;
+            assert_eq!(world.launch("cart").unwrap_err(), CLOSED);
+            assert_eq!(git(&world.repo, &["branch", "--list", "mission/*"]), "");
+            assert!(!world.repo.join(WORKTREES).join("refunds").exists());
+            let listed = git(&world.repo, &["worktree", "list"]);
+            assert_eq!(listed.lines().count(), 1);
+        }
+    }
+
+    #[test]
+    fn a_folder_deleted_by_hand_is_said_with_the_way_out() {
+        for event in [Event::None, Event::DiesMade] {
+            let mut world = World::new(Some(Vec::new()));
+            world.event = event;
+            let _ = world.launch("cart");
+            world.event = Event::None;
+            fs::remove_dir_all(world.repo.join(WORKTREES).join("refunds")).unwrap();
+            let why = world.launch("tests").unwrap_err();
+            assert!(why.contains("worktree prune"), "{why}");
+            assert!(why.contains("refunds"), "{why}");
+        }
     }
 
     #[test]

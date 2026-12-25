@@ -666,10 +666,15 @@ fn at_rest(
     now: i64,
 ) -> bool {
     bases.on(tree).all(|(record, seat)| {
-        let card = cards
-            .iter()
-            .find(|card| record.session_id.as_deref() == Some(card.session_id.as_str()));
-        let Some(card) = card else {
+        // One whose session was not noted is known by its name and its folder.
+        let is = |card: &&AgentCard| match &record.session_id {
+            Some(session) => *session == card.session_id,
+            None => {
+                card.name.as_ref() == Some(&record.name)
+                    && crate::acts::same(&card.cwd, &seat.folder)
+            }
+        };
+        let Some(card) = cards.iter().find(is) else {
             // It is starting, or it is no more: only what it left counts.
             let left = || {
                 let left = volee_git::GitCli::new().undelivered(&seat.folder, &seat.branch);
@@ -1297,6 +1302,20 @@ mod tests {
         let bases = Bases::read(&store);
         assert!(!at_rest(&[], &bases, &tree, 1_000 + STARTS_MS - 1));
         assert!(at_rest(&[], &bases, &tree, 1_000 + STARTS_MS));
+        // It came, and its session was never noted.
+        let unnamed = volee_proto::records::LaunchRecord {
+            name: "ghost".to_owned(),
+            session_id: None,
+            ..ghost
+        };
+        let body = serde_json::to_string(&unnamed).unwrap();
+        store.put_launch("ghost", &body, 1).unwrap();
+        let bases = Bases::read(&store);
+        let mut works = session("s-new", AgentState::Working, true);
+        works.name = Some("ghost".to_owned());
+        works.cwd = dir.path().join("ghost");
+        let works = card(&works, &no_sources(None), &mut Memory::default());
+        assert!(!at_rest(&[works], &bases, &tree, 1_000 + STARTS_MS));
         // What it left, and git cannot say is delivered, is looked at first.
         std::fs::create_dir(dir.path().join("ghost")).unwrap();
         assert!(!at_rest(&[], &bases, &tree, 1_000 + STARTS_MS));

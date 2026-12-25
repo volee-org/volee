@@ -2274,8 +2274,8 @@ async fn a_session_being_released_is_nobody_elses() {
         let said = crew.client.call::<volee_proto::again::AgainClaim>(params);
         said.await.unwrap().refused.unwrap_or_default()
     };
-    let held = "it is being started right now";
-    assert_ne!(claim().await, held);
+    let held = "a release of it is under way";
+    assert!(!claim().await.contains(held));
     for (last, held_until) in [
         (ReleaseStep::Kept, vec![ReleaseStep::Ends]),
         (
@@ -2286,10 +2286,15 @@ async fn a_session_being_released_is_nobody_elses() {
         for step in held_until {
             let said = crew.release("s-two", step).await;
             assert!(said.ok, "{step:?}: {said:?}");
-            assert_eq!(claim().await, held, "after {step:?}");
+            assert!(claim().await.contains(held), "after {step:?}");
+            // The one that asks after a release that was cut.
+            if step == ReleaseStep::Ends {
+                let said = crew.release("s-two", step).await.message;
+                assert!(said.contains(held) && said.contains("try again"), "{said}");
+            }
         }
         assert!(crew.release("s-two", last).await.ok);
-        assert_ne!(claim().await, held, "after {last:?}");
+        assert!(!claim().await.contains(held), "after {last:?}");
     }
     // A refusal keeps nothing.
     std::fs::write(crew.first.join("left.txt"), "x").unwrap();

@@ -240,8 +240,10 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
         last = j.volee("mission", "close", m1)
         return last.returncode == 0 and "left nothing to tidy" in last.stdout
     j.check("a last close says that nothing is left, and exits 0", j.wait(nothing_left, 30, 1))
+    # Its objective names it too.
+    every = j.volee("mission", "ls", "--all").stdout
     j.check("the mission is listed once, closed once",
-            j.volee("mission", "ls", "--all").stdout.count(m1) == 1, j.volee("mission", "ls", "--all").stdout)
+            sum(m1 in line.split()[:2] for line in every.splitlines()) == 1, every)
 
     # ---- mission 3: a lab given up by name -------------------------------------------------
     rest_for_good(j, "the other missions still rest", [m3, m4, m3 + "-w", m4 + "-w"],
