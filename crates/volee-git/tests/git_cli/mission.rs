@@ -266,6 +266,18 @@ fn the_files_of_worktreeinclude_come_and_nothing_is_replaced() {
     assert_eq!(read(".env").as_deref(), Some("secret"));
     assert_eq!(read("conf/.env").as_deref(), Some("mine"));
     assert_eq!(read("notes.txt"), None);
+    // Named or caught by a pattern, what is for production stays, and is said.
+    write(&mission.repo, ".env.production", "live");
+    write(&mission.repo, ".env.local", "dev");
+    write(
+        &mission.repo,
+        ".git/info/exclude",
+        ".env*\n.worktreeinclude\n",
+    );
+    write(&mission.repo, ".worktreeinclude", ".env*\n");
+    assert_eq!(copy(), (1, vec![".env.production".to_owned()]));
+    assert_eq!(read(".env.local").as_deref(), Some("dev"));
+    assert_eq!(read(".env.production"), None);
 }
 
 #[test]
