@@ -27,6 +27,7 @@ before changing anything structural, and the decisions in
 | `crates/volee-rules` | The sandboxed Lua engine (mlua), typed `Change` and `FinishedFacts`. Depends on no other volee crate. |
 | `crates/volee-config` | `config.lua`, and `repos.json`, the repository list volee owns |
 | `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022) |
+| `crates/volee-prepare` | What prepares a new worktree (ADR 0053): the guess from the lock files, what the person's yes binds, one bounded command and its group, what is free and what folders weigh |
 | `crates/volee-sound` | The sound played when an agent needs the person: settings (`config.lua` over `sound.json`), system sounds, the player (ADR 0032) |
 | `crates/volee-store` | SQLite: hook events, journal, comments, reviews, records, caches |
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
@@ -112,6 +113,10 @@ CI, so do not use language or library features newer than it.
   `mission/<name>` and its worktree, and moves it forward only, when a worker
   of that mission delivers. A worker is ended by its coordinator only through
   `volee release`, once everything it did is proven to be there.
+- The daemon runs commands in a new worktree only when the person agreed to
+  exactly them (ADR 0053). Anything new that changes what runs goes in what the
+  yes binds (`volee-prepare`). Never show, log or store the content of a settings
+  or local file. A build is removed only by the person, judged again right before.
 - The person merges and tidies, or a lead does when they ask it to, through
   the same daemon call and only for what is under it (ADR 0036).
 - Destructive operations need delivery evidence (ADR 0006). The only branch

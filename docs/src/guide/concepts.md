@@ -89,6 +89,10 @@ you named says who it works for.
 
 Once its work is merged, an agent shows `merged → <base> <commit>`.
 
+While its worktree is prepared, an agent has not started: its card says
+`preparing`, `needs your yes` or `did not start`
+([Preparing a project](interface.md#preparing-a-project)).
+
 ## Base
 
 The branch an agent's work is compared with and merged into. volee finds it by

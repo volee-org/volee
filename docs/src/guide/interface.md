@@ -602,6 +602,9 @@ how many can go.
 | `e` | Open it in your editor |
 | `c`, then `y` | Remove it |
 | `C`, then `y` | Remove all that can go |
+| `f`, then `y` | Remove its builds |
+| `F`, then `y` | Remove the builds of all that no agent is in |
+| `p` | [What prepares](#preparing-a-project) its project |
 | `←` `→` | Fold or unfold its group |
 
 A worktree is removed only when its work is proven to have landed, its tree is
@@ -634,6 +637,58 @@ request says that there is no proof yet. When you come back to the view, the
 last list is there while it is read again: an agent that ends, moves or changes
 branch has it read again too. What is dimmed is never a proof: `c`, then `y`,
 has the daemon read that worktree again, whole, before it removes it.
+
+### The disk
+
+The title says what is free, and each row what its worktree weighs, once the
+list is read. The sizes say `at most`: bun, pnpm and uv share the files of the
+packages with a store on your disk, and sizes count them whole. Under
+[`disk.warn_below`](configuration.md#disk) the top line of every view says how
+little is left.
+
+`f` and `F` show the folders a tool makes again (`target`, `.next`, `dist`…) in
+worktrees no agent is in, with their sizes, and remove them on `y`. Packages are
+listed only when removing them gives room back, which is npm's case. Each folder
+goes whole. It stays when a program runs in the worktree, when another worktree
+links to it or a cargo configuration names it, and the answer says which. Then
+volee says how much more the disk has free. Nothing is ever removed without your
+yes, and nothing from a main checkout.
+
+## Preparing a project
+
+A new worktree has no packages and none of your local files. volee can install
+and copy them before the agent starts. It finds the commands from the lock files
+and runs nothing until you agree, project by project.
+
+`p` in **Worktrees**, or `space a p` on an agent, opens what would prepare the
+project: the exact commands, the scripts of the project that run with them, and
+the names of the files git ignores that you may copy.
+
+| Key | Effect |
+| --- | --- |
+| `y` | Agree. The whole text must have been on screen. |
+| `e` | Write the commands yourself |
+| `1` to `9` | Copy this local file, or not |
+| `N` | Never prepare this project |
+
+From then on, the card of a new agent says `preparing · bun install · 12 s`, and
+the agent starts once it is done. An agent of a project you never answered for
+starts at once, as before.
+
+When a commit changes the commands, a script or a setting they depend on, the
+next agent waits for a new yes, like any request: it is in the count, `f2` opens
+it, and it rings if questions do. `↵` says what changed, then shows it.
+
+When a command fails, the agent does not start. `↵` on its card shows the reason
+and the last lines printed: `r` tries again, `s` starts the agent without, `x`
+gives it up, and its worktree goes only when nothing was done in it. `c` stops a
+preparation that runs.
+
+Files of production (`.env.production`, anything with `prod` in its name), keys and
+certificates are never copied, even when you ask. volee never shows what a file
+holds, and never overwrites one. The commands run as you, without a sandbox: agree
+to what you would have typed. What the yes covers, and what it does not, is in
+[ADR 0053](../adr/0053-preparing-a-worktree.md).
 
 ## Themes
 

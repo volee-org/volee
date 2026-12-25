@@ -1,0 +1,126 @@
+# 0053. A project is prepared before its agent, once the person agreed to exactly what runs
+
+- Status: Accepted. Adds to
+  [0015](0015-launching-and-proposing.md): the daemon runs commands of the
+  person's choosing in a new worktree, and still starts no agent.
+- Date: 2026-12-25
+
+## Context
+
+A new worktree has the files git tracks and nothing else: no packages, no local
+settings. An agent then spends its first minutes, and its context, installing
+them, or works without. The first volee ran `setup` commands from its
+configuration. Written by hand, project by project, few had them.
+
+Installing packages runs code: the commands, and the scripts of the project they
+call. That code lives in the repository, where agents commit. Agreeing once to
+`bun install` must not agree to whatever a later commit puts in `postinstall`.
+
+The disk is the other half. Every worktree with its packages and its builds
+takes room, and a disk that is full stops everybody. Measured on macOS (a
+separate APFS volume, `df` before and after, a project of 224,466 installed
+files, bun 1.3.14):
+
+| Packages of one more worktree | Room it takes | Time |
+| --- | --- | --- |
+| bun, as it comes (`clonefile`) | 61 MB, for 3,085 MB as `du` counts | 33 s |
+| bun, `--backend=hardlink` | 86 MB | 74 s |
+| bun, `--backend=copyfile` | 3,239 MB | 107 s |
+| a copy of another worktree's (`cp -Rc`) | 65 MB | 53 s |
+
+| Small project | First worktree | Each one after |
+| --- | --- | --- |
+| bun | 302 MB | 2 MB |
+| pnpm | 367 MB | 3 MB |
+| npm | 537 MB | 299 MB |
+| uv (numpy, pandas) | 76 MB | 1 MB |
+
+Removing the cloned packages gave back 58 MB of the 3,085 and took 48 s;
+removing the copied ones gave back 3,164 MB in 13 s. So the packages of bun, pnpm
+and uv cost nearly nothing and removing them gives nearly nothing back. What
+takes the disk is npm, and what is built: `target`, `.next`.
+
+## Decision
+
+**Preparing**
+
+- **The daemon runs it, before the agent.** Each command goes through
+  `/bin/sh -c` in a process group of its own, with its input closed and an
+  environment without the variables of Claude Code and volee nor anything named
+  like a token. It is stopped after `prepare.minutes` (15), or when the person
+  asks, and its whole group with it, also when it ends well. Two run at once.
+  The client waits, detached, then starts the agent as it always does: the
+  daemon still starts none.
+- **volee guesses and shows.** The lock files say the commands. The person can
+  write others. Nothing is written in the repository.
+- **Nothing runs before a yes, project by project.** The yes is kept in volee's
+  database and binds what was on screen: the text of the commands, the files to
+  copy, the text of the install scripts, and what changes how they run without
+  touching them (`trustedDependencies`, `packageManager`, `bunfig.toml`, `.npmrc`,
+  `.yarnrc.yml` and what `yarnPath` names, `.pnpmfile.cjs`, the script settings
+  of pnpm). It is read again in the worktree right before running. A settings
+  file is told by its name and a digest: it may hold a token, so its text is never
+  shown nor written down.
+- **Only the person gives it.** The daemon reads who calls as it does for
+  answers ([0031](0031-the-lead-answers-for-the-person.md)). A lead or a
+  coordinator is refused.
+- **Never agreed: as before.** The agent starts without a preparation and volee
+  says that it could have one. **Agreed, then changed: the agent waits.** It is
+  a request like another: the badge, `f2`, the sound. The agent above it hears
+  that its worker did not start, and why.
+- **A failure is seen and the agent does not start.** The card has the reason and
+  the last lines printed. The person tries again, starts it without, or gives it
+  up; its worktree then goes only when nothing was done in it. A folder is
+  prepared once: a mission's worktree is not prepared for each of its workers,
+  and resuming an agent prepares nothing.
+- **Local files are copied by exact name.** Files git ignores, chosen by the
+  person among names. Those of production, keys, certificates, links and paths
+  that leave the project are refused even when they are asked for, and also
+  where volee follows a `.worktreeinclude`. A file that is there is never
+  overwritten.
+
+**The disk**
+
+- **The package manager's own way is kept.** The measures leave nothing to gain.
+- **Worktrees** says what is free and what each worktree weighs. Weighing
+  is a request of its own: it starts once the list is read, takes one worktree at
+  a time and stops after 20 seconds of each. The sizes say `at most`: a clone is
+  counted whole.
+- **volee warns** in the top line under `disk.warn_below` (20 GB).
+- **It offers to remove builds, and asks.** Only folders git ignores, with a
+  known name, beside the file that makes them again, in a worktree no agent is
+  in. Packages are offered only when they do not share their files with a store.
+  Right before each folder the daemon reads again who asks (the person only),
+  the agents, the programs, git, and whether anyone uses that folder from
+  elsewhere: a link in any worktree, a cargo configuration, `CARGO_TARGET_DIR`. What
+  it cannot read keeps the folder. Never a main checkout. Then it says what the
+  disk really got back.
+
+## Consequences
+
+- A preparation is code of the project run as the person, without a sandbox:
+  what they would have typed. The yes covers what is listed above and nothing
+  else. A script that calls a file of the repository (`node setup.js`) is shown as
+  that line, and the file can change without a new question. So can the content of
+  the packages, within what the lock file allows.
+- A program with the rights of the account can write in volee's database, or
+  detach itself from its agent before it calls. The check stops an agent that
+  tries, not one built to deceive.
+- When the daemon dies during a preparation, the next one stops the group it
+  left only if the process and its start time are the ones noted.
+- A link inside a package folder or a build is not looked at: what it points at
+  elsewhere is not known to be used.
+- A folder of builds goes whole, with a file someone put in it. The window says
+  so.
+- What is said to be free afterwards is the disk's own figure: another program
+  writing at that moment changes it.
+
+## Alternatives considered
+
+- **A file in the repository that says how to prepare it:** the agents could
+  write it, and a yes to a file is a yes to what it becomes.
+- **Run the commands in the client:** closing the interface would stop them.
+- **Let the agent do it:** it spends its context on it, and each one again.
+- **One folder of packages for all worktrees:** two branches with different
+  locks would break each other, for 61 MB saved.
+- **Clean by itself under the limit:** a deletion nobody asked for.

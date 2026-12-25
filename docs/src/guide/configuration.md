@@ -180,6 +180,21 @@ not through volee. Claude Code's own transcripts are not touched.
 This one is read as soon as the file changes, without restarting the daemon.
 Agents already running keep the instructions they started with.
 
+## prepare
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `minutes` | `15` | How long [preparing](interface.md#preparing-a-project) a worktree may take before volee stops it. |
+
+What prepares each project is not in `config.lua`: you agree to it in the interface
+or with `volee prepare`, and volee keeps your answer.
+
+## disk
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `warn_below` | `20` | The top line warns when fewer GB than this are free on a disk your repositories are on. `0` never warns. |
+
 ## notifications
 
 | Key | Default | Meaning |

@@ -245,6 +245,22 @@ types the command at the prompt of a shell in a pane beside yours and **does
 not run it**: go to the pane and press Enter. The pane does not take the
 keyboard.
 
+## Preparing a project
+
+What runs in a new worktree before its agent
+([the interface](interface.md#preparing-a-project) shows the same):
+
+| Command | Effect |
+| --- | --- |
+| `volee prepare show [repo]` | What would prepare it, and what you chose. Runs nothing. |
+| `volee prepare agree [repo] [--run <command>] [--copy <file>]` | Agree to it, with your own commands or with local files to copy. |
+| `volee prepare agree --agent <name>` | Agree to what changed for an agent that waits. |
+| `volee prepare never [repo]` | Never prepare it |
+| `volee prepare retry <name>`, `skip <name>` | An agent that did not start: try again, or start it without |
+| `volee prepare stop <name>`, `give-up <name>` | Stop a preparation, or give the agent up |
+
+`agree` and `never` are refused to an agent: only you answer for a project.
+
 ## Sound
 
 ```sh
