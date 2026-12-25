@@ -14,7 +14,7 @@ expression: shown
 │  ┃  Would stop: checkout, api-orders, web-checkout, docs-api.                                 ┃  ┃
 │  ┃  Kept the worktree of docs-api (branch docs/orders): uncommitted changes.                  ┃  ┃
 │ ▾┃  api-orders: no proof that its work landed: no merged pull request holds it.               ┃  ┃
-│  ┃  ▸ taken over by feat/cart (deduced): remove its worktree                                  ┃  ┃
+│  ┃  ▸ remove its worktree: taken over (deduced) by feat/cart                                  ┃  ┃
 │  ┃  web-checkout: no proof that its work landed: no merged pull request holds it.             ┃  ┃
 │  ┃    stays, under checkout                                                                   ┃  ┃
 │  ┃                                                                                            ┃  ┃

@@ -9,6 +9,7 @@ use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::{Position, Rect};
+use unicode_width::UnicodeWidthStr;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::prepare::Phase;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
@@ -725,6 +726,7 @@ impl App {
                 Some(Self::name(agent)),
                 agent.repo.clone(),
                 agent.branch.clone(),
+                agent.former_lead.clone(),
             ]
             .into_iter()
             .flatten()
@@ -779,15 +781,26 @@ impl App {
     }
 
     /// How many of them are missions, and leads that are gone, in words:
-    /// `closed (2) · leads (1)`.
-    pub(crate) fn closed_words(&self) -> String {
+    /// `closed (2) · leads (1)`, shorter when that takes more than `room`
+    /// columns: the numbers are never cut.
+    pub(crate) fn closed_words(&self, room: usize) -> String {
         let closed = self.closed_missions();
         let leads = |m: &&ClosedMission<'_>| matches!(m.from, Left::Lead(_));
         let leads = closed.iter().filter(leads).count();
         match (closed.len() - leads, leads) {
             (missions, 0) => format!("closed ({missions})"),
             (0, leads) => format!("former leads ({leads})"),
-            (missions, leads) => format!("closed ({missions}) · leads ({leads})"),
+            (missions, leads) => {
+                let long = format!("closed ({missions}) · leads ({leads})");
+                if long.width() <= room {
+                    return long;
+                }
+                let short = format!("closed {missions}, leads {leads}");
+                if short.width() <= room {
+                    return short;
+                }
+                format!("closed {missions}+{leads}")
+            }
         }
     }
 

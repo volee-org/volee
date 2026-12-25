@@ -63,7 +63,7 @@ impl Fate {
         match self {
             Self::Stays => format!("stays, under {mission}"),
             Self::Agreed(proof) => format!("remove its worktree: {proof}"),
-            Self::Taken(taken) => format!("{}: remove its worktree", taken.words()),
+            Self::Taken(taken) => format!("remove its worktree: {}", taken.words()),
             Self::Aside => "set aside: remove its worktree".to_owned(),
         }
     }
@@ -234,9 +234,9 @@ mod tests {
             words,
             [
                 "stays, under shop",
-                "taken over by ui (deduced): remove its worktree",
+                "remove its worktree: taken over (deduced) by ui",
                 "set aside: remove its worktree",
-                "taken over by docs (noted): remove its worktree",
+                "remove its worktree: taken over (noted) by docs",
             ]
         );
         let mut plan = Plan {

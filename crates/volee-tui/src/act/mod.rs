@@ -984,7 +984,7 @@ impl App {
 
     /// `␣ a z`: the work the selected agent left.
     pub(crate) fn ask_aside(&mut self) -> Option<Effect> {
-        let path = self.agent_here().ok()?.cwd.clone();
+        let path = self.agent_here().ok()?.folder().to_path_buf();
         Some(self.look_aside(path))
     }
 

@@ -319,7 +319,12 @@ fn table(
         if Some(&item.id) == app.selected.as_ref() {
             put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
         }
-        name(app, buffer, left, y, name_width, item);
+        // A heading has no other column.
+        let room = match app.agent(&item.id) {
+            Some(_) => name_width,
+            None => inside.width.saturating_sub(2),
+        };
+        name(app, buffer, left, y, room, item);
         if let Some(agent) = app.agent(&item.id) {
             let mut x = left + name_width;
             for (column, width) in columns {

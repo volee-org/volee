@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/left_tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1
+───┏━ close mission checkout? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓───
+┏━ ┃  0-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 …   ┃━━┓
+┃  ┃  proof that its work landed.                                           ┃  ┃
+┃ ▸┃  ▸ stays, under checkout                                               ┃  ┃
+┃  ┃    1-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ┃  ┃
+┃  ┃    2-作 業 作 業 …: remove its worktree: taken over (deduced) by 後 続 後 …   ┃  ┃
+┃  ┃    3-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 …: stays, under checkout  ┃  ┃
+┃  ┃    4-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ┃  ┃
+┃  ┃    5-作 業 作 業 …: remove its worktree: taken over (deduced) by 後 続 後 …   ┃  ┃
+┃  ┃    6-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 …: stays, under checkout  ┃  ┃
+┃  ┃    7-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ┃  ┃
+┃  ┃    ↓ 2 more                                                            ┃  ┃
+┃  ┃                                                                        ┃  ┃
+┗━ ┃  The mission is marked closed, with today's date and this line:        ┃ ━┛
+╭─ ┃  │ Sell more than one thing▏                                           ┃ ─╮
+│ W┃  No other branch is deleted. A worker that stays is listed under this  ┃  │
+│  ┃  mission.                                                              ┃  │
+│  ┃                                                                        ┃  │
+│ s┃  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ┃  │
+│ ↵┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  CONFIRM   try-ratatui                                   ↵ close   esc cancel

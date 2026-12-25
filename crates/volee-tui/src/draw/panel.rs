@@ -240,7 +240,7 @@ fn whose(app: &App, agent: &UiAgent) -> String {
 fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
     let missions = app.closed_missions();
     let title = app
-        .closed_words()
+        .closed_words(usize::MAX)
         .replacen("closed (", "closed missions (", 1);
     let inside = boxed(buffer, area, &title, Frame::Plain);
     let room = usize::from(inside.height.saturating_sub(1));

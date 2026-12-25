@@ -359,15 +359,17 @@ fn the_person_sets_aside_what_was_left_once_they_read_what_it_is() {
     use crate::act::{Call, Mode, Reply};
     use crate::app::Effect;
     use volee_proto::act::{Acted, SetAside};
-    let mut app = with(|_| {});
+    // Its last hook named the main checkout.
+    let folder = std::path::PathBuf::from("/work/shop-web/.claude/worktrees/web-checkout");
+    let mut app = with(|snapshot| worker(snapshot).worked_in = Some(folder.clone()));
     app.selected = Some(LEFT.to_owned());
-    let cwd = app.agent(LEFT).unwrap().cwd.clone();
+    assert_ne!(app.agent(LEFT).unwrap().cwd, folder);
     let mut effect = None;
     for c in " az".chars() {
         effect = app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
     }
     let look = SetAside {
-        path: cwd,
+        path: folder,
         ..SetAside::default()
     };
     assert_eq!(effect, Some(Effect::Call(Call::Aside(look))));
@@ -432,12 +434,23 @@ fn who_went_on_with_the_work_is_said_with_how_it_is_known() {
         agent.lines_landed = Some(80);
     });
     assert!(
-        deduced.contains("Its work is taken over by web-cart (deduced)."),
+        deduced.contains("Its work is taken over (deduced) by web-cart."),
         "{deduced}"
     );
     assert!(!deduced.contains("80%"), "{deduced}");
     let noted = shown(&|agent| agent.taken_over = Some(taken(true)));
-    assert!(noted.contains("web-cart (noted)"), "{noted}");
+    assert!(noted.contains("(noted) by web-cart"), "{noted}");
+    // However long the name is.
+    let long = shown(&|agent| {
+        agent.taken_over = Some(volee_proto::ui::TakenOver {
+            by: "a-very-long-name-".repeat(9),
+            noted: true,
+        });
+    });
+    assert!(
+        long.contains("Its work is taken over (noted) by a-very"),
+        "{long}"
+    );
     let hint = shown(&|agent| agent.lines_landed = Some(80));
     assert!(
         hint.contains("80% of its lines are in the default branch: a hint, not a proof."),
@@ -514,7 +527,7 @@ fn closing_asks_what_becomes_of_the_work_nothing_proves() {
     for (width, height) in [(80, 24), (100, 30), (190, 50)] {
         let shown = screen(&mut app, width, height);
         assert!(
-            shown.contains("taken over by feat/cart (deduced)"),
+            shown.contains("taken over (deduced) by feat/cart"),
             "{shown}"
         );
         insta::assert_snapshot!(format!("close_asks_{width}x{height}"), shown);
@@ -574,4 +587,100 @@ fn many_works_to_decide_of_keep_the_chosen_one_in_sight() {
         press(&mut app, &[KeyCode::Down]);
     }
     insta::assert_snapshot!("close_asks_many_80x24", screen(&mut app, 80, 24));
+}
+
+/// What becomes of each is never cut, however wide a name is, and what does
+/// not fit above is counted.
+#[test]
+fn a_long_name_or_a_long_plan_never_hides_what_is_decided() {
+    use crate::act::Mode;
+    use crate::close::decide::{Fate, Open};
+    use crate::close::{Note, Plan};
+    let taken = Fate::Taken(volee_proto::ui::TakenOver {
+        by: "後続".repeat(20),
+        noted: false,
+    });
+    let open = |at: usize| Open {
+        fates: vec![Fate::Stays, Fate::Aside, taken.clone()],
+        chosen: at % 3,
+        ..Open::default()
+    };
+    let kept = |at: usize| Note {
+        name: format!("{at}-{}", "作業".repeat(30)),
+        why: "no proof that its work landed".to_owned(),
+        open: Some(open(at)),
+        ..Note::default()
+    };
+    let mut app = with(|_| {});
+    let mode = |plan: Plan| Mode::CloseMission {
+        name: "checkout".to_owned(),
+        text: "Sell more than one thing".to_owned(),
+        plan: Some(Box::new(plan)),
+    };
+    app.act.mode = mode(Plan {
+        mission: "checkout".to_owned(),
+        kept: (0..10).map(kept).collect(),
+        ..Plan::default()
+    });
+    let shown = screen(&mut app, 80, 24);
+    let rows = |start: &str| {
+        let row = shown.lines().find(|line| line.contains(start));
+        row.unwrap_or_else(|| panic!("{start}: {shown}")).to_owned()
+    };
+    assert!(rows("  1-").contains("…: set aside: remove its worktree"));
+    assert!(rows("  2-").contains(": remove its worktree: taken over (deduced)"));
+    insta::assert_snapshot!("close_asks_wide_80x24", shown);
+    // Ten reasons that nothing is asked about.
+    let told = |at: usize| Note {
+        name: format!("worker-{at}"),
+        why: "uncommitted changes".to_owned(),
+        ..Note::default()
+    };
+    app.act.mode = mode(Plan {
+        mission: "checkout".to_owned(),
+        kept: (0..30).map(told).collect(),
+        ..Plan::default()
+    });
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("more lines"), "{shown}");
+    assert!(shown.contains("Sell more than one thing"), "{shown}");
+    insta::assert_snapshot!("close_plan_too_long_80x24", shown);
+}
+
+/// The name of a lead that is gone finds what it left, and with closed
+/// missions beside it, neither the title nor a number is cut.
+#[test]
+fn a_former_lead_is_found_by_its_name_and_counted_whole() {
+    let mut snapshot = closed();
+    let mut other = worker(&mut snapshot).clone();
+    other.session_id = "web-other".to_owned();
+    other.name = Some("web-other".to_owned());
+    other.left_by = None;
+    other.former_lead = Some("lead-developer".to_owned());
+    snapshot.agents.push(other);
+    let mut app = app();
+    app.take(snapshot);
+    app.selected = Some(CLOSED.to_owned());
+    app.view = View::All;
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("CLOSED MISSIONS, FORMER LEADS"), "{shown}");
+        if width > 80 {
+            assert!(
+                shown.contains("closed 1, leads 1") || shown.contains("closed (1) · leads (1)"),
+                "{shown}"
+            );
+        }
+        insta::assert_snapshot!(format!("left_by_both_{width}x{height}"), shown);
+    }
+    for c in "/lead-dev".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Enter]);
+    assert_eq!(app.selected.as_deref(), Some("web-other"));
+    let found = all(&app);
+    assert!(
+        found.contains(&"web-other".to_owned()) && !found.contains(&LEFT.to_owned()),
+        "{found:?}"
+    );
 }

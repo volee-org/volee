@@ -7,7 +7,7 @@
 //! is small (tens of agents) and cannot drift.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -185,11 +185,12 @@ pub struct TakenOver {
 }
 
 impl TakenOver {
-    /// `taken over by orders-2 (noted)`.
+    /// `taken over (noted) by orders-2`: a name cut at the end of a line hides
+    /// nothing of how it is known.
     #[must_use]
     pub fn words(&self) -> String {
         let how = if self.noted { "noted" } else { "deduced" };
-        format!("taken over by {} ({how})", self.by)
+        format!("taken over ({how}) by {}", self.by)
     }
 }
 
@@ -245,6 +246,10 @@ pub struct UiAgent {
     pub pid: Option<u32>,
     /// Its working directory.
     pub cwd: PathBuf,
+    /// The worktree it was given or started in, once it stopped, when `cwd`
+    /// is another folder: its last hook may name the main checkout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worked_in: Option<PathBuf>,
     /// The repository's name.
     pub repo: Option<String>,
     /// The checked-out branch.
@@ -318,6 +323,15 @@ pub struct UiAgent {
     /// (ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preparation: Option<crate::prepare::Preparation>,
+}
+
+impl UiAgent {
+    /// Where its work is: the worktree it was given or started in when volee
+    /// knows another one than its last directory.
+    #[must_use]
+    pub fn folder(&self) -> &Path {
+        self.worked_in.as_deref().unwrap_or(&self.cwd)
+    }
 }
 
 impl UiAgent {

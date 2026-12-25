@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/left_tests.rs
+expression: shown
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
+ ✓ nothing waits for you   ◇ 2 without a role     leads 1  ·  missions 1  ·  on their own 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ ALL · 6 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ────────────── │ ┃      NAME             STATE      SINCE  REPO     CTX  CHANGES         ┃
+│   ◆ lead-shop        ○ │ ┃                                                                       ┃
+│                        │ ┃  ▾ ◆ lead-shop        idle       41 min shop     38%                  ┃
+│ ▾ MISSIONS ─────────── │ ┃      ◆ auth-refactor  working    7 min  shop-api 38%                  ┃
+│   ◆ auth-refactor    ● │ ┃  ▾ ON THEIR OWN                                                       ┃
+│▸  ▸ closed 1, leads 1  │ ┃      ● nightly-deps   working    1 h    shop     38%                  ┃
+│                        │ ┃      ○ try-ratatui    idle       52 min sandbox  ?                    ┃
+│ ▾ ON THEIR OWN ─────── │ ┃▸ ▸ CLOSED MISSIONS, FORMER LEADS · 2 agents                           ┃
+│   ● nightly-deps     ● │ ┃                                                                       ┃
+│   ○ try-ratatui      ○ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ closed missions (1) · leads (1) ────────────────────────────────────────────────────────────────╮
+│ 2026-12-23  checkout             1 agent has work to look at · Sell more than one thing          │
+│ -           lead-developer (gone) 1 agent has work to look at ·                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ ↵ unfold them in the rail                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL                                             . 1 hidden   / filter   ␣ menu   ? help   q quit

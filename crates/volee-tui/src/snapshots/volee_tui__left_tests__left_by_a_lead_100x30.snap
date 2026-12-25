@@ -11,7 +11,7 @@ expression: shown
 │                        │ ┃  ▾ ◆ lead-shop        idle       41 min shop     38%                  ┃
 │ ▾ MISSIONS ─────────── │ ┃      ◆ auth-refactor  working    7 min  shop-api 38%                  ┃
 │   ◆ auth-refactor    ● │ ┃  ▾ ON THEIR OWN                                                       ┃
-│   ▾ closed (1) · lead… │ ┃      ● nightly-deps   working    1 h    shop     38%                  ┃
+│   ▾ closed 1, leads 1  │ ┃      ● nightly-deps   working    1 h    shop     38%                  ┃
 │     2026-12-23 checko… │ ┃      ○ try-ratatui    idle       52 min sandbox  ?                    ┃
 │       Sell more than … │ ┃  ▾ FORMER LEADS                                                       ┃
 │     lead-developer (g… │ ┃▸     ◌ web-checkout   ended      3 min  shop-web 22%  +96 −4 ↑1       ┃

@@ -631,7 +631,10 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
             lines.extend(agents.iter().map(|a| Line::Agent(a.session_id.clone())));
             if !closed.is_empty() {
                 let unfolded = app.closed_unfolded();
-                lines.push(Line::Closed(unfolded, app.closed_words()));
+                lines.push(Line::Closed(
+                    unfolded,
+                    app.closed_words(usize::from(inside.width.saturating_sub(6))),
+                ));
                 for mission in closed.iter().filter(|_| unfolded) {
                     let day = mission.card.and_then(|m| m.closed_on.as_deref());
                     let named = format!("{} {}", day.unwrap_or_default(), mission.from.title());

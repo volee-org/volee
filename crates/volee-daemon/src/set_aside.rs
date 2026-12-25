@@ -145,7 +145,7 @@ async fn who_took_it(
     let whose: Vec<&UiAgent> = snapshot
         .agents
         .iter()
-        .filter(|agent| acts::inside_dir(&agent.cwd, path))
+        .filter(|agent| acts::inside_dir(agent.folder(), path))
         .collect();
     let Some(by) = by else {
         let known = whose.iter().find_map(|agent| agent.taken_over.clone());

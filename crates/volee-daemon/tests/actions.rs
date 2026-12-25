@@ -1523,7 +1523,7 @@ async fn the_person_sets_aside_work_nothing_proves() {
     assert!(done.ok && !daemon.worktree.exists(), "{done:?}");
     assert!(
         done.message
-            .starts_with("Set aside the work of feat/invoices, taken over by invoices-2 (noted): "),
+            .starts_with("Set aside the work of feat/invoices, taken over (noted) by invoices-2: "),
         "{done:?}"
     );
     assert_eq!(rev(&daemon.repo, "feat/invoices"), tip);
@@ -1578,6 +1578,72 @@ async fn work_that_landed_or_belongs_to_an_open_mission_is_not_set_aside() {
     assert!(
         !open.ok && open.message.contains("mission refunds is open"),
         "{open:?}"
+    );
+}
+
+/// Its last hook may name the main checkout: what it left is where it worked,
+/// and who went on with it is noted on its launch.
+#[tokio::test]
+async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
+    let crew = Crew::new().await;
+    for (event, dir) in [
+        ("UserPromptSubmit", &crew.second),
+        ("Stop", &crew.second),
+        ("SessionEnd", &crew.daemon.repo),
+    ] {
+        crew.hook("s-two", event, dir).await;
+    }
+    crew.list(&[]);
+    crew.client
+        .call::<RecordsCloseMission>(CloseMissionParams {
+            name: "refunds".to_owned(),
+            summary: String::new(),
+            by: None,
+            keep: vec!["s-two".to_owned()],
+            report: String::new(),
+            frozen: false,
+        })
+        .await
+        .unwrap();
+    let mut left = None;
+    for _ in 0..TRIES {
+        let agents = snapshot(&crew.daemon.socket).await.agents;
+        left = agents
+            .into_iter()
+            .find(|a| a.session_id == "s-two" && !a.alive && a.left_by.is_some());
+        if left.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let left = left.expect("what the mission left is listed");
+    assert_eq!(left.cwd, crew.daemon.repo);
+    assert_eq!(left.folder(), crew.second);
+    let ask = |tip: Option<String>, by: Option<&str>| {
+        crew.client.call::<WorktreesSetAside>(SetAside {
+            path: left.folder().to_owned(),
+            tip,
+            taken_by: by.map(str::to_owned),
+            by: None,
+        })
+    };
+    // Its session is in it until the next listing.
+    for _ in 0..TRIES {
+        if ask(None, None).await.unwrap().ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let tip = rev(&crew.daemon.repo, "worktree-two");
+    let done = ask(Some(tip), Some("three")).await.unwrap();
+    assert!(done.ok && !crew.second.exists(), "{done:?}");
+    let store = Store::open(&Paths::rooted(crew.daemon.root.join("volee")).database()).unwrap();
+    let noted = store.all_launches().unwrap();
+    assert!(
+        noted
+            .iter()
+            .any(|body| body.contains(r#""taken_by":"three""#)),
+        "{noted:?}"
     );
 }
 

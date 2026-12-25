@@ -18,7 +18,7 @@ use super::{Mode, asked};
 use crate::app::{App, Status, View, Zone};
 use crate::can::Do;
 use crate::draw::windows::{window, wrap};
-use crate::draw::{Frame, age, boxed, changes, place_of, put, role};
+use crate::draw::{Frame, age, boxed, changes, fit, place_of, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
@@ -374,7 +374,14 @@ fn small(buffer: &mut Buffer, area: Rect, title: &str, lines: &[Line], footer: &
     // The end of a long text is what is being typed.
     let rows = usize::from(area.height.saturating_sub(2)).saturating_sub(footer.len() + 3);
     let from = lines.len().saturating_sub(rows);
-    framed(buffer, area, title, lines, &footer, from);
+    if from == 0 || rows < 2 {
+        framed(buffer, area, title, lines, &footer, from);
+        return;
+    }
+    // What does not fit above is counted.
+    let mut shown = vec![(format!("↑ {} more lines", from + 1), bold(theme::YELLOW))];
+    shown.extend_from_slice(&lines[from + 1..]);
+    framed(buffer, area, title, &shown, &footer, 0);
 }
 
 /// The message being written: what will come of it, what came of the last one.
@@ -766,11 +773,11 @@ fn undecided(plan: &crate::close::Plan, mission: &str, width: usize, room: usize
             wrapped(&mut lines, &why, width, fg(theme::YELLOW));
             wrapped(&mut lines, &format!("{mark} {fate}"), width, fg(color));
         } else {
-            let line: String = format!("  {}: {fate}", note.name)
-                .chars()
-                .take(width)
-                .collect();
-            lines.push((line, fg(color)));
+            // The name is cut first, and keeps a few letters.
+            let room = width.saturating_sub(4);
+            let fate = fit(&fate, room.saturating_sub(note.name.width().min(12)));
+            let name = fit(&note.name, room.saturating_sub(fate.width()));
+            lines.push((format!("  {name}: {fate}"), fg(color)));
         }
         lines
     };

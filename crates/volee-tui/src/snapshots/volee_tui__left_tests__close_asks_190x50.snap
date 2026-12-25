@@ -24,7 +24,7 @@ expression: shown
 │ branch   feat/orders         │ ┃             ┃  Would stop: checkout, api-orders, web-checkout, docs-api.                                   ┃        ┃│                                    │
 │ model    Opus 5.5            │ ┃             ┃  Kept the worktree of docs-api (branch docs/orders): uncommitted changes.                    ┃        ┃│                                    │
 │ ctx      38%                 │ ┃             ┃  api-orders: no proof that its work landed: no merged pull request holds it.                 ┃─────╮  ┃│                                    │
-│ state    ○ idle 12 min       │ ┃             ┃  ▸ taken over by feat/cart (deduced): remove its worktree                                    ┃     │  ┃│                                    │
+│ state    ○ idle 12 min       │ ┃             ┃  ▸ remove its worktree: taken over (deduced) by feat/cart                                    ┃     │  ┃│                                    │
 │ mission  checkout            │ ┃             ┃  web-checkout: no proof that its work landed: no merged pull request holds it.               ┃     │  ┃│                                    │
 │ role     worker              │ ┃             ┃    stays, under checkout                                                                     ┃     │  ┃│                                    │
 │ changes  +212 −18 ↑3         │ ┃             ┃                                                                                              ┃     │  ┃│                                    │

@@ -13,7 +13,7 @@ expression: shown
 │   ◆ auth-refactor    ● │ ┃  ▾ ON THEIR OWN                                                       ┃
 │   ▸ closed (1)         │ ┃      ● nightly-deps   working    1 h    shop     38%                  ┃
 │                        │ ┃▸     ○ try-ratatui    idle       52 min sandbox  ?                    ┃
-│ ▾ ON THEIR OWN ─────── │ ┃  ▸ CLOSED MISSIONS +1                                                 ┃
+│ ▾ ON THEIR OWN ─────── │ ┃  ▸ CLOSED MISSIONS · 1 agent                                          ┃
 │   ● nightly-deps     ● │ ┃                                                                       ┃
 │▸  ○ try-ratatui      ○ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃

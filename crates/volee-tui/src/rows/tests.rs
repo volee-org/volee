@@ -280,13 +280,14 @@ fn a_session_on_its_own_that_waits_is_above_the_trees_where_nobody_does() {
     let mut app = on("lead-shop", machine.clone());
     assert_eq!(read(&app)[..2], ["OWN", "  try-ratatui"]);
     app.kept.folded.insert(OWN.to_owned());
-    let shown = screen(&mut app, 80, 24);
-    assert!(shown.contains("ON THEIR OWN +2"), "{shown}");
-    let shown = screen(&mut app, 190, 50);
-    assert!(
-        shown.contains("ON THEIR OWN · 2 agents, 1 waits"),
-        "{shown}"
-    );
+    // A heading has its whole row: what it hides is said in words.
+    for (width, height) in [(80, 24), (190, 50)] {
+        let shown = screen(&mut app, width, height);
+        assert!(
+            shown.contains("ON THEIR OWN · 2 agents, 1 waits"),
+            "{shown}"
+        );
+    }
     assert_eq!(read(&app).iter().filter(|row| *row == "OWN +2").count(), 1);
 }
 

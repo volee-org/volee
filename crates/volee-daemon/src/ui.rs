@@ -1299,12 +1299,16 @@ impl Sources {
             }
         }
         self.former_leads(&launches, &mut agents);
+        for agent in agents.iter_mut().filter(|agent| !agent.alive) {
+            let folder = self.place_of(&launches, agent);
+            agent.worked_in = (folder != agent.cwd).then_some(folder);
+        }
         // What was left is its worktree: once that went, so does its line, though
         // Claude Code may still list the session.
         agents.retain(|agent| {
             agent.alive
                 || agent.left_by.is_none() && agent.former_lead.is_none()
-                || self.place_of(&launches, agent).is_dir()
+                || agent.folder().is_dir()
         });
         if let Some(store) = self.store() {
             crate::letters::show(&store, &mut agents, crate::acts::now_ms());

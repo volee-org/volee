@@ -100,7 +100,7 @@ def run(j):
     j.require("the keys go to the second", on(taken), ui.screen())
     ui.keys("Tab")
     j.require("volee deduced who went on with it, and says that it deduced it",
-              ui.sees("▸ taken over by " + branch[:20]) and "(deduced)" in ui.screen(), ui.screen())
+              ui.sees("▸ remove its worktree: taken over (deduced) by"), ui.screen())
     j.require("the keys go to the third", on(drop), ui.screen())
     ui.keys("Tab")
     j.require("nobody has the third's: it can be set aside", ui.sees("▸ set aside"), ui.screen())
@@ -118,7 +118,7 @@ def run(j):
         git("rev-parse", on).stdout.strip() == tips[name] for name, on in mine.items()))
     said = journal(j, "aside")
     j.check("the Journal says who took the one over, and that the other was set aside",
-            len(said) == 2 and sum("taken over by" in line for line in said) == 1, said)
+            len(said) == 2 and sum("taken over (" in line for line in said) == 1, said)
     ui.keys("Escape", "Escape", "2")
     j.check("the first is under the closed mission, the two others left the list", j.wait(
         lambda: stay in listed(j) and taken not in listed(j) and drop not in listed(j), 60, 1),
