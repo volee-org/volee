@@ -1,4 +1,4 @@
-use std::process::{Child, Stdio};
+use std::process::{Child, Command, Stdio};
 
 use super::*;
 
@@ -128,9 +128,9 @@ fn a_program_that_runs_from_a_worktree_keeps_it() {
     let dir = tempfile::tempdir().unwrap();
     let tree = dir.path().join("tree");
     std::fs::create_dir_all(tree.join("target")).unwrap();
-    let server = tree.join("target/server");
+    let server = tree.join("target/sleep");
     std::fs::copy("/bin/sleep", &server).unwrap();
-    let link = dir.path().join("server");
+    let link = dir.path().join("sleep");
     std::os::unix::fs::symlink(&server, &link).unwrap();
     let child = Command::new(&link)
         .arg("60")

@@ -3,12 +3,10 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::OnceLock;
 use std::thread;
 use std::time::Duration;
 
-use crate::exec;
 use crate::process::{self, Row};
 
 /// A running program, as `ps` and `lsof` give it.
@@ -97,6 +95,7 @@ pub fn parse_cwds(text: &str) -> HashMap<u32, PathBuf> {
 
 /// Parses `lsof -a -d cwd,txt -Fpfn`: a `p<pid>` line, then for each file its
 /// `f<descriptor>` line and its `n<path>` line.
+#[cfg(not(target_os = "linux"))]
 fn parse_open(text: &str) -> Open {
     let mut found = Open::new();
     let (mut pid, mut code) = (None, false);
@@ -160,9 +159,9 @@ fn open_files() -> Result<Open, String> {
     // It gives up by itself on a mount that does not answer after fifteen
     // seconds. Its exit code only says that something was not found.
     const LSOF: Duration = Duration::from_secs(20);
-    let mut command = Command::new("lsof");
+    let mut command = std::process::Command::new("lsof");
     command.args(["-w", "-a", "-d", "cwd,txt", "-Fpfn"]);
-    exec::answer(command, "", LSOF).map(|said| parse_open(&said.out))
+    crate::exec::answer(command, "", LSOF).map(|said| parse_open(&said.out))
 }
 
 /// The programs `ps` listed, each with its directory.
