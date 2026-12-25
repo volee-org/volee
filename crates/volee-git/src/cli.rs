@@ -139,7 +139,11 @@ impl GitCli {
     }
 
     /// The commit `revision` names, or `None` when it names none.
-    pub(crate) fn commit_of(&self, dir: &Path, revision: &str) -> Result<Option<String>, GitError> {
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn commit_of(&self, dir: &Path, revision: &str) -> Result<Option<String>, GitError> {
         let completed = self
             .git(dir)
             .args(["rev-parse", "--verify", "--quiet", "--end-of-options"])
@@ -543,7 +547,11 @@ impl GitCli {
     }
 
     /// The checked-out branch, `None` when `HEAD` is detached.
-    pub(crate) fn current_branch(&self, dir: &Path) -> Result<Option<String>, GitError> {
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn current_branch(&self, dir: &Path) -> Result<Option<String>, GitError> {
         let completed = self
             .git(dir)
             .args(["symbolic-ref", "--quiet", "HEAD"])

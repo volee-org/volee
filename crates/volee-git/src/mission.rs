@@ -1,7 +1,7 @@
 //! The branch of a mission (ADR 0050): made once with its worktree, then moved
 //! forward by the workers, never by force and never with a merge commit.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -85,6 +85,26 @@ impl GitCli {
             .arg("--")
             .arg(path)
             .arg(start)
+            .stdout()?;
+        Ok(())
+    }
+
+    /// Makes the worktree of the branch `branch`, which is there, at `path`.
+    ///
+    /// # Errors
+    ///
+    /// When git refuses: the folder exists, or the branch is checked out.
+    pub fn check_out_worktree(
+        &self,
+        repo: &Path,
+        path: &Path,
+        branch: &str,
+    ) -> Result<(), GitError> {
+        self.check_branch_name(repo, branch)?;
+        self.write(repo)
+            .args(["worktree", "add", "--quiet", "--"])
+            .arg(path)
+            .arg(branch)
             .stdout()?;
         Ok(())
     }
@@ -336,22 +356,25 @@ impl GitCli {
         if !checkout.join(".worktreeinclude").is_file() {
             return Ok(0);
         }
-        let listed = self
-            .git(checkout)
-            .args([
-                "ls-files",
-                "--others",
-                "--ignored",
-                "--exclude-from=.worktreeinclude",
-                "-z",
-            ])
-            .stdout()?;
+        let left_out = |by: &str| {
+            let listed = self
+                .git(checkout)
+                .args(["ls-files", "--others", "--ignored", by, "-z"])
+                .stdout()?;
+            Ok::<_, GitError>(names(&listed))
+        };
+        let wanted = left_out("--exclude-from=.worktreeinclude")?;
+        if wanted.is_empty() {
+            return Ok(0);
+        }
+        // Asked once for all of them: one git for each took 15 s for 1000.
+        let ignored: HashSet<String> = left_out("--exclude-standard")?.into_iter().collect();
         let mut copied = 0;
-        for name in names(&listed) {
+        for name in wanted {
             let (from, to) = (checkout.join(&name), worktree.join(&name));
             // Never through a link, and never a file git would show as new.
             let plain = fs::symlink_metadata(&from).is_ok_and(|meta| meta.is_file());
-            if !plain || to.exists() || !self.is_ignored(checkout, Path::new(&name))? {
+            if !plain || to.exists() || !ignored.contains(&name) {
                 continue;
             }
             let copy = || {

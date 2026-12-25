@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::thread;
 
-use volee_git::{AdvanceRefusal, Advanced, Git};
+use volee_git::{AdvanceRefusal, Advanced, Git, GitCli};
 
 use crate::fixture::Sandbox;
 
@@ -284,4 +284,32 @@ fn what_a_worker_changed_and_did_not_deliver() {
     fs::write(mission.shared.join("a.rs"), "too\n").unwrap();
     assert_eq!(of(&mission.second), ["a.rs", "b.rs", "new.rs"]);
     assert_eq!(of(&mission.shared), ["a.rs"]);
+}
+
+/// One git for each file took 15 s for a thousand of them.
+#[test]
+fn a_thousand_files_are_copied_with_a_few_calls_to_git() {
+    use std::os::unix::fs::PermissionsExt;
+    let mission = Mission::new();
+    let repo = &mission.repo;
+    fs::write(repo.join(".worktreeinclude"), "modules\nnew.txt\n").unwrap();
+    fs::create_dir_all(repo.join("modules")).unwrap();
+    for n in 0..1000 {
+        fs::write(repo.join(format!("modules/{n}.js")), "x").unwrap();
+    }
+    fs::write(repo.join("new.txt"), "git would show it").unwrap();
+    fs::write(repo.join(".git/info/exclude"), "modules/\n").unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let (calls, program) = (dir.path().join("calls"), dir.path().join("git"));
+    let script = format!(
+        "#!/bin/sh\necho x >> '{}'\nexec git \"$@\"\n",
+        calls.display()
+    );
+    fs::write(&program, script).unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    let git = GitCli::with_program(&program);
+    assert_eq!(git.copy_included(repo, &mission.shared).unwrap(), 1000);
+    assert!(mission.shared.join("modules/999.js").exists());
+    assert!(!mission.shared.join("new.txt").exists());
+    assert!(fs::read_to_string(&calls).unwrap().lines().count() <= 3);
 }
