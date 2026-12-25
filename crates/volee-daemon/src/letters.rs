@@ -398,7 +398,7 @@ impl Post {
     /// Hands one message over, if it still can be.
     fn carry(&self, letter: &StoredLetter) -> Result<Carried, StoreError> {
         // Looked at right before: the messages before this one took time.
-        let Some(snapshot) = self.ui.newest() else {
+        let Some(snapshot) = self.ui.with_roles() else {
             return Ok(Carried::Later);
         };
         match step(&snapshot, letter, now_ms()) {

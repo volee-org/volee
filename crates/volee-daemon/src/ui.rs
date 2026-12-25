@@ -157,6 +157,27 @@ impl Ui {
         self.launched.send_modify(|count| *count += 1);
     }
 
+    /// One whose snapshot stays as given, whatever is recorded after it.
+    #[cfg(test)]
+    pub(crate) fn late(snapshot: Snapshot, files: UiFiles, store: Store) -> Self {
+        Self {
+            latest: watch::channel(Some(Arc::new(snapshot))).1,
+            sources: Arc::new(Sources {
+                files,
+                store: Some(Mutex::new(store)),
+                digests: Arc::default(),
+                transcripts: Mutex::default(),
+                listed: Mutex::default(),
+                processes: Mutex::default(),
+                programs: Mutex::default(),
+                life: crate::again::Lifetime::default(),
+            }),
+            launched: watch::channel(0).0,
+            opened: Arc::default(),
+            open: Open::default(),
+        }
+    }
+
     /// The launches, as they are written now.
     pub(crate) fn launch_store(&self) -> LaunchStore {
         LaunchStore(Arc::clone(&self.sources))

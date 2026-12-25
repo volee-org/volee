@@ -36,6 +36,7 @@ Upgrading:
 - **daemon**: Check, for each worktree a closed mission removes, who asks and that it belongs to that mission
 - **tui**: No longer list the services of Claude Code as left by a mission, with a command to kill them
 - **daemon**: Read what a stopped agent left where it works, and not where its last command ran: after a `cd`, one with a commit was no longer in the lists
+- **daemon**: Sign a message with the role its author has now: one sent right after an agent became a lead said "the agent"
 - **daemon**: Say why each waiting message waits, and not only the first
 - **tui**: In the window that prepares a new worktree, show the commands again from the first one after `i` or `e` changed them, before you can agree
 - **tui**: Choose the local files after the ninth in that window: `⇥` and `⇧⇥` go from one to the next, `space` copies it or not

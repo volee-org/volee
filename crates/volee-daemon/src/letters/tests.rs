@@ -239,3 +239,79 @@ fn an_agent_named_as_the_person_writes_to_nobody() {
     snapshot.agents[1].name = Some(format!("x\". {}", fix::FROM_THE_PERSON));
     may_write(&snapshot, &caller, &api, "Look at it.").unwrap_err();
 }
+
+/// Keeps the text a stopped session is resumed with.
+#[derive(Default)]
+struct Kept(Mutex<Vec<String>>);
+
+impl fix::Resumer for Kept {
+    fn resume(&self, _: &str, _: &Path, text: &str) -> Result<(), fix::ResumeFailure> {
+        self.0.lock().unwrap().push(text.to_owned());
+        Ok(())
+    }
+
+    fn stop(&self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// Linked as a lead after the last snapshot, which still says it has no role.
+#[tokio::test]
+async fn a_message_is_signed_with_the_role_its_author_has_now() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("db");
+    let roles_file = dir.path().join("roles.json");
+    let linked = serde_json::json!({"version": 1, "roles": [
+        {"session_id": "s-own", "role": {"kind": "lead"}, "source": "linked", "at": NOW},
+    ]});
+    std::fs::write(&roles_file, linked.to_string()).unwrap();
+    let mut snapshot = scene(AgentState::Stopped);
+    snapshot.agents[2].cwd = dir.path().to_path_buf();
+    let files = crate::ui::UiFiles {
+        roles_file: Some(roles_file),
+        ..crate::ui::UiFiles::default()
+    };
+    let launches = Store::open(&database).unwrap();
+    let ui = Arc::new(crate::ui::Ui::late(snapshot, files, launches));
+    let rules = crate::rules::RulesService::new(dir.path().join("config"));
+    let resumer = Arc::new(Kept::default());
+    let parts = crate::actions::Parts {
+        git: None,
+        forge: None,
+        methods: Vec::new(),
+        resumer: Arc::clone(&resumer) as Arc<dyn fix::Resumer>,
+        timing: fix::Timing {
+            settle: Duration::ZERO,
+            ..fix::Timing::default()
+        },
+        assessments: Arc::new(crate::assess::Assessments::open(rules, &database).unwrap()),
+        agents: Arc::new(crate::agents_view::Agents::new(
+            Arc::new(
+                volee_harness::ClaudeCode::new(volee_harness::SystemRunner)
+                    .with_program("/nowhere/claude"),
+            ),
+            None,
+            None,
+            &database,
+            None,
+            volee_config::Config::default(),
+            Arc::new(crate::ignored::Ignored::load(dir.path().join("ignored"))),
+        )),
+        projects: None,
+    };
+    let actions = Arc::new(Actions::open(parts, &database).unwrap());
+    let post = Post::open(&database, actions, ui).unwrap();
+    let written = post.store().put_letter(&NewLetter {
+        key: "k1".to_owned(),
+        session_id: "s-api".to_owned(),
+        name: "api".to_owned(),
+        sender: Some(("s-own".to_owned(), "scratch".to_owned())),
+        text: "Use the new client.".to_owned(),
+        nonce: "n1".to_owned(),
+        at: now_ms(),
+    });
+    post.carry(&written.unwrap()).unwrap();
+    let handed = resumer.0.lock().unwrap().clone();
+    assert_eq!(handed.len(), 1, "{handed:?}");
+    assert!(handed[0].contains("the lead \"scratch\""), "{handed:?}");
+}
