@@ -5,8 +5,12 @@
 default:
     @just --list
 
-# Run what CI runs: formatting, lints, tests, API documentation
-check: fmt-check clippy test api-docs
+# Run what CI runs, on this system: the quick checks first
+check: fmt-check typos deny clippy msrv test api-docs docs
+
+# Lint for Linux from another system (needs zig, says what is missing)
+check-linux:
+    scripts/check-linux.sh
 
 # Format the code
 fmt:

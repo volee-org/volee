@@ -45,6 +45,10 @@ volee supports macOS and Linux.
    | [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | License and advisory checks |
    | [typos](https://github.com/crate-ci/typos) | Spell checking |
    | [mdBook](https://rust-lang.github.io/mdBook/) and mdbook-mermaid | Building the docs |
+   | Rust 1.90 (`rustup toolchain install 1.90 --profile minimal`) | Checking the MSRV |
+   | [zig](https://ziglang.org/download) and `rustup target add x86_64-unknown-linux-gnu` | `just check-linux`, from macOS |
+
+   `just check` uses all of them but zig.
 
 ## Repository map
 
@@ -65,8 +69,10 @@ Run this before you push:
 just check
 ```
 
-It runs formatting, clippy and the tests. Without `just`, run the commands
-directly:
+It runs what CI runs: formatting, spelling, dependencies (`cargo deny`), clippy,
+the MSRV, the tests, the API documentation and the site. Without `just`, run the
+commands directly: [AGENTS.md](AGENTS.md#commands) lists them. While you work,
+these are enough:
 
 ```sh
 cargo fmt --all
@@ -74,13 +80,9 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo nextest run --workspace
 ```
 
-Other useful commands:
-
-```sh
-cargo deny check      # licenses, advisories, duplicate dependencies
-typos                 # spelling
-mdbook serve docs     # preview the documentation locally
-```
+CI also lints and tests on Linux. From macOS, `just check-linux` runs clippy for
+Linux (it runs no test); it says what to install when something is missing.
+`just docs-serve` previews the documentation.
 
 ## Testing guidelines
 
