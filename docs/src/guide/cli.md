@@ -253,8 +253,8 @@ What runs in a new worktree before its agent
 | Command | Effect |
 | --- | --- |
 | `volee prepare show [repo]` | What would prepare it, and what you chose. Runs nothing. |
-| `volee prepare agree [repo] [--run <command>] [--copy <file>]` | Agree to it, with your own commands or with local files to copy. |
-| `volee prepare agree --agent <name>` | Agree to what changed for an agent that waits. |
+| `volee prepare agree [repo] [--run <command>] [--copy <file>]` | Show it, with your own commands or with local files to copy, and the command that agrees to exactly that (it ends in `--shown <code>`). |
+| `volee prepare agree --agent <name>` | The same for what changed for an agent that waits. |
 | `volee prepare never [repo]` | Never prepare it |
 | `volee prepare retry <name>`, `skip <name>` | An agent that did not start: try again, or start it without |
 | `volee prepare stop <name>`, `give-up <name>` | Stop a preparation, or give the agent up |

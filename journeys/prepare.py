@@ -66,6 +66,12 @@ def run(j):
     def tree(name):
         return os.path.join(app, ".claude", "worktrees", name)
 
+    def agree():
+        """What the person types: the first call shows it, the second agrees to that."""
+        shown = j.volee("prepare", "agree", app).stdout
+        code = shown.rsplit("--shown ", 1)[-1].split()[0]
+        return shown, j.volee("prepare", "agree", app, "--shown", code)
+
     # ---- the person agrees ------------------------------------------------------------
     ui.keys("5")
     j.require("Worktrees lists the main checkout", ui.sees("main", timeout=20))
@@ -77,6 +83,12 @@ def run(j):
     j.check("the local file is offered by name", "[ ] .env.local" in shown, shown)
     j.check("the production one is not, and nothing they hold is shown",
             ".env.production" not in shown and "journey-" not in shown)
+    first = j.volee("prepare", "agree", app)
+    j.check("`agree` alone shows it, and keeps nothing",
+            "bun install --frozen-lockfile" in first.stdout and "--shown" in first.stdout
+            and "You agreed" not in j.volee("prepare", "show", app).stdout, first.stdout)
+    wrong = j.volee("prepare", "agree", app, "--shown", "000000000000")
+    j.check("and refuses what was not just shown", wrong.returncode != 0, wrong.stdout)
     j.check("nothing ran", not os.path.exists(os.path.join(app, "node_modules")))
     ui.keys("1")
     j.check("1 ticks the local file", ui.sees("[x] .env.local"))
@@ -183,7 +195,9 @@ def run(j):
     marker = "sleep 3{}".format(int(j.id[:3], 16) % 900 + 100)
     script(marker, "chore: a long script")
     three = j.prefix + "-three"
-    j.volee("prepare", "agree", app)
+    shown, done = agree()
+    j.check("agreeing by command says what runs", marker in shown and done.returncode == 0,
+            shown + done.stdout + done.stderr)
     j.volee("launch", "worker", app, three, "Reply with the single word ok.", "--model", "haiku")
     ui.keys("/")
     ui.keys("C-u")
@@ -204,6 +218,25 @@ def run(j):
         lambda: not os.path.exists(tree(three)), 30), ui.screen())
     branches = git("branch", "--format=%(refname:short)").stdout.split()
     j.check("and its branch", "worktree-" + three not in branches, branches)
+
+    # ---- volee stops while it prepares ---------------------------------------------------------
+    four = j.prefix + "-four"
+    j.volee("launch", "worker", app, four, "Reply with the single word ok.", "--model", "haiku")
+    j.require("another long one runs", j.wait(lambda: processes(marker), 60, 0.5), ui.screen())
+    j.volee("daemon", "stop")
+    j.check("stopping volee stops it", j.wait(lambda: not processes(marker), 15), processes(marker))
+    j.volee("daemon", "start")
+    ui.keys("Escape", "Escape", "/")
+    ui.type(four)
+    ui.keys("Enter")
+    j.require("volee is back, and it asks", ui.sees("did not start", timeout=60), ui.screen())
+    sizes("cut by volee", "did not start")
+    ui.keys("Enter")
+    j.check("its window says why", ui.sees("volee stopped while it ran", "r try again"), ui.screen())
+    ui.show("a preparation volee cut")
+    time.sleep(1)
+    ui.keys("x")
+    j.check("x gives it up too", j.wait(lambda: not os.path.exists(tree(four)), 30), ui.screen())
     j.check("the worktrees of the two agents stay",
             os.path.isdir(tree(one)) and os.path.isdir(tree(two)))
     j.check("no secret is in volee's log", "journey-secret" not in (J.read_text(log) or ""))

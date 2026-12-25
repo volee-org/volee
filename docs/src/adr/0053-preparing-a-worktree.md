@@ -51,16 +51,23 @@ takes the disk is npm, and what is built: `target`, `.next`.
   asks, and its whole group with it, also when it ends well. Two run at once.
   The client waits, detached, then starts the agent as it always does: the
   daemon still starts none.
-- **volee guesses and shows.** The lock files say the commands. The person can
-  write others. Nothing is written in the repository.
+- **volee guesses and shows.** The lock files of bun, pnpm, yarn, npm, uv, cargo
+  and go say the commands. The person can write others. Nothing is written in the
+  repository. volee does not guess `bundle`, `composer` nor `poetry`: a `Gemfile`
+  is a program, and the plugins of the two others are too, so volee could not
+  say what the yes covers.
 - **Nothing runs before a yes, project by project.** The yes is kept in volee's
-  database and binds what was on screen: the text of the commands, the files to
-  copy, the text of the install scripts, and what changes how they run without
-  touching them (`trustedDependencies`, `packageManager`, `bunfig.toml`, `.npmrc`,
-  `.yarnrc.yml` and what `yarnPath` names, `.pnpmfile.cjs`, the script settings
-  of pnpm). It is read again in the worktree right before running. A settings
+  database and binds what was on screen: the text of the commands, the names of the
+  files to copy, the text of the install scripts, and the content of every file
+  that changes what runs (the next section). All of it is read again in the
+  worktree before the first command, and before each of the others. A settings
   file is told by its name and a digest: it may hold a token, so its text is never
   shown nor written down.
+- **A yes to a branch does not take the yes of another.** The last eight yes of a
+  project stand together, each for its own content. When the person changes the
+  commands or the copies, or says never, the older ones are over.
+- **The command line shows first.** `volee prepare agree` prints what would run and
+  a code. Only the same command with that code agrees, and only to that.
 - **Only the person gives it.** The daemon reads who calls as it does for
   answers ([0031](0031-the-lead-answers-for-the-person.md)). A lead or a
   coordinator is refused.
@@ -79,6 +86,45 @@ takes the disk is npm, and what is built: `target`, `.next`.
   where volee follows a `.worktreeinclude`. A file that is there is never
   overwritten.
 
+**What the yes covers**
+
+The rule is that a file counts unless it is known to change nothing. In doubt, volee
+asks again.
+
+- The files git tracks in the project, whatever is copied over them. In a
+  worktree, also those git does not track, unless they are the same as in the main
+  checkout: then they are the person's own, copied.
+- Every lock file named above, whole: a package that is added or updated asks
+  again.
+- Every `package.json`, without the fields that no install reads. Its scripts count
+  when an install, a command or another script that counts calls them.
+- Every `pyproject.toml`, read as TOML, without its descriptive fields and
+  the settings of the tools that only check code; `setup.py`, `setup.cfg`,
+  `hatch_build.py`, and the backend a project keeps in its own folder. The command
+  volee guesses does not install the project itself.
+- `binding.gyp` and what ends in `.gyp` or `.gypi`; the packages and patches kept in
+  the project (`.tgz`, `.tar.gz`, `.whl`, `.patch`, `.diff`).
+- The settings of the package managers: `.npmrc`, `.yarnrc`, `.yarnrc.yml` and
+  yarn's own releases, plugins and patches, `.pnp.cjs`, `.pnpmfile.cjs`,
+  `pnpm-workspace.yaml`, `bunfig.toml`, `uv.toml`, `.cargo/config.toml`, the `go`
+  and `toolchain` lines of `go.mod`, `go.work`, `.env` and its variants.
+- What chooses the program: `rust-toolchain`, `rust-toolchain.toml`,
+  `.node-version`, `.nvmrc`, `.python-version`, `.tool-versions`, mise and proto. A
+  folder of the `PATH` that is not absolute is left out.
+- A file of the project that a command, a script or one of these files names.
+
+**What it does not cover**
+
+- What a named file calls in turn: `node setup.js` binds `setup.js`, not what it
+  imports.
+- Of a command the person writes, volee knows the text, the files it names and the
+  list above. `make setup` binds its text; the `Makefile` counts only when the
+  command names it. The interface and the command line say so.
+- What the packages hold: the lock file says which, and the package manager checks
+  them.
+- What is outside the project: the person's own settings, the programs installed on
+  the machine, a cargo configuration in a folder above.
+
 **The disk**
 
 - **The package manager's own way is kept.** The measures leave nothing to gain.
@@ -88,11 +134,13 @@ takes the disk is npm, and what is built: `target`, `.next`.
   counted whole.
 - **volee warns** in the top line under `disk.warn_below` (20 GB).
 - **It offers to remove builds, and asks.** Only folders git ignores, with a
-  known name, beside the file that makes them again, in a worktree no agent is
+  known name, that hold no git repository at any depth, beside the file that makes them again, in a worktree no agent is
   in. Packages are offered only when they do not share their files with a store.
   Right before each folder the daemon reads again who asks (the person only),
-  the agents, the programs, git, and whether anyone uses that folder from
-  elsewhere: a link in any worktree, a cargo configuration, `CARGO_TARGET_DIR`. What
+  the agents, the programs that work in the worktree or run from it, git, and
+  whether anyone uses that folder from elsewhere: a link in any worktree or in a
+  folder of programs (`PATH`, `~/.local/bin`, `~/.cargo/bin`), a cargo
+  configuration, `CARGO_TARGET_DIR`. What
   it cannot read keeps the folder. Never a main checkout. Then it says what the
   disk really got back.
 
@@ -100,14 +148,19 @@ takes the disk is npm, and what is built: `target`, `.next`.
 
 - A preparation is code of the project run as the person, without a sandbox:
   what they would have typed. The yes covers what is listed above and nothing
-  else. A script that calls a file of the repository (`node setup.js`) is shown as
-  that line, and the file can change without a new question. So can the content of
-  the packages, within what the lock file allows.
+  else.
+- A commit that touches a lock file asks again, also when it only updates a
+  package: more questions, and none that is skipped.
 - A program with the rights of the account can write in volee's database, or
   detach itself from its agent before it calls. The check stops an agent that
   tries, not one built to deceive.
 - When the daemon dies during a preparation, the next one stops the group it
   left only if the process and its start time are the ones noted.
+- When the daemon stops during a preparation, the preparation failed: it asks, and
+  the agent above it hears why. The same when nothing shows an agent two minutes
+  after its worktree is ready, since what starts it may have been killed.
+- A link anywhere else to a build (a desktop shortcut, a script) is not looked for,
+  nor a file that a program outside keeps open in it.
 - A link inside a package folder or a build is not looked at: what it points at
   elsewhere is not known to be used.
 - A folder of builds goes whole, with a file someone put in it. The window says

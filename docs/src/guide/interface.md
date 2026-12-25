@@ -655,8 +655,9 @@ little is left.
 `f` and `F` show the folders a tool makes again (`target`, `.next`, `dist`…) in
 worktrees no agent is in, with their sizes, and remove them on `y`. Packages are
 listed only when removing them gives room back, which is npm's case. Each folder
-goes whole. It stays when a program runs in the worktree, when another worktree
-links to it or a cargo configuration names it, and the answer says which. Then
+goes whole. It stays when a program works in the worktree or runs from it, when it
+holds a git repository, when another worktree or a link in your `PATH` points at it
+or a cargo configuration names it. Then
 volee says how much more the disk has free. Nothing is ever removed without your
 yes, and nothing from a main checkout.
 
@@ -681,19 +682,29 @@ From then on, the card of a new agent says `preparing · bun install · 12 s`, a
 the agent starts once it is done. An agent of a project you never answered for
 starts at once, as before.
 
-When a commit changes the commands, a script or a setting they depend on, the
-next agent waits for a new yes, like any request: it is in the count, `f2` opens
-it, and it rings if questions do. `↵` says what changed, then shows it.
+When a commit changes the commands, a script, a lock file or a setting they depend
+on, the next agent waits for a new yes, like any request: it is in the count, `f2`
+opens it, and it rings if questions do. `↵` says what changed, then shows it. The yes
+you gave on another branch still stands there, until you change the commands
+yourself or say never.
 
-When a command fails, the agent does not start. `↵` on its card shows the reason
+The yes covers the files listed under `FILES THAT CHANGE WHAT RUNS`. It does not
+cover what those files call in turn, nor what the packages hold. Of a command you
+write, volee knows only its text and the files it names: with `make setup`, a
+commit can change the `Makefile` and volee does not ask again. volee does not guess
+the commands of bundler, composer and poetry for that reason.
+
+When a command fails, or when volee is stopped or updated while it runs, the agent
+does not start. `↵` on its card shows the reason
 and the last lines printed: `r` tries again, `s` starts the agent without, `x`
 gives it up, and its worktree goes only when nothing was done in it. `c` stops a
 preparation that runs.
 
-Files of production (`.env.production`, anything with `prod` in its name), keys and
+Files of production and staging (`.env.production`, `.env.prd`, `.env.uat`, anything
+with `prod` in its name), keys and
 certificates are never copied, even when you ask. volee never shows what a file
 holds, and never overwrites one. The commands run as you, without a sandbox: agree
-to what you would have typed. What the yes covers, and what it does not, is in
+to what you would have typed. The whole list of what the yes covers is in
 [ADR 0053](../adr/0053-preparing-a-worktree.md).
 
 ## Themes

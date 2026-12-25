@@ -9,6 +9,7 @@ With `disk.warn_below` above what is free, the top line says it. No agent is sta
     python3 journeys/free_room.py
 """
 import os
+import shutil
 import subprocess
 import time
 
@@ -27,7 +28,7 @@ def run(j):
     git("add", "-A")
     git("commit", "-qm", "chore: a cargo project")
     trees = {}
-    for name in ("free", "linked", "busy", "user"):
+    for name in ("free", "linked", "busy", "user", "holds"):
         trees[name] = os.path.join(app, ".claude", "worktrees", name)
         git("worktree", "add", "-q", "-b", name, trees[name])
         if name == "user":
@@ -39,6 +40,13 @@ def run(j):
             os.makedirs(os.path.join(trees[name], folder))
             with open(os.path.join(trees[name], folder, "blob"), "wb") as file:
                 file.write(os.urandom(12_000_000))
+    # Someone cloned a repository in this one: it may be the only copy.
+    clone = os.path.join(trees["holds"], "target", "deep", "clone")
+    os.makedirs(clone)
+    j.run(["git", "-C", clone, "init", "-q"], env=j.env)
+    # This program was built in the worktree, and runs from another folder.
+    server = os.path.join(trees["busy"], "target", "server")
+    shutil.copy("/bin/sleep", server)
     j.volee("repos", "add", app)
     j.config("  disk = { warn_below = 1000000 },\n")
     j.require("the journey's daemon starts", j.start_daemon())
@@ -58,22 +66,24 @@ def run(j):
                 ui.sees("app free", "target · at most 12"), ui.screen())
         shown = ui.screen()
         j.check("the linked build is not offered", "app linked" not in shown, shown)
+        j.check("nor the one that holds a repository", "app holds" not in shown, shown)
         ui.show("what F shows, {}x{}".format(cols, rows))
         ui.keys("Escape")
     holds = lambda name, folder: os.path.exists(os.path.join(trees[name], folder, "blob"))
     j.check("esc removes nothing", holds("free", "target") and holds("busy", "target"))
 
-    program = subprocess.Popen(["sleep", "600"], cwd=trees["busy"])
+    program = subprocess.Popen([server, "600"], cwd="/")
     try:
         ui.keys("F")
         j.require("F asks again", ui.sees("y remove them"))
         time.sleep(1)
         ui.keys("y")
         j.require("it says what went and what stayed",
-                  ui.sees("Removed target of free", "sleep (pid", timeout=60), ui.screen())
+                  ui.sees("Removed target of free", "server (pid", timeout=60), ui.screen())
         ui.show("what came of it")
         j.check("the build nobody uses is gone", not os.path.exists(os.path.join(trees["free"], "target")))
         j.check("the one a program works in stays", holds("busy", "target"))
+        j.check("the repository stays", os.path.isdir(os.path.join(clone, ".git")))
         j.check("the one another worktree links to stays", holds("linked", "target"))
         j.check("what no tool makes again stays", all(
             holds(name, "notes") for name in ("free", "linked", "busy")))
