@@ -145,10 +145,20 @@ def run(j):
             line_of(ui, "▸ w02-open"), line_of(ui, "w02-open"))
     ui.show("before C")
     branches = W.git(shop, "branch", "--format=%(refname:short)")
+    here = sorted(tree for tree in trees.values() if os.path.isdir(tree))
+    ui.type("Copy")
+    time.sleep(1)
+    j.check("the word Copy opens a window and removes nothing",
+            ui.sees("GOES · ", "y remove", timeout=5) and
+            here == sorted(tree for tree in trees.values() if os.path.isdir(tree)), ui.screen())
+    ui.keys("Escape")
     ui.keys("C")
     j.require("C asks once, and names what goes and what stays",
               ui.sees("GOES · ", "y remove", timeout=5), ui.screen())
     ui.show("C asks")
+    ui.keys("y")
+    j.check("a yes before the end of the list was read removes nothing",
+            ui.sees("more to read first", timeout=5), ui.screen())
     ui.keys("G")
     j.check("with why the others stay", ui.sees("uncommitted changes", timeout=5), ui.screen())
     # A file comes in one of them while the person reads.

@@ -72,6 +72,15 @@ def run(j):
     holds = lambda name, folder: os.path.exists(os.path.join(trees[name], folder, "blob"))
     j.check("esc removes nothing", holds("free", "target") and holds("busy", "target"))
 
+    # Words typed in the wrong place: a letter opens the window, another says yes.
+    for word in ("Friday", "friday"):
+        ui.type(word)
+        time.sleep(1)
+        ui.show("after the word " + word)
+        j.check("the word {} removes nothing".format(word),
+                holds("free", "target") and holds("busy", "target"), ui.screen())
+        ui.keys("Escape", "Escape", "5")
+
     program = subprocess.Popen([server, "600"], cwd="/")
     try:
         ui.keys("F")
