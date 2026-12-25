@@ -137,9 +137,9 @@ agents keep running.
 
 A newer volee may upgrade the database the first time it opens it (0.22.0, 0.23.0
 and 0.24.0 do), and an older one then refuses to start: `the database schema is version
-13, newer than the version 11 this volee supports`. To be able to go back, copy
-the state **before** you install, with the daemon stopped and the windows of
-volee closed:
+13, newer than the version 11 this volee supports`. 0.24.1 does not: 0.24.0 opens
+its database. To be able to go back, copy the state **before** you install, with
+the daemon stopped and the windows of volee closed:
 
 ```sh
 volee daemon stop
