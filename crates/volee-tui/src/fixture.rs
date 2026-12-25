@@ -238,6 +238,7 @@ pub(crate) fn snapshot() -> Snapshot {
     ended.alive = false;
     Snapshot {
         looks_again: true,
+        rested: Vec::new(),
         again: Vec::new(),
         settled: Vec::new(),
         lead_answers: false,

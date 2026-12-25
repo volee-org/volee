@@ -19,7 +19,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::Value;
 use tokio::sync::{Notify, mpsc, watch};
 use volee_core::state::AgentState;
-use volee_proto::again::{Again, Start};
+use volee_proto::again::Start;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
@@ -28,7 +28,7 @@ use volee_proto::ui::{
     AgentPanes, Changes, DecisionCard, DescribedBy, Description, Drone, MissionCard, PaneInfo,
     PaneParams, Place, Snapshot, TakenOver, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
-use volee_store::{ClosedMission, Store};
+use volee_store::{ClosedMission, LetterState, Store};
 
 use crate::agents_view::Agents;
 use crate::chime::{Chime, GitRead, Heard};
@@ -383,6 +383,7 @@ async fn feed(
                         && a.missions == b.missions
                         && a.settled == b.settled
                         && a.again == b.again
+                        && a.rested == b.rested
                         && a.lead_answers == b.lead_answers
                         && a.lead_first == b.lead_first
                         && a.disk_low == b.disk_low
@@ -983,9 +984,9 @@ pub(crate) async fn startable(shared: &Arc<Shared>, session: String) -> Option<S
     snapshot.updated_at?;
     tokio::task::spawn_blocking(move || {
         ui.sources
-            .again(&snapshot.agents, &snapshot.missions)
+            .again(&snapshot.agents, &snapshot.missions, &snapshot.decisions)
             .into_iter()
-            .map(|(_, start)| start)
+            .map(|(start, _)| start)
             .find(|start| start.agent.session_id == session)
     })
     .await
@@ -1221,6 +1222,7 @@ impl Sources {
             .unwrap_or_default()
     }
 
+    #[allow(clippy::too_many_lines)] // Each fact is added in turn.
     fn snapshot(
         &self,
         view: &AgentsView,
@@ -1315,12 +1317,13 @@ impl Sources {
             }
         }
         // Before the first listing, nobody knows who runs.
-        let again = if view.updated_at.is_some() && view.error.is_none() {
-            let rows = self.again(&agents, &missions);
-            rows.into_iter().map(|(row, _)| row).collect()
+        let ended = if view.updated_at.is_some() && view.error.is_none() {
+            self.again(&agents, &missions, &decisions)
         } else {
             Vec::new()
         };
+        let (rested, again): (Vec<_>, Vec<_>) = ended.into_iter().partition(|(_, rested)| *rested);
+        let rows = |found: Vec<(Start, bool)>| found.into_iter().map(|(s, _)| s.agent).collect();
         Snapshot {
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
@@ -1332,13 +1335,19 @@ impl Sources {
             lead_answers: false,
             lead_first: BTreeMap::new(),
             looks_again: true,
-            again,
+            again: rows(again),
+            rested: rows(rested),
             disk_low: None,
         }
     }
 
     /// The agents that ended and can go on where they were (ADR 0052).
-    fn again(&self, agents: &[UiAgent], missions: &[MissionCard]) -> Vec<(Again, Start)> {
+    fn again(
+        &self,
+        agents: &[UiAgent],
+        missions: &[MissionCard],
+        decisions: &[DecisionCard],
+    ) -> Vec<(Start, bool)> {
         let Some(roles_file) = self.files.roles_file.as_deref() else {
             return Vec::new();
         };
@@ -1350,12 +1359,25 @@ impl Sources {
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
         let reports = crate::reports::read(&roles_file.with_file_name(crate::reports::FILE));
+        // Unread, one may wait: nobody is then taken for done.
+        let letters = self
+            .store()
+            .and_then(|store| store.open_letters(crate::acts::now_ms()).ok());
         crate::again::Scene {
             launches: &launches,
             roles: &roles::read(roles_file),
             missions,
             agents,
             digest: &|session| self.digest(session),
+            awaited: &|session| {
+                decisions.iter().any(|d| d.session_id == session)
+                    || letters.as_ref().is_none_or(|letters| {
+                        letters.iter().any(|letter| {
+                            letter.session_id == session
+                                && matches!(letter.state, LetterState::Waiting | LetterState::Sent)
+                        })
+                    })
+            },
             ended: &|session, sign| reports.ended_by_person(session, sign),
             conversation: &|session, cwd| {
                 let projects = self.files.projects.as_deref()?;

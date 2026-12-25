@@ -317,6 +317,8 @@ pub(crate) struct Scene<'a> {
     pub(crate) missions: &'a [MissionCard],
     pub(crate) agents: &'a [UiAgent],
     pub(crate) digest: &'a dyn Fn(&str) -> Arc<Digest>,
+    /// The sessions a decision or a message still waits for.
+    pub(crate) awaited: &'a dyn Fn(&str) -> bool,
     /// Whether the person ended the session through volee, given the last sign
     /// of it.
     pub(crate) ended: &'a dyn Fn(&str, Option<i64>) -> bool,
@@ -329,8 +331,9 @@ pub(crate) struct Scene<'a> {
 
 impl Scene<'_> {
     /// The agents that ended, those "all" starts first, then the leads, the
-    /// coordinators and the workers.
-    pub(crate) fn again(&self) -> Vec<(Again, Start)> {
+    /// coordinators and the workers; with each, whether it has nothing left to
+    /// do and is not proposed.
+    pub(crate) fn again(&self) -> Vec<(Start, bool)> {
         let alive = |known: &Known| {
             let mut agents = self.agents.iter();
             agents.any(|a| a.session_id == known.session && a.alive)
@@ -356,10 +359,11 @@ impl Scene<'_> {
             .filter(|(session, at)| !(self.ended)(session, Some(*at)))
             .collect();
         let gone = all.iter().filter(|(known, _)| !alive(known));
-        let mut rows: Vec<(Again, Start)> = gone
+        let mut rows: Vec<(Start, bool)> = gone
             .filter_map(|(known, digest)| self.one(known, digest, &ends))
             .collect();
-        rows.sort_by_key(|(row, _)| {
+        rows.sort_by_key(|(start, _)| {
+            let row = &start.agent;
             let order = match row.place {
                 Place::Lead => 0,
                 Place::Mission => 1,
@@ -375,7 +379,36 @@ impl Scene<'_> {
         rows
     }
 
-    fn one(&self, known: &Known, digest: &Digest, ends: &[(&str, i64)]) -> Option<(Again, Start)> {
+    /// Whether nothing is left for this worker: it never committed, its last
+    /// turn ended, and nothing waits for it. In doubt, no.
+    fn nothing_left(&self, known: &Known, digest: &Digest, seen: Option<&UiAgent>) -> bool {
+        let Some(agent) = seen.filter(|_| known.place == Place::Worker) else {
+            return false;
+        };
+        // With a branch of its own, what it delivered is no longer counted.
+        let seat = known.record.as_ref().and_then(|r| r.seat.as_ref());
+        let empty = agent
+            .changes
+            .is_some_and(|c| (c.ahead, c.files, c.dirty) == (0, 0, false));
+        let working = digest.active.map_or(0, |(_, at)| at);
+        let asks = |words: &str| words.trim_end().ends_with('?');
+        let ended = digest.ended.as_ref().is_some_and(|turn| {
+            turn.at >= working
+                && turn.at >= digest.prompted.unwrap_or(0)
+                && turn.error.is_none()
+                && turn.background == 0
+                && turn.words.as_deref().is_some_and(|words| !asks(words))
+        });
+        let runs = digest.drones().iter().any(|drone| drone.ended_at.is_none());
+        empty
+            && seat.is_none_or(|seat| !seat.own)
+            && ended
+            && !runs
+            && agent.waiting_for.is_none()
+            && !(self.awaited)(&known.session)
+    }
+
+    fn one(&self, known: &Known, digest: &Digest, ends: &[(&str, i64)]) -> Option<(Start, bool)> {
         let seen = self.agents.iter().find(|a| a.session_id == known.session);
         let seat = known.record.as_ref().and_then(|r| r.seat.as_ref());
         // Its work is merged and nothing is left in its worktree. A worker on
@@ -455,11 +488,11 @@ impl Scene<'_> {
             how,
         };
         let start = Start {
-            agent: row.clone(),
+            agent: row,
             effort: digest.effort.clone(),
             record: known.record.clone(),
         };
-        Some((row, start))
+        Some((start, self.nothing_left(known, digest, seen)))
     }
 }
 

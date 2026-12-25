@@ -2,7 +2,8 @@
 
 Real sessions (haiku): a worker launched in a tmux tab, one launched in Claude Code's
 background, a lead started by hand and linked, one the person ends with `/exit`, one whose
-directory is removed. All but the `/exit` are told to quit at the same moment, as a machine
+directory is removed: those have a commit. A last worker rests without any: it has nothing
+left to do, is never proposed, and starts when it is named. All but the `/exit` are told to quit at the same moment, as a machine
 that shuts down does. Nothing starts by itself, not even when the daemon restarts. `A` lists
 them with the reason of each, `a` says how many and `y` starts them: the same conversations,
 names, places, missions, effort, one process each. Two clients that ask for the same one at once
@@ -71,9 +72,9 @@ def run(j):
                     .returncode == 0, 30, 2)
     j.require("it is linked too", linked)
 
-    def launched(name, words, where):
+    def launched(name, words, where, *more):
         args = ["launch", "worker", j.sandbox.path, name, words, "--model", "haiku",
-                "--effort", "low", "--mission", mission]
+                "--effort", "low", *more]
         if where == "tab":
             j.window([j.command, *args], name="launch-" + name)
         else:
@@ -88,26 +89,36 @@ def run(j):
             lambda: state(listed(j).get(name)) in ("idle", "done"), 90, 1), listed(j).get(name))
         return agent
 
-    tab = launched(j.prefix + "-tab", "Reply with the single word ready.", "tab")
-    back = launched(j.prefix + "-back", "Reply with the single word ready.", "background")
-    lost = launched(j.prefix + "-lost", "Reply with the single word ready.", "background")
+    tab = launched(j.prefix + "-tab", "Reply with the single word ready.", "tab",
+                    "--mission", mission)
+    back = launched(j.prefix + "-back", "Reply with the single word ready.", "background",
+                    "--mission", mission)
+    lost = launched(j.prefix + "-lost", "Reply with the single word ready.", "background",
+                    "--mission", mission)
+    idle = launched(j.prefix + "-idle", "Reply with the single word ready.", "background")
     cwd = {a.name: listed(j)[a.name]["cwd"] for a in (lead, tab, back, lost)}
+    for a in (tab, back, lost):
+        git = ["git", "-C", cwd[a.name]]
+        with open(os.path.join(cwd[a.name], a.name + ".txt"), "w") as work:
+            work.write("work of " + a.name + "\n")
+        for words in (["add", "."], ["commit", "-q", "-m", "work of " + a.name]):
+            subprocess.run(git + words, check=True, capture_output=True)
 
     # ---- the cut ------------------------------------------------------------------------------
     ended.pane.keys("Escape")
     ended.pane.type("/exit")
     ended.pane.keys("Enter")
     j.require("the person ends one with /exit", j.wait(lambda: not running(j, ended.session_id), 30))
-    all_ = [lead, tab, back, lost]
+    all_ = [lead, tab, back, lost, idle]
     pids = cut(j, [a.session_id for a in all_])
-    j.require("the others are cut at the same moment", len(pids) == 4 and j.wait(
+    j.require("the others are cut at the same moment", len(pids) == 5 and j.wait(
         lambda: not any(running(j, a.session_id) for a in all_), 40, 1), pids)
     # Taken away with git, so that only this worktree goes.
     subprocess.run(["git", "-C", j.sandbox.path, "worktree", "remove", "--force", "--force",
                     cwd[lost.name]], check=False, capture_output=True)
     j.require("the directory of one is gone", not os.path.isdir(cwd[lost.name]), cwd[lost.name])
-    names = {a.name for a in all_}
-    j.check("volee has all four to resume, not the one the person ended",
+    names = {a.name for a in (lead, tab, back, lost)}
+    j.check("volee has four to resume: not the one the person ended, nor the one with nothing left",
             j.wait(lambda: set(to_resume(j)) == names, 60, 1), to_resume(j))
     rows = to_resume(j)
     j.check("three were cut for sure", all(rows.get(a.name, {}).get("hold") is None
@@ -193,6 +204,10 @@ def run(j):
     j.check("an agent that hides who it is cannot resume one",
             "only the person" in str(call.get("result")) and not running(j, back.session_id), call)
     ui.keys("q")
+    named = j.volee("resume", idle.name)
+    j.check("the one with nothing left to do starts when it is named", named.returncode == 0
+            and j.wait(lambda: len(running(j, idle.session_id)) == 1, 40, 1),
+            (named.stdout, named.stderr[-300:]))
     j.check("q quits", ui.sees("volee-ended 0"))
 
 

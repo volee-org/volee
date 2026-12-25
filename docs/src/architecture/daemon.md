@@ -132,7 +132,8 @@ and the links with the summary of each session's hooks (its `SessionEnd` and the
 reason, its last turn, its effort), what was ended through volee, and
 `alive.json`, where the daemon writes every 30 seconds that it runs: with the
 start time of the machine, that tells a shutdown. `end_of` and `held` decide,
-and are pure. The daemon starts none: `again.claim` gives one to a client of the
+and are pure. A worker with nothing left to do goes in `rested`, not in `again`:
+only its name starts it. The daemon starts none: `again.claim` gives one to a client of the
 person, under the lock that messages and reports take, and `again.done` ends
 that. The client starts it (`volee-tui/src/again.rs`).
 

@@ -316,7 +316,8 @@ window of volee can start an agent, and one that runs already is left alone.
 
 Not in the list: an agent you ended (`/exit`, or `space a k` in volee), one of a
 closed mission, a worker whose work is merged with nothing left in its worktree,
-one that ended more than 30 days ago, and a session with no role: `L` gives it
+a worker that ended its turn without a commit or a change and that nothing waits
+for (`volee resume <name>` still starts it), one that ended more than 30 days ago, and a session with no role: `L` gives it
 one. From a shell: [`volee resume`](cli.md).
 
 ## Between agents

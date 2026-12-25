@@ -180,7 +180,15 @@ impl World {
         }
     }
 
+    /// Those it proposes.
     fn rows(&self) -> Vec<(Again, Start)> {
+        let found = self.scene(false).into_iter().filter(|(_, rested)| !rested);
+        found
+            .map(|(start, _)| (start.agent.clone(), start))
+            .collect()
+    }
+
+    fn scene(&self, awaited: bool) -> Vec<(Start, bool)> {
         let digest = Arc::new(self.digest.clone());
         Scene {
             launches: &self.launches,
@@ -188,6 +196,7 @@ impl World {
             missions: &self.missions,
             agents: &self.agents,
             digest: &|_| Arc::clone(&digest),
+            awaited: &|_| awaited,
             ended: &|_, _| false,
             conversation: &|_, _| self.conversation,
             life: self.life,
@@ -423,4 +432,95 @@ fn a_released_worker_is_not_there_even_linked_by_hand() {
         at: NOW,
     });
     assert_eq!(world.rows(), []);
+}
+
+/// A stopped worker with no commit whose last turn ended: each thing that may
+/// wait for it, or that is not known, has it proposed again.
+#[test]
+fn a_worker_with_nothing_left_to_do_is_only_resumed_by_name() {
+    fn world() -> World {
+        let mut world = World::new();
+        world.digest.prompted = Some(NOW - 4 * HOUR);
+        world.digest.ended.as_mut().unwrap().words = Some("Done.".to_owned());
+        world.agents = vec![UiAgent {
+            changes: Some(Changes::default()),
+            ..world.agent("s-api", false)
+        }];
+        world
+    }
+    let done = world();
+    let found = done.scene(false);
+    assert!(found.len() == 1 && found[0].1, "{found:?}");
+    assert!(found[0].0.agent.possible(), "it starts when it is named");
+    assert!(!done.scene(true)[0].1, "a message or a decision waits");
+    let change = |change: fn(&mut Changes)| {
+        let mut world = world();
+        change(world.agents[0].changes.as_mut().unwrap());
+        world
+    };
+    let turn = |change: fn(&mut Ended)| {
+        let mut world = world();
+        change(world.digest.ended.as_mut().unwrap());
+        world
+    };
+    let with = |change: fn(&mut World)| {
+        let mut world = world();
+        change(&mut world);
+        world
+    };
+    let proposed = [
+        ("it committed", change(|c| c.ahead = 1)),
+        ("a file is not committed", change(|c| c.dirty = true)),
+        ("a program ran", turn(|t| t.background = 1)),
+        (
+            "it asks something",
+            turn(|t| t.words = Some("Which one?".into())),
+        ),
+        ("its last words are unknown", turn(|t| t.words = None)),
+        (
+            "the turn failed",
+            turn(|t| t.error = Some("overloaded".into())),
+        ),
+        (
+            "cut in a turn",
+            with(|w| w.digest.active = Some((9, NOW - 2 * HOUR))),
+        ),
+        (
+            "a prompt had no answer",
+            with(|w| w.digest.prompted = Some(NOW - 2 * HOUR)),
+        ),
+        ("no turn ended", with(|w| w.digest.ended = None)),
+        ("git says nothing", with(|w| w.agents[0].changes = None)),
+        ("it is not listed", with(|w| w.agents.clear())),
+        (
+            "it waited",
+            with(|w| w.agents[0].waiting_for = Some("permission".into())),
+        ),
+        (
+            "what it delivered is not counted",
+            with(|w| {
+                w.launches[0].seat = Some(volee_proto::records::Seat {
+                    folder: w.dir.path().to_path_buf(),
+                    own: true,
+                    ..volee_proto::records::Seat::default()
+                });
+            }),
+        ),
+        ("a lead", with(|w| w.launches[0].kind = Place::Lead)),
+        (
+            "a coordinator",
+            with(|w| w.launches[0].kind = Place::Mission),
+        ),
+    ];
+    for (why, world) in proposed {
+        assert_eq!(world.rows().len(), 1, "{why}");
+    }
+    // On the branch of the mission itself, no commit is no commit.
+    let shared = with(|w| {
+        w.launches[0].seat = Some(volee_proto::records::Seat {
+            folder: w.dir.path().to_path_buf(),
+            ..volee_proto::records::Seat::default()
+        });
+    });
+    assert_eq!(shared.rows(), []);
 }

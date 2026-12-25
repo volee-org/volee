@@ -191,7 +191,8 @@ starts them again where they were
 ([which ones, and how](interface.md#resuming-the-agents-that-were-cut)).
 `--all` takes only those volee is sure you did not end: it names them, says how
 many, and asks (`--yes` does not ask). Its exit code is not zero when one of them
-was not resumed. Refused when an agent types it.
+was not resumed. A stopped worker that has nothing left to do is not listed, and
+starts when you name it. Refused when an agent types it.
 
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.

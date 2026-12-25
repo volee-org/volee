@@ -81,7 +81,15 @@ pub(crate) async fn run(agent: Option<String>, all: bool, yes: bool, json: bool)
     let rows = snapshot.again;
     let who = |row: &Again| (row.session_id.clone(), row.name.clone());
     if let Some(asked) = agent {
-        let row = named(&rows, &asked)?;
+        // One with nothing left to do is not proposed, and starts when named.
+        let row = named(&rows, &asked).or_else(|why| {
+            let named = named(&snapshot.rested, &asked);
+            if snapshot.rested.is_empty() {
+                Err(why)
+            } else {
+                named
+            }
+        })?;
         return start(vec![who(row)], false).await;
     }
     if json {

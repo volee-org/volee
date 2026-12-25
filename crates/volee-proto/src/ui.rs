@@ -126,6 +126,11 @@ pub struct Snapshot {
     /// where they were (ADR 0052).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub again: Vec<crate::again::Again>,
+    /// Those that ended with nothing left to do: a worker with no commit whose
+    /// last turn ended and that nothing waits for. Not proposed, and started
+    /// again when the person names one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rested: Vec<crate::again::Again>,
     /// How many GB are free on the fullest disk a repository is on, when it is
     /// fewer than the person wants (`disk.warn_below`, ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
