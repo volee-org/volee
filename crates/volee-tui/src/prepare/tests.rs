@@ -298,3 +298,86 @@ fn the_install_scripts_are_named_and_added_by_the_person_only() {
     assert!(screen(&mut app, 100, 60).contains("What you wrote stays"));
     assert_eq!(commands(&mut app), written);
 }
+
+/// Other commands are other commands to read: the window goes back to them.
+#[test]
+fn what_changed_in_the_commands_is_read_from_the_top_before_the_yes() {
+    let read = Proposal {
+        full: Some(WithScripts {
+            commands: vec!["bun install".to_owned()],
+            scripts: proposal().scripts,
+            settings: Vec::new(),
+        }),
+        ..proposal()
+    };
+    for change in ["i", "e!"] {
+        let mut app = app(Phase::Running);
+        let _ = app.open_project("/work/shop".into(), None);
+        seen(&mut app, read.clone());
+        app.now += GUARD_MS;
+        press(&mut app, KeyCode::Char('G'));
+        screen(&mut app, 80, 24);
+        for key in change.chars() {
+            press(&mut app, KeyCode::Char(key));
+        }
+        if change != "i" {
+            // Its end is in sight while it is written.
+            screen(&mut app, 80, 24);
+            press(&mut app, KeyCode::Enter);
+        }
+        let shown = screen(&mut app, 80, 24);
+        assert!(shown.contains("COMMANDS"), "{change}: {shown}");
+        assert_eq!(press(&mut app, KeyCode::Char('y')), None, "{change}");
+        app.overlay = None;
+        press(&mut app, KeyCode::Char('G'));
+        screen(&mut app, 80, 24);
+        let chosen = press(&mut app, KeyCode::Char('y'));
+        assert!(
+            matches!(chosen, Some(Effect::Prepare(Ask::Choose(_)))),
+            "{change}: {chosen:?}"
+        );
+    }
+}
+
+/// `1` to `9` reach nine files: the cursor reaches the others.
+#[test]
+fn every_local_file_can_be_ticked() {
+    let mut app = app(Phase::Running);
+    let _ = app.open_project("/work/shop".into(), None);
+    let names: Vec<String> = (1..=12).map(|n| format!(".env.part-{n}")).collect();
+    seen(
+        &mut app,
+        Proposal {
+            offered: names.clone(),
+            ..proposal()
+        },
+    );
+    app.now += GUARD_MS;
+    // On no file yet, `space` ticks none.
+    press(&mut app, KeyCode::Char(' '));
+    for _ in 0..11 {
+        press(&mut app, KeyCode::Tab);
+    }
+    press(&mut app, KeyCode::Char(' '));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("▸   [x] .env.part-11"), "{shown}");
+    assert!(shown.contains("⇥ next file"), "{shown}");
+    // Around the end, then back.
+    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("▸ 1 [ ] .env.part-1"), "{shown}");
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::Char(' '));
+    press(&mut app, KeyCode::Char('2'));
+    screen(&mut app, 80, 24);
+    press(&mut app, KeyCode::Char('G'));
+    screen(&mut app, 80, 24);
+    match press(&mut app, KeyCode::Char('y')) {
+        Some(Effect::Prepare(Ask::Choose(params))) => assert_eq!(
+            params.copies,
+            [".env.part-11", ".env.part-12", ".env.part-2"]
+        ),
+        other => panic!("{other:?}"),
+    }
+}

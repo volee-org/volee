@@ -729,6 +729,7 @@ project needs its install scripts, `i` adds them; the window names those of the 
 | `i` | Add the install scripts, or take them away again |
 | `e` | Write the commands yourself |
 | `1` to `9` | Copy this local file, or not |
+| `⇥` `⇧⇥`, then `space` | Go to the next or previous local file, and copy it or not: for those after the ninth |
 | `N` | Never prepare this project |
 
 From then on, the card of a new agent says `preparing · bun install · 12 s`, and

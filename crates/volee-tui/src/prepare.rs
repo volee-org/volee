@@ -120,6 +120,10 @@ pub(crate) struct Project {
     /// The commands, one a line, as the person wrote them.
     pub(crate) commands: String,
     ticked: BTreeSet<String>,
+    /// The local file the cursor is on: `1` to `9` reach only the first ones.
+    file: Option<usize>,
+    /// The cursor moved: the next drawing shows it.
+    follow: bool,
     pub(crate) typing: bool,
     /// Since when it is read.
     since: i64,
@@ -157,6 +161,34 @@ impl Project {
         };
         self.commands = to.join("\n");
         self.whole = false;
+    }
+
+    /// Moves the cursor over the local files, around the ends.
+    fn go_to_file(&mut self, back: bool) {
+        let many = self.seen.as_ref().map_or(0, |seen| files(seen).len());
+        if many == 0 {
+            return;
+        }
+        self.file = Some(match (self.file, back) {
+            (None, false) => 0,
+            (None | Some(0), true) => many - 1,
+            (Some(at), true) => at - 1,
+            (Some(at), false) => (at + 1) % many,
+        });
+        self.follow = true;
+    }
+
+    /// Copies the local file at `at`, or not.
+    fn turn_file(&mut self, at: usize) {
+        let name = self
+            .seen
+            .as_ref()
+            .and_then(|seen| files(seen).into_iter().nth(at));
+        if let Some(name) = name
+            && !self.ticked.remove(&name)
+        {
+            self.ticked.insert(name);
+        }
     }
 
     /// Whether what is written runs no script of the project.
@@ -359,6 +391,7 @@ impl App {
         match key.code {
             KeyCode::Esc | KeyCode::Enter => {
                 project.typing = false;
+                self.act.scroll = 0;
                 project.whole = false;
             }
             KeyCode::Char('j') if control => project.commands.push('\n'),
@@ -410,15 +443,24 @@ impl App {
             }
             KeyCode::Char('i') => {
                 project.turn_scripts();
+                // Other commands: they are read from the first line.
+                self.act.scroll = 0;
                 self.put_project(project);
                 None
             }
             KeyCode::Char(c @ '1'..='9') => {
-                let at = usize::from(c as u8 - b'1');
-                let name = files(&seen).get(at)?.clone();
-                if !project.ticked.remove(&name) {
-                    project.ticked.insert(name);
-                }
+                project.turn_file(usize::from(c as u8 - b'1'));
+                self.put_project(project);
+                None
+            }
+            KeyCode::Tab | KeyCode::BackTab => {
+                project.go_to_file(code == KeyCode::BackTab);
+                self.put_project(project);
+                None
+            }
+            KeyCode::Char(' ') => {
+                project.turn_file(project.file?);
+                project.follow = true;
                 self.put_project(project);
                 None
             }
@@ -679,6 +721,7 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
     }
     what_runs(&mut lines, project, seen, width);
     let files = files(seen);
+    let mut at_file = None;
     if !files.is_empty() {
         head(&mut lines, "LOCAL FILES TO COPY");
         let said = "Git ignores them, so a new worktree has none. volee never shows what they \
@@ -693,12 +736,13 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
             let ticked = project.ticked.contains(name);
             let mark = if ticked { "x" } else { " " };
             let color = if ticked { theme::GREEN } else { theme::TEXT };
-            wrapped(
-                &mut lines,
-                &format!("  {number} [{mark}] {name}"),
-                width,
-                fg(color),
-            );
+            let on = project.file == Some(at);
+            if on {
+                at_file = Some(lines.len());
+            }
+            let cursor = if on { "▸" } else { " " };
+            let line = format!("{cursor} {number} [{mark}] {name}");
+            wrapped(&mut lines, &line, width, fg(color));
         }
     }
     let keys = if project.typing {
@@ -713,6 +757,9 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
         if !files.is_empty() {
             keys.push_str("   1-9 copy or not");
         }
+        if files.len() > 9 {
+            keys.push_str("   ⇥ next file   space copy it or not");
+        }
         if project.launch.is_none() {
             keys.push_str("   N never");
         }
@@ -721,10 +768,11 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
     };
     let title = format!("prepare {}", honest(&seen.name));
     // What is typed stays in sight.
-    let from = if project.typing {
-        0
-    } else {
-        usize::from(app.act.scroll)
+    let from = match at_file {
+        _ if project.typing => 0,
+        // With the files before it, when there are.
+        Some(line) if project.follow => line.saturating_sub(3),
+        _ => usize::from(app.act.scroll),
     };
     let footer = keys_of(&keys, width);
     let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
@@ -733,6 +781,7 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
         && let Window::Project(project) = window
     {
         project.whole |= whole;
+        project.follow = false;
     }
 }
 
