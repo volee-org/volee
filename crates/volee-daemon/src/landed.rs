@@ -599,19 +599,12 @@ fn carried(repo: &Path, from: &[String], tip: &str) -> Option<volee_git::Carried
     volee_git::Carried::of(repo, &from, tip).filter(|_| !from.is_empty())
 }
 
-/// Whether `head` has the commit `tip` in its history and undid all of its work
-/// since: whoever did that did not go on with it.
-fn undid(repo: &Path, from: &[String], tip: &str, head: &str) -> bool {
-    acts::part_of_base(repo, head, tip)
-        && from
-            .first()
-            .is_none_or(|base| volee_git::all_taken_back(repo, base, tip, head) != Some(false))
-}
-
 /// The proof that pull requests merged into the default branch took the work of
 /// `tip` over, together, when none of them has it as it was: each commit is in
-/// the history of one of them, or was carried there (ADR 0058). As [`released_inside`], enough to leave the list
-/// and to ask the person, never to delete a branch.
+/// the history of one of them, or was carried there, and the default branch had
+/// the content once the last of them was merged (ADR 0058). As
+/// [`released_inside`], enough to leave the list and to ask the person, never
+/// to delete a branch.
 pub(crate) fn taken_by_merged(
     repo: &Path,
     base: Option<&str>,
@@ -635,6 +628,13 @@ pub(crate) fn taken_by_merged(
     if !takers.iter().all(landed) || takers.iter().any(as_it_was) {
         return None;
     }
+    // The merge that has all the others: one may have undone another.
+    let landings = || takers.iter().map(|&n| pulls[n].merge_commit.as_str());
+    let has_all = |last: &&str| landings().all(|one| acts::part_of_base(repo, last, one));
+    let last = landings().find(has_all)?;
+    if !carried.is_in(tip, last) {
+        return None;
+    }
     let numbers: Vec<String> = takers
         .iter()
         .map(|&n| format!("#{}", pulls[n].number))
@@ -651,7 +651,7 @@ pub(crate) fn taken_by_merged(
 }
 
 /// The local branch, the last one worked on first, that has every commit of
-/// `tip`, or a copy of each.
+/// `tip`, or a copy of each, and still has their content.
 pub(crate) fn taken_by_branch(repo: &Path, base: Option<&str>, tip: &str) -> Option<String> {
     let (from, _) = counted_from(repo, base)?;
     let carried = carried(repo, &from, tip)?;
@@ -675,8 +675,7 @@ pub(crate) fn taken_by_branch(repo: &Path, base: Option<&str>, tip: &str) -> Opt
     let heads: Vec<&str> = others.iter().map(|(at, _)| *at).collect();
     // All at once first: most of the time nobody did.
     carried.by(&heads)?;
-    let whole =
-        |(at, _): &&(&str, &str)| carried.by(&[at]).is_some() && !undid(repo, &from, tip, at);
+    let whole = |(at, _): &&(&str, &str)| carried.by(&[at]).is_some() && carried.is_in(tip, at);
     others
         .iter()
         .find(whole)
@@ -1136,12 +1135,12 @@ mod tests {
         let (bench, first) = released_through("main", &[]);
         let second = |bench: &Bench| {
             bench.git(&["switch", "-q", "work"]);
-            std::fs::write(bench.work.repo.join("late"), "late\n").unwrap();
+            std::fs::write(bench.work.repo.join("late"), "a late line\nanother\n").unwrap();
             bench.git(&["add", "."]);
             bench.git(&["commit", "-q", "-m", "late"]);
             bench.git(&["switch", "-q", "-c", "next", "main"]);
             bench.git(&["cherry-pick", "work"]);
-            std::fs::write(bench.work.repo.join("late"), "written again\n").unwrap();
+            std::fs::write(bench.work.repo.join("late"), "a late line\nwritten again\n").unwrap();
             bench.git(&["commit", "-q", "-a", "--amend", "--no-edit"]);
             bench.git(&["rev-parse", "HEAD"])
         };
@@ -1174,6 +1173,61 @@ mod tests {
         // No branch is deleted on it.
         let (repo, tip) = (&bench.work.repo, &bench.work.tip);
         assert!(acts::held_by_merged(repo, Some("main"), tip, &Ok(pulls)).is_err());
+    }
+
+    /// Carried into a merged pull request that took it back before its merge,
+    /// or named like commits that are something else: it is nowhere.
+    #[test]
+    fn a_work_a_merged_pull_request_undid_or_only_looks_like_stays() {
+        for undone in [true, false] {
+            let mut bench = Bench::new();
+            bench.git(&["switch", "-q", "work"]);
+            std::fs::write(bench.work.repo.join("late"), "a late line\n").unwrap();
+            bench.git(&["add", "."]);
+            bench.git(&["commit", "-q", "-m", "late"]);
+            bench.work.tip = bench.git(&["rev-parse", "HEAD"]);
+            let own = bench.git(&["rev-list", "--reverse", "main..work"]);
+            bench.git(&["switch", "-q", "-c", "release", "main"]);
+            for commit in own.lines() {
+                bench.git(&["cherry-pick", commit]);
+                if !undone {
+                    // The same author, date and subject, on another file.
+                    let files = bench.git(&["diff", "--name-only", "HEAD^", "HEAD"]);
+                    for file in files.lines() {
+                        std::fs::remove_file(bench.work.repo.join(file)).unwrap();
+                        let other = bench.work.repo.join(format!("other-{file}"));
+                        std::fs::write(other, "something else\n").unwrap();
+                    }
+                    bench.git(&["add", "-A"]);
+                    bench.git(&["commit", "-q", "--amend", "--no-edit"]);
+                }
+            }
+            if undone {
+                let range = "main..release";
+                bench.git(&["revert", "--no-edit", range]);
+                std::fs::write(bench.work.repo.join("rest"), "the rest\n").unwrap();
+                bench.git(&["add", "."]);
+                bench.git(&["commit", "-q", "-m", "the rest"]);
+            }
+            let head = bench.git(&["rev-parse", "HEAD"]);
+            bench.git(&["switch", "-q", "main"]);
+            bench.git(&["merge", "-q", "--squash", "release"]);
+            bench.git(&["commit", "-q", "-m", "Release (#1)"]);
+            let merge_commit = bench.git(&["rev-parse", "HEAD"]);
+            let remote = "refs/remotes/origin/main";
+            bench.git(&["update-ref", remote, "main"]);
+            bench.git(&["symbolic-ref", "refs/remotes/origin/HEAD", remote]);
+            let pull = MergedPullRequest {
+                head,
+                merge_commit,
+                ..elsewhere(1)
+            };
+            let (repo, tip) = (&bench.work.repo, &bench.work.tip);
+            let carried = carried(repo, &["main~1".to_owned()], tip).unwrap();
+            assert!(carried.by(&[&pull.head]).is_some(), "it looks carried");
+            assert_eq!(taken_by_merged(repo, Some("main"), tip, &[pull]), None);
+            assert_eq!(taken_by_branch(repo, Some("main"), tip), None, "{undone}");
+        }
     }
 
     /// Nothing says that it landed: who went on with it, and how much of it is

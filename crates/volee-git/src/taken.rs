@@ -2,8 +2,10 @@
 //! is in the history of another branch, or was carried there, by a cherry-pick
 //! or a rebase, which keep its author, its date and its subject.
 //!
-//! It says who went on with the work, never that the result is the same: what
-//! was carried may have been changed on the way. Nothing is deleted on it.
+//! A commit that looks carried may have been undone since, or be another one
+//! with the same mark: the content is looked for too ([`Carried::is_in`]).
+//! Even then it says who went on with the work, never that the result is the
+//! same. Nothing is deleted on it.
 
 use std::collections::{HashMap, HashSet};
 use std::num::NonZeroUsize;
@@ -18,6 +20,9 @@ const OWN_MAX: usize = 500;
 /// How many commits of the others are read, the newest first. Their patches are
 /// not: this is cheap.
 const THEIRS_MAX: usize = 5_000;
+
+/// With more files changed since, a work is not looked for.
+const FILES_MAX: usize = 200;
 
 /// A longer diff is not counted, in bytes.
 const DIFF_MAX: usize = 32 * 1024 * 1024;
@@ -90,6 +95,55 @@ impl Carried {
         None
     }
 
+    /// Whether `tree`, a commit, still has the work of `tip`: each file it
+    /// changed is there as it left it, or with half of the lines it added; and
+    /// so are the lines each of its commits added, among those the work itself
+    /// kept. `false` in doubt: git does not say, or a file changed since has no
+    /// line to look for.
+    #[must_use]
+    pub fn is_in(&self, tip: &str, tree: &str) -> bool {
+        self.found_in(tip, tree).unwrap_or(false)
+    }
+
+    fn found_in(&self, tip: &str, tree: &str) -> Option<bool> {
+        let changed = names(&self.repo, &self.fork, tip)?;
+        // What a work leaves nothing of cannot be found.
+        if changed.is_empty() {
+            return Some(false);
+        }
+        let there: HashSet<Vec<u8>> = added(&self.repo, &self.fork, tree, None)?
+            .into_iter()
+            .collect();
+        let half = |lines: &[Vec<u8>]| {
+            let found = lines.iter().filter(|line| there.contains(*line)).count();
+            found * 2 >= lines.len()
+        };
+        let since = names(&self.repo, tip, tree)?;
+        let differ: Vec<&String> = changed.intersection(&since).collect();
+        if differ.len() > FILES_MAX {
+            return None;
+        }
+        for file in differ {
+            let lines = added(&self.repo, &self.fork, tip, Some(file))?;
+            if lines.is_empty() || !half(&lines) {
+                return Some(false);
+            }
+        }
+        // Another commit with the mark of a small one hides among the rest.
+        let kept: HashSet<Vec<u8>> = added(&self.repo, &self.fork, tip, None)?
+            .into_iter()
+            .collect();
+        for commit in &self.own {
+            let before = format!("{}^", commit.id);
+            let mut lines = added(&self.repo, &before, &commit.id, None)?;
+            lines.retain(|line| kept.contains(line));
+            if !half(&lines) {
+                return Some(false);
+            }
+        }
+        Some(true)
+    }
+
     /// The commits that none of `heads` has nor carried.
     fn left_by(&self, heads: &[&str]) -> Option<HashSet<&str>> {
         // Since the branch left: what was carried came after. One reading gives
@@ -135,17 +189,37 @@ impl Carried {
 pub fn lines_in(repo: &Path, base: &str, tip: &str, into: &str) -> Option<u8> {
     let fork = String::from_utf8(git(repo, &["merge-base", base, tip])?).ok()?;
     let fork = fork.trim();
-    let own = added(repo, fork, tip)?;
+    let own = added(repo, fork, tip, None)?;
     if own.is_empty() {
         return None;
     }
-    let theirs: HashSet<Vec<u8>> = added(repo, fork, into)?.into_iter().collect();
+    let theirs: HashSet<Vec<u8>> = added(repo, fork, into, None)?.into_iter().collect();
     let found = own.iter().filter(|line| theirs.contains(*line)).count();
     u8::try_from(found * 100 / own.len()).ok()
 }
 
-/// The lines `to` has more than `from`, without the space around them.
-fn added(repo: &Path, from: &str, to: &str) -> Option<Vec<Vec<u8>>> {
+/// The files that differ between two commits.
+fn names(repo: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
+    let args = [
+        "diff",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "--ignore-submodules=none",
+        "--end-of-options",
+        from,
+        to,
+        "--",
+    ];
+    let out = String::from_utf8(git(repo, &args)?).ok()?;
+    let names = out.split('\0').filter(|name| !name.is_empty());
+    Some(names.map(str::to_owned).collect())
+}
+
+/// The lines `to` has more than `from`, in one `file` or all, without the space
+/// around them. Short ones say nothing and are left out.
+fn added(repo: &Path, from: &str, to: &str, file: Option<&str>) -> Option<Vec<Vec<u8>>> {
+    let only = file.map(|file| format!(":(top,literal){file}"));
     let args = [
         "diff",
         "--unified=0",
@@ -162,6 +236,7 @@ fn added(repo: &Path, from: &str, to: &str) -> Option<Vec<Vec<u8>>> {
     let out = Runner::git(PathBuf::from("git"), NonZeroUsize::MIN)
         .request(repo, GitCli::DEFAULT_TIMEOUT)
         .args(args)
+        .args(only)
         .max_stdout(DIFF_MAX)
         .run()
         .ok()
@@ -291,6 +366,63 @@ mod tests {
         };
         assert_eq!(by("work", "later"), Some(vec![0]));
         assert_eq!(by("later", "work"), None);
+    }
+
+    /// What says that it was carried is one thing, that it is still there
+    /// another: a copy may be undone, and a mark be that of another commit.
+    #[test]
+    fn a_work_is_in_a_branch_only_while_its_content_is() {
+        let bench = Bench::new();
+        let is_in = |tree: &str| {
+            let carried = Carried::of(bench.0.path(), &["main"], "work").unwrap();
+            (carried.by(&[tree]).is_some(), carried.is_in("work", tree))
+        };
+        assert!(is_in("work").1);
+        assert!(!is_in("main").1);
+        bench.git(&["switch", "-q", "-c", "next"]);
+        bench.git(&["cherry-pick", "work~1", "work"]);
+        bench.commit("other", "another line\n", "feat: other", 40);
+        assert_eq!(is_in("next"), (true, true));
+        // Moved, and written on.
+        bench.git(&["mv", "a", "moved"]);
+        bench.commit("moved", "first line\n}\nand more\n", "feat: go on", 41);
+        assert_eq!(is_in("next"), (true, true));
+        // One of the two is undone.
+        bench.git(&["rm", "-q", "b"]);
+        bench.git(&["commit", "-q", "-m", "revert: b"]);
+        assert_eq!(is_in("next"), (true, false));
+        // The marks of its commits, on something else.
+        bench.git(&["switch", "-q", "main"]);
+        bench.git(&["switch", "-q", "-c", "same"]);
+        bench.commit("x", "unrelated line\n", "feat: a", 2);
+        bench.commit("y", "unrelated too\n", "feat: b", 3);
+        assert_eq!(is_in("same"), (true, false));
+        // One such commit among real ones, in a file they share.
+        bench.git(&["switch", "-q", "work"]);
+        bench.commit("b", "second line\nlate line\n", "feat: late", 4);
+        bench.git(&["switch", "-q", "main"]);
+        bench.git(&["switch", "-q", "-c", "mixed"]);
+        bench.git(&["cherry-pick", "work~2", "work~1"]);
+        bench.commit("z", "nothing of it\n", "feat: late", 4);
+        assert_eq!(is_in("mixed"), (true, false));
+    }
+
+    /// Only removing something leaves no line to look for.
+    #[test]
+    fn a_removal_is_in_a_branch_while_the_file_stays_away() {
+        let bench = Bench::new();
+        bench.git(&["switch", "-q", "work"]);
+        bench.git(&["rm", "-q", "start"]);
+        bench.git(&["commit", "-q", "-m", "chore: remove"]);
+        bench.git(&["switch", "-q", "-c", "next"]);
+        bench.commit("other", "another line\n", "feat: other", 40);
+        let is_in = || {
+            let carried = Carried::of(bench.0.path(), &["main"], "work").unwrap();
+            carried.is_in("work", "next")
+        };
+        assert!(is_in());
+        bench.commit("start", "start\n", "revert: put it back", 41);
+        assert!(!is_in());
     }
 
     #[test]
