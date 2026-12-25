@@ -628,6 +628,7 @@ how many can go.
 | `e` | Open it in your editor |
 | `c`, then `y` | Remove it |
 | `C`, then `y` | Remove all that can go |
+| `s`, then `y` | [Set aside](#work-nobody-took) work nobody took |
 | `f`, then `y` | Remove its builds |
 | `F`, then `y` | Remove the builds of all that no agent is in |
 | `p` | [What prepares](#preparing-a-project) its project |
@@ -663,6 +664,20 @@ request says that there is no proof yet. When you come back to the view, the
 last list is there while it is read again: an agent that ends, moves or changes
 branch has it read again too. What is dimmed is never a proof: `c`, then `y`,
 has the daemon read that worktree again, whole, before it removes it.
+
+### Work nobody took
+
+Work nothing proves keeps its worktree, for ever if nobody merges it. When you do
+not want it now, put it away: `s` here, or `space a z` on a stopped worker that a
+closed mission, or a lead that is gone, left. A window says how many commits its base
+does not have, and `y` removes the worktree. **The branch always stays**, at the same
+commit, and its line leaves the lists. The Journal keeps the command that takes the
+work up again: `git worktree add <folder> <branch>`, to run in its repository.
+
+Nothing is forced. It is refused, and says why, with uncommitted changes, with files git
+ignores that nothing else holds, while an agent or a program is in it, while its
+mission is open, or when the branch moved since you read it. Only you can: an agent
+that asks is refused.
 
 ### The disk
 

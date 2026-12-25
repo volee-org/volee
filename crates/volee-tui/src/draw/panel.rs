@@ -294,6 +294,7 @@ fn keys(app: &App, status: Status, width: u16) -> String {
         let keys = [
             ("d diff", Do::Diff),
             ("o read the work", Do::Open),
+            ("space a z set aside", Do::SetAside),
             ("f ask for a fix", Do::Fix),
             ("w write", Do::Write),
             ("↵ view", Do::View),
